@@ -34,7 +34,7 @@ async function openReport(reason = 'It’s someone else’s video') {
 describe('the ⋯ on somebody else’s video', () => {
   it('has Report and Block, and nothing for the owner of a Spraywall', async () => {
     await open(theirs());
-    expect(menu()).toEqual(['Close', 'Report video', 'Block Kim']);
+    expect(menu()).toEqual(['Close', 'Report video', 'Report Kim', 'Block Kim']);
   });
 
   it('has neither on their own', async () => {
@@ -52,6 +52,7 @@ describe('reporting a video', () => {
   it('has the six reasons, and sends once one is picked', async () => {
     await open(theirs());
     await tap('Report video');
+    expect(screen.getByTestId('report-video-subject').textContent).toBe('Kim’s video on Floats Your Boat');
     expect(screen.getAllByRole('radio').map((each) => each.textContent)).toEqual([
       'I’m in it and didn’t agree',
       'Nudity, hate or abuse',

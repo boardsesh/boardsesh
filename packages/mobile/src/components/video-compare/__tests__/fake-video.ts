@@ -2,6 +2,7 @@ import { act } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 
 type Report = { currentTime: number; bufferedPosition: number; status: string; isPlaying: boolean };
+type ReadOptions = { maxBufferBytes?: number; preferredForwardBufferDuration?: number };
 type Listener = (report: Report) => void;
 /** A file, or a stream with what the player has to know about it. */
 type Source = string | { uri: string };
@@ -18,12 +19,13 @@ class FakePlayer {
   audioMixingMode = 'auto';
   /** How far it has read. */
   bufferedPosition = 0;
-  /** Every limit it was given on how far it reads ahead, and on the size of its picture. */
+  /** Every limit in seconds it was given on how far it reads ahead, and the one on the size of its picture. */
   readsAhead: (number | undefined)[] = [];
   maxResolution: { width: number; height: number } | undefined;
   /** The phone has it back. */
   released = false;
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
+  private reads: ReadOptions | null = null;
   private at = 0;
   private chasing = 0;
   private readonly listeners = new Map<string, Set<Listener>>();
@@ -47,8 +49,14 @@ class FakePlayer {
     this.at = to;
   }
 
-  set bufferOptions({ preferredForwardBufferDuration }: { preferredForwardBufferDuration?: number }) {
-    this.readsAhead.push(preferredForwardBufferDuration);
+  /** What the app asked for. Null is what the player does by itself. */
+  get bufferOptions(): ReadOptions | null {
+    return this.reads;
+  }
+
+  set bufferOptions(options: ReadOptions) {
+    this.reads = options;
+    this.readsAhead.push(options.preferredForwardBufferDuration);
   }
 
   get heard() {

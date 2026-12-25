@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Caler les mouvements",
     "hint": "Fais glisser chaque bande jusqu’au même mouvement.",
+    "hintZoom": "Fais glisser chaque bande jusqu’au même mouvement. Pince une vidéo pour zoomer.",
     "hintGhost": "Arrête les deux sur le même mouvement. Puis fais glisser la vidéo transparente jusqu’à ce que les prises coïncident.",
     "here": "Caler ici",
     "linedUp": "Calé",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} mouvements remplacés",
     "closeHint": "Les mouvements que tu as calés restent.",
     "bothVideos": "Moment dans les deux vidéos",
+    "playMatch": "Lire ce moment au ralenti",
+    "stopMatch": "Arrêter la lecture",
     "beforeFirst": "avant le mouvement 1",
     "afterMove": "après le mouvement {{number}}",
     "atStart": "Calées au début",
@@ -490,13 +493,19 @@
     "noteNeeded": "Dis-nous ce qui ne va pas (10 caractères minimum)",
     "alsoBlock": "Bloquer aussi {{name}}",
     "alsoBlockUnknown": "Bloquer aussi cette personne",
-    "whoSees": "L’équipe Boardsesh la vérifie. {{name}} ne saura pas que c’est toi.",
-    "whoSeesUnknown": "L’équipe Boardsesh la vérifie. Cette personne ne saura pas que c’est toi.",
+    "whoSees": "L’équipe Boardsesh examine ton signalement. {{name}} ne saura pas que c’est toi.",
+    "whoSeesUnknown": "L’équipe Boardsesh examine ton signalement. Cette personne ne saura pas que c’est toi.",
     "sent": "Merci. Tu ne verras plus cette vidéo.",
     "wasGone": "Cette vidéo n’est déjà plus là.",
     "blockFailed": "Le blocage n’a pas marché.",
     "busy": "Ça fait beaucoup de signalements d’un coup. Réessaie plus tard.",
     "failed": "Ton signalement n’est pas parti. Réessaie."
+  },
+  "linkReport": {
+    "reason": {
+      "spam": "Spam ou pub"
+    },
+    "wasSpam": "C’est du spam ou de la pub."
   },
   "rules": {
     "title": "Avant de publier",
@@ -583,6 +592,23 @@
     "changed": "Il y a du nouveau. Regarde encore, puis décide.",
     "failed": "Ça n’a pas été enregistré. Réessaie.",
     "gone": "La personne qui l’a publiée a supprimé cette vidéo.",
+    "tooLate": "Ces signalements ne sont plus en attente.",
+    "notSaved": "Rien n’a été enregistré.",
+    "links": {
+      "title": "Liens signalés",
+      "empty": "Aucun lien en attente",
+      "addedBy": "Ajouté par {{name}}",
+      "fromBoard": "Vient de la liste de la board ou d’un compte supprimé",
+      "notHere": "N’est plus sur ce bloc",
+      "open": "Ouvrir sur {{site}}",
+      "takeOff": "Retirer",
+      "leaveOn": "Le laisser sur le bloc",
+      "tookOff": "Retiré",
+      "leftOn": "Laissé sur le bloc",
+      "why": "Pourquoi retirer cette vidéo ?",
+      "everywhere": "Elle est retirée de tous les blocs et n’y revient pas.",
+      "thisClimb": "Elle est retirée de ce bloc seulement."
+    },
     "climbers": {
       "title": "Personnes signalées",
       "empty": "Aucune personne en attente",
@@ -591,9 +617,7 @@
       "dealtWith": "Réglé",
       "nothing": "Rien à faire",
       "what": "Qu’as-tu fait ?",
-      "whoReads": "Seuls les admins le lisent.",
-      "tooLate": "Ces signalements ne sont plus en attente.",
-      "notSaved": "Rien n’a été enregistré."
+      "whoReads": "Seuls les admins le lisent."
     }
   }
 }

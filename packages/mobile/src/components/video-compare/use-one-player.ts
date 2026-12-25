@@ -50,7 +50,7 @@ export function useOnePlayer(
   setUp?: (player: VideoPlayer) => void,
 ): OnePlayer {
   const player = useVideoPlayer(source, (made) => {
-    preparePlayer(made);
+    preparePlayer(made, source);
     setUp?.(made);
   });
   const players = useMemo(() => ({ [side]: player }), [side, player]);

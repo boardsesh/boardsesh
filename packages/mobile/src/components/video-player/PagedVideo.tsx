@@ -256,6 +256,7 @@ export const PagedVideo = memo(function PagedVideo({
     changeBoard,
     openProfile,
     report: trust.report,
+    reportClimber: trust.reportClimber,
     block: trust.block,
     takeOffWall: trust.takeOffWall,
     remove,

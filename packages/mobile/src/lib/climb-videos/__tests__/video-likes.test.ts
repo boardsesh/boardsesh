@@ -30,9 +30,15 @@ function slowServer() {
 function setUp() {
   const likes = createVideoLikes();
   const server = slowServer();
-  const lost = vi.fn();
-  const wish = (liked: boolean) => void likes.wish('one', liked, LISTED, server.cast).catch(lost);
-  return { likes, server, lost, wish };
+  /** How every wish that failed on the way ended: true when it was lost. */
+  const failed: boolean[] = [];
+  const wish = (liked: boolean) =>
+    void likes.wish('one', liked, LISTED, server.cast).then(({ hasFailed, isLost }) => {
+      if (hasFailed) {
+        failed.push(isLost);
+      }
+    });
+  return { likes, server, failed, wish };
 }
 
 describe('a like', () => {
@@ -48,10 +54,10 @@ describe('a like', () => {
   });
 
   it('goes back when it did not arrive, and whoever asked hears of it', async () => {
-    const { likes, server, lost, wish } = setUp();
+    const { likes, server, failed, wish } = setUp();
     wish(true);
     await server.fails();
-    expect([likes.get('one'), lost.mock.calls.length]).toEqual([LISTED, 1]);
+    expect([likes.get('one'), failed]).toEqual([LISTED, [true]]);
     // And the next tap is a like again.
     wish(true);
     await server.answers(true, 13);
@@ -91,11 +97,25 @@ describe('a change of mind while the last one is on its way', () => {
     expect([likes.get('one'), server.sent]).toEqual([LISTED, [true, false]]);
   });
 
-  it('says nothing about a request that failed when they had taken it back by then', async () => {
-    const { likes, server, lost, wish } = setUp();
+  it('is sent after a request that failed, because that one can have arrived', async () => {
+    const { likes, server, failed, wish } = setUp();
     [true, false].forEach(wish);
     await server.fails();
-    expect([likes.get('one'), server.sent, lost.mock.calls.length]).toEqual([LISTED, [true], 0]);
+    expect([likes.get('one'), server.sent, failed]).toEqual([LISTED, [true, false], []]);
+    await server.answers(false, 12);
+    expect([likes.get('one'), server.sent, failed]).toEqual([LISTED, [true, false], [false]]);
+  });
+
+  it('is sent only once more', async () => {
+    const { likes, server, failed, wish } = setUp();
+    [true, false].forEach(wish);
+    await server.fails();
+    await server.fails();
+    // Nothing they can see went back, so there is nothing to tell them.
+    expect([likes.get('one'), server.sent, failed]).toEqual([LISTED, [true, false], [false]]);
+    wish(true);
+    await server.answers(true, 13);
+    expect([likes.get('one'), server.sent]).toEqual([like(true, 13), [true, false, true]]);
   });
 
   it('takes the word of a server that keeps saying something else, instead of asking for ever', async () => {
@@ -145,7 +165,7 @@ describe('a list from the server', () => {
 });
 
 it('forgets it all for the next account, also what was still on its way', async () => {
-  const { likes, server, lost, wish } = setUp();
+  const { likes, server, failed, wish } = setUp();
   [true, false].forEach(wish);
   likes.clear();
   expect(likes.get('one')).toBeUndefined();
@@ -154,5 +174,5 @@ it('forgets it all for the next account, also what was still on its way', async 
   wish(true);
   likes.clear();
   await server.fails();
-  expect([likes.get('one'), lost.mock.calls.length]).toEqual([undefined, 0]);
+  expect([likes.get('one'), failed]).toEqual([undefined, []]);
 });

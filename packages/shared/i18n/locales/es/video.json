@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Alinear movimientos",
     "hint": "Desliza cada tira hasta el mismo movimiento.",
+    "hintZoom": "Desliza cada tira hasta el mismo movimiento. Pellizca un vídeo para ampliarlo.",
     "hintGhost": "Detén los dos en el mismo movimiento. Luego arrastra el vídeo transparente hasta que coincidan las presas.",
     "here": "Alinear aquí",
     "linedUp": "Alineado",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} movimientos sustituidos",
     "closeHint": "Los movimientos que alineaste se conservan.",
     "bothVideos": "Momento en los dos vídeos",
+    "playMatch": "Reproducir este momento a cámara lenta",
+    "stopMatch": "Detener la reproducción",
     "beforeFirst": "antes del movimiento 1",
     "afterMove": "después del movimiento {{number}}",
     "atStart": "Alineados desde el principio",
@@ -490,13 +493,19 @@
     "noteNeeded": "Cuéntanos qué pasa (mínimo 10 caracteres)",
     "alsoBlock": "Bloquear también a {{name}}",
     "alsoBlockUnknown": "Bloquear también a esta persona",
-    "whoSees": "Lo revisa el equipo de Boardsesh. {{name}} no sabrá que has sido tú.",
-    "whoSeesUnknown": "Lo revisa el equipo de Boardsesh. Quien lo publicó no sabrá que has sido tú.",
+    "whoSees": "El equipo de Boardsesh revisa tu denuncia. {{name}} no sabrá que has sido tú.",
+    "whoSeesUnknown": "El equipo de Boardsesh revisa tu denuncia. Esta persona no sabrá que has sido tú.",
     "sent": "Gracias. No volverás a ver este vídeo.",
     "wasGone": "Este vídeo ya no está.",
     "blockFailed": "No se ha podido bloquear.",
     "busy": "Son muchas denuncias seguidas. Inténtalo más tarde.",
     "failed": "Tu denuncia no se ha enviado. Inténtalo de nuevo."
+  },
+  "linkReport": {
+    "reason": {
+      "spam": "Spam o publicidad"
+    },
+    "wasSpam": "Es spam o publicidad."
   },
   "rules": {
     "title": "Antes de publicar",
@@ -583,6 +592,23 @@
     "changed": "Ha llegado algo nuevo. Míralo otra vez y decide.",
     "failed": "No se ha guardado. Inténtalo de nuevo.",
     "gone": "Quien lo publicó ha eliminado este vídeo.",
+    "tooLate": "Estas denuncias ya no están pendientes.",
+    "notSaved": "No se ha guardado nada.",
+    "links": {
+      "title": "Enlaces denunciados",
+      "empty": "No hay enlaces pendientes",
+      "addedBy": "Añadido por {{name}}",
+      "fromBoard": "De la lista del plafón o de una cuenta eliminada",
+      "notHere": "Ya no está en este bloque",
+      "open": "Abrir en {{site}}",
+      "takeOff": "Retirar",
+      "leaveOn": "Dejarlo en el bloque",
+      "tookOff": "Retirado",
+      "leftOn": "Se quedó en el bloque",
+      "why": "¿Por qué se retira?",
+      "everywhere": "Se retira de todos los bloques y no vuelve.",
+      "thisClimb": "Se retira solo de este bloque."
+    },
     "climbers": {
       "title": "Personas denunciadas",
       "empty": "No hay personas pendientes",
@@ -591,9 +617,7 @@
       "dealtWith": "Resuelto",
       "nothing": "No hace falta hacer nada",
       "what": "¿Qué has hecho?",
-      "whoReads": "Solo lo leen los administradores.",
-      "tooLate": "Estas denuncias ya no están pendientes.",
-      "notSaved": "No se ha guardado nada."
+      "whoReads": "Solo lo leen los administradores."
     }
   }
 }

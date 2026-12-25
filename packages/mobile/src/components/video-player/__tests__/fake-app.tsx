@@ -79,10 +79,13 @@ const untouched = () => ({
   votedOn: null as object | null,
   vote: async (wantVoted: boolean) => ({ userVote: wantVoted ? 1 : null, upvotes: wantVoted ? 1 : 0 }) as unknown,
   haptics: 0,
+  /** The lists that were asked for again. */
+  refreshed: [] as string[],
   /** What only has an OK. */
   told: [] as string[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
   sent: [] as unknown[][],
+  toldSentry: [] as unknown[],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
   /** What the watch history got, and for which account. */

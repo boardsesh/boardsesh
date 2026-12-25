@@ -9,7 +9,8 @@ import { post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixtur
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
-import { appGoes } from '../../video-post/__tests__/fake-native';
+import { FILE_READ_AHEAD_BYTES } from '../../../lib/video-read-ahead';
+import { appGoes, native } from '../../video-post/__tests__/fake-native';
 import { openVideo, type VideoToWatch } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
 
@@ -116,6 +117,35 @@ describe('two players at most', () => {
       await act(async () => await vi.advanceTimersByTimeAsync(61 * 60_000));
     });
     expect([players.length > before, most]).toEqual([true, 1]);
+  });
+});
+
+describe('how far the players read ahead on Android', () => {
+  const read = () => players.map(({ source, bufferOptions }) => [source, bufferOptions?.maxBufferBytes ?? null]);
+  const streamed = (id: string) => [expect.objectContaining({ uri: `https://videos/${id}.m3u8` }), null];
+
+  it('is a little of a file on this phone, and up to the player for a stream, whichever came before it', async () => {
+    native.os = 'android';
+    const mine = post({ id: 'mine', status: UPLOADING, percent: 40 });
+    app.posts = [mine];
+    const [first, last] = theirs(2);
+    const { again } = await open([first, shownPost(mine), last]);
+    await list.dragsTo(1);
+    const file = [mine.uri, FILE_READ_AHEAD_BYTES];
+    expect(read()).toEqual([streamed('video-0'), file]);
+    // It broke, and they try again.
+    becomes(mine.uri, 'error');
+    await settled();
+    await pressOn(1, 'Try again');
+    expect(read().slice(2)).toEqual([file]);
+    // Live, and the queue has cleared the file under the player.
+    app.posts = [{ ...mine, status: { kind: 'live' } }];
+    await again();
+    becomes(mine.uri, 'error');
+    await settled();
+    expect(read().slice(3)).toEqual([streamed('mine')]);
+    await list.dragsTo(2);
+    expect(read().slice(4)).toEqual([streamed('video-1')]);
   });
 });
 

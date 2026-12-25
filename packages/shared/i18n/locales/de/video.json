@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Züge abgleichen",
     "hint": "Schieb jeden Streifen, bis beide beim gleichen Zug sind.",
+    "hintZoom": "Schieb jeden Streifen, bis beide beim gleichen Zug sind. Mit zwei Fingern zoomen.",
     "hintGhost": "Halte beide beim gleichen Zug an. Zieh dann das durchsichtige Video, bis die Griffe aufeinanderliegen.",
     "here": "Hier abgleichen",
     "linedUp": "Abgeglichen",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} Züge ersetzt",
     "closeHint": "Die abgeglichenen Züge bleiben erhalten.",
     "bothVideos": "Moment in beiden Videos",
+    "playMatch": "Diese Stelle in Zeitlupe abspielen",
+    "stopMatch": "Wiedergabe stoppen",
     "beforeFirst": "vor Zug 1",
     "afterMove": "nach Zug {{number}}",
     "atStart": "Am Start abgeglichen",
@@ -498,6 +501,12 @@
     "busy": "Das waren viele Meldungen auf einmal. Versuch es später wieder.",
     "failed": "Deine Meldung ging nicht raus. Versuch es noch mal."
   },
+  "linkReport": {
+    "reason": {
+      "spam": "Spam oder Werbung"
+    },
+    "wasSpam": "Es ist Spam oder Werbung."
+  },
   "rules": {
     "title": "Bevor du postest",
     "agree": "Zustimmen",
@@ -583,6 +592,23 @@
     "changed": "Es ist etwas Neues dazugekommen. Schau noch mal und entscheide dann.",
     "failed": "Das wurde nicht gespeichert. Versuch es noch mal.",
     "gone": "Die Person hat dieses Video gelöscht.",
+    "tooLate": "Diese Meldungen warten nicht mehr.",
+    "notSaved": "Es wurde nichts gespeichert.",
+    "links": {
+      "title": "Gemeldete Links",
+      "empty": "Keine Links warten",
+      "addedBy": "Hinzugefügt von {{name}}",
+      "fromBoard": "Aus der Liste des Boards oder von einem gelöschten Konto",
+      "notHere": "Nicht mehr bei diesem Boulder",
+      "open": "Auf {{site}} öffnen",
+      "takeOff": "Entfernen",
+      "leaveOn": "Stehen lassen",
+      "tookOff": "Entfernt",
+      "leftOn": "Blieb stehen",
+      "why": "Warum entfernen wir das Video?",
+      "everywhere": "Es wird bei allen Bouldern entfernt und bleibt weg.",
+      "thisClimb": "Es wird nur bei diesem Boulder entfernt."
+    },
     "climbers": {
       "title": "Gemeldete Personen",
       "empty": "Keine Personen warten",
@@ -591,9 +617,7 @@
       "dealtWith": "Erledigt",
       "nothing": "Nichts zu tun",
       "what": "Was hast du gemacht?",
-      "whoReads": "Das lesen nur Admins.",
-      "tooLate": "Diese Meldungen warten nicht mehr.",
-      "notSaved": "Es wurde nichts gespeichert."
+      "whoReads": "Das lesen nur Admins."
     }
   }
 }

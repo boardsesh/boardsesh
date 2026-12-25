@@ -6,8 +6,6 @@ import { nearestStop } from './nearest-stop';
 
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
-/** Pins hang from the top of a track. A tap below them means that moment, however close a pin is. */
-export const MARK_DEPTH = 24;
 /** Points sideways that make a drag. */
 const SLOP = 4;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
@@ -27,9 +25,8 @@ type Scrub = {
   total: number;
   /** Moments that catch the finger, with a tick. */
   stops: readonly number[];
-  /** Moments a tap goes to. A drag passes them by. */
-  marks?: readonly number[];
-  onMark?: (index: number) => void;
+  /** Instead of `onSeek`, for a tap on a stop. A drag only passes it. */
+  onStop?: (index: number) => void;
   /** Kept under the finger on every frame, ahead of the seeks. */
   follow?: SharedValue<number>;
   onGrab?: () => void;
@@ -39,8 +36,6 @@ type Scrub = {
   onCutOff?: () => void;
 };
 
-const NO_MARKS: readonly number[] = [];
-
 /** Drag or tap along a track to move through a video. */
 export function useScrub({
   isEnabled = true,
@@ -49,8 +44,7 @@ export function useScrub({
   width,
   total,
   stops,
-  marks = NO_MARKS,
-  onMark,
+  onStop,
   follow,
   onGrab,
   onSeek,
@@ -62,7 +56,6 @@ export function useScrub({
   const lastStop = useSharedValue(-1);
   return useMemo(() => {
     const places = stops.map((time) => (time / total) * width);
-    const markPlaces = marks.map((time) => (time / total) * width);
     const seekTo = (x: number, always: boolean) => {
       'worklet';
       if (width <= 0) {
@@ -111,11 +104,11 @@ export function useScrub({
     }
     const tap = Gesture.Tap()
       .enabled(isEnabled)
-      .onEnd(({ x, y }) => {
-        const mark = y <= MARK_DEPTH ? nearestStop(markPlaces, x - gutter, STOP_REACH) : -1;
-        if (mark !== -1 && onMark) {
+      .onEnd(({ x }) => {
+        const stop = nearestStop(places, Math.min(width, Math.max(0, x - gutter)), STOP_REACH);
+        if (stop !== -1 && onStop) {
           runOnJS(hapticSelection)();
-          runOnJS(onMark)(mark);
+          runOnJS(onStop)(stop);
         } else {
           seekTo(x, true);
         }
@@ -127,8 +120,7 @@ export function useScrub({
     gutter,
     width,
     stops,
-    marks,
-    onMark,
+    onStop,
     total,
     follow,
     onGrab,

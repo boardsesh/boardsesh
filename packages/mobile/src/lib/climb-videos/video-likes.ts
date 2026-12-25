@@ -14,6 +14,13 @@ type Known = {
   heardAt: number;
 };
 
+export type WishResult = {
+  /** A request failed on the way, so nobody knows for sure what the server has. */
+  hasFailed: boolean;
+  /** What they wished last is not what shows now. */
+  isLost: boolean;
+};
+
 const withWish = ({ liked, count }: VideoLike, wish: boolean): VideoLike => ({
   liked: wish,
   count: Math.max(0, count + Number(wish) - Number(liked)),
@@ -46,46 +53,52 @@ export function createVideoLikes() {
     },
 
     /**
-     * Shows the wish at once and tells the server with `cast`, which answers how it stands. One request at a time:
-     * what they wish meanwhile waits, and only the last of it is sent, if it still is something else. Rejects when
-     * the wish was lost, and then it shows what the server said last.
+     * Shows the wish at once and tells the server with `cast`, which answers how it stands and rejects when that is
+     * not known. One request at a time: what they wish meanwhile waits, and only the last of it is sent. Never
+     * rejects itself. When the wish is lost it shows what the server said last.
      */
-    async wish(id: string, wish: boolean, from: VideoLike, cast: (wish: boolean) => Promise<VideoLike>) {
+    async wish(
+      id: string,
+      wish: boolean,
+      from: VideoLike,
+      cast: (wish: boolean) => Promise<VideoLike>,
+    ): Promise<WishResult> {
+      const result = { hasFailed: false, isLost: false };
       const video = known.get(id) ?? { shown: from, answered: from, isSending: false, heardAt: clock };
       if (video.shown.liked === wish) {
-        return;
+        return result;
       }
       known.set(id, video);
       video.shown = withWish(video.answered, wish);
       tell();
       if (video.isSending) {
-        return;
+        return result;
       }
       video.isSending = true;
-      try {
-        while (video.shown.liked !== video.answered.liked) {
-          const sent = video.shown.liked;
-          const answered = await cast(sent);
-          if (known.get(id) !== video) {
-            return;
-          }
-          const { liked } = video.shown;
+      let isUnsure = false;
+      while (isUnsure || video.shown.liked !== video.answered.liked) {
+        const sent = video.shown.liked;
+        const answered = await cast(sent).catch(() => null);
+        if (known.get(id) !== video) {
+          return result;
+        }
+        const { liked } = video.shown;
+        // A request that failed can have arrived all the same, with only its answer lost. So a change of mind is
+        // sent also when it is what the server said last.
+        isUnsure = answered === null && liked !== sent;
+        if (answered) {
           // Without a newer wish the server has the last word, also when that is not what they asked for.
           answer(video, answered, liked === sent ? answered : withWish(answered, liked));
+        } else {
+          result.hasFailed = true;
+          if (!isUnsure) {
+            result.isLost = liked !== video.answered.liked;
+            answer(video, video.answered, video.answered);
+          }
         }
-      } catch (error) {
-        if (known.get(id) !== video) {
-          return;
-        }
-        const { shown, answered } = video;
-        answer(video, answered, answered);
-        // They changed their mind while it was failing, so nothing they still want was lost.
-        if (shown.liked !== answered.liked) {
-          throw error;
-        }
-      } finally {
-        video.isSending = false;
       }
+      video.isSending = false;
+      return result;
     },
 
     /** The moment to give to `hear`, taken when a list is asked for. */

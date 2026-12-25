@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { list } from './fake-list';
-import { AWAY, has, player, plays, press, settled, startOver, watch, words } from './watching';
+import { AWAY, has, player, plays, press, settled, startOver, STREAM, watch, words } from './watching';
 
 import { takenDown } from '../../../dev/fixtures/videos';
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { videoLikes } from '../../../lib/climb-videos/video-likes';
+import { reports } from '../../video-compare/__tests__/fake-video';
 import { native, styleOf } from '../../video-post/__tests__/fake-native';
 import { openVideo } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
@@ -57,7 +58,7 @@ describe('the heart on the rail', () => {
     expect([has('Like, 12 likes'), app.votes, app.haptics]).toEqual([true, [true, false], 2]);
   });
 
-  it('goes back when it did not save, and says so', async () => {
+  it('goes back when it did not save, says so, and asks the server how it is', async () => {
     app.vote = async () => {
       throw new Error('no');
     };
@@ -66,6 +67,22 @@ describe('the heart on the rail', () => {
     expect(has('Remove like, 13 likes')).toBe(true);
     await settled();
     expect([has('Like, 12 likes'), app.told]).toEqual([true, ['That didn’t save. Try again.']]);
+    expect(app.refreshed).toEqual(['climbVideos', 'userVideos']);
+  });
+
+  it('asks the server too, and says nothing, when only the like they took back failed', async () => {
+    app.vote = async (wantVoted) => {
+      if (wantVoted) {
+        throw new Error('no');
+      }
+      return { userVote: null, upvotes: 12 };
+    };
+    await watch(withLikes(12));
+    press('Like, 12 likes');
+    press('Remove like, 13 likes');
+    await settled();
+    expect([app.votes, has('Like, 12 likes'), app.told]).toEqual([[true, false], true, []]);
+    expect(app.refreshed).toEqual(['climbVideos', 'userVideos']);
   });
 
   it('says nothing about it any more once the player is closed', async () => {
@@ -177,6 +194,15 @@ describe('two taps on the video', () => {
     expect(isPlaying()).toBe(false);
     finger.tapsTwice();
     expect([isPlaying(), app.votes]).toEqual([false, [true]]);
+  });
+
+  it('leave it playing just before the end too', async () => {
+    await watch();
+    await plays();
+    reports(STREAM, 19.91);
+    finger.tapsTwice();
+    await settled();
+    expect([isPlaying(), app.votes]).toEqual([true, [true]]);
   });
 
   it('are two taps when they are further apart', async () => {

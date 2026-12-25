@@ -33,6 +33,7 @@ import * as sharedClimbVideos from '@boardsesh/graphql/operations/climb-videos';
 import * as sharedClimbVideoReports from '@boardsesh/graphql/operations/climb-video-reports';
 import * as sharedClimbVideoWatches from '@boardsesh/graphql/operations/climb-video-watches';
 import * as sharedClimberReports from '@boardsesh/graphql/operations/climber-reports';
+import * as sharedBetaLinkReports from '@boardsesh/graphql/operations/beta-link-reports';
 import * as sharedUserBlocks from '@boardsesh/graphql/operations/user-blocks';
 
 export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
@@ -70,5 +71,6 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/climb-video-reports': sharedClimbVideoReports,
   '@boardsesh/graphql/operations/climb-video-watches': sharedClimbVideoWatches,
   '@boardsesh/graphql/operations/climber-reports': sharedClimberReports,
+  '@boardsesh/graphql/operations/beta-link-reports': sharedBetaLinkReports,
   '@boardsesh/graphql/operations/user-blocks': sharedUserBlocks,
 };

@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Line up moves",
     "hint": "Slide each strip until both are on the same move.",
+    "hintZoom": "Slide each strip until both are on the same move. Pinch a video to zoom.",
     "hintGhost": "Stop both on the same move. Then drag the faded video until the holds meet.",
     "here": "Line up here",
     "linedUp": "Lined up",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} moves replaced",
     "closeHint": "The moves you lined up stay.",
     "bothVideos": "Moment in both videos",
+    "playMatch": "Play this moment in slow motion",
+    "stopMatch": "Stop playing",
     "beforeFirst": "before move 1",
     "afterMove": "after move {{number}}",
     "atStart": "Lined up at the start",
@@ -498,6 +501,12 @@
     "busy": "That’s a lot of reports at once. Try again later.",
     "failed": "Your report didn’t go through. Try again."
   },
+  "linkReport": {
+    "reason": {
+      "spam": "Spam or ads"
+    },
+    "wasSpam": "It’s spam or an ad."
+  },
   "rules": {
     "title": "Before you post",
     "agree": "Agree",
@@ -583,6 +592,23 @@
     "changed": "Something new came in. Look again, then decide.",
     "failed": "That didn’t save. Try again.",
     "gone": "The climber deleted this video.",
+    "tooLate": "These reports aren’t waiting any more.",
+    "notSaved": "Nothing was saved.",
+    "links": {
+      "title": "Reported links",
+      "empty": "No links waiting",
+      "addedBy": "Added by {{name}}",
+      "fromBoard": "From the board’s own list or a deleted account",
+      "notHere": "Not on this climb any more",
+      "open": "Open on {{site}}",
+      "takeOff": "Take it off",
+      "leaveOn": "Leave it on",
+      "tookOff": "Taken off",
+      "leftOn": "Left on",
+      "why": "Why does it come off?",
+      "everywhere": "It comes off every climb and stays off.",
+      "thisClimb": "It comes off this climb only."
+    },
     "climbers": {
       "title": "Reported climbers",
       "empty": "No climbers waiting",
@@ -591,9 +617,7 @@
       "dealtWith": "Dealt with",
       "nothing": "Nothing to do",
       "what": "What did you do?",
-      "whoReads": "Only admins read this.",
-      "tooLate": "These reports aren’t waiting any more.",
-      "notSaved": "Nothing was saved."
+      "whoReads": "Only admins read this."
     }
   }
 }

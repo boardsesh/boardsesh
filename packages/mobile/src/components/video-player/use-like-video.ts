@@ -65,10 +65,12 @@ export function useLikeVideo({ video, canLike, isActive, leave }: LikeVideoOptio
         const { userVote, upvotes } = await vote({ entityType: 'climb_video', entityId: id, value: 1, wantVoted });
         return { liked: userVote === 1, count: upvotes };
       };
-      videoLikes.wish(id, liked, listed, cast).catch(() => {
-        // It may have arrived all the same, with only the answer lost.
-        refreshVideoLists(client);
-        if (isInFront.current) {
+      void videoLikes.wish(id, liked, listed, cast).then(({ hasFailed, isLost }) => {
+        if (hasFailed) {
+          // It may have arrived all the same, with only the answer lost.
+          refreshVideoLists(client);
+        }
+        if (isLost && isInFront.current) {
           void tell(t('place.notSaved'));
         }
       });
