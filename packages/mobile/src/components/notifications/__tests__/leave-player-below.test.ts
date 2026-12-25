@@ -37,8 +37,8 @@ it('closes the climb’s player that a push opened its video over, and only then
 it.each<[string, string[], number]>([
   ['the feed', ['video'], 1],
   ['a comparison', ['compare'], 1],
-  ['the Post screen', ['post-video'], 1],
-  ['the Post screen over “Which climb?”', ['share-video', 'post-video'], 2],
+  ['the recap', ['profile-recap'], 1],
+  ['the feed over the Post screen, which stays', ['post-video', 'video'], 1],
   ['the feed over the climb’s player', ['play', 'video'], 2],
   ['the climb’s player over a page over another one', ['play', 'users/[userId]/index', 'play'], 1],
   ['the feed over New climb, which stays', ['create-climb', 'video'], 1],
@@ -53,6 +53,9 @@ it.each<[string, string[], number]>([
 it.each([
   ['anywhere else', { over: ['users/[userId]/index'] }],
   ['a page over a cover', { over: ['play', 'users/[userId]/index'] }],
+  ['the Post screen, with what is on it', { over: ['post-video'] }],
+  ['the Post screen over “Which climb?”', { over: ['share-video', 'post-video'] }],
+  ['the Post screen over the climb’s player', { over: ['play', 'post-video'] }],
   ['before there is any navigation', { isReady: false }],
 ])('goes on at once from %s', (_where, how) => {
   Object.assign(app, how);

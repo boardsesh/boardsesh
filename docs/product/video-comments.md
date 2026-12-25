@@ -235,8 +235,9 @@ at that comment, on another background. For a reply its thread is open.
   opens only for the climber who posted that video. A reply opens only when its notice is among the newest 50 of whoever is
   signed in. Otherwise it says "We can't open this".
 - **A push can come over anything.** Sheets that are up are closed first, because the player would open under them. Over the
-  climb's player, another video, a comparison or the Post screen it opens on top. All of those are closed when they go on
-  to a climber's profile, with an edit on the Post screen that wasn't posted.
+  climb's player, another video, a comparison or the Post screen it opens on top. When they go on
+  to a climber's profile, all of those close but the Post screen: it may hold an edit, or a post that is still being made.
+  The profile is then under it, and shows once they are done there.
 - **A like** opens its video without the comments, or the climb.
 
 Stories: `video-comments--*`, `video-notices--rows` and `video-notice-settings--*` in the story index of a development

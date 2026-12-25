@@ -4,14 +4,15 @@ import { resolveAppStackState } from '../../lib/phone-split-player';
 import { PLAYER_DISMISS_CEILING_MS } from '../../lib/player-dismiss-timing';
 
 /**
- * The covers a video can be opened over, from a notice. "Which climb?" is one of them because the Post screen lies
- * over it. Not New climb or the display for a wall: those stay, and the page waits under them.
+ * The covers a video can be opened over, from a notice, that have nothing in them to lose. Not the Post screen or
+ * "Which climb?": closing those drops an edit, or a post that is still being made. They stay like New climb and the
+ * display for a wall do, and the page waits under them.
  */
-const COVERS: ReadonlySet<string> = new Set(['play', 'video', 'compare', 'post-video', 'share-video']);
+const COVERS: ReadonlySet<string> = new Set(['play', 'video', 'compare', 'profile-recap']);
 
 /**
  * For a page that a video goes on to, once that video has closed. A push opens its video over whatever is
- * there, so there can be covers under it, and a page pushed over a cover lands below it. All of them close.
+ * there, so there can be covers under it, and a page pushed over a cover lands below it.
  */
 export function useLeavePlayerBelow(): (push: () => void) => void {
   const navigation = useNavigationContainerRef();
