@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => ({
   showToast: vi.fn(),
   openPlayDrawer: vi.fn(),
   activeBoard: { boardType: 'kilter', layoutId: 1, sizeId: 2, setIds: '3', angle: 40 } as ActiveBoard,
+  gymWalls: { keys: new Set<string>(), listingKnown: true },
   activeClimbUuid: null as string | null,
   suggestionSource: null as SuggestionSource,
   activeClimbSubscription: vi.fn(),
@@ -71,6 +72,7 @@ const mocks = vi.hoisted(() => ({
 const VIEW_ONLY_BOARD = { boardName: 'tension', layoutId: 9, sizeId: 5, setIds: '1,2', angle: 35 };
 const VIEW_ONLY_AT_20 = { ...VIEW_ONLY_BOARD, angle: 20, angleFollowsClimb: true };
 
+vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({ useGymWallKeys: () => mocks.gymWalls }));
 // Only the React hook is stubbed. The paged drain is the pure-TS half of the
 // package, and stubbing it would make every assertion below about page fetching
 // vacuous — so it comes from the real module via its subpath export.
@@ -551,11 +553,10 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
     const climbA = { ...makeClimb('a'), angle: 20 };
     const climbB = makeClimb('b');
     const fetchPage = vi.fn();
-    const { result } = renderActivation(fetchPage, { allClimbs: [climbA, climbB], viewOnlyBoard: VIEW_ONLY_BOARD });
-
+    // The list holds the climb's newer log at 25; the row tapped is the one at 20.
+    const allClimbs = [{ ...climbA, angle: 25 }, climbB];
+    const { result } = renderActivation(fetchPage, { allClimbs, viewOnlyBoard: VIEW_ONLY_BOARD });
     await result.current.activate(climbA);
-
-    const viewOnlyOptions = mocks.openPlayDrawer.mock.calls[0][1];
     expect(mocks.openPlayDrawer).toHaveBeenCalledWith(climbA, {
       boardConfig: VIEW_ONLY_AT_20,
       previewQueueItem: expect.objectContaining({ climb: climbA, suggested: true }),
@@ -566,7 +567,6 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
         climbs: [climbA, climbB],
       }),
     });
-    expect(viewOnlyOptions.boardConfig).not.toBe(VIEW_ONLY_BOARD);
     expect(mocks.activate).not.toHaveBeenCalled();
     expect(mocks.setCurrentClimb).not.toHaveBeenCalled();
     expect(mocks.refreshPlaylistSuggestionSource).not.toHaveBeenCalled();

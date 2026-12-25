@@ -731,26 +731,26 @@ export function usePlaySelectionController({
   const displayedClimbUuidRef = useRef(displayedClimbUuid);
   displayedClimbUuidRef.current = displayedClimbUuid;
   const handleSimilarClimbPress = useCallback(
-    (tappedClimb: Climb, strip: Climb[] = []) => {
-      const similarClimb = climbAtAngle(tappedClimb, similarTrack.listedAngle);
-      const similarClimbs = strip.map((climb) => climbAtAngle(climb, similarTrack.listedAngle));
+    (similarClimb: Climb, similarClimbs: Climb[] = []) => {
       clearPreviewCommitOptions();
       const drivingNow = drivingWallAtPick(driving, pickWindow);
       const previewOnly =
         getSimilarClimbTapMode(viewer, { inSharedSession: browseByDefault, driving: drivingNow }) === 'preview' ||
         showBoardMismatch ||
         !drivingNow;
+      // A climb that goes up keeps the angle the strip gave it.
+      const listedAngle = previewOnly ? similarTrack.listedAngle : undefined;
       const track = createPlaylistSuggestionSource({
         playlistUuid: `similar:${displayedClimbUuidRef.current ?? similarClimb.uuid}`,
-        activatedClimb: toQueueClimb(similarClimb),
-        climbs: toQueueClimbs(similarClimbs),
+        activatedClimb: toQueueClimb(climbAtAngle(similarClimb, listedAngle)),
+        climbs: toQueueClimbs(similarClimbs.map((climb) => climbAtAngle(climb, listedAngle))),
         boardKey: previewOnly ? similarTrack.boardKey : similarTrack.committedBoardKey,
         label: similarTrack.label,
       });
       clearMirror();
       setIsTickBarActive(false);
       if (previewOnly) {
-        setDrawerPreviewItem(climbToQueueItem(similarClimb));
+        setDrawerPreviewItem(climbToQueueItem(climbAtAngle(similarClimb, listedAngle)));
         setDrawerPreviewSuggestionSource(track);
         // A different climb is on screen now, so it is not the lit one.
         setDrawerPreviewIsWallClimb(false);

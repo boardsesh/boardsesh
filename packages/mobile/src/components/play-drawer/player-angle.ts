@@ -1,4 +1,5 @@
 import { boardAtClimbAngle } from '../../lib/boards/board-angle-rule';
+import { resolveClimbRenderBoard, type ClimbRenderBoardClimb } from '../../lib/boards/climb-render-board';
 import type { BoardConfig } from './play-drawer-types';
 
 /**
@@ -11,10 +12,14 @@ export function resolvePlayerBoard(board: BoardConfig, isPreview: boolean): Boar
 
 /**
  * The angle the player beside the MiniPlayer shows, for the bar's own pill and
- * sheet: the board's, or the previewed climb's where the angle follows it.
+ * sheet: the board's, or the one the previewed climb is drawn at where the
+ * angle follows it, on whichever board that is.
  */
-export function playerShownAngle(board: BoardConfig, previewed: { angle?: number | null } | null | undefined): number {
-  return boardAtClimbAngle(board, previewed).angle;
+export function playerShownAngle(board: BoardConfig, previewed: ClimbRenderBoardClimb | null | undefined): number {
+  const drawnOn = board.angleFollowsClimb
+    ? resolveClimbRenderBoard(previewed, board, { loadMissingSpray: false })?.boardConfig
+    : null;
+  return (drawnOn ?? board).angle;
 }
 
 /**

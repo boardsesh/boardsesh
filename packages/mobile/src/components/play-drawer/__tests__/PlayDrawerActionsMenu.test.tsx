@@ -195,6 +195,15 @@ describe('PlayDrawerActionsMenu', () => {
     expect(queue.playNext).toHaveBeenCalledWith(expect.objectContaining({ queueItemUuid: undefined }));
   });
 
+  it('queues the climb it is handed for the queue, not the one shown at its own angle', () => {
+    const queuedClimb = { ...makeProps().climb, angle: 25 };
+    const { container } = render(createElement(PlayDrawerActionsMenu, makeProps({ queuedClimb })));
+    tap(container, 'mobile.climbActions.playNext');
+    tap(container, 'mobile.climbActions.playLast');
+    expect(queue.playNext.mock.calls[0][0].item.climb).toBe(queuedClimb);
+    expect(queue.addToQueue.mock.calls[0][0].climb).toBe(queuedClimb);
+  });
+
   it('is the climb-actions ⋯, named for a screen reader and the web smoke test', () => {
     const { getByLabelText } = render(createElement(PlayDrawerActionsMenu, makeProps()));
     expect(getByLabelText('playView.actionBar.climbActionsAria').getAttribute('data-icon')).toBe('more');

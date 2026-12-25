@@ -43,7 +43,7 @@ import { useActiveBoard } from '../lib/graphql/use-active-board';
 import { useSetBoardAngle } from '../lib/boards/use-set-board-angle';
 import { useSwitchBoard, type SwitchBoardOutcome } from '../lib/boards/use-switch-board';
 import { useGymBoards } from '../lib/graphql/hooks/use-gym-boards';
-import { useReachableBoardKeys } from './queue/use-reachable-board-keys';
+import { usePreviewBoard } from '../lib/boards/use-preview-board';
 import { formatActiveBoardLabel } from '../lib/boards/active-board-label';
 import { track } from '../lib/analytics';
 import { trackQueueSheetOpened } from '../lib/queue-navigation-analytics';
@@ -575,7 +575,11 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const sharedId = shared?.options?.previewQueueItem?.uuid;
   // Releasing the preview (including a closed tablet pane) releases its art.
   // A stale close cannot clear a newer selection or its override.
-  const boardConfigOverride = overrideState?.sharedId === sharedId ? (overrideState?.config ?? null) : null;
+  const openedOn = overrideState?.sharedId === sharedId ? (overrideState?.config ?? null) : null;
+  // `reachableBoardKeys` goes to both player surfaces: the iPad pane renders its
+  // own PlayDrawer from `playDrawerPaneProps`, so reading it only in the phone
+  // route would leave the pane offering the switch at the gym's other boards.
+  const { board: boardConfigOverride, reachableBoardKeys } = usePreviewBoard(openedOn, activeBoard ?? null);
 
   const activeBoardConfig: BoardConfig | null = useMemo(
     () =>
@@ -1196,11 +1200,6 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   gymBoardsRef.current = gymBoards;
   const activeBoardRef = useRef(activeBoard);
   activeBoardRef.current = activeBoard;
-  // Handed to both player surfaces so a climb on a board at this gym offers the
-  // walk (Put on {board}) rather than Switch to {board}. The iPad pane renders
-  // its own PlayDrawer from `playDrawerPaneProps`, so computing this only in the
-  // phone route would leave the pane offering the switch.
-  const reachableBoardKeys = useReachableBoardKeys(activeBoard);
 
   const handleSelectGymWall = useCallback(
     (board: UserBoard) => {

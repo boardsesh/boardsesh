@@ -106,7 +106,10 @@ const activeBoard = vi.hoisted(() => {
 
 // Owned boards returned by useMyBoards. Empty by default; the switch-board tests
 // populate it with a board that loosely-matches an opened climb's override.
-const gymRoster = vi.hoisted(() => ({ boards: undefined as unknown[] | undefined }));
+const gymRoster = vi.hoisted(() => ({
+  boards: undefined as unknown[] | undefined,
+  walls: { keys: new Set<string>(), listingKnown: true },
+}));
 const switchBoardMock = vi.hoisted(() =>
   vi.fn(async (_target: { uuid: string }, _current: unknown, _source?: string) => 'switched' as const),
 );
@@ -381,7 +384,7 @@ vi.mock('../queue-snackbar-provider', () => ({
 // not mount. An empty roster is the single-board gym, which is what these tests
 // describe.
 vi.mock('../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => ({ data: gymRoster.boards }) }));
-vi.mock('../queue/use-reachable-board-keys', () => ({ useReachableBoardKeys: () => new Set<string>() }));
+vi.mock('../queue/use-reachable-board-keys', () => ({ useGymWallKeys: () => gymRoster.walls }));
 
 vi.mock('../../lib/boards/use-switch-board', () => ({
   useSwitchBoard: () => switchBoardMock,
@@ -506,6 +509,14 @@ function Probe({ onHost, onRoute }: { onHost: (host: HostValue) => void; onRoute
 
 function renderHost(onHost: (host: HostValue) => void, onRoute: (route: RouteValue) => void = () => {}) {
   return render(createElement(DrawerHostProvider, null, createElement(Probe, { onHost, onRoute })));
+}
+
+/** Every value the host hands out, once it has mounted. */
+async function mountedHosts(): Promise<HostValue[]> {
+  const hosts: HostValue[] = [];
+  renderHost((host) => hosts.push(host));
+  await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+  return hosts;
 }
 
 describe('drawer copied content withdrawal', () => {
@@ -2170,9 +2181,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
   });
 
   it('forwards the playlist suggestion source through openTarget.options', async () => {
-    const hosts: Array<HostValue> = [];
-    renderHost((host) => hosts.push(host));
-    await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+    const hosts = await mountedHosts();
 
     const sourceItem = makeQueueItem('queue-source', 'pane-source-climb');
     const previewItem = makeQueueItem('queue-preview-2', 'pane-preview-2');
@@ -2201,9 +2210,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
   });
 
   it('applies a cross-board override to the pane board while the wall column stays on the stored board', async () => {
-    const hosts: Array<HostValue> = [];
-    renderHost((host) => hosts.push(host));
-    await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+    const hosts = await mountedHosts();
 
     const override: BoardConfig = {
       boardName: 'tension',
@@ -2274,9 +2281,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
     });
 
     it('mounts on the first open with the board the player shows, and closes again', async () => {
-      const hosts: Array<HostValue> = [];
-      renderHost((host) => hosts.push(host));
-      await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+      const hosts = await mountedHosts();
       expect(angleSheet.props).toBeNull();
 
       act(() => hosts.at(-1)?.openAnglePicker('climb-a'));
@@ -2288,9 +2293,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
     });
 
     it("changes the angle the way the player's pill does: crew path and AngleChanged", async () => {
-      const hosts: Array<HostValue> = [];
-      renderHost((host) => hosts.push(host));
-      await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+      const hosts = await mountedHosts();
       act(() => hosts.at(-1)?.openAnglePicker());
       await waitFor(() => expect(angleSheet.props?.visible).toBe(true));
       analytics.track.mockClear();
@@ -2303,9 +2306,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
     });
 
     it("follows a foreign-board climb's override, as the pane's pill does", async () => {
-      const hosts: Array<HostValue> = [];
-      renderHost((host) => hosts.push(host));
-      await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+      const hosts = await mountedHosts();
       const override: BoardConfig = { boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 55 };
       const climb = makeQueueItem('queue-x', 'pane-angle-bar').climb as unknown as Climb;
       act(() => hosts.at(-1)?.openPlayDrawer(climb, { boardConfig: { ...override, angleFollowsClimb: true } }));
@@ -2320,13 +2321,16 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
       act(() => hosts.at(-1)?.playDrawerPaneProps?.onAngleChange(30));
       expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toEqual({ ...override, angle: 30 });
       expect(hosts.at(-1)?.boardPanelProps?.boardConfig).toMatchObject({ boardName: 'kilter', angle: 40 });
+      // At a gym that has the board its climbs can go up, so the angle it opened at holds.
+      gymRoster.walls = { keys: new Set(['tension:8']), listingKnown: true };
+      act(() => hosts.at(-1)?.openPlayDrawer(climb, { boardConfig: { ...override, angleFollowsClimb: true } }));
+      expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toEqual(override);
+      gymRoster.walls = { keys: new Set(), listingKnown: true };
     });
   });
 
   it('bumps openTarget.nonce when the same climb is re-opened so the pane re-applies', async () => {
-    const hosts: Array<HostValue> = [];
-    renderHost((host) => hosts.push(host));
-    await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+    const hosts = await mountedHosts();
 
     const climb = makeQueueItem('queue-x', 'pane-renonce-1').climb as unknown as Climb;
     act(() => {
@@ -2408,9 +2412,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
       }
     });
     try {
-      const hosts: Array<HostValue> = [];
-      renderHost((host) => hosts.push(host));
-      await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+      const hosts = await mountedHosts();
       act(() => {
         router.back();
         hosts.at(-1)?.openPlayDrawer(makeQueueItem('queue-handoff', 'handoff-open').climb as unknown as Climb);
@@ -2429,9 +2431,7 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
   it('navigates to /play and leaves the pane open target null on compact width', async () => {
     // Compact width has no persistent pane — the open falls back to the /play route.
     layoutCfg.widthClass = 'compact';
-    const hosts: Array<HostValue> = [];
-    renderHost((host) => hosts.push(host));
-    await waitFor(() => expect(hosts.at(-1)).toBeDefined());
+    const hosts = await mountedHosts();
 
     const climb = makeQueueItem('queue-x', 'pane-compact-1').climb as unknown as Climb;
     act(() => {

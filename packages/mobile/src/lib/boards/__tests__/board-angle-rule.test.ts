@@ -6,6 +6,7 @@ import {
   boardAtPickedAngle,
   climbAtAngle,
   isPickedAngle,
+  openPreviewAtClimb,
   playlistPageAngle,
 } from '../board-angle-rule';
 import { resolveClimbRenderBoard } from '../climb-render-board';
@@ -85,6 +86,15 @@ describe('the player', () => {
     expect(playerShownAngle(FOLLOWING, null)).toBe(25);
     expect(playerShownAngle(CHOSEN, climbAt(50))).toBe(25);
   });
+
+  // A list opened on a spray wall, then a Kilter climb swiped to: the player
+  // draws it on its own board at its own angle, and the pill has to agree.
+  it('shows the MiniPlayer the angle of a climb from another board than the one opened', () => {
+    const wall = { ...FOLLOWING, boardName: 'spray', layoutId: 9001, angle: 20 };
+    const drawnAt = resolveClimbRenderBoard(climbAt(50), wall, { loadMissingSpray: false })?.boardConfig.angle;
+    expect(drawnAt).toBe(50);
+    expect(playerShownAngle(wall, climbAt(50))).toBe(drawnAt);
+  });
 });
 
 describe('climbAtAngle', () => {
@@ -92,6 +102,33 @@ describe('climbAtAngle', () => {
     const similar = climbAt(null);
     expect(climbAtAngle(similar, 50)).toEqual({ ...similar, angle: 50 });
     expect(climbAtAngle(similar, undefined)).toBe(similar);
+  });
+});
+
+describe('openPreviewAtClimb', () => {
+  const own = { boardType: 'tension', layoutId: 9, angle: 40 };
+  const nowhereHere = { keys: new Set<string>(), listingKnown: true };
+  const newest = { uuid: 'twice', angle: 25 };
+  const tapped = { uuid: 'twice', angle: 50 };
+  const other = { uuid: 'other', angle: 30 };
+
+  it('walks the tapped climb in the place of the same climb at another angle', () => {
+    const opened = openPreviewAtClimb({ board: CHOSEN, climb: tapped, climbs: [other, newest] }, own, nowhereHere);
+    expect(opened).toEqual({ board: { ...FOLLOWING, angle: 50 }, climbs: [other, tapped] });
+  });
+
+  it('keeps the list as the same array when the tapped climb is already in it, or not at all', () => {
+    for (const climbs of [[other, tapped], [other]]) {
+      expect(openPreviewAtClimb({ board: CHOSEN, climb: tapped, climbs }, own, nowhereHere).climbs).toBe(climbs);
+    }
+  });
+
+  it('changes nothing for climbs that can go up here', () => {
+    const climbs = [other, newest];
+    const atThisGym = { keys: new Set(['kilter:8']), listingKnown: true };
+    const opened = openPreviewAtClimb({ board: CHOSEN, climb: tapped, climbs }, own, atThisGym);
+    expect(opened).toEqual({ board: { ...CHOSEN, angle: 50 }, climbs });
+    expect(opened.climbs).toBe(climbs);
   });
 });
 
