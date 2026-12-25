@@ -201,6 +201,7 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
     // while offline, when neither the drain nor the pull can refresh them.
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['localTicks', 'climb-1'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['localTicks', 'list'] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['localTicks', 'climbLater'] });
 
     // A bare drain would push the tick and stop, leaving the climb list showing
     // the pre-tick grade on a downloaded board until the next foreground sync.

@@ -24,7 +24,7 @@ import type { OfflineDatabase, SqlExecutor } from '../database';
 import { applyBusyTimeout } from '../db/pragmas';
 import { DELETIONS_CHECKPOINT_KEY, getCheckpointKey } from './checkpoints';
 import { DELETIONS_COVERAGE_EPOCH_FLOOR_MS, DELETIONS_COVERAGE_KEY, DELETIONS_COVERAGE_MAX_AGE_MS } from './retention';
-import { USER_DATA_TABLES } from './table-config';
+import { TABLE_CONFIGS, USER_DATA_TABLES } from './table-config';
 
 // The key itself lives in retention.ts (dependency-free, so sign-out's
 // checkpoint teardown can clear it without importing this module).
@@ -103,8 +103,8 @@ export function evaluateDeletionsCoverage(coverageAt: number | null, nowMs: numb
  * cycle that follows re-pulls them from the epoch.
  *
  * WHAT IS DELETED: the rows of every USER_DATA_TABLES entry (ticks, playlists,
- * playlist climbs, favourites, the three follow tables), each of their
- * `checkpoint:<table>` keys, and the single `checkpoint:deletions` key. Rewinding
+ * playlist climbs, favourites, climb later, the three follow tables), each of
+ * their `checkpoint:<table>` keys and coverage markers, and the single `checkpoint:deletions` key. Rewinding
  * a checkpoint alone would not do: the delta resolver never re-emits a row the
  * server deleted, so a row that lost its tombstone can only be removed by
  * deleting it locally.
@@ -176,8 +176,13 @@ export async function resetUserDataForLostCoverage(
     for (const tableName of USER_DATA_TABLES) {
       await deleteMetaKey(txn, getCheckpointKey(tableName));
     }
-    // The empty opinion cache cannot answer absence until its replay finishes.
-    await deleteMetaKey(txn, getCheckpointKey('climb-opinions-mode'));
+    // An emptied table cannot answer "no row" until its replay finishes.
+    for (const tableName of USER_DATA_TABLES) {
+      const coverage = TABLE_CONFIGS[tableName].optionalOnServer?.coverage;
+      if (coverage) {
+        await deleteMetaKey(txn, getCheckpointKey(coverage));
+      }
+    }
     await deleteMetaKey(txn, DELETIONS_CHECKPOINT_KEY);
 
     // Stamped LAST, inside the same transaction as the deletes it justifies.

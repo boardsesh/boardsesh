@@ -19639,6 +19639,38 @@ export type BoardseshGradesForAnglesQuery = {
   }>;
 };
 
+export type MyClimbLaterQueryVariables = Exact<{ [key: string]: never }>;
+
+export type MyClimbLaterQuery = {
+  __typename?: 'Query';
+  myClimbLater: Array<{
+    __typename?: 'ClimbLaterEntry';
+    boardType: string;
+    climbUuid: string;
+    angle?: number | null;
+    isMirror: boolean;
+    savedAt: string;
+  }>;
+};
+
+export type AddClimbLaterMutationVariables = Exact<{
+  input: AddClimbLaterInput;
+}>;
+
+export type AddClimbLaterMutation = { __typename?: 'Mutation'; addClimbLater: boolean };
+
+export type RemoveClimbLaterMutationVariables = Exact<{
+  input: RemoveClimbLaterInput;
+}>;
+
+export type RemoveClimbLaterMutation = { __typename?: 'Mutation'; removeClimbLater: boolean };
+
+export type ClearClimbLaterMutationVariables = Exact<{
+  savedBefore: Scalars['String']['input'];
+}>;
+
+export type ClearClimbLaterMutation = { __typename?: 'Mutation'; clearClimbLater: number };
+
 export type GetClimbLogsQueryVariables = Exact<{
   input: ClimbLogsInput;
 }>;
@@ -27342,6 +27374,140 @@ export const BoardseshGradesForAnglesDocument = {
     },
   ],
 } as unknown as DocumentNode<BoardseshGradesForAnglesQuery, BoardseshGradesForAnglesQueryVariables>;
+export const MyClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'MyClimbLater' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myClimbLater' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'savedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MyClimbLaterQuery, MyClimbLaterQueryVariables>;
+export const AddClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AddClimbLater' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'AddClimbLaterInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'addClimbLater' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AddClimbLaterMutation, AddClimbLaterMutationVariables>;
+export const RemoveClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RemoveClimbLater' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'RemoveClimbLaterInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'removeClimbLater' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RemoveClimbLaterMutation, RemoveClimbLaterMutationVariables>;
+export const ClearClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ClearClimbLater' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'savedBefore' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'clearClimbLater' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'savedBefore' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'savedBefore' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClearClimbLaterMutation, ClearClimbLaterMutationVariables>;
 export const GetClimbLogsDocument = {
   kind: 'Document',
   definitions: [

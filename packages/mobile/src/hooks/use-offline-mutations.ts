@@ -139,7 +139,7 @@ export type FavoriteInput = {
   angle: number;
 };
 
-function scheduleDrain(
+export function scheduleDrain(
   db: OfflineDatabase,
   queryClient: ReturnType<typeof useQueryClient>,
   graphqlFetch: GraphQLFetch,
@@ -343,7 +343,7 @@ export async function addFavoriteLocal(db: OfflineDatabase, input: FavoriteInput
 
 type EnqueueOutcome = { result: EnqueueResult | null };
 
-function newEnqueueOutcome(): EnqueueOutcome {
+export function newEnqueueOutcome(): EnqueueOutcome {
   return { result: null };
 }
 
@@ -354,7 +354,7 @@ function newEnqueueOutcome(): EnqueueOutcome {
  * case, a REVIVED dead letter is a recovery worth counting (#4331), and a
  * suppression that still happened is the alarm it always was.
  */
-function reportEnqueueOutcome(tableName: string, operation: 'create' | 'delete', outcome: EnqueueOutcome): void {
+export function reportEnqueueOutcome(tableName: string, operation: 'create' | 'delete', outcome: EnqueueOutcome): void {
   const { result } = outcome;
   if (result === null || result.inserted) {
     return;

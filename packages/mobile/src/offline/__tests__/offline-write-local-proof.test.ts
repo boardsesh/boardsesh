@@ -49,6 +49,25 @@ afterEach(() => {
   db.close();
 });
 
+describe('Climb later proof after finalization', () => {
+  const target = { boardType: 'kilter', climbUuid: 'climb' };
+  const proof = (operation: 'create' | 'delete' | 'update') =>
+    hasOfflineWriteLocalProof(db, { tableName: 'user_climb_later', deliveryId: 'id', operation, target }, 'owner');
+
+  it('follows the owned row, on its own board, once no tap is waiting', async () => {
+    const insert = `INSERT INTO user_climb_later (board_type, climb_uuid, saved_at, user_id) VALUES (?, 'climb', 'then', 'owner')`;
+    await db.runAsync(insert, ['tension']);
+    expect(await proof('create')).toBe(false);
+    expect(await proof('delete')).toBe(true);
+    await db.runAsync(insert, ['kilter']);
+    expect(await proof('create')).toBe(true);
+    expect(await proof('delete')).toBe(false);
+    expect(await proof('update')).toBe(false);
+    await enqueue(db, 'user_climb_later', 'delete', target, 'newer-tap');
+    expect(await proof('create')).toBe(false);
+  });
+});
+
 describe('favorite proof after finalization', () => {
   const target = { boardName: 'kilter', climbUuid: 'climb', angle: 40 };
   const proof = (operation: 'create' | 'delete' | 'update') =>

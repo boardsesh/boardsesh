@@ -1102,7 +1102,7 @@ Mobile captures the account generation, account wipe epoch and nine-second
 deadline once for a tick and its outbox-only fallback. Both paths and the direct
 save use the same tick UUID. A sign-out or account wipe invalidates pending
 writes. Compacting storage interrupts sync while preserving these writes.
-Opposite taps on the same favorite, follow or playlist wait in tap order across
+Opposite taps on the same favorite, Climb later save, follow or playlist wait in tap order across
 retries. A favorite covers every angle of that climb on that board. Unfollowing
 a setter can also remove a linked user follow, so all follows wait in one queue.
 Each tap has nine seconds starting at the tap. If that time runs out before the
@@ -1478,7 +1478,7 @@ Card lifecycle, since no single event covers it:
 On sign-out (`runSignedOutCleanup`, for the explicit, forced and expiry sign-outs alike):
 
 1. Cancel any in-progress sync pull or mutation queue drain.
-2. Delete the user data tables from SQLite (`USER_DATA_TABLES_TO_CLEAR` in `packages/mobile/src/db/connection.ts`: ticks, playlists, favourites, follows, `followed_author_snapshots`, `pending_mutations` and `spray_walls`), the spray walls' climbs, and the first-ascent names. Board reference data stays, so a 150-200MB download is not fetched again. The explicit sign-out deletes the downloads too.
+2. Delete the user data tables from SQLite (`USER_DATA_TABLES_TO_CLEAR` in `packages/mobile/src/db/connection.ts`: ticks, playlists, favourites, climbs saved for later, follows, `followed_author_snapshots`, `pending_mutations` and `spray_walls`), the spray walls' climbs, and the first-ascent names. Board reference data stays, so a 150-200MB download is not fetched again. The explicit sign-out deletes the downloads too.
 3. Clear the TanStack Query cache.
 4. Reset `syncEnabledBoards`, the `offlineBoardsV1` snapshots and the sync status, through `resetOfflineAccountSettings` in `packages/mobile/src/offline/account-boundary.ts` (board names must not survive into the next account on a shared device).
 5. On new login, sync pull client fetches the new user's data (small, seconds).
@@ -1948,3 +1948,36 @@ Downloaded spray climbs count a local send at the same angle after a restart. A 
 When correcting a rejected move, a queued note inherits the repaired angle. A later deliberate angle change keeps its destination and vote time. The last correction runs after the queued edits, so an intermediate move cannot clear a vote at the final destination. Rejected spray sends use the original status and angle to distinguish a failed conversion from an edit to a confirmed send. A parked edit has never reached the server and cannot cancel a confirmed send.
 
 The SQLite views and nullable `mutation_group_uuid` column keep schema version 16. Only a server-confirmed group can expand one local edit to other tick UUIDs. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).
+
+## Climb later on the phone
+
+The climbs a climber saved to come back to ([#6002](https://github.com/boardsesh/boardsesh/issues/6002)). `docs/product/climb-later.md` has the rules and the server half. This is the phone's.
+
+| Part | Where |
+| --- | --- |
+| Table `user_climb_later`, one row per climb | `packages/shared/offline-sync/src/db/climb-later-table.ts` |
+| Save, remove and the phone's half of Clear list | `packages/mobile/src/hooks/climb-later-offline-writes.ts` |
+| The send rule | `packages/shared/climb-actions/src/climb-later-send-rule.ts` |
+| Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
+| What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
+| The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+
+**The table does not raise the schema version**, for the reason `board_climb_ratings` does not: the previous stable bundle must still open the database. A trigger empties the table and its markers when the owner stamp goes, so an older bundle's sign-out clears it too.
+
+**An older server.** One unknown field makes GraphQL refuse the whole document, and one failed table ends the pull. `optionalOnServer` in `table-config.ts` marks a user table whose query a server may not have: "Cannot query field" for it skips that table, leaves its checkpoint alone and lets the rest of the pull finish (`sync/optional-tables.ts`). Climb opinions use the same path. Any other error still ends the pull.
+
+**The coverage marker.** `checkpoint:climb-later-mode` is `read` once a pull has reached the end of the table, `off` when the server does not serve it, and absent before either. `user_data_complete` cannot stand in for it: phones hold that from before the table existed. Without `read`, the local reader answers "cannot say", never an empty list, and the store asks `myClimbLater`. A server that does not know that query either leaves `isReady` false, and buttons stay hidden. Losing deletion coverage and signing out clear the marker.
+
+**Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way. It carries the `savedAt` of the save it takes off, so a save made later on another phone stays.
+
+**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).
+
+**A send** takes a climb off without a request. The list is worked out again from SQLite whenever `['localTicks']` is refreshed, which every logged, edited, deleted or pulled tick does. `myClimbLater` is deliberately not refreshed by a tick. Where there is no local database, the save itself tells the store (`noteTick`).
+
+Known limits:
+
+- The phone has no table of duplicate climbs. A send logged on a duplicate of the saved climb takes it off once the tick has been pulled back under the saved climb's uuid, or when the list is read from the server.
+- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list.
+- When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
+
+**After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.

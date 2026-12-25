@@ -393,6 +393,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
             void queryClient.invalidateQueries({ queryKey: ['localTicks', 'list'] });
             // Home's This week card and projects shelf read the same rows; offline, nothing drains to refresh them.
             void queryClient.invalidateQueries({ queryKey: ['localTicks', 'activity'] });
+            void queryClient.invalidateQueries({ queryKey: ['localTicks', 'climbLater'] }); // A send takes the climb off.
             startSyncCycle();
 
             return toSavedTickShape(variables.input, tickUuid);

@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from 'vitest';
+import { db, DISK_MESSAGE, notifyOutboxChangedMock, withFailingTransactions } from './offline-mutation-fixture';
+import { enqueue, stampLocalUserId } from '@boardsesh/offline-sync';
+import type { ClimbLaterSave } from '@boardsesh/climb-actions';
+import {
+  addClimbLaterLocal,
+  clearClimbLaterLocal,
+  climbLaterAddKey,
+  climbLaterRemoveKey,
+  removeClimbLaterLocal,
+} from '../climb-later-offline-writes';
+
+vi.mock('../../lib/error-reporting', () => ({ reportHandledError: vi.fn(), addErrorBreadcrumb: vi.fn() }));
+
+const T1 = '2026-12-01T10:00:00.000Z';
+const T2 = '2026-12-01T11:00:00.000Z';
+const T3 = '2026-12-01T12:00:00.000Z';
+const save = (climbUuid: string, savedAt = T1, angle: number | null = 40): ClimbLaterSave => ({
+  boardType: 'kilter',
+  climbUuid,
+  angle,
+  isMirror: true,
+  savedAt,
+});
+
+const saved = () => db.getAllAsync('SELECT climb_uuid, angle, saved_at FROM user_climb_later ORDER BY climb_uuid');
+const queued = async () =>
+  (
+    await db.getAllAsync<{ operation: string; status: string; payload: string }>(
+      'SELECT operation, status, payload FROM pending_mutations ORDER BY id',
+    )
+  ).map(({ operation, status, payload }) => ({ operation, status, ...(JSON.parse(payload) as object) }));
+/** What the drainer does with a write the server refuses for good. */
+const setQueuedAside = () => db.runAsync("UPDATE pending_mutations SET status = 'dead_letter'");
+
+describe('saving a climb', () => {
+  it('writes the row and queues the same save', async () => {
+    await stampLocalUserId(db, 'viewer');
+    await addClimbLaterLocal(db, 'viewer', save('one'));
+
+    expect(await db.getAllAsync('SELECT * FROM user_climb_later')).toEqual([
+      {
+        board_type: 'kilter',
+        climb_uuid: 'one',
+        angle: 40,
+        is_mirror: 1,
+        saved_at: T1,
+        user_id: 'viewer',
+        created_at: T1,
+        updated_at: T1,
+      },
+    ]);
+    expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...save('one') }]);
+    expect(notifyOutboxChangedMock).toHaveBeenCalledOnce();
+  });
+
+  it('again sends the new time and angle, not those of the save still waiting', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one', T1, 40));
+    await addClimbLaterLocal(db, 'viewer', save('one', T2, 25));
+    expect(await saved()).toEqual([{ climb_uuid: 'one', angle: 25, saved_at: T2 }]);
+    expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...save('one', T2, 25) }]);
+  });
+
+  it('leaves neither row nor queue entry when the phone cannot write', async () => {
+    const failing = withFailingTransactions(db, 1, DISK_MESSAGE);
+    await expect(addClimbLaterLocal(failing, 'viewer', save('one'))).rejects.toThrow(DISK_MESSAGE);
+    expect(await saved()).toEqual([]);
+    expect(await queued()).toEqual([]);
+  });
+});
+
+describe('taking a climb off', () => {
+  it('cancels the save still waiting and sends the time of the save it takes off', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one'));
+    await removeClimbLaterLocal(db, 'viewer', save('one'));
+    expect(await saved()).toEqual([]);
+    expect(await queued()).toEqual([
+      { operation: 'delete', status: 'pending', boardType: 'kilter', climbUuid: 'one', savedAt: T1 },
+    ]);
+  });
+
+  it('keeps a newer save this phone has pulled since', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one', T2));
+    await removeClimbLaterLocal(db, 'viewer', save('one', T1));
+    expect(await saved()).toEqual([{ climb_uuid: 'one', angle: 40, saved_at: T2 }]);
+  });
+
+  it('replaces a write that was set aside after failing', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one'));
+    await setQueuedAside();
+    await removeClimbLaterLocal(db, 'viewer', save('one'));
+    expect((await queued()).map(({ operation, status }) => [operation, status])).toEqual([['delete', 'pending']]);
+  });
+});
+
+describe('another account’s database', () => {
+  it('is never written to', async () => {
+    await stampLocalUserId(db, 'someone-else');
+    await expect(addClimbLaterLocal(db, 'viewer', save('one'))).rejects.toThrow('another account');
+    await expect(removeClimbLaterLocal(db, 'viewer', save('one'))).rejects.toThrow('another account');
+    await expect(clearClimbLaterLocal(db, 'viewer', T3)).rejects.toThrow('another account');
+    expect(await saved()).toEqual([]);
+    expect(await queued()).toEqual([]);
+  });
+});
+
+describe('clearing the list', () => {
+  it('drops every save up to that time, waiting and set aside alike, and nothing else', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('refused'));
+    await setQueuedAside();
+    await addClimbLaterLocal(db, 'viewer', save('waiting', T2));
+    await addClimbLaterLocal(db, 'viewer', save('since', T3));
+    await removeClimbLaterLocal(db, 'viewer', save('taken-off'));
+    await enqueue(db, 'user_favorites', 'create', { climbUuid: 'one', boardName: 'kilter', savedAt: T1 }, 'heart');
+
+    await clearClimbLaterLocal(db, 'viewer', T2);
+
+    expect(await saved()).toEqual([{ climb_uuid: 'since', angle: 40, saved_at: T3 }]);
+    expect((await queued()).map((write) => [write.operation, (write as unknown as ClimbLaterSave).climbUuid])).toEqual([
+      ['create', 'since'],
+      ['delete', 'taken-off'],
+      ['create', 'one'],
+    ]);
+  });
+});
+
+it('keys a climb by board and uuid, whatever the angle', () => {
+  expect(climbLaterAddKey(save('one', T1, 40))).toBe('add:user_climb_later:kilter:one');
+  expect(climbLaterAddKey(save('one', T2, 25))).toBe(climbLaterAddKey(save('one')));
+  expect(climbLaterRemoveKey(save('one'))).toBe('del:user_climb_later:kilter:one');
+});

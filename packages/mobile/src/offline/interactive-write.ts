@@ -101,7 +101,7 @@ const toggleWaiters = new WeakMap<OfflineDatabase, Map<string, Array<() => void>
 
 export async function runOrderedToggle(
   db: OfflineDatabase,
-  table: 'user_favorites' | 'user_follows' | 'setter_follows' | 'user_playlist_pins',
+  table: 'user_favorites' | 'user_climb_later' | 'user_follows' | 'setter_follows' | 'user_playlist_pins',
   identifier: string,
   operation: 'create' | 'delete',
   task: (txn: SqlExecutor) => Promise<void>,

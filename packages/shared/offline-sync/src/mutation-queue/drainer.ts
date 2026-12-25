@@ -8,6 +8,7 @@ import {
   observeOfflineWriteServerResponse,
 } from './delivery-journal';
 import { peekPending, markCompleted, recordFailure, type PendingMutation } from './queue';
+import { settleDeletedClimbReference } from './deleted-climb-reference';
 import {
   isGraphQLEmptyResponseError,
   isRetryable,
@@ -782,12 +783,11 @@ export async function drainMutationQueue(
           }
 
           if (isClimbReferenceToDeletedClimb(mutation.table_name, mutation.operation, error)) {
-            // A favourite, playlist add or tick edit whose target was deleted.
-            // Nothing is left to write and no retry can change that, so
-            // clear the row as delivered: a dead letter would sit in the "needs
-            // retry" list with a Retry that can never work. The next pull drops
-            // the local copy through the climb's tombstone.
-            await runLocalWriteWithRetry(() => markCompleted(db, mutation.id));
+            // A favourite, save, playlist add or tick edit whose target was deleted.
+            // Nothing is left to write and no retry can change that, so clear the
+            // row as delivered: a dead letter would sit in the "needs retry" list
+            // with a Retry that can never work.
+            await runLocalWriteWithRetry(() => settleDeletedClimbReference(db, mutation));
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
               tableName: mutation.table_name,

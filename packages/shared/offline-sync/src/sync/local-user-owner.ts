@@ -130,8 +130,9 @@ async function holdsAnotherAccountsRows(db: SqlExecutor, currentUserId: string):
        EXISTS (SELECT 1 FROM boardsesh_ticks WHERE user_id IS NOT NULL AND user_id <> ?)
        OR EXISTS (SELECT 1 FROM user_favorites WHERE user_id IS NOT NULL AND user_id <> ?)
        OR EXISTS (SELECT 1 FROM board_climb_ratings WHERE user_id <> ?)
+       OR EXISTS (SELECT 1 FROM user_climb_later WHERE user_id IS NOT NULL AND user_id <> ?)
      ) AS found`,
-    [currentUserId, currentUserId, currentUserId],
+    [currentUserId, currentUserId, currentUserId, currentUserId],
   );
   return Boolean(row?.found);
 }

@@ -15,6 +15,8 @@ const MUTATIONS: Record<string, string> = {
   DeleteTick: `mutation DeleteTick($uuid: ID!) { deleteTick(uuid: $uuid) }`,
   AddFavorite: `mutation AddFavorite($input: AddFavoriteInput!) { addFavorite(input: $input) }`,
   RemoveFavorite: `mutation RemoveFavorite($input: RemoveFavoriteInput!) { removeFavorite(input: $input) }`,
+  AddClimbLater: `mutation AddClimbLater($input: AddClimbLaterInput!) { addClimbLater(input: $input) }`,
+  RemoveClimbLater: `mutation RemoveClimbLater($input: RemoveClimbLaterInput!) { removeClimbLater(input: $input) }`,
   CreatePlaylist: `mutation CreatePlaylist($input: CreatePlaylistInput!) { createPlaylist(input: $input) { uuid } }`,
   UpdatePlaylist: `mutation UpdatePlaylist($input: UpdatePlaylistInput!) { updatePlaylist(input: $input) { uuid } }`,
   DeletePlaylist: `mutation DeletePlaylist($playlistId: ID!) { deletePlaylist(playlistId: $playlistId) }`,
@@ -198,6 +200,22 @@ function buildDispatch(mutation: PendingMutation): MutationDispatch {
         case 'delete':
           return {
             mutationName: 'RemoveFavorite',
+            variables: { input: payload },
+          };
+        default:
+          throw new Error(`Unknown operation "${mutation.operation}" for table "${mutation.table_name}"`);
+      }
+
+    case 'user_climb_later':
+      switch (mutation.operation) {
+        case 'create':
+          return {
+            mutationName: 'AddClimbLater',
+            variables: { input: payload },
+          };
+        case 'delete':
+          return {
+            mutationName: 'RemoveClimbLater',
             variables: { input: payload },
           };
         default:

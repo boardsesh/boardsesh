@@ -41,6 +41,10 @@ type Documents = {
   '\n  query InstagramBetaScan($input: InstagramBetaScanInput!) {\n    instagramBetaScan(input: $input) {\n      scanned\n      parsed\n      missing {\n        shortcode\n        link\n        climbUuid\n        climbName\n        boardType\n        angle\n      }\n      alreadyLinked {\n        shortcode\n        link\n        climbUuid\n        climbName\n        boardType\n        angle\n      }\n      ambiguous {\n        shortcode\n        link\n        parsedName\n        boardType\n        angle\n        candidates {\n          climbUuid\n          name\n          layoutId\n          setterUsername\n        }\n      }\n      unmatched {\n        shortcode\n        link\n        parsedName\n        reason\n      }\n    }\n  }\n': typeof types.InstagramBetaScanDocument;
   '\n  query BoardseshGrade($boardName: String!, $climbUuid: String!, $angle: Int!) {\n    boardseshGrade(boardName: $boardName, climbUuid: $climbUuid, angle: $angle) {\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n': typeof types.BoardseshGradeDocument;
   '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n': typeof types.BoardseshGradesForAnglesDocument;
+  '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n': typeof types.MyClimbLaterDocument;
+  '\n  mutation AddClimbLater($input: AddClimbLaterInput!) {\n    addClimbLater(input: $input)\n  }\n': typeof types.AddClimbLaterDocument;
+  '\n  mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {\n    removeClimbLater(input: $input)\n  }\n': typeof types.RemoveClimbLaterDocument;
+  '\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n': typeof types.ClearClimbLaterDocument;
   '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n        upvotes\n        userVote\n        commentCount\n        sharedSends\n      }\n      cursor\n      hasMore\n      climberCount\n    }\n  }\n': typeof types.GetClimbLogsDocument;
   '\n  query GetClimbLogsWithoutSocial($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n': typeof types.GetClimbLogsWithoutSocialDocument;
   '\n  query ClimbStatsForAngles($boardName: String!, $climbUuid: ID!) {\n    climbStatsForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForAnglesDocument;
@@ -322,6 +326,14 @@ const documents: Documents = {
     types.BoardseshGradeDocument,
   '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n':
     types.BoardseshGradesForAnglesDocument,
+  '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n':
+    types.MyClimbLaterDocument,
+  '\n  mutation AddClimbLater($input: AddClimbLaterInput!) {\n    addClimbLater(input: $input)\n  }\n':
+    types.AddClimbLaterDocument,
+  '\n  mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {\n    removeClimbLater(input: $input)\n  }\n':
+    types.RemoveClimbLaterDocument,
+  '\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n':
+    types.ClearClimbLaterDocument,
   '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n        upvotes\n        userVote\n        commentCount\n        sharedSends\n      }\n      cursor\n      hasMore\n      climberCount\n    }\n  }\n':
     types.GetClimbLogsDocument,
   '\n  query GetClimbLogsWithoutSocial($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n':
@@ -942,6 +954,30 @@ export function graphql(
 export function graphql(
   source: '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n',
 ): (typeof documents)['\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n',
+): (typeof documents)['\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation AddClimbLater($input: AddClimbLaterInput!) {\n    addClimbLater(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation AddClimbLater($input: AddClimbLaterInput!) {\n    addClimbLater(input: $input)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {\n    removeClimbLater(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {\n    removeClimbLater(input: $input)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n',
+): (typeof documents)['\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

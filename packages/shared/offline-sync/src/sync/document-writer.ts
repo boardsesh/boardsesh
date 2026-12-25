@@ -9,6 +9,7 @@ import {
   withdrawnTombstoneBoardSql,
 } from './withdrawn-climb';
 import { getCheckpointKey } from './checkpoints';
+import { withoutQueuedClimbLaterChanges } from './climb-later-rows';
 
 const WITHDRAWN_CLIMB_REFERENCE_TABLES = ['board_climb_stats', 'board_climb_grades'] as const;
 
@@ -108,6 +109,12 @@ export async function writePullDocuments(
     writableDocuments = documents.filter(
       (document) => !protectedClimbs.has(climbMutationEntityKey(String(document.board_type), String(document.uuid))),
     );
+    if (writableDocuments.length === 0) {
+      return;
+    }
+  }
+  if (tableName === 'user_climb_later') {
+    writableDocuments = await withoutQueuedClimbLaterChanges(transaction, documents);
     if (writableDocuments.length === 0) {
       return;
     }

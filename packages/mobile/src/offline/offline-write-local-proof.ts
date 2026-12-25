@@ -51,6 +51,20 @@ export async function hasOfflineWriteLocalProof(
       operation === 'create' ? [climbUuid, ownerUserId, climbUuid] : [climbUuid, climbUuid],
     );
   }
+  if (tableName === 'user_climb_later') {
+    const climbUuid = stringField('climbUuid');
+    const boardType = stringField('boardType');
+    if (!climbUuid || !boardType || (operation !== 'create' && operation !== 'delete')) {
+      return false;
+    }
+    const saved = 'EXISTS (SELECT 1 FROM user_climb_later WHERE board_type = ? AND climb_uuid = ? AND user_id = ?)';
+    return exists(
+      `SELECT 1 AS found WHERE ${operation === 'create' ? saved : `NOT ${saved}`}
+       AND NOT EXISTS (SELECT 1 FROM pending_mutations
+         WHERE table_name = 'user_climb_later' AND json_extract(payload, '$.climbUuid') = ?)`,
+      [boardType, climbUuid, ownerUserId, climbUuid],
+    );
+  }
   const follow = {
     user_follows: ['following_id', 'followingId'],
     setter_follows: ['setter_username', 'setterUsername'],

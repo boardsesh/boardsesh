@@ -84,7 +84,7 @@ export async function enqueue(
   const resolveReferenceEntityKey = () => {
     if (
       operation === 'create' &&
-      (tableName === 'user_favorites' || tableName === 'playlist_climbs') &&
+      ['user_favorites', 'user_climb_later', 'playlist_climbs'].includes(tableName) &&
       typeof payload.climbUuid === 'string'
     ) {
       return climbMutationEntityKey('spray', payload.climbUuid);

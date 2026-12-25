@@ -39,14 +39,14 @@ import { triggerSync, isSyncInFlight, __resetSyncSchedulerStateForTests } from '
 type SqlCall = { sql: string; params: unknown[] };
 
 /**
- * The two markers an empty cycle stamps, each in its own transaction since
- * #5851: deletions coverage and user_data_complete. Transaction and statement
- * counts below add them explicitly rather than hiding them.
+ * The markers an empty cycle stamps, each in its own transaction since #5851:
+ * climb-later coverage, deletions coverage and user_data_complete. The counts
+ * below add them explicitly rather than hiding them.
  */
-const EMPTY_CYCLE_MARKER_TRANSACTIONS = 2;
+const EMPTY_CYCLE_MARKER_TRANSACTIONS = 3;
 /** A board downloading for the first time adds three: its start stamp, its Started marker, its completion. */
 const PENDING_SCOPE_MARKER_TRANSACTIONS = 3;
-const EMPTY_CYCLE_MARKER_KEYS = new Set(['deletions-coverage', USER_DATA_COMPLETE_KEY]);
+const EMPTY_CYCLE_MARKER_KEYS = new Set(['deletions-coverage', 'checkpoint:climb-later-mode', USER_DATA_COMPLETE_KEY]);
 const isMarkerWrite = ([sql, params]: unknown[]): boolean =>
   String(sql).includes('sync_meta') &&
   Array.isArray(params) &&
@@ -786,18 +786,17 @@ describe('pullSync', () => {
 
     await pullSync(db, queryClient, graphqlFetch);
 
-    // Two markers are excused, both of which an empty cycle legitimately stamps:
+    // The markers an empty cycle legitimately stamps are excused, such as
     // deletions-coverage (pinned by the test below) and user_data_complete —
     // "every user table reached its tail" is true of a cycle that moved zero
     // rows, which is exactly when a local reader may start serving. Checkpoints
     // go through the same `INSERT OR REPLACE INTO sync_meta`, so excluding
     // sync_meta wholesale would stop this catching "an empty cycle advanced a
     // cursor".
-    const excusedMarkerKeys = new Set(['deletions-coverage', 'checkpoint:user_data_complete']);
     const insertCalls = sqlCalls.filter(
       (call) =>
         call.sql.includes('INSERT OR REPLACE') &&
-        !(call.sql.includes('sync_meta') && excusedMarkerKeys.has(String(call.params?.[0]))),
+        !(call.sql.includes('sync_meta') && EMPTY_CYCLE_MARKER_KEYS.has(String(call.params?.[0]))),
     );
     expect(insertCalls).toHaveLength(0);
   });
@@ -810,7 +809,7 @@ describe('pullSync', () => {
       if (params[0] === USER_DATA_COMPLETE_KEY) {
         return userDataComplete ? { key: USER_DATA_COMPLETE_KEY } : null;
       }
-      return null;
+      return params[0] === 'checkpoint:climb-later-mode' ? { mode: 'read' } : null;
     };
     // The pre-check reads the main connection; the decision and the write happen
     // in the marker's own transaction (#5851).
@@ -1187,7 +1186,7 @@ describe('pullSync', () => {
     expect(invalidatedKeys).toContainEqual(['logbook']);
     expect(invalidatedKeys).toContainEqual(['userTicks']);
     // Tick rows and the completion transition share one phase refresh.
-    expect(invalidatedKeys.filter((queryKey) => queryKey[0] === 'localTicks')).toHaveLength(1);
+    expect(invalidatedKeys.filter((queryKey) => queryKey.join() === 'localTicks')).toHaveLength(1);
   });
 
   it('reports progress via onProgress callback', async () => {

@@ -777,7 +777,7 @@ is re-recorded. For most queries that is right: the screenshot shows the answer.
 For a few, the honest answer for the screenshots account is the same whatever
 was recorded, and re-recording to learn it buys nothing.
 
-`REPLAY_DEFAULT_RESPONSES` in `scripts/lib/screenshot-fixtures.ts` declares those
+`REPLAY_DEFAULT_RESPONSES` in `scripts/lib/screenshot-replay-defaults.ts` declares those
 answers. The ones a reader is most likely to meet:
 
 | Operation          | Answer                            | Why it is honest                                                                        |
@@ -1346,7 +1346,7 @@ one of three places:
 | Place     | Where                                                                       | Meaning                                |
 | --------- | --------------------------------------------------------------------------- | -------------------------------------- |
 | recorded  | the pinned set                                                              | replay answers it from a fixture       |
-| defaulted | `REPLAY_DEFAULT_RESPONSES` (`scripts/lib/screenshot-fixtures.ts`)           | replay answers it with a declared body |
+| defaulted | `REPLAY_DEFAULT_RESPONSES` (`scripts/lib/screenshot-replay-defaults.ts`)     | replay answers it with a declared body |
 | unsent    | `QUERIES_NO_CAPTURE_SENDS` (`screenshot-unsent-queries.ts` beside the test) | no captured screen sends it            |
 
 Add a query to the app and the test fails until you pick one. It runs in the

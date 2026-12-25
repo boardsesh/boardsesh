@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import { GET_TICKS, SAVE_TICK, UPDATE_TICK } from '@boardsesh/graphql/operations';
 import { requestBoardOperation } from '../request-board-operation';
 
@@ -64,5 +65,36 @@ describe('earlier tick schema', () => {
     request.mockRejectedValueOnce(error);
     await expect(requestBoardOperation(UPDATE_TICK, variables)).rejects.toBe(error);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a tick saved straight on the server', () => {
+  const climb = { boardType: 'kilter', climbUuid: 'climb' };
+  const saveTick = (status: string) =>
+    requestBoardOperation(SAVE_TICK, { input: { ...climb, status, climbedAt: '2026-12-01T12:00:00.000Z' } });
+  const isSavedForLater = () => climbLaterStore.getSave(climb) !== undefined;
+
+  beforeEach(() => {
+    request.mockReset().mockResolvedValue({});
+    sameUser.mockReturnValue(true);
+    const save = { ...climb, angle: 40, isMirror: false, savedAt: '2026-12-01T10:00:00.000Z' };
+    climbLaterStore.reset();
+    climbLaterStore.replaceAll([save], climbLaterStore.getWriteStamp());
+  });
+
+  it('takes the climb off Climb later when it is a send, with no other request', async () => {
+    await saveTick('attempt');
+    expect(isSavedForLater()).toBe(true);
+    await saveTick('send');
+    expect(isSavedForLater()).toBe(false);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves it on when the save failed or the account changed', async () => {
+    request.mockRejectedValueOnce(new Error('offline'));
+    await expect(saveTick('send')).rejects.toThrow('offline');
+    sameUser.mockReturnValue(false);
+    await saveTick('send');
+    expect(isSavedForLater()).toBe(true);
   });
 });

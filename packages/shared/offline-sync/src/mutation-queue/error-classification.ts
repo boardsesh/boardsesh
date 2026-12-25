@@ -476,11 +476,11 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Outbox tables whose CREATE only points at a climb: a favourite, a playlist
- * entry. Ticks are deliberately absent: a refused tick is a lost logbook entry
+ * Outbox tables whose CREATE only points at a climb: a favourite, a save for later,
+ * a playlist entry. Ticks are deliberately absent: a refused tick is a lost logbook entry
  * the climber must hear about, so it keeps dead-lettering.
  */
-const CLIMB_REFERENCE_CREATE_TABLES: ReadonlySet<string> = new Set(['user_favorites', 'playlist_climbs']);
+const CLIMB_REFERENCE_CREATE_TABLES = new Set(['user_favorites', 'user_climb_later', 'playlist_climbs']);
 
 /**
  * Settle references to a deleted spray climb (#5960) or edits to a deleted tick.

@@ -50,11 +50,10 @@ import { measureDatabaseBytes } from './storage-usage';
 export { DATABASE_NAME } from './database-name';
 
 // Tables that hold the signed-in user's own data. Cleared on sign-out so the
-// next account on the device never sees the previous user's ticks, playlists,
-// follows, or not-yet-synced writes. Board reference data (board_climbs,
-// board_climb_stats) is deliberately excluded — it is the expensive shared
-// cache and is identical regardless of who is logged in. Except for spray: see
-// SPRAY_SCOPED_BOARD_TABLES below, which clears those tables' spray rows only.
+// next account never sees the previous user's rows or not-yet-synced writes.
+// Board reference data (board_climbs, board_climb_stats) is deliberately excluded:
+// it is the expensive shared cache, identical regardless of who is logged in. Except
+// for spray: SPRAY_SCOPED_BOARD_TABLES below clears those tables' spray rows only.
 //
 // `spray_walls` is the ONE piece of board reference data that is cleared here
 // (issue #5448), because the sentence above is false for it: a wall is not
@@ -70,6 +69,7 @@ const USER_DATA_TABLES_TO_CLEAR = [
   'playlists',
   'playlist_climbs',
   'user_favorites',
+  'user_climb_later',
   'user_follows',
   'setter_follows',
   'followed_author_snapshots',

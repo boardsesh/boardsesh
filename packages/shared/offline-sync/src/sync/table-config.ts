@@ -66,6 +66,14 @@ export type TableSyncConfig = {
    * carried, and the strict `>` delta pull never revisits them.
    */
   cursorColumn: string;
+  /**
+   * Set on a user table an older server may not serve, so that server's "Cannot
+   * query field" skips this table and the rest of the pull carries on
+   * (optional-tables.ts). `coverage` names the `checkpoint:` marker saying
+   * whether the phone's copy can be read. `enabledField` is a Boolean root field
+   * asked for beside the table when the server can switch it off.
+   */
+  optionalOnServer?: { coverage: string; enabledField?: string };
 };
 
 type TableSyncDefinition = Omit<TableSyncConfig, 'invalidateKeys'>;
@@ -107,6 +115,7 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
     queryName: 'syncClimbOpinions',
     cursorColumn: UPDATED_AT_CURSOR,
     operationKey: 'SYNC_CLIMB_OPINIONS',
+    optionalOnServer: { coverage: 'climb-opinions-mode', enabledField: 'climbOpinionReadsEnabled' },
     isPerBoard: false,
     primaryKeyColumns: ['board_type', 'climb_uuid', 'angle'],
     localColumns: [
@@ -156,6 +165,15 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
     isPerBoard: false,
     primaryKeyColumns: ['board_name', 'climb_uuid', 'angle'],
     localColumns: ['board_name', 'climb_uuid', 'angle', 'user_id', 'created_at', 'updated_at'],
+  },
+  user_climb_later: {
+    queryName: 'syncClimbLater',
+    cursorColumn: UPDATED_AT_CURSOR,
+    operationKey: 'SYNC_CLIMB_LATER',
+    optionalOnServer: { coverage: 'climb-later-mode' },
+    isPerBoard: false,
+    primaryKeyColumns: ['board_type', 'climb_uuid'],
+    localColumns: ['board_type', 'climb_uuid', 'angle', 'is_mirror', 'saved_at', 'user_id', 'created_at', 'updated_at'],
   },
   user_follows: {
     queryName: 'syncUserFollows',

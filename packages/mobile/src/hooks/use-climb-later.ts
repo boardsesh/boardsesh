@@ -1,0 +1,66 @@
+import { useCallback, useSyncExternalStore } from 'react';
+import type { ClimbLaterSource } from '@boardsesh/analytics';
+import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { toggleClimbLater, type ClimbLaterTap, type ClimbLaterTarget } from '../lib/climb-later/climb-later-session';
+
+export type { ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget };
+
+export type UseClimbLaterResult = {
+  /** Whether the climb is on the climber's Climb later list. False until `isReady`. */
+  isSaved: boolean;
+  /**
+   * False while the list loads, when nobody is signed in, and for good on a
+   * server without Climb later. Hide the button until it is true.
+   */
+  isReady: boolean;
+  /** The wall angle it was saved at; null when unknown or not saved. */
+  savedAngle: number | null;
+  /** Whether it was saved mirrored. */
+  isMirror: boolean;
+  /**
+   * Save the climb, or take it off. The button flips at once. Gives no haptic:
+   * the button does that, as the heart's does. Null when nothing was done.
+   */
+  toggle: (source: ClimbLaterSource) => ClimbLaterTap | null;
+};
+
+const noSubscription = () => () => {};
+
+/**
+ * One climb's Climb later button. Cheap enough for every row of a list: a map
+ * read and one subscription, and the row renders again only when its own climb
+ * changes. `useClimbLaterLoader` fills the store, once, at the app's root.
+ *
+ * Pass the angle and mirror as they are on screen; a save keeps them. Null for
+ * a surface with no climb yet.
+ */
+export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResult {
+  const boardType = climb?.boardType;
+  const climbUuid = climb?.climbUuid;
+  const angle = climb?.angle ?? null;
+  const mirror = climb?.isMirror ?? false;
+
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      boardType && climbUuid ? climbLaterStore.subscribeToClimb({ boardType, climbUuid }, listener) : noSubscription(),
+    [boardType, climbUuid],
+  );
+  const readSave = (): ClimbLaterSave | undefined =>
+    boardType && climbUuid ? climbLaterStore.getSave({ boardType, climbUuid }) : undefined;
+  const save = useSyncExternalStore(subscribe, readSave, readSave);
+  const status = useSyncExternalStore(subscribe, climbLaterStore.getStatus, climbLaterStore.getStatus);
+
+  const toggle = useCallback(
+    (source: ClimbLaterSource) =>
+      boardType && climbUuid ? toggleClimbLater({ boardType, climbUuid, angle, isMirror: mirror }, source) : null,
+    [boardType, climbUuid, angle, mirror],
+  );
+
+  return {
+    isSaved: save !== undefined,
+    isReady: status === 'ready' && !!boardType && !!climbUuid,
+    savedAngle: save?.angle ?? null,
+    isMirror: save?.isMirror ?? false,
+    toggle,
+  };
+}

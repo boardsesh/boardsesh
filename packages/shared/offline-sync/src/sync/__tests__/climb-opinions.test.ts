@@ -9,7 +9,8 @@ import {
   retryDeadLetter,
   peekPending,
 } from '../../mutation-queue/queue';
-import { markOpinionCoverage, writeSyncedClimbOpinion } from '../climb-opinions';
+import { writeSyncedClimbOpinion } from '../climb-opinions';
+import { markTableCoverage } from '../optional-tables';
 import { clearLocalUserId, stampLocalUserId } from '../local-user-owner';
 import { buildMultiRowInsertSql } from '../pull-write';
 import {
@@ -286,11 +287,11 @@ describe('offline climb opinions', () => {
   });
 
   it('only marks opinion coverage after a successful pull for the current account', async () => {
-    expect(await markOpinionCoverage(db, false, () => true)).toBe(true);
-    expect(await markOpinionCoverage(db, true, () => false)).toBe(false);
-    expect(await markOpinionCoverage(db, true, () => true)).toBe(true);
-    expect(await markOpinionCoverage(db, false, () => true)).toBe(true);
-    expect(await markOpinionCoverage(db, false, () => true)).toBe(false);
+    expect(await markTableCoverage(db, 'board_climb_ratings', false, () => true)).toBe(true);
+    expect(await markTableCoverage(db, 'board_climb_ratings', true, () => false)).toBe(false);
+    expect(await markTableCoverage(db, 'board_climb_ratings', true, () => true)).toBe(true);
+    expect(await markTableCoverage(db, 'board_climb_ratings', false, () => true)).toBe(true);
+    expect(await markTableCoverage(db, 'board_climb_ratings', false, () => true)).toBe(false);
   });
 
   it('keeps v16 JS readable on rollback and clears the cache when that JS removes the owner stamp', async () => {

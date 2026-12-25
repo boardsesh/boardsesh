@@ -118,8 +118,6 @@ beforeEach(async () => {
 
 describe('clearUserData', () => {
   it('clears every user-data table, the mutation queue, and sync checkpoints', async () => {
-    const now = '2024-06-01T00:00:00Z';
-
     await db.runAsync(`INSERT INTO boardsesh_ticks (uuid, board_type, climb_uuid, angle) VALUES (?, ?, ?, ?)`, [
       'tick-1',
       'kilter',
@@ -133,11 +131,12 @@ describe('clearUserData', () => {
       'climb-1',
       40,
     ]);
+    await db.runAsync(`INSERT INTO user_climb_later (board_type, climb_uuid, saved_at) VALUES ('kilter', 'x', 'now')`);
     await db.runAsync(`INSERT INTO user_follows (following_id) VALUES (?)`, ['user-2']);
     await db.runAsync(`INSERT INTO setter_follows (setter_username) VALUES (?)`, ['setter-x']);
     await db.runAsync(`INSERT INTO playlist_follows (playlist_uuid) VALUES (?)`, ['pl-9']);
     await enqueue(db, 'boardsesh_ticks', 'create', { climbUuid: 'climb-1' }, 'tick-1');
-    await setCheckpoint(db, getCheckpointKey('boardsesh_ticks'), { updatedAt: now, syncSeq: '5' });
+    await setCheckpoint(db, getCheckpointKey('boardsesh_ticks'), { updatedAt: '2024-06-01', syncSeq: '5' });
 
     // A downloaded spray wall: board reference data by table, but private by
     // nature — a photograph of somebody's garage — so it is the one board table
@@ -179,6 +178,7 @@ describe('clearUserData', () => {
     expect(await countRows('playlists')).toBe(0);
     expect(await countRows('playlist_climbs')).toBe(0);
     expect(await countRows('user_favorites')).toBe(0);
+    expect(await countRows('user_climb_later')).toBe(0);
     expect(await countRows('user_follows')).toBe(0);
     expect(await countRows('setter_follows')).toBe(0);
     expect(await countRows('playlist_follows')).toBe(0);

@@ -769,6 +769,21 @@ Reading it:
 - **Saved away from the wall**: `Favorite Toggle` with `action = 'added'` and `connected = false`.
   Always filter on `action = 'added'`; a removal is the same event.
 
+### Climb later
+
+A climb a climber saves to come back to, apart from hearts. Mobile only, in
+`packages/shared/analytics/src/climb-later-events.ts` and not in `SHARED_EVENTS`.
+
+| Event | Properties | Emit site | Volume |
+| --- | --- | --- | --- |
+| `Climb Later Toggled` | `action` (`added` / `removed`), `source` (`player` / `climb_menu` / `video` / `session` / `logbook` / `feed` / `list` / `shelf` / `home`: the screen the button was on) | `src/lib/climb-later/climb-later-session.ts`, the one function every save button calls | Once per tap |
+
+- Sent when the button flips, not when the server has the save. An offline tap counts, and so does a
+  write that fails later.
+- A send that takes a climb off the list sends nothing. Never read adds minus removals as the length of a list.
+- No climb, board or climber is named. `Climb Later Toggled` with `action = 'added'`, by `source`, says
+  which screens earn saves.
+
 ## No-board climbs preview
 
 Signed-in climbers with no boards can preview up to 30 climbs on a popular setup.
