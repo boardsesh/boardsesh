@@ -6,6 +6,7 @@ import {
   OTA_BACKUP_LIFECYCLE_RULE,
   STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
 } from './r2-lifecycle';
+import { nextStaticCacheRule } from './next-static-cache';
 import { videoBuckets } from './video-buckets';
 import {
   MARKETING_CACHE_PATHS,
@@ -1180,8 +1181,7 @@ export const ASSETS_CACHE_EXPRESSION =
   `((http.host eq "${ASSETS_HOSTNAME}" or http.host eq "${ASSETS_STAGING_HOSTNAME}") ` +
   `and (starts_with(http.request.uri.path, "/static/v1/") or starts_with(http.request.uri.path, "/_next/static/")))`;
 
-export const NEXT_STATIC_CACHE_RULE_DESCRIPTION =
-  'boardsesh:next-static-edge-cache (managed by scripts/cloudflare-apply.ts)';
+export { NEXT_STATIC_CACHE_RULE_DESCRIPTION } from './next-static-cache';
 export const NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION =
   'boardsesh:next-static-request-headers (managed by scripts/cloudflare-apply.ts)';
 
@@ -1636,21 +1636,13 @@ export const declaredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
-    {
-      // The narrower policy wins when an R2 URL also matches ASSETS_CACHE_EXPRESSION.
-      description: NEXT_STATIC_CACHE_RULE_DESCRIPTION,
-      expression: `(${nextStaticHosts} and http.request.method in {"GET" "HEAD"} and ${nextStaticPath})`,
-      action: 'set_cache_settings',
-      action_parameters: {
-        cache: true,
-        edge_ttl: {
-          mode: 'bypass_by_default',
-          status_code_ttl: [{ status_code_range: { from: 400, to: 599 }, value: -1 }],
-        },
-        browser_ttl: { mode: 'respect_origin' },
-      },
-      enabled: true,
-    },
+    // The narrower policy wins when an R2 URL also matches ASSETS_CACHE_EXPRESSION.
+    nextStaticCacheRule({
+      buildAssetHosts: nextStaticHosts,
+      buildAssetPath: nextStaticPath,
+      wwwHostname: WWW_HOSTNAME,
+      rscRequestHeader: RSC_REQUEST_HEADER_NAME,
+    }),
   ],
   wafRules: [
     // Absent while both exempt lists are empty. Pro and above once declared

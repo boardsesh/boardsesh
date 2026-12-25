@@ -782,10 +782,10 @@ describe('public Next.js asset delivery', () => {
     ]);
   });
 
-  it('overrides only public Next asset GET and HEAD requests, after the catalogue rule', () => {
+  it('covers only GET and HEAD for Next assets and the www manifest, after the catalogue rule', () => {
     expect(cacheRules).toHaveLength(1);
     expect(cacheRules[0].expression).toBe(
-      '(http.host in {"www.boardsesh.com" "assets.boardsesh.com" "assets-r2.boardsesh.com"} and http.request.method in {"GET" "HEAD"} and starts_with(http.request.uri.path, "/_next/static/"))',
+      '(http.request.method in {"GET" "HEAD"} and ((http.host in {"www.boardsesh.com" "assets.boardsesh.com" "assets-r2.boardsesh.com"} and starts_with(http.request.uri.path, "/_next/static/")) or (http.host eq "www.boardsesh.com" and http.request.uri.path eq "/manifest.webmanifest" and not (any(http.request.headers["rsc"][*] != "")))))',
     );
     const catalogueIndex = desired.cacheRules.findIndex((rule) => rule.description === ASSETS_CACHE_RULE_DESCRIPTION);
     expect(catalogueIndex).toBeGreaterThanOrEqual(0);
