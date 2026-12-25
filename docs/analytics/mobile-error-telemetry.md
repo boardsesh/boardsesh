@@ -82,6 +82,9 @@ legacy caches. `sendDefaultPii: false` alone does not remove the native installa
 See Sentry's [native initialization guide](https://docs.sentry.io/platforms/react-native/manual-setup/native-init/)
 and [app-start configuration guide](https://docs.sentry.io/platforms/react-native/manual-setup/app-start-error-capture/).
 
+The website's browser SDK, which reports to the same project, sends no sessions
+(`packages/web/instrumentation-client.ts`).
+
 These native changes ship in the next store release from `main`. The current store binary cannot
 receive this change as an OTA; there is no backport. Before release, compile both native targets
 and inspect denied/granted/withdrawn traffic on devices, including queued replay uploads and a
