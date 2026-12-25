@@ -23,6 +23,12 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'attempt-personal-storage',
+    label: 'Personal video storage',
+    description: 'Offer opt-in iCloud Drive or a user-selected Android folder for My attempts.',
+    defaultEnabled: false,
+  },
+  {
     key: 'hosted-beta',
     label: 'Videos on climbs',
     description:

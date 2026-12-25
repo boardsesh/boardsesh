@@ -22,6 +22,8 @@ export type Attempt = AttemptProject & {
   endMs: number;
   coverMs: number;
   local: boolean;
+  canEvict?: boolean;
+  transferPending?: boolean;
   cloud: boolean;
   postId: string | null;
 };
@@ -51,7 +53,7 @@ export type ProjectUsage = ProjectKey & {
   sends: number;
   reclaimable: number;
 };
-export type Clip = Omit<Attempt, 'local' | 'cloud'>;
+export type Clip = Omit<Attempt, 'local' | 'cloud' | 'canEvict' | 'transferPending'>;
 
 const bounded = (input: unknown): input is string =>
   typeof input === 'string' && input.length > 0 && input.length <= 1024;

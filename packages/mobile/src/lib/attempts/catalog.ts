@@ -50,6 +50,8 @@ export const parseRow = (row: ClipRow): Attempt => ({
   ...readClip(JSON.parse(row.payload)),
   local: row.state === 'ready',
   cloud: row.synced !== null,
+  ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
+  ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
 });
 
 export class Catalog {
@@ -157,7 +159,7 @@ export class Catalog {
       SUM(CASE WHEN state='ready' THEN bytes ELSE 0 END) AS localBytes,
       SUM(CASE WHEN synced IS NOT NULL THEN bytes ELSE 0 END) AS cloudBytes,
       SUM(sent) AS sends,
-      SUM(CASE WHEN state='ready' AND synced IS NOT NULL THEN bytes ELSE 0 END) AS reclaimable
+      SUM(CASE WHEN state='ready' AND synced=revision THEN bytes ELSE 0 END) AS reclaimable
       FROM clips WHERE ${visible} GROUP BY board,climb ORDER BY localBytes DESC,board,climb`,
       [],
     );

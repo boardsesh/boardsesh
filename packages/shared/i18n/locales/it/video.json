@@ -780,5 +780,32 @@
     "export": "Esporta originale",
     "exportBody": "L’originale include le parti tagliate e l’audio registrato. Scegli una destinazione privata.",
     "account": "Esporta i video privati in Impostazioni → Video. Eliminando l’account non potrai più accedere alla raccolta. I file nel cloud rimangono presso il gestore."
+  },
+  "personal": {
+    "sync": "Sincronizzazione personale",
+    "off": "Disattivata. I nuovi video restano su questo dispositivo.",
+    "active": "Sincronizzazione in corso. Tieni aperta Boardsesh.",
+    "current": "Aggiornato presso il tuo gestore.",
+    "pending": "Trasferimento in attesa. Tieni aperta Boardsesh o riprova più tardi.",
+    "permission": "Accesso perso. Ricollega lo stesso spazio per recuperare i video.",
+    "space": "Libera spazio sul dispositivo o presso il gestore e riprova.",
+    "unavailable": "Spazio non disponibile. Controlla l’account e la connessione.",
+    "failed": "Sincronizzazione non riuscita. Riprova o ricollega lo spazio.",
+    "icloud": "Usa il tuo spazio iCloud Drive. La sincronizzazione avviene con Boardsesh aperta. Non sostituisce un backup.",
+    "folder": "Scegli una cartella privata. Boardsesh si sincronizza mentre è aperta. Il gestore può tenere i file in locale o caricarli più tardi. Conserva un backup separato.",
+    "reclaimable": "Spazio liberabile sul dispositivo",
+    "retry": "Sincronizza ora",
+    "connect": "Attiva sincronizzazione",
+    "reconnect": "Ricollega spazio",
+    "consent": "Copiare automaticamente nel tuo spazio i video originali esistenti e futuri con audio, parti tagliate e collegamenti al diario? Chi ha accesso alla cartella può vederli. Per recuperarli ricollega la stessa posizione.",
+    "disconnect": "Scollega spazio",
+    "stop": "Interrompere la sincronizzazione? Entrambe le copie restano al loro posto. Ricollega lo spazio per vedere i video salvati solo presso il gestore.",
+    "pin": "Tieni offline",
+    "evict": "Libera spazio sul dispositivo",
+    "evictBody": "Rimuovere la copia offline dopo aver verificato quella del gestore? Scaricala di nuovo prima di scalare senza rete.",
+    "verify": "Prima controlla che il file si apra su un altro dispositivo.",
+    "remove": "Elimina copia del gestore",
+    "removeBody": "Eliminare il video e i collegamenti al diario presso il gestore? Questo dispositivo conserva una copia verificata e smette di sincronizzare il video. Altri dispositivi potrebbero perdere l’accesso. I video pubblicati restano online.",
+    "clipFailed": "Controlla la sincronizzazione in Impostazioni → Video e riprova."
   }
 }

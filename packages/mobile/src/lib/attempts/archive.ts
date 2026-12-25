@@ -1,8 +1,9 @@
 import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypto';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readLocalUserId } from '../local-user-id';
+import { PersonalSync } from './personal-sync';
 import { finishRemoval } from './cleanup';
 import { Catalog, parseRow } from './catalog';
 import { notifyArchive } from './changes';
@@ -44,6 +45,17 @@ export async function openArchive(current: () => boolean) {
 export class Archive {
   private tail = Promise.resolve();
   private retired = false;
+  sync: PersonalSync | null = null;
+  enablePersonalStorage() {
+    if (attemptStorage) {
+      this.sync = new PersonalSync(this, attemptStorage);
+    }
+  }
+  private changed() {
+    notifyArchive();
+    this.sync?.schedule();
+  }
+
   constructor(
     readonly owner: string,
     readonly key: string,
@@ -64,6 +76,7 @@ export class Archive {
 
   close() {
     this.retired = true;
+    this.sync?.stop();
     return this.tail.then(this.closeConnection);
   }
 
@@ -100,6 +113,15 @@ export class Archive {
     } catch {
       return null;
     }
+  }
+
+  markDamaged(id: string) {
+    return this.run(async () => {
+      if ((await this.catalog.find(id))?.state === 'ready') {
+        this.damaged.add(id);
+        await this.catalog.setState(id, 'missing');
+      }
+    });
   }
 
   list(query: AttemptQuery) {
@@ -171,7 +193,7 @@ export class Archive {
       }
       await destination.move(this.movie(clip.id));
       await this.catalog.setState(clip.id, 'ready');
-      notifyArchive();
+      this.changed();
       return { ...clip, local: true, cloud: false };
     });
   }
@@ -179,7 +201,7 @@ export class Archive {
   update(id: string, patch: AttemptEdit) {
     return this.run(async () => {
       await this.edit(id, patch);
-      notifyArchive();
+      this.changed();
     });
   }
 
@@ -205,21 +227,38 @@ export class Archive {
         await this.catalog.db.execAsync('ROLLBACK');
         throw new Error('Attachment failed');
       }
-      notifyArchive();
+      this.changed();
     });
   }
 
-  download(id: string): Promise<string> {
-    return this.run(async () => {
-      const uri = this.uri(id);
-      if (!uri) {
-        throw new Error('Clip unavailable');
-      }
-      return uri;
-    });
+  async markDownloaded(id: string) {
+    await this.catalog.setState(id, 'ready');
+    this.damaged.delete(id);
+  }
+
+  async download(id: string): Promise<string> {
+    this.assertCurrent();
+    const original = this.uri(id);
+    if (original) {
+      return original;
+    }
+    if (!this.sync) {
+      throw new Error('Clip unavailable');
+    }
+    return this.sync.download(id);
   }
 
   async recover() {
+    // No live transfers at first open. Transfers use fresh UUIDs, never the final movie path.
+    try {
+      for (const entry of new Directory(this.root).list()) {
+        if (entry instanceof File && entry.name.startsWith('.transfer-') && validId(entry.name.slice(10))) {
+          entry.delete();
+        }
+      }
+    } catch {
+      // A locked scratch file can be retried at next launch.
+    }
     const missing = await this.catalog.db.getAllAsync<{ id: string }>("SELECT id FROM clips WHERE state='missing'", []);
     for (const { id } of missing) {
       this.damaged.add(id);
@@ -229,7 +268,9 @@ export class Archive {
       try {
         const clip = parseRow(row);
         const file = this.movie(clip.id);
-        if (row.state === 'removing') {
+        if (row.state === 'evicting') {
+          await this.catalog.setState(clip.id, file.exists ? 'ready' : 'remote');
+        } else if (row.state === 'removing') {
           await finishRemoval(this, clip.id);
         } else if (row.state === 'importing') {
           // An interrupted copy is never made playable. Its source still belongs to the picker.

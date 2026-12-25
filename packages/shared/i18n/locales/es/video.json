@@ -780,5 +780,32 @@
     "export": "Exportar original",
     "exportBody": "El original incluye todo lo recortado y el sonido grabado. Elige un destino privado.",
     "account": "Primero exporta tus vídeos privados en Ajustes → Vídeos. Eliminar tu cuenta bloquea la biblioteca. Tu proveedor conserva los archivos en la nube."
+  },
+  "personal": {
+    "sync": "Sincronización personal",
+    "off": "Desactivada. Los vídeos nuevos se quedan en este dispositivo.",
+    "active": "Sincronizando. Mantén Boardsesh abierto.",
+    "current": "Al día con tu proveedor.",
+    "pending": "Transferencia pendiente. Mantén Boardsesh abierto o inténtalo más tarde.",
+    "permission": "Sin acceso. Vuelve a conectar el mismo almacenamiento para recuperar tus vídeos.",
+    "space": "Libera espacio en tu dispositivo o con tu proveedor y vuelve a intentarlo.",
+    "unavailable": "Almacenamiento no disponible. Revisa tu cuenta y tu conexión.",
+    "failed": "No se completó la sincronización. Vuelve a intentarlo o reconecta tu almacenamiento.",
+    "icloud": "Usa tu espacio de iCloud Drive. Se sincroniza con Boardsesh abierto. No sustituye una copia de seguridad.",
+    "folder": "Elige una carpeta privada. Boardsesh se sincroniza mientras está abierto. Tu proveedor puede guardar los archivos en local o subirlos después. Mantén una copia de seguridad aparte.",
+    "reclaimable": "Espacio que puedes liberar",
+    "retry": "Sincronizar ahora",
+    "connect": "Activar sincronización",
+    "reconnect": "Reconectar almacenamiento",
+    "consent": "¿Copiar automáticamente los vídeos originales actuales y nuevos con sonido, partes recortadas y enlaces al logbook a tu almacenamiento? Quien tenga acceso a la carpeta podrá verlos. Vuelve a conectar la misma ubicación para recuperarlos.",
+    "disconnect": "Desconectar almacenamiento",
+    "stop": "¿Detener la sincronización? Ambas copias se conservan. Vuelve a conectar para ver los vídeos que solo tiene tu proveedor.",
+    "pin": "Guardar sin conexión",
+    "evict": "Liberar espacio en el dispositivo",
+    "evictBody": "¿Quitar la copia sin conexión tras verificar la de tu proveedor? Vuelve a descargarla antes de escalar sin conexión.",
+    "verify": "Primero comprueba que el archivo se abre en otro dispositivo.",
+    "remove": "Eliminar copia del proveedor",
+    "removeBody": "¿Eliminar el vídeo y sus enlaces al logbook de tu proveedor? Este dispositivo conserva una copia verificada y deja de sincronizar el vídeo. Otros dispositivos podrían perder el acceso. Las publicaciones se mantienen.",
+    "clipFailed": "Revisa la sincronización en Ajustes → Vídeos e inténtalo de nuevo."
   }
 }

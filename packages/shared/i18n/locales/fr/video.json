@@ -780,5 +780,32 @@
     "export": "Exporter l’original",
     "exportBody": "L’original inclut les parties coupées et le son enregistré. Choisis un emplacement privé.",
     "account": "Exporte tes vidéos privées dans Réglages → Vidéos. La suppression du compte bloque l’accès à ta bibliothèque. Les fichiers en ligne restent chez ton fournisseur."
+  },
+  "personal": {
+    "sync": "Synchronisation personnelle",
+    "off": "Désactivée. Les nouvelles vidéos restent sur cet appareil.",
+    "active": "Synchronisation en cours. Garde Boardsesh ouvert.",
+    "current": "À jour chez ton fournisseur.",
+    "pending": "Transfert en attente. Garde Boardsesh ouvert ou réessaie plus tard.",
+    "permission": "Accès perdu. Reconnecte le même espace pour retrouver tes vidéos.",
+    "space": "Libère de la place sur ton appareil ou chez ton fournisseur, puis réessaie.",
+    "unavailable": "Stockage indisponible. Vérifie ton compte et ta connexion.",
+    "failed": "Synchronisation inachevée. Réessaie ou reconnecte ton espace.",
+    "icloud": "Utilise ton espace iCloud Drive. La synchronisation se fait quand Boardsesh est ouvert. Garde une sauvegarde séparée.",
+    "folder": "Choisis un dossier privé. Boardsesh se synchronise quand l’appli est ouverte. Ton fournisseur peut garder les fichiers sur l’appareil ou les transférer plus tard. Garde une sauvegarde séparée.",
+    "reclaimable": "Espace à libérer sur l’appareil",
+    "retry": "Synchroniser maintenant",
+    "connect": "Activer la synchronisation",
+    "reconnect": "Reconnecter le stockage",
+    "consent": "Copier automatiquement les vidéos originales existantes et à venir avec le son, les parties coupées et les liens au carnet dans ton espace ? Toute personne ayant accès au dossier peut les voir. Reconnecte le même emplacement pour les restaurer.",
+    "disconnect": "Déconnecter le stockage",
+    "stop": "Arrêter la synchronisation ? Les deux copies restent en place. Reconnecte ton espace pour revoir les vidéos disponibles uniquement chez ton fournisseur.",
+    "pin": "Garder hors ligne",
+    "evict": "Libérer de l’espace sur l’appareil",
+    "evictBody": "Retirer la copie hors ligne après vérification de celle du fournisseur ? Télécharge-la à nouveau avant de grimper hors ligne.",
+    "verify": "Vérifie d’abord que le fichier s’ouvre sur un autre appareil.",
+    "remove": "Supprimer la copie chez le fournisseur",
+    "removeBody": "Supprimer la vidéo et ses liens au carnet chez ton fournisseur ? Cet appareil garde une copie vérifiée et cesse de synchroniser cette vidéo. Les autres appareils risquent de perdre l’accès. Les publications restent en ligne.",
+    "clipFailed": "Vérifie la synchronisation dans Réglages → Vidéos et réessaie."
   }
 }

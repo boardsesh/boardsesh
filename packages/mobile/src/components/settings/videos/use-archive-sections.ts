@@ -1,3 +1,4 @@
+import { usePersonalStorage } from './use-personal-storage';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useArchive, useArchiveRevision, type Archive } from '../../../lib/attempts/use-archive';
@@ -30,6 +31,10 @@ export function useArchiveSections(): MoreSection[] {
       here = false;
     };
   }, [archive, revision]);
+  const personal = usePersonalStorage(
+    archive,
+    usage?.archive === archive ? (usage.projects?.reduce((sum, project) => sum + project.reclaimable, 0) ?? 0) : 0,
+  );
   if (!archive || usage?.archive !== archive) {
     return [];
   }
@@ -82,6 +87,9 @@ export function useArchiveSections(): MoreSection[] {
       ],
     },
   ];
+  if (personal) {
+    sections.push(personal);
+  }
   if (rows.length) {
     sections.push({ key: 'projects', title: t('storage.projects'), footer: t('storage.review'), rows });
   }
