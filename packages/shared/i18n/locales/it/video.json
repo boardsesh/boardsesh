@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Allinea i movimenti",
     "hint": "Fai scorrere ogni striscia fino allo stesso movimento.",
+    "hintZoom": "Fai scorrere ogni striscia fino allo stesso movimento. Pizzica un video per ingrandirlo.",
     "hintGhost": "Fermali sullo stesso movimento. Poi trascina il video trasparente finché le prese non combaciano.",
     "here": "Allinea qui",
     "linedUp": "Allineato",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} movimenti sostituiti",
     "closeHint": "I movimenti che hai allineato restano.",
     "bothVideos": "Momento nei due video",
+    "playMatch": "Riproduci questo momento al rallentatore",
+    "stopMatch": "Ferma la riproduzione",
     "beforeFirst": "prima del movimento 1",
     "afterMove": "dopo il movimento {{number}}",
     "atStart": "Allineati all’inizio",

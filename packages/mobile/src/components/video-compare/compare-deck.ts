@@ -67,6 +67,8 @@ export class CompareDeck {
   private state: PlaybackState | null = null;
   private view: DeckView | null = null;
   private patience: ReturnType<typeof setTimeout> | null = null;
+  /** Has the players while it is there. This deck keeps its place. */
+  private previewing: CompareDeck | null = null;
   /** Where it goes on from: its opening, or where it last stood by. A loop belongs to the line-up it was made on. */
   private rested: Opening & { timeline?: Timeline };
 
@@ -86,6 +88,7 @@ export class CompareDeck {
    * goes on looping when it rested on the same line-up and opens inside the loop.
    */
   load(timeline: Timeline, first: Opening = FROM_THE_START) {
+    this.endPreview();
     const { state } = this;
     const leg = state && this.timeline?.legs[state.leg];
     const kept = leg && this.playhead > 0 ? playheadFor(timeline, leg.leader, state.time[leg.leader]) : 0;
@@ -99,7 +102,9 @@ export class CompareDeck {
   }
 
   send(event: PlaybackEvent) {
-    if (this.timeline && this.state) {
+    if (this.previewing) {
+      this.previewing.send(event);
+    } else if (this.timeline && this.state) {
       this.carryOut(step(this.timeline, this.state, event));
     }
   }
@@ -119,12 +124,12 @@ export class CompareDeck {
 
   /** Whether it has any use for what the players report. Not before the first `load`, nor on stand-by. */
   get listens(): boolean {
-    return this.state !== null;
+    return this.previewing !== null || this.state !== null;
   }
 
   /** Whether this player was told to play and has not been stopped since. */
   expects(side: Side): boolean {
-    return this.state?.going[side] ?? false;
+    return this.previewing?.expects(side) ?? this.state?.going[side] ?? false;
   }
 
   toggle = () => this.send({ type: this.state?.phase === 'running' ? 'pause' : 'play' });
@@ -157,7 +162,40 @@ export class CompareDeck {
     this.dispose();
   }
 
+  /**
+   * Plays another clock over and over, while on stand-by. Where this
+   * deck goes on from, its speed and its loop stay as they were.
+   */
+  preview(timeline: Timeline, rate: number, onStopped: () => void) {
+    this.endPreview();
+    const deck = new CompareDeck(
+      this.players,
+      {
+        onClock: () => {},
+        onView: ({ phase }) => {
+          if (phase !== 'running' && this.previewing === deck) {
+            onStopped();
+          }
+        },
+      },
+      { at: 0, rate, loop: [0, timeline.total] },
+    );
+    deck.load(timeline, deck.place);
+    // From here on, so its opening on pause doesn't count as a stop.
+    this.previewing = deck;
+    deck.send({ type: 'play' });
+  }
+
+  endPreview() {
+    const { previewing } = this;
+    this.previewing = null;
+    previewing?.pause();
+    previewing?.dispose();
+  }
+
   dispose() {
+    this.previewing?.dispose();
+    this.previewing = null;
     this.stopWaiting();
     this.timeline = null;
     this.state = null;

@@ -231,6 +231,7 @@ export const iconMap = {
   'sound.on': { ios: 'speaker.wave.2.fill', android: 'volume-high' },
   'sound.off': { ios: 'speaker.slash.fill', android: 'volume-off' },
   'minus.circle': { ios: 'minus.circle', android: 'minus-circle-outline' },
+  'stop.fill': { ios: 'stop.fill', android: 'stop' },
   'end.session': { ios: 'stop.circle', android: 'stop-circle-outline' },
   // Dropping out of a session without ending it — deliberately a door-out
   // glyph, not a stop sign, so it never reads as the destructive action.
