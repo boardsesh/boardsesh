@@ -98,7 +98,9 @@ export function RowWithBookmark({
  * the other. `bookmarkTop` puts the bookmark by the line with the name and the
  * grade. The text is centred beside the art, so that line sits lower with a
  * short name than with one on two lines: take the middle of the two, which is
- * within 8 pt of both. At most 60, or the bookmark makes the card taller.
+ * within 8 pt of both at the default text size. It depends on how many lines
+ * the card has around the name. At most 60, or the bookmark makes the card
+ * taller.
  */
 export function CardClimbWithBookmark({
   bookmark,

@@ -219,7 +219,9 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       }
       hero={
         <CardClimbWithBookmark
-          bookmarkTop={SESSION_HERO_BOOKMARK_TOP}
+          bookmarkTop={
+            featuredBeta && betaLink ? betaHeroBookmarkTop(betaLink, betaUploaderName) : SESSION_HERO_BOOKMARK_TOP
+          }
           bookmark={
             heroTick?.climbName && saveTarget ? (
               <ClimbLaterCardBookmark
@@ -248,6 +250,20 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   );
 });
 
+/** The climber's handle where the video is, shown under the name. */
+const betaHandle = (betaLink: BetaLink) => betaLink.foreign_username?.trim() || null;
+
+/** `bookmarkTop` of `CardClimbWithBookmark`, for no, one and two lines under the name: with fewer, the name stands lower. */
+const BETA_BOOKMARK_TOPS = [42, 32, 24] as const;
+
+function betaHeroBookmarkTop(betaLink: BetaLink, uploaderName: string | null): number {
+  const handle = betaHandle(betaLink);
+  if (uploaderName && handle) {
+    return BETA_BOOKMARK_TOPS[2];
+  }
+  return BETA_BOOKMARK_TOPS[uploaderName || handle ? 1 : 0];
+}
+
 /** Beta-video hero: the Instagram/TikTok thumbnail + the climb it's beta for. */
 const BetaHero = memo(function BetaHero({
   betaLink,
@@ -264,7 +280,7 @@ const BetaHero = memo(function BetaHero({
   const [imageFailed, setImageFailed] = useState(false);
 
   const platform = detectPlatform(betaLink.link);
-  const username = betaLink.foreign_username?.trim();
+  const username = betaHandle(betaLink);
   const displayGrade = tick.difficultyName
     ? (formatGrade(tick.difficultyName, tick.boardType) ?? tick.difficultyName)
     : null;
