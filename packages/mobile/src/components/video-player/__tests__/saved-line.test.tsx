@@ -56,15 +56,25 @@ const rows = () => [...(document.querySelector('[data-style]')?.children ?? [])]
 afterEach(cleanup);
 
 describe('the line of a save', () => {
-  it('leaves the finger to the video everywhere but on its button', () => {
-    render(page(SAVED));
+  it.each([
+    ['a save', SAVED],
+    ['a full list', FULL],
+  ])('leaves the finger to the video everywhere but on its button, for %s', (_what, saved) => {
+    render(page(saved));
+    const root = document.querySelector('[data-style]');
     const button = screen.getByRole('button', { name: 'See list' });
-    expect(styleOf(button.parentElement).pointerEvents).toBe('box-none');
-    expect(styleOf(screen.getByText('Saved').parentElement).pointerEvents).toBe('none');
-    // Nothing around the button takes its touch away.
-    for (let each = button.parentElement; each?.hasAttribute('data-style'); each = each.parentElement) {
-      expect(styleOf(each).pointerEvents).toBe('box-none');
+    expect(styleOf(screen.getByText(saved.words).parentElement).pointerEvents).toBe('none');
+    // Around the button is nothing that takes a finger itself, or keeps it from the button.
+    const around: Element[] = [];
+    for (let each = button.parentElement; each && root?.contains(each); each = each.parentElement) {
+      around.push(each);
     }
+    expect(around.length).toBeGreaterThanOrEqual(2);
+    expect(around.map((each) => styleOf(each).pointerEvents)).toEqual(around.map(() => 'box-none'));
+    const rest = [...(root?.firstElementChild?.querySelectorAll('[data-style]') ?? [])].filter(
+      (each) => !around.includes(each) && !button.contains(each),
+    );
+    expect(rest.map((each) => styleOf(each).pointerEvents)).toEqual(rest.map(() => 'none'));
   });
 
   it('leaves the names where they are, with and without it', () => {

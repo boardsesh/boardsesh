@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { borderRadius, overlays, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
@@ -46,7 +46,7 @@ export function SavedLine({ words, isWrong = false, action }: SavedLineProps) {
   );
   return (
     <View style={[styles.line, isWrong ? styles.sentence : styles.short, !isWrong && styles.room]}>
-      <View style={[styles.plate, overVideo.plate]} testID="saved-line-plate" />
+      <View style={styles.plate} testID="saved-line-plate" />
       {isWrong ? (
         <>
           <View style={styles.warning}>
@@ -77,7 +77,10 @@ const styles = StyleSheet.create({
   short: { flexWrap: 'wrap', alignItems: 'center', columnGap: spacing[2] },
   sentence: { gap: spacing[1] },
   besideWarning: { flexShrink: 1, alignItems: 'flex-start', pointerEvents: 'box-none' },
-  /** Around the words and the button, and not the room for a finger. The fade is too weak up here to read on. */
+  /**
+   * Around the words and the button, and not the room for a finger. The fade is too weak up here to read on. On
+   * this alone, white is 5.7:1 over a white wall.
+   */
   plate: {
     position: 'absolute',
     top: ABOVE - PLATE,
@@ -86,6 +89,7 @@ const styles = StyleSheet.create({
     right: -PLATE,
     borderRadius: borderRadius.md,
     borderCurve: 'continuous',
+    backgroundColor: overlays.scrim,
     pointerEvents: 'none',
   },
   words: { flexShrink: 1, pointerEvents: 'none' },
