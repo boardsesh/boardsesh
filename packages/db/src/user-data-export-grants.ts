@@ -94,6 +94,21 @@ export const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
     columns: ['id', 'user_id', 'board_name', 'climb_uuid', 'angle', 'created_at', 'updated_at'],
   },
   {
+    table: 'user_climb_later',
+    privileges: ['SELECT'],
+    columns: [
+      'id',
+      'user_id',
+      'board_type',
+      'climb_uuid',
+      'angle',
+      'is_mirror',
+      'saved_at',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  {
     table: 'playlists',
     privileges: ['SELECT'],
     columns: [

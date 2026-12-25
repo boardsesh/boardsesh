@@ -13,10 +13,12 @@ import { hapticSelection } from '../../lib/haptics';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { onFrame } from './frames';
 import { nearestStop } from './nearest-stop';
-import { MARK_DEPTH, SEEK_EVERY_MS } from './use-scrub';
+import { SEEK_EVERY_MS } from './use-scrub';
 
 /** Points a second of video takes. A frame of most videos is two points. */
 export const SECOND = 60;
+/** Pins hang from the top of a strip. A tap below them means nothing, however close a pin is. */
+const MARK_DEPTH = 24;
 /** A finger this close to a pin means that pin. */
 const PIN_REACH = 22;
 /** Points a second. A slower finger wants the strip to stop where it is. */

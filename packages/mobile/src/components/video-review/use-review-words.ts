@@ -3,27 +3,18 @@ import { useTranslation } from 'react-i18next';
 import type { ClimbVideoDecision } from '../../lib/video-post/climb-video-report-requests';
 import type { ClimbVideoRemovedReason, ClimbVideoReportReason } from '../../lib/video-post/climb-video-requests';
 import { choiceFor, type ReviewItem } from '../../lib/video-review/review-queue';
+import { useReasonWords } from '../report-problem/use-reason-words';
 
 /** What the queue says about reports. A report is in the words it was sent with. */
 export function useReviewWords() {
   const { t } = useTranslation('video');
+  const shared = useReasonWords();
   return useMemo(() => {
     const reported: Record<ClimbVideoReportReason, string> = {
-      DID_NOT_AGREE: t('report.reason.didNotAgree'),
-      ABUSE: t('report.reason.abuse'),
-      CHILD_OR_PRIVATE: t('report.reason.childOrPrivate'),
+      ...shared.reported,
       NOT_THEIRS: t('report.reason.notTheirs'),
-      NOT_THE_CLIMB: t('report.reason.notTheClimb'),
-      OTHER: t('report.reason.other'),
     };
-    const told: Record<ClimbVideoReportReason, string> = {
-      DID_NOT_AGREE: t('takenDown.didNotAgree'),
-      ABUSE: t('takenDown.abuse'),
-      CHILD_OR_PRIVATE: t('takenDown.childOrPrivate'),
-      NOT_THEIRS: t('takenDown.notTheirs'),
-      NOT_THE_CLIMB: t('takenDown.notTheClimb'),
-      OTHER: t('takenDown.other'),
-    };
+    const told: Record<ClimbVideoReportReason, string> = { ...shared.told, NOT_THEIRS: t('takenDown.notTheirs') };
     const outcomes: Record<ClimbVideoDecision, string> = {
       TAKE_DOWN: t('review.tookDown'),
       LEAVE_UP: t('review.leftUp'),
@@ -62,5 +53,5 @@ export function useReviewWords() {
         }
       },
     };
-  }, [t]);
+  }, [t, shared]);
 }

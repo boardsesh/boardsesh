@@ -120,7 +120,13 @@
     "climbVideoReportGone": "El vídeo que denunciaste en {{climb}} ya no está",
     "climbVideoReportGoneGeneric": "El vídeo que denunciaste ya no está",
     "climbVideoReportGeneric": "Hemos revisado el vídeo que denunciaste",
-    "climberReportAnswered": "Hemos revisado tu denuncia sobre una persona. Gracias por avisarnos"
+    "climberReportAnswered": "Hemos revisado tu denuncia sobre una persona. Gracias por avisarnos",
+    "betaLinkTakenOff": "Hemos retirado tu enlace de vídeo en {{climb}}",
+    "betaLinkTakenOffGeneric": "Hemos retirado uno de tus enlaces de vídeo en un bloque",
+    "betaLinkReportTakenOff": "Hemos retirado el enlace que denunciaste en {{climb}}",
+    "betaLinkReportTakenOffGeneric": "Hemos retirado el enlace que denunciaste",
+    "betaLinkReportLeftOn": "Hemos revisado el enlace que denunciaste en {{climb}}. No lo hemos retirado, pero tú no lo verás",
+    "betaLinkReportLeftOnGeneric": "Hemos revisado el enlace que denunciaste. No lo hemos retirado, pero tú no lo verás"
   },
   "followRequest": {
     "approve": "Aprobar",
@@ -188,6 +194,9 @@
     "videoNotNowTitle": "Ahora mismo no podemos mostrar este vídeo",
     "videoNotNowBody": "Inténtalo de nuevo más tarde.",
     "videoFailedTitle": "No se ha abierto",
-    "videoFailedBody": "Comprueba tu cobertura e inténtalo de nuevo."
+    "videoFailedBody": "Comprueba tu cobertura e inténtalo de nuevo.",
+    "linkOffTitle": "Por qué hemos retirado tu enlace",
+    "linkOffContact": "¿No es así? Escribe a legal@boardsesh.com.",
+    "linkBack": "Tu enlace vuelve a estar en el bloque"
   }
 }

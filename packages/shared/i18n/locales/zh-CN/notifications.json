@@ -120,7 +120,13 @@
     "climbVideoReportGone": "你在 {{climb}} 上举报的视频已经不在了",
     "climbVideoReportGoneGeneric": "你举报的视频已经不在了",
     "climbVideoReportGeneric": "我们审核了你举报的视频",
-    "climberReportAnswered": "我们查看了你对一位岩友的举报。谢谢你告诉我们"
+    "climberReportAnswered": "我们查看了你对一位岩友的举报。谢谢你告诉我们",
+    "betaLinkTakenOff": "我们移除了你在 {{climb}} 上的视频链接",
+    "betaLinkTakenOffGeneric": "我们移除了你在一条线路上的视频链接",
+    "betaLinkReportTakenOff": "我们移除了你在 {{climb}} 上举报的链接",
+    "betaLinkReportTakenOffGeneric": "我们移除了你举报的链接",
+    "betaLinkReportLeftOn": "我们审核了你在 {{climb}} 上举报的链接。我们没有移除它，但你不会看到",
+    "betaLinkReportLeftOnGeneric": "我们审核了你举报的链接。我们没有移除它，但你不会看到"
   },
   "followRequest": {
     "approve": "同意",
@@ -188,6 +194,9 @@
     "videoNotNowTitle": "暂时无法显示这段视频",
     "videoNotNowBody": "请稍后再试。",
     "videoFailedTitle": "未能打开",
-    "videoFailedBody": "请检查网络后重试。"
+    "videoFailedBody": "请检查网络后重试。",
+    "linkOffTitle": "你的链接为什么被移除",
+    "linkOffContact": "觉得不对？请写信到 legal@boardsesh.com。",
+    "linkBack": "你的链接又回到线路上了"
   }
 }
