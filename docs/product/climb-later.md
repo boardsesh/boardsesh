@@ -2,7 +2,7 @@
 
 Issue [#6002](https://github.com/boardsesh/boardsesh/issues/6002). A climber saves a climb they came across, in a video or on somebody else's log, and finds it again on one list. It works like a watch-later list: saving is one tap, and sending the climb takes it off.
 
-This page covers the server. The list is private to the climber, always.
+This page covers the server first, then [the phone](#on-the-phone). The list is private to the climber, always.
 
 ## What is on the list
 
@@ -34,7 +34,7 @@ What the rule does not catch:
 - The same hole with an import: a MoonBoard climb sent on Monday, saved on Tuesday before noon UTC, and imported after that, comes off. Monday's noon is within 24 hours of the save, and the import is newer than it.
 - A save whose reply got lost is sent again by the phone. If the climb was removed on another phone in between, the retry puts it back: the row and its time are gone, so the server cannot tell the retry from a new save. The climber removes it once more.
 
-The phone runs the same rule over its own copy of the ticks. Change `sendTakesClimbOff`, the phone's copy and this section together.
+The phone runs the same rule over its own copy of the ticks: `isClimbLaterSentBy` in `packages/shared/climb-actions/src/climb-later-send-rule.ts`. Change `sendTakesClimbOff`, the phone's copy and this section together. `climb-later-server-cases.test.ts` in `packages/mobile` asks the phone the questions of the server's `climb-later-list.test.ts`.
 
 ## Duplicates of a climb
 
@@ -75,3 +75,40 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 - Deleting a climb deletes its saves (`deleteClimbReferenceRows`). The trigger writes a tombstone for each climber.
 - Deleting an account deletes its saves by cascade.
 - The data export holds every row, in `climbLater`. A climb the climber may not read, on a private wall or somebody else's draft, is in it without its name. The export worker can start before the migration has created the table, so it asks for the table first and leaves `climbLater` out when it is not there. The export's worker login has its own list of columns it may read, in `packages/db/src/user-data-export-grants.ts`: a new column needs adding there too.
+
+## On the phone
+
+| Part | Where |
+| --- | --- |
+| Table `user_climb_later`, one row per saved uuid | `packages/shared/offline-sync/src/db/climb-later-table.ts` |
+| Save, remove and the phone's half of Clear list | `packages/mobile/src/hooks/climb-later-offline-writes.ts` |
+| Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
+| What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
+| The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+
+**The table does not raise the schema version.** The previous stable bundle must still open the database, as with `board_climb_ratings`. A trigger empties the table and its markers when the owner stamp goes, so an older bundle's sign-out clears it too.
+
+**Where the answer comes from.** SQLite, once `checkpoint:climb-later-mode` is `read` ([what that marker means](../data/offline-sync.md#tables-an-older-server-may-not-serve)). Until then the local reader says "cannot say", never an empty list, and the store asks `myClimbLater`. On a server that does not know that query, `isReady` stays false and buttons stay hidden.
+
+**Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way.
+
+**A full list.** The server refuses a new climb past its limit with `CLIMB_LATER_FULL`. No retry can change that, so the phone drops the save instead of setting it aside: the queue entry and the row go, and the button goes back (`mutation-queue/dropped-write.ts`). `toggle(source, onFailure)` hears `full`, or `failed` when a write was lost. With the outbox, `full` arrives when the queue is sent, which can be hours after a save made with no signal. After a restart in between, the climb goes and nobody is told.
+
+**A clock years behind.** The server refuses a `savedAt` before 2016. The phone leaves such a time out (`sendableSavedAt`) and the server uses its own. Until that is pulled back, the save stays whatever has been sent, and a pulled row does not replace a waiting tap.
+
+**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).
+
+**A send** takes a climb off without a request. The list is worked out again from SQLite whenever `['localTicks']` is refreshed, which every logged, edited, deleted or pulled tick does. `myClimbLater` is deliberately not refreshed by a tick. A tick that went straight to the server tells the store itself (`noteTick`).
+
+**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing either takes the climb off. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, read from `syncClimbLater`. The resolver does not send that column yet. Until it does, for a save of a duplicate read from SQLite:
+
+- only the tapped row reads as saved, not the climb the server shows;
+- a send takes it off when it is logged, and it comes back once that tick is pulled, because pulled ticks name the climb the server shows.
+
+Known limits:
+
+- With no local database, a save of a duplicate reads as unsaved on its own row after a restart. The climb the server shows still reads as saved.
+- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list.
+- When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
+
+**After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.

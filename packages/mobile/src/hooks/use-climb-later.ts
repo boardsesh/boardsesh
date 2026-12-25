@@ -1,9 +1,15 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { ClimbLaterSource } from '@boardsesh/analytics';
 import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
-import { toggleClimbLater, type ClimbLaterTap, type ClimbLaterTarget } from '../lib/climb-later/climb-later-session';
+import {
+  toggleClimbLater,
+  type ClimbLaterFailure,
+  type ClimbLaterTap,
+  type ClimbLaterTarget,
+  type OnClimbLaterFailure,
+} from '../lib/climb-later/climb-later-session';
 
-export type { ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget };
+export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 
 export type UseClimbLaterResult = {
   /** Whether the climb is on the climber's Climb later list. False until `isReady`. */
@@ -20,8 +26,9 @@ export type UseClimbLaterResult = {
   /**
    * Save the climb, or take it off. The button flips at once. Gives no haptic:
    * the button does that, as the heart's does. Null when nothing was done.
+   * `onFailure` says why a button went back, sometimes long after the tap.
    */
-  toggle: (source: ClimbLaterSource) => ClimbLaterTap | null;
+  toggle: (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) => ClimbLaterTap | null;
 };
 
 const noSubscription = () => () => {};
@@ -51,8 +58,10 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
   const status = useSyncExternalStore(subscribe, climbLaterStore.getStatus, climbLaterStore.getStatus);
 
   const toggle = useCallback(
-    (source: ClimbLaterSource) =>
-      boardType && climbUuid ? toggleClimbLater({ boardType, climbUuid, angle, isMirror: mirror }, source) : null,
+    (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) =>
+      boardType && climbUuid
+        ? toggleClimbLater({ boardType, climbUuid, angle, isMirror: mirror }, source, onFailure)
+        : null,
     [boardType, climbUuid, angle, mirror],
   );
 

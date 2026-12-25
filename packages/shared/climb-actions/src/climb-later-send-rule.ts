@@ -16,6 +16,9 @@ export type ClimbLaterTick = {
   createdAt: string | null;
 };
 
+/** The server refuses an older `savedAt`: no save was made before Boardsesh had climbs to save. */
+const EARLIEST_SAVED_AT = '2016-01-01T00:00:00.000Z';
+
 const MICROS_PER_DAY = 86_400_000_000;
 const TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:Z|([+-])(\d{2}):?(\d{2})?)?$/;
 
@@ -45,6 +48,15 @@ export function timestampMicros(timestamp: string | null): number | null {
 }
 
 /**
+ * The `savedAt` to send, or undefined when the phone's clock is years behind.
+ * The server then puts its own time on a save, and takes a climb off whenever it
+ * was saved. Until the next pull this phone keeps showing the time it had.
+ */
+export function sendableSavedAt(savedAt: string): string | undefined {
+  return savedAt < EARLIEST_SAVED_AT ? undefined : savedAt;
+}
+
+/**
  * True when this tick takes the saved climb off the list: a flash or a send, at
  * any angle, that is either
  *
@@ -54,13 +66,15 @@ export function timestampMicros(timestamp: string | null): number | null {
  *     at five looks sent before it was saved. It has to have reached Boardsesh
  *     after the save: one that was already there, the climber knew about.
  *
- * A try never takes a climb off.
+ * A try never takes a climb off, and neither does anything while the save has a
+ * time from a clock years behind (`sendableSavedAt`): every send ever logged is
+ * later than that. The server's own time decides, once it has been pulled.
  */
 export function isClimbLaterSentBy(save: ClimbLaterSaveTime, tick: ClimbLaterTick): boolean {
   if (tick.status !== 'flash' && tick.status !== 'send') {
     return false;
   }
-  const savedAt = timestampMicros(save.savedAt);
+  const savedAt = timestampMicros(sendableSavedAt(save.savedAt) ?? null);
   const climbedAt = timestampMicros(tick.climbedAt);
   if (savedAt === null || climbedAt === null) {
     return false;

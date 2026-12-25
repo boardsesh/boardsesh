@@ -19,6 +19,9 @@ const climbKey = (boardType: unknown, climbUuid: unknown) => `${String(boardType
  * write and goes through, as it does on the server. Only `pending` writes count:
  * the server refused a dead letter, so its own row is right again.
  *
+ * A write with no time came from a phone whose clock is years behind. The answer
+ * cannot be placed before or after it, so the tap stands until it is sent.
+ *
  * Both times come from `toISOString` or the server's copy of that form, so text
  * order is time order.
  */
@@ -37,8 +40,11 @@ export async function withoutQueuedClimbLaterChanges(
   const queuedByClimb = new Map(queued.map((write) => [climbKey(write.boardType, write.climbUuid), write]));
   return documents.filter((document) => {
     const write = queuedByClimb.get(climbKey(document.board_type, document.climb_uuid));
-    if (!write || write.savedAt === null) {
+    if (!write) {
       return true;
+    }
+    if (write.savedAt === null) {
+      return false;
     }
     const savedAt = String(document.saved_at);
     return write.operation === 'delete' ? savedAt > write.savedAt : savedAt >= write.savedAt;

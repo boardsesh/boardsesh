@@ -173,7 +173,17 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
     optionalOnServer: { coverage: 'climb-later-mode' },
     isPerBoard: false,
     primaryKeyColumns: ['board_type', 'climb_uuid'],
-    localColumns: ['board_type', 'climb_uuid', 'angle', 'is_mirror', 'saved_at', 'user_id', 'created_at', 'updated_at'],
+    localColumns: [
+      'board_type',
+      'climb_uuid',
+      'angle',
+      'is_mirror',
+      'saved_at',
+      'user_id',
+      'created_at',
+      'updated_at',
+      'canonical_climb_uuid',
+    ],
   },
   user_follows: {
     queryName: 'syncUserFollows',

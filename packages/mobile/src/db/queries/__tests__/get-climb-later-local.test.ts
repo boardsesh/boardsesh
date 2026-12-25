@@ -7,7 +7,7 @@ import {
   stampLocalUserId,
 } from '@boardsesh/offline-sync';
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
-import { readClimbLaterLocal } from '../get-climb-later-local';
+import { readClimbLaterLocal, withPhoneClimbLaterWrites } from '../get-climb-later-local';
 
 const T1 = '2026-12-01T10:00:00.000Z';
 const T2 = '2026-12-01T11:00:00.000Z';
@@ -105,9 +105,21 @@ describe('the open list', () => {
     expect(await read()).toEqual([`added@${T2}`, `saved-since@${T2}`]);
   });
 
-  it('reads 2,000 saves and as many ticks in the same few statements', async () => {
+  it('keeps a save from a phone whose clock is years behind, though every send is later than it', async () => {
+    const wrongTime = '1970-01-02T00:00:00.000Z';
+    await insertSave('one', wrongTime);
+    await insertTick('one', T1);
+    expect(await read()).toEqual([`one@${wrongTime}`]);
+    // Pulled back with the server's time, the rule applies again.
+    await db.runAsync('UPDATE user_climb_later SET saved_at = ?', [T2]);
+    expect(await read()).toEqual([`one@${T2}`]);
+    await insertTick('one', T3);
+    expect(await read()).toEqual([]);
+  });
+
+  it('reads 5,000 saves and as many ticks in the same few statements', async () => {
     await db.withExclusiveTransactionAsync(async (transaction) => {
-      for (let index = 0; index < 2000; index += 1) {
+      for (let index = 0; index < 5000; index += 1) {
         await transaction.runAsync(
           `INSERT INTO user_climb_later (board_type, climb_uuid, saved_at, user_id) VALUES ('kilter', ?, ?, 'viewer')`,
           [`climb-${index}`, T1],
@@ -121,8 +133,43 @@ describe('the open list', () => {
     });
     const lists = vi.spyOn(db, 'getAllAsync');
     const singles = vi.spyOn(db, 'getFirstAsync');
-    expect(await read()).toHaveLength(1000);
+    expect(await read()).toHaveLength(2500);
     expect(lists).toHaveBeenCalledTimes(3);
     expect(singles.mock.calls.length).toBeLessThan(12);
+  });
+});
+
+describe('the server’s list, before the phone’s own is complete', () => {
+  const entry = (climbUuid: string, savedAt: string) => ({
+    boardType: 'kilter',
+    climbUuid,
+    angle: 40,
+    isMirror: false,
+    savedAt,
+  });
+  const queue = (operation: 'create' | 'delete', climbUuid: string, savedAt?: string) =>
+    enqueue(
+      db,
+      'user_climb_later',
+      operation,
+      { boardType: 'kilter', climbUuid, savedAt },
+      `${operation}-${climbUuid}`,
+    );
+  const withWrites = async (...entries: ReturnType<typeof entry>[]) =>
+    (await withPhoneClimbLaterWrites(db, 'viewer', entries)).map(({ climbUuid, savedAt }) => `${climbUuid}@${savedAt}`);
+
+  it('leaves out a duplicate that is waiting to be taken off, listed under the climb the server shows', async () => {
+    await queue('delete', 'one-old', T1);
+    expect(await withWrites(entry('one', T1), entry('two', T2))).toEqual([`two@${T2}`]);
+  });
+
+  it('counts writes without a time, from a clock years behind, as the latest', async () => {
+    await queue('create', 'new');
+    await queue('create', 'known');
+    await queue('delete', 'taken-off');
+    expect(await withWrites(entry('known', T1), entry('taken-off', T2))).toEqual([
+      `known@${T1}`,
+      'new@1970-01-01T00:00:00.000Z',
+    ]);
   });
 });

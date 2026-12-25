@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isClimbLaterSentBy, timestampMicros } from '../climb-later-send-rule';
+import { isClimbLaterSentBy, sendableSavedAt, timestampMicros } from '../climb-later-send-rule';
 
 const DAY = Date.UTC(2026, 11, 1);
 
@@ -38,6 +38,13 @@ describe('isClimbLaterSentBy', () => {
 
   it('keeps a climb saved after it was sent, to climb again', () => {
     expect(sentBy({ climbedAt: '2026-11-30T17:00:00.000Z', createdAt: '2026-12-01T17:00:00.000Z' })).toBe(false);
+  });
+
+  it('leaves a save alone while its time is from a clock years behind', () => {
+    const tick = { status: 'send', climbedAt: '2026-12-01T17:00:00.000Z', createdAt: null };
+    expect(isClimbLaterSentBy({ boardType: 'kilter', savedAt: '1970-01-02T00:00:00.000Z' }, tick)).toBe(false);
+    expect(sendableSavedAt('2015-12-31T23:59:59.999Z')).toBeUndefined();
+    expect(sendableSavedAt('2016-01-01T00:00:00.000Z')).toBe('2016-01-01T00:00:00.000Z');
   });
 
   it('compares moments, not text', () => {

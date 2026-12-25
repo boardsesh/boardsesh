@@ -48,6 +48,7 @@ describe('saving a climb', () => {
         user_id: 'viewer',
         created_at: T1,
         updated_at: T1,
+        canonical_climb_uuid: null,
       },
     ]);
     expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...save('one') }]);
@@ -121,6 +122,30 @@ describe('clearing the list', () => {
       ['delete', 'taken-off'],
       ['create', 'one'],
     ]);
+  });
+});
+
+describe('a phone whose clock is years behind', () => {
+  const wrongTime = '1970-01-02T00:00:00.000Z';
+
+  it('sends no time, which the server would refuse, and loses neither the save nor the remove', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one', wrongTime));
+    expect(await saved()).toEqual([{ climb_uuid: 'one', angle: 40, saved_at: wrongTime }]);
+    const { savedAt: _omitted, ...withoutTime } = save('one');
+    expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...withoutTime }]);
+
+    // The pull has put the server's time on the row; the button may still hold the old one.
+    await db.runAsync('UPDATE user_climb_later SET saved_at = ?', [T1]);
+    await removeClimbLaterLocal(db, 'viewer', save('one', wrongTime));
+    expect(await saved()).toEqual([]);
+    expect(await queued()).toEqual([{ operation: 'delete', status: 'pending', boardType: 'kilter', climbUuid: 'one' }]);
+  });
+
+  it('has its waiting saves cancelled by a clear like any other', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one', wrongTime));
+    await clearClimbLaterLocal(db, 'viewer', T1);
+    expect(await saved()).toEqual([]);
+    expect(await queued()).toEqual([]);
   });
 });
 

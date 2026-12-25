@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => mocks.database }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({
   addClimbLaterLocal: mocks.addLocal,
+  climbLaterAddKey: ({ climbUuid }: { climbUuid: string }) => `add:${climbUuid}`,
   removeClimbLaterLocal: mocks.removeLocal,
 }));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: mocks.scheduleDrain }));
@@ -21,6 +22,7 @@ vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: 
 vi.mock('../../analytics', () => ({ track: mocks.track }));
 vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 
+import { publishMutationDeliveryEvent } from '../../../offline/mutation-delivery-store';
 import { startClimbLaterSession, toggleClimbLater } from '../climb-later-session';
 
 const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: true };
@@ -37,6 +39,18 @@ function heldRequests() {
   mocks.request.mockImplementation(() => new Promise((resolve, reject) => held.push({ resolve, reject })));
   return held;
 }
+
+const fullList = Object.assign(new Error('refused'), {
+  response: { status: 200, errors: [{ extensions: { code: 'CLIMB_LATER_FULL' } }] },
+});
+/** What the drainer says when it is done with a queued save. */
+const deliver = (refusedWith?: string, tableName = 'user_climb_later') =>
+  publishMutationDeliveryEvent(
+    { tableName, operation: 'create', idempotencyKey: 'add:one', status: 'acknowledged', refusedWith },
+    ({ error }) => {
+      throw error;
+    },
+  );
 
 let end: () => void;
 beforeEach(() => {
@@ -85,10 +99,45 @@ describe('a tap with the local database', () => {
 
   it('goes back when the phone could not write it', async () => {
     mocks.addLocal.mockRejectedValue(new Error('database is locked'));
-    const tap = toggleClimbLater(CLIMB, 'player');
+    const onFailure = vi.fn();
+    const tap = toggleClimbLater(CLIMB, 'player', onFailure);
     await expect(tap?.saved).resolves.toBe(false);
     expect(isSaved()).toBe(false);
+    expect(onFailure.mock.calls).toEqual([['failed']]);
     expect(mocks.scheduleDrain).not.toHaveBeenCalled();
+  });
+
+  it('goes back and says the list is full once the queued save is refused', async () => {
+    const onFailure = vi.fn();
+    await toggleClimbLater(CLIMB, 'player', onFailure)?.saved;
+    expect([isSaved(), onFailure.mock.calls]).toEqual([true, []]);
+    deliver('CLIMB_LATER_FULL', 'user_favorites');
+    expect(isSaved()).toBe(true);
+    deliver('CLIMB_LATER_FULL');
+    deliver('CLIMB_LATER_FULL');
+    expect(isSaved()).toBe(false);
+    expect(onFailure.mock.calls).toEqual([['full']]);
+  });
+
+  it('says nothing once the save is delivered, taken off again, or another account’s', async () => {
+    const onFailure = vi.fn();
+    await toggleClimbLater(CLIMB, 'player', onFailure)?.saved;
+    deliver();
+    deliver('CLIMB_LATER_FULL');
+    expect(isSaved()).toBe(true);
+
+    await toggleClimbLater(CLIMB, 'player')?.saved;
+    await toggleClimbLater(CLIMB, 'player', onFailure)?.saved;
+    await toggleClimbLater(CLIMB, 'player')?.saved;
+    deliver('CLIMB_LATER_FULL');
+
+    await toggleClimbLater(CLIMB, 'player', onFailure)?.saved;
+    end();
+    end = start('next', true);
+    climbLaterStore.replaceAll([{ ...CLIMB, savedAt: '2026-12-01T10:00:00.000Z' }], climbLaterStore.getWriteStamp());
+    deliver('CLIMB_LATER_FULL');
+    expect(isSaved()).toBe(true);
+    expect(onFailure).not.toHaveBeenCalled();
   });
 });
 
@@ -125,6 +174,26 @@ describe('a tap without the local database', () => {
     held[2].resolve({});
     expect(await Promise.all(written)).toEqual([true, true, true]);
     expect(isSaved()).toBe(true);
+  });
+
+  it('goes back and says why: a full list, or a write that was lost', async () => {
+    const onFailure = vi.fn();
+    mocks.request.mockRejectedValueOnce(fullList).mockRejectedValueOnce(new Error('timed out'));
+    await expect(toggleClimbLater(CLIMB, 'video', onFailure)?.saved).resolves.toBe(false);
+    expect(isSaved()).toBe(false);
+    await toggleClimbLater(CLIMB, 'video', onFailure)?.saved;
+    expect(onFailure.mock.calls).toEqual([['full'], ['failed']]);
+  });
+
+  it('sends no time from a phone whose clock is years behind, for the save or the remove', async () => {
+    vi.useFakeTimers({ now: new Date('1970-01-02T00:00:00.000Z'), toFake: ['Date'] });
+    await toggleClimbLater(CLIMB, 'video')?.saved;
+    await toggleClimbLater(CLIMB, 'video')?.saved;
+    const inputs = mocks.request.mock.calls.map(([, { input }]) => input);
+    expect(inputs.map(({ climbUuid, savedAt }) => [climbUuid, savedAt])).toEqual([
+      ['one', undefined],
+      ['one', undefined],
+    ]);
   });
 
   it('refreshes the list once the server has it, and never the whole saved list', async () => {

@@ -27,6 +27,7 @@ export type OfflineMutationDelivery = {
   idempotencyKey: string;
   entityKey?: string;
   status: 'acknowledged' | 'dead_letter';
+  refusedWith?: string;
 };
 
 // HTTP transport for tick + logbook operations. Query is a `string` since

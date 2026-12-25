@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClimbLaterStore, type ClimbLaterSave } from '../climb-later-store';
+import { ClimbLaterStore, nameSavesAsTapped, type ClimbLaterSave } from '../climb-later-store';
 
 const save = (climbUuid: string, minute = 0, boardType = 'kilter'): ClimbLaterSave => ({
   boardType,
@@ -181,6 +181,60 @@ it('keeps the same climb on two boards apart', () => {
   expect(store.getSave({ boardType: 'tension', climbUuid: 'one' })).toBeDefined();
 });
 
+describe('a save of a duplicate', () => {
+  const DUPLICATE = { boardType: 'kilter', climbUuid: 'one-old' };
+  const duplicateSave = { ...save('one-old', 5), canonicalUuid: 'one' };
+
+  it('reads as saved on the row that was tapped and on the climb the server shows', () => {
+    load(duplicateSave);
+    expect(store.getSave(DUPLICATE)).toBe(duplicateSave);
+    expect(store.getSave(CLIMB)).toBe(duplicateSave);
+    expect(store.getSave({ ...CLIMB, boardType: 'tension' })).toBeUndefined();
+    expect(store.getCount()).toBe(1);
+  });
+
+  it.each([
+    ['its own row', DUPLICATE],
+    ['the climb’s', CLIMB],
+  ])('comes off both when removed on %s, and goes back on both when that fails', (_row, tapped) => {
+    load(duplicateSave);
+    const rows = [DUPLICATE, CLIMB].map((climb) => {
+      const listener = vi.fn();
+      store.subscribeToClimb(climb, listener);
+      return listener;
+    });
+    const toggle = store.beginToggle(tapped, undefined);
+    expect([store.getSave(DUPLICATE), store.getSave(CLIMB)]).toEqual([undefined, undefined]);
+    toggle.settle(false);
+    expect([store.getSave(DUPLICATE), store.getSave(CLIMB)]).toEqual([duplicateSave, duplicateSave]);
+    rows.forEach((listener) => expect(listener).toHaveBeenCalledTimes(2));
+  });
+
+  it('comes off for a send on either', () => {
+    const tick = { status: 'send', climbedAt: '2026-12-01T11:00:00.000Z', createdAt: null };
+    for (const climb of [DUPLICATE, CLIMB]) {
+      load(duplicateSave);
+      store.noteTick(climb, tick);
+      expect(store.getSaves()).toEqual([]);
+    }
+  });
+
+  it('gives one entry when the climb was saved too, the newest save’s', () => {
+    load(save('one', 1), duplicateSave);
+    expect(store.getSaves()).toEqual([duplicateSave]);
+    // Each row still shows its own save.
+    expect(store.getSave(CLIMB)?.savedAt).toBe(save('one', 1).savedAt);
+  });
+
+  it('keeps the tapped uuid when the server answers with the climb it shows', () => {
+    const answer = [save('one', 5), save('two', 1)];
+    expect(nameSavesAsTapped(answer, [save('one-old', 5), save('two', 1)])).toEqual([duplicateSave, save('two', 1)]);
+    // The climb itself was saved again since: that is another save.
+    expect(nameSavesAsTapped([save('one', 9)], [save('one-old', 5)])).toEqual([save('one', 9)]);
+    expect(nameSavesAsTapped(answer, [])).toEqual(answer);
+  });
+});
+
 it('lists the newest first, as one array until something changes', () => {
   load(save('one', 1), save('two', 9), save('three', 5));
   const saves = store.getSaves();
@@ -188,8 +242,8 @@ it('lists the newest first, as one array until something changes', () => {
   expect(store.getSaves()).toBe(saves);
 });
 
-it('answers 2,000 rows with one map read each and wakes only the row that was tapped', () => {
-  const saves = Array.from({ length: 2000 }, (_, index) => save(`climb-${index}`, index % 60));
+it('answers 5,000 rows with one map read each and wakes only the row that was tapped', () => {
+  const saves = Array.from({ length: 5000 }, (_, index) => save(`climb-${index}`, index % 60));
   load(...saves);
   const listeners = saves.map((climb) => {
     const listener = vi.fn();

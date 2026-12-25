@@ -150,6 +150,18 @@ describe('pulling saves', () => {
     expect(invalidateQueries).not.toHaveBeenCalled();
   });
 
+  it('keeps which climb a duplicate stands for, and does without on a server that does not say', async () => {
+    const duplicate = { ...document('one-old', T1), canonical_climb_uuid: 'one' };
+    await pullSync(db, queryClient, server([duplicate, document('two', T1)]).graphqlFetch);
+    const rows = await db.getAllAsync(
+      'SELECT climb_uuid, canonical_climb_uuid FROM user_climb_later ORDER BY climb_uuid',
+    );
+    expect(rows).toEqual([
+      { climb_uuid: 'one-old', canonical_climb_uuid: 'one' },
+      { climb_uuid: 'two', canonical_climb_uuid: null },
+    ]);
+  });
+
   it('cannot answer after lost deletion coverage until the list has been pulled again', async () => {
     await pullSync(db, queryClient, server([document('climb-1', T1)]).graphqlFetch);
     await resetUserDataForLostCoverage(db, Date.now());
@@ -209,6 +221,63 @@ describe('a page that answers from before a tap', () => {
 
   it('puts the climb back when the server refused the removal', async () => {
     expect(await pullWith('delete', T1, T1, true)).toBe(T1);
+  });
+});
+
+describe('a phone whose clock is years behind', () => {
+  // Its writes carry no time, so an answer cannot be placed before or after them.
+  it.each(['create', 'delete'] as const)('keeps a waiting %s over any pulled row', async (operation) => {
+    if (operation === 'create') {
+      await insertSave(CLIMB.climbUuid, '1970-01-02T00:00:00.000Z');
+    }
+    const before = await savedRows();
+    await enqueue(db, 'user_climb_later', operation, { ...CLIMB }, 'tap');
+    await pullSync(db, queryClient, server([document(CLIMB.climbUuid, T1)]).graphqlFetch);
+    expect(await savedRows()).toEqual(before);
+  });
+});
+
+describe('a full list', () => {
+  const refuseWith = async (response: object, beforeAnswer = async () => {}) => {
+    await insertSave('climb-1', T1);
+    await insertSave('climb-2', T1);
+    await enqueue(db, 'user_climb_later', 'create', { ...CLIMB, savedAt: T1 }, 'tap');
+    const onMutationStatus = vi.fn();
+    const refused = (async () => {
+      await beforeAnswer();
+      throw { response };
+    }) as unknown as GraphQLFetch;
+    await drainMutationQueue(db, queryClient, refused, {
+      isOnline: () => true,
+      getSignedInUserId: async () => 'viewer',
+      onMutationStatus,
+    });
+    return onMutationStatus.mock.calls.map(([event]) => event);
+  };
+  const errors = [{ extensions: { code: 'CLIMB_LATER_FULL' } }];
+
+  it('drops the save at once, says why, and refreshes the readers', async () => {
+    const events = await refuseWith({ status: 200, errors });
+    expect(await savedRows()).toEqual([{ climb_uuid: 'climb-2', saved_at: T1 }]);
+    expect(await db.getAllAsync('SELECT * FROM pending_mutations')).toEqual([]);
+    expect(events).toEqual([
+      expect.objectContaining({ idempotencyKey: 'tap', status: 'acknowledged', refusedWith: 'CLIMB_LATER_FULL' }),
+    ]);
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['localTicks', 'climbLater'] });
+  });
+
+  it('says nothing about a save that a newer tap has replaced, and leaves the new one', async () => {
+    const events = await refuseWith({ status: 200, errors }, async () => {
+      await db.runAsync("DELETE FROM pending_mutations WHERE idempotency_key = 'tap'");
+    });
+    expect(await savedRows()).toHaveLength(2);
+    expect(events.map(({ refusedWith }) => refusedWith)).toEqual([undefined]);
+  });
+
+  it('is not read into an error page from something in between', async () => {
+    await refuseWith({ status: 403, errors });
+    expect(await savedRows()).toHaveLength(2);
+    expect(await db.getAllAsync('SELECT * FROM pending_mutations')).toHaveLength(1);
   });
 });
 

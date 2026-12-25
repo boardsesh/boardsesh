@@ -8,6 +8,11 @@ export type ClimbLaterSave = {
   angle: number | null;
   isMirror: boolean;
   savedAt: string;
+  /**
+   * Set when `climbUuid` is a duplicate: the climb the server shows for it. A
+   * save keeps the uuid of the row that was tapped, and both rows read as saved.
+   */
+  canonicalUuid?: string;
 };
 
 export type ClimbLaterRef = Pick<ClimbLaterSave, 'boardType' | 'climbUuid'>;
@@ -41,6 +46,25 @@ const NO_SAVES: readonly ClimbLaterSave[] = [];
 
 const climbKey = ({ boardType, climbUuid }: ClimbLaterRef) => `${boardType}:${climbUuid}`;
 
+const canonicalKey = (save: ClimbLaterSave | undefined): string | null =>
+  save?.canonicalUuid ? climbKey({ boardType: save.boardType, climbUuid: save.canonicalUuid }) : null;
+
+function newestPerClimb(saves: Iterable<ClimbLaterSave>): ClimbLaterSave[] {
+  const listed = new Set<string>();
+  const newestFirst = [...saves].sort((left, right) => {
+    if (left.savedAt === right.savedAt) {
+      return 0;
+    }
+    return left.savedAt < right.savedAt ? 1 : -1;
+  });
+  return newestFirst.filter((save) => {
+    const key = canonicalKey(save) ?? climbKey(save);
+    const isFirst = !listed.has(key);
+    listed.add(key);
+    return isFirst;
+  });
+}
+
 function isSameSave(left: ClimbLaterSave | undefined, right: ClimbLaterSave | undefined): boolean {
   return (
     left === right ||
@@ -48,7 +72,8 @@ function isSameSave(left: ClimbLaterSave | undefined, right: ClimbLaterSave | un
       right !== undefined &&
       left.savedAt === right.savedAt &&
       left.angle === right.angle &&
-      left.isMirror === right.isMirror)
+      left.isMirror === right.isMirror &&
+      left.canonicalUuid === right.canonicalUuid)
   );
 }
 
@@ -60,6 +85,8 @@ function isSameSave(left: ClimbLaterSave | undefined, right: ClimbLaterSave | un
  */
 export class ClimbLaterStore {
   private saves = new Map<string, ClimbLaterSave>();
+  /** From a climb to the key of its duplicate that was saved. May outlive that save. */
+  private savedDuplicates = new Map<string, string>();
   private sortedSaves: readonly ClimbLaterSave[] | null = null;
   private status: ClimbLaterStatus = 'loading';
   private pending = new Map<string, PendingClimb>();
@@ -76,22 +103,24 @@ export class ClimbLaterStore {
 
   /** The save, or undefined. The same object until the save changes. */
   getSave(climb: ClimbLaterRef): ClimbLaterSave | undefined {
-    return this.saves.get(climbKey(climb));
+    return this.saves.get(this.savedKey(climb));
   }
 
-  getCount = (): number => this.saves.size;
+  /** The key this climb is saved under: its own, or a duplicate's. */
+  private savedKey(climb: ClimbLaterRef): string {
+    const key = climbKey(climb);
+    const duplicate = this.saves.has(key) ? undefined : this.savedDuplicates.get(key);
+    return duplicate !== undefined && this.saves.has(duplicate) ? duplicate : key;
+  }
 
-  /** Every save, newest first. The same array until something changes. */
+  getCount = (): number => this.getSaves().length;
+
+  /**
+   * One save per climb, newest first: of two saved duplicates the newest, as the
+   * server lists them. The same array until something changes.
+   */
   getSaves = (): readonly ClimbLaterSave[] => {
-    this.sortedSaves ??=
-      this.saves.size === 0
-        ? NO_SAVES
-        : [...this.saves.values()].sort((left, right) => {
-            if (left.savedAt === right.savedAt) {
-              return 0;
-            }
-            return left.savedAt < right.savedAt ? 1 : -1;
-          });
+    this.sortedSaves ??= this.saves.size === 0 ? NO_SAVES : newestPerClimb(this.saves.values());
     return this.sortedSaves;
   };
 
@@ -145,10 +174,14 @@ export class ClimbLaterStore {
     const changed = new Set<string>();
     for (const key of [...this.saves.keys(), ...next.keys()]) {
       if (this.saves.get(key) !== next.get(key)) {
-        changed.add(key);
+        this.addRowsOf(changed, key, this.saves.get(key), next.get(key));
       }
     }
     this.saves = next;
+    this.savedDuplicates.clear();
+    for (const [key, save] of next) {
+      this.indexDuplicate(key, save);
+    }
     const statusChanged = this.status !== 'ready';
     this.status = 'ready';
     if (changed.size > 0) {
@@ -173,6 +206,7 @@ export class ClimbLaterStore {
   reset(): void {
     this.epoch += 1;
     this.saves = new Map();
+    this.savedDuplicates.clear();
     this.sortedSaves = null;
     this.pending.clear();
     this.stamps.clear();
@@ -187,7 +221,7 @@ export class ClimbLaterStore {
    * older one's failure changes nothing.
    */
   beginToggle(climb: ClimbLaterRef, next: ClimbLaterSave | undefined): ClimbLaterToggle {
-    const key = climbKey(climb);
+    const key = this.savedKey(climb);
     const epoch = this.epoch;
     this.tokenCounter += 1;
     const token = this.tokenCounter;
@@ -238,23 +272,48 @@ export class ClimbLaterStore {
   noteTick(climb: ClimbLaterRef, tick: ClimbLaterTick): void {
     const save = this.getSave(climb);
     if (save && isClimbLaterSentBy(save, tick)) {
-      this.write(climbKey(climb), undefined);
+      this.write(this.savedKey(climb), undefined);
     }
   }
 
   private write(key: string, next: ClimbLaterSave | undefined): void {
     this.writeClock += 1;
     this.stamps.set(key, this.writeClock);
-    if (isSameSave(this.saves.get(key), next)) {
+    const current = this.saves.get(key);
+    if (isSameSave(current, next)) {
       return;
     }
     if (next) {
       this.saves.set(key, next);
+      this.indexDuplicate(key, next);
     } else {
       this.saves.delete(key);
     }
     this.sortedSaves = null;
-    this.notify([key]);
+    this.notify(this.addRowsOf(new Set(), key, current, next));
+  }
+
+  /** The newest saved duplicate answers for the climb. */
+  private indexDuplicate(key: string, save: ClimbLaterSave): void {
+    const canonical = canonicalKey(save);
+    if (canonical === null) {
+      return;
+    }
+    const other = this.saves.get(this.savedDuplicates.get(canonical) ?? '');
+    if (!other || other.savedAt <= save.savedAt) {
+      this.savedDuplicates.set(canonical, key);
+    }
+  }
+
+  /** The rows a save shows on: its own, and the climb it is a duplicate of. */
+  private addRowsOf(rows: Set<string>, key: string, ...saves: (ClimbLaterSave | undefined)[]): Set<string> {
+    rows.add(key);
+    for (const canonical of saves.map(canonicalKey)) {
+      if (canonical !== null) {
+        rows.add(canonical);
+      }
+    }
+    return rows;
   }
 
   private notify(keys: Iterable<string>): void {
@@ -271,6 +330,26 @@ export class ClimbLaterStore {
   private notifyEveryone(): void {
     this.notify([...this.climbListeners.keys()]);
   }
+}
+
+/**
+ * Put back the uuids the climber tapped. `myClimbLater` answers with the climb
+ * the server shows, which can be another uuid than the one that was saved: a
+ * save of a duplicate would then read as unsaved on its own row. `known` is what
+ * this phone knows it saved or took off; the millisecond of the tap says which
+ * entry that is.
+ */
+export function nameSavesAsTapped(
+  entries: readonly ClimbLaterSave[],
+  known: readonly (ClimbLaterRef & Partial<Pick<ClimbLaterSave, 'savedAt'>>)[],
+): ClimbLaterSave[] {
+  const tapped = new Map(known.map((save) => [`${save.boardType}@${save.savedAt}`, save.climbUuid]));
+  return entries.map((entry) => {
+    const climbUuid = tapped.get(`${entry.boardType}@${entry.savedAt}`);
+    return climbUuid === undefined || climbUuid === entry.climbUuid
+      ? entry
+      : { ...entry, climbUuid, canonicalUuid: entry.climbUuid };
+  });
 }
 
 export const climbLaterStore = new ClimbLaterStore();

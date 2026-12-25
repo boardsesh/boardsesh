@@ -1,5 +1,5 @@
 import { getLocalUserId, type OfflineDatabase, type SqlExecutor } from '@boardsesh/offline-sync';
-import type { ClimbLaterRef, ClimbLaterSave } from '@boardsesh/climb-actions';
+import { sendableSavedAt, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import type { AddClimbLaterInput, RemoveClimbLaterInput } from '@boardsesh/shared-schema';
 import { cancelMeasuredMutations, enqueueMeasuredMutation as enqueue } from '../offline/offline-write-context';
 import { runLocalWrite, runOrderedToggle } from '../offline/interactive-write';
@@ -55,7 +55,13 @@ export async function addClimbLaterLocal(db: OfflineDatabase, userId: string, sa
       [boardType, climbUuid, angle, isMirror ? 1 : 0, savedAt, ownerUserId, savedAt, savedAt],
     );
     await cancelQueuedWrites(txn, save);
-    const input: AddClimbLaterInput = { boardType, climbUuid, angle, isMirror, savedAt };
+    const input: AddClimbLaterInput = {
+      boardType,
+      climbUuid,
+      angle,
+      isMirror,
+      savedAt: sendableSavedAt(savedAt),
+    };
     enqueueOutcome.result = await enqueue(txn, TABLE, 'create', input, climbLaterAddKey(save), {
       reviveDeadLetter: true,
     });
@@ -77,15 +83,16 @@ export async function removeClimbLaterLocal(
   const enqueueOutcome = newEnqueueOutcome();
   await runOrderedToggle(db, TABLE, climbTarget(save), 'delete', async (txn) => {
     await assertOwnDatabase(txn, userId);
-    await txn.runAsync('DELETE FROM user_climb_later WHERE board_type = ? AND climb_uuid = ? AND saved_at <= ?', [
-      boardType,
-      climbUuid,
-      savedAt,
-    ]);
+    // Without a time the server takes the climb off whenever it was saved, and so does this.
+    const sentSavedAt = sendableSavedAt(savedAt);
+    await txn.runAsync(
+      'DELETE FROM user_climb_later WHERE board_type = ? AND climb_uuid = ? AND saved_at <= COALESCE(?, saved_at)',
+      [boardType, climbUuid, sentSavedAt ?? null],
+    );
     // The remove is always queued, even when it cancelled the save: that save may
     // already be on its way, and removing nothing is harmless.
     await cancelQueuedWrites(txn, save);
-    const input: RemoveClimbLaterInput = { boardType, climbUuid, savedAt };
+    const input: RemoveClimbLaterInput = { boardType, climbUuid, savedAt: sentSavedAt };
     enqueueOutcome.result = await enqueue(txn, TABLE, 'delete', input, climbLaterRemoveKey(save), {
       reviveDeadLetter: true,
     });
@@ -111,7 +118,7 @@ export async function clearClimbLaterLocal(db: OfflineDatabase, userId: string, 
     await cancelMeasuredMutations(
       txn,
       `DELETE FROM pending_mutations WHERE table_name = '${TABLE}' AND operation = 'create'
-         AND status IN ('pending', 'dead_letter') AND json_extract(payload, '$.savedAt') <= ?`,
+         AND status IN ('pending', 'dead_letter') AND COALESCE(json_extract(payload, '$.savedAt'), '') <= ?`,
       [savedBefore],
     );
     await txn.runAsync('DELETE FROM user_climb_later WHERE saved_at <= ?', [savedBefore]);

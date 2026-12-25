@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { climbLaterStore, nameSavesAsTapped, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import { GET_MY_CLIMB_LATER, type GetMyClimbLaterQueryResponse } from '@boardsesh/graphql/operations';
 import { getDatabaseHandle } from '../db';
-import { readClimbLaterLocal, withQueuedClimbLaterWrites } from '../db/queries/get-climb-later-local';
+import { readClimbLaterLocal, withPhoneClimbLaterWrites } from '../db/queries/get-climb-later-local';
 import { startClimbLaterSession } from '../lib/climb-later/climb-later-session';
 import { getHttpClient } from '../lib/graphql/client';
 import { useAuth } from '../providers/auth-provider';
@@ -91,12 +91,11 @@ export function useClimbLaterLoader(): void {
     queryFn: async (): Promise<ClimbLaterRead> => {
       const startedAt = climbLaterStore.getWriteStamp();
       try {
+        const tapped = climbLaterStore.getSaves();
         const { myClimbLater } = await getHttpClient().request<GetMyClimbLaterQueryResponse>(GET_MY_CLIMB_LATER);
         const db = offlineEnabled ? getDatabaseHandle() : null;
-        return {
-          saves: db && userId ? await withQueuedClimbLaterWrites(db, userId, myClimbLater) : myClimbLater,
-          startedAt,
-        };
+        const entries = nameSavesAsTapped(myClimbLater, tapped);
+        return { saves: db && userId ? await withPhoneClimbLaterWrites(db, userId, entries) : entries, startedAt };
       } catch (error) {
         if (isUnknownToServer(error)) {
           return { saves: null, startedAt };

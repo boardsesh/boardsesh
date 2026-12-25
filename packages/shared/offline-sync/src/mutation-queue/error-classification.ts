@@ -471,7 +471,7 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
   // climb would only block later writes for all ten attempts.
   // `addFavorite` and `addClimbToPlaylist` answer it too for a spray climb its
   // setter has deleted since the write was queued (`deleteClimb`, #5960); the
-  // drainer settles those as acknowledged first (`isClimbReferenceToDeletedClimb`).
+  // drainer drops those first (`isDroppedWrite`).
   'CLIMB_NOT_FOUND',
 ]);
 

@@ -1949,35 +1949,15 @@ When correcting a rejected move, a queued note inherits the repaired angle. A la
 
 The SQLite views and nullable `mutation_group_uuid` column keep schema version 16. Only a server-confirmed group can expand one local edit to other tick UUIDs. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).
 
-## Climb later on the phone
+## Tables an older server may not serve
 
-The climbs a climber saved to come back to ([#6002](https://github.com/boardsesh/boardsesh/issues/6002)). `docs/product/climb-later.md` has the rules and the server half. This is the phone's.
+One unknown field makes GraphQL refuse the whole document, and one failed table ends the pull. A phone can run a new table before its server knows it: the app updates over the air, and the server can be rolled back. `optionalOnServer` in `table-config.ts` marks such a user table. "Cannot query field" for its query skips that table, leaves its checkpoint alone and lets the rest of the pull finish (`sync/optional-tables.ts`). Any other error still ends the pull.
 
-| Part | Where |
+`optionalOnServer.coverage` names the marker that says whether the phone's copy may be read: `read` once a pull has reached the end of the table, `off` when the server does not serve it, absent before either. `user_data_complete` cannot stand in for it, because phones hold that from before the table existed. Losing deletion coverage and signing out clear the marker. `isTableCovered` reads it.
+
+| Table | Marker |
 | --- | --- |
-| Table `user_climb_later`, one row per climb | `packages/shared/offline-sync/src/db/climb-later-table.ts` |
-| Save, remove and the phone's half of Clear list | `packages/mobile/src/hooks/climb-later-offline-writes.ts` |
-| The send rule | `packages/shared/climb-actions/src/climb-later-send-rule.ts` |
-| Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
-| What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
-| The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+| `board_climb_ratings` | `checkpoint:climb-opinions-mode` |
+| `user_climb_later` | `checkpoint:climb-later-mode` |
 
-**The table does not raise the schema version**, for the reason `board_climb_ratings` does not: the previous stable bundle must still open the database. A trigger empties the table and its markers when the owner stamp goes, so an older bundle's sign-out clears it too.
-
-**An older server.** One unknown field makes GraphQL refuse the whole document, and one failed table ends the pull. `optionalOnServer` in `table-config.ts` marks a user table whose query a server may not have: "Cannot query field" for it skips that table, leaves its checkpoint alone and lets the rest of the pull finish (`sync/optional-tables.ts`). Climb opinions use the same path. Any other error still ends the pull.
-
-**The coverage marker.** `checkpoint:climb-later-mode` is `read` once a pull has reached the end of the table, `off` when the server does not serve it, and absent before either. `user_data_complete` cannot stand in for it: phones hold that from before the table existed. Without `read`, the local reader answers "cannot say", never an empty list, and the store asks `myClimbLater`. A server that does not know that query either leaves `isReady` false, and buttons stay hidden. Losing deletion coverage and signing out clear the marker.
-
-**Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way. It carries the `savedAt` of the save it takes off, so a save made later on another phone stays.
-
-**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).
-
-**A send** takes a climb off without a request. The list is worked out again from SQLite whenever `['localTicks']` is refreshed, which every logged, edited, deleted or pulled tick does. `myClimbLater` is deliberately not refreshed by a tick. Where there is no local database, the save itself tells the store (`noteTick`).
-
-Known limits:
-
-- The phone has no table of duplicate climbs. A send logged on a duplicate of the saved climb takes it off once the tick has been pulled back under the saved climb's uuid, or when the list is read from the server.
-- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list.
-- When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
-
-**After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.
+What the phone does with the climbs saved for later is in [Climb later](../product/climb-later.md#on-the-phone).

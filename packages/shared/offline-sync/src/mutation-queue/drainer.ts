@@ -8,7 +8,7 @@ import {
   observeOfflineWriteServerResponse,
 } from './delivery-journal';
 import { peekPending, markCompleted, recordFailure, type PendingMutation } from './queue';
-import { settleDeletedClimbReference } from './deleted-climb-reference';
+import { isDroppedWrite, settleDroppedWrite } from './dropped-write';
 import {
   isGraphQLEmptyResponseError,
   isRetryable,
@@ -16,7 +16,6 @@ import {
   isServerUnavailableError,
   isServerFailureSignal,
   getErrorStatus,
-  isClimbReferenceToDeletedClimb,
 } from './error-classification';
 import { isDatabaseLockedError } from '../db/lock-errors';
 import { runLocalWriteWithRetry } from '../db/write-retry';
@@ -302,6 +301,8 @@ export type MutationDeliveryEvent = {
   /** Shared entity identity when several queued writes refer to one climb. */
   entityKey?: string;
   status: 'acknowledged' | 'dead_letter';
+  /** The error code, when `acknowledged` means refused and dropped (dropped-write.ts). */
+  refusedWith?: string;
 };
 
 export type MutationStatusListenerFailure = {
@@ -782,12 +783,10 @@ export async function drainMutationQueue(
             break;
           }
 
-          if (isClimbReferenceToDeletedClimb(mutation.table_name, mutation.operation, error)) {
-            // A favourite, save, playlist add or tick edit whose target was deleted.
+          if (isDroppedWrite(mutation, error)) {
             // Nothing is left to write and no retry can change that, so clear the
-            // row as delivered: a dead letter would sit in the "needs retry" list
-            // with a Retry that can never work.
-            await runLocalWriteWithRetry(() => settleDeletedClimbReference(db, mutation));
+            // row as delivered.
+            const outcome = await runLocalWriteWithRetry(() => settleDroppedWrite(db, mutation, error));
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
               tableName: mutation.table_name,
@@ -795,6 +794,7 @@ export async function drainMutationQueue(
               idempotencyKey: mutation.idempotency_key,
               ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
               status: 'acknowledged',
+              ...outcome,
             });
             continue;
           }

@@ -48,7 +48,8 @@ vi.mock('../use-offline-mutations', () => ({
 }));
 
 import { useClimbLater } from '../use-climb-later';
-import { localClimbLaterQueryKey, useClimbLaterLoader } from '../use-climb-later-loader';
+import { localClimbLaterQueryKey, myClimbLaterQueryKey, useClimbLaterLoader } from '../use-climb-later-loader';
+import { addClimbLaterLocal } from '../climb-later-offline-writes';
 
 const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: true };
 const EARLIER = '2026-12-01T10:00:00.000Z';
@@ -209,6 +210,49 @@ describe('before the first pull has finished', () => {
     await enqueue(db, 'user_climb_later', 'create', { ...CLIMB, savedAt: EARLIER }, 'tap');
     const { result } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
+  });
+});
+
+describe('a climb saved under a duplicate’s uuid', () => {
+  // The server answers with the climb it shows, not with the uuid it was sent.
+  const shown = { ...CLIMB, climbUuid: 'canonical', savedAt: EARLIER };
+
+  it('still reads as saved on its own row, and comes off there by the time of its save', async () => {
+    await addClimbLaterLocal(db, 'viewer', { ...CLIMB, savedAt: EARLIER });
+    // Delivered: the outbox is empty and only the row says what was tapped.
+    await db.runAsync('DELETE FROM pending_mutations');
+    mocks.request.mockResolvedValue({ myClimbLater: [shown] });
+    const { result } = render();
+    await waitFor(() => expect(result.current.isSaved).toBe(true));
+    expect(climbLaterStore.getSave(shown)?.climbUuid).toBe('one');
+
+    await act(async () => {
+      await result.current.toggle('player')?.saved;
+    });
+    expect(result.current.isSaved).toBe(false);
+    expect(climbLaterStore.getSaves()).toEqual([]);
+    const [queued] = await db.getAllAsync<{ operation: string; payload: string }>('SELECT * FROM pending_mutations');
+    expect(queued.operation).toBe('delete');
+    expect(JSON.parse(queued.payload)).toEqual({ boardType: 'kilter', climbUuid: 'one', savedAt: EARLIER });
+
+    // The server has not heard of the removal yet and still lists the climb.
+    await act(() => client.invalidateQueries({ queryKey: myClimbLaterQueryKey('viewer') }));
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+    expect(climbLaterStore.getSaves()).toEqual([]);
+  });
+
+  it('does so with no local database too, for as long as the app is open', async () => {
+    mocks.offline = false;
+    const { result } = render();
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.toggle('player')?.saved;
+    });
+    const savedAt = climbLaterStore.getSave(CLIMB)?.savedAt;
+    mocks.request.mockResolvedValue({ myClimbLater: [{ ...shown, savedAt }] });
+    await act(() => client.invalidateQueries({ queryKey: myClimbLaterQueryKey('viewer') }));
+    await waitFor(() => expect(climbLaterStore.getSave(shown)).toBeDefined());
+    expect(result.current.isSaved).toBe(true);
   });
 });
 

@@ -104,6 +104,7 @@ export {
   isRecoverableTransportDeadLetter,
   DEAD_LETTER_RECOVERY_NOTICE_KEY,
 } from './mutation-queue/dead-letter-recovery';
+export { CLIMB_LATER_FULL } from './mutation-queue/dropped-write';
 export { processMutation } from './mutation-queue/handlers';
 export type { GraphQLFetch } from './mutation-queue/handlers';
 export {
