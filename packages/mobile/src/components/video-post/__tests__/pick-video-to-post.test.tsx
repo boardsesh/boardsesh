@@ -15,11 +15,10 @@ const { phone } = vi.hoisted(() => ({
     /** The route's own animation, each time it was changed. */
     animations: [] as unknown[],
     isFocused: true,
-    ended: new Set<(event: { data?: { closing?: boolean } }) => void>(),
+    ended: new Set<Ended & (() => void)>(),
     closed: 0,
-    /** Every picker that was opened, still waiting for its answer. */
-    pickers: [] as { answer: (assets: unknown[]) => void; fail: (error: Error) => void }[],
-    lastOne: null as Promise<unknown> | null,
+    /** Listens to another screen opening on top. */
+    covered: new Set<Ended & (() => void)>(),
     sizes: {} as Record<string, number>,
     generation: 1,
     questions: [] as { title: string; message?: string; buttons: string[] }[],
@@ -40,12 +39,14 @@ vi.mock('react-native', async () => {
 });
 vi.mock('react-native-edge-to-edge', () => ({ SystemBars: () => <i data-testid="light-bars" /> }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
+vi.mock('expo-image-picker', async () => (await import('./fake-picker')).imagePicker);
 vi.mock('expo-crypto', () => ({ randomUUID: () => `draft-${(phone.ids += 1)}` }));
 vi.mock('expo-router', () => {
   const navigation = {
-    addListener: (_event: string, listener: Ended) => {
-      phone.ended.add(listener);
-      return () => phone.ended.delete(listener);
+    addListener: (event: string, listener: Ended & (() => void)) => {
+      const listeners = event === 'blur' ? phone.covered : phone.ended;
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     isFocused: () => phone.isFocused,
     setOptions: ({ animation }: { animation?: string }) => phone.animations.push(animation),
@@ -97,13 +98,6 @@ vi.mock('../../create-climb/create-climb-presentation', () => ({
 }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'fullScreen' }));
 vi.mock('../../launch-update/hold-until-launch-ready', () => ({ holdUntilLaunchReady: (route: unknown) => route }));
-vi.mock('../../video-compare/pick-videos', () => ({
-  pickerIsBusy: () => phone.lastOne,
-  pickVideos: () =>
-    new Promise((resolve, reject) => {
-      phone.pickers.push({ answer: resolve, fail: reject });
-    }),
-}));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-posting', () => ({ usePosting: () => ({ sent: null }) }));
 vi.mock('../SentStep', () => ({ SentStep: () => null }));
@@ -121,6 +115,7 @@ import PostVideoRoute from '../../../../app/post-video';
 import { pickVideoToPost, videoDraft } from '../open-post-video';
 import type { VideoPostTarget } from '../video-post-target';
 import { appGoes, native, resetNative } from './fake-native';
+import { picker, resetPicker, startCopy } from './fake-picker';
 
 const MB = 1024 * 1024;
 const target = {
@@ -147,7 +142,7 @@ async function openPicker() {
   await screenIsUp();
   return route;
 }
-const answer = (...assets: Asset[]) => act(async () => phone.pickers.at(-1)?.answer(assets));
+const answer = (...assets: Asset[]) => act(async () => picker.opened.at(-1)?.answer(assets));
 const isDrawn = () => screen.queryByTestId('light-bars') !== null;
 const getting = () => screen.queryByTestId('getting-video')?.textContent ?? null;
 const posted = (): VideoDraft | null => {
@@ -163,14 +158,14 @@ beforeEach(() => {
   startsAt += 1_000_000;
   vi.advanceTimersByTime(startsAt);
   resetNative();
+  resetPicker();
   phone.ended.clear();
+  phone.covered.clear();
   Object.assign(phone, {
     pushed: [],
     animations: [],
     isFocused: true,
     closed: 0,
-    pickers: [],
-    lastOne: null,
     sizes: {
       'good.mov': 20 * MB,
       'second.mov': 30 * MB,
@@ -193,7 +188,7 @@ afterEach(() => {
 describe('picking a video to post', () => {
   it('has the page under the picker before the video is there, and goes on into it', async () => {
     await openPicker();
-    expect([phone.pickers.length, isDrawn(), getting()]).toEqual([1, false, null]);
+    expect([picker.opened.length, isDrawn(), getting()]).toEqual([1, false, null]);
     await passes(1_000);
     expect([isDrawn(), getting()]).toEqual([true, GETTING]);
     expect(screen.getByTestId('sheet-top-bar-title').textContent).toBe('Floats Your Boat');
@@ -224,9 +219,9 @@ describe('picking a video to post', () => {
     pickVideoToPost(target);
     render(<PostVideoRoute />);
     await passes(799);
-    expect(phone.pickers).toHaveLength(0);
+    expect(picker.opened).toHaveLength(0);
     await passes(1);
-    expect(phone.pickers).toHaveLength(1);
+    expect(picker.opened).toHaveLength(1);
   });
 
   it('opens one screen for two fast taps, and another for a tap after that', async () => {
@@ -266,7 +261,7 @@ describe('leaving while the phone still copies the video', () => {
     unmount();
     await answer(asset('good.mov'));
     await passes(5_000);
-    expect([phone.discarded, phone.questions, phone.pickers.length, phone.closed]).toEqual([['good.mov'], [], 1, 1]);
+    expect([phone.discarded, phone.questions, picker.opened.length, phone.closed]).toEqual([['good.mov'], [], 1, 1]);
   });
 
   it('never opens a picker after it', async () => {
@@ -274,7 +269,7 @@ describe('leaving while the phone still copies the video', () => {
     const { unmount } = render(<PostVideoRoute />);
     unmount();
     await passes(5_000);
-    expect(phone.pickers).toHaveLength(0);
+    expect(picker.opened).toHaveLength(0);
   });
 
   it('never shows the next account what the one before picked', async () => {
@@ -286,14 +281,17 @@ describe('leaving while the phone still copies the video', () => {
     expect([posted(), phone.discarded, phone.questions, phone.closed]).toEqual([null, ['good.mov'], [], 1]);
   });
 
-  it('stays under the screen of a video from another app, and is gone when that one closes', async () => {
+  it('is over when another screen opens, which closes an iPhone’s picker without a word', async () => {
     const { rerender } = await openPicker();
+    await passes(1_000);
     phone.isFocused = false;
+    await act(async () => phone.covered.forEach((listener) => listener()));
     rerender(<PostVideoRoute />);
-    // What a pick comes to when another app shares a video.
-    await answer();
     await passes(5_000);
-    expect(phone.closed).toBe(0);
+    // Under the other screen, because closing would close that one.
+    expect([getting(), phone.closed]).toEqual([null, 0]);
+    await answer(asset('good.mov'));
+    expect([posted(), phone.discarded]).toEqual([null, ['good.mov']]);
     phone.isFocused = true;
     rerender(<PostVideoRoute />);
     expect([phone.closed, isDrawn()]).toEqual([1, false]);
@@ -319,11 +317,12 @@ describe('on Android', () => {
   it('shows nothing of it to whoever went back', async () => {
     await openPicker();
     appGoes('background');
+    await passes(2_000);
     appGoes('active');
     await passes(100);
     await answer();
     await passes(5_000);
-    expect([isDrawn(), phone.closed]).toEqual([false, 1]);
+    expect([isDrawn(), phone.closed, picker.opened.length]).toEqual([false, 1, 1]);
   });
 
   it('shows the page when the app never went away, so there is a way out', async () => {
@@ -332,31 +331,55 @@ describe('on Android', () => {
     expect(getting()).toContain('Getting your video');
   });
 
-  it('says that it waits for the video before this one, and then opens the picker', async () => {
-    let copied = () => {};
-    phone.lastOne = new Promise<void>((resolve) => {
-      copied = resolve;
-    });
+  it('goes on under another screen, because its picker is not on top of this one', async () => {
     await openPicker();
-    expect([isDrawn(), phone.pickers.length]).toEqual([true, 0]);
+    await act(async () => phone.covered.forEach((listener) => listener()));
+    await answer(asset('good.mov'));
+    expect(posted()?.video.uri).toBe('good.mov');
+  });
+
+  it('says that it waits for the video before this one, and opens the picker once the app is in front', async () => {
+    const copied = startCopy();
+    await openPicker();
+    await passes(999);
+    expect([isDrawn(), picker.opened.length]).toEqual([false, 0]);
+    await passes(1);
     expect(getting()).toBe('Still copying your last videoYour photos open as soon as that’s done.');
+    appGoes('background');
     await act(async () => copied());
-    expect(phone.pickers).toHaveLength(1);
+    await passes(5_000);
+    expect(picker.opened).toHaveLength(0);
+    appGoes('active');
+    await passes(0);
+    expect(picker.opened).toHaveLength(1);
     appGoes('background');
     appGoes('active');
     await passes(300);
     expect(getting()).toContain('Getting your video');
+    await answer(asset('good.mov'));
+    expect(posted()?.video.uri).toBe('good.mov');
   });
 
-  it('opens no picker for whoever left during that wait', async () => {
-    let copied = () => {};
-    phone.lastOne = new Promise<void>((resolve) => {
-      copied = resolve;
-    });
+  it('opens no picker for whoever left during that wait, or went to another screen', async () => {
+    const copied = startCopy();
     const { unmount } = await openPicker();
     unmount();
+    await passes(1_000);
+    await openPicker();
+    phone.isFocused = false;
     await act(async () => copied());
-    expect(phone.pickers).toHaveLength(0);
+    await passes(5_000);
+    expect(picker.opened).toHaveLength(0);
+  });
+
+  it('opens the picker after a pick that was lost because Android restarted the screen behind it', async () => {
+    // Nobody ever answers that one, and the phone still thinks its picker is open.
+    picker.isOpen = true;
+    await openPicker();
+    await passes(0);
+    expect(picker.opened).toHaveLength(1);
+    await answer(asset('good.mov'));
+    expect([posted()?.video.uri, phone.closed]).toEqual(['good.mov', 0]);
   });
 });
 
@@ -366,7 +389,7 @@ describe('a video that can not be posted', () => {
     await openPicker();
     await answer(asset('huge.mov'));
     expect(phone.questions).toMatchObject([{ title: 'That video is over 250 MB' }]);
-    expect([phone.discarded, phone.pickers.length, isDrawn()]).toEqual([['huge.mov'], 2, true]);
+    expect([phone.discarded, picker.opened.length, isDrawn()]).toEqual([['huge.mov'], 2, true]);
     await answer(asset('limit.mov'));
     expect(posted()?.video.uri).toBe('limit.mov');
   });
@@ -385,7 +408,7 @@ describe('a video that can not be posted', () => {
     await answer(asset('second.mov', { width: 3840, height: 2160 }));
     expect([isDrawn(), phone.closed]).toEqual([true, 0]);
     await act(async () => choose(false));
-    expect([phone.closed, phone.pickers.length]).toEqual([1, 1]);
+    expect([phone.closed, picker.opened.length]).toEqual([1, 1]);
     expect(phone.animations.at(-1)).toBe('slide_from_bottom');
   });
 
@@ -448,7 +471,7 @@ describe('a video that can not be posted', () => {
   it('says so when the picker breaks', async () => {
     phone.answers = [true];
     await openPicker();
-    await act(async () => phone.pickers[0].fail(new Error('iCloud')));
+    await act(async () => picker.opened[0].fail(new Error('iCloud')));
     expect(phone.questions).toMatchObject([{ title: 'That video didn’t open', buttons: ['Cancel', 'Try again'] }]);
     await answer(asset('good.mov'));
     expect(posted()?.video.uri).toBe('good.mov');

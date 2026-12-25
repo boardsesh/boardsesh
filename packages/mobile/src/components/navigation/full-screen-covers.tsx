@@ -49,14 +49,17 @@ export const fullScreenCovers = [
   <Stack.Screen
     key="post-video"
     name="post-video"
-    options={({ route }) => ({
-      presentation: currentCreateClimbPresentation() === 'card' ? 'modal' : 'transparentModal',
-      headerShown: false,
-      gestureEnabled: false,
-      contentStyle: { backgroundColor: 'transparent' },
-      ...createClimbRouteAnimation(),
-      ...(route.params && 'picks' in route.params ? { animation: 'none' } : null),
-    })}
+    options={({ route }) => {
+      const picks = route.params !== undefined && 'picks' in route.params;
+      const isCard = picks ? currentCreateClimbPresentation() === 'card' : createClimbUsesModalCard();
+      return {
+        presentation: isCard ? 'modal' : 'transparentModal',
+        headerShown: false,
+        gestureEnabled: false,
+        ...createClimbRouteAnimation(),
+        ...(picks ? { animation: 'none', contentStyle: { backgroundColor: 'transparent' } } : null),
+      };
+    }}
   />,
   // "Which climb?" for a video that another app shared. The Post screen opens over it, so the two are
   // presented the same way.

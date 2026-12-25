@@ -12,6 +12,7 @@ const ctrl = vi.hoisted(() => ({
   chrome: {} as Record<string, unknown>,
 }));
 
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('expo-router', () => ({ useSegments: () => ctrl.segments }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),

@@ -13,15 +13,13 @@ import type { VideoPostTarget } from './video-post-target';
 export type PostVideoScreenProps = {
   id: string | undefined;
   onClose: () => void;
-  /** Only a screen that opens the phone's picker itself has nothing to see at first. */
-  onShownChange?: (isShown: boolean) => void;
 };
 
 /**
  * Post, and then On its way. Without a video it opens the phone's picker first. A draft lives only as long as
  * the app does, so an old link closes again.
  */
-export function PostVideoScreen({ id, onClose, onShownChange }: PostVideoScreenProps) {
+export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
   const [opened] = useState(() => videoDraft(id));
   const [picked, setPicked] = useState<VideoDraft | null>(null);
   const isGone = opened === null;
@@ -37,7 +35,7 @@ export function PostVideoScreen({ id, onClose, onShownChange }: PostVideoScreenP
   return draft ? (
     <OpenDraft id={id} picked={draft} onClose={onClose} />
   ) : (
-    <PickVideo id={id} target={opened.target} onPicked={setPicked} onShownChange={onShownChange} onClose={onClose} />
+    <PickVideo id={id} target={opened.target} onPicked={setPicked} onClose={onClose} />
   );
 }
 
@@ -47,8 +45,8 @@ type PickVideoProps = Omit<PostVideoScreenProps, 'id'> & {
   onPicked: (draft: VideoDraft) => void;
 };
 
-function PickVideo({ id, target, onPicked, onShownChange, onClose }: PickVideoProps) {
-  const stage = usePickVideoToPost({ draftId: id, target, onPicked, onShownChange, onClose });
+function PickVideo({ id, target, onPicked, onClose }: PickVideoProps) {
+  const stage = usePickVideoToPost({ draftId: id, target, onPicked, onClose });
   const { audience } = usePostAudience(target);
   return stage === 'hidden' ? null : (
     <GettingVideo target={target} audience={audience} isLastOne={stage === 'last-one'} onCancel={onClose} />

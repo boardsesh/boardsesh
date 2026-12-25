@@ -401,10 +401,19 @@ screen below adds to it.
     and saw nothing else. The phone doesn't say when its picker is there or gone: `behind-the-picker.ts` has the
     times that stand in for that. On an iPhone the picker is full screen here, because a card can be pulled down
     to see what is under it.
-  - The picker can't open first and the screen under it later. iOS closes a picker when a screen is pushed, and
-    never tells whoever waits for it.
+  - Until then the mini player, the pills and the board art under it have to stay too. Whatever goes by the route
+    to know what a climber sees asks `useSegmentsInSight()` (`lib/see-through-screen.ts`) instead of
+    `useSegments()`.
+  - The picker can't open first and the screen under it later. iOS closes a picker for any screen that opens, and
+    never tells whoever waits for it. So another screen on top of this one ends the pick on an iPhone.
   - The copy can't be stopped. After **Cancel**, signing out or a video shared from Photos it goes on, and its file
-    is deleted when it comes. Android's picker won't open again until then, so the next pick says that it waits.
+    is deleted when it comes.
+  - Android opens its picker from the same line that it copies in, so a picker asked for during a copy comes up
+    after it, wherever the climber is by then. Every pick waits for its place in that line first, and then for the
+    app to be in front (`pickerIsFree` in `video-compare/pick-videos.ts`). The Post screen says so after a second.
+    A pick from Compare is dropped when its screen is gone by then.
+  - Android can restart the app's screen behind its picker. That pick never gets an answer, and expo-image-picker
+    turns the next one down at once. `pickVideos` asks once more then.
   - A video that isn't [full-screen portrait](#full-screen-portrait-only), can't be read or is too large is turned
     down here, with **Pick another**.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as

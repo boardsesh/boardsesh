@@ -5,7 +5,7 @@ import { usableVideo, type PickedVideo } from '../../lib/video-compare/new-compa
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { MAX_BYTES } from '../../lib/video-post/video-post';
 import { shapeProblem } from '../../lib/video-post/video-shape';
-import { pickVideos } from '../video-compare/pick-videos';
+import { pickVideos, type PickOptions } from '../video-compare/pick-videos';
 import type { PickFailure } from './use-pick-failure';
 
 export type PickResult =
@@ -17,10 +17,10 @@ export type PickResult =
 const failed = (why: PickFailure): PickResult => ({ kind: 'failed', why });
 
 /** Once through the phone's picker. A file that isn't handed on is deleted, also when it comes too late. */
-export async function pickOneVideo(isWanted: () => boolean): Promise<PickResult> {
+export async function pickOneVideo(isWanted: () => boolean, onceOver: PickOptions['onceOver']): Promise<PickResult> {
   let left: string | null = null;
   try {
-    const [asset] = await pickVideos(1, { isFullScreen: true });
+    const [asset] = await pickVideos(1, { isFullScreen: true, isWanted, onceOver });
     if (!asset) {
       return { kind: 'nothing' };
     }

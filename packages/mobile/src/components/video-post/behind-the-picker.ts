@@ -14,8 +14,12 @@ const NO_ANSWER_MS = 300;
 /** An iPhone answers as its picker starts to go, and a screen can't be closed under one. */
 const PICKER_IS_GONE_MS = Platform.select({ ios: 700, default: 100 });
 
-type ScreenEvents = {
-  addListener: (event: 'transitionEnd', listener: (event: { data?: { closing?: boolean } }) => void) => () => void;
+/** After this the climber hears what the picker waits for. */
+export const SAY_IT_WAITS_MS = 1_000;
+
+type ScreenEvent = { data?: { closing?: boolean } };
+export type ScreenEvents = {
+  addListener: (event: 'transitionEnd' | 'blur', listener: (event: ScreenEvent) => void) => () => void;
 };
 
 const wait = (ms: number) =>

@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
+import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -27,6 +28,7 @@ let lastAskedAt = -Infinity;
 export function openPostVideo(draft: VideoDraft): void {
   const id = randomUUID();
   drafts.set(id, draft);
+  postScreenOpens({ hasVideo: true });
   router.push({ pathname: '/post-video', params: { id } });
 }
 
@@ -43,6 +45,7 @@ export function pickVideoToPost(target: VideoPostTarget): void {
   lastAskedAt = now;
   const id = randomUUID();
   drafts.set(id, { target, video: null });
+  postScreenOpens({ hasVideo: false });
   router.push({ pathname: '/post-video', params: { id, picks: 'yes' } });
 }
 

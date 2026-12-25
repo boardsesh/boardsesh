@@ -1,50 +1,77 @@
 import {
+  getPendingResultAsync,
   launchImageLibraryAsync,
   UIImagePickerPreferredAssetRepresentationMode,
   UIImagePickerPresentationStyle,
 } from 'expo-image-picker';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { onceSharedVideoOpens } from '../../lib/share-video/shared-video-store';
 import { discardVideo } from '../../lib/video-compare/comparison-store';
 
-type PickOptions = {
+export type PickOptions = {
   /** On an iPhone, without the edge of the screen underneath, and closed by its own Cancel only. */
   isFullScreen?: boolean;
+  /** Asked right before the picker opens, which on Android can be long after the tap. */
+  isWanted?: () => boolean;
+  /** Ends the pick without a video. A video that it still brings later is deleted. Returns how to stop listening. */
+  onceOver?: (over: () => void) => () => void;
 };
 
-let copying: Promise<unknown> | null = null;
+/** Nobody goes back in a picker this fast. */
+const TURNED_DOWN_WITHIN_MS = 300;
+
+function appIsInFront(): Promise<void> {
+  if (AppState.currentState === 'active') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const listening = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        listening.remove();
+        resolve();
+      }
+    });
+  });
+}
 
 /**
- * Until when Android's picker won't open. It copies what was picked before it takes another pick, also when
- * nobody waits for that copy any more, and meanwhile it answers as if the climber went back.
+ * When the picker can open at once. Android copies a picked video in the same line that its picker is opened
+ * from, also when nobody waits for that copy any more. A picker that is asked for meanwhile opens after it,
+ * wherever the climber is by then, and can't be called back. An iPhone copies next to an open picker.
  */
-export const pickerIsBusy = (): Promise<unknown> | null => copying;
+export async function pickerIsFree(): Promise<void> {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+  // Asked for its place in that line. It has an answer only for a pick that outlived the app itself.
+  const lost = await getPendingResultAsync().catch(() => null);
+  if (lost && 'assets' in lost) {
+    lost.assets?.forEach(({ uri }) => discardVideo(uri));
+  }
+  await appIsInFront();
+}
 
-async function launch(most: 1 | 2, isFullScreen: boolean, isOver: () => boolean) {
-  while (copying) {
-    await copying;
-  }
-  if (isOver()) {
-    return [];
-  }
-  const picking = launchImageLibraryAsync({
-    mediaTypes: ['videos'],
-    allowsMultipleSelection: most > 1,
-    selectionLimit: most,
-    orderedSelection: true,
-    // As it was filmed. The default makes a compatible copy first, which takes about as long as the video.
-    preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Current,
-    ...(isFullScreen ? { presentationStyle: UIImagePickerPresentationStyle.OVER_FULL_SCREEN } : null),
-  });
-  if (Platform.OS === 'android') {
-    const done = () => {
-      copying = null;
-    };
-    copying = picking.then(done, done);
-  }
-  const { assets } = await picking;
-  return (assets ?? []).slice(0, most);
+async function launch(most: 1 | 2, isFullScreen: boolean) {
+  const open = async () => {
+    const { assets } = await launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      allowsMultipleSelection: most > 1,
+      selectionLimit: most,
+      orderedSelection: true,
+      // As it was filmed. The default makes a compatible copy first, which takes about as long as the video.
+      preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Current,
+      ...(isFullScreen ? { presentationStyle: UIImagePickerPresentationStyle.OVER_FULL_SCREEN } : null),
+    });
+    return (assets ?? []).slice(0, most);
+  };
+  const askedAt = performance.now();
+  const assets = await open();
+  // Android can restart the app's screen behind its picker. That pick never gets an answer, and the next one is
+  // turned down at once, as if the climber went back. The one after that opens again.
+  const isTurnedDown =
+    Platform.OS === 'android' && assets.length === 0 && performance.now() - askedAt < TURNED_DOWN_WITHIN_MS;
+  return isTurnedDown ? open() : assets;
 }
 
 /**
@@ -54,18 +81,28 @@ async function launch(most: 1 | 2, isFullScreen: boolean, isOver: () => boolean)
  * picker for the screen of that one without telling anybody, so whoever asked would wait for ever. This pick
  * is over then: a video that it still brings later is deleted, and never opens on top of the shared one.
  */
-export async function pickVideos(most: 1 | 2, { isFullScreen = false }: PickOptions = {}) {
+export async function pickVideos(most: 1 | 2, { isFullScreen = false, isWanted, onceOver }: PickOptions = {}) {
   markVideosPicked();
-  let wasShared = false;
-  let stop = () => {};
-  const isOver = new Promise<null>((resolve) => {
-    stop = onceSharedVideoOpens(() => {
-      wasShared = true;
+  let isOver = false;
+  const stops: (() => void)[] = [];
+  const over = new Promise<null>((resolve) => {
+    const end = () => {
+      isOver = true;
       resolve(null);
-    });
+    };
+    stops.push(onceSharedVideoOpens(end));
+    if (onceOver) {
+      stops.push(onceOver(end));
+    }
   });
-  const picked = launch(most, isFullScreen, () => wasShared);
-  const assets = await Promise.race([picked, isOver]).finally(() => stop());
+  const pick = async () => {
+    if (Platform.OS === 'android') {
+      await pickerIsFree();
+    }
+    return isOver || isWanted?.() === false ? [] : launch(most, isFullScreen);
+  };
+  const picked = pick();
+  const assets = await Promise.race([picked, over]).finally(() => stops.forEach((stop) => stop()));
   if (assets === null) {
     void picked.then(
       (late) => late.forEach(({ uri }) => discardVideo(uri)),

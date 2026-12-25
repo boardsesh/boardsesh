@@ -39,7 +39,7 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
   const pickTwo = useCallback(
     async (left: string[]) => {
       const visit = async (most: 1 | 2) => {
-        const assets = await pickVideos(most);
+        const assets = await pickVideos(most, { isWanted: () => here.current });
         // Right away, so the first video goes too when the second visit fails.
         left.push(...assets.map(({ uri }) => uri));
         return assets;
