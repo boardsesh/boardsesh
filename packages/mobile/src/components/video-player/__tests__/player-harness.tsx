@@ -22,7 +22,10 @@ vi.mock('expo-video', async () => ({
   ),
 }));
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
-vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => <i data-testid="fade" /> }));
+vi.mock('expo-linear-gradient', async () => {
+  const { Box } = await import('../../video-post/__tests__/fake-native');
+  return { LinearGradient: ({ style }: { style: Record<string, unknown>[] }) => <Box testID="fade" style={style} /> };
+});
 vi.mock('expo-haptics', () => ({
   selectionAsync: async () => {},
   notificationAsync: async () => {},

@@ -12,6 +12,7 @@ import { FROM_THE_START } from '../../video-compare/compare-deck';
 import { becomes, players, reports } from '../../video-compare/__tests__/fake-video';
 import { styleOf } from '../../video-post/__tests__/fake-native';
 import type { PageParts } from '../FeedPage';
+import { UNDER_NAMES } from '../page-layout';
 import { VideoScreen } from '../VideoScreen';
 import { VideoPage } from '../VideoPage';
 import type { ReadPlace } from '../WatchPlayer';
@@ -162,6 +163,18 @@ describe('the rail', () => {
     // Its state is where the board would be.
     expect(document.body.textContent).not.toContain('Kilter');
   });
+});
+
+it('is dark behind the names from well above them, wherever they stand', async () => {
+  await watch();
+  const fade = styleOf(screen.getByTestId('fade'));
+  const [names] = screen.getByTestId('page-words').querySelectorAll('[data-style]:not([data-testid])');
+  const lastLine = Number(styleOf(names).bottom) + UNDER_NAMES;
+  // Who, the climb and the board at the usual text size, with the gaps between them.
+  const tall = 44 + 4 + 28 + 4 + 18;
+  // Higher names need a higher fade, or the climber's name has next to nothing behind it.
+  const above = Number(fade.bottom) + Number(fade.height) - (lastLine + tall);
+  expect(above).toBeGreaterThan(tall / 2);
 });
 
 describe('the page around the player', () => {
