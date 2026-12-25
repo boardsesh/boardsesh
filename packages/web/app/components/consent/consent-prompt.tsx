@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { CONSENT_COPY_VERSION } from '@boardsesh/consent';
 import type { ConsentLabels } from './consent-labels';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -72,7 +73,9 @@ export default function ConsentPrompt({ labels, children }: ConsentPromptProps) 
     return null;
   }
   const choose = (choice: 'granted' | 'denied') => {
-    void decide(choice);
+    // Open choices show the full text. The banner by itself only sums it up, and never
+    // says that how they watch videos is part of it.
+    void decide(choice, dialogOpen ? CONSENT_COPY_VERSION : undefined);
     closeChoices();
   };
   return (

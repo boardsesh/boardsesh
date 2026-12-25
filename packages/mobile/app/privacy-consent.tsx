@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Linking, Platform } from 'react-native';
 import { useRouter, usePreventRemove } from 'expo-router';
+import { CONSENT_COPY_VERSION } from '@boardsesh/consent';
 import { decideAnalyticsConsent } from '../src/providers/consent-provider';
 import { PrivacyConsentView } from '../src/components/privacy/PrivacyConsentView';
 import { useBlockBack } from '../src/components/onboarding/use-block-back';
@@ -38,7 +39,7 @@ function PrivacyConsentScreen() {
       }
       return 'web' as const;
     };
-    void decideAnalyticsConsent(analytics, resolveChoose())
+    void decideAnalyticsConsent(analytics, resolveChoose(), CONSENT_COPY_VERSION)
       .then(async () => {
         await applyPosthogConsent();
         if (analytics === 'granted') {

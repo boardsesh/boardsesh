@@ -30,6 +30,11 @@ export const climbVideoWatchesTypeDefs = /* GraphQL */ `
   extend type Query {
     "Whether we remember which videos you watch. On until you switch it off."
     videoWatchHistory: Boolean!
+    """
+    Whether we also keep how you watch them. Only with the history on, and with an Allow to
+    analytics whose text said so.
+    """
+    videoWatchDetail: Boolean!
   }
 
   extend type Mutation {

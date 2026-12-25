@@ -118,4 +118,13 @@ describe('native consent storage and the region default', () => {
     await persistLocalConsent(regionDefault);
     expect(store.values.has('analyticsConsent')).toBe(false);
   });
+
+  it('keeps the text of an Allow only until the account has it', async () => {
+    const { basedOnDecidedAt: _token, ...answer } = explicitDenial;
+    const allowed = { ...answer, analytics: 'granted' as const, ownerAccountId: 'account-a', copyVersion: 2 };
+    await persistLocalConsent({ ...allowed, basedOnDecidedAt: null });
+    await expect(readLocalConsent()).resolves.toMatchObject({ copyVersion: 2 });
+    await persistLocalConsent(allowed);
+    await expect(readLocalConsent()).resolves.not.toHaveProperty('copyVersion');
+  });
 });

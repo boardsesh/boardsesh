@@ -2801,6 +2801,13 @@
       "when": 1798170028294,
       "tag": "0399_climb_video_watches",
       "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798171590237,
+      "tag": "0400_consent_copy_version",
+      "breakpoints": true
     }
   ]
 }

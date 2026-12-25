@@ -1,29 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-const copy = vi.hoisted(() => ({ since: null as string | null }));
-vi.mock('@boardsesh/consent', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@boardsesh/consent')>()),
-  get WATCH_DETAIL_COPY_SINCE() {
-    return copy.since;
-  },
-}));
-
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { MOST_REPLAYS, MOST_WATCHED_MS } from '../services/hosted-beta/merge-watches';
 import { resetAllRateLimits } from '../utils/rate-limiter';
 import { signedOut, viewer } from './helpers/climb-video-world';
-import {
-  ago,
-  climbVideoWatchWorld,
-  LONG_AGO,
-  noDetail,
-  type ClimbVideoWatchWorld,
-} from './helpers/climb-video-watch-world';
+import { ago, climbVideoWatchWorld, noDetail, type ClimbVideoWatchWorld } from './helpers/climb-video-watch-world';
 
 let world: ClimbVideoWatchWorld;
 
 beforeEach(async () => {
-  copy.since = LONG_AGO;
   resetAllRateLimits();
   world = await climbVideoWatchWorld();
 });

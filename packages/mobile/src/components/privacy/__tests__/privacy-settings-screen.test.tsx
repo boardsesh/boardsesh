@@ -2,6 +2,7 @@
 import { createElement } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CONSENT_COPY_VERSION } from '@boardsesh/consent';
 import type { PrivacySettings, UpdatePrivacySettingsInput } from '@boardsesh/graphql/operations/privacy';
 import type { MoreFormModel, MoreRow } from '../../MoreForm.types';
 
@@ -75,7 +76,7 @@ vi.mock('../../../lib/routing/scoped-navigation', () => ({
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: state.signedIn }) }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => state.confirm }));
 vi.mock('../../../providers/consent-provider', () => ({
-  decideAnalyticsConsent: (choice: string, source: string) => state.decideConsent(choice, source),
+  decideAnalyticsConsent: (...answer: unknown[]) => state.decideConsent(...answer),
 }));
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: state.offline }),
@@ -513,10 +514,9 @@ describe('Analytics switch', () => {
     renderScreen();
     act(() => row('analytics', 'toggle').onValueChange(false));
     act(() => row('analytics', 'toggle').onValueChange(true));
-    expect(state.decideConsent.mock.calls).toEqual([
-      ['denied', source],
-      ['granted', source],
-    ]);
+    // The third is the text in the footer under the switch.
+    const answered = ['denied', 'granted'].map((choice) => [choice, source, CONSENT_COPY_VERSION]);
+    expect(state.decideConsent.mock.calls).toEqual(answered);
     expect(settingChangedEvents()).toEqual([]);
   });
 });

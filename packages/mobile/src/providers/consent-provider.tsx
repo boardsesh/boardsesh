@@ -148,11 +148,16 @@ export async function initializeConsent(): Promise<void> {
   return loading;
 }
 
-export function decideAnalyticsConsent(choice: AnalyticsConsentChoice, source: ConsentSource): Promise<void> {
+/** `copyVersion` is the consent text next to the button or switch they used. Leave it out where the full text isn't shown. */
+export function decideAnalyticsConsent(
+  choice: AnalyticsConsentChoice,
+  source: ConsentSource,
+  copyVersion?: number,
+): Promise<void> {
   if (!coordinator) {
-    return initializeConsent().then(() => decideAnalyticsConsent(choice, source));
+    return initializeConsent().then(() => decideAnalyticsConsent(choice, source, copyVersion));
   }
-  const decided = coordinator!.decide(choice, source);
+  const decided = coordinator!.decide(choice, source, copyVersion);
   // The coordinator publishes the new local answer before doing any network I/O.
   updateConsentState({ settled: true });
   return decided;

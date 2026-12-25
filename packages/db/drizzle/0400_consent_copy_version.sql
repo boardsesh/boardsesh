@@ -1,0 +1,2 @@
+ALTER TABLE "user_analytics_consent_events" ADD COLUMN "copy_version" integer;--> statement-breakpoint
+ALTER TABLE "user_analytics_consent_events" ADD CONSTRAINT "user_analytics_consent_events_copy_version_check" CHECK ("user_analytics_consent_events"."copy_version" > 0);

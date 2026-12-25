@@ -9,7 +9,7 @@ type DrizzleExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 export type ConsentEventRow = Pick<
   dbSchema.UserAnalyticsConsentEvent,
-  'analytics' | 'version' | 'source' | 'decidedAt'
+  'analytics' | 'version' | 'copyVersion' | 'source' | 'decidedAt'
 >;
 
 export function toAnalyticsConsent(row: ConsentEventRow): AnalyticsConsent {
@@ -29,6 +29,7 @@ export function toAnalyticsConsent(row: ConsentEventRow): AnalyticsConsent {
 export const consentColumns = {
   analytics: dbSchema.userAnalyticsConsentEvents.analytics,
   version: dbSchema.userAnalyticsConsentEvents.version,
+  copyVersion: dbSchema.userAnalyticsConsentEvents.copyVersion,
   source: dbSchema.userAnalyticsConsentEvents.source,
   decidedAt: dbSchema.userAnalyticsConsentEvents.decidedAt,
 };

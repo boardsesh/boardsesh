@@ -1,18 +1,11 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { CONSENT_VERSION } from '@boardsesh/consent';
+import { CONSENT_VERSION, WATCH_DETAIL_COPY_VERSION } from '@boardsesh/consent';
 import { userAnalyticsConsentEvents as answers } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 
-const copy = vi.hoisted(() => ({ since: null as string | null }));
-vi.mock('@boardsesh/consent', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@boardsesh/consent')>()),
-  get WATCH_DETAIL_COPY_SINCE() {
-    return copy.since;
-  },
-}));
-
 import { db } from '../db/client';
+import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { activeUsersMutations } from '../graphql/resolvers/users/active-users';
 import { logger } from '../utils/logger';
 import { resetAllRateLimits } from '../utils/rate-limiter';
@@ -20,7 +13,6 @@ import { signedOut } from './helpers/climb-video-world';
 import {
   ago,
   climbVideoWatchWorld,
-  LONG_AGO,
   momentAfter,
   noDetail,
   someDetail,
@@ -39,7 +31,6 @@ const sayNoElsewhere = (userId: string) =>
   db.insert(answers).values({ userId, analytics: 'denied', version: CONSENT_VERSION, source: 'web' });
 
 beforeEach(async () => {
-  copy.since = LONG_AGO;
   resetAllRateLimits();
   world = await climbVideoWatchWorld();
 });
@@ -105,28 +96,63 @@ describe('how they watched', () => {
 });
 
 describe('the text they agreed to', () => {
-  it('has to name it, and until it does nobody has any detail', async () => {
+  /** What an app from before the text had a number sends, and a screen that shows only a part of it. */
+  const olderText = null;
+
+  it('has to name it, and the way they said yes before is not asked for again', async () => {
     const { send, look, keptOf, people, allowedLongAgo, answer } = world;
     const id = await world.addVideo();
-    await allowedLongAgo();
-    copy.since = null;
-    await send([look(id, ago(5), someDetail)]);
-    expect(await keptOf(id)).toMatchObject(noDetail);
-
-    // They said yes before the text changed, and are not asked again.
-    copy.since = ago(60).toISOString();
-    await send([look(id, ago(4), someDetail)]);
-    expect(await keptOf(id)).toMatchObject(noDetail);
-
+    await allowedLongAgo(world.watcher, olderText);
+    const old = await answer('granted', people.follower, olderText);
     const yes = await answer('granted', people.insider);
-    await send([look(id, await momentAfter(yes.decidedAt), someDetail)], people.insider);
+    const later = await momentAfter(yes.decidedAt > old.decidedAt ? yes.decidedAt : old.decidedAt);
+    for (const userId of [world.watcher, people.follower, people.insider]) {
+      await send([look(id, later, someDetail)], userId);
+    }
+    expect(await keptOf(id)).toMatchObject({ lastWatchedAt: expect.any(Date), ...noDetail });
+    expect(await keptOf(id, people.follower)).toMatchObject(noDetail);
     expect(await keptOf(id, people.insider)).toMatchObject(someDetail);
   });
 
-  it('is what really ships with this change: not yet', async () => {
-    const { WATCH_DETAIL_COPY_SINCE } =
-      await vi.importActual<typeof import('@boardsesh/consent')>('@boardsesh/consent');
-    expect(WATCH_DETAIL_COPY_SINCE).toBeNull();
+  it('is the text of their newest yes', async () => {
+    const { send, look, keptOf, answer } = world;
+    const id = await world.addVideo();
+    await answer('granted', world.watcher, olderText);
+    const yes = await answer('granted');
+    await send([look(id, await momentAfter(yes.decidedAt), someDetail)]);
+    expect(await keptOf(id)).toMatchObject(someDetail);
+    // Again on a phone with the older text: we stop, and keep nothing they may not know of.
+    const older = await answer('granted', world.watcher, olderText);
+    await send([look(id, await momentAfter(older.decidedAt), someDetail)]);
+    expect(await keptOf(id)).toMatchObject(noDetail);
+  });
+
+  it('can be a newer one than the first that named it', async () => {
+    const { send, look, keptOf, allowedLongAgo } = world;
+    const id = await world.addVideo();
+    await allowedLongAgo(world.watcher, WATCH_DETAIL_COPY_VERSION + 1);
+    await send([look(id, ago(5), someDetail)]);
+    expect(await keptOf(id)).toMatchObject(someDetail);
+  });
+
+  it('decides what Settings says we keep', async () => {
+    const { keepsDetail, answer, turn, people } = world;
+    expect(await keepsDetail()).toBe(false);
+    await answer('granted', world.watcher, olderText);
+    expect(await keepsDetail()).toBe(false);
+    await answer('granted');
+    expect(await keepsDetail()).toBe(true);
+    expect(await keepsDetail(people.insider)).toBe(false);
+    await turn(false);
+    expect(await keepsDetail()).toBe(false);
+    await turn(true);
+    expect(await keepsDetail()).toBe(true);
+    await answer('denied');
+    expect(await keepsDetail()).toBe(false);
+  });
+
+  it('is asked for by nobody who is signed out', async () => {
+    await expect(climbVideoQueries.videoWatchDetail(null, {}, signedOut())).rejects.toThrow();
   });
 });
 
@@ -154,21 +180,11 @@ describe('a No that did not clear it', () => {
     expect(await keptOf(id)).toMatchObject({ lastWatchedAt: expect.any(Date), ...noDetail });
     expect(await keptOf(id, people.insider)).toMatchObject(someDetail);
 
-    // A later date for the text takes the older yes out too, and no date all of them.
-    copy.since = ago(60).toISOString();
+    // A yes to the older text doesn't cover it either.
+    await db.update(answers).set({ copyVersion: null }).where(eq(answers.userId, people.insider));
     await purge();
     expect(await keptOf(id, people.insider)).toMatchObject(noDetail);
     expect(await kept(people.insider)).toHaveLength(1);
-  });
-
-  it('takes everything with the daily purge while there is no date for the text', async () => {
-    const { send, look, keptOf, allowedLongAgo } = world;
-    await allowedLongAgo();
-    const id = await world.addVideo();
-    await send([look(id, ago(5), someDetail)]);
-    copy.since = null;
-    await purge();
-    expect(await keptOf(id)).toMatchObject(noDetail);
   });
 
   it('is still a No when clearing fails', async () => {

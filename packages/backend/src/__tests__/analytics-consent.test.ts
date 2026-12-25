@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import type { AnalyticsConsent, ConnectionContext, SetAnalyticsConsentInput } from '@boardsesh/shared-schema';
-import { CONSENT_VERSION } from '@boardsesh/consent';
+import { CONSENT_COPY_VERSION, CONSENT_VERSION } from '@boardsesh/consent';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import {
@@ -98,6 +98,30 @@ describe('myAnalyticsConsent', () => {
     const second = await setConsent(userId, denyFromWeb(first.decidedAt));
     expect(await readConsent(userId)).toEqual(second);
   });
+});
+
+describe('the text a grant answered', () => {
+  it('is kept with the grant, and an app that sends none has the older text', async () => {
+    const userId = await createUser();
+    const first = await setConsent(userId, grantFromPhone(null));
+    await setConsent(userId, { ...grantFromPhone(first.decidedAt), copyVersion: CONSENT_COPY_VERSION });
+    expect((await storedRows(userId)).map(({ copyVersion }) => copyVersion)).toEqual([null, CONSENT_COPY_VERSION]);
+  });
+
+  it('means nothing for a denial, which is written all the same', async () => {
+    const userId = await createUser();
+    await setConsent(userId, { ...denyFromWeb(), copyVersion: CONSENT_COPY_VERSION });
+    expect(await storedRows(userId)).toMatchObject([{ analytics: 'denied', copyVersion: null }]);
+  });
+
+  it.each([0, -1, 1.5, CONSENT_COPY_VERSION + 1])(
+    'is refused when it cannot be one of ours: %s',
+    async (copyVersion) => {
+      const userId = await createUser();
+      await expect(setConsent(userId, { ...grantFromPhone(null), copyVersion })).rejects.toThrow();
+      expect(await storedRows(userId)).toHaveLength(0);
+    },
+  );
 });
 
 describe('setAnalyticsConsent', () => {
@@ -285,7 +309,13 @@ describe('setAnalyticsConsent with a recovered (conditional) write', () => {
 });
 
 describe('conditionalWriteIsStale', () => {
-  const grant = { analytics: 'granted', version: 1, source: 'ios', decidedAt: new Date('2026-10-02T08:00:00.123Z') };
+  const grant = {
+    analytics: 'granted',
+    version: 1,
+    copyVersion: null,
+    source: 'ios',
+    decidedAt: new Date('2026-10-02T08:00:00.123Z'),
+  };
 
   it('is never stale against an empty account', () => {
     expect(conditionalWriteIsStale(null, null)).toBe(false);
@@ -301,7 +331,13 @@ describe('conditionalWriteIsStale', () => {
 });
 
 describe('grantIsStale', () => {
-  const denial = { analytics: 'denied', version: 1, source: 'web', decidedAt: new Date('2026-10-02T08:00:00.123Z') };
+  const denial = {
+    analytics: 'denied',
+    version: 1,
+    copyVersion: null,
+    source: 'web',
+    decidedAt: new Date('2026-10-02T08:00:00.123Z'),
+  };
   const grant = { ...denial, analytics: 'granted' };
 
   it('is never stale against an empty account', () => {

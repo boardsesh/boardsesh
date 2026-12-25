@@ -8591,6 +8591,11 @@ input ClimbVideoWatchInput {
 extend type Query {
   "Whether we remember which videos you watch. On until you switch it off."
   videoWatchHistory: Boolean!
+  """
+  Whether we also keep how you watch them. Only with the history on, and with an Allow to
+  analytics whose text said so.
+  """
+  videoWatchDetail: Boolean!
 }
 
 extend type Mutation {
@@ -15334,6 +15339,11 @@ input SetAnalyticsConsentInput {
   unless conditional is true.
   """
   basedOnDecidedAt: String
+  """
+  The CONSENT_COPY_VERSION of the text a grant answered. Leave it out where that text
+  wasn't shown: the grant then doesn't cover what only a newer text names.
+  """
+  copyVersion: Int
   """
   True for a write the client recovered rather than one the climber just made:
   it is written, grant or denial, only while the account still holds exactly

@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, lt, ne, not, sql } from 'drizzle-orm';
-import { CONSENT_VERSION, isAnalyticsGranted, WATCH_DETAIL_COPY_SINCE } from '@boardsesh/consent';
+import { CONSENT_VERSION, isAnalyticsGranted, WATCH_DETAIL_COPY_VERSION } from '@boardsesh/consent';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
   climbVideoWatches as watches,
@@ -46,12 +46,13 @@ async function readHistory(tx: DbTransaction, userId: string) {
  * Since when we may keep how this climber watches: from their Allow, when it is their
  * newest answer and the text they agreed to named it. Null when we may not.
  */
-async function detailAllowedSince(tx: DbTransaction, userId: string): Promise<Date | null> {
+async function detailAllowedSince(tx: DbTransaction | Database, userId: string): Promise<Date | null> {
   const latest = await readLatestConsent(tx, userId);
-  if (!latest || !WATCH_DETAIL_COPY_SINCE || !isAnalyticsGranted(toAnalyticsConsent(latest))) {
+  if (!latest || !isAnalyticsGranted(toAnalyticsConsent(latest))) {
     return null;
   }
-  return latest.decidedAt >= new Date(WATCH_DETAIL_COPY_SINCE) ? latest.decidedAt : null;
+  // No number means the text from before it named this.
+  return (latest.copyVersion ?? 0) >= WATCH_DETAIL_COPY_VERSION ? latest.decidedAt : null;
 }
 
 /**
@@ -151,6 +152,11 @@ export async function keepsWatchHistory(userId: string): Promise<boolean> {
   return choice?.isOn ?? true;
 }
 
+/** Whether we also keep how they watch, for Settings to say. */
+export async function keepsWatchDetail(userId: string): Promise<boolean> {
+  return (await keepsWatchHistory(userId)) && (await detailAllowedSince(db, userId)) !== null;
+}
+
 /**
  * Forgets everything they watched up to now. The time stays with the switch, for a phone
  * that sends later what it saw before.
@@ -211,12 +217,12 @@ export async function forgetHowTheyWatched(tx: DbTransaction, userId: string): P
 export async function clearDetailNotAllowed(database: Database = db): Promise<number> {
   const allowed = sql`EXISTS (
     SELECT 1 FROM (
-      SELECT ${answers.analytics}, ${answers.version}, ${answers.decidedAt} FROM ${answers}
+      SELECT ${answers.analytics}, ${answers.version}, ${answers.copyVersion} FROM ${answers}
       WHERE ${answers.userId} = ${watches.userId}
       ORDER BY ${answers.decidedAt} DESC, ${answers.id} DESC LIMIT 1
     ) newest
     WHERE newest.analytics = 'granted' AND newest.version >= ${CONSENT_VERSION}
-      AND newest.decided_at >= ${WATCH_DETAIL_COPY_SINCE}::timestamptz
+      AND newest.copy_version >= ${WATCH_DETAIL_COPY_VERSION}
   )`;
   const cleared = await database
     .update(watches)

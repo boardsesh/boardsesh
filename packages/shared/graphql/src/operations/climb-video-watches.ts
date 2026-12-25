@@ -15,6 +15,7 @@ export const SAVE_CLIMB_VIDEO_WATCHES = gql`
 export const GET_VIDEO_WATCH_HISTORY = gql`
   query VideoWatchHistory {
     videoWatchHistory
+    videoWatchDetail
   }
 `;
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { CONSENT_COPY_VERSION } from '@boardsesh/consent';
 import type { PrivacyResourceAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import { MoreForm } from '../MoreForm';
 import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
@@ -289,9 +290,12 @@ export function PrivacySettingsScreen() {
           }
           return 'web' as const;
         };
-        void decideAnalyticsConsent(next ? 'granted' : 'denied', resolveOnAnalyticsChange()).catch((error: unknown) =>
-          reportHandledError(error),
-        );
+        // The footer under this switch is the text they agree to.
+        void decideAnalyticsConsent(
+          next ? 'granted' : 'denied',
+          resolveOnAnalyticsChange(),
+          CONSENT_COPY_VERSION,
+        ).catch((error: unknown) => reportHandledError(error));
       },
       onSessionRecordingChange: (next) => {
         hapticSelection();

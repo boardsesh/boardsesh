@@ -147,6 +147,7 @@ export async function setAnalyticsConsentForUser(
         userId,
         analytics: input.analytics,
         version: input.version,
+        copyVersion: input.analytics === 'granted' ? (input.copyVersion ?? null) : null,
         source: input.source,
         decidedAt: nextDecidedAt(userId),
       })

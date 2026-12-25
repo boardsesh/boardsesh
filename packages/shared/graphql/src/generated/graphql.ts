@@ -12999,6 +12999,11 @@ export type Query = {
   userTicks: Array<Tick>;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
+  /**
+   * Whether we also keep how you watch them. Only with the history on, and with an Allow to
+   * analytics whose text said so.
+   */
+  videoWatchDetail: Scalars['Boolean']['output'];
   /** Whether we remember which videos you watch. On until you switch it off. */
   videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
@@ -16053,6 +16058,11 @@ export type SetAnalyticsConsentInput = {
    * back and nothing is written. Omitted or false keeps a denial unconditional.
    */
   conditional?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * The CONSENT_COPY_VERSION of the text a grant answered. Leave it out where that text
+   * wasn't shown: the grant then doesn't cover what only a newer text names.
+   */
+  copyVersion?: InputMaybe<Scalars['Int']['input']>;
   /** web, ios or android. */
   source: Scalars['String']['input'];
   /** The CONSENT_VERSION the client asked under. A positive integer. */
@@ -19977,7 +19987,7 @@ export type SaveClimbVideoWatchesMutation = { __typename?: 'Mutation'; saveClimb
 
 export type VideoWatchHistoryQueryVariables = Exact<{ [key: string]: never }>;
 
-export type VideoWatchHistoryQuery = { __typename?: 'Query'; videoWatchHistory: boolean };
+export type VideoWatchHistoryQuery = { __typename?: 'Query'; videoWatchHistory: boolean; videoWatchDetail: boolean };
 
 export type SetVideoWatchHistoryMutationVariables = Exact<{
   enabled: Scalars['Boolean']['input'];
@@ -28550,7 +28560,10 @@ export const VideoWatchHistoryDocument = {
       name: { kind: 'Name', value: 'VideoWatchHistory' },
       selectionSet: {
         kind: 'SelectionSet',
-        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'videoWatchHistory' } }],
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'videoWatchHistory' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'videoWatchDetail' } },
+        ],
       },
     },
   ],

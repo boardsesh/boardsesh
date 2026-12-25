@@ -1,8 +1,6 @@
 import {
   CONSENT_VERSION,
-  isAnalyticsConsentChoice,
   isConsentRecordOwnedBy,
-  isConsentSource,
   isCurrentConsentRecord,
   isRegionDefaultConsent,
   isSameConsentRecord,
@@ -12,94 +10,13 @@ import {
   type ConsentSource,
   type DeviceConsentRecord,
 } from './consent-record';
+import {
+  parsePendingConsentDecision,
+  syncInput,
+  type ConsentSyncInput,
+  type PendingConsentDecision,
+} from './pending-consent-decision';
 
-export type ConsentSyncInput = {
-  analytics: AnalyticsConsentChoice;
-  version: number;
-  source: ConsentSource;
-  basedOnDecidedAt: string | null;
-  /**
-   * Sent only for a recovered decision (see {@link PendingConsentDecision}): the
-   * server writes it, grant or denial, only while the account still holds
-   * exactly `basedOnDecidedAt` (no answer when null), and otherwise returns the
-   * account's answer without writing.
-   */
-  conditional?: true;
-};
-/**
- * A decision waiting to reach the account, with the account answer it was made
- * against. `conditional` marks one this device recovered after an account read
- * (a lost write of its own, found still based on the account's current answer)
- * rather than one the climber just made. It keeps that guard on every retry and
- * after a restart, because a retry does not read the account again and another
- * device may have answered in between. An explicit decision has no marker: its
- * denial is always written, so a climber's own "No thanks" always lands.
- */
-export type PendingConsentDecision = { record: ConsentRecord; basedOnDecidedAt: string | null; conditional?: true };
-/**
- * Validate a stored pending decision. The record carries no owner on purpose:
- * pending decisions are stored per account, and a restored one is bound to the
- * account it was loaded for. A newer local denial that is not that account's
- * (signed out, or the shared cookie) still wins on this device and drops the
- * restored grant without writing either; see the restore step in
- * {@link createConsentSyncCoordinator} and "Whose answer is it" in
- * docs/analytics/analytics-consent.md.
- */
-export function parsePendingConsentDecision(candidate: unknown): PendingConsentDecision | null {
-  if (typeof candidate !== 'object' || candidate === null) {
-    return null;
-  }
-  const pendingDecision = candidate as Record<string, unknown>;
-  if (typeof pendingDecision.record !== 'object' || pendingDecision.record === null) {
-    return null;
-  }
-  const record = pendingDecision.record as Record<string, unknown>;
-  if (
-    !isAnalyticsConsentChoice(record.analytics) ||
-    !isConsentSource(record.source) ||
-    typeof record.version !== 'number' ||
-    !Number.isInteger(record.version) ||
-    record.version < CONSENT_VERSION ||
-    typeof record.decidedAt !== 'string' ||
-    !Number.isFinite(Date.parse(record.decidedAt)) ||
-    // Only an explicit answer is ever pending; a region default must never reach the account.
-    (record.basis !== undefined && record.basis !== 'explicit')
-  ) {
-    return null;
-  }
-  const stamp = pendingDecision.basedOnDecidedAt;
-  if (stamp !== null && (typeof stamp !== 'string' || !Number.isFinite(Date.parse(stamp)))) {
-    return null;
-  }
-  // A garbled marker could turn a recovered write unconditional: reject it.
-  if (pendingDecision.conditional !== undefined && pendingDecision.conditional !== true) {
-    return null;
-  }
-  return {
-    record: {
-      analytics: record.analytics,
-      source: record.source,
-      version: record.version,
-      decidedAt: record.decidedAt,
-    },
-    basedOnDecidedAt: stamp,
-    ...(pendingDecision.conditional === true ? { conditional: true } : {}),
-  };
-}
-
-/**
- * The wire input for a pending decision. A recovered decision asks the server
- * to compare-and-set on its token whatever its answer. An explicit withdrawal
- * carries no token and is always written. An explicit grant keeps its token,
- * which the server checks for every grant.
- */
-function syncInput(decision: PendingConsentDecision): ConsentSyncInput {
-  const { analytics, version, source } = decision.record;
-  if (decision.conditional) {
-    return { analytics, version, source, basedOnDecidedAt: decision.basedOnDecidedAt, conditional: true };
-  }
-  return { analytics, version, source, basedOnDecidedAt: analytics === 'denied' ? null : decision.basedOnDecidedAt };
-}
 export type ConsentSyncSnapshot = {
   record: DeviceConsentRecord | null;
   ready: true;
@@ -119,8 +36,8 @@ export type ConsentSyncOptions = {
 
 /**
  * The account's answer as this device's copy, bound to that account. Drops
- * wire-only fields such as `__typename`, and never copies `basis`: an account
- * answer is always explicit.
+ * wire-only fields such as `__typename`, and never copies `basis` (an account
+ * answer is always explicit) or `copyVersion` (the account has it).
  */
 function accountCopy(record: ConsentRecord, accountId: string): DeviceConsentRecord {
   return {
@@ -132,13 +49,17 @@ function accountCopy(record: ConsentRecord, accountId: string): DeviceConsentRec
   };
 }
 
-/** This device's unconfirmed decision, recorded with the account answer it was made against. */
+/**
+ * This device's unconfirmed decision, recorded with the account answer it was made
+ * against, and with the text it answered, which still has to reach the account.
+ */
 function unconfirmedDecision(
   record: ConsentRecord,
   accountId: string,
   basedOnDecidedAt: string | null,
 ): DeviceConsentRecord {
-  return { ...accountCopy(record, accountId), basedOnDecidedAt };
+  const { copyVersion } = record;
+  return { ...accountCopy(record, accountId), basedOnDecidedAt, ...(copyVersion ? { copyVersion } : {}) };
 }
 
 export type AccountConsentMerge = {
@@ -417,7 +338,8 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
       publish({ syncing: false, pending: false, accountResolved: identity === null });
     },
     sync,
-    async decide(analytics: AnalyticsConsentChoice, source: ConsentSource): Promise<void> {
+    /** `copyVersion` is the text on the screen where they answered. Leave it out where that text wasn't shown. */
+    async decide(analytics: AnalyticsConsentChoice, source: ConsentSource, copyVersion?: number): Promise<void> {
       revision += 1;
       // A decision made signed out stays on this device. One made signed in
       // belongs to that account and remembers the account answer it was made
@@ -431,6 +353,9 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
             decidedAt: new Date().toISOString(),
             ownerAccountId: accountId,
             basedOnDecidedAt,
+            // Only what an Allow covers can depend on the text, and a No thanks
+            // must also reach a server that doesn't know this field.
+            ...(analytics === 'granted' && copyVersion ? { copyVersion } : {}),
           }
         : { analytics, source, version: CONSENT_VERSION, decidedAt: new Date().toISOString(), ownerAccountId: null };
       pending = accountId ? { record, basedOnDecidedAt } : null;
