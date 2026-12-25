@@ -105,7 +105,8 @@ export function FeedPage({
       if (wasPaused.current) {
         deck.pause();
       } else {
-        deck.playOn();
+        // Not `playOn`, which stays where it is just before the end.
+        deck.send({ type: 'play' });
       }
       if (like?.()) {
         burst({ x: left + x, y: top + y });
