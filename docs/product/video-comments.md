@@ -9,15 +9,14 @@ or a climb. The entity is `climb_video`, and its `entityId` is the id of the vid
 
 ## The switch
 
-`climb-video-comments` is a PostHog flag that works like the
-[other two for videos](../operations/hosted-beta.md#switches): off when there is no answer, and off everywhere within a
-minute. Watching has to be on for the climber as well.
+Comments have none of their own. Whoever can watch has them, by the flag
+[`climb-video-watching`](../operations/hosted-beta.md#switches).
 
-Off means an empty list, a count of 0, no live updates, and `CLIMB_VIDEO_COMMENTS_OFF` for whoever writes.
-`ClimbVideoAccess.commentsOpen` tells the app which it is, so it can leave the whole thing out.
+With watching off there is an empty list, no live updates, and `CLIMB_VIDEO_COMMENTS_OFF` for whoever writes.
+`ClimbVideoAccess.commentsOpen` is the same as `canWatch`. It stays, because the apps ask for it.
 
-**Don't turn it on for everybody before the app can [report a comment](comment-reports.md).** Both stores ask for that,
-and the rules on www say climbers can.
+**So don't open watching to everybody before the app in the stores can [report a comment](comment-reports.md).** Both
+stores ask for that, and the rules on www say climbers can.
 
 ## Who may read and write
 
@@ -40,7 +39,7 @@ What a write is refused with, in the order they are checked:
 | Code | When |
 |---|---|
 | `COMMENT_WORDS_REFUSED` | The [word filter](comment-filter.md) |
-| `CLIMB_VIDEO_COMMENTS_OFF` | The switch, or watching, is off for them |
+| `CLIMB_VIDEO_COMMENTS_OFF` | Watching is off for them |
 | `CLIMB_VIDEO_POSTING_STOPPED` | An admin [stopped them posting](video-moderation.md#for-admins). That covers comments on videos too |
 | `CLIMB_VIDEO_RULES` | They haven't agreed to the [rules](../operations/hosted-beta.md#the-rules) as they are now |
 | "Content not available", no code | The video isn't there for them |
@@ -98,8 +97,8 @@ Nobody gets two for one comment. When both are the same person, it is the reply.
   written, so the two can't differ.
 - **When it goes.** With the comment, however it was taken away, with its author's account, with a block, and while the
   video is hidden or taken down: there is no thread to open then. A like stays through that.
-- **The switch.** While comments are off for the receiver, nothing new is written or pushed. What they heard before
-  stays in the inbox without the words. Without a usable answer from PostHog they count as off, and that notice or push
+- **The switch.** While watching is off for the receiver, nothing new is written or pushed. What they heard before
+  stays in the inbox without the words. Without a usable answer from PostHog it counts as off, and that notice or push
   isn't tried again.
 
 ### The push

@@ -189,7 +189,7 @@ that is the heart's job. Who may like what, and what the server does with it, is
 
 ## Comments
 
-Under the heart, when `climb-video-comments` is on for them. They open over the lower half, and the video goes on
+Under the heart, for whoever can watch. They open over the lower half, and the video goes on
 above them. All of it is in [video-comments.md](video-comments.md#in-the-app).
 
 ## What they watched

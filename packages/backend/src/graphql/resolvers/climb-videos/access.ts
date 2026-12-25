@@ -4,7 +4,7 @@ import { climbVideoPostingStops } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
-import { areCommentsOpenFor, isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
+import { isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
 
 const refusals = {
   /** Not for this climber, or not on this climb. */
@@ -15,7 +15,7 @@ const refusals = {
   /** The Worker did not answer. The same request can work in a moment. */
   CLIMB_VIDEO_BUSY: 'Video service unavailable',
   CLIMB_VIDEO_POSTING_STOPPED: "You can't post videos any more",
-  /** Comments on videos are not on for this climber. */
+  /** They can't watch right now, and comments go with that. */
   CLIMB_VIDEO_COMMENTS_OFF: "You can't comment on videos right now",
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
@@ -39,11 +39,10 @@ export async function isPostingOpen(ctx: ConnectionContext): Promise<boolean> {
 }
 
 export const canWatch = (ctx: ConnectionContext) => isWatchingOpenFor(viewerOf(ctx));
-export const areCommentsOpen = (ctx: ConnectionContext) => areCommentsOpenFor(viewerOf(ctx));
 
 /** What a climber needs before they write on a video, or change what they wrote there. */
 export async function requireVideoCommenting(ctx: ConnectionContext, userId: string) {
-  if (!(await areCommentsOpen(ctx))) {
+  if (!(await canWatch(ctx))) {
     throw refusal('CLIMB_VIDEO_COMMENTS_OFF');
   }
   if (await isPostingStopped(userId)) {

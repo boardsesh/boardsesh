@@ -7,7 +7,7 @@ import { db } from '../../../db/client';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
 import { likeableVideoQuery, lockLikeableVideo } from '../../../services/hosted-beta/likes';
 import { lockReferencedClimb } from '../climbs/spray-climb-lock';
-import { areCommentsOpen, requireVideoCommenting, viewerOf } from '../climb-videos/access';
+import { canWatch, requireVideoCommenting, viewerOf } from '../climb-videos/access';
 import { commentPrivacyCondition, socialEntityPrivacyCondition } from '../shared/activity-privacy';
 
 type CommentTarget = { entityType: SocialEntityType; entityId: string };
@@ -27,7 +27,7 @@ async function isCommentOnVideo({ entityType, entityId }: { entityType: string; 
 }
 
 /**
- * Comments on a video have a switch, and close with the video: while it is hidden not
+ * Comments on a video are for whoever can watch, and close with the video: while it is hidden not
  * even its own climber reads them. A comment on a video has no thread of its own.
  * Everything else is open to whoever can read the item.
  */
@@ -39,7 +39,7 @@ export async function isThreadOpen(
   if (entityType !== 'climb_video') {
     return !(await isCommentOnVideo(item));
   }
-  return (await areCommentsOpen(ctx)) && (await likeableVideoQuery(db, entityId, viewerOf(ctx))).length > 0;
+  return (await canWatch(ctx)) && (await likeableVideoQuery(db, entityId, viewerOf(ctx))).length > 0;
 }
 
 /** What a kind of item asks of somebody before they comment on it at all. */

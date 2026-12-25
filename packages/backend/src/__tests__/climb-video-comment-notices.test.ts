@@ -238,8 +238,8 @@ describe('who gets none', () => {
   });
 
   it.each([
-    ['comments are switched off', 'climb-video-posting,climb-video-watching'],
-    ['watching is switched off', 'climb-video-posting,climb-video-comments'],
+    ['watching has no answer', 'climb-video-posting'],
+    ['watching is switched off', 'climb-video-posting,climb-video-watching=false'],
   ])('says nothing while %s, and keeps the words of what they heard before', async (_when, flags) => {
     const id = await world.addVideo();
     const first = await world.say(id, world.people.stranger, 'Secret beta');

@@ -2582,8 +2582,8 @@ export type ClimbVideoAccess = {
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
   /**
-   * Comments on videos are on for this viewer. Signed out they can be read and not
-   * written. Whoever writes one has to accept the rules first, as for a video.
+   * The same as canWatch: whoever can watch has the comments. Signed out they can be read
+   * and not written. Whoever writes one has to accept the rules first, as for a video.
    */
   commentsOpen: Scalars['Boolean']['output'];
   /** An admin stopped this climber posting. canPost is false too. */

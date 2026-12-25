@@ -13,7 +13,7 @@ import { deleteVideoSocialRows } from '../services/hosted-beta/likes';
 import { viewer } from './helpers/climb-video-world';
 import { climbVideoReviewWorld, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
 import { untilWaiting } from './helpers/climber-report-world';
-import { agreeToRules, comment, switchCommentsOn, writeComment } from './helpers/video-comments';
+import { agreeToRules, comment, switchVideosOn, writeComment } from './helpers/video-comments';
 
 const { comments, notifications, votes } = schema;
 
@@ -27,7 +27,7 @@ const threadOf = async (videoId: string) =>
 
 beforeEach(async () => {
   world = await climbVideoReviewWorld();
-  switchCommentsOn();
+  switchVideosOn();
   await agreeToRules(Object.values(world.people));
 });
 afterEach(() => {
