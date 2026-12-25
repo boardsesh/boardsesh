@@ -241,13 +241,12 @@ type BoardBleNativeModule = {
   startScan(services?: string[]): Promise<void>;
   stopScan(): Promise<void>;
   connect(deviceId: string): Promise<void>;
-  /**
-   * Invalidate the old native pairing before scanning, then stage a new one.
-   * Both prepared-connection methods must exist before using this surface.
-   */
+  /** Invalidate the old pairing before scanning. Requires connectPreparedBoard too. */
   prepareBoardConnection?(options: NativeBlePrepareBoardConnectionOptions): Promise<string>;
   /** Connect only for the attempt returned by prepareBoardConnection (#7122). */
   connectPreparedBoard?(deviceId: string, preparationToken: string): Promise<NativeBlePreparedConnectResult | void>;
+  /** Shorter initial link deadline only when the foreground caller can retry. */
+  connectPreparedBoardFirstAttempt?: BoardBleNativeModule['connectPreparedBoard'];
   disconnect(): Promise<void>;
   /**
    * Disconnect Bluetooth when driving ends (2.7): free the board but keep the

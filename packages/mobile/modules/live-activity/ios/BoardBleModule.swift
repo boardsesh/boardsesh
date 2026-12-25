@@ -316,14 +316,28 @@ public class BoardBleModule: Module {
         }
 
         AsyncFunction("connectPreparedBoard") { (deviceId: String, preparationToken: String, promise: Promise) in
-            BoardBleManager.shared.connectPreparedBoard(deviceId: deviceId, preparationToken: preparationToken) { result in
-                switch result {
-                case .success:
-                    promise.resolve(BoardBleManager.shared.preparedConnectionEvidence(
-                        deviceId: deviceId, preparationToken: preparationToken
-                    ))
-                case .failure(let error): promise.reject("BLE_CONNECT_FAILED", error.localizedDescription)
-                }
+            Self.connectPrepared(deviceId, preparationToken, retryAvailable: false, promise: promise)
+        }
+
+        AsyncFunction("connectPreparedBoardFirstAttempt") { (deviceId: String, preparationToken: String, promise: Promise) in
+            Self.connectPrepared(deviceId, preparationToken, retryAvailable: true, promise: promise)
+        }
+    }
+
+    private static func connectPrepared(
+        _ deviceId: String, _ preparationToken: String, retryAvailable: Bool, promise: Promise
+    ) {
+        BoardBleManager.shared.connectPreparedBoard(
+            deviceId: deviceId, preparationToken: preparationToken, retryAvailable: retryAvailable
+        ) { result in
+            switch result {
+            case .success:
+                promise.resolve(BoardBleManager.shared.preparedConnectionEvidence(
+                    deviceId: deviceId, preparationToken: preparationToken
+                ))
+            case .failure(let error):
+                let code = (error as? BoardBleSetupFailure)?.rawValue ?? "BLE_CONNECT_FAILED"
+                promise.reject(code, error.localizedDescription)
             }
         }
     }

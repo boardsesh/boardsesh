@@ -106,6 +106,144 @@ final class BoardBleOperationEvidenceTests: XCTestCase {
         super.tearDown()
     }
 
+    func testDisconnectDuringDiscoverySettlesImmediatelyWithoutCancellingAgain() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral()
+        var errors: [Error] = []
+        var connections = 0
+        var cancellations = 0
+        var disconnects = 0
+        hooks.sync {
+            hooks.setConnectPeripheralOverride { _ in connections += 1 }
+            hooks.setCancelPeripheralConnectionOverride { _ in cancellations += 1 }
+            manager.setEventHandlers(
+                owner: UUID(), onScanResult: nil, onDisconnect: { _, _ in disconnects += 1 }, onConnected: nil
+            )
+            hooks.setDiscoveredPeripheral(peripheral)
+            hooks.connect(deviceId: peripheral.identifier.uuidString) { result in
+                if case .failure(let error) = result { errors.append(error) }
+            }
+            hooks.fireDidConnect(peripheral: peripheral)
+            let originalTimer = scheduler.lastOneShot(label: "connectTimeout")
+            hooks.fireDidDisconnect(peripheral: peripheral, error: nil)
+            XCTAssertEqual(errors.count, 1)
+            XCTAssertEqual(errors.first as? BoardBleSetupFailure, .disconnected)
+            XCTAssertFalse(hooks.hasPendingConnect)
+            XCTAssertNil(hooks.peripheralGeneration(for: peripheral.identifier))
+            XCTAssertEqual(originalTimer?.cancelled, true)
+            XCTAssertEqual(disconnects, 0)
+            guard errors.count == 1 else { return }
+            hooks.connect(deviceId: peripheral.identifier.uuidString) { _ in }
+            originalTimer?.fire()
+            XCTAssertEqual(connections, 2)
+            XCTAssertTrue(hooks.hasPendingConnect)
+            XCTAssertTrue(hooks.managerCancellationBarrierIds.isEmpty)
+            XCTAssertEqual(cancellations, 0)
+        }
+    }
+
+    func testSilentFirstAttemptEndsAtFourSecondsAndWaitsForCancellationBeforeRetry() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral()
+        var errors: [Error] = []
+        var connections = 0
+        var cancellations = 0
+        hooks.sync {
+            hooks.setConnectPeripheralOverride { _ in connections += 1 }
+            hooks.setCancelPeripheralConnectionOverride { _ in cancellations += 1 }
+            hooks.setDiscoveredPeripheral(peripheral)
+            hooks.connect(deviceId: peripheral.identifier.uuidString, retryAvailable: true) { result in
+                if case .failure(let error) = result { errors.append(error) }
+            }
+            let full = scheduler.lastOneShot(label: "connectTimeout")
+            XCTAssertEqual(BoardBleConnectionDeadline.firstLinkTimeout, 4)
+            scheduler.lastOneShot(label: "firstLinkTimeout")?.fire()
+            XCTAssertEqual(errors.first as? BoardBleSetupFailure, .waitingForLink)
+            XCTAssertEqual(full?.cancelled, true)
+            XCTAssertEqual(cancellations, 1)
+            hooks.connect(deviceId: peripheral.identifier.uuidString) { _ in }
+            XCTAssertEqual(connections, 1)
+            hooks.fireDidFailToConnect(peripheral: peripheral, error: nil)
+            XCTAssertEqual(connections, 2)
+            XCTAssertEqual(scheduler.oneShots(label: "firstLinkTimeout").count, 1)
+            full?.fire()
+            XCTAssertTrue(hooks.hasPendingConnect)
+            XCTAssertEqual(errors.count, 1)
+        }
+    }
+
+    func testDeferredFirstLinkDeadlineStartsWhenThePriorCancellationSettles() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral()
+        var errors: [Error] = []
+        hooks.sync {
+            hooks.setDiscoveredPeripheral(peripheral)
+            hooks.connect(deviceId: peripheral.identifier.uuidString) { _ in }
+            manager.disconnect()
+            hooks.connect(deviceId: peripheral.identifier.uuidString, retryAvailable: true) { result in
+                if case .failure(let error) = result { errors.append(error) }
+            }
+            XCTAssertEqual(hooks.deferredConnectPeripheralId, peripheral.identifier)
+            XCTAssertTrue(scheduler.oneShots(label: "firstLinkTimeout").isEmpty)
+            hooks.fireDidDisconnect(peripheral: peripheral, error: nil)
+            XCTAssertEqual(scheduler.oneShots(label: "firstLinkTimeout").count, 1)
+            scheduler.lastOneShot(label: "firstLinkTimeout")?.fire()
+            XCTAssertEqual(errors.first as? BoardBleSetupFailure, .waitingForLink)
+            XCTAssertFalse(hooks.hasPendingConnect)
+        }
+    }
+
+    func testLinkProgressKeepsOriginalSetupDeadline() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral()
+        var errors: [Error] = []
+        hooks.sync {
+            hooks.setDiscoveredPeripheral(peripheral)
+            hooks.connect(deviceId: peripheral.identifier.uuidString, retryAvailable: true) { result in
+                if case .failure(let error) = result { errors.append(error) }
+            }
+            let early = scheduler.lastOneShot(label: "firstLinkTimeout")
+            let full = scheduler.lastOneShot(label: "connectTimeout")
+            hooks.fireDidConnect(peripheral: peripheral)
+            XCTAssertEqual(early?.cancelled, true)
+            early?.fire()
+            XCTAssertTrue(errors.isEmpty)
+            XCTAssertTrue(hooks.hasPendingConnect)
+            XCTAssertEqual(full?.cancelled, false)
+            full?.fire()
+            XCTAssertEqual(errors.first as? BoardBleSetupFailure, .waitingForServices)
+            XCTAssertFalse(hooks.hasPendingConnect)
+        }
+    }
+
+    func testDiscoveryDeadlineReportsTheMissingWriteCharacteristicCallback() {
+        var failure: Error?
+        let deadline = BoardBleConnectionDeadline(scheduler: scheduler, overallTimeout: 8, retryAvailable: true) {
+            failure = $0
+        }
+        deadline.didConnect()
+        deadline.didFindService()
+        scheduler.lastOneShot(label: "connectTimeout")?.fire()
+        XCTAssertEqual(failure as? BoardBleSetupFailure, .waitingForCharacteristic)
+    }
+
+    func testSupersededFirstLinkTimerCannotCancelTheNewRequest() {
+        let hooks = manager.testHooks
+        let peripheral = FakeWritablePeripheral()
+        hooks.sync {
+            hooks.setDiscoveredPeripheral(peripheral)
+            hooks.connect(deviceId: peripheral.identifier.uuidString, retryAvailable: true) { _ in }
+            let early = scheduler.lastOneShot(label: "firstLinkTimeout")
+            manager.disconnect()
+            hooks.fireDidDisconnect(peripheral: peripheral, error: nil)
+            hooks.connect(deviceId: peripheral.identifier.uuidString) { _ in }
+            XCTAssertEqual(early?.cancelled, true)
+            early?.fire()
+            XCTAssertTrue(hooks.hasPendingConnect)
+            XCTAssertTrue(hooks.managerCancellationBarrierIds.isEmpty)
+        }
+    }
+
     func testLateConnectAfterTimeoutDoesNotReportConnected() {
         let hooks = manager.testHooks
         let peripheral = FakeWritablePeripheral()

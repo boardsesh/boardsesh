@@ -2238,6 +2238,8 @@ export function useBoardBluetooth({
             // Sits alongside the classifyBleFailure categories used by the catch
             // block below. The link dropped during setup or the initial write.
             failureReason: 'dropped_after_connect',
+            retrySucceeded: connectAdapter?.getLastConnectRetrySucceeded?.(),
+            ...connectRetryProperties(connectAdapter),
           });
           if (showBrowserBluetoothGuidance) {
             await showBrowserBluetoothGuidance(boardName, { category: 'connect_failed', afterBoardSwitch });
@@ -2330,8 +2332,6 @@ export function useBoardBluetooth({
           boardId: analyticsBoardIdRef.current ?? undefined,
           connectedViaMismatchOverride: getConnectedViaMismatchOverride?.() ?? false,
           retrySucceeded: connection.retrySucceeded === true,
-          // The same attempt count and retry outcome are sent on failures below.
-          connectAttempts: connectAdapter?.getLastConnectAttemptCount?.(),
           ...connectRetryProperties(connectAdapter),
           afterBoardSwitch,
           bleChosenWriteType: connectionDiagnostics?.chosenWriteType,
@@ -2454,7 +2454,6 @@ export function useBoardBluetooth({
             failureReason: failureCategory === 'unknown' ? classifyBleFailureReason(error) : failureCategory,
             // Count retries across both outcomes. A recovered transport can
             // still fail during setup, before the first climb lights.
-            connectAttempts: connectAdapter?.getLastConnectAttemptCount?.(),
             retrySucceeded: connectAdapter?.getLastConnectRetrySucceeded?.(),
             ...connectRetryProperties(connectAdapter),
             afterBoardSwitch,

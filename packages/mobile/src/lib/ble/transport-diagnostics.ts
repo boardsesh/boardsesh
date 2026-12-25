@@ -2,7 +2,7 @@ import type { NativeBleDisconnectEvent } from '../../../modules/live-activity/sr
 import type { BleDisconnectInfo } from './types';
 import type { BleFailureCategory } from '@boardsesh/ble-protocol/connection-error';
 import type { BleConnectionDiagnostics } from '../sentry';
-import type { BleWriteDiagnostics, BluetoothAdapter } from './types';
+import type { BleWriteDiagnostics, BluetoothAdapter, IosFirstConnectDiagnostics } from './types';
 
 export function connectionAttributes(diagnostics: BleConnectionDiagnostics | null) {
   return {
@@ -37,7 +37,8 @@ export function bleConnectReportLevel(category: BleFailureCategory): 'warning' |
 // `firstAttemptCode`: the GATT status that set it off (133 or 147), null when
 // Android left the status out. Only Android reports firstAttemptCode, and
 // only when a retry ran. Web reports neither property.
-export function connectRetryProperties(adapter: BluetoothAdapter | null): {
+export function connectRetryProperties(adapter: BluetoothAdapter | null): Partial<IosFirstConnectDiagnostics> & {
+  connectAttempts?: number;
   retried?: boolean;
   firstAttemptCode?: number | null;
 } {
@@ -46,6 +47,8 @@ export function connectRetryProperties(adapter: BluetoothAdapter | null): {
     return {};
   }
   return {
+    ...adapter?.getIosFirstConnectDiagnostics?.(),
+    connectAttempts: attempts,
     retried: attempts === 2,
     firstAttemptCode: adapter?.getLastConnectFirstAttemptCode?.(),
   };
