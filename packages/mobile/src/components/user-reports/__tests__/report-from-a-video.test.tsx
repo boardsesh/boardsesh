@@ -70,6 +70,7 @@ describe('reporting the climber of a video', () => {
     await open(theirs());
     await tap('Report Kim');
     expect(screen.getByTestId('sheet-top-bar-title').textContent).toBe('Report climber');
+    expect(screen.getByTestId('report-climber-subject').textContent).toBe('Kim');
     expect(screen.getAllByRole('radio').map((each) => each.textContent)).toEqual([
       "A name or picture that isn't OK",
       'Bullying or threats',
@@ -178,10 +179,14 @@ describe('reporting and blocking the climber at once', () => {
     await sendBoth();
     expect(text()).toContain("Thanks. We'll look into it. The block didn’t go through.");
     expect(isWatching()).toBe(true);
-    app.server = {};
+    const { wait, end } = held();
+    app.server.blockUser = wait;
     // The one in the sheet. The one behind it asks first.
     fireEvent.click(screen.getAllByRole('button', { name: 'Block Kim' })[1]);
     await settled();
+    // Still about the report that arrived, and not the form again.
+    expect([screen.queryAllByRole('radio').length, text().includes('Thanks.')]).toEqual([0, true]);
+    await end();
     expect(text()).toContain('Kim is blocked.');
     await tap('Done');
     expect(app.sent.map(([name]) => name)).toEqual(['reportClimber', 'blockUser', 'blockUser']);

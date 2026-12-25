@@ -604,7 +604,7 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   another sheet pushed this one away while the report was on its way, a dialog says that it failed and
   sends the same report on **Try again**.
 - **Report a climber**, in the ⋯ of their profile and of their video. It has four reasons of its own and hides
-  nothing, so the page stays and the video goes on ([Reporting a climber](../product/climber-reports.md)).
+  nothing, so the page stays, and the video waits where it was ([Reporting a climber](../product/climber-reports.md)).
 - **Report and block together** go in that order, because a blocked climber's video can't be reported any
   more. When only the block fails, the report counts and the sheet offers the block again.
 - **Block.** `gone-videos.ts` takes the climber's id too, which hides every video of theirs at once. Then
@@ -818,6 +818,10 @@ The [watchdog](production-deploy.md#the-watchdog) doesn't look at this workflow.
 Every step can wait as long as you like, and each can be taken back alone. Do the steps above first.
 
 1. **Before anything opens.** The owner has approved the [rules](#the-rules), the terms and the privacy text on www.
+   That text only speaks of reports on videos (`reports` under "Videos you post" in `marketing.json`), and needs a line
+   about reports on a climber first. We keep the reason and the note, who sent it, the name and the picture's address as
+   they saw them, and what the admin wrote. It goes with the reported account. When whoever sent it deletes theirs, it
+   stays without their name.
    The app version that is in the stores can show the rules, report a video, report a climber (Google asks for that)
    and block a climber. The [store forms](#store-forms-a-proposal) are sent. Both flags are off, or don't exist yet.
 2. **Turn on `HOSTED_BETA_ENABLED`**, if the pilot hasn't already. That opens nothing on a climb. Check
@@ -971,8 +975,8 @@ The owner decides about the filter, the one that is missing, before step 6 of
 7. As its owner, delete it and verify that playback files disappear from R2.
 8. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
    As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
-9. Report the climber of another video: ⋯ › Report, under Report video. The video stays and goes on playing. As an
-   admin, answer it from Moderation → Reported climbers. Whoever sent it hears that we looked.
+9. Report the climber of another video: ⋯ › Report, under Report video. The video stays, stopped where it was, and
+   goes on with Play. As an admin, answer it from Moderation → Reported climbers. Whoever sent it hears that we looked.
 10. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
     their profile offers Unblock. The ⋯ there still has Report, and its sheet has no Also block.
 

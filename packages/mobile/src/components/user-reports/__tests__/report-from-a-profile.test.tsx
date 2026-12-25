@@ -158,4 +158,24 @@ describe('Report on a profile', () => {
     expect(isOpen()).toBe(true);
     expect(text()).not.toContain('Your report didn’t go through.');
   });
+
+  it('thanks nobody for a report that the account before them sent', async () => {
+    let arrive = (_isSent: boolean) => {};
+    server.reportClimber.mockReturnValue(new Promise<boolean>((resolve) => (arrive = resolve)));
+    const { again } = await show();
+    await tap('Report Sam');
+    await tap('Bullying or threats', 'radio');
+    await tap('Send');
+    app.account = 2;
+    await again();
+    await tap('Report Sam');
+    await tap('Pretending to be someone else', 'radio');
+    arrive(true);
+    await settled();
+    expect(text()).not.toContain('Thanks.');
+    server.reportClimber.mockResolvedValue(true);
+    await tap('Send');
+    expect(server.reportClimber.mock.calls.map(([, reason]) => reason)).toEqual(['BULLYING', 'PRETENDING']);
+    expect(text()).toContain("Thanks. We'll look into it.");
+  });
 });

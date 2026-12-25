@@ -57,6 +57,7 @@ export function ReportSheet<Reason extends string>({
 }: ReportSheetProps<Reason>) {
   const { t } = useTranslation('video');
   const { t: boards } = useTranslation('boards');
+  const { t: common } = useTranslation('common');
   const blockWords = useBlockWords(climberName);
   const [reason, setReason] = useState<Reason | null>(null);
   const [note, setNote] = useState('');
@@ -93,11 +94,31 @@ export function ReportSheet<Reason extends string>({
     </View>
   );
 
+  const isBlocking = state.kind === 'blocking';
+  const blockButton = (
+    <>
+      <Button
+        title={blockWords.block}
+        variant="tonal"
+        disabled={isOffline}
+        loading={isBlocking}
+        onPress={onBlockAgain}
+      />
+      {isOffline && !isBlocking ? (
+        <Text variant="footnote" tone="secondary">
+          {common('mobile.connectivity.needsConnection')}
+        </Text>
+      ) : null}
+    </>
+  );
   const done = () => {
-    if (state.kind !== 'sent') {
+    if (state.kind === 'writing' || state.kind === 'sending') {
       return { message: null, action: null };
     }
     const thanks = state.wasGone ? wasGone : sent;
+    if (state.kind === 'blocking') {
+      return { message: thanks, action: blockButton };
+    }
     if (state.block === 'not-asked') {
       return { message: thanks, action: null };
     }
@@ -109,9 +130,7 @@ export function ReportSheet<Reason extends string>({
     return {
       // A climber who is gone can't be blocked either, and that is the same line.
       message: trouble === thanks ? thanks : `${thanks} ${trouble}`,
-      action: canBlockAgain ? (
-        <Button title={blockWords.block} variant="tonal" disabled={isOffline} onPress={onBlockAgain} />
-      ) : null,
+      action: canBlockAgain ? blockButton : null,
     };
   };
   const problem = () => {
@@ -133,7 +152,7 @@ export function ReportSheet<Reason extends string>({
       footer={footer}
       sendLabel={boards('report.send')}
       canSend={canSend}
-      pending={isSending}
+      pending={isSending || isBlocking}
       onSend={send}
       doneMessage={message}
       doneAction={action}

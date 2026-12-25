@@ -33,6 +33,8 @@ const EXPECTED: [string, string][] = [
   ['report-climber--sent', "Thanks. We'll look into it."],
   ['report-climber--sent-and-blocked', 'Morgan is blocked. Unblock any time in Settings › Privacy.'],
   ['report-climber--block-failed', 'The block didn’t go through.Block Morgan'],
+  ['report-climber--block-failed-offline', 'Block MorganNeeds a connection'],
+  ['report-climber--blocking-again', "Thanks. We'll look into it.Block Morgan"],
   ['report-climber--gone', "This climber isn't here any more."],
 ];
 

@@ -42,6 +42,11 @@ const stories: StoryModule = {
     sent: report('Sent', { state: { kind: 'sent', wasGone: false, block: 'not-asked' } }),
     sentAndBlocked: report('Sent and blocked', { state: { kind: 'sent', wasGone: false, block: 'blocked' } }),
     blockFailed: report('Sent, not blocked', { state: { kind: 'sent', wasGone: false, block: 'failed' } }),
+    blockFailedOffline: report('Sent, not blocked, no signal', {
+      state: { kind: 'sent', wasGone: false, block: 'failed' },
+      isOffline: true,
+    }),
+    blockingAgain: report('Sent, blocking again', { state: { kind: 'blocking', wasGone: false } }),
     gone: report('Gone by then', { state: { kind: 'sent', wasGone: true, block: 'gone' } }),
   },
 };

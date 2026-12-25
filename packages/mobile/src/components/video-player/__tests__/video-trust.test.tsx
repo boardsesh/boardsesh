@@ -50,6 +50,7 @@ describe('reporting a video', () => {
   it('has the six reasons, and sends once one is picked', async () => {
     await open(theirs());
     await tap('Report video');
+    expect(screen.getByTestId('report-video-subject').textContent).toBe('Kim’s video on Floats Your Boat');
     expect(screen.getAllByRole('radio').map((each) => each.textContent)).toEqual([
       'I’m in it and didn’t agree',
       'Nudity, hate or abuse',

@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/r
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { reportHandledError } from '../error-reporting';
+import { withoutRequest } from '../graphql/without-request';
 import { changePages } from '../moderation/change-pages';
 import {
   climberReports,
@@ -87,7 +88,7 @@ export function useClimberDecisions() {
           return failed.current.has(id) ? 'unsure' : 'gone';
         }
         failed.current.add(id);
-        reportHandledError(error, { tags: { source: 'climber-report', op: 'review' } });
+        reportHandledError(withoutRequest(error), { tags: { source: 'climber-report', op: 'review' } });
         return 'failed';
       }
       const now = find();

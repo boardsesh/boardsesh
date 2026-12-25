@@ -28,8 +28,9 @@ picture, climbs, logs and videos stay where they are for everybody, the reporter
 first and looked at later. Doing that to a person would hand every group of friends a way to make somebody
 disappear.
 
-- **One report waits per pair.** Reporting the same climber again while it waits answers true and changes nothing.
-  After an answer a new report counts, because a person can do something new.
+- **One report waits per pair.** Reporting the same climber again while it waits answers true and changes nothing. The
+  second reason and note are not kept, also when they are graver than the first, and the reporter isn't told. After an
+  answer a new report counts, because a person can do something new.
 - Five reports a minute and ten a day.
 - Somebody you block can be reported, and so can somebody with a private profile.
 - Yourself: `BAD_USER_INPUT`.
@@ -52,14 +53,14 @@ profile, next to Unblock.
 - **Also block Sam** is a switch in the same sheet. The report goes first, then the block. It isn't there for somebody
   they block already. Only a profile knows that, so on a video the switch is always there, and blocking somebody twice
   changes nothing.
-- A report hides nothing, so the page stays as it is and the video goes on. With the block, the profile turns into the
-  one about the block, and the player closes with the sheet.
+- A report hides nothing, so the page stays as it is. A video stands where it was when the sheet came up, and goes on
+  with Play. With the block, the profile turns into the one about the block, and the player closes with the sheet.
 - One that didn't go through can be sent again, with what they wrote still there. When another sheet pushed this one
   away meanwhile, a dialog asks. When only the block failed, the report counts and the sheet offers the block again.
 - When the server says `NOT_FOUND` the sheet says "This climber isn't here any more." That covers somebody who blocks
   them too, so the app must never say more than that.
 - Without a signal nothing can be sent, and nothing is kept for later. A report also goes with the account that opened
-  the sheet: signing out closes it.
+  the sheet: signing out closes it, and the next account hears nothing of one that was still on its way.
 
 It is drawn without a server in `ReportClimber.stories.tsx`:
 `vp run mobile:ios-shots -- --story report-climber--report` and `--story report-climber--sent-and-blocked`.
@@ -132,7 +133,9 @@ looked at your report about a climber. Thanks for telling us", and a tap opens t
 | What we did | Yes | Only by what it does | Never |
 
 The log says `Climber reported` with the climber and the reason, never who reported it. Nothing is counted in
-analytics. The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
+analytics. When a report or an answer fails, Sentry and Observe get the server's code and nothing of the request
+(`lib/graphql/without-request.ts` in `packages/mobile/src`). graphql-request writes all of it into its error, the note
+included. The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
 finds a report in their own export can often guess who made it.
 
 **Deleting an account.** The reports about a climber go with their account, and whoever waited for an answer hears

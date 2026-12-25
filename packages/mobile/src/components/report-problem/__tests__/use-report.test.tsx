@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
+import { ClientError } from 'graphql-request';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ const app = vi.hoisted(() => ({
   asked: [] as string[],
   told: [] as string[],
   sentry: [] as unknown[],
+  errors: [] as unknown[],
   blockTrouble: null as string | null,
 }));
 
@@ -21,7 +23,10 @@ vi.mock('../../../lib/auth-store', () => ({
   isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
 }));
 vi.mock('../../../lib/error-reporting', () => ({
-  reportHandledError: (_error: unknown, about: unknown) => app.sentry.push(about),
+  reportHandledError: (error: unknown, about: unknown) => {
+    app.sentry.push(about);
+    app.errors.push(error);
+  },
 }));
 vi.mock('../../../lib/user-blocks/blocked-users', () => ({
   block: async (_client: unknown, { id }: { id: string }) => {
@@ -80,7 +85,7 @@ function held() {
 }
 
 beforeEach(() => {
-  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], blockTrouble: null });
+  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], errors: [], blockTrouble: null });
   onSent.mockClear();
 });
 
@@ -102,6 +107,20 @@ describe('a report that hides nothing', () => {
     expect(result.current.state).toEqual({ kind: 'writing', trouble: 'failed' });
     expect(app.sentry).toEqual([{ tags: { source: 'climber', op: 'report' } }]);
     expect([app.asked, onSent.mock.calls]).toEqual([[], []]);
+  });
+
+  it('tells Sentry nothing of what they wrote, or about whom', async () => {
+    const answer = { status: 200, errors: [{ message: 'no', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] };
+    const request = { query: 'mutation', variables: { userId: 'sam', note: report.note } };
+    const result = open({
+      send: async () => {
+        throw new ClientError(answer as never, request);
+      },
+    });
+    await settled(() => result.current.send(report));
+    const [error] = app.errors as Error[];
+    expect(error.message).toBe('GraphQL request failed: INTERNAL_SERVER_ERROR');
+    expect(JSON.stringify([error, error.stack])).not.toMatch(/sam|comment/);
   });
 
   it('tells the page whether they are blocked now, also when the sheet is gone', async () => {
@@ -162,6 +181,43 @@ describe('a report that hides nothing', () => {
     expect(onSent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['arrived', () => {}],
+    [
+      'failed',
+      () => {
+        throw new Error('offline');
+      },
+    ],
+  ])('is not in the sheet of the next account, also when it %s after they sent one', async (_how, result) => {
+    const ends: (() => void)[] = [];
+    const send = async (_reason: string, note: string | null) => {
+      app.happened.push(`send ${note}`);
+      await new Promise<void>((resolve) => ends.push(resolve));
+      if (note === report.note) {
+        result();
+      }
+    };
+    const { result: hook, rerender } = renderHook(
+      ({ generation }) =>
+        useReport<'BULLYING'>({ generation, source: 'climber', send, troubleOf: () => 'failed', climber: SAM, onSent }),
+      { wrapper, initialProps: { generation: 1 } },
+    );
+    act(() => hook.current.open());
+    await settled(() => hook.current.send(report));
+    app.account = 2;
+    rerender({ generation: 2 });
+    act(() => hook.current.open());
+    expect(hook.current.state).toEqual({ kind: 'writing', trouble: null });
+    await settled(() => hook.current.send({ ...report, note: 'Theirs.' }));
+    expect(app.happened).toEqual(['send In every comment.', 'send Theirs.']);
+    await settled(() => ends[0]());
+    expect(hook.current.state).toEqual({ kind: 'sending' });
+    await settled(() => ends[1]());
+    expect(hook.current.state).toEqual({ kind: 'sent', wasGone: false, block: 'not-asked' });
+    expect([app.asked, app.told, onSent.mock.calls]).toEqual([[], [], []]);
+  });
+
   it('asks about too many at once in other words than about one that failed', async () => {
     const result = open({ send: failing, troubleOf: () => 'busy' });
     await settled(() => {
@@ -193,6 +249,9 @@ describe('the block that goes with it', () => {
     });
     expect(app.happened).toEqual(['block sam', 'block sam']);
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'failed' });
+    act(() => result.current.blockAgain());
+    expect(result.current.state).toEqual({ kind: 'blocking', wasGone: true });
+    await settled(() => {});
     app.blockTrouble = null;
     await settled(() => result.current.blockAgain());
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'blocked' });
