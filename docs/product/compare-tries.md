@@ -155,6 +155,8 @@ and a tap on a number goes there.
   that mode skips a seek to where the last drag took it, so the last seek of a drag comes after letting go.
 - **Stills arrive nearest the line first** and are kept as long as the player is. Every one makes a new `Map`,
   because the React Compiler draws nothing for one that changed in place.
+- **The arrows stay beside the strip.** In a row of their own the strip would be 88 points wider, but the videos
+  would lose the height of that row.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
   nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
   because lining up is a quick repeated commit. Close and Done are in the top bar.

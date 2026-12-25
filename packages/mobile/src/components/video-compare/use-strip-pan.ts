@@ -125,6 +125,16 @@ export function useStripPan({ width, at, onStrip, last, frame, marks, onMark, on
     },
     [letGo, phase, spot],
   );
+  const latest = useRef(at);
+  useEffect(() => {
+    latest.current = at;
+  }, [at]);
+  /** For a drag that something else ended, maybe before this side had heard of it. */
+  const giveUp = useCallback(() => {
+    if (isMoving.current) {
+      stopAt(latest.current);
+    }
+  }, [stopAt]);
   const goTo = useCallback(
     (to: number) => {
       stopAt(to);
@@ -209,7 +219,7 @@ export function useStripPan({ width, at, onStrip, last, frame, marks, onMark, on
               if (finished && phase.value === COASTING) {
                 settle();
               } else if (phase.value === STILL) {
-                runOnJS(letGo)();
+                runOnJS(giveUp)();
               }
             },
           );
@@ -220,8 +230,7 @@ export function useStripPan({ width, at, onStrip, last, frame, marks, onMark, on
         if (phase.value === HELD || phase.value === CAUGHT) {
           settle();
         } else if (phase.value === STILL) {
-          // Something else took over, maybe before this drag was heard of.
-          runOnJS(letGo)();
+          runOnJS(giveUp)();
         }
       });
     const tap = Gesture.Tap().onEnd(({ x, y }) => {
@@ -234,7 +243,7 @@ export function useStripPan({ width, at, onStrip, last, frame, marks, onMark, on
       }
     });
     return Gesture.Race(drag, tap);
-  }, [width, last, frame, marks, still, onMark, grab, letGo, rest, spot, phase, from, caught]);
+  }, [width, last, frame, marks, still, onMark, grab, giveUp, rest, spot, phase, from, caught]);
 
   return { gesture, spot, goTo };
 }

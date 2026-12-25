@@ -242,13 +242,16 @@ describe('a drag the app hears of late', () => {
   });
 
   it('lets go when something else took over before that', () => {
-    const { hears, onHold, drag, lift } = strip();
+    const { spot, hears, onHold, update, drag, lift } = strip();
     const arrive = heldUp();
     drag(-64);
     hears.stopAt(5);
+    update({ at: 5 });
     lift();
     arrive();
     expect(onHold.mock.calls).toEqual([[true], [false]]);
+    // On what the video shows, not where the finger left it.
+    expect(spot.value).toBe(5 * SECOND);
   });
 
   it('lets go when something else took over while it coasted', () => {
@@ -257,7 +260,6 @@ describe('a drag the app hears of late', () => {
     drag(-64);
     lift(-600);
     hears.stopAt(5);
-    // On the next frame, like the real one.
     coast.last?.done(false);
     arrive();
     expect(onHold.mock.calls).toEqual([[true], [false]]);
