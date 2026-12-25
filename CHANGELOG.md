@@ -4,6 +4,28 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-25
+
+### App update
+
+A new version shipped to the Play Store.
+
+### New
+
+- Check your match when lining up two tries: play both videos around the move in slow motion, then pick up where you were. ([#9179](https://github.com/boardsesh/boardsesh/pull/9179))
+- Large videos go up faster, and they're a better fit for Instagram Reels. ([#9162](https://github.com/boardsesh/boardsesh/pull/9162))
+- Share a video from your photos to Boardsesh and pick its climb ([#9126](https://github.com/boardsesh/boardsesh/pull/9126))
+  The climb you logged closest to when you filmed it is on top
+- Comments with slurs or threats don't get posted any more. Swearing at the crux is still fine. ([#9159](https://github.com/boardsesh/boardsesh/pull/9159))
+- Stop on the exact frame when you line up two tries: the filmstrips now slide a few seconds at a time instead of squeezing in the whole video. ([#9168](https://github.com/boardsesh/boardsesh/pull/9168))
+- Lining up two tries is easier: mark every move in one go, see them numbered on both videos, and undo a wrong one. ([#9154](https://github.com/boardsesh/boardsesh/pull/9154))
+
+### Fixed
+
+- Android: the app stays open when you post a large video, or compare two, on a phone with less memory. ([#9181](https://github.com/boardsesh/boardsesh/pull/9181))
+- Share a large video to Reels right after posting it, without waiting twice. ([#9152](https://github.com/boardsesh/boardsesh/pull/9152))
+  When Boardsesh does have to make your video first, you see how far it is and can cancel.
+
 ## 2026-12-24
 
 ### App update
