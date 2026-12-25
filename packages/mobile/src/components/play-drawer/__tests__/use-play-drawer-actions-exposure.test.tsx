@@ -168,13 +168,13 @@ describe('play drawer action row visibility', () => {
     expect(analytics.capture).toHaveBeenCalledOnce();
     expect(analytics.capture).toHaveBeenLastCalledWith(
       'Play Drawer Actions Shown',
-      expect.objectContaining({ player_visible_actions: 'mirror,favorite,tick,share,queue' }),
+      expect.objectContaining({ player_visible_actions: 'mirror,climbLater,tick,share,queue' }),
     );
     act(() => hook.result.current.onScroll(24));
     expect(hook.result.current.visible).toEqual({ primary: true, secondary: true });
     expect(analytics.capture).toHaveBeenLastCalledWith(
       'Play Drawer Actions Shown',
-      expect.objectContaining({ player_visible_actions: 'mirror,favorite,tick,share,queue,wallControl' }),
+      expect.objectContaining({ player_visible_actions: 'mirror,climbLater,tick,share,queue,wallControl' }),
     );
   });
 

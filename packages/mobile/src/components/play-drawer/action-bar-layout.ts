@@ -1,5 +1,4 @@
 import { visibleSectionIds } from '../../lib/section-layout';
-import { withHeartInClimbLaterPlace } from '../../lib/heart-in-climb-later-place';
 import type { PlayerBoardControl, PlayerButtonId, PlayerButtonsLayout } from '../../lib/player-buttons';
 import type { PlayDrawerHiddenButtons } from './play-drawer-menu-rows';
 
@@ -84,11 +83,6 @@ export type ActionBarLayoutInput = {
    * the bulb). `playerMirroredByMiniPlayer` decides it.
    */
   miniPlayerMirrors?: boolean;
-  /**
-   * The climber has a Climb later list to save to (`useIsClimbLaterOffered`).
-   * Without one the heart is drawn in the bookmark's place. Omitted: none.
-   */
-  climbLaterOffered?: boolean;
 };
 
 /**
@@ -118,7 +112,6 @@ export type ActionBarLayout = {
 const NOTHING_HIDDEN: PlayDrawerHiddenButtons = Object.freeze({
   tick: false,
   climbLater: false,
-  favorite: false,
   share: false,
   queue: false,
   playNext: false,
@@ -158,7 +151,6 @@ export function resolveActionBarLayout({
   boardControl = 'wallButton',
   boardSwitch = false,
   miniPlayerMirrors = false,
-  climbLaterOffered = false,
 }: ActionBarLayoutInput): ActionBarLayout {
   // A preview's Put on the wall and Switch to {board} are both wall button
   // states that ask for its place, wall or no wall.
@@ -218,7 +210,6 @@ export function resolveActionBarLayout({
       hidden: {
         tick: true,
         climbLater: true,
-        favorite: true,
         share: hasShare,
         queue: true,
         playNext: true,
@@ -236,12 +227,9 @@ export function resolveActionBarLayout({
     if (buttonId === 'angle') {
       return angleAvailable;
     }
-    if (buttonId === 'climbLater') {
-      return climbLaterOffered;
-    }
     return true;
   };
-  const placed = visibleSectionIds(climbLaterOffered ? buttons : withHeartInClimbLaterPlace(buttons), applies);
+  const placed = visibleSectionIds(buttons, applies);
   // Preserve the first/last priority of the two-position bar. Without arrows,
   // the extra room goes to the final three actions instead of only the last.
   // The default Mirror, Angle, Climb later, Share, Queue order therefore uses
@@ -331,7 +319,6 @@ export function resolveActionBarLayout({
     hidden: {
       tick: primaryCenter !== 'tick',
       climbLater: !drawn('climbLater'),
-      favorite: !drawn('favorite'),
       share: hasShare && !drawn('share'),
       queue: !drawn('queue'),
       playNext: !drawn('playNext'),

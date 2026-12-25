@@ -45,7 +45,6 @@ export function usePlayerButtonControls() {
   const wallButtonLabel = t('mobile.settings.playerButtons.boardControl.wallButton');
   const lightbulbLabel = t('mobile.settings.playerButtons.boardControl.lightbulb');
   const mirrorLabel = t('mobile.settings.playerButtons.buttons.mirror');
-  const favoriteLabel = t('mobile.settings.playerButtons.buttons.favorite');
   const queueLabel = t('mobile.settings.playerButtons.buttons.queue');
   const shareLabel = t('mobile.settings.playerButtons.buttons.share');
   const angleLabel = t('mobile.settings.playerButtons.buttons.angle');
@@ -60,7 +59,6 @@ export function usePlayerButtonControls() {
   const controls = useMemo<PlayerButtonControl[]>(() => {
     const labels: Record<PlayerButtonId, string> = {
       mirror: mirrorLabel,
-      favorite: favoriteLabel,
       queue: queueLabel,
       share: shareLabel,
       angle: angleLabel,
@@ -82,7 +80,6 @@ export function usePlayerButtonControls() {
   }, [
     buttons,
     mirrorLabel,
-    favoriteLabel,
     queueLabel,
     shareLabel,
     angleLabel,

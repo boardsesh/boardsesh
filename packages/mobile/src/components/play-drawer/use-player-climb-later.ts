@@ -4,7 +4,6 @@ import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/shared-schema';
 import { useClimbLaterLoss } from '../../hooks/use-climb-later-loss';
 import { resolveClimbLaterLoss, useClimbLaterLossWords } from '../../hooks/use-climb-later-loss-words';
-import { useIsClimbLaterOffered } from '../../hooks/use-climb-later-saves';
 import { announceQueued } from '../../lib/announce-queued';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 import { toggleClimbLater, type ClimbLaterTarget } from '../../lib/climb-later/climb-later-session';
@@ -16,8 +15,6 @@ import { useIsPlayerInSight } from './use-is-player-in-sight';
 export type PlayerClimbLater = {
   /** Null while no climb is on screen. */
   target: ClimbLaterTarget | null;
-  /** There is a list to save to. Without one the bar has the heart in its place. */
-  isOffered: boolean;
   /** The button and ⋯'s row both run this one, so both speak through the top bar. */
   toggle: () => void;
 };
@@ -29,12 +26,11 @@ type PlayerClimbLaterInput = {
   isMirrored: boolean;
   /** The player beside the tabs, not the page over them. */
   isPane: boolean;
-  isSignedIn: boolean;
 };
 
 /**
- * Climb later in the climb player (#6002). It reads whether there is a list
- * and nothing else of it: a save changes the button and the top bar's line, and
+ * Climb later in the climb player (#6002). It reads nothing
+ * of the list: a save changes the button and the top bar's line, and
  * the player that owns both does not render for it.
  */
 export function usePlayerClimbLater({
@@ -42,7 +38,6 @@ export function usePlayerClimbLater({
   boardConfig: { boardName, angle },
   isMirrored,
   isPane,
-  isSignedIn,
 }: PlayerClimbLaterInput): {
   climbLater: PlayerClimbLater;
   /** For the top bar (`PlayerTopCaption`): the news, and the climb on screen as the news names it. */
@@ -52,7 +47,6 @@ export function usePlayerClimbLater({
   const sayLoss = useClimbLaterLoss();
   const wordsForLoss = useClimbLaterLossWords();
   const isPlayerInSight = useIsPlayerInSight(isPane);
-  const isOffered = useIsClimbLaterOffered(isSignedIn);
   const target = useMemo(
     () => (climb ? climbLaterTargetOf(climb, { boardName, angle }, isMirrored) : null),
     [climb, boardName, angle, isMirrored],
@@ -99,6 +93,6 @@ export function usePlayerClimbLater({
     announceQueued(isAdded ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
   }, [target, climbKey, climbName, news, sayLoss, wordsForLoss, isPlayerInSight, t]);
 
-  const climbLater = useMemo(() => ({ target, isOffered, toggle }), [target, isOffered, toggle]);
+  const climbLater = useMemo(() => ({ target, toggle }), [target, toggle]);
   return { climbLater, climbLaterLine: { climbLaterNews: news, climbKey } };
 }

@@ -12,11 +12,10 @@ export { DEFAULT_PLAYER_PREVIOUS_NEXT };
 // of Log when shown. With the pair hidden, these share four positions
 // around Log; with it shown, they share the two ends. The rest live in ⋯.
 //
-// Climb later (#6002) has the place that was the heart's. The heart starts off
-// and waits in ⋯, and takes the place back where there is no list to save to
-// (`withHeartInClimbLaterPlace`).
+// Climb later (#6002) has the place that was the heart's, on a stored bar too
+// (`heart-button-import.ts`).
 
-export const PLAYER_BUTTON_IDS = ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue'] as const;
+export const PLAYER_BUTTON_IDS = ['mirror', 'angle', 'playNext', 'climbLater', 'share', 'queue'] as const;
 export type PlayerButtonId = (typeof PLAYER_BUTTON_IDS)[number];
 export type PlayerButtonsLayout = SectionLayout<PlayerButtonId>;
 
@@ -48,7 +47,6 @@ export const DEFAULT_PLAYER_BUTTONS: PlayerButtonsLayout = Object.freeze({
     angle: true,
     playNext: true,
     climbLater: true,
-    favorite: false,
     share: true,
     queue: true,
   }),
@@ -57,7 +55,6 @@ export const DEFAULT_PLAYER_BUTTONS: PlayerButtonsLayout = Object.freeze({
 export const PLAYER_BUTTONS_LAYOUT: SectionLayoutSpec<PlayerButtonId> = {
   ids: PLAYER_BUTTON_IDS,
   defaults: DEFAULT_PLAYER_BUTTONS,
-  whenNotStored: { climbLater: false, favorite: true },
 };
 
 export const DEFAULT_PLAYER_BUTTONS_POSITION: PlayerButtonsPosition = 'below';

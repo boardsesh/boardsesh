@@ -10,7 +10,6 @@ import type {
   PlayerButtonsLayout,
   PlayerButtonsPosition,
 } from '../../lib/player-buttons';
-import { useIsClimbLaterOffered } from '../../hooks/use-climb-later-saves';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useVariantValue } from '../../theme/variants';
@@ -39,7 +38,6 @@ export const PLAYER_BUTTONS_PREVIEW_HEIGHT = 132;
 const BUTTON_ICONS: Record<PlayerButtonId, IconName> = {
   mirror: 'mirror',
   climbLater: 'save',
-  favorite: 'favorite',
   queue: 'queue',
   share: 'share',
   angle: 'angle',
@@ -55,8 +53,6 @@ type PlayerButtonsPreviewProps = {
   /** The wall button under the top row, or the bulb in its last slot. */
   boardControl?: PlayerBoardControl;
   board: PlayerButtonsPreviewBoard;
-  /** Climb later needs an account; signed out the bar has the heart in its place. */
-  signedIn: boolean;
 };
 
 /**
@@ -72,12 +68,10 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   position,
   boardControl = 'wallButton',
   board,
-  signedIn,
 }: PlayerButtonsPreviewProps) {
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
   const actionColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
-  const climbLaterOffered = useIsClimbLaterOffered(signedIn);
   const layout = useMemo(
     () =>
       resolveActionBarLayout({
@@ -92,17 +86,8 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
         buttons,
         previousNext,
         boardControl,
-        climbLaterOffered,
       }),
-    [
-      board.supportsMirroring,
-      board.showLightbulb,
-      board.angleAvailable,
-      buttons,
-      previousNext,
-      boardControl,
-      climbLaterOffered,
-    ],
+    [board.supportsMirroring, board.showLightbulb, board.angleAvailable, buttons, previousNext, boardControl],
   );
 
   const buttonLabel = (buttonId: PlayerButtonId): string => {
@@ -111,8 +96,6 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
         return t('mobile.settings.playerButtons.buttons.mirror');
       case 'climbLater':
         return t('climbLater.title');
-      case 'favorite':
-        return t('mobile.settings.playerButtons.buttons.favorite');
       case 'queue':
         return t('mobile.settings.playerButtons.buttons.queue');
       case 'share':

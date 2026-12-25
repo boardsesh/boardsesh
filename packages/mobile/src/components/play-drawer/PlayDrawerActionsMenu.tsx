@@ -3,11 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { AnalyticsEventProperties } from '@boardsesh/analytics';
 import type { Climb } from '@boardsesh/shared-schema';
 import { ClimbMenu } from '../climb-actions/ClimbMenu';
-import {
-  useClimbActions,
-  type ClimbActionsFavoriteControl,
-  type ClimbActionsMirrorControl,
-} from '../climb-actions/use-climb-actions';
+import { useClimbActions, type ClimbActionsMirrorControl } from '../climb-actions/use-climb-actions';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
 import { useActiveClimbUuid } from '../../providers/queue-provider';
 import { useProfile } from '../../lib/graphql/hooks';
@@ -40,8 +36,6 @@ export type PlayDrawerActionsMenuProps = {
   isAuthenticated: boolean;
   /** Bar buttons ⋯ stands in for right now (`resolveActionBarLayout`). */
   hidden: PlayDrawerHiddenButtons;
-  /** The bar heart's state, optimistic override included. */
-  isFavorited: boolean;
   /** The displayed climb is mirrored, for the Mirror row's label. */
   isMirrored: boolean;
   // Every row that opens a sheet takes the player's OWN opener. A root opener
@@ -51,8 +45,6 @@ export type PlayDrawerActionsMenuProps = {
   // out, so these are required: leaving one off is a type error. Typing can't
   // tell a player opener from a root one, though; the cross-board suite opens
   // each sheet through the player and is the real guard on that.
-  /** The bar heart's toggle, so the heart and the row can never disagree. */
-  onToggleFavorite: () => void;
   /** The bar's Climb later tap, which says what happened in the player's own top bar. */
   onToggleClimbLater: () => void;
   onTick: PinnedSheetOpener;
@@ -99,9 +91,7 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
   queueItemUuid,
   isAuthenticated,
   hidden,
-  isFavorited,
   isMirrored,
-  onToggleFavorite,
   onToggleClimbLater,
   onToggleMirror,
   onOpenAngle,
@@ -125,10 +115,6 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
   const { data: profile } = useProfile({ enabled: isAuthenticated });
   const currentUserId = isAuthenticated ? (profile?.id ?? null) : null;
 
-  const favoriteControl = useMemo<ClimbActionsFavoriteControl>(
-    () => ({ isFavorited, onToggle: onToggleFavorite }),
-    [isFavorited, onToggleFavorite],
-  );
   const mirrorControl = useMemo<ClimbActionsMirrorControl>(
     () => ({ isMirrored, onToggle: onToggleMirror }),
     [isMirrored, onToggleMirror],
@@ -154,7 +140,8 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
     mirrorControl,
     onOpenAngle,
     dismissPlayerAndWait,
-    favoriteControl,
+    // No heart here (#6002), so nothing to read one for.
+    resolveFavoriteOnAction: true,
     analyticsSource: 'play_drawer_menu',
     analyticsContext,
   });

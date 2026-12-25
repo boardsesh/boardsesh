@@ -105,7 +105,7 @@ const WIDE_TRAILING_SLOTS_NO_BULB: readonly TrailingControlSlot[] = ['more', 'lo
 // A tablet's bar with Wall display on adds ⛶ after ⋯, where Music's iPad bar
 // puts lyrics. Whether it shows follows the climber's switch, the bar's widest
 // width under this window shape (`wideRowCapacityWidth`), the `/play` route and
-// what claims ahead of it for this climb (Mirror, Favorite, a timed block), none
+// what claims ahead of it for this climb (Mirror, Climb later, a timed block), none
 // of which changes while UIKit squeezes the open row, so its frame never comes
 // or goes mid-expand. A new climb on a full bar can still bring it or drop it.
 const WIDE_TRAILING_SLOTS_WALL: readonly TrailingControlSlot[] = ['more', 'wallDisplay', 'lightbulb', 'log'];
@@ -419,7 +419,6 @@ export function NativeAccessoryClimbRow({
   // sends none, so it reads as a JS-bar tap and the iOS open/collapsed split
   // stays clean.
   const platterPlacement = host === 'nativeAccessory' ? placement : undefined;
-  const bluetoothConnected = bluetooth?.isConnected ?? false;
   // The climber's buttons, or Fell / Sent in a timed block. Before the climb on
   // a wide bar, as Music puts its transport; after it elsewhere.
   const buttonCluster = (
@@ -432,7 +431,6 @@ export function NativeAccessoryClimbRow({
           climbBoard={climbBoard}
           angle={playerAngle}
           angleClimbUuid={angleClimbUuid}
-          bluetoothConnected={bluetoothConnected}
           slotWidth={glassSize.inline}
           rowHeight={rowHeight}
           wideLayout={wideLayout}
@@ -573,7 +571,6 @@ export function NativeAccessoryClimbRow({
                       shownButtons={menuShownButtons}
                       isAvailable={isAvailable}
                       angleClimbUuid={angleClimbUuid}
-                      bluetoothConnected={bluetoothConnected}
                       size={glassSize.inline}
                     />
                   );

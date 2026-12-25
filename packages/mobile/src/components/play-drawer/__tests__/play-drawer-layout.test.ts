@@ -318,9 +318,9 @@ describe('shouldFitBoardToHeight (#6956)', () => {
 describe('secondaryRowCanFold', () => {
   it('folds only a row of plain items', () => {
     expect(secondaryRowCanFold(['angle', 'spacer', 'share'])).toBe(true);
-    expect(secondaryRowCanFold(['favorite', 'spacer', 'queue'])).toBe(true);
+    expect(secondaryRowCanFold(['climbLater', 'spacer', 'queue'])).toBe(true);
     expect(secondaryRowCanFold(['wallControl'])).toBe(false);
-    expect(secondaryRowCanFold(['favorite', 'wallControl', 'queue'])).toBe(false);
+    expect(secondaryRowCanFold(['climbLater', 'wallControl', 'queue'])).toBe(false);
     expect(secondaryRowCanFold([])).toBe(false);
     expect(secondaryRowCanFold('confirm')).toBe(false);
     expect(secondaryRowCanFold('workoutOutcome')).toBe(false);

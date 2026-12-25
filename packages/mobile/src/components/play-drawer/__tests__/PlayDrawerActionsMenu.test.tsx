@@ -29,7 +29,6 @@ const queue = vi.hoisted(() => ({
   queueUuids: ['slot-2'] as string[],
 }));
 const climbLaterTaps = vi.hoisted(() => ({ toggle: vi.fn(), takeOff: vi.fn() }));
-const toggleFavoriteMutate = vi.hoisted(() => vi.fn());
 // The app-wide profile cache: who is looking.
 const profile = vi.hoisted(() => ({ id: 'me' as string | undefined, reads: [] as { enabled?: boolean }[] }));
 const favoriteStatusReads = vi.hoisted(() => [] as { enabled?: boolean }[]);
@@ -98,7 +97,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     profile.reads.push(options ?? {});
     return { data: profile.id ? { id: profile.id } : undefined };
   },
-  useToggleFavorite: () => ({ mutate: toggleFavoriteMutate }),
+  useToggleFavorite: () => ({ mutate: vi.fn() }),
   useFavoriteStatus: (_board: string, _uuid: string | null, _angle: number, options?: { enabled?: boolean }) => {
     favoriteStatusReads.push(options ?? {});
     return { data: false };
@@ -121,7 +120,6 @@ const EVERYTHING_HIDDEN = {
   playNext: true,
   tick: false,
   climbLater: true,
-  favorite: true,
   share: true,
   queue: true,
   mirror: true,
@@ -134,9 +132,7 @@ function makeProps(overrides: Partial<PlayDrawerActionsMenuProps> = {}): PlayDra
     boardConfig: TENSION,
     isAuthenticated: true,
     hidden: EVERYTHING_HIDDEN,
-    isFavorited: false,
     isMirrored: false,
-    onToggleFavorite: vi.fn(),
     onToggleClimbLater: vi.fn(),
     onToggleMirror: vi.fn(),
     onOpenAngle: vi.fn(),
@@ -235,20 +231,10 @@ describe('PlayDrawerActionsMenu', () => {
     climbLaterStore.reset();
   });
 
-  // The bar heart keeps an optimistic override; the row must read and flip THAT,
-  // or the two disagree for a beat after every tap.
-  it("toggles the bar heart's favourite, and says which way the tap goes", () => {
-    const onToggleFavorite = vi.fn();
-    const { container, rerender } = render(createElement(PlayDrawerActionsMenu, makeProps({ onToggleFavorite })));
-
-    tap(container, 'session:playView.actionBar.addFavoriteAria');
-    expect(onToggleFavorite).toHaveBeenCalledTimes(1);
-    expect(toggleFavoriteMutate).not.toHaveBeenCalled();
-    // The player already reads the favourite; the menu must not read it again.
+  it('has no Like, and reads no favourite', () => {
+    const { container } = render(createElement(PlayDrawerActionsMenu, makeProps()));
+    expect(container.textContent).not.toMatch(/favorite/i);
     expect(favoriteStatusReads.every((read) => read.enabled === false)).toBe(true);
-
-    rerender(createElement(PlayDrawerActionsMenu, makeProps({ onToggleFavorite, isFavorited: true })));
-    expect(container.textContent).toContain('session:playView.actionBar.removeFavoriteAria');
   });
 
   // Switched off in View options, Mirror and the angle pill live on in ⋯ and
@@ -293,18 +279,18 @@ describe('PlayDrawerActionsMenu', () => {
     expect(menu.mounts).toBe(1);
 
     // A label change moves no row.
-    rerender(createElement(PlayDrawerActionsMenu, makeProps({ isFavorited: true })));
+    rerender(createElement(PlayDrawerActionsMenu, makeProps({ isMirrored: true })));
     expect(menu.mounts).toBe(1);
 
-    // Commit mode ends: the heart is back in the bar, so its row goes.
-    rerender(createElement(PlayDrawerActionsMenu, makeProps({ hidden: { ...EVERYTHING_HIDDEN, favorite: false } })));
+    // Commit mode ends: Share is back in the bar, so its row goes.
+    rerender(createElement(PlayDrawerActionsMenu, makeProps({ hidden: { ...EVERYTHING_HIDDEN, share: false } })));
     expect(menu.mounts).toBe(2);
 
     rerender(
       createElement(
         PlayDrawerActionsMenu,
         makeProps({
-          hidden: { ...EVERYTHING_HIDDEN, favorite: false },
+          hidden: { ...EVERYTHING_HIDDEN, share: false },
           climb: { ...CLIMB, uuid: 'climb-2' } as Climb,
         }),
       ),

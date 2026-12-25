@@ -62,8 +62,7 @@ type PlayDrawerActionBarProps = {
    * cannot mirror.
    */
   mirrorBadgeTarget?: MirrorBadgeTarget | null;
-  isFavorited: boolean;
-  /** Climb later (#6002): the climb it saves and its one tap. Left out, the bar has the heart instead. */
+  /** Climb later (#6002): the climb it saves and its one tap. */
   climbLater?: PlayerClimbLater | null;
   remainingQueueCount: number;
   /**
@@ -174,7 +173,6 @@ type PlayDrawerActionBarProps = {
   onPrevClick: () => void;
   onNextClick: () => void;
   onMirror: () => void;
-  onToggleFavorite: () => void;
   onOpenQueue: () => void;
   onPlayNext?: () => void;
   playNextDisabled?: boolean;
@@ -207,7 +205,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   isMirrored,
   supportsMirroring,
   mirrorBadgeTarget = null,
-  isFavorited,
   climbLater = null,
   remainingQueueCount,
   upNextBadgeCount = null,
@@ -239,7 +236,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   onPrevClick,
   onNextClick,
   onMirror,
-  onToggleFavorite,
   onOpenQueue,
   onPlayNext,
   playNextDisabled = false,
@@ -279,7 +275,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     boardControl,
     boardSwitch: wallControl.state === 'switch_board',
     miniPlayerMirrors,
-    climbLaterOffered: climbLater?.isOffered,
   });
   // No wall to light and nothing to commit: the second row folds away.
   const hasSecondaryRow = typeof layout.secondaryRow === 'string' || layout.secondaryRow.length > 0;
@@ -311,11 +306,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     hapticSelection();
     onMirror();
   }, [onMirror]);
-
-  const handleFavorite = useCallback(() => {
-    hapticSelection();
-    onToggleFavorite();
-  }, [onToggleFavorite]);
 
   // One handler behind both views (`useWallControl` in the host): each says which it is.
   const pressWallButton = useCallback(() => onWallControlPress?.('button'), [onWallControlPress]);
@@ -356,8 +346,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
             badgeTarget={mirrorBadgeTarget}
           />
         );
-      case 'favorite':
-        return <FavoriteButton size="lg" isFavorited={isFavorited} onPress={handleFavorite} />;
       case 'climbLater':
         return climbLater ? <PlayerClimbLaterButton size="lg" climbLater={climbLater} /> : null;
       case 'playNext':
@@ -567,8 +555,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
               badgeTarget={mirrorBadgeTarget}
             />
           );
-        case 'favorite':
-          return <FavoriteButton key={item} size="sm" isFavorited={isFavorited} onPress={handleFavorite} />;
         case 'climbLater':
           return climbLater ? <PlayerClimbLaterButton key={item} size="sm" climbLater={climbLater} /> : null;
         case 'playNext':
@@ -653,28 +639,6 @@ const MirrorToggleButton = memo(function MirrorToggleButton({
     </MirrorBadgeStatus>
   );
 });
-
-type FavoriteButtonProps = {
-  size: ButtonSize;
-  isFavorited: boolean;
-  onPress: () => void;
-};
-
-function FavoriteButton({ size, isFavorited, onPress }: FavoriteButtonProps) {
-  const { t } = useTranslation('session');
-  const { actionColors } = useTheme();
-  return (
-    <ActionButton
-      size={size}
-      iconName={isFavorited ? 'favorite.fill' : 'favorite'}
-      onPress={onPress}
-      iconColor={isFavorited ? actionColors.favoriteSelected : undefined}
-      accessibilityLabel={
-        isFavorited ? t('playView.actionBar.removeFavoriteAria') : t('playView.actionBar.addFavoriteAria')
-      }
-    />
-  );
-}
 
 type QueueButtonProps = {
   size: ButtonSize;

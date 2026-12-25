@@ -3,11 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRouter, useSegments } from 'expo-router';
 import type { Climb } from '@boardsesh/queue';
 import { MiniPlayerMenuAnchor } from './MiniPlayerMenuAnchor';
-import {
-  useClimbActions,
-  type ClimbActionsFavoriteControl,
-  type ClimbActionsMirrorControl,
-} from '../climb-actions/use-climb-actions';
+import { useClimbActions, type ClimbActionsMirrorControl } from '../climb-actions/use-climb-actions';
 import {
   buildPlayDrawerMenuRows,
   type ClimbMenuGroups,
@@ -23,11 +19,11 @@ import { useProfile } from '../../lib/graphql/hooks';
 import { isPlayerRoute } from '../../lib/route-segments';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
 import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
-import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueue } from './MiniPlayerButtons';
+import { useMiniPlayerMirrorToggle, useOpenMiniPlayerQueue } from './MiniPlayerButtons';
 
 /**
- * The MiniPlayer ⋯'s order, as Music orders its own: what you keep (Favourite,
- * Add to playlist, Share, Climb later), the queue (and Wall display, `withWallDisplayRow`),
+ * The MiniPlayer ⋯'s order, as Music orders its own: what you keep (Climb later,
+ * Add to playlist, Share), the queue (and Wall display, `withWallDisplayRow`),
  * the wall (Mirror, Change angle), the
  * climb itself (Add beta video, Edit, Fork), Climb view settings and Open in
  * the Kilter / Tension app (the player's ⋯ groups those two the same way), then
@@ -35,8 +31,8 @@ import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueu
  * is already on the wall, and ✓ is right beside ⋯.
  */
 export const MINI_PLAYER_MENU_GROUPS: ClimbMenuGroups = [
-  // Climb later goes last here: the three before it draw as one row of icons.
-  ['favorite', 'playlist', 'share', 'climbLater'],
+  // These three draw as one row of icons (`withPaletteRows`).
+  ['climbLater', 'playlist', 'share'],
   ['openQueue'],
   ['mirror', 'angle'],
   ['betaVideo', 'edit', 'fork'],
@@ -60,7 +56,6 @@ export function miniPlayerMenuHiddenButtons(
     tick: false,
     playNext: true,
     climbLater: hidden('climbLater'),
-    favorite: hidden('favorite'),
     share: hidden('share'),
     queue: hidden('queue'),
     mirror: hidden('mirror'),
@@ -128,10 +123,10 @@ export function climbViewSettingsHref(segments: readonly string[]): string {
     : '/settings/climb-view';
 }
 
-const PALETTE_ROW_IDS: ReadonlySet<string> = new Set(['favorite', 'playlist', 'share']);
+const PALETTE_ROW_IDS: ReadonlySet<string> = new Set(['climbLater', 'playlist', 'share']);
 
 /**
- * Marks the leading Favourite / Add to playlist / Share rows as the menu's icon
+ * Marks the leading Climb later / Add to playlist / Share rows as the menu's icon
  * row. Needs 2 or more; otherwise the rows come back untouched.
  */
 export function withPaletteRows<Row extends { id: string }>(rows: readonly Row[]): (Row & { palette?: true })[] {
@@ -157,8 +152,6 @@ export type MiniPlayerActionsMenuProps = {
   isAvailable: (buttonId: MiniPlayerButtonId) => boolean;
   /** The climb whose grades the angle sheet shows per angle, as the bar's Angle passes it. */
   angleClimbUuid: string | undefined;
-  /** This phone holds the board's link: tags the heart's FavoriteToggle. */
-  bluetoothConnected: boolean;
   size: number;
 };
 
@@ -171,7 +164,7 @@ export type MiniPlayerActionsMenuProps = {
  *
  * The bar sits over the tabs, never under `/play` (the bar offers no ⋯ while
  * the player route is up), so every sheet opens through the root openers on
- * `useDrawerHost()`, which present over the tab content. Favourite, Mirror and
+ * `useDrawerHost()`, which present over the tab content. Mirror and
  * the queue run the same hooks as the bar's own buttons, so a row and a button
  * never disagree.
  *
@@ -186,7 +179,6 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   shownButtons,
   isAvailable,
   angleClimbUuid,
-  bluetoothConnected,
   size,
 }: MiniPlayerActionsMenuProps) {
   const { t } = useTranslation('session');
@@ -201,18 +193,7 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   const hidden = useMemo(() => miniPlayerMenuHiddenButtons(shownButtons, isAvailable), [shownButtons, isAvailable]);
   const wallDisplayHidden = isAvailable('wallDisplay') && !shownButtons.includes('wallDisplay');
 
-  const favorite = useMiniPlayerFavorite({
-    climb,
-    climbBoard,
-    bluetoothConnected,
-    source: 'mini_player_menu',
-    enabled: hidden.favorite,
-  });
   const mirror = useMiniPlayerMirrorToggle({ climb, climbBoard, queueItemUuid });
-  const favoriteControl = useMemo<ClimbActionsFavoriteControl>(
-    () => ({ isFavorited: favorite.isFavorited, onToggle: favorite.toggle }),
-    [favorite.isFavorited, favorite.toggle],
-  );
   const mirrorControl = useMemo<ClimbActionsMirrorControl | undefined>(
     () => (hidden.mirror ? { isMirrored: mirror.isMirrored, onToggle: mirror.toggle } : undefined),
     [hidden.mirror, mirror.isMirrored, mirror.toggle],
@@ -242,7 +223,8 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
     onOpenViewOptions: handleOpenViewOptions,
     mirrorControl,
     onOpenAngle: hidden.angle ? handleOpenAngle : undefined,
-    favoriteControl,
+    // No heart here (#6002), so nothing to read one for.
+    resolveFavoriteOnAction: true,
     analyticsSource: 'mini_player_menu',
   });
 
@@ -266,7 +248,7 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
       run: () => router.push(WALL_DISPLAY_HREF),
     });
   }, [items, hidden, isActiveClimb, climbViewTitle, wallDisplayHidden, wallDisplayLabel, router]);
-  // Music's icon row: Favourite, Add to playlist and Share lead the menu. Fewer than
+  // Music's icon row: Climb later, Add to playlist and Share lead the menu. Fewer than
   // 2 left (a draft has no Share, signed out has neither of the first two) falls back
   // to plain rows, since a one-item control group looks odd.
   const menuRows = useMemo(() => withPaletteRows(rows), [rows]);
@@ -277,8 +259,8 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
       if (!row || row.disabled) {
         return;
       }
-      // Favourite and Mirror already recheck availability in their shared handlers.
-      if (row.id === 'favorite' || row.id === 'mirror') {
+      // Mirror already rechecks availability in its shared handler.
+      if (row.id === 'mirror') {
         row.run();
       } else {
         runClimbAction(row.run);

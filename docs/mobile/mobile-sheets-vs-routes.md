@@ -152,9 +152,8 @@ player's **own** opener for every row that opens a sheet: `onTick`, `onAddBetaVi
 presents inside the modal, above it. The props are **required** on `PlayDrawerActionsMenu`, so
 one can't be left off by accident and silently take the root fallback; nothing in the types
 stops a root opener being passed in their place, so `play-drawer-cross-board.test.tsx` opens
-each sheet through the player and checks it is the player's own. The favourite row
-goes through the bar heart's own toggle (`handleToggleFavoriteFromMenu`), so the two never
-disagree. Off the player, native climb menus use the root presenter or dismiss their source sheet
+each sheet through the player and checks it is the player's own. The Climb later row
+runs the bar bookmark's own tap (`onToggleClimbLater`), so the two never disagree. Off the player, native climb menus use the root presenter or dismiss their source sheet
 through its coordinator before presenting the next surface. The moderation feed is a root `modal`
 too, so it mounts its own `AddToPlaylistSheet` and hands its card menus `openPlaylistInRoute`
 (`ClimbActionsTarget`); its Tick, Beta and Report still use the root openers. **Any new ⋯ row that opens

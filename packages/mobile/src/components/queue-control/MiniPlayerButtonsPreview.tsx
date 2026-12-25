@@ -6,7 +6,6 @@ import type { IconName } from '../icon-map';
 import { Text } from '../Text';
 import type { PlayerButtonsPreviewBoard } from '../player-buttons/PlayerButtonsPreview';
 import type { MiniPlayerButtonId, MiniPlayerButtonsLayout } from '../../lib/mini-player-buttons';
-import { useIsClimbLaterOffered } from '../../hooks/use-climb-later-saves';
 import { useMeasuredMiniPlayerBar } from '../../lib/mini-player-measured-bar-store';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -46,7 +45,6 @@ const BUTTON_ICONS: Record<MiniPlayerButtonId, IconName> = {
   previous: 'skip.previous',
   mirror: 'mirror',
   climbLater: 'save',
-  favorite: 'favorite',
   wallDisplay: 'expand',
   queue: 'queue',
   share: 'share',
@@ -66,7 +64,7 @@ type MiniPlayerButtonsPreviewProps = {
   board: PlayerButtonsPreviewBoard;
   /** An iPad or an open Duo: the bar holds every button that is on. Otherwise an iPhone's three slots. */
   wide: boolean;
-  /** Favorite and Queue need an account; the bar leaves them out when signed out. */
+  /** Climb later and Queue need an account; the bar leaves them out when signed out. */
   signedIn: boolean;
   /** An iPad or an Android tablet: the only bar with Wall display. */
   tablet: boolean;
@@ -95,7 +93,6 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
   const measuredBar = useMeasuredMiniPlayerBar();
-  const climbLaterOffered = useIsClimbLaterOffered(signedIn);
 
   const resolve = useMemo(() => {
     // The bar's own rule. The preview has no session: no timed block, and the climb is not a draft.
@@ -104,7 +101,6 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
         inTimedBlock: false,
         mirror: board.supportsMirroring,
         signedIn,
-        climbLaterOffered,
         isDraft: false,
         angleAdjustable: board.angleAvailable,
         playerRouteUp: false,
@@ -122,16 +118,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
         moreAvailable: true,
         paneMode: 'none',
       });
-  }, [
-    buttons,
-    board.supportsMirroring,
-    board.angleAvailable,
-    board.showLightbulb,
-    signedIn,
-    climbLaterOffered,
-    wide,
-    tablet,
-  ]);
+  }, [buttons, board.supportsMirroring, board.angleAvailable, board.showLightbulb, signedIn, wide, tablet]);
   // The real bar's slot rule at the width the bar measured on this device, or a representative one before it has drawn.
   const slotCountAt = useCallback(
     (placement: 'regular' | 'inline') => {

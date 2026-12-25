@@ -18,6 +18,7 @@ import { act, cleanup } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode, type CSSProperties } from 'react';
 import type { Climb, ClimbQueueItem } from '@boardsesh/queue';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
+import { MINI_PLAYER_BUTTON_IDS, type MiniPlayerButtonId } from '../../../lib/mini-player-buttons';
 
 const queue = vi.hoisted(() => ({
   state: {
@@ -563,6 +564,12 @@ function makeBoardConfig(): BoardConfig {
 function renderRow(placement: 'regular' | 'inline') {
   const climb = queue.state.currentClimbQueueItem?.climb as Climb;
   return render(<NativeAccessoryClimbRow climb={climb} placement={placement} />);
+}
+
+/** Every MiniPlayer button by id, on for the ones named. */
+function showing(...shownIds: MiniPlayerButtonId[]): Record<MiniPlayerButtonId, boolean> {
+  const entries = MINI_PLAYER_BUTTON_IDS.map((id) => [id, shownIds.includes(id)]);
+  return Object.fromEntries(entries) as Record<MiniPlayerButtonId, boolean>;
 }
 
 function getCurrentThumbnail(container: HTMLElement): HTMLElement {
@@ -1438,10 +1445,10 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.phoneSplit = true;
       layout.width = 689;
       miniPlayer.layout = {
-        order: ['share', 'queue', 'favorite', 'angle', 'mirror', 'next', 'previous'],
-        visible: { next: true, previous: true, mirror: false, favorite: true, queue: true, share: true, angle: false },
+        order: ['share', 'queue', 'climbLater', 'angle', 'mirror', 'next', 'previous'],
+        visible: showing('next', 'previous', 'climbLater', 'queue', 'share'),
       };
-      expect(buttons(renderRow('regular').container)).toBe('previous,next,share,queue,favorite');
+      expect(buttons(renderRow('regular').container)).toBe('previous,next,share,queue,climbLater');
     });
 
     it('leaves out what a signed-out climber or a draft cannot use on the open Duo', () => {
@@ -1458,8 +1465,8 @@ describe('NativeAccessoryClimbRow', () => {
       layout.width = 995;
       miniPlayer.playerRouteUp = true;
       miniPlayer.layout = {
-        order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-        visible: { next: true, previous: true, mirror: false, favorite: false, queue: false, share: true, angle: true },
+        order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+        visible: showing('next', 'previous', 'share', 'angle'),
       };
       expect(buttons(renderRow('regular').container)).toBe('previous,next,share');
     });
@@ -1468,11 +1475,11 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.isTablet = true;
       layout.width = 995;
       miniPlayer.layout = {
-        order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-        visible: { next: true, previous: true, mirror: true, favorite: true, queue: true, share: true, angle: true },
+        order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+        visible: showing('next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'),
       };
       // Kilter can't mirror; ⏮ ⏭ lead and the rest keep the climber's order.
-      expect(buttons(renderRow('regular').container)).toBe('previous,next,favorite,queue,share,angle');
+      expect(buttons(renderRow('regular').container)).toBe('previous,next,climbLater,queue,share,angle');
     });
 
     describe('in a timed workout block', () => {
@@ -1596,16 +1603,8 @@ describe('NativeAccessoryClimbRow', () => {
         expect(buttons(defaults.container)).toBe('next');
         defaults.unmount();
         miniPlayer.layout = {
-          order: ['mirror', 'next', 'previous', 'favorite', 'queue', 'share', 'angle'],
-          visible: {
-            next: true,
-            previous: true,
-            mirror: true,
-            favorite: false,
-            queue: false,
-            share: false,
-            angle: false,
-          },
+          order: ['mirror', 'next', 'previous', 'climbLater', 'queue', 'share', 'angle'],
+          visible: showing('next', 'previous', 'mirror'),
         };
         expect(buttons(renderRow('regular').container)).toBe('mirror');
       });
@@ -1630,16 +1629,8 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.isTablet = true;
       layout.width = 995;
       miniPlayer.layout = {
-        order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-        visible: {
-          next: false,
-          previous: false,
-          mirror: false,
-          favorite: false,
-          queue: false,
-          share: false,
-          angle: false,
-        },
+        order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+        visible: showing(),
       };
       expect(buttons(renderRow('regular').container)).toBeNull();
     });

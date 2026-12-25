@@ -24,6 +24,7 @@ vi.mock('../MiniPlayerIconButton', () => ({
     iconColor?: string;
     accessibilityLabel: string;
     selected: boolean;
+    disabled?: boolean;
     onPress: () => void;
   }) => (
     <button
@@ -32,6 +33,7 @@ vi.mock('../MiniPlayerIconButton', () => ({
       aria-pressed={props.selected}
       data-icon={props.iconName}
       data-color={props.iconColor}
+      disabled={props.disabled}
       onClick={props.onPress}
     />
   ),
@@ -76,6 +78,14 @@ describe('MiniPlayerClimbLaterButton', () => {
     act(() => void climbLaterStore.beginToggle(TARGET, { ...TARGET, savedAt: '2026-01-01' }));
     expect(button().getAttribute('aria-pressed')).toBe('true');
     expect(button().dataset.icon).toBe('saved.fill');
+  });
+
+  it('stays where it was on a server without Climb later, greyed out', () => {
+    climbLaterStore.markUnsupported();
+    render(<MiniPlayerClimbLaterButton climb={climb} climbBoard={board} size={44} wideLayout />);
+    fireEvent.click(button());
+    expect(button()).toHaveProperty('disabled', true);
+    expect(mocks.toggle).not.toHaveBeenCalled();
   });
 
   it('says nothing in a toast while a tablet has the player over it', () => {

@@ -1,5 +1,13 @@
 import { useCallback } from 'react';
-import { isSameSectionLayout, type SectionMoveDirection } from './section-layout';
+import { getSetting } from '../settings/hooks';
+import { importSettingOnce } from '../settings/import-once';
+import { readOlderButtons, toButtonsRecord, withBookmarkForHeart } from './heart-button-import';
+import {
+  isSameSectionLayout,
+  type SectionLayoutRecord,
+  type SectionLayoutSpec,
+  type SectionMoveDirection,
+} from './section-layout';
 import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } from './section-layout-store';
 import {
   DEFAULT_MINI_PLAYER_BUTTONS,
@@ -13,11 +21,36 @@ import {
 // that redrew from today's buttons to theirs would be caught mid-change.
 // Device-local, like the player's buttons. `null` while it matches the defaults,
 // so a later release's defaults still reach a climber who never changed them.
-// `resetAllSettings` clears it.
+// `resetAllSettings` clears it. The V1 record is imported once, with the bookmark
+// where its heart was, and kept for rollback.
+
+const V1_MINI_PLAYER_BUTTONS: SectionLayoutSpec<MiniPlayerButtonId | 'favorite'> = {
+  ids: ['next', 'previous', 'mirror', 'climbLater', 'favorite', 'wallDisplay', 'queue', 'share', 'angle'],
+  defaults: {
+    order: ['next', 'previous', 'mirror', 'climbLater', 'favorite', 'wallDisplay', 'queue', 'share', 'angle'],
+    visible: {
+      next: true,
+      previous: true,
+      mirror: true,
+      climbLater: false,
+      favorite: true,
+      wallDisplay: true,
+      queue: false,
+      share: false,
+      angle: false,
+    },
+  },
+};
+
+function importOlderMiniPlayerButtons(): SectionLayoutRecord | null {
+  const older = readOlderButtons(V1_MINI_PLAYER_BUTTONS, getSetting('miniPlayerButtonsV1'));
+  return older === null ? null : toButtonsRecord(MINI_PLAYER_BUTTONS_LAYOUT, withBookmarkForHeart(older));
+}
 
 export const miniPlayerButtonsStore = createSectionLayoutStore({
   spec: MINI_PLAYER_BUTTONS_LAYOUT,
-  ...settingsLayoutStorage('miniPlayerButtonsV1'),
+  ...settingsLayoutStorage('miniPlayerButtonsV2'),
+  read: importSettingOnce('miniPlayerButtonsV2', importOlderMiniPlayerButtons),
 });
 
 /** What the MiniPlayer draws from. Re-renders only when the layout changes. */

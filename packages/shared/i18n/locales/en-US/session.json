@@ -1188,7 +1188,6 @@
     "paceValueA11y_other": "{{count}} seconds",
     "peerFrameMismatch": "Playing on your own. Someone in the session is on a different app version that reads this route's frames differently.",
     "shareError": "Couldn't share — try again",
-    "favoriteError": "Couldn't update your favorites — try again",
     "closeAria": "Close",
     "sidePanel": {
       "upNext": "Up next",

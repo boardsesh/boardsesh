@@ -9,8 +9,20 @@ import { climbLaterStore } from '@boardsesh/climb-actions';
 const { request, announce } = vi.hoisted(() => ({ request: vi.fn(), announce: vi.fn() }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
-  ActionButton: (props: { iconName: string; active: boolean; onPress: () => void; testID: string }) => (
-    <button type="button" data-testid={props.testID} aria-pressed={props.active} onClick={props.onPress}>
+  ActionButton: (props: {
+    iconName: string;
+    active: boolean;
+    disabled?: boolean;
+    onPress: () => void;
+    testID: string;
+  }) => (
+    <button
+      type="button"
+      data-testid={props.testID}
+      aria-pressed={props.active}
+      disabled={props.disabled}
+      onClick={props.onPress}
+    >
       <i data-icon={props.iconName} />
     </button>
   ),
@@ -42,16 +54,15 @@ const BOARD = { boardName: 'kilter', angle: 40 };
 const CRIMP = { uuid: 'crimp', name: 'Crimp Line', boardType: 'kilter', mirrored: false };
 
 let playerRenders = 0;
-function Player({ isSignedIn = true }: { isSignedIn?: boolean }) {
+function Player() {
   playerRenders += 1;
   const { climbLater } = usePlayerClimbLater({
     climb: CRIMP,
     boardConfig: BOARD,
     isMirrored: false,
     isPane: false,
-    isSignedIn,
   });
-  return climbLater.isOffered ? <PlayerClimbLaterButton size="sm" climbLater={climbLater} /> : null;
+  return <PlayerClimbLaterButton size="sm" climbLater={climbLater} />;
 }
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(0));
@@ -100,13 +111,15 @@ describe('before the list has loaded', () => {
   });
 });
 
-describe('with no list to save to', () => {
-  it('is not offered signed out, or on a server without it', () => {
-    const { rerender } = render(<Player isSignedIn={false} />);
-    expect(screen.queryByTestId('player-climb-later')).toBeNull();
-    rerender(<Player />);
-    expect(bookmark()).toBeTruthy();
+describe('on a server without Climb later', () => {
+  it('stays where it was, greyed out, and a tap does nothing', () => {
+    render(<Player />);
+    const before = playerRenders;
     act(() => climbLaterStore.markUnsupported());
-    expect(screen.queryByTestId('player-climb-later')).toBeNull();
+    expect(bookmark()).toHaveProperty('disabled', true);
+    tap();
+    expect(bookmark().getAttribute('aria-pressed')).toBe('false');
+    expect(announce).not.toHaveBeenCalled();
+    expect(playerRenders).toBe(before);
   });
 });
