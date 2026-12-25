@@ -171,7 +171,7 @@ describe('setting and invites', () => {
     expect(started.title).toBe('2 climbers you invited started climbing');
     expect(started.subtitle).toBeNull();
     expect(started.art).toEqual({ kind: 'glyph', icon: 'people' });
-    const back = row(group({ period: '2026-12', periodKind: 'month', kind: 'referralRetention', points: 20 }));
+    const back = row(group({ period: 'all', periodKind: 'all', kind: 'referralRetention', points: 20 }));
     expect(back.title).toBe('A climber you invited came back');
   });
 
@@ -184,7 +184,7 @@ describe('setting and invites', () => {
 
 describe('taken back', () => {
   it('shows a revoked row as a dash with the reason, and says both out loud', () => {
-    const revoked = row(STORY_REVOKED_GROUPS[7]!);
+    const revoked = row(STORY_REVOKED_GROUPS[8]!);
     expect(revoked.revoked).toBe(true);
     expect(revoked.pointsLabel).toBe(REVOKED_POINTS_DASH);
     expect(revoked.points).toBe(20);
@@ -228,7 +228,7 @@ describe('taken back', () => {
   });
 
   it('collapses a setting correction into one row whose title says why', () => {
-    const corrected = row(STORY_REVOKED_GROUPS[8]!);
+    const corrected = row(STORY_REVOKED_GROUPS[9]!);
     expect(corrected.title).toBe('Corrected · 10 sends');
     expect(corrected.subtitle).toBeNull();
     expect(corrected.art).toEqual({ kind: 'glyph', icon: 'boards' });

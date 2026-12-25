@@ -1,6 +1,6 @@
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { ContributionHistoryPage, ContributionStanding } from '@boardsesh/shared-schema/generated';
-import { isContributionPointsReadEnabled } from '../../../services/contribution-points/read-flag';
+import { isContributionPointsShownTo } from '../../../services/contribution-points/read-flag';
 import { applyRateLimit } from '../shared/helpers';
 import { readContributionHistory } from './history';
 import { readContributionStanding } from './standing';
@@ -8,8 +8,12 @@ import { readContributionStanding } from './standing';
 /**
  * "Your points" (#8409; docs/product/contribution-points.md). Both reads serve the signed-in climber
  * only: there is no user argument, so nobody reads another climber's points
- * or history. Signed out, or while the `contribution-points` server flag is
- * off, both answer null.
+ * or history. Signed out, or while the `contribution-points` flag is off for
+ * the service or for this climber (`isContributionPointsShownTo`), both answer
+ * null. The per-person answer matters during QA, when the service-wide answer
+ * is on for everyone: a climber outside the tester list gets no standing, so
+ * the app shows them no "Your points" row, and their referral card says
+ * points aren't available, as the dashboard's `contributorPoints` does.
  */
 
 /** Opening the screen asks once; pull to refresh asks again. */
@@ -27,7 +31,7 @@ export const contributionQueries = {
       return null;
     }
     await applyRateLimit(ctx, STANDING_RATE_LIMIT, 'myContributionStanding');
-    if (!(await isContributionPointsReadEnabled())) {
+    if (!(await isContributionPointsShownTo(ctx.userId))) {
       return null;
     }
     return readContributionStanding(ctx.userId);
@@ -42,7 +46,7 @@ export const contributionQueries = {
       return null;
     }
     await applyRateLimit(ctx, HISTORY_RATE_LIMIT, 'myContributionHistory');
-    if (!(await isContributionPointsReadEnabled())) {
+    if (!(await isContributionPointsShownTo(ctx.userId))) {
       return null;
     }
     return readContributionHistory(ctx.userId, first, after);

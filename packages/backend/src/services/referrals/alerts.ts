@@ -44,9 +44,17 @@ function goals(deal?: Deal): Goal[] {
   );
 }
 
-export function nextAlerts(stages: Record<string, number>, counts: ReferralCounts, deal?: Deal) {
+export function nextAlerts(
+  stages: Record<string, number>,
+  counts: ReferralCounts,
+  deal?: Deal,
+  targets?: readonly ReferralCountTarget[],
+) {
   const items: ReferralAlertItem[] = [];
   for (const goal of goals(deal)) {
+    if (targets && !targets.includes(goal.target)) {
+      continue;
+    }
     const current = counts[goal.target];
     if (current === null) {
       continue;
@@ -63,16 +71,20 @@ export function nextAlerts(stages: Record<string, number>, counts: ReferralCount
 
 // The claim/qualification holds the account row lock until this outbox entry commits.
 // Advancing the mark even when muted prevents old wins being sent on a later opt-in.
+// `silent` advances the marks and queues no alert: the contributor ledger's historic
+// credit (a rebuild, or invites credited long after they were earned) must not burst.
+// `targets` limits the personal goals evaluated (the worker's silent Community builder pass).
 export async function recordProgress(
   tx: Tx,
   userId: string,
   totals: ReferralCounts,
   paid: { deal: Deal; counts: ReferralCounts } | null,
+  options: { silent?: boolean; targets?: readonly ReferralCountTarget[] } = {},
 ) {
   const [profile] = await tx.select().from(referralAccounts).where(eq(referralAccounts.userId, userId));
   const [previous] = await tx.select().from(referralProgress).where(eq(referralProgress.userId, userId));
   const stages = previous?.stages ?? {};
-  const changed = nextAlerts(stages, visibleCounts(totals));
+  const changed = nextAlerts(stages, visibleCounts(totals), undefined, options.targets);
   if (paid) {
     changed.push(...nextAlerts(stages, paid.counts, paid.deal));
   }
@@ -83,6 +95,9 @@ export async function recordProgress(
     .insert(referralProgress)
     .values({ userId, stages })
     .onConflictDoUpdate({ target: referralProgress.userId, set: { stages } });
+  if (options.silent) {
+    return;
+  }
   const items = changed.filter((item) => (item.stage === 100 ? profile.celebrations : profile.reminders));
   if (items.length) {
     await tx.insert(referralAlerts).values({ userId, items });
@@ -111,10 +126,17 @@ export async function reachableCounts(
   return { ...reachable, activation: potential.total, retention: returning.total };
 }
 
+/**
+ * Recheck one alert against live counts. `options.contributors` says whether
+ * the contributor ledger is readable (the `contribution-points` flag, read by
+ * the caller): without it `contributors` is null and every Community builder
+ * item drops, so delivery must pass it (`referral-integration.md` 6.2).
+ */
 export async function getReferralAlert(
   eventId: string,
   recipientId: string,
   executor: Reader = db,
+  options: { contributors?: boolean } = {},
 ): Promise<Message | null> {
   const [event] = await executor
     .select({
@@ -129,7 +151,7 @@ export async function getReferralAlert(
   if (!event || Date.now() - event.created.getTime() > day) {
     return null;
   }
-  const counts = visibleCounts(await getCounts(executor, recipientId));
+  const counts = visibleCounts(await getCounts(executor, recipientId, undefined, options));
   const dealId = event.items.find((item) => item.dealId)?.dealId;
   const [deal] = dealId
     ? await executor

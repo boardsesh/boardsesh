@@ -24,11 +24,14 @@
   "achievements": "Succès",
   "achievement": {
     "firstInvite": "Première invitation · Inscriptions",
+    "communityBuilder": "La communauté grandit · Invitations qui te rapportent des points",
     "crewBuilder": "L’équipe se forme · Actifs",
     "regularCrew": "Les habitués · De retour",
     "ambassador": "Ambassadeur · Actifs"
   },
   "contribution": "Tes invitations sont enregistrées. Les points de contribution ne sont pas encore disponibles.",
+  "contributionFootnote": "Chaque mois, les {{full}} premières personnes que tu invites et qui commencent à grimper te rapportent {{activation}} points chacune, et {{retention}} de plus quand elles reviennent. Les premiers points arrivent {{activationDays}} jours après leur inscription, ceux du retour au bout de {{retentionDays}} jours.",
+  "seeYourPoints": "Voir tes points",
   "deal": "Partenariat · @{{handle}}",
   "dealStatus": {
     "active": "En cours",

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { notificationDeliveries, notificationDevices, notifications } from '@boardsesh/db/schema';
 import { db } from '../../db/client';
+import { isContributionPointsShownTo } from '../contribution-points/read-flag';
 import { enqueueOn, requireJobQueue } from '../job-queue';
 import { NOTIFICATION_PUSH_QUEUE, NOTIFICATION_PUSH_RETRIES } from '../notification-push-options';
 import { pushStrings } from '../push-catalogs';
@@ -15,7 +16,11 @@ const REFERRAL_NOTIFICATION = 'referral_milestone';
  * An enqueue failure leaves the referral intact and the event safe to retry.
  */
 export async function enqueueReferralPush(eventId: string, recipientId: string): Promise<void> {
-  if (!(await getReferralAlert(eventId, recipientId))) {
+  // Awaited: this read runs outside any transaction. A cached answer could be
+  // stale on this instance, and the sweep marks the alert queued even when a
+  // Community builder item is dropped here, so that push would be lost.
+  const contributors = await isContributionPointsShownTo(recipientId);
+  if (!(await getReferralAlert(eventId, recipientId, db, { contributors }))) {
     return;
   }
   await db.transaction(async (transaction) => {
@@ -105,14 +110,40 @@ export function referralPushCopy(locale: string, alert: NonNullable<Awaited<Retu
   return { title: push.referralTitle, body: messages[alert.kind] };
 }
 
-/** Recheck consent, visibility and current progress inside the device validation read. */
+/**
+ * Whether a delivery may carry Community builder items: false unless it is a
+ * referral push and the recipient is shown contribution points
+ * (`isContributionPointsShownTo`). The delivery driver asks before its
+ * validation transaction, holding only the delivery's own lock, because the
+ * answer can wait on PostHog.
+ */
+export async function referralContributorsShown(
+  executor: Pick<typeof db, 'select'>,
+  notificationUuid: string,
+  recipientId: string,
+): Promise<boolean> {
+  const [notice] = await executor
+    .select({ type: notifications.type })
+    .from(notifications)
+    .where(eq(notifications.uuid, notificationUuid))
+    .limit(1);
+  return notice?.type === REFERRAL_NOTIFICATION && isContributionPointsShownTo(recipientId);
+}
+
+/**
+ * Recheck consent, visibility and current progress inside the device
+ * validation read. The caller passes whether Community builder items may be
+ * sent (`referralContributorsShown`, asked before the transaction), so a
+ * Community builder push reaches only a climber shown contribution points.
+ */
 export async function referralPushTarget(
   notificationUuid: string,
   recipientId: string,
   locale: string,
   executor: Pick<typeof db, 'select'> = db,
+  options: { contributors?: boolean } = {},
 ) {
-  const alert = await getReferralAlert(notificationUuid, recipientId, executor);
+  const alert = await getReferralAlert(notificationUuid, recipientId, executor, options);
   if (!alert) {
     return null;
   }

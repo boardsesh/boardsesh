@@ -2815,6 +2815,13 @@
       "when": 1798180668636,
       "tag": "0401_contribution_points_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798180709794,
+      "tag": "0402_contribution_referral_guards",
+      "breakpoints": true
     }
   ]
 }

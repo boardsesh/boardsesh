@@ -26,7 +26,7 @@ import { tickStatusEnum } from './ascents';
  * One exclusive backend worker (`contribution-points` queue) is the only
  * writer of every table here. It reads tick changes from `logbook_changes` and
  * the keys other writers drop in `contribution_dirty`, replans the affected
- * groups from facts and writes the difference. All seven tables are
+ * groups from facts and writes the difference. All eight tables are
  * backend-only: the web role can neither read nor write them
  * (`BACKEND_ONLY_PARTNER_TABLES`).
  */
@@ -102,6 +102,14 @@ export const contributionPoints = pgTable(
     index('contribution_points_climb_idx').on(table.boardType, table.climbUuid),
     index('contribution_points_actor_idx').on(table.actorId),
     index('contribution_points_tick_idx').on(table.tickUuid),
+    // One live invite row per referred account and kind across every inviter,
+    // so an invitee is never credited twice even if their inviter changes.
+    // The kinds are the referral family of @boardsesh/contribution-points.
+    uniqueIndex('contribution_points_referral_once_idx')
+      .on(table.kind, table.sourceId)
+      .where(
+        sql`${table.revokedAt} IS NULL AND ${table.kind} IN ('community_referral_activation', 'community_referral_retention')`,
+      ),
     check('contribution_points_points_check', sql`${table.points} > 0`),
     check('contribution_points_category_check', sql`${table.category} IN ('climbing', 'setting', 'help', 'community')`),
     check(
@@ -316,7 +324,42 @@ export const contributionOverrides = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.kind, table.sourceId] })],
 );
 
+/**
+ * The append-only audit of admin vetoes and restores. `contribution_overrides`
+ * holds only the veto in force; each change to it adds one row here, so the
+ * history survives a restore. Rows are never updated or deleted, with one
+ * exception: when a referred account is deleted, the worker rewrites the
+ * `source_id` of its referral-family rows here and in `contribution_overrides`,
+ * because there `source_id` names a person. The new value never contains the
+ * account id: it is `'closed:' || min(id)` over this table's rows for that
+ * inviter and invitee, the same token in both tables, so each pair stays
+ * distinct and an override still matches its history. No foreign keys, like
+ * `contribution_overrides`.
+ */
+export const contributionOverrideEvents = pgTable(
+  'contribution_override_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: text('user_id').notNull(),
+    kind: text('kind').notNull(),
+    sourceId: text('source_id').notNull(),
+    action: text('action').$type<'vetoed' | 'restored'>().notNull(),
+    reason: text('reason').notNull(),
+    adminId: text('admin_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // One override identity's history, oldest first.
+    index('contribution_override_events_identity_idx').on(table.userId, table.kind, table.sourceId, table.createdAt),
+    // One invite's audit by the referred account alone (the admin list and the
+    // closed-account rewrite), which does not know the inviter.
+    index('contribution_override_events_source_idx').on(table.sourceId, table.createdAt),
+    check('contribution_override_events_action_check', sql`${table.action} IN ('vetoed', 'restored')`),
+  ],
+);
+
 export type ContributionPoint = typeof contributionPoints.$inferSelect;
 export type ContributionTotals = typeof contributionTotals.$inferSelect;
 export type ContributionTickFact = typeof contributionTickFacts.$inferSelect;
 export type ContributionSendBlocker = typeof contributionSendBlockers.$inferSelect;
+export type ContributionOverrideEvent = typeof contributionOverrideEvents.$inferSelect;

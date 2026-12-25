@@ -452,6 +452,44 @@ export type AdminReferralClaim = {
   userId: Scalars['ID']['output'];
 };
 
+/** One invite for the admin points veto. Points only: cash is untouched. */
+export type AdminReferralInvite = {
+  __typename?: 'AdminReferralInvite';
+  activated: Scalars['Boolean']['output'];
+  /** UTC signup month, YYYY-MM: the invite's points cohort. */
+  cohortMonth: Scalars['String']['output'];
+  dealAttributed: Scalars['Boolean']['output'];
+  excluded: Scalars['Boolean']['output'];
+  /** Points the inviter holds for this invite now. */
+  livePoints: Scalars['Int']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  referredUserId: Scalars['ID']['output'];
+  retained: Scalars['Boolean']['output'];
+  signedUpAt: Scalars['String']['output'];
+  /** An admin veto is in force on either invite kind. */
+  vetoed: Scalars['Boolean']['output'];
+};
+
+/** Lasting points blocks on one inviter. They cover invites made after them too. */
+export type AdminReferralInviteBlocks = {
+  __typename?: 'AdminReferralInviteBlocks';
+  /** Every invite of this account, now and later, earns no points. */
+  allInvites: Scalars['Boolean']['output'];
+  /** UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points. */
+  months: Array<Scalars['String']['output']>;
+};
+
+/** One veto or restore of one invite kind, from the append-only audit. */
+export type AdminReferralInviteEvent = {
+  __typename?: 'AdminReferralInviteEvent';
+  /** vetoed or restored */
+  action: Scalars['String']['output'];
+  adminId: Scalars['ID']['output'];
+  createdAt: Scalars['String']['output'];
+  kind: Scalars['String']['output'];
+  reason: Scalars['String']['output'];
+};
+
 /** Result of fetching the authenticated user's playlists, paginated. */
 export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
@@ -3894,7 +3932,8 @@ export type ContributionHistoryGroup = {
   kind: ContributionKindGroup;
   /**
    * YYYY-MM-DD: the UTC day of the server time the points were earned, or the
-   * ISO week's Monday for activeWeek. YYYY-MM for referral groups.
+   * ISO week's Monday for activeWeek. "all" for referral groups, which are
+   * lifetime groups and come first on the first page.
    */
   period: Scalars['String']['output'];
   periodKind: ContributionHistoryPeriodKind;
@@ -3917,10 +3956,14 @@ export type ContributionHistoryPage = {
 
 /** How long a history group's period is. */
 export type ContributionHistoryPeriodKind =
+  /**
+   * A lifetime group, shown as "All time": period is "all". Only invite
+   * (referral) groups, which never carry a date: a date would reveal when an
+   * invited climber joined.
+   */
+  | 'all'
   /** A UTC day: period is YYYY-MM-DD. */
   | 'day'
-  /** A UTC month: period is YYYY-MM. */
-  | 'month'
   /** An ISO week: period is its Monday, YYYY-MM-DD. */
   | 'week';
 
@@ -3996,7 +4039,9 @@ export type ContributionStanding = {
   /**
    * Live points of this UTC month (server time), counted the same way as
    * lifetimePoints and filed by history period: an active week counts in the
-   * month of its Monday. Equals the live points of this month's history groups.
+   * month of its Monday. Equals the live points of this month's history
+   * groups. Invite points are left out: invite groups are lifetime groups and
+   * sit under All time, never in a month.
    */
   pointsThisMonth: Scalars['Int']['output'];
   /** Your rung. Null below the first rung: there is no rung 0. */
@@ -8388,7 +8433,13 @@ export type Mutation = {
    */
   setQueue: QueueState;
   setReferralAlerts: Scalars['Boolean']['output'];
+  /** The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed. */
+  setReferralCohortPoints: Scalars['Int']['output'];
   setReferralExclusion: Scalars['Boolean']['output'];
+  /** Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched. */
+  setReferralInvitePoints: Scalars['Boolean']['output'];
+  /** Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched. */
+  setReferralInviterPoints: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -9832,11 +9883,33 @@ export type MutationSetReferralAlertsArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSetReferralCohortPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  month: Scalars['String']['input'];
+  reason: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSetReferralExclusionArgs = {
   dealId: Scalars['ID']['input'];
   excluded: Scalars['Boolean']['input'];
   reason: Scalars['String']['input'];
   userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInvitePointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInviterPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  reason: Scalars['String']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -12049,6 +12122,9 @@ export type Query = {
   adminReferralAccounts: Array<ReferralAccount>;
   adminReferralClaims: Array<AdminReferralClaim>;
   adminReferralDeals: Array<ReferralDeal>;
+  adminReferralInviteBlocks: AdminReferralInviteBlocks;
+  adminReferralInviteEvents: Array<AdminReferralInviteEvent>;
+  adminReferralInvites: Array<AdminReferralInvite>;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
@@ -13295,6 +13371,21 @@ export type QueryAdminReferralAccountsArgs = {
 /** Root query type for all read operations. */
 export type QueryAdminReferralClaimsArgs = {
   dealId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteBlocksArgs = {
+  inviterId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteEventsArgs = {
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInvitesArgs = {
+  inviterId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -14805,6 +14896,8 @@ export type ReferralCreator = {
 export type ReferralDashboard = {
   __typename?: 'ReferralDashboard';
   celebrations: Scalars['Boolean']['output'];
+  /** Whether contributor points are on: show the Community builder bar and its footnote. */
+  contributorPoints: Scalars['Boolean']['output'];
   counts: ReferralCounts;
   deals: Array<ReferralDeal>;
   name: Scalars['String']['output'];
@@ -19240,6 +19333,9 @@ export type ResolversTypes = ResolversObject<{
   AdminPartnerDeveloperEmailResult: ResolverTypeWrapper<AdminPartnerDeveloperEmailResult>;
   AdminPartnerDeveloperModerationResult: ResolverTypeWrapper<AdminPartnerDeveloperModerationResult>;
   AdminReferralClaim: ResolverTypeWrapper<AdminReferralClaim>;
+  AdminReferralInvite: ResolverTypeWrapper<AdminReferralInvite>;
+  AdminReferralInviteBlocks: ResolverTypeWrapper<AdminReferralInviteBlocks>;
+  AdminReferralInviteEvent: ResolverTypeWrapper<AdminReferralInviteEvent>;
   AllUserPlaylistsResult: ResolverTypeWrapper<AllUserPlaylistsResult>;
   AnalyticsConsent: ResolverTypeWrapper<AnalyticsConsent>;
   Angle: ResolverTypeWrapper<Angle>;
@@ -20168,6 +20264,9 @@ export type ResolversParentTypes = ResolversObject<{
   AdminPartnerDeveloperEmailResult: AdminPartnerDeveloperEmailResult;
   AdminPartnerDeveloperModerationResult: AdminPartnerDeveloperModerationResult;
   AdminReferralClaim: AdminReferralClaim;
+  AdminReferralInvite: AdminReferralInvite;
+  AdminReferralInviteBlocks: AdminReferralInviteBlocks;
+  AdminReferralInviteEvent: AdminReferralInviteEvent;
   AllUserPlaylistsResult: AllUserPlaylistsResult;
   AnalyticsConsent: AnalyticsConsent;
   Angle: Angle;
@@ -21166,6 +21265,46 @@ export type AdminReferralClaimResolvers<
   retainedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   signedUpAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminReferralInviteResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminReferralInvite'] = ResolversParentTypes['AdminReferralInvite'],
+> = ResolversObject<{
+  activated?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  cohortMonth?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  dealAttributed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  excluded?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  livePoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  needsReview?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  referredUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  retained?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  signedUpAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  vetoed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminReferralInviteBlocksResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminReferralInviteBlocks'] =
+    ResolversParentTypes['AdminReferralInviteBlocks'],
+> = ResolversObject<{
+  allInvites?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  months?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminReferralInviteEventResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminReferralInviteEvent'] =
+    ResolversParentTypes['AdminReferralInviteEvent'],
+> = ResolversObject<{
+  action?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  adminId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26262,11 +26401,29 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSetReferralAlertsArgs, 'celebrations' | 'reminders'>
   >;
+  setReferralCohortPoints?: Resolver<
+    ResolversTypes['Int'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetReferralCohortPointsArgs, 'earnsPoints' | 'inviterId' | 'month' | 'reason'>
+  >;
   setReferralExclusion?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
     ContextType,
     RequireFields<MutationSetReferralExclusionArgs, 'dealId' | 'excluded' | 'reason' | 'userId'>
+  >;
+  setReferralInvitePoints?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetReferralInvitePointsArgs, 'earnsPoints' | 'reason' | 'referredUserId'>
+  >;
+  setReferralInviterPoints?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetReferralInviterPointsArgs, 'earnsPoints' | 'inviterId' | 'reason'>
   >;
   setSessionBoardPath?: Resolver<
     ResolversTypes['Session'],
@@ -27824,6 +27981,24 @@ export type QueryResolvers<
     RequireFields<QueryAdminReferralClaimsArgs, 'dealId'>
   >;
   adminReferralDeals?: Resolver<Array<ResolversTypes['ReferralDeal']>, ParentType, ContextType>;
+  adminReferralInviteBlocks?: Resolver<
+    ResolversTypes['AdminReferralInviteBlocks'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminReferralInviteBlocksArgs, 'inviterId'>
+  >;
+  adminReferralInviteEvents?: Resolver<
+    Array<ResolversTypes['AdminReferralInviteEvent']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminReferralInviteEventsArgs, 'referredUserId'>
+  >;
+  adminReferralInvites?: Resolver<
+    Array<ResolversTypes['AdminReferralInvite']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminReferralInvitesArgs, 'inviterId'>
+  >;
   allUserPlaylists?: Resolver<
     ResolversTypes['AllUserPlaylistsResult'],
     ParentType,
@@ -29364,6 +29539,7 @@ export type ReferralDashboardResolvers<
   ParentType extends ResolversParentTypes['ReferralDashboard'] = ResolversParentTypes['ReferralDashboard'],
 > = ResolversObject<{
   celebrations?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  contributorPoints?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   counts?: Resolver<ResolversTypes['ReferralCounts'], ParentType, ContextType>;
   deals?: Resolver<Array<ResolversTypes['ReferralDeal']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -31202,6 +31378,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AdminPartnerDeveloperEmailResult?: AdminPartnerDeveloperEmailResultResolvers<ContextType>;
   AdminPartnerDeveloperModerationResult?: AdminPartnerDeveloperModerationResultResolvers<ContextType>;
   AdminReferralClaim?: AdminReferralClaimResolvers<ContextType>;
+  AdminReferralInvite?: AdminReferralInviteResolvers<ContextType>;
+  AdminReferralInviteBlocks?: AdminReferralInviteBlocksResolvers<ContextType>;
+  AdminReferralInviteEvent?: AdminReferralInviteEventResolvers<ContextType>;
   AllUserPlaylistsResult?: AllUserPlaylistsResultResolvers<ContextType>;
   AnalyticsConsent?: AnalyticsConsentResolvers<ContextType>;
   Angle?: AngleResolvers<ContextType>;

@@ -20,6 +20,9 @@
     "total_one": "{{points}} point",
     "total_other": "{{points}} points"
   },
+  "period": {
+    "allTime": "All time"
+  },
   "row": {
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "A week on the wall",
@@ -96,7 +99,8 @@
     },
     "invites": {
       "title": "Invites",
-      "body": "When a climber you invited starts climbing, and again when they come back."
+      "body": "When a climber you invited starts climbing, and again when they come back.",
+      "taper": "Your first {{full}} invites each month earn full points, the next {{half}} earn half, and every one after that earns a little less again."
     },
     "limits": {
       "title": "Weekly limits",
@@ -111,7 +115,7 @@
       "sprayWalls": "Climbs on Spraywalls",
       "unverifiedBeta": "Beta links we can't check, such as TikTok"
     },
-    "takenBack": "Points are taken back if a send is deleted or made private, a climb is hidden or a video is removed.",
+    "takenBack": "Points are taken back if a send is deleted or made private, a climb is hidden, a video is removed or an invite no longer counts.",
     "rungs": {
       "title": "Rungs",
       "body": "Your rung goes up with your total points, across every board."

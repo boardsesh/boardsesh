@@ -8,9 +8,13 @@
  *   setting, `poster_week` → beta. Each replans exactly the earner's rows of
  *   that family with that `bucket`, never by `earned_at`: a late rating field
  *   keeps its bundle's week.
- * - `referral_cohort`, or any key this version cannot read, has no planner
- *   here, so it stays in the outbox for a version that has one (the referral
- *   planner, #8934, or a newer replica mid-deploy).
+ * - `referral_cohort` → referral (`referral-integration.md` 8.3): the
+ *   inviter's invites of one signup month, from the `referrals` rows of the
+ *   inviter and the stored referral cutoff. A caller that plans cohorts first
+ *   closes them over shared invitees and locks their inviters
+ *   (referral-facts.ts, referral-progress.ts).
+ * - Any key this version cannot read has no planner here, so it stays in the
+ *   outbox for a version that has one (a newer replica mid-deploy).
  *
  * Expansion keys never reach this file: expansions.ts turns them into bucket
  * keys first.
@@ -22,6 +26,7 @@ import {
   planBetaRows,
   planClimbingRows,
   planRatingRows,
+  planReferralRows,
   planSettingRows,
   type BetaFact,
   type BetaPlanFacts,
@@ -29,6 +34,8 @@ import {
   type ContributionKindFamily,
   type ContributionPriceVersion,
   type DesiredRow,
+  type ExistingRow,
+  type ReferralFacts,
   type RowDiffPlan,
 } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
@@ -37,16 +44,19 @@ import { createBetaReader } from './beta-reader';
 import { loadBetaClosure, loadClimbingClosure, loadRatingClosure, loadSettingClosure, planScopeOf } from './closures';
 import { createFactReader, type FactReader, type UserWeekRef } from './fact-reader';
 import { createGradeReader } from './grade-reader';
+import { readReferralCutoff } from './referral-cutoff';
+import { readReferralFacts } from './referral-facts';
 import { revokeReasonFor } from './revoke-reason';
 
-/** The families planned here; referral waits for #8934. */
-export type PlannedFamily = Exclude<ContributionKindFamily, 'referral'>;
+/** The families planned here: every one. */
+export type PlannedFamily = ContributionKindFamily;
 
 const FAMILY_OF_GROUP: Readonly<Record<string, PlannedFamily>> = {
   climber_week: 'climbing',
   rater_week: 'rating',
   setter_week: 'setting',
   poster_week: 'beta',
+  referral_cohort: 'referral',
 };
 
 /** Per family, the (earner, bucket) pairs to replan, keyed by `earnerBucketKey`. */
@@ -59,7 +69,7 @@ export type GroupScopes = {
 };
 
 export function emptyReplanScopes(): ReplanScopes {
-  return { climbing: new Map(), rating: new Map(), setting: new Map(), beta: new Map() };
+  return { climbing: new Map(), rating: new Map(), setting: new Map(), beta: new Map(), referral: new Map() };
 }
 
 export function scopesForGroups(groupKeys: Iterable<string>): GroupScopes {
@@ -90,6 +100,7 @@ function planAll(facts: LoadedFacts, scopes: ReplanScopes, priceVersions?: reado
     ...(facts.rating ? planRatingRows(priced(facts.rating), planScopeOf(scopes.rating)) : []),
     ...(facts.setting ? planSettingRows(priced(facts.setting), planScopeOf(scopes.setting)) : []),
     ...(facts.beta ? planBetaRows(priced(facts.beta), planScopeOf(scopes.beta)) : []),
+    ...(facts.referral ? planReferralRows(priced(facts.referral), planScopeOf(scopes.referral)) : []),
   ];
 }
 
@@ -98,10 +109,16 @@ type LoadedFacts = {
   rating?: ContributionFacts;
   setting?: ContributionFacts;
   beta?: BetaPlanFacts;
+  referral?: ReferralFacts;
 };
 
 /** Each scoped family's fact closure, loaded once however many times it is planned. */
-async function loadFacts(transaction: FeedTransaction, reader: FactReader, scopes: ReplanScopes): Promise<LoadedFacts> {
+async function loadFacts(
+  transaction: FeedTransaction,
+  reader: FactReader,
+  scopes: ReplanScopes,
+  referralCutoff: Date | null,
+): Promise<LoadedFacts> {
   const facts: LoadedFacts = {};
   if (scopes.climbing.size > 0) {
     facts.climbing = await loadClimbingClosure(reader, createGradeReader(transaction), [...scopes.climbing.values()]);
@@ -115,12 +132,25 @@ async function loadFacts(transaction: FeedTransaction, reader: FactReader, scope
   if (scopes.beta.size > 0) {
     facts.beta = await loadBetaClosure(reader, createBetaReader(transaction), [...scopes.beta.values()]);
   }
+  if (scopes.referral.size > 0) {
+    // Every row of each scoped inviter: positions rank the whole cohort, and the scope keeps the planned ones.
+    const inviterIds = [...scopes.referral.values()].map((cohort) => cohort.userId);
+    facts.referral = {
+      referrals: await readReferralFacts(transaction, inviterIds),
+      referralCutoff,
+      overrides: await reader.overrides(),
+    };
+  }
   return facts;
 }
 
 export type ScopedPlan = {
   desired: DesiredRow[];
   plan: RowDiffPlan;
+  /** The ledger rows in scope, live and revoked, that the diff was taken against. */
+  existing: ExistingRow[];
+  /** The referral cutoff the referral planner read. */
+  referralCutoff: Date | null;
   /** The beta rows the beta closure read: every row on each climb a scoped poster has one on. */
   betas: readonly BetaFact[];
   /** The same facts planned under `alternatePriceVersions`, when asked for; else empty. */
@@ -133,6 +163,12 @@ export type PlanScopesOptions = {
    * lifts every cap this way to count the candidates each cap clipped.
    */
   alternatePriceVersions?: readonly ContributionPriceVersion[];
+  /**
+   * The referral cutoff to plan against. Absent: the stored
+   * `contribution_state.referral_cutoff`. The dry run passes the stored value,
+   * or the current hour when none is stored yet.
+   */
+  referralCutoff?: Date | null;
 };
 
 /**
@@ -146,7 +182,11 @@ export async function planScopes(
   reader: FactReader = createFactReader(transaction),
   options: PlanScopesOptions = {},
 ): Promise<ScopedPlan> {
-  const facts = await loadFacts(transaction, reader, scopes);
+  let referralCutoff = options.referralCutoff ?? null;
+  if (options.referralCutoff === undefined && scopes.referral.size > 0) {
+    referralCutoff = await readReferralCutoff(transaction);
+  }
+  const facts = await loadFacts(transaction, reader, scopes, referralCutoff);
   const desired = planAll(facts, scopes);
   const alternate = options.alternatePriceVersions ? planAll(facts, scopes, options.alternatePriceVersions) : [];
   const betas = facts.beta?.betas ?? [];
@@ -171,10 +211,10 @@ export async function planScopes(
     existing.filter((row) => row.revokedAt !== null),
     (row) => revokeReasonFor(row, context),
   );
-  return { desired, plan, betas, alternate };
+  return { desired, plan, existing, betas, alternate, referralCutoff };
 }
 
 /** Plan the diff for every scoped bucket in one pass, inside the page's transaction. */
-export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<RowDiffPlan> {
-  return (await planScopes(transaction, scopes)).plan;
+export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<ScopedPlan> {
+  return planScopes(transaction, scopes);
 }

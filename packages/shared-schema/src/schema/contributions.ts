@@ -37,8 +37,12 @@ export const contributionsTypeDefs = /* GraphQL */ `
     day
     "An ISO week: period is its Monday, YYYY-MM-DD."
     week
-    "A UTC month: period is YYYY-MM."
-    month
+    """
+    A lifetime group, shown as "All time": period is "all". Only invite
+    (referral) groups, which never carry a date: a date would reveal when an
+    invited climber joined.
+    """
+    all
   }
 
   """
@@ -82,7 +86,9 @@ export const contributionsTypeDefs = /* GraphQL */ `
     """
     Live points of this UTC month (server time), counted the same way as
     lifetimePoints and filed by history period: an active week counts in the
-    month of its Monday. Equals the live points of this month's history groups.
+    month of its Monday. Equals the live points of this month's history
+    groups. Invite points are left out: invite groups are lifetime groups and
+    sit under All time, never in a month.
     """
     pointsThisMonth: Int!
     "Your rung. Null below the first rung: there is no rung 0."
@@ -112,7 +118,8 @@ export const contributionsTypeDefs = /* GraphQL */ `
   type ContributionHistoryGroup {
     """
     YYYY-MM-DD: the UTC day of the server time the points were earned, or the
-    ISO week's Monday for activeWeek. YYYY-MM for referral groups.
+    ISO week's Monday for activeWeek. "all" for referral groups, which are
+    lifetime groups and come first on the first page.
     """
     period: String!
     periodKind: ContributionHistoryPeriodKind!

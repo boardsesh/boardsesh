@@ -7,7 +7,8 @@
  * The sender has sent climbs by all three setters and rated the third, so
  * the third setter's climb holds setting rows and the sender holds rating rows.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import {
@@ -16,6 +17,11 @@ import {
   climbProposals,
   contributionDirty,
   contributionOverrides,
+  referralAccounts,
+  referralBonuses,
+  referralDeals,
+  referralReviews,
+  referrals,
   users,
 } from '@boardsesh/db/schema';
 import { contributionBetaKey, contributionClimbStateKey, contributionTickKey } from '@boardsesh/db/queries';
@@ -40,12 +46,20 @@ vi.mock('../../../graphql/resolvers/sessions/debounced-stats-publisher', () => (
   publishDebouncedSessionStats: vi.fn(),
 }));
 vi.mock('../../../graphql/resolvers/board-presence/stats', () => ({ queueBoardStatsPublish: vi.fn() }));
+// The sweep's activity read scans ticks; the referral hook cases set its answer directly.
+vi.mock('../../referrals/activity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../referrals/activity')>()),
+  readReferralActivity: vi.fn(),
+}));
 
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { climbMutations } from '../../../graphql/resolvers/climbs/mutations';
 import { applyProposalEffect, revertProposalEffect } from '../../../graphql/resolvers/social/proposals/effects';
 import { setContentPrivacy } from '../../privacy';
+import { setExclusion } from '../../referrals/admin';
+import { readReferralActivity } from '../../referrals/activity';
+import { refreshClaim } from '../../referrals/sweep';
 import { revokeContribution } from '../revoke';
 import { expandSourceKeys } from '../source-keys';
 import {
@@ -256,6 +270,82 @@ describe('contribution points replanned by non-tick writers', () => {
       ].sort(),
     );
     await db.delete(contributionOverrides);
+  });
+});
+
+describe('referral writers', () => {
+  const INVITER = SETTERS[0];
+  const ADMIN = SETTERS[1];
+  const HOUR_MS = 60 * 60 * 1000;
+  const signedUpAt = new Date(Date.now() - 2 * 24 * HOUR_MS);
+  let dealId = '';
+
+  /** What the sweep's activity read reports for the invitee. */
+  function activityIs(activatedAt: Date | null) {
+    vi.mocked(readReferralActivity).mockResolvedValue({ activatedAt, retainedAt: null, needsReview: false });
+  }
+
+  async function refreshAt(now: Date) {
+    const [row] = await db.select().from(referrals).where(eq(referrals.userId, SENDER));
+    await refreshClaim(row, now);
+  }
+
+  beforeEach(async () => {
+    const [deal] = await db
+      .insert(referralDeals)
+      .values({
+        userId: INVITER,
+        instagram: 'cp_hooks',
+        name: 'cphooks',
+        startsAt: new Date(Date.now() - 30 * 24 * HOUR_MS),
+        endsAt: new Date(Date.now() + 365 * 24 * HOUR_MS),
+        currency: 'USD',
+        budgetCents: 5000,
+        rules: [{ id: randomUUID(), target: 'activation', threshold: 1, repeats: 1, amountCents: 5000 }],
+      })
+      .returning({ id: referralDeals.id });
+    dealId = deal.id;
+    await db
+      .insert(referrals)
+      .values({ userId: SENDER, referrerId: INVITER, signedUpAt, dealId, checkAfter: signedUpAt });
+  });
+
+  afterEach(async () => {
+    for (const table of [referralReviews, referralBonuses, referrals, referralDeals]) {
+      await db.delete(table);
+    }
+    await db.delete(referralAccounts).where(inArray(referralAccounts.userId, ALL_USERS));
+    await db.delete(contributionDirty);
+  });
+
+  it('refreshClaim enqueues the invite on a presence flip, not on a moved timestamp', async () => {
+    const now = new Date();
+    activityIs(new Date(now.getTime() - HOUR_MS));
+    await refreshAt(now);
+    expect(await dirtyKeys()).toEqual([referralGroupKey(SENDER)]);
+    await db.delete(contributionDirty);
+
+    // Still activated, an hour earlier: the ledger reads only presence, so no key.
+    activityIs(new Date(now.getTime() - 2 * HOUR_MS));
+    await refreshAt(new Date(now.getTime() + HOUR_MS));
+    const [row] = await db.select().from(referrals).where(eq(referrals.userId, SENDER));
+    expect(row.activatedAt).toEqual(new Date(now.getTime() - 2 * HOUR_MS));
+    expect(await dirtyKeys()).toEqual([]);
+
+    activityIs(null);
+    await refreshAt(new Date(now.getTime() + 2 * HOUR_MS));
+    expect(await dirtyKeys()).toEqual([referralGroupKey(SENDER)]);
+  });
+
+  it('setExclusion enqueues the invite on a flip, and not on a repeat', async () => {
+    const input = { dealId, userId: SENDER, excluded: true, reason: 'test' };
+    expect(await setExclusion(ADMIN, input)).toBe(true);
+    expect(await dirtyKeys()).toEqual([referralGroupKey(SENDER)]);
+    await db.delete(contributionDirty);
+    expect(await setExclusion(ADMIN, input)).toBe(false);
+    expect(await dirtyKeys()).toEqual([]);
+    expect(await setExclusion(ADMIN, { ...input, excluded: false })).toBe(true);
+    expect(await dirtyKeys()).toEqual([referralGroupKey(SENDER)]);
   });
 });
 

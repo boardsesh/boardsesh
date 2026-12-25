@@ -12,6 +12,7 @@ describe('contribution-points-rebuild script arguments', () => {
     });
     expect(parseRebuildArgs(['start', '--plan-only'])).toEqual({ action: 'start', planOnly: true });
     expect(parseRebuildArgs(['status'])).toEqual({ action: 'status' });
+    expect(parseRebuildArgs(['referral-cutoff', 'init'])).toEqual({ action: 'referral-cutoff', subcommand: 'init' });
   });
 
   it('refuses an unknown command, a flag of another command and a repeated flag', () => {
@@ -24,6 +25,9 @@ describe('contribution-points-rebuild script arguments', () => {
     );
     expect(() => parseRebuildArgs(['start', '--baseline=a.json'])).toThrow(/Unknown or repeated/);
     expect(() => parseRebuildArgs(['dry-run', '--baseline='])).toThrow(/needs a file/);
+    expect(() => parseRebuildArgs(['referral-cutoff'])).toThrow(/Usage/);
+    expect(() => parseRebuildArgs(['referral-cutoff', 'init', 'init'])).toThrow(/Usage/);
+    expect(() => parseRebuildArgs(['referral-cutoff', 'advance'])).toThrow(/Usage/);
   });
 
   it('says where a rebuild stands without printing a position', () => {

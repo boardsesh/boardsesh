@@ -223,6 +223,11 @@ describe('vetoReplanKeys', () => {
     ]);
     expect(vetoReplanKeys('u', 'setting_later', 'kilter:c:sender')).toEqual([setterClimbGroupKey('kilter', 'c')]);
     expect(vetoReplanKeys('u', 'community_referral_retention', 'invitee')).toEqual([referralGroupKey('invitee')]);
+    expect(vetoReplanKeys('u', 'community_referral_activation', 'cohort:2026-03')).toEqual([
+      referralCohortGroupKey('u', '2026-03'),
+    ]);
+    // The inviter-wide block's caller enqueues the inviter's cohorts itself.
+    expect(vetoReplanKeys('u', 'community_referral_activation', 'inviter:*')).toEqual([]);
     expect(vetoReplanKeys('u', 'help_note', 'kilter:c')).toEqual([]);
     expect(expandChange({ type: 'veto', userId: 'u', kind: 'climb_first_send', sourceId: 'kilter:c' })).toEqual([
       climberClimbGroupKey('u', 'kilter', 'c'),

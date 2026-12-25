@@ -10,7 +10,10 @@ import {
   users,
   userProfiles,
 } from '@boardsesh/db/schema';
+import { referralGroupKey } from '@boardsesh/contribution-points';
 import { db } from '../../db/client';
+import { contributorsRecordableNow } from '../contribution-points/read-flag';
+import { enqueueContributionReplan } from '../contribution-points/enqueue';
 import { ensureLink, lockAccount, reserve } from './accounts';
 import { getCounts } from './dashboard';
 import { anniversary, dealInput, reviewInput, canReview, eligibleOccurrences } from './logic';
@@ -223,7 +226,9 @@ export async function setExclusion(adminId: string, raw: unknown) {
     await tx
       .insert(referralReviews)
       .values({ adminId, dealId, referredUserId: userId, action: excluded ? 'excluded' : 'restored', reason });
-    await reconcile(tx, deal.userId, dealId);
+    await reconcile(tx, deal.userId, dealId, { contributors: contributorsRecordableNow(deal.userId) });
+    // An exclusion takes the invite's contributor points too; a restore gives them back (#8409).
+    await enqueueContributionReplan(tx, referralGroupKey(userId), 'referral_excluded');
     return true;
   });
 }

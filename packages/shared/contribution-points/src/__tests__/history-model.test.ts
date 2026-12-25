@@ -5,6 +5,7 @@ import {
   groupHistorySections,
   historyCopyKeyFor,
   historyReasonFor,
+  LIFETIME_PERIOD,
   type HistoryLedgerRow,
 } from '../history-model';
 
@@ -211,6 +212,8 @@ describe('revoke reasons', () => {
     expect(historyReasonFor('setting_early', 'climb_hidden')).toBe('climbHidden');
     expect(historyReasonFor('help_rating_grade', 'climb_draft')).toBe('climbDraft');
     expect(historyReasonFor('community_referral_retention', 'send_removed')).toBe('inviteRemoved');
+    expect(historyReasonFor('community_referral_activation', 'invite_removed')).toBe('inviteRemoved');
+    expect(historyReasonFor('setting_early', 'invite_removed')).toBe('inviteRemoved');
     expect(historyReasonFor('setting_early', null)).toBe('corrected');
   });
 });
@@ -223,22 +226,39 @@ describe('referral rows', () => {
   ) =>
     ledgerRow({ kind, sourceId: referredUserId, points: 10, earnedAt, boardType: null, climbUuid: null, angle: null });
 
-  it('group by month only, one row per milestone, at the end of the month', () => {
+  it('are lifetime groups, one per milestone across months, ahead of the newest month (owner decision 7)', () => {
     const groups = buildHistoryGroups(
       [
         referralRow('a', DEC_3),
         referralRow('b', DEC_9),
+        referralRow('c', NOV_20),
         referralRow('a', DEC_9, 'community_referral_retention'),
         ledgerRow(),
       ],
       showAll,
     );
-    expect(groups.map((group) => [group.period, group.kindGroup])).toEqual([
-      ['2026-12-03', 'settingEarly'],
-      ['2026-12', 'referralActivation'],
-      ['2026-12', 'referralRetention'],
+    expect(groups.map((group) => [group.period, group.periodKind, group.kindGroup])).toEqual([
+      [LIFETIME_PERIOD, 'all', 'referralActivation'],
+      [LIFETIME_PERIOD, 'all', 'referralRetention'],
+      ['2026-12-03', 'day', 'settingEarly'],
     ]);
-    expect(groups[1]).toMatchObject({ periodKind: 'month', count: 2, points: 20, copyKey: 'row.referralActivation' });
+    expect(groups[0]).toMatchObject({ count: 3, points: 30, climb: null, copyKey: 'row.referralActivation' });
+  });
+
+  it('one taken-back group per kind reads "Invite no longer counts"; superseded rows stay hidden', () => {
+    const groups = buildHistoryGroups(
+      [
+        referralRow('a', DEC_3),
+        { ...referralRow('b', DEC_3), revokedAt: DEC_9, revokeReason: 'invite_removed' },
+        { ...referralRow('c', NOV_20), revokedAt: DEC_9, revokeReason: 'corrected' },
+        { ...referralRow('d', NOV_20), revokedAt: DEC_9, revokeReason: 'superseded' },
+      ],
+      showAll,
+    );
+    expect(groups.map((group) => [group.revoked, group.reason, group.count, group.points])).toEqual([
+      [false, null, 1, 10],
+      [true, 'inviteRemoved', 2, 20],
+    ]);
   });
 
   it('stay out entirely below the 5-signup display floor', () => {
@@ -246,7 +266,23 @@ describe('referral rows', () => {
   });
 });
 
-describe('month sections', () => {
+describe('sections', () => {
+  it('"All time" comes first, then months newest first', () => {
+    const sections = buildHistorySections(
+      [
+        ledgerRow({ points: 12 }),
+        ledgerRow({ earnedAt: NOV_20, points: 64 }),
+        ledgerRow({ kind: 'community_referral_activation', sourceId: 'a', points: 10, earnedAt: NOV_20 }),
+      ],
+      showAll,
+    );
+    expect(sections.map((section) => [section.month, section.livePoints])).toEqual([
+      [LIFETIME_PERIOD, 10],
+      ['2026-12', 12],
+      ['2026-11', 64],
+    ]);
+  });
+
   it('newest month first, with live points only', () => {
     const sections = buildHistorySections(
       [
@@ -265,12 +301,15 @@ describe('month sections', () => {
 
 describe('served groups', () => {
   it('joins one month split over two pages into one section', () => {
-    const pageOne = [{ period: '2026-12-09', points: 12, revoked: false }];
+    const pageOne = [
+      { period: LIFETIME_PERIOD, periodKind: 'all', points: 20, revoked: false },
+      { period: '2026-12-09', periodKind: 'day', points: 12, revoked: false },
+    ] as const;
     const pageTwo = [
-      { period: '2026-12-02', points: 5, revoked: true },
-      { period: '2026-12', points: 20, revoked: false },
-      { period: '2026-11-20', points: 64, revoked: false },
-    ];
+      { period: '2026-12-02', periodKind: 'day', points: 5, revoked: true },
+      { period: '2026-11-30', periodKind: 'week', points: 5, revoked: false },
+      { period: '2026-11-20', periodKind: 'day', points: 64, revoked: false },
+    ] as const;
     expect(
       groupHistorySections([...pageOne, ...pageTwo]).map((section) => [
         section.month,
@@ -278,8 +317,9 @@ describe('served groups', () => {
         section.groups.length,
       ]),
     ).toEqual([
-      ['2026-12', 32, 3],
-      ['2026-11', 64, 1],
+      [LIFETIME_PERIOD, 20, 1],
+      ['2026-12', 12, 2],
+      ['2026-11', 69, 2],
     ]);
   });
 

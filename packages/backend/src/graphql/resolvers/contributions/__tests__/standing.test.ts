@@ -2,8 +2,10 @@
  * `myContributionStanding` against the real test Postgres (#8409): the four
  * category totals, "points this month" and the rung, all through the referral
  * display floor (science-alignment 4.4): below 5 counted signups community
- * points are left out of the total, the split, the month and the rung, and
- * from 5 they show. Nothing is revoked either way.
+ * points are left out of the total, the split and the rung, and from 5 they
+ * show. Nothing is revoked either way. "This month" never holds invite points:
+ * they sit in the lifetime groups, so the month heading adds up to its rows.
+ * Both reads answer null to a climber the flag is off for.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray } from 'drizzle-orm';
@@ -90,11 +92,11 @@ describe('myContributionStanding', () => {
       { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: OCT_30, points: 1 },
     ];
     await insertLedgerRows(seeds);
-    const livePointsThisMonth = (includeCommunity: boolean) =>
-      seeds
-        .filter((seed) => !seed.revokeReason && utcMonth(seed.earnedAt) === utcMonth(new Date()))
-        .filter((seed) => includeCommunity || !seed.kind.startsWith('community_'))
-        .reduce((sum, seed) => sum + (seed.points ?? 2), 0);
+    // Invite points never count in the month, above the floor or below it.
+    const livePointsThisMonth = seeds
+      .filter((seed) => !seed.revokeReason && utcMonth(seed.earnedAt) === utcMonth(new Date()))
+      .filter((seed) => !seed.kind.startsWith('community_'))
+      .reduce((sum, seed) => sum + (seed.points ?? 2), 0);
 
     const withoutCommunity = STORED_TOTALS.lifetimePoints - COMMUNITY_POINTS;
     // The fixture's point: hiding the invites moves the climber down a rung.
@@ -105,16 +107,26 @@ describe('myContributionStanding', () => {
       ...STORED_TOTALS,
       lifetimePoints: withoutCommunity,
       communityPoints: 0,
-      pointsThisMonth: livePointsThisMonth(false),
+      pointsThisMonth: livePointsThisMonth,
       ...rungFields(withoutCommunity),
     });
 
     referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
-    expect(await standingOf(EARNER)).toEqual({
+    const standing = await standingOf(EARNER);
+    expect(standing).toEqual({
       ...STORED_TOTALS,
-      pointsThisMonth: livePointsThisMonth(true),
+      pointsThisMonth: livePointsThisMonth,
       ...rungFields(STORED_TOTALS.lifetimePoints),
     });
+    // The app titles this month with `pointsThisMonth` over this month's
+    // groups and the invites under All time: the heading adds up to its rows.
+    const history = await contributionQueries.myContributionHistory(undefined, { first: 50 }, contextFor(EARNER));
+    const groups = history?.groups ?? [];
+    const monthRowPoints = groups
+      .filter((group) => !group.revoked && group.period.startsWith(utcMonth(new Date())))
+      .reduce((sum, group) => sum + group.points, 0);
+    expect(standing?.pointsThisMonth).toBe(monthRowPoints);
+    expect(groups.filter((group) => group.period === 'all').map((group) => group.points)).toEqual([10]);
   });
 
   it('counts an active week in the month of its Monday, as the history files it', async () => {
@@ -141,6 +153,32 @@ describe('myContributionStanding', () => {
       .reduce((sum, group) => sum + group.points, 0);
     expect(history?.hasMore).toBe(false);
     expect(standing?.pointsThisMonth).toBe(historyMonthPoints);
+  });
+
+  it('answers null to a climber outside the QA tester list while the service-wide answer is on', async () => {
+    // PostHog as it answers during QA: on for the service id and the testers only.
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
+    vi.stubEnv('POSTHOG_PROJECT_KEY', 'phc_test');
+    vi.stubEnv('POSTHOG_HOST', '');
+    __resetContributionPointsFlagForTests();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: URL | string, init: { body: string }) => {
+        const distinctId: string = JSON.parse(init.body).distinct_id;
+        const enabled = distinctId === 'system:contribution-points' || distinctId === EARNER;
+        return { ok: true, json: async () => ({ flags: { 'contribution-points': { enabled } } }) };
+      }),
+    );
+    try {
+      await insertLedgerRows([{ kind: 'climb_first_send', climbUuid: CLIMB_A, earnedAt: new Date(), points: 5 }]);
+      expect(await standingOf(NEW_CLIMBER)).toBeNull();
+      expect(
+        await contributionQueries.myContributionHistory(undefined, { first: 50 }, contextFor(NEW_CLIMBER)),
+      ).toBeNull();
+      expect(await standingOf(EARNER)).toMatchObject({ pointsThisMonth: 5 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('has no rung below the first floor, and reads zeros for a climber with no totals row', async () => {

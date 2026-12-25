@@ -24,11 +24,14 @@
   "achievements": "Logros",
   "achievement": {
     "firstInvite": "Primera invitación · Registros",
+    "communityBuilder": "Crea comunidad · Invitaciones que te dan puntos",
     "crewBuilder": "Forma tu grupo · Han empezado",
     "regularCrew": "Grupo habitual · Han vuelto",
     "ambassador": "Embajador · Han empezado"
   },
   "contribution": "Guardamos tus invitaciones. Los puntos de contribución aún no están disponibles.",
+  "contributionFootnote": "Cada mes, las primeras {{full}} personas que invitas y empiezan a escalar te dan {{activation}} puntos cada una, y {{retention}} más cuando vuelven. Los primeros puntos llegan {{activationDays}} días después de que se registren, y los de la vuelta a los {{retentionDays}} días.",
+  "seeYourPoints": "Ver tus puntos",
   "deal": "Colaboración · @{{handle}}",
   "dealStatus": {
     "active": "Activa",

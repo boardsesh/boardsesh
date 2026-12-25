@@ -78,6 +78,7 @@ describe('backend-owned authentication state', () => {
       .sort();
     expect(contributionTables).toEqual([
       'contribution_dirty',
+      'contribution_override_events',
       'contribution_overrides',
       'contribution_points',
       'contribution_send_blockers',
@@ -89,6 +90,7 @@ describe('backend-owned authentication state', () => {
     const sequences = [
       { name: 'contribution_points_id_seq', sequenceOwner: 'contribution_points' },
       { name: 'contribution_dirty_seq_seq', sequenceOwner: 'contribution_dirty' },
+      { name: 'contribution_override_events_id_seq', sequenceOwner: 'contribution_override_events' },
     ];
     const plan = fencePlan({
       schemas: ['public'],

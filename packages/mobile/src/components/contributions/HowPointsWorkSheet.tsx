@@ -2,7 +2,8 @@
 // what earns points (your own climbing, help, setting, invites), the weekly
 // limits, what never counts and when points are taken back. Read-only, so
 // Done sits trailing in the top bar and the body has no buttons. Limits are
-// named by kind, never by a number. Lines for kinds that are not live yet
+// named by kind, never by a number. Invites name the taper's tier sizes,
+// read from the price table in force. Lines for kinds that are not live yet
 // (notes, draft feedback, awards) arrive with those kinds.
 
 import { memo } from 'react';
@@ -13,6 +14,7 @@ import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { Text } from '../Text';
+import { currentReferralTaper } from './referral-taper';
 
 /** What earns, in the order of the header's split line, then the weekly limits. */
 const TERMS = ['climbing', 'setting', 'help', 'invites', 'limits'] as const;
@@ -60,6 +62,7 @@ export const HowPointsWorkSheet = memo(function HowPointsWorkSheet({
 /** The sheet's text, apart from the sheet so a story or a test can draw it on its own. */
 export const HowPointsWorkBody = memo(function HowPointsWorkBody() {
   const { t } = useTranslation('contributions');
+  const { full, half } = currentReferralTaper();
   return (
     <View style={styles.body} testID="how-points-work">
       <Text variant="body">{t('explain.intro')}</Text>
@@ -71,6 +74,12 @@ export const HowPointsWorkBody = memo(function HowPointsWorkBody() {
           <Text variant="subheadline" tone="secondary">
             {t(`explain.${term}.body`)}
           </Text>
+          {/* "Your first 3 invites each month earn full points…"; a table with no taper has nothing to say. */}
+          {term === 'invites' && full !== null && half !== null ? (
+            <Text variant="subheadline" tone="secondary">
+              {t('explain.invites.taper', { full, half })}
+            </Text>
+          ) : null}
         </View>
       ))}
       <View style={styles.block}>

@@ -77,4 +77,6 @@ export const recentMigrationsSQL = `
   DROP TRIGGER IF EXISTS trg_board_climb_aliases_contribution_update ON board_climb_aliases;
   DROP TRIGGER IF EXISTS trg_board_climb_aliases_contribution_delete ON board_climb_aliases;
   ${migration('0401_contribution_points_triggers')};
+  DROP TABLE IF EXISTS contribution_override_events;
+  ${migration('0402_contribution_referral_guards')};
 `;

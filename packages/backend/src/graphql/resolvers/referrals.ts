@@ -3,6 +3,14 @@ import { db } from '../../db/client';
 import { claimReferral, claimUsername, eligibility, searchCreators } from '../../services/referrals/accounts';
 import { claims, createDeal, endDeal, lookupAccount, reviewBonus, setExclusion } from '../../services/referrals/admin';
 import { dashboard, listDeals, setPreferences } from '../../services/referrals/dashboard';
+import {
+  listInviteBlocks,
+  listInviteEvents,
+  listInvites,
+  setReferralCohortPoints,
+  setReferralInvitePoints,
+  setReferralInviterPoints,
+} from '../../services/contribution-points/referral-veto';
 import { applyRateLimit, requireAuthenticated } from './shared/helpers';
 import { requireAdmin } from './social/roles';
 
@@ -38,6 +46,22 @@ export const referralQueries = {
     await admin(ctx);
     return claims(dealId);
   },
+  adminReferralInvites: async (_: unknown, { inviterId }: { inviterId: string }, ctx: ConnectionContext) => {
+    await admin(ctx);
+    return listInvites(inviterId);
+  },
+  adminReferralInviteEvents: async (
+    _: unknown,
+    { referredUserId }: { referredUserId: string },
+    ctx: ConnectionContext,
+  ) => {
+    await admin(ctx);
+    return listInviteEvents(referredUserId);
+  },
+  adminReferralInviteBlocks: async (_: unknown, { inviterId }: { inviterId: string }, ctx: ConnectionContext) => {
+    await admin(ctx);
+    return listInviteBlocks(inviterId);
+  },
 };
 export const referralMutations = {
   claimReferral: async (_: unknown, { name }: { name?: string | null }, ctx: ConnectionContext) =>
@@ -53,4 +77,11 @@ export const referralMutations = {
     reviewBonus(await admin(ctx), input),
   setReferralExclusion: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
     setExclusion(await admin(ctx), args),
+  // Contributor points only (#8409 PR 8): never cash, never `referrals.excluded`.
+  setReferralInvitePoints: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
+    setReferralInvitePoints(await admin(ctx), args),
+  setReferralCohortPoints: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
+    setReferralCohortPoints(await admin(ctx), args),
+  setReferralInviterPoints: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
+    setReferralInviterPoints(await admin(ctx), args),
 };

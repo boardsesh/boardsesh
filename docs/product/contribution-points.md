@@ -15,6 +15,10 @@ PR in the #8409 stack, and referral rows by #8934.
 
 Every row has a kind, a price, a source and a bucket. The source names what
 the row is for, and at most one live row exists per earner, kind and source.
+An invite row has a second guard: at most one live row per invited climber
+and kind across every inviter (`contribution_points_referral_once_idx`).
+The worker skips an invite restore or insert that index would refuse, so a
+moved invite never rolls back a page.
 The bucket is the ISO week (UTC) the row is capped in, read from server time.
 
 | Kind | Category | Source | Points | When |
@@ -30,7 +34,7 @@ The bucket is the ISO week (UTC) the row is capped in, read from server time.
 | `help_beta_alternative` | help | climb and video | 10 | every other earning video |
 | `setting_early` | setting | climb and sender | 3 | a sender ranked 1 to 10 on your climb |
 | `setting_later` | setting | climb and sender | 1 | a sender ranked 11 to 50 |
-| `community_referral_activation`, `community_referral_retention` | community | invitee | 10, 20 | reserved for #8934 |
+| `community_referral_activation`, `community_referral_retention` | community | invitee | 10, 20 by taper | an invitee you brought in started climbing (signup + 7 days), then came back (signup + 28 days) |
 
 A rating bundle is one rater, climb and angle. Up to 30 bundles a week earn,
 and a bundle takes a slot only when one of its fields earns. A poster earns at
@@ -40,13 +44,36 @@ remainder. The strength bonus is `min(5, floor(V / 2))` of the climb's current
 grade at that angle: a confirmed or provisional crowd grade, or on MoonBoard a
 real catalogue benchmark.
 
+Referral rows follow a taper over each signup-month cohort (deviation D12,
+owner override of 21 Dec 2026) instead of the model's cap of 3 invitees
+(`model.py:315-344`). The cohort is an inviter's referrals signed up in one
+UTC month. Invitees that activated, are not excluded or self-referrals, and
+whose activation is not vetoed (on its own, by a month block or by an
+inviter block, see "Invite vetoes") are ranked by signup time, then referred
+id.
+Positions 1 to 3 earn 10 and 20, positions 4 to 10 earn 5 and 10, and every
+later position earns 2 and 5. A retention row keeps its invitee's position.
+A veto, an exclusion or a deleted invitee frees its position, so later
+invitees move up and their rows are superseded at the new price. The tail is
+open: there is no ceiling (owner decision 6). `referralCohortCeiling` and a
+last tier that pays 0 are both built, so bounding it is a new price version.
+A ceiling is spent in `earned_at` order (position, then activation first, on
+a tie), not position by position as spec 3.1(a) first said: a retention set
+before day 28 must never take budget from a later invitee's activation row
+that is already written. A ceiling below what positions 1 to 3 earn (90
+today), or a 0-point tier from position 3 or earlier, fails validation,
+because it would stop a cohort from ever unlocking Community builder.
+The dry-run metric for D12 is the tier distribution.
+
 "Help" is the karma category: rating and beta rows count toward both the Rung
 and karma. Climbing, setting and community rows count toward the Rung only.
 
 Prices and caps live in `CONTRIBUTION_PRICE_VERSIONS` (`packages/shared/contribution-points/src/values.ts`).
 A retune appends a version with a start date. A row keeps the price of the
 version in force at its `earned_at` and stores that version in
-`config_version`, so a retune never reprices old rows. `earned_at` is always
+`config_version`, so a retune never reprices old rows. A referral row takes
+its tier and points from the version in force at the start of its signup
+month (`referralPriceFor`), so one cohort is never priced two ways. `earned_at` is always
 server time, never the climber's `climbed_at`.
 
 The level, "Rung", is a ladder over lifetime points of every category: 25, 60,
@@ -105,15 +132,15 @@ the referral floor is its section 4.4.
 | 10 | Verified video identity | Kept, for earning only | The model assumes usable, deduplicated video upstream. Unverified rows still block "first" |
 | 11 | Own native send needed for beta | Dropped | The model pays any attributed, listed video not by the setter. Filming a friend earns |
 | 12 | Referral: 3 help rows on 2 days | Dropped | Replaced by Codex's activation and retention signals (#8934) |
-| 13 | Referral: 5-signup vesting floor | Kept as a display floor only | Payout follows the model's cohort slots, which have no floor. Below 5 counted signups the points are hidden from everyone, the inviter included, and nothing is revoked (section 4.4) |
-| 14 | Referral: 10 a month | Replaced by 3 invitees per signup-month cohort | The model's referral cohort cap |
+| 13 | Referral: 5-signup vesting floor | Kept as a display floor only | Payout follows the cohort taper, which has no floor. Below 5 counted signups the points are hidden from everyone, the inviter included, and nothing is revoked (section 4.4) |
+| 14 | Referral: 10 a month | Replaced by a taper per signup-month cohort: 10 and 20, then 5 and 10 from the 4th invitee, then 2 and 5 from the 11th | The model's cap of 3 invitees, loosened by the owner (D12) |
 | 15 | Native only; `only_me` never earns; no drafts, hidden, unlisted or spray climbs | Kept, plus Kilter-detached ticks | The model's eligibility filter, and owner decision 6 |
 | 16 | Admin vetoes on (earner, kind, source) | Kept | Applied before the caps rank, so a veto frees one slot |
 | 17 | Server time for caps and `earned_at` | Kept | `climbed_at` only picks which tick counts |
 
 ## Tables
 
-All seven are backend-only; the web login can neither read nor write them.
+All eight are backend-only; the web login can neither read nor write them.
 
 | Table | Holds |
 | --- | --- |
@@ -121,9 +148,10 @@ All seven are backend-only; the web login can neither read nor write them.
 | `contribution_totals` | each earner's live lifetime, climbing, setting, help and community points, written with the ledger rows |
 | `contribution_tick_facts` | every native tick of any status that is not Kilter-detached, copied narrow with its canonical climb, with times as timestamptz. No foreign keys, so a deleted account's ticks can still be found |
 | `contribution_send_blockers` | imported sends on a climber and climb that also has a native send: the history that makes a native send "not first" |
-| `contribution_state` | one row: the feed cursor and `rebuild_cursor` |
+| `contribution_state` | one row: the feed cursor, `rebuild_cursor` and `referral_cutoff` (below) |
 | `contribution_dirty` | the outbox writers drop keys in (below) |
 | `contribution_overrides` | admin vetoes (below) |
+| `contribution_override_events` | the append-only audit of every admin veto and restore: who, when and why |
 
 ## The worker
 
@@ -137,13 +165,15 @@ One backend job writes every `contribution_*` table. Nothing else writes them.
 | Page | one transaction: up to 1,000 `logbook_changes` rows below the feed horizon, up to 500 `contribution_dirty` keys, and apart from those the oldest two `canon:` and two `climb_state:` keys |
 | Code | `packages/backend/src/services/contribution-points/` (`worker.ts`, `tail.ts`) |
 
-Each page:
+Each run starts with the hourly referral cutoff step (next section). Then
+each page:
 
 1. reads the tick changes after the cursor and refreshes `contribution_tick_facts`
    and `contribution_send_blockers`;
 2. reads the oldest outbox keys in `contribution_dirty`;
 3. replans every group those changes and keys touch, and writes the difference
-   to `contribution_points` and `contribution_totals`;
+   to `contribution_points` and `contribution_totals`. Invite cohorts first
+   lock their inviters (next section);
 4. closes deleted accounts (below);
 5. moves the cursor in `contribution_state` and deletes the keys it handled.
 
@@ -156,6 +186,60 @@ and the walk starts again from the first fact.
 
 A failed page rolls back whole. The next run reads the same page again, and a
 replayed page writes nothing.
+
+### Invites and the referral cutoff
+
+An invite row is written once its `earned_at` (signup + 7 days for
+activation, + 28 days for retention) is at or before
+`contribution_state.referral_cutoff`. The planner and the rebuild read that
+stored value, never the clock, so a rebuild equals the incremental ledger
+(`referral-cutoff.ts`).
+
+- **First cutoff.** Only an operator sets it: `start` (Route A) or
+  `referral-cutoff init` (Route B), see the runbook. While it is NULL the
+  worker writes no invite row, which leaves time to veto farmed invites first.
+- **Hourly step.** Each run first moves the cutoff to the start of the
+  current UTC hour, in its own short transaction, and writes a
+  `referral_cohort:<inviter>:<month>` key for each cohort whose activation or
+  retention window ended in between. The window query adds whole hours (168
+  and 672), because Postgres adds `interval '7 days'` in the session
+  TimeZone and gets 167 or 169 hours across a DST change.
+- **Daily backstop.** When the advance passes 04:00 UTC it writes a key for
+  every cohort instead (every inviter and month in `referrals` and in the
+  ledger), so drift from a writer that skipped its key lasts a day at most. It
+  tests the interval, so a worker idle through the whole 04:00 hour still runs
+  it on its next advance. One key per cohort: past 100,000 referrals, revisit
+  the schedule.
+- **During a rebuild** the step still runs. Invite keys never wait for the
+  facts backfill: the referral planner reads only `referrals`, the overrides
+  and the cutoff, never a tick fact, so a held page still replans
+  `referral:` and `referral_cohort:` keys. An admin exclusion or veto then
+  lands within minutes, not after hours of backfill.
+
+A page that plans invite cohorts closes over shared invitees: it adds the
+cohort of every invitee's current `referrals` row and of any live invite row
+naming that invitee, until no new cohort appears. A moved invite's old and new
+inviter are then in one diff, so the revoke always comes first. It then locks
+the inviters in id order: their `users` rows `FOR KEY SHARE`, then their
+`referral_accounts` rows `FOR UPDATE` (`lockInviters`), before any ledger row.
+Codex's referral writers take the `referral_accounts` row first too
+(`lockAccount`), so the two never deadlock, and an account deletion waits for
+the page instead of cascading under it. An inviter whose account is gone is
+skipped: their cohorts plan to nothing and the keys clear.
+
+A page then records the inviter's referral progress (`recordProgress`).
+With the `contribution-points` flag on, a tail page that writes an activation
+row earned within 48 hours of the cutoff may alert; historic credit is
+silent, and so is every page while a rebuild is requested or running (its
+plan pages and the tail alike), so a backfill moves the stages without a
+burst of pushes. A loud page alerts only for the Community builder goals its
+fresh rows cross: it first records, silently, the count without them, so an
+inviter whose older rows reached a goal months ago is not congratulated for
+it again. With the flag off (shadow writes) every page records silently: the
+launch backfill runs then, and its stages must already be at their marks when
+the flag turns on, or the first invite event after it would alert for goals
+reached long ago. A fresh activation credited while a rebuild runs moves its
+stage silently, so that one celebration is lost; gap rebuilds are rare.
 
 ## Turning writes off and on
 
@@ -173,22 +257,27 @@ The switch stops writes only. Reads are gated separately by the
 
 Two GraphQL queries serve the signed-in climber, and only them: neither takes a
 user argument (`packages/backend/src/graphql/resolvers/contributions/`). Both
-answer null when signed out or while the `contribution-points` server flag is
-off ([feature-flags.md](../operations/feature-flags.md)).
+answer null when signed out or while the `contribution-points` flag is off for
+the service or for this climber (`isContributionPointsShownTo`,
+[feature-flags.md](../operations/feature-flags.md)), so during QA a climber
+outside the tester list gets no "Your points" row.
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
   and places the total on the rung ladder (`rungFor`). "This month" files a
   row by its history period, so an active week counts in the month of its ISO
   Monday: a week that began on Monday 30 November counts in November even when
-  its row was earned on 1 December. `pointsThisMonth` therefore always equals
-  the live points of the month's history groups. There is no age gate, so
+  its row was earned on 1 December. `pointsThisMonth` therefore equals the
+  live points of the month's history groups. It counts the same kinds as the
+  month sections, so invite points are never in it: invite groups are lifetime
+  groups (below), and a month total that moved when an invitee activated would
+  date them. There is no age gate, so
   there is no "points start on" date.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
   same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
-  the ISO week's Monday for active weeks; the month for referrals), climb,
-  kind group, live or taken back, and the shown reason. Each group says its
-  `periodKind` (`day`, `week`, `month`). First sends, strength and ratings of
+  the ISO week's Monday for active weeks; `all` for invites), climb, kind
+  group, live or taken back, and the shown reason. Each group says its
+  `periodKind` (`day`, `week`, `all`). First sends, strength and ratings of
   one period share a group across climbs; setting and beta group per climb.
   `superseded` rows are left out. A test feeds the same rows, one of every
   live kind, to both and compares them in page order. The reader imports
@@ -201,6 +290,15 @@ off ([feature-flags.md](../operations/feature-flags.md)).
   the previous month is filed under that month, so a month's read reaches a
   week past its end on `earned_at`. A cursor the server did not write is
   refused as `BAD_USER_INPUT`.
+- Invite (referral) rows are **lifetime groups** (`history-lifetime.ts`,
+  owner decision 7): one live group per invite kind and one "Invite no longer
+  counts" group per kind, counting invitees, period `all`, shown as "All
+  time". They come first on the first page; their cursor's `monthKey` is
+  `LIFETIME_MONTH_KEY` (-1,000,000), below every real month, and month reads
+  never include the referral family. A month group would split one signup
+  cohort across pages (its rows land at signup + 7 and + 28 days) and date one
+  invitee's signup; the invitee agreed to totals only. So the API never returns
+  a date for an invite row.
 
 What the history never shows: `actor_id`, `tick_uuid` or `source_id`; the
 stored revoke reason (another climber's choice always reads `sendRemoved`;
@@ -211,11 +309,64 @@ which comes back as `climb: null, unreadableClimb: true`.
 The referral display floor (`displayedTotals`, science-alignment 4.4) applies
 to both reads: below 5 counted signups the standing leaves community points
 out of the total, the split, the month and the rung, and the history leaves
-referral groups out. From 5 they show, by month only. Nothing is revoked, so
-the points appear the day the inviter reaches 5. Until the referrals table
-ships (#8934) nobody has a counted signup, so `referral-floor.ts` answers 0;
-the referral ledger step replaces it with the referral dashboard's
-`getCounts`.
+the invite groups out. From 5 they show, as lifetime groups only. Nothing is
+revoked, so the points appear the day the inviter reaches 5 and hide again if
+an exclusion takes them back to 4. Counted signups are the referral
+dashboard's own `signup` count (`getCounts`: non-excluded `referrals` rows by
+`referrer_id`), read by `referral-floor.ts`, so this floor and the dashboard's
+`visibleCounts` agree. Any future public rung read must go through it too.
+
+### Community builder and the flag
+
+The referral dashboard's `contributors` count (Community builder, threshold
+3) is invitees holding a live activation row (`countContributors`), so it
+moves at signup + 7 days, when the row is written, not when `activated_at` is
+set. It is filled only while the `contribution-points` flag is on, and never
+for a deal's counts, so no cash rule can read it.
+
+Two answers of that flag are read:
+
+- The service-wide answer (`system:contribution-points`) moves the alert
+  stages. The worker awaits it once per run. Codex's `reconcile` in
+  `claimReferral`, `refreshClaim` and `setExclusion` reads the cached answer
+  without waiting (`contributorsRecordableNow`), because it holds row
+  locks. Boot warms that cache; a cold cache reads as off and the next worker
+  run catches up. Both also read the inviter's own last answer from the
+  person flag's cache (`isContributionPointsHiddenNow`, never waits): an
+  inviter PostHog last answered off for is not recorded on a loud page, and
+  `reconcile` leaves their Community builder stage alone.
+- What the climber sees asks for their own `users.id` as well
+  (`isContributionPointsShownTo`: service-wide AND per person, both awaited).
+  During QA the service-wide answer is on for every climber, so only the
+  per-person answer keeps Community builder and Your points to testers.
+  `myContributionStanding` and `myContributionHistory` ask it. `dashboard()` asks it
+  before its transaction and returns it as `contributorPoints`; the app shows
+  the Community builder bar only then. `enqueueReferralPush` asks it before
+  queueing, and the delivery driver asks it before its validation
+  transaction (`referralContributorsShown`), so a Community builder push
+  reaches only a climber who sees points.
+
+**QA period.** A non-tester can cross a Community builder stage during QA.
+When the backend already holds their per-person answer (they opened the
+referral dashboard or Your points, or an earlier record asked in the
+background), their stage stays unadvanced instead of raising an alert that
+delivery would drop. Once they can see points, the next loud record for
+them (a claim, an exclusion, or a fresh activation page) celebrates it, at
+most once; a fresh activation page that first records the older count
+silently can still spend it. With no cached answer the record behaves as
+before the per-person check: the stage moves, the alert is queued, and
+delivery drops it, so that celebration is lost. Keep the QA period short:
+every week of it is a week of possibly lost Community builder pushes. No
+points or cash depend on it, and the bar always shows the live count.
+
+The bar shows the live count, like the other four achievements; the
+100 % alert fires once (stages are high-water marks).
+
+Cash stays independent (`referral-integration.md` 7): no ledger source
+imports Codex's cash modules (`referrals/rewards`, `referrals/admin`) or
+tables (`referral_deals`, `referral_bonuses`, `referral_reviews`);
+`referral-cash.test.ts` checks the imports and proves each side's actions
+leave the other's rows unchanged.
 
 ## The cursor and `rebuild_cursor`
 
@@ -265,9 +416,11 @@ tail page, so the ledger keeps one writer (`rebuild.ts`):
    climbers, Boardsesh setters, beta posters, and every earner and actor the
    ledger names. Replan each whole, every week they have in each family
    (climbing, rating, setting, beta) plus every week the ledger holds for
-   them, with the same planners as the incremental path. Then anonymise any
-   row still naming a deleted account. Referral rows are not replanned until
-   their planner lands (#8934).
+   them, with the same planners as the incremental path. Inviters are walked
+   too, every signup month they have in `referrals` or the ledger, against the
+   stored referral cutoff, with the same closure and locks as a tail page and
+   progress always silent. Then anonymise any row still naming a deleted
+   account.
 3. **totals:** recompute `contribution_totals` from the live rows, 1,000
    earners a page, and count the rows that had drifted.
 
@@ -344,9 +497,15 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
      beta pairs whose stored-text and parsed order disagree; first videos
      whose "wanted" flag flips when senders are counted by `climbed_at`;
      managed sends whose prefilled stars or grade earn nothing; and the worst `climb_state` expansion, the most (climber, week) pairs on one
-     climb. `notMeasured` names what one snapshot cannot give: referral slots
-     (no referral planner yet), grade churn between two days (compare two
-     dry runs) and NaN catalogue fallbacks;
+     climb. `notMeasured` names what one snapshot cannot give: grade churn
+     between two days (compare two dry runs) and NaN catalogue fallbacks;
+   - `referrals`: the cutoff it planned against and where it came from (the
+     stored one, or the current hour when none is set yet); rows and points
+     per taper tier and per signup month; cohorts of 11 or more invitees and
+     cohorts paying more than 195; the deal-attributed share; deal invitees
+     now excluded who would otherwise earn; D8 (Codex's activation rule
+     against the science model's) and D9 (inviters under 5 signups, whose
+     points are hidden); and the cohort count the daily backstop would write;
    - an adversarial profile: one farming account and 5 sock accounts over 90
      days, scored by the real planners. It reports the farmer's lifetime
      points, Rung and best week, and checks that the setter's weekly cap held.
@@ -362,8 +521,9 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
    vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts start
    ```
 
-   This only sets `rebuild_cursor = 'facts:'`. The worker does the work from
-   its next minute. After a planner or price change, add `--plan-only` to skip
+   This only sets `rebuild_cursor = 'facts:'` and, when no referral cutoff is
+   set yet, the first one (the current UTC hour; it prints which). The worker
+   does the work from its next minute. After a planner or price change, add `--plan-only` to skip
    the facts walk and start at the plan phase. `--plan-only` is refused while
    a rebuild is `requested` or in its facts phase, because the facts are not
    complete then: it changes nothing and says to run `start` without it.
@@ -378,6 +538,51 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
    worker logs one line per run with the pages, the phase, the rows written
    and the totals it corrected. While a rebuild is `requested` and nobody has
    started it, the worker warns at most once an hour.
+
+### First invite credit
+
+Invites are credited once the first referral cutoff is set. Until then
+nothing is credited.
+
+1. Run the dry run on the standby (step 1). Read the `referrals` lines: rows
+   and points per tier, cohorts of 11 or more, cohorts over 195, the
+   deal-attributed share, excluded deal invitees, D8 and D9.
+2. Deploy. The hourly step leaves a NULL cutoff alone.
+3. Review the top inviters and every large or expensive cohort, and veto
+   farmed invites, whole months of an inviter, or every invite of an
+   inviter (see "Invite vetoes"). A veto can exist before its row does, so
+   the first credit pass never writes it, and a month or inviter block also
+   covers invites that arrive after it.
+4. Set the first cutoff, one way only:
+   - the launch rebuild has not run: `start` covers invites (Route A);
+   - the ledger is already live: run
+     ```sh
+     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts referral-cutoff init
+     ```
+     (Route B). It sets the cutoff, writes a key for every cohort and prints
+     how many; normal worker pages credit them. The pass is done once no
+     invite key is left in the outbox:
+     ```sql
+     SELECT count(*) FROM contribution_dirty WHERE group_key LIKE 'referral%';
+     ```
+     The worker's `[ContributionPoints] Referral cohorts replanned` line counts
+     cohorts planned, not rows written, and the daily backstop logs it for
+     every cohort, so it never says when the pass is done.
+     It refuses to run twice, and before the worker's first run.
+     Celebrations go only to invites whose activation window ended in the 48
+     hours before `init`. An invite that crossed earlier, between deploy and
+     `init`, is credited silently and its inviter never gets that 50 % or
+     100 % Community builder push. Keep the gap between steps 2 and 4 short.
+5. Verify on the replica, read-only:
+   ```sql
+   SELECT count(*) FROM contribution_points WHERE kind IN ('community_referral_activation','community_referral_retention') AND revoked_at IS NULL;
+   SELECT count(*) FROM referrals WHERE excluded = false AND activated_at IS NOT NULL AND signed_up_at + interval '168 hours' <= (SELECT referral_cutoff FROM contribution_state);
+   ```
+   Once the outbox is drained, the first count equals the second, minus
+   activation vetoes, plus retention rows.
+
+Running both routes, or `start --plan-only` again, writes nothing new
+(`__tests__/referral-retroactive.test.ts`).
 
 `start` on a rebuild already running starts it again from the beginning,
 which is safe but repeats the walk: check `status` first. Before the worker's
@@ -428,7 +633,18 @@ touch the ledger, and the web login is fenced off it.
   an older replica may run the job. A replica from before source keys leaves
   `tick:`, `climb-state:` and `beta:` keys in place with that warning; the
   newer one replans them.
-- `referral:<user>` keys wait unread for the referral planner (#8934).
+
+Invite keys are group keys:
+
+| Key | Written by | The worker replans |
+| --- | --- | --- |
+| `referral:<invitee>` | the referral sweep (`refreshClaim`) when an invitee's activation or retention appears or goes; `setExclusion` on a flip; an invite veto | the invitee's current cohort and every cohort the ledger holds an invite row for them in, so a moved invite revokes on one side and inserts on the other |
+| `referral_cohort:<inviter>:<month>` | the hourly cutoff step, the daily backstop and `referral-cutoff init` | the cohort, closed over shared invitees (above) |
+
+A new claim writes no key: a new invitee is not activated and takes no
+position. A change of timestamp without a change of presence writes none
+either, because the planner reads only presence, `excluded` and the signup
+time.
 
 ### Catalogue triggers
 
@@ -485,7 +701,46 @@ replan the vetoed row in the same transaction. The planners treat an override
 as "never earns", so the worker revokes the row as `corrected` and a rebuild
 keeps it revoked. The keys are the package's `vetoReplanKeys`: only the
 earner's buckets that held the vetoed candidate, since a veto frees a cap slot
-and nothing else.
+and nothing else. `restoreContribution` deletes the override in force and
+drops the same keys, so the worker restores the row. Each veto and restore
+adds one row to the append-only `contribution_override_events` audit, in the
+same transaction; a repeated veto or restore changes nothing and adds none.
+
+### Invite vetoes in `/admin/affiliates`
+
+Global admins only. The "Invite points" panel looks up an inviter, lists every
+invite (personal and creator deal) by signup month with its live points, and
+vetoes or restores one invite (`setReferralInvitePoints`) or every invite of
+one month (`setReferralCohortPoints`, for invite farms). Every change needs a
+reason, and each invite shows its audit (`adminReferralInviteEvents`).
+
+- A veto covers both invite kinds and frees the invite's position, so later
+  invites in that month move up a tier.
+- A month veto vetoes every invite of the month and writes a lasting block
+  on the month: a `contribution_overrides` row of kind
+  `community_referral_activation` with `source_id` `cohort:YYYY-MM`. The
+  planner treats it as a veto of every invite of that inviter and month, so
+  an invite that joins the month later earns nothing and never takes a freed
+  top position. The month shows "Month vetoed". "Restore this month" shows
+  while the block or any invite veto is in force, and lifts both.
+- "Stop all invite points" (`setReferralInviterPoints`) writes the same kind
+  of block with `source_id` `inviter:*`: every invite of the account, in
+  every month, now and later, earns nothing, and Community builder drops with
+  it. It writes one audit row and a replan key for each of the inviter's
+  cohorts. "Resume invite points" lifts it; invite and month vetoes stay.
+  `adminReferralInviteBlocks` lists the blocks in force. No account id starts
+  with `cohort:` or `inviter:`, and the account-deletion rewrite touches only
+  account ids, so a block never collides with an invite veto.
+- It moves points only. `referrals.excluded`, bonuses and reviews stay as they
+  are, so an admin can take points off a deal invite and leave the creator's
+  bonus alone. Excluding a deal invite from its deal (`setExclusion`) still
+  removes both. Deal invitees earn points like personal ones (owner decision
+  1); cash bonuses never read the ledger.
+- A veto can be placed before the invite has a ledger row (step 3 of "First
+  invite credit"), and the first credit pass never writes it.
+- Both run under the inviter's `referral_accounts` lock (`lockAccount`) and
+  hold the invite's `referrals` row until commit, so a deleted invitee's
+  closure always sees the veto and anonymises it.
 
 ## Account deletion
 
@@ -504,7 +759,14 @@ key whose account is gone, the worker:
    the history still counts them as one sender.
 
 The earner keeps a "Send removed" row that names nobody. The deleted
-account's own rows and totals cascade with `user_id`. A key naming an account
+account's own rows and totals cascade with `user_id`.
+
+A deleted invitee also replans every cohort an invite row names them in
+(`referralCohortsOfActors`), so later invitees move up and the invitee's rows
+are revoked as `invite_removed` before step 3. Invite vetoes and their audit
+rows naming the invitee are rewritten, never deleted, to
+`source_id = 'closed:' || <lowest audit id>` for that inviter and invitee
+(the same token in both tables), so neither names the account. A key naming an account
 that still exists is dropped without touching anything.
 
 Other deletion paths that leave the change rows in place reach the same three

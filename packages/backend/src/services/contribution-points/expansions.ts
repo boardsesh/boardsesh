@@ -14,7 +14,9 @@
  * Reads are batched per key type, so a page of 1,000 tick changes reads each
  * table a handful of times. A catalog climb's sender ranks are never read:
  * only Boardsesh-authored climbs earn setting points. `climb_state` and
- * `canon` keys are expanded in pages elsewhere (outbox-pages.ts).
+ * `canon` keys are expanded in pages elsewhere (outbox-pages.ts). A
+ * `referral:<referred id>` key names its current cohort and every cohort
+ * with a ledger row for that invitee (referral-facts.ts).
  */
 import { and, inArray, isNull } from 'drizzle-orm';
 import { contributionPoints } from '@boardsesh/db/schema';
@@ -50,6 +52,7 @@ import {
   type ClimbRef,
   type FactReader,
 } from './fact-reader';
+import { expandReferralKeys } from './referral-facts';
 
 /** The parsed key of one type. `Extract` alone misses members whose `type` is a union (`climb_angle | grade`). */
 type KeyOf<Type extends ParsedGroupKey['type']> = ParsedGroupKey extends infer Key
@@ -237,5 +240,7 @@ export async function expandToBucketKeys(
   for (const key of gradeKeys) {
     bucketKeys.push(...gradeExpansion(key.angle, climbTicks.get(climbKeyOf(key)) ?? []));
   }
+  const referredIds = ofType('referral').map((key) => key.userId);
+  bucketKeys.push(...(await expandReferralKeys(transaction, referredIds)));
   return unique(bucketKeys).sort(compareKeys);
 }

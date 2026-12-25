@@ -33,7 +33,23 @@
  * partial, and planning from them would grant rows the rebuild then takes
  * back. Its plan phase replans everyone afterwards. The page reads and clears
  * only `account:` keys, because closing a deleted account still runs (nothing
- * may name it). Every other key stays for the first page that replans again.
+ * may name it), and the referral keys (`referral:`, `referral_cohort:`): the
+ * referral planner reads only `referrals`, the overrides and the stored
+ * cutoff, never a tick fact, so an admin exclusion or veto lands within
+ * minutes instead of after a backfill of hours. Every other key stays for the
+ * first page that replans again.
+ *
+ * While any rebuild runs (requested, facts, plan or totals), referral progress
+ * is recorded silently: a rebuild credits history silently (spec 4, 6.3), and
+ * the tail replanning a cohort before the plan phase reaches it must not turn
+ * that history loud.
+ *
+ * Referral cohorts (`referral-integration.md` 8.3) ride the same page: a
+ * `referral:` key expands to its cohorts, a closed account adds the cohorts of
+ * every invite row it caused (5.4), the cohorts close over shared invitees
+ * (5.3), and their inviters are locked before any ledger row (5.5). Each
+ * changed inviter's referral progress is recorded after the diff, loud only
+ * for an activation row earned within 48 hours of the cutoff (6.3).
  *
  * Outbox keys come in two kinds: group keys the planners read directly, and
  * source keys (`tick:`, `climb-state:`, `beta:`) that name what a writer
@@ -46,25 +62,19 @@
  * must see a key a writer bumped mid-page (`seq` moved), which would be a
  * serialization failure under REPEATABLE READ. The one exception is the
  * prune, which can delete rows between the feed check and the change read, so
- * the watermark is checked again after the read (`readChanges`). The worker
+ * the watermark is checked again after the read (tail-cursor.ts). The worker
  * is the only writer of every table it changes but the outbox, and
  * `contribution_state` is locked for the page, so a second worker waits
  * instead of writing beside it.
  */
 import { and, asc, eq, inArray, like, notLike, or, sql, type SQL } from 'drizzle-orm';
-import { contributionDirty, contributionState, logbookChanges } from '@boardsesh/db/schema';
+import { contributionDirty, contributionState } from '@boardsesh/db/schema';
 import { enqueueContributionDirty, parseContributionSourceKey } from '@boardsesh/db/queries';
 import { expandChange, parseGroupKey } from '@boardsesh/contribution-points';
 import { db, type Database } from '../../db/client';
 import { logger } from '../../utils/logger';
-import {
-  positionIsBefore,
-  readLogbookFeedState,
-  type FeedTransaction,
-  type LogbookFeedPosition,
-  type LogbookFeedState,
-} from '../logbook-feed';
-import { applyLedgerPlan, type AppliedCounts } from './apply';
+import type { FeedTransaction } from '../logbook-feed';
+import type { AppliedCounts } from './apply';
 import {
   anonymiseClosedAccounts,
   closedAccountKey,
@@ -82,18 +92,22 @@ import {
   type ContributionPageSizes,
   type PagedEntry,
 } from './outbox-pages';
-import { REBUILD_REQUESTED, formatRebuildCursor, holdsLedgerWrites, parseRebuildCursor } from './rebuild-cursor';
+import { referralCohortsOfActors } from './referral-facts';
+import { applyWithReferralProgress, prepareReferralScopes } from './referral-progress';
 import { isEmptyScopes, replanScopes, scopesForGroups } from './replan';
 import { expandSourceKeys } from './source-keys';
+import { CONTRIBUTION_CHANGE_PAGE_SIZE, readChanges } from './tail-cursor';
 import { syncTickFacts } from './tick-facts';
 
-export const CONTRIBUTION_CHANGE_PAGE_SIZE = 1000;
+export { CONTRIBUTION_CHANGE_PAGE_SIZE } from './tail-cursor';
 export const CONTRIBUTION_DIRTY_PAGE_SIZE = 500;
 
 export type ContributionPageResult = AppliedCounts & {
   changes: number;
   dirtyKeys: number;
   groups: number;
+  /** Referral cohorts (inviter and signup month) the page replanned. */
+  referralCohorts: number;
   anonymised: number;
   /** This page found a gap and asked for a full rebuild. */
   rebuildRequested: boolean;
@@ -102,126 +116,12 @@ export type ContributionPageResult = AppliedCounts & {
   hasMore: boolean;
 };
 
-type CursorRead = {
-  position: LogbookFeedPosition;
-  generation: string;
-  /** The stored rebuild position this page starts with. */
-  rebuildCursor: string | null;
-  horizon: string;
-  restarted: boolean;
-  rebuildPending: boolean;
-};
-
 const NOTHING_APPLIED: AppliedCounts = { inserted: 0, revoked: 0, superseded: 0, restored: 0 };
-
-/** A cursor the feed can no longer serve in full: another generation, or behind the prune. */
-function feedGapBehind(cursor: { feedGeneration: string } & LogbookFeedPosition, feed: LogbookFeedState): boolean {
-  return (
-    cursor.feedGeneration !== feed.generation ||
-    positionIsBefore({ txid: cursor.txid, seq: cursor.seq }, feed.prunedThrough)
-  );
-}
-
-/**
- * A gap starts a rebuild at once, but a requested one stays requested: the
- * launch backfill waits for the dry run and an operator.
- */
-function gapRebuildCursor(stored: string | null): string {
-  return parseRebuildCursor(stored).state === 'requested' ? REBUILD_REQUESTED : formatRebuildCursor('facts');
-}
-
-/** Restart the cursor at the horizon with this rebuild position. */
-async function requestRebuild(
-  transaction: FeedTransaction,
-  feed: LogbookFeedState,
-  rebuildCursor: string,
-): Promise<CursorRead> {
-  await transaction
-    .update(contributionState)
-    .set({
-      feedGeneration: feed.generation,
-      txid: feed.horizon,
-      seq: '0',
-      rebuildCursor,
-      updatedAt: sql`now()`,
-    })
-    .where(eq(contributionState.id, 1));
-  return {
-    position: { txid: feed.horizon, seq: '0' },
-    generation: feed.generation,
-    rebuildCursor,
-    horizon: feed.horizon,
-    restarted: true,
-    rebuildPending: true,
-  };
-}
-
-/** Lock the cursor row (creating it on the first run) and decide where this page starts. */
-async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
-  const feed = await readLogbookFeedState(transaction);
-  const initialized = await transaction
-    .insert(contributionState)
-    .values({ id: 1, feedGeneration: feed.generation, txid: feed.horizon, seq: '0' })
-    .onConflictDoNothing()
-    .returning({ id: contributionState.id });
-  const [cursor] = await transaction.select().from(contributionState).where(eq(contributionState.id, 1)).for('update');
-  if (initialized.length > 0) {
-    return requestRebuild(transaction, feed, REBUILD_REQUESTED);
-  }
-  if (feedGapBehind(cursor, feed)) {
-    return requestRebuild(transaction, feed, gapRebuildCursor(cursor.rebuildCursor));
-  }
-  return {
-    position: { txid: cursor.txid, seq: cursor.seq },
-    generation: cursor.feedGeneration,
-    rebuildCursor: cursor.rebuildCursor,
-    horizon: feed.horizon,
-    restarted: false,
-    rebuildPending: holdsLedgerWrites(cursor.rebuildCursor),
-  };
-}
-
-async function readChangePage(transaction: FeedTransaction, cursor: CursorRead) {
-  return transaction
-    .select({
-      txid: sql<string>`${logbookChanges.txid}::text`,
-      seq: sql<string>`${logbookChanges.seq}::text`,
-      tickUuid: logbookChanges.tickUuid,
-    })
-    .from(logbookChanges)
-    .where(
-      and(
-        sql`${logbookChanges.txid} < ${cursor.horizon}::xid8`,
-        sql`(${logbookChanges.txid}, ${logbookChanges.seq}) > (${cursor.position.txid}::xid8, ${cursor.position.seq}::bigint)`,
-      ),
-    )
-    .orderBy(asc(logbookChanges.txid), asc(logbookChanges.seq))
-    .limit(CONTRIBUTION_CHANGE_PAGE_SIZE);
-}
-
-/**
- * The cursor and its page of changes, with no change missing. Each READ
- * COMMITTED statement takes its own snapshot, so a prune batch that commits
- * after `readCursor` checked the watermark can delete rows past the cursor
- * before the change read runs. A batch raises the watermark in the transaction
- * that deletes, so a watermark read after the change read sees every delete
- * the change read missed; if the cursor is now behind it, the page is a gap.
- */
-async function readChanges(transaction: FeedTransaction) {
-  const cursor = await readCursor(transaction);
-  const changes = await readChangePage(transaction, cursor);
-  if (cursor.restarted) {
-    return { cursor, changes };
-  }
-  const feed = await readLogbookFeedState(transaction);
-  if (!feedGapBehind({ feedGeneration: cursor.generation, ...cursor.position }, feed)) {
-    return { cursor, changes };
-  }
-  return { cursor: await requestRebuild(transaction, feed, gapRebuildCursor(cursor.rebuildCursor)), changes: [] };
-}
 
 /** `canon:` and `climb_state:` keys, read on their own so a backlog of them never fills a page. */
 const PAGED_KEY_PATTERNS = ['canon:%', 'climb\\_state:%'];
+/** What a page reads while a rebuild holds ledger writes: account closures and referral replans. */
+const HELD_PAGE_KEY_PATTERNS = [`${closedAccountKey('')}%`, 'referral:%', 'referral\\_cohort:%'];
 
 async function readOutboxKeys(transaction: FeedTransaction, where: SQL | undefined, limit: number) {
   return transaction
@@ -235,30 +135,23 @@ async function readOutboxKeys(transaction: FeedTransaction, where: SQL | undefin
 type DirtyEntry = Awaited<ReturnType<typeof readOutboxKeys>>[number];
 
 /**
- * Oldest keys first. Referral keys wait for the referral planner (#8934),
- * left unread so they never fill a page. Paged keys are read apart, one more
+ * Oldest keys first. Paged keys are read apart, one more
  * of each type than a page works, so a long queue of them can't hold back the
  * keys behind it and a page still knows when some are left. While a rebuild
- * is pending, only the keys that close an account.
+ * is pending, only the keys that close an account or replan a referral cohort.
  */
 async function readDirtyPage(
   transaction: FeedTransaction,
   pagedKeys: number,
-  accountsOnly: boolean,
+  heldOnly: boolean,
 ): Promise<DirtyEntry[]> {
-  if (accountsOnly) {
-    return readOutboxKeys(
-      transaction,
-      like(contributionDirty.groupKey, `${closedAccountKey('')}%`),
-      CONTRIBUTION_DIRTY_PAGE_SIZE,
-    );
+  if (heldOnly) {
+    const held = or(...HELD_PAGE_KEY_PATTERNS.map((pattern) => like(contributionDirty.groupKey, pattern)));
+    return readOutboxKeys(transaction, held, CONTRIBUTION_DIRTY_PAGE_SIZE);
   }
   const otherKeys = await readOutboxKeys(
     transaction,
-    and(
-      notLike(contributionDirty.groupKey, 'referral%'),
-      ...PAGED_KEY_PATTERNS.map((pattern) => notLike(contributionDirty.groupKey, pattern)),
-    ),
+    and(...PAGED_KEY_PATTERNS.map((pattern) => notLike(contributionDirty.groupKey, pattern))),
     CONTRIBUTION_DIRTY_PAGE_SIZE,
   );
   const pagedEntries: DirtyEntry[] = [];
@@ -347,7 +240,7 @@ function sortOutbox(dirty: readonly DirtyEntry[], pagedKeys: number): OutboxPage
     if (parseContributionSourceKey(entry.groupKey) !== null) {
       page.planned.push(entry.groupKey);
       page.handled.push(entry);
-    } else if (parsed === null || parsed.type === 'referral' || parsed.type === 'referral_cohort') {
+    } else if (parsed === null) {
       page.leftKeys.push(entry.groupKey);
     } else if (paged && 'climbUuid' in parsed && paged.length < pagedKeys) {
       paged.push({ ...entry, boardType: parsed.boardType, climbUuid: parsed.climbUuid });
@@ -376,8 +269,20 @@ function climbAngleChangeCounts(groupKeys: readonly string[]): Map<string, numbe
   return counts;
 }
 
-/** Bucket keys of the expansion keys, then the ledger diff of their buckets. */
-async function replanKeys(transaction: FeedTransaction, groupKeys: readonly string[]) {
+/** What a page's replan does with referral progress (referral-progress.ts). */
+export type ContributionPageOptions = { contributorsEnabled: boolean };
+
+/**
+ * Bucket keys of the expansion keys, then the ledger diff of their buckets.
+ * Referral cohorts close over shared invitees and their inviters are locked
+ * before the diff reads a ledger row.
+ */
+async function replanKeys(
+  transaction: FeedTransaction,
+  groupKeys: readonly string[],
+  options: ContributionPageOptions,
+  alwaysSilent: boolean,
+) {
   const parsed = unique(groupKeys).flatMap((groupKey) => {
     const key = parseGroupKey(groupKey);
     return key ? [key] : [];
@@ -388,15 +293,23 @@ async function replanKeys(transaction: FeedTransaction, groupKeys: readonly stri
     climbAngleChangeCounts(groupKeys),
   );
   const { scopes } = scopesForGroups(bucketKeys);
-  const counts = isEmptyScopes(scopes)
-    ? NOTHING_APPLIED
-    : await applyLedgerPlan(transaction, await replanScopes(transaction, scopes));
-  return { counts, groups: bucketKeys.length };
+  const locked = await prepareReferralScopes(transaction, scopes);
+  const referralCohorts = scopes.referral.size;
+  if (isEmptyScopes(scopes)) {
+    return { counts: NOTHING_APPLIED, groups: bucketKeys.length, referralCohorts };
+  }
+  const scoped = await replanScopes(transaction, scopes);
+  const counts = await applyWithReferralProgress(transaction, scoped, locked, {
+    alwaysSilent,
+    contributorsEnabled: options.contributorsEnabled,
+  });
+  return { counts, groups: bucketKeys.length, referralCohorts };
 }
 
 export async function runContributionPage(
   database: Database = db,
   pageSizes: ContributionPageSizes = DEFAULT_CONTRIBUTION_PAGE_SIZES,
+  options: ContributionPageOptions = { contributorsEnabled: false },
 ): Promise<ContributionPageResult> {
   return database.transaction(async (transaction) => {
     await transaction.execute(
@@ -430,6 +343,7 @@ export async function runContributionPage(
     const closed = await removeClosedAccountFacts(transaction, [...outbox.accountIds, ...tickSync.removedFactUserIds]);
     let counts = NOTHING_APPLIED;
     let groups = 0;
+    let referralCohorts = 0;
     let enqueued = 0;
     if (!cursor.rebuildPending) {
       const reader = createFactReader(transaction);
@@ -445,14 +359,26 @@ export async function runContributionPage(
       // A writer's climb-state key becomes its canonical climb's `climb_state:` key, walked by later pages.
       await enqueueContributionDirty(transaction, sources.climbStateKeys, 'climb_state');
       enqueued += sources.climbStateKeys.length;
-      const replanned = await replanKeys(transaction, [
-        ...[...tickSync.changes, ...closed.changes, ...sources.changes].flatMap(expandChange),
-        ...tickSync.blockerGroupKeys,
-        ...sources.groupKeys,
-        ...canonGroupKeys,
-      ]);
+      const replanned = await replanKeys(
+        transaction,
+        [
+          ...[...tickSync.changes, ...closed.changes, ...sources.changes].flatMap(expandChange),
+          ...tickSync.blockerGroupKeys,
+          ...sources.groupKeys,
+          ...canonGroupKeys,
+          // A closed invitee's cohorts revoke its rows and move later invitees up (5.4).
+          ...(await referralCohortsOfActors(transaction, closed.userIds)),
+        ],
+        options,
+        cursor.rebuildActive,
+      );
       counts = replanned.counts;
       groups = replanned.groups;
+      referralCohorts = replanned.referralCohorts;
+    } else if (outbox.planned.length > 0) {
+      // Held page: only referral keys were read; they plan from `referrals` alone, never tick facts.
+      const replanned = await replanKeys(transaction, outbox.planned, options, true);
+      ({ counts, groups, referralCohorts } = replanned);
     }
     const closedRows = await anonymiseClosedAccounts(transaction, closed.userIds);
     await clearDirtyKeys(transaction, outbox.handled);
@@ -475,6 +401,7 @@ export async function runContributionPage(
       changes: changes.length,
       dirtyKeys: dirty.length,
       groups,
+      referralCohorts,
       anonymised: closedRows.anonymised,
       rebuildRequested: cursor.restarted,
       rebuildPending: cursor.rebuildPending,

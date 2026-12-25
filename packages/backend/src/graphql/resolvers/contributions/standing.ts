@@ -1,9 +1,9 @@
-import { and, eq, gte, isNull, ne, sql } from 'drizzle-orm';
-import { displayedTotals, rungFor, showsReferrals } from '@boardsesh/contribution-points';
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { displayedTotals, rungFor } from '@boardsesh/contribution-points';
 import { contributionPoints, contributionTotals } from '@boardsesh/db/schema';
 import type { ContributionStanding } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
-import { historyPeriodStart } from './history-groups';
+import { historyPeriodStart, MONTH_KINDS } from './history-groups';
 import { countedReferralSignups } from './referral-floor';
 
 /** The current UTC month's first instant, in database server time. */
@@ -17,15 +17,17 @@ const NO_TOTALS = { lifetimePoints: 0, climbingPoints: 0, settingPoints: 0, help
  * rows, and the rung from the shared ladder. "This month" files rows by their
  * history period, as the history's month sections do: an active week counts in
  * the month of its ISO Monday, so a week that began last month counts there
- * even when its row was earned this month. Every figure goes through the
- * referral display floor (`displayedTotals`, science-alignment 4.4): below 5
- * counted signups community points are left out of the total, the split, the
- * month and so the rung, because a visible +10 would reveal one invitee's
- * activity. The ledger still holds them.
+ * even when its row was earned this month. The month counts the kinds the
+ * month sections show (`MONTH_KINDS`), so it never holds invite points: those
+ * sit in the lifetime "All time" groups, and a month total that moved when an
+ * invitee activated would date them (referral-integration.md 9, decision 7).
+ * The totals go through the referral display floor (`displayedTotals`,
+ * science-alignment 4.4): below 5 counted signups community points are left
+ * out of the total, the split and so the rung, because a visible +10 would
+ * reveal one invitee's activity. The ledger still holds them.
  */
 export async function readContributionStanding(userId: string): Promise<ContributionStanding> {
   const countedSignups = await countedReferralSignups(userId);
-  const showCommunity = showsReferrals(countedSignups);
   const [stored] = await db
     .select({
       lifetimePoints: contributionTotals.lifetimePoints,
@@ -48,7 +50,7 @@ export async function readContributionStanding(userId: string): Promise<Contribu
         // a period never starts after its row's `earned_at`.
         gte(contributionPoints.earnedAt, monthStart),
         gte(historyPeriodStart, monthStart),
-        showCommunity ? undefined : ne(contributionPoints.category, 'community'),
+        inArray(contributionPoints.kind, MONTH_KINDS),
       ),
     );
 

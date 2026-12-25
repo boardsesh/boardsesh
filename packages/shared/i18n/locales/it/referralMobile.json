@@ -24,11 +24,14 @@
   "achievements": "Traguardi",
   "achievement": {
     "firstInvite": "Primo invito · Iscrizioni",
+    "communityBuilder": "Fai crescere la community · Inviti che ti fanno guadagnare punti",
     "crewBuilder": "Crea il gruppo · Attivi",
     "regularCrew": "Gruppo fisso · Tornati",
     "ambassador": "Ambasciatore · Attivi"
   },
   "contribution": "Registriamo i tuoi inviti. I punti contributo non sono ancora disponibili.",
+  "contributionFootnote": "Ogni mese, le prime {{full}} persone che inviti e che iniziano ad arrampicare ti fanno guadagnare {{activation}} punti ciascuna, e altri {{retention}} quando tornano. I primi punti arrivano {{activationDays}} giorni dopo l’iscrizione, quelli per il ritorno dopo {{retentionDays}} giorni.",
+  "seeYourPoints": "Vedi i tuoi punti",
   "deal": "Collaborazione · @{{handle}}",
   "dealStatus": {
     "active": "Attiva",

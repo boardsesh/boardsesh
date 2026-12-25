@@ -10,14 +10,13 @@
  * - setting: the week of each send on a climb the climber authored, since a
  *   setting row sits in its sender's first-send week;
  * - beta: the week of each beta row the climber posted (parsed `created_at`);
+ * - referral: the signup month of each invite the climber made, as an
+ *   inviter (`referral-integration.md` 8.3);
  * - every bucket holding one of the climber's live rows, so a row nothing
  *   wants any more is revoked.
- *
- * Referral cohorts are not replanned: no planner reads them until the
- * referral milestones land (#8934, PR 8 of the stack).
  */
 import { and, inArray, isNull } from 'drizzle-orm';
-import { boardBetaLinks, contributionPoints } from '@boardsesh/db/schema';
+import { boardBetaLinks, contributionPoints, referrals } from '@boardsesh/db/schema';
 import {
   earnerBucketKey,
   isContributionKind,
@@ -26,6 +25,7 @@ import {
   isSend,
   kindFamilyOf,
   parseBetaTimestamp,
+  utcMonth,
 } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import { canonicalRefOf, climbKeyOf, unique, type FactReader } from './fact-reader';
@@ -36,8 +36,14 @@ function addBucket(scopes: ReplanScopes, family: PlannedFamily, userId: string, 
   scopes[family].set(earnerBucketKey(userId, week), { userId, week });
 }
 
-function isPlannedFamily(family: string | null): family is PlannedFamily {
-  return family !== null && family !== 'referral';
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** A live row's bucket in its family's shape: a month for referral rows, an ISO week for the rest. */
+function isPlannedBucket(family: PlannedFamily | null, bucket: string): family is PlannedFamily {
+  if (family === null) {
+    return false;
+  }
+  return family === 'referral' ? MONTH.test(bucket) : isIsoWeek(bucket);
 }
 
 /** The page's climbers, each with every bucket they could earn in or hold a live row in. */
@@ -78,6 +84,14 @@ export async function wholeClimberScopes(
     }
   }
 
+  const invited = await transaction
+    .select({ userId: referrals.referrerId, signedUpAt: referrals.signedUpAt })
+    .from(referrals)
+    .where(inArray(referrals.referrerId, unique(userIds)));
+  for (const invite of invited) {
+    addBucket(scopes, 'referral', invite.userId, utcMonth(invite.signedUpAt));
+  }
+
   const live = await transaction
     .selectDistinct({
       userId: contributionPoints.userId,
@@ -88,7 +102,7 @@ export async function wholeClimberScopes(
     .where(and(inArray(contributionPoints.userId, unique(userIds)), isNull(contributionPoints.revokedAt)));
   for (const row of live) {
     const family = isContributionKind(row.kind) ? kindFamilyOf(row.kind) : null;
-    if (isPlannedFamily(family) && isIsoWeek(row.bucket)) {
+    if (isPlannedBucket(family, row.bucket)) {
       addBucket(scopes, family, row.userId, row.bucket);
     }
   }

@@ -16,6 +16,11 @@
  *   rebuild (rebuild.ts), so the ledger keeps a single writer.
  * - **`CONTRIBUTION_POINTS_WRITES=off`** stops a run before its first page and
  *   holds the cursor (flag.ts).
+ * - **Referral cutoff first.** Each run starts by moving the stored referral
+ *   cutoff to the current hour and enqueuing the invite cohorts it crossed,
+ *   or every cohort once a day (referral-cutoff.ts). It reads the
+ *   `contribution-points` flag once, outside any transaction, and passes it
+ *   down: Community builder progress is recorded only while it is on.
  */
 import type { PgBoss } from 'pg-boss';
 import { CONTRIBUTION_POINTS_QUEUE } from '@boardsesh/db/job-queue-schema';
@@ -23,7 +28,9 @@ import { db, type Database } from '../../db/client';
 import { logger } from '../../utils/logger';
 import { areContributionPointWritesEnabled, type ContributionEnvironment } from './flag';
 import type { ContributionPageSizes } from './outbox-pages';
+import { isContributionPointsReadEnabled } from './read-flag';
 import { runRebuildPage, type RebuildPageResult } from './rebuild';
+import { advanceReferralCutoff, type ReferralCutoffAdvance } from './referral-cutoff';
 import { runContributionPage, type ContributionPageResult } from './tail';
 
 /** Every minute: new points show up "within a few minutes". */
@@ -39,6 +46,8 @@ export type ContributionRunSummary = Omit<ContributionPageResult, 'hasMore'> & {
   /** Where the rebuild stood after the run's last page. */
   rebuildPhase: RebuildPageResult['phase'];
   totalsCorrected: number;
+  /** The referral cutoff step this run took, or null when it had nothing to do. */
+  referralCutoff: ReferralCutoffAdvance | null;
 };
 
 function emptySummary(skipped: boolean): ContributionRunSummary {
@@ -48,6 +57,7 @@ function emptySummary(skipped: boolean): ContributionRunSummary {
     changes: 0,
     dirtyKeys: 0,
     groups: 0,
+    referralCohorts: 0,
     inserted: 0,
     revoked: 0,
     superseded: 0,
@@ -58,6 +68,7 @@ function emptySummary(skipped: boolean): ContributionRunSummary {
     rebuildPages: 0,
     rebuildPhase: 'idle',
     totalsCorrected: 0,
+    referralCutoff: null,
   };
 }
 
@@ -76,6 +87,8 @@ export async function runContributionPoints(
     environment?: ContributionEnvironment;
     budgetMs?: number;
     pageSizes?: ContributionPageSizes;
+    /** The `contribution-points` flag; read once here when absent. */
+    contributorsEnabled?: boolean;
   } = {},
 ): Promise<ContributionRunSummary> {
   if (!areContributionPointWritesEnabled(options.environment)) {
@@ -84,16 +97,23 @@ export async function runContributionPoints(
   const deadline = Date.now() + (options.budgetMs ?? CONTRIBUTION_POINTS_RUN_BUDGET_MS);
   const summary = emptySummary(false);
   const database = options.database ?? db;
+  const pageOptions = {
+    contributorsEnabled:
+      options.contributorsEnabled ??
+      (await isContributionPointsReadEnabled({ ...(options.environment ?? process.env) })),
+  };
+  summary.referralCutoff = await advanceReferralCutoff(database);
   for (;;) {
-    const { hasMore, ...page } = await runContributionPage(database, options.pageSizes);
+    const { hasMore, ...page } = await runContributionPage(database, options.pageSizes, pageOptions);
     summary.pages += 1;
     summary.changes += page.changes;
     summary.dirtyKeys += page.dirtyKeys;
     summary.groups += page.groups;
+    summary.referralCohorts += page.referralCohorts;
     addCounts(summary, page);
     summary.rebuildRequested ||= page.rebuildRequested;
     summary.rebuildPending = page.rebuildPending;
-    const rebuild = await runRebuildPage(database);
+    const rebuild = await runRebuildPage(database, pageOptions);
     summary.rebuildPhase = rebuild.phase;
     if (rebuild.phase !== 'idle' && rebuild.phase !== 'requested') {
       summary.rebuildPages += 1;
@@ -122,6 +142,13 @@ export async function startContributionPoints(boss: PgBoss): Promise<void> {
       logger.warn(
         '[ContributionPoints] A full rebuild waits for an operator; no ledger rows are written until it starts (docs/product/contribution-points.md)',
       );
+    }
+    // Cohorts replanned, not rows written: the daily backstop replans every cohort and may write nothing.
+    if (summary.referralCohorts > 0) {
+      logger.info('[ContributionPoints] Referral cohorts replanned', {
+        cohorts: summary.referralCohorts,
+        cutoff: summary.referralCutoff,
+      });
     }
     if (summary.groups > 0 || summary.anonymised > 0 || summary.rebuildPages > 0) {
       logger.info('[ContributionPoints] Run finished', summary);

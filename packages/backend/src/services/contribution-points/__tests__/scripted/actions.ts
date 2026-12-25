@@ -28,7 +28,8 @@ import { tickMutations } from '../../../../graphql/resolvers/ticks/mutations';
 import { betaPrivacyEntityId, setContentPrivacy } from '../../../privacy';
 import { revokeContribution } from '../../revoke';
 import { deleteAccountOf, postUserBeta } from '../fixtures';
-import { advanceClock, EQ_BOARD, EQ_SETTER_OF, EQ_USERS, runWorker, type DeletedSources } from '../harness';
+import { advanceClock, EQ_ADMIN, EQ_BOARD, EQ_SETTER_OF, EQ_USERS, runWorker, type DeletedSources } from '../harness';
+import { performReferralStep, type ReferralStep } from './referral-actions';
 
 export const EQ_ANGLE = 40;
 /** Every action happens this long after the one before, so server times never tie. */
@@ -82,6 +83,8 @@ export type ScriptAction =
    */
   | { kind: 'vetoLive'; contributionKind: ContributionKind; pick: number }
   | { kind: 'deleteAccount'; userId: string }
+  /** An invite step (scripted/referral-actions.ts). */
+  | { kind: 'referral'; step: ReferralStep }
   | { kind: 'wait'; ms: number };
 
 type ScriptTick = { uuid: string; userId: string; climbUuid: string; input: Record<string, unknown> };
@@ -336,7 +339,7 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
           kind: action.contributionKind,
           sourceId: action.sourceId,
           reason: 'equivalence script',
-          adminId: 'eq-admin',
+          adminId: EQ_ADMIN,
         };
         await db.transaction((tx) => revokeContribution(tx, revocation));
         return;
@@ -354,7 +357,7 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
             kind: action.contributionKind,
             sourceId: target.sourceId,
             reason: 'equivalence script',
-            adminId: 'eq-admin',
+            adminId: EQ_ADMIN,
           };
           await db.transaction((tx) => revokeContribution(tx, revocation));
         }
@@ -370,6 +373,9 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
         }
         return;
       }
+      case 'referral':
+        await performReferralStep(action.step);
+        return;
       case 'wait':
         advanceClock(action.ms);
         return;

@@ -9,7 +9,12 @@
  *     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts dry-run [--baseline=<file>]
  *
  *   # Start the rebuild on the primary; the worker runs it from its next minute.
+ *   # Sets the first referral cutoff when none is set (Route A) and prints it.
  *   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts start [--plan-only]
+ *
+ *   # The ledger is already live: set the first referral cutoff and queue every
+ *   # invite cohort (Route B). Refuses a cutoff that is already set.
+ *   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts referral-cutoff init
  *
  *   # Where a rebuild stands.
  *   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts status
@@ -30,13 +35,15 @@ import { dryRunContributionRebuild } from '../services/contribution-points/dry-r
 import { parseScienceBaseline, type ScienceBaseline } from '../services/contribution-points/dry-run-baseline';
 import { readContributionRebuild, startContributionRebuild } from '../services/contribution-points/rebuild';
 import type { RebuildCursor } from '../services/contribution-points/rebuild-cursor';
+import { databaseNow, initReferralCutoff } from '../services/contribution-points/referral-cutoff';
 
 const LOG_PREFIX = '[contribution-points-rebuild]';
 
 export type RebuildCommand =
   | { action: 'dry-run'; allowPrimary: boolean; baselinePath?: string }
   | { action: 'start'; planOnly: boolean }
-  | { action: 'status' };
+  | { action: 'status' }
+  | { action: 'referral-cutoff'; subcommand: 'init' };
 
 const BASELINE_FLAG = '--baseline=';
 
@@ -44,7 +51,11 @@ const FLAGS: Record<RebuildCommand['action'], readonly string[]> = {
   'dry-run': ['--allow-primary', BASELINE_FLAG],
   start: ['--plan-only'],
   status: [],
+  'referral-cutoff': ['init'],
 };
+
+const USAGE =
+  'Usage: contribution-points-rebuild.ts dry-run [--allow-primary] [--baseline=<file>] | start [--plan-only] | status | referral-cutoff init';
 
 function isAction(candidate: string | undefined): candidate is RebuildCommand['action'] {
   return candidate !== undefined && Object.hasOwn(FLAGS, candidate);
@@ -53,9 +64,13 @@ function isAction(candidate: string | undefined): candidate is RebuildCommand['a
 export function parseRebuildArgs(argv: readonly string[]): RebuildCommand {
   const [action, ...flags] = argv;
   if (!isAction(action)) {
-    throw new Error(
-      'Usage: contribution-points-rebuild.ts dry-run [--allow-primary] [--baseline=<file>] | start [--plan-only] | status',
-    );
+    throw new Error(USAGE);
+  }
+  if (action === 'referral-cutoff') {
+    if (flags.length !== 1 || flags[0] !== 'init') {
+      throw new Error(USAGE);
+    }
+    return { action, subcommand: 'init' };
   }
   // A valued flag is named by its prefix: `--baseline=` for `--baseline=<file>`.
   const names = flags.map((flag) => (flag.startsWith(BASELINE_FLAG) ? BASELINE_FLAG : flag));
@@ -127,12 +142,22 @@ async function main(argv: readonly string[]): Promise<void> {
     return;
   }
   if (command.action === 'start') {
-    const status = await startContributionRebuild(db, { planOnly: command.planOnly });
+    // The first referral cutoff comes from the database clock, not this machine's.
+    const status = await startContributionRebuild(db, { planOnly: command.planOnly, now: await databaseNow(db) });
     let outcome = status.started ? 'started' : 'not started';
     if (status.factsIncomplete) {
       outcome = 'not started, the facts are not complete; run `start` without --plan-only';
     }
     process.stdout.write(`${LOG_PREFIX} ${outcome}: ${describeRebuildCursor(status.cursor)}\n`);
+    if (status.referralCutoff) {
+      const how = status.referralCutoffSet ? 'set by this start' : 'already set';
+      process.stdout.write(`${LOG_PREFIX} referral cutoff ${status.referralCutoff.toISOString()} (${how})\n`);
+    }
+    return;
+  }
+  if (command.action === 'referral-cutoff') {
+    const { cutoff, cohorts } = await initReferralCutoff(db, await databaseNow(db));
+    process.stdout.write(`${LOG_PREFIX} referral cutoff set to ${cutoff.toISOString()}; ${cohorts} cohorts queued\n`);
     return;
   }
   process.stdout.write(`${LOG_PREFIX} ${describeRebuildCursor(await readContributionRebuild(db))}\n`);

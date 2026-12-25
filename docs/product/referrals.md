@@ -21,7 +21,16 @@ Signup uses the account creation timestamp. Activation requires a confirmed clim
 
 The account dashboard shows lifetime signups immediately. Lifetime activation and retention counts unlock at five signups. Partners also see their deal totals immediately. No climber names appear on the dashboard. A single referral can reveal activity through changes in totals. The signup prompt explains that tradeoff.
 
-Record valid referrals now. [Contributor points](https://github.com/boardsesh/boardsesh/issues/8409) and the Community builder achievement are deferred until the contribution ledger ships. Use the referred account ID, referrer ID, original creation time and exclusion flag to join eligible referrals to that future ledger. The other achievements and cash rewards work independently.
+Invites earn [contributor points](https://github.com/boardsesh/boardsesh/issues/8409) through the contribution ledger, which reads the referred account ID, referrer ID, original creation time and exclusion flag (see `docs/product/contribution-points.md`). The Community builder achievement counts invitees earning the inviter points and shows only while the `contribution-points` flag is on for that climber (`contributorPoints` on the dashboard; testers only during QA). The other achievements and cash rewards work independently: the ledger never reads or writes deal, bonus or review rows.
+
+## Invite points
+
+- **Price.** No monthly cap. In each inviter's UTC signup month, invitees 1 to 3 earn 10 when they start climbing (signup + 7 days) and 20 when they come back (signup + 28 days). Invitees 4 to 10 earn 5 and 10. Every later invitee earns 2 and 5. Only activated, non-excluded invites take a position. A veto, an exclusion or a deleted invitee frees its position, and later invitees move up.
+- **Who earns.** Personal and creator-deal invites alike. An invite waiting for review (`needs_review`) earns once `activated_at` is set.
+- **Retroactive credit.** Referrals recorded before the ledger are credited once, from the stored referral cutoff that only an operator sets. Before that, review the dry run and veto farmed invites. Follow "First invite credit" in `docs/product/contribution-points.md`. Old invites are credited silently, so no burst of pushes goes out. The unique index on (kind, referred account) and the deterministic rows mean neither route nor a rerun can pay twice.
+- **Community builder.** It follows the live count of invitees holding points. Its 100 % alert fires once.
+- **Fraud.** The claim refuses a self-referral and a mutual pair: an account cannot credit someone who already credited it. Admins can veto an invite's points, a whole signup month of an inviter, or every invite of an inviter in `/admin/affiliates`. A month or inviter veto also covers invites made later. These vetoes move points only.
+- **Cash stays separate.** A points veto never changes `referrals.excluded`, bonuses or reviews. Excluding a deal invite from its deal (`setExclusion`) removes both its cash credit and its points. Paid creator deals keep their own budgets and rules, and no cash rule reads the ledger.
 
 ## Run a deal
 

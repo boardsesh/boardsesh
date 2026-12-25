@@ -19,12 +19,28 @@
  *    whose setting rows there were taken back more than once (an early row
  *    made private, then a later one) still counts as one sender in the
  *    history, as it did while the account was live. The earner keeps a
- *    "Send removed" row.
+ *    "Send removed" row (an inviter, "Invite no longer counts");
+ * 4. rewrites the `source_id` of the invite vetoes and their audit
+ *    (`contribution_overrides`, `contribution_override_events`) that name a
+ *    closed invitee, to `closed:` and a token that never holds the account id
+ *    (`referral-integration.md` 5.4). The invitee's `referrals` row has
+ *    already cascaded, so the veto is moot; nothing is deleted.
  */
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { contributionPoints, contributionTickFacts, users } from '@boardsesh/db/schema';
+import { and, eq, inArray, isNull, min, sql } from 'drizzle-orm';
+import {
+  contributionOverrideEvents,
+  contributionOverrides,
+  contributionPoints,
+  contributionTickFacts,
+  users,
+} from '@boardsesh/db/schema';
 import { enqueueContributionDirty } from '@boardsesh/db/queries';
-import { isContributionKind, kindFamilyOf, type ContributionFactChange } from '@boardsesh/contribution-points';
+import {
+  CONTRIBUTION_KIND_FAMILIES,
+  isContributionKind,
+  kindFamilyOf,
+  type ContributionFactChange,
+} from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import { applyLedgerPlan } from './apply';
 import { removeBlockersOfUsers } from './send-blockers';
@@ -128,7 +144,53 @@ export async function anonymiseClosedAccounts(transaction: FeedTransaction, user
     .from(closedRows)
     .where(eq(ledger.id, closedRows.id))
     .returning({ id: ledger.id });
+  await anonymiseInviteVetoes(transaction, userIds);
   return { revoked, anonymised: anonymised.length };
+}
+
+const REFERRAL_KINDS = [...CONTRIBUTION_KIND_FAMILIES.referral];
+const overrides = contributionOverrides;
+const events = contributionOverrideEvents;
+
+/**
+ * Step 4. One token per (inviter, closed invitee) pair, the same in both
+ * tables, so an override still matches its history and two invitees of one
+ * inviter never collide on the overrides key: the pair's lowest audit row id,
+ * or for a veto with no audit row a fresh value of the audit table's id
+ * sequence, which no other pair can hold. `'closed:<account id>'` would keep
+ * the deleted climber's id, joinable to other systems.
+ */
+async function anonymiseInviteVetoes(transaction: FeedTransaction, userIds: readonly string[]): Promise<void> {
+  const closedIds = [...userIds];
+  const vetoes = await transaction
+    .selectDistinct({ userId: overrides.userId, sourceId: overrides.sourceId })
+    .from(overrides)
+    .where(and(inArray(overrides.kind, REFERRAL_KINDS), inArray(overrides.sourceId, closedIds)));
+  const audited = await transaction
+    .select({ userId: events.userId, sourceId: events.sourceId, firstId: min(events.id) })
+    .from(events)
+    .where(and(inArray(events.kind, REFERRAL_KINDS), inArray(events.sourceId, closedIds)))
+    .groupBy(events.userId, events.sourceId);
+  const pairs = new Map<string, { userId: string; sourceId: string; firstId: number | null }>();
+  for (const pair of [...audited, ...vetoes.map((veto) => ({ ...veto, firstId: null }))]) {
+    const key = `${pair.userId}\u0000${pair.sourceId}`;
+    pairs.set(key, pairs.get(key) ?? pair);
+  }
+  for (const { userId, sourceId, firstId } of pairs.values()) {
+    const token = firstId ?? (await freshAuditId(transaction));
+    const closedSource = `closed:${token}`;
+    const samePair = (table: typeof overrides | typeof events) =>
+      and(eq(table.userId, userId), eq(table.sourceId, sourceId), inArray(table.kind, REFERRAL_KINDS));
+    await transaction.update(overrides).set({ sourceId: closedSource }).where(samePair(overrides));
+    await transaction.update(events).set({ sourceId: closedSource }).where(samePair(events));
+  }
+}
+
+async function freshAuditId(transaction: FeedTransaction): Promise<number> {
+  const [row] = await transaction.execute<{ id: string }>(
+    sql`SELECT nextval(pg_get_serial_sequence('contribution_override_events', 'id'))::text AS id`,
+  );
+  return Number(row.id);
 }
 
 /** The outbox keys of this page that close an account, split from the group keys the planners read. */

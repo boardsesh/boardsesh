@@ -37,7 +37,7 @@ interface DealEditorProps {
   saved: () => void;
 }
 
-function AccountLookup({ token, choose }: { token: string; choose: (user: ReferralAccount) => void }) {
+export function AccountLookup({ token, choose }: { token: string; choose: (user: ReferralAccount) => void }) {
   const { t } = useTranslation('referralAdmin');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);

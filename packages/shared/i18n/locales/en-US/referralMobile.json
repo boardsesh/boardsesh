@@ -24,11 +24,14 @@
   "achievements": "Achievements",
   "achievement": {
     "firstInvite": "First invite · Signups",
+    "communityBuilder": "Community builder · Invites earning you points",
     "crewBuilder": "Crew builder · Started",
     "regularCrew": "Regular crew · Returned",
     "ambassador": "Ambassador · Started"
   },
   "contribution": "Your referrals are recorded. Contributor points aren’t available yet.",
+  "contributionFootnote": "Each month, your first {{full}} invited climbers who start climbing earn you {{activation}} points each, and {{retention}} more when they come back. The first points land {{activationDays}} days after they join, the come-back points {{retentionDays}} days after.",
+  "seeYourPoints": "See your points",
   "deal": "Partnership · @{{handle}}",
   "dealStatus": {
     "active": "Active",

@@ -16,6 +16,7 @@ import {
   boardseshTicks,
   betaLinkRemovals,
   contributionDirty,
+  contributionOverrideEvents,
   contributionOverrides,
   contributionPoints,
   contributionSendBlockers,
@@ -148,6 +149,7 @@ export async function resetLedger(): Promise<void> {
     contributionDirty,
     contributionState,
     contributionOverrides,
+    contributionOverrideEvents,
   ]) {
     await db.delete(table);
   }

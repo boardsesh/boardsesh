@@ -53,8 +53,17 @@ async function accrue(tx: Tx, deal: Deal, counts: ReferralCounts) {
   }
 }
 
-export async function reconcile(tx: Tx, userId: string, dealId?: string | null) {
-  const totals = await getCounts(tx, userId);
+/**
+ * `options.contributors` reaches the totals count only (Community builder);
+ * the deal's counts never carry it, so no cash rule can read the ledger.
+ */
+export async function reconcile(
+  tx: Tx,
+  userId: string,
+  dealId?: string | null,
+  options: { contributors?: boolean } = {},
+) {
+  const totals = await getCounts(tx, userId, undefined, options);
   const [deal] = dealId
     ? await tx
         .select()

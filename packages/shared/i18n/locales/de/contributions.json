@@ -20,6 +20,9 @@
     "total_one": "{{points}} Punkt",
     "total_other": "{{points}} Punkte"
   },
+  "period": {
+    "allTime": "Insgesamt"
+  },
   "row": {
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "Eine Woche am Board",
@@ -96,7 +99,8 @@
     },
     "invites": {
       "title": "Einladungen",
-      "body": "Wenn eine von dir eingeladene Person mit dem Klettern anfängt, und noch einmal, wenn sie zurückkommt."
+      "body": "Wenn eine von dir eingeladene Person mit dem Klettern anfängt, und noch einmal, wenn sie zurückkommt.",
+      "taper": "Deine ersten {{full}} Einladungen pro Monat bringen volle Punkte, die nächsten {{half}} die Hälfte und jede weitere danach noch etwas weniger."
     },
     "limits": {
       "title": "Wochenlimits",
@@ -111,7 +115,7 @@
       "sprayWalls": "Boulder an einer Spraywall",
       "unverifiedBeta": "Beta-Links, die wir nicht prüfen können, etwa von TikTok"
     },
-    "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung gelöscht oder privat gestellt, ein Boulder ausgeblendet oder ein Video entfernt wird.",
+    "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung gelöscht oder privat gestellt, ein Boulder ausgeblendet oder ein Video entfernt wird oder eine Einladung nicht mehr zählt.",
     "rungs": {
       "title": "Sprossen",
       "body": "Du steigst mit deiner Gesamtpunktzahl Sprosse für Sprosse auf, über alle Boards hinweg."

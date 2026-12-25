@@ -33,6 +33,7 @@ export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'contribution_dirty',
   'contribution_state',
   'contribution_overrides',
+  'contribution_override_events',
 ]);
 /** Proof records and outstanding request hashes stay on the backend after
  * the web fence is applied. Neither should be granted to the browser LOGIN. */

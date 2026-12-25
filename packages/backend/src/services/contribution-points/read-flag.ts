@@ -1,3 +1,4 @@
+import { createPersonServerFlag } from '../person-server-flag';
 import { createSystemServerFlag, type FlagEnvironment } from '../system-server-flag';
 
 /**
@@ -11,9 +12,9 @@ import { createSystemServerFlag, type FlagEnvironment } from '../system-server-f
  * One switch for the whole service, evaluated for the fixed id
  * `system:contribution-points`. PostHog holds one flag for this key: during
  * QA its condition lists that id plus the testers' user ids; at launch it
- * becomes a plain 100% condition. The app's drawer row (#8409 PR 7, not
- * shipped yet) will read the same flag per person, so a 100% condition
- * before launch would open it to every climber. `FEATURE_FLAG_OVERRIDES`
+ * becomes a plain 100% condition. The points reads, and so the app's
+ * drawer row, ask it per person too (`isContributionPointsShownTo`), so a
+ * 100% condition before launch would open them to every climber. `FEATURE_FLAG_OVERRIDES`
  * decides it on or off in every environment. It fails closed, and only a
  * boolean `true` opens it.
  */
@@ -32,6 +33,78 @@ export function isContributionPointsReadEnabled(environment: FlagEnvironment = p
   return contributionPointsFlag.isEnabled(environment);
 }
 
+/** The same flag asked for one climber's `users.id`, as the app's drawer row asks it. */
+const contributionPointsPersonFlag = createPersonServerFlag(CONTRIBUTION_POINTS_FLAG);
+
+/**
+ * Whether this climber is shown what the ledger says about them: the points
+ * reads behind Your points, the Community builder bar on the referral
+ * dashboard and its pushes. The service-wide answer AND the climber's own answer. During QA the
+ * condition lists `system:contribution-points` plus the testers' ids, so the
+ * service-wide answer is on for everyone; only the per-person answer keeps
+ * Community builder to testers. Awaits PostHog (at most 1.5 s each, in
+ * parallel), so never call it while a row lock is held. Never throws.
+ */
+export async function isContributionPointsShownTo(userId: string): Promise<boolean> {
+  const [service, person] = await Promise.all([
+    contributionPointsFlag.isEnabled(),
+    contributionPointsPersonFlag.isEnabledFor(userId),
+  ]);
+  return service && person;
+}
+
+/**
+ * Whether the ledger may be read, from the override or the cached answer,
+ * without waiting (`referral-integration.md` 6.2). For code inside a
+ * transaction that holds row locks: Codex's `reconcile` in `claimReferral`,
+ * `refreshClaim` and `setExclusion`. The referral pushes ask
+ * `isContributionPointsShownTo` instead, before any lock. A stale cache starts a refresh in the background and answers with what it
+ * has; a cold cache reads as off, so `contributors` is null for that call, no
+ * Community builder stage moves, and the next worker run catches up.
+ */
+export function isContributionPointsReadEnabledNow(environment: FlagEnvironment = process.env): boolean {
+  return contributionPointsFlag.enabledNow(environment);
+}
+
+/**
+ * Whether this climber is known not to be shown contribution points, without
+ * waiting: the service-wide answer is on (cached) but the per-person answer
+ * PostHog last gave for them is off. During QA that is a non-tester. For code
+ * inside a transaction that holds row locks, where `isContributionPointsShownTo`
+ * can't be awaited. An unknown person answer reads as not hidden (the
+ * service-wide answer decides, as before) and starts a refresh, so the next
+ * call usually knows; delivery still asks `isContributionPointsShownTo`.
+ *
+ * Community builder recording uses it so a non-tester's goals stay
+ * unadvanced instead of raising an alert that delivery then drops: their
+ * stage would be spent with no push. Once they are shown, the next loud
+ * record celebrates it (docs/product/contribution-points.md, "QA period").
+ */
+export function isContributionPointsHiddenNow(userId: string, environment: FlagEnvironment = process.env): boolean {
+  return contributionPointsFlag.enabledNow(environment) && contributionPointsPersonFlag.answerNow(userId) === false;
+}
+
+/**
+ * The `contributors` option for Codex's `reconcile` (`claimReferral`,
+ * `refreshClaim`, `setExclusion`): the cached service-wide answer, and not
+ * known hidden from this inviter. Never waits.
+ */
+export function contributorsRecordableNow(userId: string): boolean {
+  return isContributionPointsReadEnabledNow() && !isContributionPointsHiddenNow(userId);
+}
+
+/**
+ * Read the first answer (at most 1.5 s) and keep it fresh, so
+ * `isContributionPointsReadEnabledNow()` rarely reads a stale one. Boot awaits
+ * it before the server and the referral sweep start: a cold cache reads as
+ * off, so Codex's referral writes would move no Community builder stage until
+ * the next worker run.
+ */
+export function startContributionPointsFlagRefresh(): Promise<() => void> {
+  return contributionPointsFlag.startRefresh();
+}
+
 export function __resetContributionPointsFlagForTests(): void {
   contributionPointsFlag.resetForTests();
+  contributionPointsPersonFlag.resetForTests();
 }

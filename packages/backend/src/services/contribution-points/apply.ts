@@ -3,11 +3,13 @@
  * worker page. Plan 5.4 step 4:
  * - every write is conditional and returns the rows it changed: an insert is
  *   `ON CONFLICT DO NOTHING RETURNING`, a revoke or restore an
- *   `UPDATE … WHERE revoked_at IS [NOT] NULL RETURNING`;
+ *   `UPDATE … WHERE revoked_at IS [NOT] NULL RETURNING`, and an invite restore
+ *   also waits until no other inviter holds the invitee live;
  * - only returned rows move the totals, so replaying a page changes nothing;
  * - totals are upserted in `user_id` order, in the page's transaction.
  */
-import { and, asc, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { contributionPoints, contributionTotals } from '@boardsesh/db/schema';
 import {
   compareKeys,
@@ -127,14 +129,35 @@ async function revokeRows(
     .returning(changedColumns);
 }
 
+const liveInvite = alias(ledger, 'live_invite');
+
+/**
+ * Restore revoked rows. An invite row is skipped, and returns nothing, while
+ * another inviter holds a live row for the same invitee and kind: restoring it
+ * would break `contribution_points_referral_once_idx` and roll back the whole
+ * page (`referral-integration.md` 5.3). The insert path skips the same way
+ * through `ON CONFLICT DO NOTHING`.
+ */
 async function restoreRows(transaction: FeedTransaction, ids: readonly number[]): Promise<ChangedRow[]> {
   if (ids.length === 0) {
     return [];
   }
+  const referralKinds = [...CONTRIBUTION_KIND_FAMILIES.referral];
+  const noOtherLiveInvite = or(
+    notInArray(ledger.kind, referralKinds),
+    notExists(
+      transaction
+        .select({ id: liveInvite.id })
+        .from(liveInvite)
+        .where(
+          and(eq(liveInvite.kind, ledger.kind), eq(liveInvite.sourceId, ledger.sourceId), isNull(liveInvite.revokedAt)),
+        ),
+    ),
+  );
   return transaction
     .update(ledger)
     .set({ revokedAt: null, revokeReason: null })
-    .where(and(inArray(ledger.id, [...ids]), isNotNull(ledger.revokedAt)))
+    .where(and(inArray(ledger.id, [...ids]), isNotNull(ledger.revokedAt), noOtherLiveInvite))
     .returning(changedColumns);
 }
 
