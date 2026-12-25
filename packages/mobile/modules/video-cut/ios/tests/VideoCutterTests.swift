@@ -141,6 +141,13 @@ private func storedFrames(_ url: URL) async throws -> [UInt8] {
     return found
 }
 
+private func soundTracks(_ url: URL) async throws -> Int {
+    try await AVURLAsset(url: url).loadTracks(withMediaType: .audio).count
+}
+
+/// What the app asks for. The clips here are far smaller, so it must not change a thing about them.
+let roomyLimit = 45_000_000
+
 func code(_ body: () async throws -> Void) async -> String {
     do {
         try await body()
@@ -216,10 +223,7 @@ private func testCut() async throws {
     let output = folder.appendingPathComponent("video-cut")
     func request(_ source: URL, _ start: Double, _ end: Double, muted: Bool = false) -> VideoCutRequest {
         VideoCutRequest(sourceUri: source.absoluteString, start: start, end: end, muted: muted,
-                        sourceRoots: [folder], outputFolder: output)
-    }
-    func soundTracks(_ url: URL) async throws -> Int {
-        try await AVURLAsset(url: url).loadTracks(withMediaType: .audio).count
+                        sourceRoots: [folder], outputFolder: output, maxBytes: roomyLimit)
     }
     let clip = try await makeClip(in: folder, sound: true)
 
@@ -258,7 +262,8 @@ private func testUnevenPicture() async throws {
     let folder = try scratchFolder("uneven")
     func cut(_ source: URL, _ start: Double, _ end: Double) async throws -> VideoCutResult {
         let request = VideoCutRequest(sourceUri: source.absoluteString, start: start, end: end, muted: false,
-                                      sourceRoots: [folder], outputFolder: folder.appendingPathComponent("video-cut"))
+                                      sourceRoots: [folder], outputFolder: folder.appendingPathComponent("video-cut"),
+                                      maxBytes: roomyLimit)
         return try await VideoCutJob().run(request) { _ in }
     }
     func pictureSeconds(_ url: URL) async throws -> Double {
@@ -310,6 +315,26 @@ private func testLimit() async throws {
         expect(result.width == 240 && result.height == 320, "a limit made it \(result.width) x \(result.height)")
         let frames = try await storedFrames(result.url).count
         expect(frames == clipFrames, "at most \(limit) bytes gave \(frames) frames")
+        let heard = try await soundTracks(result.url)
+        expect(heard == 1, "at most \(limit) bytes gave \(heard) sound tracks")
+    }
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
+/// A copy is as long as its sound. That must not hide a picture that ends before the climb does.
+private func testWhole() async throws {
+    let folder = try scratchFolder("whole")
+    let clip = AVURLAsset(url: try await makeClip(in: folder, sound: true))
+    for (seconds, whole) in [(4.0, true), (3.95, true), (3.8, false), (2, false)] {
+        let copy = AVMutableComposition()
+        for (kind, length) in [(AVMediaType.video, seconds), (.audio, 4)] {
+            let track = copy.addMutableTrack(withMediaType: kind, preferredTrackID: kCMPersistentTrackID_Invalid)!
+            let stretch = CMTimeRange(start: .zero, duration: CMTime(seconds: length, preferredTimescale: 600))
+            try track.insertTimeRange(stretch, of: try await clip.loadTracks(withMediaType: kind)[0], at: .zero)
+        }
+        expect(copy.duration.seconds == 4, "the copy is \(copy.duration.seconds) seconds long")
+        let got = try await VideoCutJob.isWhole(copy, asked: 4)
+        expect(got == whole, "\(seconds) of 4 seconds of picture counted as \(got ? "whole" : "cut short")")
     }
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
 }
@@ -324,6 +349,7 @@ private struct VideoCutterTests {
         try await testCut()
         try await testUnevenPicture()
         try await testLimit()
+        try await testWhole()
         try await testLayers()
         print("VideoCutterTests passed")
     }

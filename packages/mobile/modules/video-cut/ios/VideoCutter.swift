@@ -112,14 +112,13 @@ final class VideoCutJob: @unchecked Sendable {
             let output = request.outputFolder.appendingPathComponent("\(UUID().uuidString).mp4")
             do {
                 try await export(edit, to: output, maxBytes: request.maxBytes, onProgress: onProgress)
-                let result = try await Self.describe(output)
                 // Apple doesn't say how it keeps a file under its limit. We only ever saw it give up detail, but
                 // a climb that lost its top must not be posted as if it were whole.
                 let asked = edit.composition.duration.seconds
-                guard request.maxBytes == nil || result.seconds > asked - Self.shortTolerance else {
-                    throw VideoCutError.cut("\(result.seconds) of \(asked) seconds fitted under the limit")
+                if request.maxBytes != nil, !(try await Self.isWhole(AVURLAsset(url: output), asked: asked)) {
+                    throw VideoCutError.cut("The picture ends before the \(asked) seconds that were asked for")
                 }
-                return result
+                return try await Self.describe(output)
             } catch {
                 try? FileManager.default.removeItem(at: output)
                 throw error
@@ -194,6 +193,13 @@ final class VideoCutJob: @unchecked Sendable {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)
+    }
+
+    /// Goes by the picture. A file is as long as its longest track, so sound that runs on would hide a picture
+    /// that ends too soon.
+    static func isWhole(_ copy: AVAsset, asked: Double) async throws -> Bool {
+        guard let picture = try await copy.loadTracks(withMediaType: .video).first else { return false }
+        return try await picture.load(.timeRange).duration.seconds > asked - shortTolerance
     }
 
     private static func describe(_ output: URL) async throws -> VideoCutResult {

@@ -12,8 +12,8 @@ export const COPY_OVER_BYTES = 100 * 1024 * 1024;
 /**
  * What any copy may weigh, for Boardsesh and for Instagram: the one that goes up is also the one that goes to
  * Reels. On an iPhone it gets there through the clipboard, and Meta asks for less than 50 MB. An encoder can
- * end up a little over what it was asked for, so it is asked for less. Without a limit a minute came to 120 MB
- * and more.
+ * end up a little over what it was asked for, so it is asked for less. Without a limit a minute at 60 frames a
+ * second came to 120 MB and more.
  */
 export const COPY_MAX_BYTES = 45_000_000;
 

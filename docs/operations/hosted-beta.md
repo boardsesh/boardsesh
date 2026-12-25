@@ -408,8 +408,9 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   mobile data. Every copy the phone makes has this one limit, because the file that goes up is also the one for
   Instagram, and Meta asks for less than 50 MB on an iPhone. The phone gives up detail for it, never length. It costs
   a little of the picture that people watch: VMAF 84.2 where it was 86.9 for a clip of 60 seconds, and 86.3 where it
-  was 87.5 for one of 44 seconds. A build whose cutter has no `limitCut` makes the larger copy of before: 120 to 176 MB
-  for a minute.
+  was 87.5 for one of 44 seconds. Those were measured on a Mac with two clips at 60 frames a second. Android's
+  encoders have not been measured. A build whose cutter has no `limitCut` makes the larger copy of before: 120 to
+  176 MB for a minute at 60 frames a second, and about half that at 30.
 - **What.** Only the part that is kept, with or without its sound, at the size and bit rate that the module also
   makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
   the cover on the same picture. The server never sees the rest of the clip. When Instagram needs a cut too, it
