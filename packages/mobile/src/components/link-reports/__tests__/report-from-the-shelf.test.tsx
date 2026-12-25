@@ -8,12 +8,14 @@ import type { BetaLinksGqlRow, Climb } from '@boardsesh/shared-schema';
 const app = vi.hoisted(() => ({
   account: 1,
   isSignedIn: true,
+  isOffline: false,
   compare: null as ((reel: unknown) => void) | null,
   rows: [] as unknown[],
   /** The report is on its way until this lets it end. */
   answer: async (): Promise<unknown> => true,
   sent: [] as Record<string, unknown>[],
   asked: [] as string[],
+  sentry: [] as unknown[],
   sendsAgain: false,
   loads: 0,
 }));
@@ -29,9 +31,11 @@ vi.mock('../../../lib/auth-store', () => ({
   isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
 }));
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
-  useConnectivity: () => ({ effectiveOffline: false }),
+  useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
+vi.mock('../../../lib/error-reporting', () => ({
+  reportHandledError: (_error: unknown, about: unknown) => app.sentry.push(about),
+}));
 vi.mock('../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
     request: async (document: string, { input }: { input?: Record<string, unknown> }) => {
@@ -95,9 +99,13 @@ vi.mock('../../SwitchRow', async () => (await import('../../video-player/__tests
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../tick', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.tick);
 
-import { goneVideos } from '../../../lib/climb-videos/gone-videos';
+import { goneVideos, isLinkHidden } from '../../../lib/climb-videos/gone-videos';
 import { useBetaVideos } from '../../climb-videos/use-beta-videos';
-import { resetRoutePlayerHandoffForTests, useRoutePlayerBusy } from '../../play-drawer/route-player-handoff';
+import {
+  publishRoutePlayerBusy,
+  resetRoutePlayerHandoffForTests,
+  useRoutePlayerBusy,
+} from '../../play-drawer/route-player-handoff';
 import { ReelCard } from '../../video-compare/ReelCard';
 import { LinkReportHost } from '../LinkReportHost';
 
@@ -164,6 +172,8 @@ const cancel = async () => {
 const text = () => document.body.textContent ?? '';
 const isOpen = () => screen.queryByRole('dialog') !== null;
 const isOnShelf = (link: string) => screen.queryByText(link) !== null;
+/** The reel, for any other list that has it. */
+const isShownOn = (climb_uuid: string) => !isLinkHidden(goneVideos.get(), { climb_uuid, link: `${REEL}?igsh=x` });
 const menus = () =>
   screen.queryAllByRole('group').map((menu) => [
     menu.getAttribute('aria-label'),
@@ -192,11 +202,13 @@ beforeEach(() => {
   Object.assign(app, {
     account: 1,
     isSignedIn: true,
+    isOffline: false,
     compare: null,
     rows: [row()],
     answer: async () => true,
     sent: [],
     asked: [],
+    sentry: [],
     sendsAgain: false,
     loads: 0,
   });
@@ -330,9 +342,9 @@ describe('reporting a link', () => {
   });
 
   it.each([
-    ['that did not go through', 'INTERNAL_SERVER_ERROR', 'Your report didn’t go through. Try again.'],
-    ['too many', 'RATE_LIMITED', 'That’s a lot of reports at once. Try again later.'],
-  ])('puts the card back after one %s, and can be sent again', async (_what, code, words) => {
+    ['that did not go through', 'INTERNAL_SERVER_ERROR', 'Your report didn’t go through. Try again.', 1],
+    ['too many', 'RATE_LIMITED', 'That’s a lot of reports at once. Try again later.', 0],
+  ])('puts the card back after one %s, and can be sent again', async (_what, code, words, faults) => {
     app.answer = isRefusedWith(code);
     await show();
     await openFor(KAIS);
@@ -340,9 +352,43 @@ describe('reporting a link', () => {
     await tap('Send');
     expect([isOnShelf(REEL), app.loads]).toEqual([true, 1]);
     expect(text()).toContain(words);
+    expect(app.sentry).toEqual(Array(faults).fill({ tags: { source: 'beta-link-report', op: 'report' } }));
     app.answer = async () => true;
     await tap('Send');
     expect([isOnShelf(REEL), app.sent.length]).toEqual([false, 2]);
+  });
+
+  it.each([
+    ['on every climb', 'Nudity, hate or abuse', false, 'Thanks. You won’t see this link again.'],
+    [
+      'only on that climb',
+      'Wrong climb, or not climbing',
+      true,
+      'Thanks. You won’t see this link on this climb again.',
+    ],
+  ])('hides the video %s after "%s", as the server does', async (_where, reason, isElsewhere, words) => {
+    const answer = held();
+    await show();
+    await openFor(KAIS);
+    await tap(reason, 'radio');
+    await tap('Send');
+    expect([isOnShelf(REEL), isShownOn('its-twin')]).toEqual([false, isElsewhere]);
+    answer(Promise.reject(refused('INTERNAL_SERVER_ERROR')));
+    await settled();
+    expect([isOnShelf(REEL), isShownOn('its-twin')]).toEqual([true, true]);
+    app.answer = async () => true;
+    await tap('Send');
+    expect([isOnShelf(REEL), isShownOn('its-twin')]).toEqual([false, isElsewhere]);
+    expect(text()).toContain(words);
+  });
+
+  it('waits for a signal', async () => {
+    app.isOffline = true;
+    await show();
+    await openFor(KAIS);
+    await tap('Spam or ads', 'radio');
+    expect(text()).toContain('Connect to the internet to send your report.');
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('leaves a link that was gone already off the shelf', async () => {
@@ -435,5 +481,13 @@ describe('the sheet', () => {
     await show({ isPane: true });
     await openFor(KAIS);
     expect([isOpen(), text().includes('the player can close')]).toEqual([true, true]);
+  });
+
+  it('leaves the player to Compare when that has something open too', async () => {
+    await show();
+    act(() => publishRoutePlayerBusy('compare', true));
+    await openFor(KAIS);
+    await cancel();
+    expect(text()).toContain('the player has to stay');
   });
 });

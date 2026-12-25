@@ -457,6 +457,7 @@
     },
     "whoSees": "The Boardsesh team checks it, and nobody else learns it was you. On {{site}} it stays up either way.",
     "sent": "Thanks. You won’t see this link again.",
+    "sentThisClimb": "Thanks. You won’t see this link on this climb again.",
     "wasGone": "This link is already gone.",
     "wasSpam": "It’s spam or an ad.",
     "takenOff": "We took this video off Boardsesh, so it can’t go on a climb.",

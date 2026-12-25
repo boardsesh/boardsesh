@@ -2,11 +2,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
-import { goneVideos, linkId } from '../../lib/climb-videos/gone-videos';
+import { goneVideos, linkId, linkVideoId } from '../../lib/climb-videos/gone-videos';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
 import { reportBetaLink, type BetaLinkReportReason } from '../../lib/link-reports/beta-link-report-requests';
-import { refreshAfterLinkReport } from '../../lib/link-reports/link-lists';
-import { linkReportTrouble } from '../../lib/link-reports/report-link';
+import { refreshBetaLinks } from '../../lib/link-reports/link-lists';
+import { comesOffEverywhere, linkReportTrouble } from '../../lib/link-reports/report-link';
 import { useAuth } from '../../providers/auth-provider';
 import { useReportRoutePlayerBusy } from '../play-drawer/route-player-handoff';
 import { useReport } from '../report-problem/use-report';
@@ -52,7 +52,9 @@ function LinkReport({ opened, isPane }: { opened: Opened; isPane: boolean }) {
   const { link, boardName, climbName, generation, visit } = opened;
   const client = useQueryClient();
   const { effectiveOffline } = useConnectivity();
-  const id = linkId(link);
+  // On this climb or on every one, as on the server.
+  const hiddenFor = (reason: BetaLinkReportReason) =>
+    comesOffEverywhere(reason) ? linkVideoId(link.link) : linkId(link);
   const { state, isOpen, open, send, blockAgain, close } = useReport<BetaLinkReportReason>({
     generation,
     source: 'beta-link-report',
@@ -60,9 +62,9 @@ function LinkReport({ opened, isPane }: { opened: Opened; isPane: boolean }) {
     send: (reason, note) =>
       reportBetaLink({ boardType: boardName, climbUuid: link.climb_uuid, link: link.link, reason, note }),
     troubleOf: linkReportTrouble,
-    hide: () => goneVideos.hide([id]),
-    show: () => goneVideos.show(id),
-    refresh: () => refreshAfterLinkReport(client, link.link),
+    hide: (reason) => goneVideos.hide([hiddenFor(reason)]),
+    show: (reason) => goneVideos.show(hiddenFor(reason)),
+    refresh: () => refreshBetaLinks(client),
     // The name on the card is the one on Instagram, and often not of whoever added the link.
     climber: null,
     onSent: () => {},

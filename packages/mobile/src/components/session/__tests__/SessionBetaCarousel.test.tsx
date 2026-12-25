@@ -40,7 +40,7 @@ vi.mock('../../play-drawer/BetaVideoCard', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 3: 12, 4: 16 } }));
 
-import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
+import { goneVideos, linkId, linkVideoId } from '../../../lib/climb-videos/gone-videos';
 import { SessionBetaCarousel } from '../SessionBetaCarousel';
 
 function betaRow(overrides: Partial<BetaLinksGqlRow> = {}): BetaLinksGqlRow {
@@ -137,7 +137,7 @@ describe('SessionBetaCarousel', () => {
     expect(cards.rendered.map((card) => card.link)).toEqual(['https://www.instagram.com/reel/bbb/']);
   });
 
-  it('loses a reported link at once, and shows the same video from a climb it was not reported on', () => {
+  it('loses a reported link at once, on the one climb or on all of them', () => {
     const { container } = render(
       createElement(SessionBetaCarousel, {
         ...SOLO,
@@ -151,6 +151,8 @@ describe('SessionBetaCarousel', () => {
     expect(links()).toEqual(['https://www.instagram.com/reel/aaa/', 'https://www.tiktok.com/@user/video/12345']);
     act(() => goneVideos.hide([linkId({ climb_uuid: 'climb-1', link: 'https://instagram.com/reel/aaa/?igsh=x' })]));
     expect(links()).toEqual(['https://www.tiktok.com/@user/video/12345', 'https://www.instagram.com/p/aaa/']);
+    act(() => goneVideos.hide([linkVideoId('https://instagram.com/reel/aaa/?igsh=x')]));
+    expect(links()).toEqual(['https://www.tiktok.com/@user/video/12345']);
   });
 
   it('renders nothing when no tick has beta links', () => {

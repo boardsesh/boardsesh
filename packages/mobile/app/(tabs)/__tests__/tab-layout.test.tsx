@@ -891,7 +891,7 @@ describe('TabLayout', () => {
 
     const { container } = render(<TabLayout />);
 
-    expect(container.querySelector('reel-host link-host [data-tablet-sidebar="true"]')).not.toBeNull();
+    expect(container.querySelector('reel-host[ispane] link-host[ispane] [data-tablet-sidebar="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-play-pane="true"]')).toBeNull();
     // No room for a wall column at this width either — the wall stays the sidebar cell.
     expect(container.querySelector('[data-ipad-wall-column="true"]')).toBeNull();
@@ -915,7 +915,7 @@ describe('TabLayout', () => {
     // The detail pane mounts alongside the list and the dedicated wall column — the
     // pixel widths of each are covered by size-class.test.ts (resolveDetailPaneWidth,
     // WALL_COLUMN_WIDTH), so assert the surfaces are present, not their arithmetic.
-    expect(container.querySelector('reel-host link-host [data-ipad-play-pane="true"]')).not.toBeNull();
+    expect(container.querySelector('reel-host[ispane] link-host[ispane] [data-ipad-play-pane="true"]')).not.toBeNull();
   });
 
   it('shows the dedicated wall column on a landscape Android tablet with a bound board', () => {

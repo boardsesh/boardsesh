@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RECENT_BETA_LINKS_QUERY_KEY } from '../../graphql/query-keys';
-import { onLinkReported, refreshAfterLinkReport } from '../link-lists';
+import { refreshBetaLinks } from '../link-lists';
 import { linkReportTrouble } from '../report-link';
 
 const refused = (code: string) => ({ response: { errors: [{ message: 'no', extensions: { code } }] } });
@@ -16,22 +16,11 @@ describe('why a report on a link did not arrive', () => {
   });
 });
 
-describe('after a report arrived', () => {
-  const stops: (() => void)[] = [];
-  afterEach(() => stops.splice(0).forEach((stop) => stop()));
-
-  it('the lists that are queries are old, and the others hear which link it was until they stop', () => {
-    const invalidateQueries = vi.fn(async () => {});
-    const heard: string[] = [];
-    stops.push(onLinkReported((link) => heard.push(`first ${link}`)));
-    const second = onLinkReported((link) => heard.push(`second ${link}`));
-    refreshAfterLinkReport({ invalidateQueries }, 'one');
-    second();
-    refreshAfterLinkReport({ invalidateQueries }, 'two');
-    expect(heard).toEqual(['first one', 'second one', 'first two']);
-    expect(invalidateQueries.mock.calls.slice(0, 2)).toEqual([
-      [{ queryKey: ['betaLinks'] }],
-      [{ queryKey: [RECENT_BETA_LINKS_QUERY_KEY] }],
-    ]);
-  });
+it('asks again for the links on climbs and for recent beta', () => {
+  const invalidateQueries = vi.fn(async () => {});
+  refreshBetaLinks({ invalidateQueries });
+  expect(invalidateQueries.mock.calls).toEqual([
+    [{ queryKey: ['betaLinks'] }],
+    [{ queryKey: [RECENT_BETA_LINKS_QUERY_KEY] }],
+  ]);
 });

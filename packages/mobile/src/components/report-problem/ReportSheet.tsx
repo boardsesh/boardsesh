@@ -28,8 +28,8 @@ export type ReportSheetControls<Reason extends string> = {
 type ReportSheetProps<Reason extends string> = ReportSheetControls<Reason> & {
   title: string;
   subject: string | null;
-  /** In the order they are shown. */
-  reasons: readonly { value: Reason; label: string }[];
+  /** In the order they are shown. A reason can have its own `sent`. */
+  reasons: readonly { value: Reason; label: string; sent?: string }[];
   /** No "Also block": they block the climber already, or nobody can say whose it is. */
   isBlocked?: boolean;
   /** Who gets to know what. Left out, it is that the climber doesn't. */
@@ -118,7 +118,7 @@ export function ReportSheet<Reason extends string>({
     if (state.kind === 'writing' || state.kind === 'sending') {
       return { message: null, action: null };
     }
-    const thanks = state.wasGone ? wasGone : sent;
+    const thanks = state.wasGone ? wasGone : (reasons.find(({ value }) => value === reason)?.sent ?? sent);
     if (state.kind === 'blocking') {
       return { message: thanks, action: blockButton };
     }
@@ -148,7 +148,7 @@ export function ReportSheet<Reason extends string>({
       title={title}
       subject={subject}
       question={boards('report.question')}
-      reasons={reasons.map((each) => ({ ...each, disabled: isSending }))}
+      reasons={reasons.map(({ value, label }) => ({ value, label, disabled: isSending }))}
       reason={reason}
       onReasonChange={pickReason}
       detail={detail}

@@ -457,6 +457,7 @@
     },
     "whoSees": "Das Boardsesh-Team prüft deine Meldung, und sonst erfährt niemand, dass du es warst. Auf {{site}} bleibt das Video so oder so online.",
     "sent": "Danke. Du siehst diesen Link nicht mehr.",
+    "sentThisClimb": "Danke. Du siehst diesen Link bei diesem Boulder nicht mehr.",
     "wasGone": "Dieser Link ist schon weg.",
     "wasSpam": "Es ist Spam oder Werbung.",
     "takenOff": "Wir haben dieses Video von Boardsesh entfernt. Es lässt sich bei keinem Boulder hinzufügen.",

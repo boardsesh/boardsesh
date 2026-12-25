@@ -457,6 +457,7 @@
     },
     "whoSees": "El equipo de Boardsesh revisa tu denuncia y nadie más sabrá que has sido tú. En {{site}} el vídeo sigue publicado en cualquier caso.",
     "sent": "Gracias. No volverás a ver este enlace.",
+    "sentThisClimb": "Gracias. No volverás a ver este enlace en este bloque.",
     "wasGone": "Este enlace ya no está.",
     "wasSpam": "Es spam o publicidad.",
     "takenOff": "Hemos retirado este vídeo de Boardsesh, así que no se puede añadir a ningún bloque.",

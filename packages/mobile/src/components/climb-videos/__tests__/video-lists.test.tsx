@@ -37,8 +37,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 }));
 
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
-import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
-import { refreshAfterLinkReport } from '../../../lib/link-reports/link-lists';
+import { goneVideos, linkId, linkVideoId } from '../../../lib/climb-videos/gone-videos';
 import { useBetaVideos } from '../use-beta-videos';
 import { useUserVideos } from '../use-user-videos';
 
@@ -274,17 +273,11 @@ describe('the videos of a climber', () => {
     expect(result.current.items).toHaveLength(2);
   });
 
-  it('ask for the links again after a report, but only where the video is one of them', async () => {
-    const { unmount } = renderHook(() => useUserVideos('kim', 2), { wrapper });
-    await settled();
-    act(() => refreshAfterLinkReport(client, reel('zzz').link));
-    expect(phone.refetchedLinks).toBe(0);
-    // It is hidden here by now, and it can be written another way.
-    act(() => goneVideos.hide([linkId(reel('aaa'))]));
-    act(() => refreshAfterLinkReport(client, 'https://instagram.com/p/aaa/?igsh=tracking'));
-    expect(phone.refetchedLinks).toBe(1);
-    unmount();
-    refreshAfterLinkReport(client, reel('aaa').link);
-    expect(phone.refetchedLinks).toBe(1);
+  it('lose a video that was reported for good, on whichever climb it is', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('bbb', 'climb-2')];
+    const result = of('kim');
+    act(() => goneVideos.hide([linkVideoId('https://instagram.com/p/bbb/?igsh=tracking')]));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('aaa')]);
   });
 });

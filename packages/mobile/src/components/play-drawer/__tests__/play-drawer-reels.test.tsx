@@ -6,12 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const Hosted = createContext(false);
 const LinksHosted = createContext(false);
 const PostHosted = createContext(false);
+// The one for a pane doesn't keep the player open for what they are writing.
+type HostProps = { isPane?: boolean; children: ReactNode };
 vi.mock('../../video-compare/CompareReelHost', () => ({
-  CompareReelHost: ({ children }: { children: ReactNode }) => <Hosted.Provider value>{children}</Hosted.Provider>,
+  CompareReelHost: ({ isPane, children }: HostProps) => <Hosted.Provider value={!isPane}>{children}</Hosted.Provider>,
 }));
 vi.mock('../../link-reports/LinkReportHost', () => ({
-  LinkReportHost: ({ children }: { children: ReactNode }) => (
-    <LinksHosted.Provider value>{children}</LinksHosted.Provider>
+  LinkReportHost: ({ isPane, children }: HostProps) => (
+    <LinksHosted.Provider value={!isPane}>{children}</LinksHosted.Provider>
   ),
 }));
 vi.mock('../../video-post/VideoPostHost', () => ({

@@ -61,11 +61,12 @@ The cards on Home, on a profile and in a session have no ⋯. They only lose wha
 
 - **The sheet** has the reasons above, a note, and who gets to see it. There is no "Also block": the name on the card
   is the one on Instagram or TikTok, and that is often not who added the link.
-- **It goes at once** from every list that is on screen, and comes back when the report did not go through. The app
-  hides it by climb and video (`linkId` in `gone-videos.ts`), so the same video on another climb stays for now.
-- **Once the report arrived** the app asks again for the links on climbs, for recent beta, and for a profile's links
-  when the video is one of them. For most reasons the server hides it on every climb, and only the server knows which
-  those are. A session that is open has the video on its other climbs until it loads again.
+- **It goes at once** from every list in the app, and comes back when the report did not go through. The app hides as
+  much as the server does (`comesOffEverywhere`): for `NOT_THE_CLIMB` the video on that climb (`linkId` in
+  `gone-videos.ts`), for the other reasons the video on every climb (`linkVideoId`). The line of thanks says which.
+- **Once the report arrived** the app asks again for the links on climbs and for recent beta. A profile and an open
+  session stay as they are, because the video is out of them already and a profile would go back to its top. The
+  server's list is one shorter then, so the next page of that profile can miss one video until it is opened again.
 - **The sheet stays** when the shelf under it goes, because `LinkReportHost` holds it and not the card. That one sits
   next to `CompareReelHost`, in both of [its places](compare-tries.md#comparing-with-a-reel) and for the same reasons.
   Each link gets a form of its own, so the next one starts empty while the last is still on its way.

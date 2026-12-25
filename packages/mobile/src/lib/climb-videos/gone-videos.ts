@@ -5,7 +5,8 @@ import type { ShownVideo } from './shown-video';
 // have them: lists are up to five minutes old, and a video taken back can take a while to be deleted.
 // The id of a climber hides everything of theirs, for one who was blocked. Both kinds of id are uuids.
 // Which ones are climbers is known too, because those can be unblocked on another phone.
-// A link to Instagram or TikTok that was reported has no id, so it goes by its climb and its video (`linkId`).
+// A link to Instagram or TikTok that was reported has no id, so it goes by its video: on one climb (`linkId`), or on
+// any (`linkVideoId`).
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -77,4 +78,8 @@ type LinkOnClimb = Pick<BetaLink, 'climb_uuid' | 'link'>;
 /** Of one video on one climb, whichever way its address is written. */
 export const linkId = ({ climb_uuid, link }: LinkOnClimb): string => `link:${climb_uuid}:${betaLinkIdentity(link)}`;
 
-export const isLinkHidden = (gone: ReadonlySet<string>, link: LinkOnClimb): boolean => gone.has(linkId(link));
+/** Of one video on whatever climb it is. */
+export const linkVideoId = (link: string): string => linkId({ climb_uuid: '*', link });
+
+export const isLinkHidden = (gone: ReadonlySet<string>, link: LinkOnClimb): boolean =>
+  gone.has(linkVideoId(link.link)) || gone.has(linkId(link));
