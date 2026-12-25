@@ -23,7 +23,10 @@ export function targetOf(item: ClimbItem): VideoPostTarget {
   const difficultyName = item.log.difficultyName ?? item.log.consensusDifficultyName;
   const climb = tickToClimb({ ...item.log, difficultyName });
   const config = renderBoardToPlaylistConfig(boardType, layoutId, renderBoard);
-  return climb && config
-    ? videoPostTarget(climb, { ...config, setIds: config.setIds.join(','), angle }, isMirror)
-    : targetWithoutClimb({ boardName: boardType, uuid: climbUuid, name: climbName, angle, isMirror }, difficultyName);
+  const target =
+    climb && config
+      ? videoPostTarget(climb, { ...config, setIds: config.setIds.join(','), angle }, isMirror)
+      : targetWithoutClimb({ boardName: boardType, uuid: climbUuid, name: climbName, angle, isMirror }, difficultyName);
+  // Then the video names the board of that log or none, and not the one they are at now.
+  return { ...target, isFromLog: true };
 }

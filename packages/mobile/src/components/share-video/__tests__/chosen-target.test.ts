@@ -52,6 +52,14 @@ describe('targetOf', () => {
     expect(gradeOf(null, null)).toBeNull();
   });
 
+  it('says that it is from a log, with its holds or without, and not for a climb they searched for', () => {
+    expect([logged({}), logged({ frames: null }), found({})].map(({ isFromLog }) => isFromLog)).toEqual([
+      true,
+      true,
+      undefined,
+    ]);
+  });
+
   it('is a climb they searched for at the angle of their board', () => {
     expect(found({ angle: 25 }, { statsAngle: 40 }).climb).toMatchObject({ uuid: climb.uuid, angle: 25 });
   });
