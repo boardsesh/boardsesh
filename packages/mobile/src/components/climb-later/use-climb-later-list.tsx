@@ -65,6 +65,7 @@ export function useClimbLaterList({
         takeOff(
           { boardType: climb.boardType, climbUuid: climb.uuid, angle: climb.angle, isMirror: climb.mirrored },
           'list',
+          climb.name,
         );
       }
     },

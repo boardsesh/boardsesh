@@ -53,6 +53,10 @@ const HOMEWALL: PlaylistRenderBoard = vi.hoisted(() => ({
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => mocks.params,
   useRouter: () => ({ push: vi.fn() }),
+  useNavigationContainerRef: () => ({
+    isReady: () => true,
+    getRootState: () => ({ key: 'app', index: 0, routes: [{ name: '(tabs)' }] }),
+  }),
   router: { push: vi.fn() },
 }));
 vi.mock('react-i18next', () => ({
@@ -112,6 +116,7 @@ vi.mock('../../../../../src/providers/auth-provider', () => ({
 }));
 vi.mock('../../../../../src/providers/queue-provider', () => ({ useIsSharedSession: () => false }));
 vi.mock('../../../../../src/providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+vi.mock('../../../../../src/hooks/use-tell', () => ({ useTell: () => vi.fn() }));
 vi.mock('../../../../../src/providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 vi.mock('../../../../../src/lib/graphql/hooks', () => ({ useProfile: () => ({ data: { id: 'viewer' } }) }));
 vi.mock('../../../../../src/lib/graphql/use-active-board', () => ({
