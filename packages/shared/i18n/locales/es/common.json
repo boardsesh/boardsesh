@@ -188,7 +188,7 @@
     "signInPrompt": "Inicia sesión para comentar.",
     "discussionTitle": "Discusión",
     "empty": "Sin comentarios todavía. Di algo.",
-    "deleted": "[eliminado]",
+    "deleted": "Este comentario ya no está.",
     "edited": "(editado)",
     "userFallback": "Usuario",
     "reply": "Responder",
@@ -219,7 +219,9 @@
     "refused": {
       "words": "Esto no se puede publicar. Cambia las palabras e inténtalo de nuevo.",
       "off": "Los comentarios en los vídeos están desactivados ahora mismo.",
-      "stopped": "Ahora mismo no puedes comentar en los vídeos."
+      "stopped": "Ahora mismo no puedes comentar en los vídeos.",
+      "gone": "Ya no puedes comentar aquí.",
+      "parentGone": "Ese comentario ya no está, así que no puedes responder."
     },
     "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
     "offline": "No tienes conexión. Publícalo cuando tengas cobertura.",

@@ -1287,7 +1287,7 @@
     "signInPrompt": "Connectez-vous pour laisser un commentaire.",
     "discussionTitle": "Discussion",
     "empty": "Pas encore de commentaire. Lancez-vous.",
-    "deleted": "[supprimé]",
+    "deleted": "Ce commentaire n’est plus là.",
     "edited": "(modifié)",
     "userFallback": "Utilisateur",
     "reply": "Répondre",
@@ -1318,7 +1318,9 @@
     "refused": {
       "words": "Impossible de publier ce texte. Change les mots et réessaie.",
       "off": "Les commentaires sur les vidéos sont désactivés pour le moment.",
-      "stopped": "Tu ne peux pas commenter les vidéos pour le moment."
+      "stopped": "Tu ne peux pas commenter les vidéos pour le moment.",
+      "gone": "Tu ne peux plus commenter ici.",
+      "parentGone": "Ce commentaire n’est plus là, tu ne peux donc pas y répondre."
     },
     "busy": "Ça fait beaucoup d’un coup. Réessaie dans une minute.",
     "offline": "Tu es hors ligne. Publie-le quand tu auras du réseau.",

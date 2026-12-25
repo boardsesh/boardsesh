@@ -1287,7 +1287,7 @@
     "signInPrompt": "Melde dich an, um zu kommentieren.",
     "discussionTitle": "Diskussion",
     "empty": "Noch keine Kommentare. Sag was.",
-    "deleted": "[gelöscht]",
+    "deleted": "Dieser Kommentar ist weg.",
     "edited": "(bearbeitet)",
     "userFallback": "Nutzer*in",
     "reply": "Antworten",
@@ -1318,7 +1318,9 @@
     "refused": {
       "words": "Das kann nicht gepostet werden. Ändere die Wörter und versuch es noch mal.",
       "off": "Kommentare zu Videos sind gerade aus.",
-      "stopped": "Du kannst Videos gerade nicht kommentieren."
+      "stopped": "Du kannst Videos gerade nicht kommentieren.",
+      "gone": "Du kannst das nicht mehr kommentieren.",
+      "parentGone": "Der Kommentar ist weg, du kannst nicht mehr darauf antworten."
     },
     "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
     "offline": "Du bist offline. Poste es, wenn du Empfang hast.",

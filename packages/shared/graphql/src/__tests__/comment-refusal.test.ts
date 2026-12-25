@@ -13,6 +13,15 @@ describe('why a comment was refused', () => {
     expect(readCommentRefusal(answer(code))).toBe(refusal);
   });
 
+  // The server has no code for these. They stand like this in `social/comments.ts` and `comment-target.ts`.
+  it.each([
+    ['Content not available', 'gone'],
+    ['Parent comment not found', 'parentGone'],
+    ['Cannot reply to a deleted comment', 'parentGone'],
+  ])('%s', (message, refusal) => {
+    expect(readCommentRefusal({ response: { errors: [{ message }] } })).toBe(refusal);
+  });
+
   it('knows nothing about any other error', () => {
     for (const error of [answer('RATE_LIMITED'), answer(), new Error('COMMENT_WORDS_REFUSED'), null, 'no']) {
       expect(readCommentRefusal(error)).toBeNull();

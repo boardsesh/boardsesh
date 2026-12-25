@@ -1287,7 +1287,7 @@
     "signInPrompt": "Sign in to leave a comment.",
     "discussionTitle": "Discussion",
     "empty": "No comments yet. Say something.",
-    "deleted": "[deleted]",
+    "deleted": "This comment is gone.",
     "edited": "(edited)",
     "userFallback": "User",
     "reply": "Reply",
@@ -1318,7 +1318,9 @@
     "refused": {
       "words": "This can’t be posted. Change the words and try again.",
       "off": "Comments on videos are off right now.",
-      "stopped": "You can’t comment on videos right now."
+      "stopped": "You can’t comment on videos right now.",
+      "gone": "You can’t comment on this any more.",
+      "parentGone": "That comment is gone, so you can’t reply to it."
     },
     "busy": "That was a lot at once. Try again in a minute.",
     "offline": "You’re offline. Post it when you have signal.",

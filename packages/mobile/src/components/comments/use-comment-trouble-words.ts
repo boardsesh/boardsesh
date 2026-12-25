@@ -12,6 +12,8 @@ export function useCommentTroubleWords(trouble: CommentTrouble | null): string |
       off: t('comment.refused.off'),
       stopped: t('comment.refused.stopped'),
       rules: null,
+      gone: t('comment.refused.gone'),
+      parentGone: t('comment.refused.parentGone'),
       offline: t('comment.offline'),
       busy: t('comment.busy'),
       failed: you('mobile.comments.sendError'),

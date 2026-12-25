@@ -15,6 +15,8 @@ export function useCommentTrouble(): (error: unknown, otherwise: string) => void
         stopped: t('comment.refused.stopped'),
         // The rules are for comments on videos, and those are only in the app.
         rules: otherwise,
+        gone: t('comment.refused.gone'),
+        parentGone: t('comment.refused.parentGone'),
       };
       const refusal = readCommentRefusal(error);
       showMessage(refusal ? reasons[refusal] : otherwise, 'error');
