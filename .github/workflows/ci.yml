@@ -1153,9 +1153,10 @@ jobs:
       # GRAPHQL_VALIDATION_FAILED (#5370). The breaking-change check runs after
       # the drift check, so the committed SDL compared is the regenerated one.
       # A deliberate removal opts out with the `schema-breaking-ok` label;
-      # adding a label does not re-trigger this workflow, so re-run the job (or
-      # push) afterwards. The checkout is the merge GitHub made, and its first parent
-      # is the base in it. The branch can gain types while this job is queued.
+      # push again afterwards, or close and reopen the PR: a label does not start
+      # this workflow, and a re-run keeps the labels it started with.
+      # The checkout is the merge GitHub made, and its first parent is the base in
+      # it (for a stacked PR, the PR below). The branch can gain types meanwhile.
       - name: codegen-drift (generated GraphQL is current, no client-breaking schema change)
         id: codegen-drift
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.sharedSchema == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.rootCi == 'true') }}
