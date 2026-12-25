@@ -196,10 +196,12 @@ describe('Climb later when the account changes', () => {
 
 it('leaves every other smart list waiting for the profile', async () => {
   mocks.params = { type: 'LIKED_CLIMBS' };
-  // Another screen has read the stored id already.
-  queryClient.setQueryData(['storedJwtUserId'], 'first');
-  render(page());
-  await Promise.resolve();
-  expect(mocks.execute).not.toHaveBeenCalled();
+  const { rerender } = render(page());
+  await act(() => vi.dynamicImportSettled());
   expect(mocks.readLocalUserId).not.toHaveBeenCalled();
+  // Another screen reads the stored id.
+  queryClient.setQueryData(['storedJwtUserId'], 'first');
+  rerender(page());
+  await act(async () => undefined);
+  expect(mocks.execute).not.toHaveBeenCalled();
 });
