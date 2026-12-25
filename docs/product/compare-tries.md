@@ -18,7 +18,7 @@ back out. Keep it that way.
 | Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
 | Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
 | One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
-| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `ZoomStrip.tsx`, `use-strip-pan.ts`, `use-tile-stills.ts`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
+| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `ZoomStrip.tsx`, `use-strip-pan.ts`, `use-tile-stills.ts`, `use-match-preview.ts`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
 | The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
 | Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
@@ -38,7 +38,7 @@ back out. Keep it that way.
   a try, Compare tries is.
 - **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
   with that reel when its videos are still on the phone, and the sheet below when not.
-- **Compare in the player** of a video that was posted here, next to its climber's name.
+- **Compare in the player** of a video that was posted here, on its right.
 - **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
   gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
   the [editor's](../operations/hosted-beta.md#the-editor) First sticker and its tabs there.
@@ -157,6 +157,13 @@ and a tap on a number goes there.
   because the React Compiler draws nothing for one that changed in place.
 - **The arrows stay beside the strip.** In a row of their own the strip would be 88 points wider, but the videos
   would lose the height of that row.
+- **Play next to the scrubber checks the match** (`useMatchPreview`): from a second before it to a second after,
+  over and over at half speed, then back to the same frames. It has a clock of its own with one leg
+  (`buildAround`), because on the real one the faster climber stops at every move. The deck lends the players to
+  a second deck for it, so its place, speed and loop are still there afterwards. Anything that moves a video,
+  lines up or leaves the step ends it, and so does the phone stopping a video. The strips and the scrubber stand
+  still meanwhile, because "Line up here" still saves the match. The button shows stop, not pause: it doesn't
+  hold the frame it was tapped on.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
   nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
   because lining up is a quick repeated commit. Close and Done are in the top bar.
@@ -192,6 +199,8 @@ drift. That is a limit of placing by hand.
 `Compare Opened` (surface, source, against a try or a climber, layout, number of moves),
 `Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
 Closed values and small counts only: no climb, climber, reel, file or length.
+
+Surface `share` is a video that another app shared, from somebody who can't post it.
 
 `Compare Reel Started` carries where the sheet was opened (`reel` or `compare`). From `reel`, set against
 `Compare Opened` from that surface (source `new` or `restored`), it says how many get through the detour

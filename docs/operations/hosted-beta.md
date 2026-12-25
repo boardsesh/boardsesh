@@ -84,6 +84,7 @@ and 9:19.5 are refused. There is no crop tool. Pilot clips and Compare tries tak
 | Where | What happens |
 |---|---|
 | Right after picking, `use-pick-video-to-post.ts` | What a climber meets: why, and **Pick another**. `shapeProblem()` in `lib/video-post/video-shape.ts` decides |
+| When a video is shared from Photos, `share-video-step.ts` | The same words before **Which climb?**, with Compare tries and a reel link in place of the picker |
 | The encoder, `require_portrait()` in `source.py` | The rule. It measures the real file |
 
 - Both go by the size after rotation. The phone's picker reads it from its own copy of the video, on both systems, and
@@ -353,7 +354,9 @@ screen below adds to it.
   place of others and the row keeps its height, so nothing under it moves when somebody cancels the picker. Only
   the explanation can make a row taller, at a large text size or without a signal. A video that isn't
   [full-screen portrait](#full-screen-portrait-only) is turned down here, before the Post screen opens.
-  "Already posted a reel?" under the videos opens a small sheet to paste a link.
+  "Already posted a reel?" under the videos opens a small sheet to paste a link. A video shared from
+  Photos opens **Which climb?** first
+  ([Sharing a video to Boardsesh](../product/instagram-stories-sharing.md#sharing-a-video-to-boardsesh)).
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
   **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It
@@ -385,7 +388,8 @@ screen below adds to it.
   first there is no **None**, and no sharing from a spray wall or a draft, because those have no
   sticker. Without the second the screen says that Instagram gets the whole video.
 - **Files.** The picked file is in the cache and belongs to the screen, which deletes it when it
-  closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
+  closes, but never while the queue is copying it. One lent by Which climb? stays until it is posted.
+  The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
   of a large video that copy is only the part that was kept. An app that is killed leaves the picked file and the
@@ -404,6 +408,13 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
 - **When.** Over 100 MiB, in a build with the `VideoCut` module. Such a build takes a video of any size from the
   picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending
   the video is quicker than waiting for a copy.
+- **How large.** About 45 MB (`COPY_MAX_BYTES`), so also under the 50 MiB from which the climber is asked about
+  mobile data. Every copy the phone makes has this one limit, because the file that goes up is also the one for
+  Instagram, and Meta asks for less than 50 MB on an iPhone. The phone gives up detail for it, never length. It costs
+  a little of the picture that people watch: VMAF 84.2 where it was 86.9 for a clip of 60 seconds, and 86.3 where it
+  was 87.5 for one of 44 seconds. Those were measured on a Mac with two clips at 60 frames a second. Android's
+  encoders have not been measured. A build whose cutter has no `limitCut` makes the larger copy of before: 120 to
+  176 MB for a minute at 60 frames a second, and about half that at 30.
 - **What.** Only the part that is kept, with or without its sound, at the size and bit rate that the module also
   makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
   the cover on the same picture. The server never sees the rest of the clip. When Instagram needs a cut too, it
@@ -485,7 +496,11 @@ the video over in memory: the route holds an id and nothing else, so an old link
 | --- | --- |
 | One list from the queue, the server and the links. Pure | `lib/climb-videos/merge-videos.ts`, `shown-video.ts` |
 | The one card, its ring, the line above the cards | `components/climb-videos/VideoCardFace.tsx`, `HostedVideoCard.tsx`, `VideosLine.tsx` |
-| The player | `components/video-player/VideoScreen.tsx`, `WatchPlayer.tsx` |
+| The player: what the video is and what can be done with it | `components/video-player/VideoScreen.tsx` |
+| One video on a whole screen, and where everything on it goes | `components/video-player/FeedPage.tsx`, `page-layout.ts` |
+| The video in it, and the player behind that | `components/video-player/VideoPage.tsx`, `WatchPlayer.tsx` |
+| Fingers on the footage, and looking closely | `components/video-player/use-page-gestures.ts`, `use-study.ts` |
+| The climb on it, and its sheet | `components/video-player/use-video-climb.ts`, `use-climb-sheet.tsx` |
 | Links, and new ones before they run out | `components/video-player/use-video-links.ts` |
 | Downloading a file: Compare, Save video, Instagram | `lib/climb-videos/video-file.ts`, `components/climb-videos/use-get-video.ts` |
 
@@ -511,6 +526,33 @@ the video over in memory: the route holds an id and nothing else, so an old link
   Instagram. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
   minute before the old ones run out, or when the player stops after it has played. It goes on from the same
   second, and stays paused if it was.
+- **The page** (#9143). The video has the full width of the phone and is never cropped. On a screen too short
+  for that it goes up behind the clock first, and only then gets smaller. Under it is one bar. The names are
+  bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are Compare and
+  the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
+  picture and then the names move into it. It starts over at the end.
+- **Speed** is always in the bar: 1×, ¾, ½ and ¼, one tap each. Next to it are the sound and the time. Paused
+  or slower than 1×, play, one frame back, one frame forward and the loop take their place. Compare keeps
+  its own bar with three speeds.
+- **Nothing in front of a move.** Slower than 1×, the names, the fade and the buttons on the right go away.
+  They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at
+  once. While a screen reader is on they stay, because it can only find what is on the screen.
+- **Fingers.** A tap pauses as soon as the finger is up. Holding plays at the slow speed they used last, ½
+  at first, and letting go brings back the old speed, or the pause. Dragging sideways scrubs. A double tap
+  has to be added next to the tap (`Gesture.Simultaneous`), never before it, or every pause waits for it.
+- **A paused video stays paused** when they pick a speed. On iPhone a player that gets a speed starts, so the
+  deck keeps the speed until it plays (`compare-deck.ts`).
+- **Players come and go, the page stays.** A new link, another screen on top or a return from the background
+  only swaps `WatchPlayer`. `VideoPage` keeps the page around it, so an open menu, the place of a screen
+  reader and a "Requested" on Follow survive. The next player goes on from the same second. It never takes over
+  the speed or the pause of a hold or a drag that was still going on.
+- **The climb.** Its line and its picture open a sheet with **Put on board**, **Add to queue** and **Open
+  climb**. Put on board is only there when their board can show the climb. It closes the video, opens the
+  climb in the player drawer and presses the button there. A mirrored video gives a mirrored climb to the
+  board, the queue and the player: `useVideoClimb` sets the climb's own `mirrored`, the only thing the wall
+  reads. From a profile the app has only the climb's name and id, and doesn't know its layout. It looks the
+  climb up in the boards downloaded to this phone. When it is in none of them there is no picture and the
+  line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **⋯** has Share to Reels, Save video, Share link and Delete on the climber's own. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Block Sam** and, for the owner of the
@@ -531,7 +573,8 @@ the video over in memory: the route holds an id and nothing else, so an old link
 
 The cards and the player are drawn without a server in `VideoCards.stories.tsx` and
 `VideoScreen.stories.tsx`: `vp run mobile:ios-shots -- --story video-cards--posting` and
-`--story video-screen--expired`.
+`--story video-screen--expired`. `video-screen--slow`, `--paused`, `--climb` and `--long-names` are the ones
+to look at after a change to the page.
 
 ## Reports, blocks and the rules
 
@@ -546,6 +589,8 @@ What climbers can do about a video or about each other, and what the admins do w
 | Before you post | `lib/video-post/video-rules.ts`, `components/video-post/use-video-rules.tsx` |
 | The queue for admins, `/moderation/videos` | `components/video-review/`, `lib/video-review/` |
 | Shared with other reports: sending one, its note, its lines in a queue, a queue that loads or can't | `components/report-problem/use-report.ts`, `ReportNote.tsx`, `components/moderation/ReportLines.tsx`, `use-queue-placard.tsx` |
+| Shared by the queues: a card with its menu, how far each decision is, stopping somebody from posting, the bar of the page | `components/moderation/ReviewCard.tsx`, `use-queue-decisions.ts`, `use-change-posting.ts`, `ModerationHeader.tsx` |
+| Shared by the queues: taking an answered card off the pages, also when another one is still loading | `lib/moderation/change-pages.ts` |
 | What a notice says and opens | `components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
 
 The profile's ⋯ and Settings › Privacy › **Blocked climbers** have no switch in front of them. The
@@ -595,10 +640,11 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   links. **Try again** asks for those.
 - **Messages** are dialogs, not toasts: on iOS a toast draws behind the player.
 
-Not in the app yet: reporting a profile ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
+Not there yet: reporting a climber ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
 Instagram or TikTok link on a climb ([#9124](https://github.com/boardsesh/boardsesh/issues/9124)). The server
-takes both, see [climbers](../product/climber-reports.md) and [links](../product/beta-link-reports.md). Settle both
-before posting opens to everybody.
+takes both, see [climbers](../product/climber-reports.md) and [links](../product/beta-link-reports.md). Admins
+have a queue for climbers, not for links yet. The way to send either one is missing in the app. Settle both before
+posting opens to everybody.
 
 The states are in `VideoTrust.stories.tsx`, `BlockedClimbers.stories.tsx` and `VideoReports.stories.tsx`:
 `vp run mobile:ios-shots -- --story video-trust--report`, `--story blocked-climbers--list` and
@@ -685,6 +731,7 @@ belong in the app or backend.
 5. Install a native build containing `expo-video`. Enable the default-off `hosted-beta`
    PostHog flag for the same testers. Refresh both lists when membership changes.
    Older binaries without ExpoVideo hide the feature, including after an OTA update.
+   From #9081 a store build is in every climber's share sheet for videos, so open posting to all first.
 
 **Adding the playback key to a pilot that is running:**
 

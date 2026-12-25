@@ -119,7 +119,8 @@
     "climbVideoReportLeftUpGeneric": "Hemos revisado el vídeo que denunciaste. Está publicado, pero tú no lo verás",
     "climbVideoReportGone": "El vídeo que denunciaste en {{climb}} ya no está",
     "climbVideoReportGoneGeneric": "El vídeo que denunciaste ya no está",
-    "climbVideoReportGeneric": "Hemos revisado el vídeo que denunciaste"
+    "climbVideoReportGeneric": "Hemos revisado el vídeo que denunciaste",
+    "climberReportAnswered": "Hemos revisado tu denuncia sobre una persona. Gracias por avisarnos"
   },
   "followRequest": {
     "approve": "Aprobar",

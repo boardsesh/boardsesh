@@ -113,6 +113,7 @@ describe('isAccessoryHostRoute', () => {
     expect(isAccessoryHostRoute(['compare'])).toBe(true);
     expect(isAccessoryHostRoute(['video'])).toBe(true);
     expect(isAccessoryHostRoute(['post-video'])).toBe(true);
+    expect(isAccessoryHostRoute(['share-video'])).toBe(true);
     // And under the full-screen gym map and the gym page pushed inside it.
     expect(isAccessoryHostRoute(['gym-map'])).toBe(true);
     expect(isAccessoryHostRoute(['gym-map', 'gym', '[gym]'])).toBe(true);
@@ -150,6 +151,7 @@ describe('isAccessoryHostRoute', () => {
       ['compare'],
       ['video'],
       ['post-video'],
+      ['share-video'],
       ['gym-map'],
       ['gym-map', 'gym', '[gym]'],
     ];

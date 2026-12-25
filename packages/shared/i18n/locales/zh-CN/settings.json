@@ -1076,5 +1076,13 @@
     "nobodyBody": "在对方个人主页或视频上点 ⋯ 即可拉黑。",
     "listFooter": "对方不会收到通知。如果你们曾互相关注，取消拉黑后不会恢复。",
     "offline": "请联网后取消拉黑。"
+  },
+  "reportClimber": {
+    "reason": {
+      "nameOrPicture": "名字或头像不合适",
+      "bullying": "欺凌或威胁",
+      "pretending": "冒充他人",
+      "other": "其他"
+    }
   }
 }

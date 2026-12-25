@@ -1076,5 +1076,13 @@
     "nobodyBody": "Puoi bloccare qualcuno dal ⋯ del suo profilo o di uno dei suoi video.",
     "listFooter": "Nessuno viene avvisato. Se vi seguivate, sbloccare non lo ripristina.",
     "offline": "Connettiti per sbloccare qualcuno."
+  },
+  "reportClimber": {
+    "reason": {
+      "nameOrPicture": "Un nome o una foto fuori luogo",
+      "bullying": "Bullismo o minacce",
+      "pretending": "Si spaccia per qualcun altro",
+      "other": "Altro"
+    }
   }
 }

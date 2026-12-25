@@ -15,6 +15,8 @@ const { phone } = vi.hoisted(() => ({
     opensAlone: true,
     /** The part that is kept, in seconds. Null for what the editor starts with. */
     kept: null as [number, number] | null,
+    /** What the climb itself says, when the video came with a log of it. */
+    isDraft: false,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -82,6 +84,7 @@ vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({ HighlightBoard
 vi.mock('../../highlight-share/StickerPreview', () => ({ StickerPreview: () => null }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: () => {}, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({ useReelLinkSheet: () => ({ open: () => {}, sheet: null }) }));
+vi.mock('../use-is-hidden', () => ({ useIsHidden: () => phone.isDraft }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
@@ -123,7 +126,7 @@ async function post() {
 beforeEach(() => {
   resetNative();
   players.length = 0;
-  Object.assign(phone, { canCut: true, hasInstagram: true, opensAlone: true, kept: null });
+  Object.assign(phone, { canCut: true, hasInstagram: true, opensAlone: true, kept: null, isDraft: false });
 });
 afterEach(cleanup);
 
@@ -181,6 +184,12 @@ describe('the line under Post', () => {
     await post();
     expect(says(after)).toBe(true);
     expect(screen.queryByRole('button', { name: 'Share to Reels' })).toBeNull();
+  });
+
+  it('has no sticker for a climb that turns out to be a draft', async () => {
+    Object.assign(phone, { isDraft: true, opensAlone: false });
+    await pickVideo(19);
+    expect(onPost()).toEqual(['Update Boardsesh to share this one to Reels.']);
   });
 
   it('promises nothing before it knows what this phone can do', async () => {

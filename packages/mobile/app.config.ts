@@ -540,14 +540,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // to What's New, where xprem's marker is the only branch picker.
       // Intent filters are baked into AndroidManifest.xml and require a rebuild.
       intentFilters: [
-        // The Android Sharesheet delivers links in ACTION_SEND / EXTRA_TEXT.
-        // Keep this separate from verified App Links. expo-share-intent reads
-        // text/plain on launch and onNewIntent, treating other types as files.
-        {
+        // The Android Sharesheet delivers links in EXTRA_TEXT and one video in EXTRA_STREAM. Without
+        // SEND_MULTIPLE it leaves Boardsesh out for several videos: a climb gets one at a time.
+        // Keep these separate from verified App Links. expo-share-intent reads them on launch and onNewIntent.
+        ...['text/plain', 'video/*'].map((mimeType) => ({
           action: 'SEND',
           category: ['DEFAULT'],
-          data: { mimeType: 'text/plain' },
-        },
+          data: { mimeType },
+        })),
         {
           action: 'VIEW',
           autoVerify: true,
@@ -755,9 +755,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           enableBackgroundRecording: false,
         },
       ],
-      // The iOS extension sends links and text into the same beta picker.
-      // Reuse the widget App Group (deduplicated by the first plugin above).
-      // Register before @bacons/apple-targets. EAS needs separate profiles for
+      // The iOS extension sends links and text to the beta picker and one video to
+      // /share-video, through the widget's App Group (deduplicated by the first plugin
+      // above). Register before @bacons/apple-targets. EAS needs separate profiles for
       // com.boardsesh.app.share-extension and com.boardsesh.app.widgets.
       //
       // Keep the share sheet label short and distinct from 'Boardsesh'.
@@ -769,11 +769,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           iosActivationRules: {
             NSExtensionActivationSupportsWebURLWithMaxCount: 1,
             NSExtensionActivationSupportsText: true,
+            NSExtensionActivationSupportsMovieWithMaxCount: 1,
           },
           iosShareExtensionName: 'Boardsesh Beta',
           iosAppGroupIdentifier: 'group.com.boardsesh.app',
-          // Skip the plugin's broad text/* manifest filter. The native
-          // module remains autolinked and handles the SEND filter above.
+          // The plugin's text/* filter is too broad. Its module handles the SEND filters above.
           disableAndroid: true,
         },
       ],
@@ -790,10 +790,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // addition with no signing/credential implications.
       './plugins/with-android-bluetooth-feature',
       // Lets sw600dp tablets rotate to landscape (the adaptive-shell canvas) while
-      // phones stay portrait — the Android counterpart to the iOS `~ipad`
-      // orientation override, set at runtime in MainActivity since
-      // android:screenOrientation can't be resource-qualified by screen size.
+      // phones stay portrait, like the iOS `~ipad` override. android:screenOrientation
+      // can't be resource-qualified by screen size, so MainActivity sets it.
       './plugins/with-android-tablet-orientation',
+      './plugins/with-android-share-intent',
       // Declares com.android.vending as a visible package under Android 11+
       // package-visibility filtering, so the Play Install Referrer native module
       // (packages/mobile/modules/install-referrer) can bind to the Play Store

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
-import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
 import { useOnceShown } from '../../hooks/use-once-shown';
 import { useTell } from '../../hooks/use-tell';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
@@ -10,6 +9,7 @@ import type { ShownVideo, TakenDown } from '../../lib/climb-videos/shown-video';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { reportHandledError } from '../../lib/error-reporting';
 import { appealClimbVideo } from '../../lib/video-post/climb-video-report-requests';
+import { useLeavingSheet } from './use-leaving-sheet';
 
 /** `closed`: it is up again, or we already looked a second time. */
 export type AppealTrouble = 'closed' | 'failed';
@@ -22,14 +22,12 @@ export function useTakenDown({ id, stage, isMine }: ShownVideo, generation: numb
   const isDown = isMine && stage.kind === 'taken-down';
   const isUp = stage.kind === 'live';
   // `true` while the sheet is there, also on its way out.
-  const { data: isMounted, visible, open: show, close, clearIfClosed } = useDeferredSheetData<true>();
+  const { data: isMounted, visible, open: show, close, leaveFor, onFullyDismissed } = useLeavingSheet<true>();
   const [isAsking, setAsking] = useState(false);
   const [trouble, setTrouble] = useState<AppealTrouble | null>(null);
   const [hasAsked, setHasAsked] = useState(false);
-  const next = useRef<(() => void) | null>(null);
 
   const open = useCallback(() => {
-    next.current = null;
     setTrouble(null);
     show(true);
   }, [show]);
@@ -39,20 +37,6 @@ export function useTakenDown({ id, stage, isMine }: ShownVideo, generation: numb
       open();
     }
   });
-  /** For what needs the whole page: it starts once the sheet is gone. */
-  const leaveFor = useCallback(
-    (then: () => void) => {
-      next.current = then;
-      close();
-    },
-    [close],
-  );
-  const onFullyDismissed = useCallback(() => {
-    clearIfClosed();
-    const then = next.current;
-    next.current = null;
-    then?.();
-  }, [clearIfClosed]);
   // Put back while they read why it was gone. The sheet goes, or it would stay in front of a video that plays.
   useEffect(() => {
     if (visible && !isDown) {

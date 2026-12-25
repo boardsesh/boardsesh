@@ -21,6 +21,7 @@ import { hapticSuccess } from '../../lib/haptics';
 import { lastFrameOf } from './frames';
 import { useLineUpCourse, type LineUpCourse } from './use-line-up-course';
 import { useLineUpHolds, type Holds, type Strips } from './use-line-up-holds';
+import { useMatchPreview } from './use-match-preview';
 import type { SyncedPlayers } from './use-synced-players';
 
 /** What the last tap did, with the numbers it did it to. */
@@ -65,6 +66,9 @@ export type LineUp = {
   isHeld: boolean;
   /** Each strip says here how to stop it. */
   onStrip: Strips;
+  /** Both videos are going through the match on screen, over and over. */
+  isPlaying: boolean;
+  togglePlay: () => void;
   /** One video on its own. */
   seek: Record<Side, (to: number) => void>;
   /** Both videos, to a moment on the course. */
@@ -101,7 +105,9 @@ export function useLineUp(
   const cameFrom = useRef({ timeline, playhead: 0 });
   // Read by drags that are still on their way when the step closes.
   const lining = useRef(false);
-  const { isHeld, onHold, letGo, onStrip, stopStrips } = useLineUpHolds(players, lining);
+  const { isPlaying, play, stop } = useMatchPreview({ deck, players, seconds });
+  // Before a finger takes a video, both are back on the match.
+  const { isHeld, onHold, letGo, onStrip, stopStrips } = useLineUpHolds(players, lining, stop);
 
   const index = shown ? moves.findIndex(({ id }) => id === shown.move.id) : -1;
   const isNew = shown !== null && index === -1;
@@ -127,13 +133,14 @@ export function useLineUp(
     (next: Shown) => {
       // First, because they can still be on their way somewhere else.
       stopStrips(next.move.at);
+      stop();
       ghost.value = next.move.ghost;
       SIDES.forEach((side) => {
         players[side].currentTime = next.move.at[side];
       });
       setShown(next);
     },
-    [ghost, players, stopStrips],
+    [ghost, players, stop, stopStrips],
   );
   /** A moment on a clock: the move that is lined up there, or a new spot. */
   const spotAt = useCallback(
@@ -163,6 +170,7 @@ export function useLineUp(
       if (!lining.current) {
         return;
       }
+      stop();
       players[side].currentTime = to;
       setShown((last) => {
         if (!last) {
@@ -177,7 +185,7 @@ export function useLineUp(
       });
     };
     return { a: seekIn('a'), b: seekIn('b') };
-  }, [players, moves]);
+  }, [players, moves, stop]);
   const newId = isNew ? shown.move.id : null;
   const seekBoth = useCallback(
     (to: number) => {
@@ -198,12 +206,14 @@ export function useLineUp(
     [moves, forget, show],
   );
   const onPlace = useCallback(
-    (placed: GhostPlacement) =>
+    (placed: GhostPlacement) => {
+      stop();
       setShown(
         (last) =>
           last && { ...last, changed: true, keep: true, ghostByHand: true, move: { ...last.move, ghost: placed } },
-      ),
-    [],
+      );
+    },
+    [stop],
   );
 
   const clashes = useMemo(() => (shown ? clashesWith(moves, shown.move) : []), [moves, shown]);
@@ -272,13 +282,25 @@ export function useLineUp(
     }
   }, [done, forget, show, onMoves]);
 
+  const togglePlay = useCallback(() => {
+    if (isPlaying) {
+      stop();
+    } else if (shown) {
+      // A strip that still coasts stops, and its player can play again.
+      stopStrips(shown.move.at);
+      letGo();
+      play(shown.move.at);
+    }
+  }, [isPlaying, shown, stop, stopStrips, letGo, play]);
+
   const leave = useCallback(() => {
     lining.current = false;
+    stop();
     // Before anything plays: a player can't while it thinks a finger is on it.
     letGo();
     setShown(null);
     setDone(null);
-  }, [letGo]);
+  }, [letGo, stop]);
   const finish = useCallback(() => {
     const settled = settle();
     if (!settled) {
@@ -332,6 +354,8 @@ export function useLineUp(
     playhead,
     isHeld,
     onStrip,
+    isPlaying,
+    togglePlay,
     seek,
     seekBoth,
     goToMove,

@@ -13,14 +13,21 @@ import type { LineUp, LineUpDone } from './use-line-up';
 
 /** In larger letters the tip about the next move takes more than the two lines there are. */
 const TIP_FITS = 1.3;
+/** So does the longest hint, which would move the videos when it goes. */
+const ZOOM_FITS = 1;
 
-type LineUpHintProps = Pick<LineUp, 'clashes' | 'done' | 'undo'> & { mode: CompareMode };
+type LineUpHintProps = Pick<LineUp, 'clashes' | 'done' | 'undo'> & {
+  mode: CompareMode;
+  /** Nothing is lined up yet. */
+  isFirst: boolean;
+};
 
 /** What to do, what lining up here would replace, or what just happened and the way back. */
-export function LineUpHint({ mode, clashes, done, undo }: LineUpHintProps) {
+export function LineUpHint({ mode, isFirst, clashes, done, undo }: LineUpHintProps) {
   const { t } = useTranslation('video');
   const { fontScale } = useWindowDimensions();
-  const hint = mode === 'ghost' ? t('lineUp.hintGhost') : t('lineUp.hint');
+  const split = isFirst && fontScale <= ZOOM_FITS ? t('lineUp.hintZoom') : t('lineUp.hint');
+  const hint = mode === 'ghost' ? t('lineUp.hintGhost') : split;
   const whatHappened = (last: LineUpDone) => {
     if (last.did === 'removed') {
       return t('lineUp.removed');

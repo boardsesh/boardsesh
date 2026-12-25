@@ -33,10 +33,11 @@ async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThu
 
 /**
  * Hands the picked video to the queue, once, or a smaller copy of it when it is large. The picker's file is
- * this screen's to clean up: it goes when the screen does, but never while something still reads it.
+ * this screen's to clean up: it goes when the screen does, but never while something still reads it. A lent
+ * file stays until it is posted, because whoever lent it can pick another climb.
  */
 export function usePosting(draftId: string, draft: VideoDraft, generation: number) {
-  const { target, video, bytes } = draft;
+  const { target, video, bytes, lender } = draft;
   const { climb } = target;
   const { uri, seconds } = video;
   const [sent, setSent] = useState<SentVideo | null>(null);
@@ -47,11 +48,16 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
   const flight = useRef<Promise<unknown> | null>(null);
   /** Android's Instagram can still be reading the picked file. */
   const handedOver = useRef(false);
+  const isOurs = useRef(lender === undefined);
 
   useEffect(
     () => () => {
       dropVideoDraft(draftId);
-      void Promise.resolve(flight.current).then(() => releaseClip(uri, generation, handedOver.current));
+      void Promise.resolve(flight.current).then(() => {
+        if (isOurs.current) {
+          releaseClip(uri, generation, handedOver.current);
+        }
+      });
     },
     [draftId, uri, generation],
   );
@@ -89,6 +95,8 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
         ([id, still]) => {
           // Null for a copy that was stopped. The page may be posting again by now.
           if (id !== null) {
+            isOurs.current = true;
+            lender?.onPosted();
             setSent({ id, edit, still });
           }
         },
@@ -103,7 +111,7 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
         },
       );
     },
-    [uri, bytes, seconds, climb, make, letGo],
+    [uri, bytes, seconds, climb, make, letGo, lender],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

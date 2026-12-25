@@ -3,7 +3,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Finger = { onGrab: () => void; onSeek: (to: number) => void; onRelease: () => void };
+type Finger = {
+  onGrab: () => void;
+  onSeek: (to: number) => void;
+  onRelease: () => void;
+  onStop?: (index: number) => void;
+};
 const { phone, finger } = vi.hoisted(() => ({
   phone: { os: 'android', said: [] as string[] },
   finger: { last: null as Finger | null },
@@ -51,6 +56,12 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
+vi.mock('../TransportButton', () => ({
+  TransportButton: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../use-scrub', () => ({
   useScrub: (given: Finger) => {
     finger.last = given;
@@ -61,17 +72,29 @@ import { buildTimeline } from '@boardsesh/video-compare';
 import { LineUpScrubber } from '../LineUpScrubber';
 
 const course = { timeline: buildTimeline({ seconds: { a: 20, b: 20 }, moves: [] }), dots: [6, 12] };
-function show(at: number) {
+function show(at: number, isPlaying = false) {
   const seekBoth = vi.fn<(to: number) => void>();
+  const togglePlay = vi.fn();
+  const goToMove = vi.fn<(index: number) => void>();
   const playhead = { value: at, get: () => at };
   const both = vi.fn<(isHeld: boolean) => void>();
   const onHold = { a: () => {}, b: () => {}, both };
   render(
     <LineUpScrubber
-      lineUp={{ at: { a: at, b: at }, course, clashes: [], playhead: playhead as never, seekBoth, onHold }}
+      lineUp={{
+        at: { a: at, b: at },
+        course,
+        clashes: [],
+        playhead: playhead as never,
+        isPlaying,
+        togglePlay,
+        seekBoth,
+        goToMove,
+        onHold,
+      }}
     />,
   );
-  return { seekBoth, both, value: screen.getByLabelText('lineUp.bothVideos').dataset.value };
+  return { seekBoth, goToMove, togglePlay, both, value: screen.getByLabelText('lineUp.bothVideos').dataset.value };
 }
 
 beforeEach(() => {
@@ -89,6 +112,26 @@ describe('a drag along the scrubber', () => {
     expect(both.mock.calls).toEqual([[true], [false]]);
     expect(seekBoth.mock.calls).toEqual([[11], [12], [12]]);
     expect(seekBoth.mock.invocationCallOrder[2]).toBeGreaterThan(both.mock.invocationCallOrder[1]);
+  });
+});
+
+describe('a tap on a number', () => {
+  it('goes to that move like a number on a strip does, not to that moment', () => {
+    const { seekBoth, goToMove } = show(8);
+    finger.last?.onStop?.(1);
+    expect(goToMove).toHaveBeenCalledWith(1);
+    expect(seekBoth).not.toHaveBeenCalled();
+  });
+});
+
+describe('the button next to it', () => {
+  it.each([
+    ['plays the match', false, 'lineUp.playMatch'],
+    ['stops it again', true, 'lineUp.stopMatch'],
+  ])('%s', (_what, isPlaying, label) => {
+    const { togglePlay } = show(8, isPlaying);
+    fireEvent.click(screen.getByText(label));
+    expect(togglePlay).toHaveBeenCalledOnce();
   });
 });
 

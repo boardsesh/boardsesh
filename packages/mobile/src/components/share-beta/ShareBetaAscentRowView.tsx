@@ -47,6 +47,8 @@ export type ShareBetaAscentRowViewProps = {
   ascent: AscentFeedItem;
   source: ShareBetaAscentSource;
   onActivate: (ascent: AscentFeedItem, source: ShareBetaAscentSource) => void;
+  /** What a screen reader says a tap does. Unset, it adds the shared beta to this climb. */
+  labelFor?: (details: string) => string;
 };
 
 /**
@@ -67,6 +69,7 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
   ascent,
   source,
   onActivate,
+  labelFor,
 }: ShareBetaAscentRowViewProps) {
   const { t } = useTranslation(['session', 'you']);
   const { systemColors, brandColors } = useTheme();
@@ -92,21 +95,20 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
   // Result line reuses the logbook's own wording so the picker and the diary
   // agree — no new visible strings, no new translations to drift.
   const attemptsKind = logbookAttemptsKind(ascent.status);
-  const tries = displayedAttemptCount(ascent.attemptCount);
-  const resolveResultLabel = () => {
+  const triesLabel = t('you:mobile.logbook.tries', { count: displayedAttemptCount(ascent.attemptCount) });
+  // The icon tells a send from a try for the eye, so a screen reader has to say it.
+  const resolveResult = () => {
     if (attemptsKind === 'flash') {
-      return t('you:mobile.logbook.status.flash');
+      const flash = t('you:mobile.logbook.status.flash');
+      return { resultLabel: flash, spokenResult: flash };
     }
     if (attemptsKind === 'send') {
-      return t('you:mobile.logbook.tries', {
-        count: tries,
-      });
+      return { resultLabel: triesLabel, spokenResult: `${t('you:mobile.logbook.row.a11ySent')}, ${triesLabel}` };
     }
-    return `${t('you:mobile.logbook.row.project')} · ${t('you:mobile.logbook.tries', {
-      count: tries,
-    })}`;
+    const project = t('you:mobile.logbook.row.project');
+    return { resultLabel: `${project} · ${triesLabel}`, spokenResult: `${project}, ${triesLabel}` };
   };
-  const resultLabel = resolveResultLabel();
+  const { resultLabel, spokenResult } = resolveResult();
   const resolveStatusColor = () => {
     if (ascent.status === 'flash') {
       return brandColors.warning;
@@ -139,14 +141,16 @@ export const ShareBetaAscentRowView = memo(function ShareBetaAscentRowView({
     ascent.climbName,
     ascent.isMirror ? t('you:mobile.logbook.row.a11yMirrored') : null,
     resolveAccessibilityDetails(),
-    resultLabel,
+    spokenResult,
     hasBetaVideo ? t('you:mobile.logbook.row.a11yHasBetaVideo') : null,
     wallAngleLabel,
     relativeTime,
   ]
     .filter((part): part is string => !!part)
     .join(', ');
-  const accessibilityLabel = t('session:mobile.betaVideos.shareAscentLabel', { details: accessibilityDetails });
+  const accessibilityLabel =
+    labelFor?.(accessibilityDetails) ??
+    t('session:mobile.betaVideos.shareAscentLabel', { details: accessibilityDetails });
 
   // FlashList recycles this component onto another ascent. Read the ascent, the
   // section and the host callback from refs so one dep-free press handler can

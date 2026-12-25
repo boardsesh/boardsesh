@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildTimeline, GHOST_AT_REST, type LinedUpMove } from '@boardsesh/video-compare';
+import { buildAround, buildTimeline, GHOST_AT_REST, type LinedUpMove } from '@boardsesh/video-compare';
 import { CompareDeck, SEEK_PATIENCE_MS, type DeckView, type Opening } from '../compare-deck';
 
 const move = (id: string, a: number, b: number): LinedUpMove => ({ id, at: { a, b }, ghost: GHOST_AT_REST });
@@ -236,5 +236,75 @@ describe('CompareDeck', () => {
     expect(views.at(-1)).toMatchObject({ phase: 'running', waiting: null, elapsed: 17 });
     deck.send({ type: 'finished', side: 'b' });
     expect(views.at(-1)?.phase).toBe('ended');
+  });
+});
+
+describe('a preview', () => {
+  const match = buildAround(seconds, { a: 6, b: 9 }, 1);
+  const preview = (opening?: Opening) => {
+    const opened = openDeck('both', opening);
+    opened.deck.load(timeline, { at: 12, rate: 1 });
+    opened.deck.toggleLoop();
+    opened.deck.standBy();
+    opened.log.length = 0;
+    opened.views.length = 0;
+    opened.clock.length = 0;
+    const onStopped = vi.fn();
+    opened.deck.preview(match, 0.5, onStopped);
+    return { ...opened, onStopped };
+  };
+
+  it('plays both around the match, over and over, and says nothing to the screen', () => {
+    const { deck, log, views, clock, land, onStopped } = preview();
+    expect(log).toEqual(expect.arrayContaining(['a to 5.00', 'b to 8.00']));
+    land(5, 8);
+    expect(log.slice(-4)).toEqual(['a play', 'a at 0.5x', 'b play', 'b at 0.5x']);
+    expect([deck.listens, deck.expects('a'), deck.expects('b')]).toEqual([true, true, true]);
+    log.length = 0;
+    // Neither waits at the match.
+    for (let into = 0.05; into < 2; into += 0.05) {
+      land(5 + into, 8 + into);
+    }
+    expect(log).toEqual([]);
+    land(7.02, 10.02);
+    expect(log).toEqual(expect.arrayContaining(['a to 5.00', 'b to 8.00']));
+    expect(onStopped).not.toHaveBeenCalled();
+    expect([views, clock]).toEqual([[], []]);
+  });
+
+  it('leaves the place, the speed and the loop of the deck alone', () => {
+    const { deck, land } = preview();
+    const { place } = deck;
+    expect(place).toMatchObject({ at: 12, rate: 1, loop: [10, 20] });
+    land(5, 8);
+    expect(deck.place).toEqual(place);
+    deck.endPreview();
+    expect(deck.place).toEqual(place);
+    expect([deck.listens, deck.expects('a')]).toEqual([false, false]);
+  });
+
+  it('says so when something else stops it, and not when it is ended', () => {
+    const { deck, log, land, onStopped } = preview();
+    land(5, 8);
+    deck.pause();
+    expect(onStopped).toHaveBeenCalledOnce();
+    onStopped.mockClear();
+    log.length = 0;
+    deck.endPreview();
+    deck.preview(match, 0.5, onStopped);
+    deck.endPreview();
+    expect(onStopped).not.toHaveBeenCalled();
+    log.length = 0;
+    vi.advanceTimersByTime(SEEK_PATIENCE_MS * 2);
+    expect(log).toEqual([]);
+  });
+
+  it('ends when the deck gets the videos back', () => {
+    const { deck, land, views } = preview();
+    land(5, 8);
+    deck.load(timeline, { at: 12, rate: 1 });
+    land(12, 12);
+    expect(deck.playhead).toBeCloseTo(12);
+    expect(views.at(-1)).toMatchObject({ phase: 'paused', rate: 1 });
   });
 });

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import { audienceOf } from './audience';
 import { videoDraft, type VideoDraft } from './open-post-video';
 import { PostStep } from './PostStep';
 import { SentStep } from './SentStep';
+import { useIsHidden } from './use-is-hidden';
 import { usePosting } from './use-posting';
 
 export type PostVideoScreenProps = { id: string | undefined; onClose: () => void };
@@ -18,13 +19,19 @@ export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
       onClose();
     }
   }, [isGone, onClose]);
-  return draft && id !== undefined ? <OpenDraft id={id} draft={draft} onClose={onClose} /> : null;
+  return draft && id !== undefined ? <OpenDraft id={id} picked={draft} onClose={onClose} /> : null;
 }
 
-function OpenDraft({ id, draft, onClose }: { id: string; draft: VideoDraft; onClose: () => void }) {
+function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; onClose: () => void }) {
   // The account that picked it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
   const { data: account } = usePrivacySettings();
+  const isHidden = useIsHidden(picked.target);
+  const draft = useMemo(() => {
+    const { target } = picked;
+    // The server draws no sticker of a draft or a hidden climb, and a log didn't say that it is one.
+    return { ...picked, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } };
+  }, [picked, isHidden]);
   const audience = audienceOf(draft.target, account);
   const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(id, draft, generation);
   if (!sent) {

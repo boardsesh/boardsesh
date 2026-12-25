@@ -119,7 +119,8 @@
     "climbVideoReportLeftUpGeneric": "Abbiamo controllato il video che hai segnalato. È online, ma tu non lo vedrai",
     "climbVideoReportGone": "Il video che hai segnalato su {{climb}} non c'è più",
     "climbVideoReportGoneGeneric": "Il video che hai segnalato non c'è più",
-    "climbVideoReportGeneric": "Abbiamo controllato il video che hai segnalato"
+    "climbVideoReportGeneric": "Abbiamo controllato il video che hai segnalato",
+    "climberReportAnswered": "Abbiamo controllato la tua segnalazione su una persona. Grazie per averci avvisato"
   },
   "followRequest": {
     "approve": "Approva",

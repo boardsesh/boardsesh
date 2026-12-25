@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
+import type { PageParts } from '../FeedPage';
+import type { PageScrubber } from '../PageScrubber';
 
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
@@ -33,6 +35,10 @@ const untouched = () => ({
   still: null as string | null,
   me: { username: 'Robin', avatarUrl: 'robin.jpg' },
   isOffline: false,
+  reduceMotion: false,
+  screenReader: false,
+  /** Whether this phone knows the climb, and the line and place its sheet was opened with. */
+  knowsClimb: true,
   /** What only has an OK. */
   told: [] as string[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
@@ -51,6 +57,24 @@ const request =
     app.sent.push([name, ...asked]);
     return (await app.server[name]?.()) ?? true;
   };
+
+/** A page with only its buttons and words. `stage` is there when it is somebody's page, and not an empty one. */
+const Page = ({ names, menu, onClose, words, plays }: PageParts & { words?: string; plays?: boolean }) => (
+  <>
+    <button onClick={onClose}>Close</button>
+    {menu.map(({ label, onSelect }) => (
+      <button key={label} onClick={onSelect}>
+        {label}
+      </button>
+    ))}
+    {names ? (
+      <div data-testid="stage" data-plays={plays || undefined}>
+        {words}
+      </div>
+    ) : null}
+    {names}
+  </>
+);
 
 /** Stand-ins for the modules around the player, by what they are. */
 export const modules = {
@@ -144,11 +168,46 @@ export const modules = {
       </header>
     ),
   },
+  chrome: {
+    ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+      <button onClick={onPress}>{accessibilityLabel}</button>
+    ),
+  },
+  /** The climb of the video. What can be done with it has a test of its own. */
+  climb: {
+    RailClimb: {
+      RailClimb: ({ onPress }: { onPress: () => void }) => <i data-testid="climb picture" onClick={onPress} />,
+    },
+    lookup: {
+      useVideoClimb: (_climb: object, _from: object, isWanted: boolean) => (isWanted && app.knowsClimb ? {} : null),
+    },
+    sheet: {
+      useClimbSheet: ({ known }: { known: object | null }) => ({
+        open: known ? () => app.done.push('open the climb') : null,
+        sheet: null,
+      }),
+    },
+  },
+  page: {
+    VideoPage: ({
+      page,
+      watchable,
+      notice,
+    }: {
+      page: PageParts;
+      watchable: object | null;
+      notice: { words: string } | string | null;
+    }) => <Page {...page} words={typeof notice === 'string' ? undefined : notice?.words} plays={watchable !== null} />,
+  },
   scrubber: {
-    CompareScrubber: ({ elapsed, total, onSeek }: { elapsed: number; total: number; onSeek: (to: number) => void }) => (
+    SCRUBBER_ABOVE: 34,
+    PageScrubber: ({ elapsed, total, onGrab, onSeek, onRelease, onCutOff }: ComponentProps<typeof PageScrubber>) => (
       <div data-testid="scrubber">
         {`${elapsed} of ${total}`}
+        <button aria-label="grab the line" onClick={onGrab} />
         <button onClick={() => onSeek(9)}>go to 9</button>
+        <button aria-label="let go of the line" onClick={onRelease} />
+        <button aria-label="lose the line" onClick={onCutOff} />
       </div>
     ),
   },
