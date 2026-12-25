@@ -60,6 +60,8 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- If we can't finish your sign-in, we ask you to try again. ([#9255](https://github.com/boardsesh/boardsesh/pull/9255))
+- Climbs you published in Boardsesh stay published when you import your Kilter or Tension logbook again ([#9258](https://github.com/boardsesh/boardsesh/pull/9258))
 - What you're writing under a comment on the website stays when somebody else comments. ([#9238](https://github.com/boardsesh/boardsesh/pull/9238))
   Long comment threads on the website now show every comment and reply.
 - Fresh beta puts new videos up front again when you pull to refresh. ([#9245](https://github.com/boardsesh/boardsesh/pull/9245))

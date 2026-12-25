@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-25T16:09:06.260Z",
+  "generatedAt": "2026-12-25T18:08:40.025Z",
   "entries": [
+    {
+      "prNumber": 9255,
+      "category": "fixed",
+      "title": "If we can't finish your sign-in, we ask you to try again.",
+      "mergedAt": "2026-12-25T17:41:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9255"
+    },
+    {
+      "prNumber": 9258,
+      "category": "fixed",
+      "title": "Climbs you published in Boardsesh stay published when you import your Kilter or Tension logbook again",
+      "mergedAt": "2026-12-25T17:41:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9258"
+    },
     {
       "prNumber": 9223,
       "category": "new",
@@ -12391,10 +12405,12 @@
       "date": "2026-12-25T14:51:13Z",
       "sha": "b07ae8444bd3c29ee7abd1c94337c9f35ed8e953",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "6bc3ae9abd24a84a5021215a9c6c7953883d05e7"
+        "android": "6bc3ae9abd24a84a5021215a9c6c7953883d05e7",
+        "ios": "6b41294d37468bc41b8071a4868dfa9e6ce472e2"
       }
     },
     {
@@ -12402,10 +12418,12 @@
       "date": "2026-12-25T10:46:09Z",
       "sha": "06067db1aef84b49532a3fcb05b4f24992af6b8f",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "107ee32e03c2bef4c5a82b720eecaadcb4b93499"
+        "android": "107ee32e03c2bef4c5a82b720eecaadcb4b93499",
+        "ios": "edd289d3f81454f040ba257771b444c65b097f09"
       }
     },
     {
