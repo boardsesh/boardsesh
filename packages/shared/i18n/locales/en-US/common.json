@@ -1294,6 +1294,8 @@
     "reply": "Reply",
     "showRepliesOne": "Show 1 reply",
     "showRepliesMany": "Show {{count}} replies",
+    "showMoreReplies": "Show more replies",
+    "showMoreComments": "Show more comments",
     "count_one": "{{count}} comment",
     "count_other": "{{count}} comments",
     "sort": {
@@ -1314,7 +1316,8 @@
       "update": "Failed to update comment",
       "delete": "Failed to delete comment",
       "reply": "Failed to post reply",
-      "loadReplies": "Failed to load replies"
+      "loadReplies": "Failed to load replies",
+      "loadMore": "Failed to load more comments"
     },
     "refused": {
       "words": "This can’t be posted. Change the words and try again.",

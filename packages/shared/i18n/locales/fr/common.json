@@ -1294,6 +1294,8 @@
     "reply": "Répondre",
     "showRepliesOne": "Afficher 1 réponse",
     "showRepliesMany": "Afficher {{count}} réponses",
+    "showMoreReplies": "Afficher plus de réponses",
+    "showMoreComments": "Afficher plus de commentaires",
     "count_one": "{{count}} commentaire",
     "count_other": "{{count}} commentaires",
     "sort": {
@@ -1314,7 +1316,8 @@
       "update": "Impossible de modifier le commentaire",
       "delete": "Impossible de supprimer le commentaire",
       "reply": "Impossible de publier la réponse",
-      "loadReplies": "Impossible de charger les réponses"
+      "loadReplies": "Impossible de charger les réponses",
+      "loadMore": "Impossible de charger plus de commentaires"
     },
     "refused": {
       "words": "Impossible de publier ce texte. Change les mots et réessaie.",

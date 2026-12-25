@@ -127,7 +127,14 @@ export default function CommentSection({ entityType, entityId, title, headingCom
         </MuiTypography>
       )}
 
-      <CommentList entityType={entityType} entityId={entityId} refreshKey={refreshKey} currentUserId={currentUserId} />
+      {/* Keyed: the list keeps its comments while it reads again, so another thread needs a list of its own. */}
+      <CommentList
+        key={`${entityType}:${entityId}`}
+        entityType={entityType}
+        entityId={entityId}
+        refreshKey={refreshKey}
+        currentUserId={currentUserId}
+      />
     </Box>
   );
 }

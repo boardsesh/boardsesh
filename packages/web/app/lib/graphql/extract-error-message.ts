@@ -26,3 +26,32 @@ export function extractGraphQLErrorMessage(error: unknown): string | null {
   const message = (first as { message?: unknown }).message;
   return typeof message === 'string' && message.length > 0 ? message : null;
 }
+
+type GraphQLErrorLike = { extensions?: { code?: unknown } | null } | null;
+
+/** The first `extensions.code` on a graphql-request error, or null when nothing on it is coded. */
+export function extractGraphQLErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
+  const response = (error as { response?: { errors?: GraphQLErrorLike[] } }).response;
+  const graphqlErrors = Array.isArray(response?.errors) ? response.errors : [];
+  for (const graphqlError of graphqlErrors) {
+    const code = graphqlError?.extensions?.code;
+    if (typeof code === 'string') {
+      return code;
+    }
+  }
+  return null;
+}
+
+// What the backend's `requireAuthenticated` throws. It carries no code.
+const SIGN_IN_REQUIRED_MESSAGE = 'Authentication required to perform this operation';
+
+/** The server answered that nobody is signed in: a sign-in that ended while the page was open. */
+export function isSignInRequiredError(error: unknown): boolean {
+  return (
+    extractGraphQLErrorCode(error) === 'UNAUTHENTICATED' ||
+    extractGraphQLErrorMessage(error) === SIGN_IN_REQUIRED_MESSAGE
+  );
+}

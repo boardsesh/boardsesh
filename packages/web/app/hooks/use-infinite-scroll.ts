@@ -51,7 +51,8 @@ export function useInfiniteScroll({
   }, []);
 
   useEffect(() => {
-    if (!sentinelElement) {
+    // Without observers nothing loads by itself, and creating one throws. A list needs a button for that.
+    if (!sentinelElement || typeof IntersectionObserver === 'undefined') {
       return;
     }
 

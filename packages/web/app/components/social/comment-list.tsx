@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
 import MuiTypography from '@mui/material/Typography';
@@ -8,15 +8,13 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import CircularProgress from '@mui/material/CircularProgress';
 import ChatBubbleOutlineOutlined from '@mui/icons-material/ChatBubbleOutlineOutlined';
-import type { Comment as CommentType, SocialEntityType, SortMode } from '@boardsesh/shared-schema';
-import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
+import type { SocialEntityType, SortMode } from '@boardsesh/shared-schema';
+import { useSnackbar } from '@/app/components/providers/snackbar-provider';
+import { useInfiniteScroll } from '@/app/hooks/use-infinite-scroll';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
-import {
-  GET_COMMENTS,
-  type GetCommentsQueryVariables,
-  type GetCommentsQueryResponse,
-} from '@boardsesh/graphql/operations';
 import CommentItem from './comment-item';
+import { PAGE_SIZE, useCommentPages } from './comment-reads';
+import CommentRows from './comment-rows';
 
 type CommentListProps = {
   entityType: SocialEntityType;
@@ -25,57 +23,44 @@ type CommentListProps = {
   currentUserId?: string | null;
 };
 
-const PAGE_SIZE = 20;
-
 export default function CommentList({ entityType, entityId, refreshKey = 0, currentUserId }: CommentListProps) {
   const { t } = useTranslation('common');
-  const [comments, setComments] = useState<CommentType[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [sortBy, setSortBy] = useState<SortMode>('new');
   const { token } = useWsAuthToken();
-
-  const fetchComments = useCallback(
-    async (offset: number, append: boolean) => {
-      try {
-        const client = createGraphQLHttpClient(token);
-        const response = await client.request<GetCommentsQueryResponse, GetCommentsQueryVariables>(GET_COMMENTS, {
-          input: {
-            entityType,
-            entityId,
-            sortBy,
-            limit: PAGE_SIZE,
-            offset,
-          },
-        });
-
-        const result = response.comments;
-        if (append) {
-          setComments((prev) => [...prev, ...result.comments]);
-        } else {
-          setComments(result.comments);
-        }
-        setTotalCount(result.totalCount);
-        setHasMore(result.hasMore);
-      } catch {
-        // Silently fail — empty state will show
-      }
-    },
-    [entityType, entityId, sortBy, token],
-  );
+  const { showMessage } = useSnackbar();
+  const {
+    comments,
+    totalCount,
+    hasMore,
+    shownOrder,
+    isLoading,
+    nextPage,
+    rowsRef,
+    read,
+    loadMore,
+    updateComment,
+    removeComment,
+  } = useCommentPages({ entityType, entityId, sortBy, token, pageSize: PAGE_SIZE });
 
   useEffect(() => {
-    setIsLoading(true);
-    void fetchComments(0, false).finally(() => setIsLoading(false));
-  }, [fetchComments, refreshKey]);
+    // When this fails, what is on the page stays. With nothing there, the empty state shows.
+    read().catch(() => undefined);
+  }, [read, refreshKey]);
 
-  const handleLoadMore = useCallback(async () => {
-    setIsLoadingMore(true);
-    await fetchComments(comments.length, true);
-    setIsLoadingMore(false);
-  }, [fetchComments, comments.length]);
+  // The rows of the old order stay until the new one is here. When it can't be read, their button is pressed again.
+  const isOldOrder = shownOrder !== null && shownOrder !== sortBy;
+  useEffect(() => {
+    if (isOldOrder && !isLoading) {
+      setSortBy(shownOrder);
+      showMessage(t('comment.loadFailed'), 'error');
+    }
+  }, [isOldOrder, isLoading, shownOrder, showMessage, t]);
+
+  const handleLoadMore = useCallback(() => {
+    loadMore().catch(() => showMessage(t('comment.errors.loadMore'), 'error'));
+  }, [loadMore, showMessage, t]);
+
+  const { sentinelRef } = useInfiniteScroll({ onLoadMore: handleLoadMore, hasMore });
 
   const handleSortChange = useCallback((_: React.MouseEvent<HTMLElement>, newSort: SortMode | null) => {
     if (newSort) {
@@ -83,51 +68,10 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
     }
   }, []);
 
-  const handleCommentUpdated = useCallback((updated: CommentType) => {
-    setComments((prev) => prev.map((c) => (c.uuid === updated.uuid ? updated : c)));
-  }, []);
-
-  const handleCommentDeleted = useCallback((uuid: string) => {
-    setComments((prev) => prev.filter((c) => c.uuid !== uuid));
-    setTotalCount((prev) => prev - 1);
-  }, []);
-
-  // Inline IntersectionObserver — same pattern as climbs-list.tsx
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const handleLoadMoreRef = useRef(handleLoadMore);
-  const hasMoreRef = useRef(hasMore);
-  const isLoadingMoreRef = useRef(isLoadingMore);
-  handleLoadMoreRef.current = handleLoadMore;
-  hasMoreRef.current = hasMore;
-  isLoadingMoreRef.current = isLoadingMore;
-
-  const handleObserver = useCallback((entries: IntersectionObserverEntry[]) => {
-    const [target] = entries;
-    if (target.isIntersecting && hasMoreRef.current && !isLoadingMoreRef.current) {
-      void handleLoadMoreRef.current();
-    }
-  }, []);
-
-  useEffect(() => {
-    const element = sentinelRef.current;
-    if (!element) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(handleObserver, {
-      root: null,
-      rootMargin: '200px',
-      threshold: 0,
-    });
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [handleObserver]);
-
-  if (isLoading) {
+  // Only before the first comments are here. This runs again on every comment
+  // anybody posts and on every new token, and taking the rows away for that would
+  // take an open reply or edit with them.
+  if (isLoading && comments.length === 0) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
         <CircularProgress size={24} />
@@ -140,9 +84,12 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
       {/* Sort controls */}
       {totalCount > 0 && (
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          <MuiTypography variant="caption" color="text.secondary">
-            {t('comment.count', { count: totalCount })}
-          </MuiTypography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
+            <MuiTypography variant="caption" color="text.secondary">
+              {t('comment.count', { count: totalCount })}
+            </MuiTypography>
+            {isOldOrder && <CircularProgress size={16} />}
+          </Box>
           <ToggleButtonGroup value={sortBy} exclusive onChange={handleSortChange} size="small">
             <ToggleButton value="new" sx={{ textTransform: 'none', px: 1, py: 0.25, fontSize: 12 }}>
               {t('comment.sort.new')}
@@ -169,24 +116,27 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
           </MuiTypography>
         </Box>
       ) : (
-        <>
+        <CommentRows
+          hasMore={hasMore}
+          nextPage={nextPage}
+          rowsRef={rowsRef}
+          onLoadMore={handleLoadMore}
+          moreLabel={t('comment.showMoreComments')}
+          markerRef={sentinelRef}
+        >
           {comments.map((comment) => (
             <CommentItem
               key={comment.uuid}
               comment={comment}
-              onCommentUpdated={handleCommentUpdated}
-              onCommentDeleted={handleCommentDeleted}
+              onCommentUpdated={updateComment}
+              onCommentDeleted={removeComment}
               entityType={entityType}
               entityId={entityId}
               currentUserId={currentUserId}
+              refreshKey={refreshKey}
             />
           ))}
-          {hasMore && (
-            <Box ref={sentinelRef} sx={{ display: 'flex', justifyContent: 'center', py: 1, minHeight: 20 }}>
-              {isLoadingMore && <CircularProgress size={16} />}
-            </Box>
-          )}
-        </>
+        </CommentRows>
       )}
     </Box>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { extractGraphQLErrorMessage } from '../extract-error-message';
+import { extractGraphQLErrorCode, extractGraphQLErrorMessage, isSignInRequiredError } from '../extract-error-message';
 
 describe('extractGraphQLErrorMessage', () => {
   it('returns the first error message from a graphql-request ClientError shape', () => {
@@ -55,5 +55,43 @@ describe('extractGraphQLErrorMessage', () => {
     expect(extractGraphQLErrorMessage(undefined)).toBeNull();
     expect(extractGraphQLErrorMessage('string error')).toBeNull();
     expect(extractGraphQLErrorMessage(42)).toBeNull();
+  });
+});
+
+describe('extractGraphQLErrorCode', () => {
+  it('returns the first code, past errors without one', () => {
+    const error = {
+      response: {
+        errors: [null, { message: 'uncoded' }, { extensions: null }, { extensions: { code: 'RATE_LIMITED' } }],
+      },
+    };
+    expect(extractGraphQLErrorCode(error)).toBe('RATE_LIMITED');
+  });
+
+  it.each([
+    [null],
+    ['RATE_LIMITED'],
+    [new Error('network down')],
+    [{ response: null }],
+    [{ response: { errors: {} } }],
+  ])('returns null for %j', (error) => {
+    expect(extractGraphQLErrorCode(error)).toBeNull();
+  });
+});
+
+describe('isSignInRequiredError', () => {
+  it.each([
+    ['the code', { message: 'Authentication is required', extensions: { code: 'UNAUTHENTICATED' } }],
+    ['the line that comes without one', { message: 'Authentication required to perform this operation' }],
+  ])('knows a sign-in that ended by %s', (_name, graphqlError) => {
+    expect(isSignInRequiredError({ response: { errors: [graphqlError] } })).toBe(true);
+  });
+
+  it.each([
+    [{ response: { errors: [{ message: 'You can only edit your own comments', extensions: { code: 'FORBIDDEN' } }] } }],
+    [new Error('Authentication required to perform this operation')],
+    [null],
+  ])('is not %j', (error) => {
+    expect(isSignInRequiredError(error)).toBe(false);
   });
 });

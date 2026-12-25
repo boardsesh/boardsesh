@@ -1,3 +1,5 @@
+import { extractGraphQLErrorCode } from '@/app/lib/graphql/extract-error-message';
+
 /**
  * Why a revert was refused, from the `extensions.code` the backend tags it with
  * (`GYM_CLAIM_REVERT_CODES` in packages/backend/src/graphql/resolvers/social/gym-claim-revert.ts).
@@ -20,26 +22,8 @@ const REVERT_REFUSALS: Record<string, GymClaimRevertRefusal> = {
   GYM_CLAIM_REVERT_PRIOR_OWNER: 'priorOwner',
 };
 
-type GraphqlErrorLike = { extensions?: { code?: unknown } | null };
-
-/** The first `extensions.code` on a graphql-request error, read the way the queue above reads its own. */
-export function graphqlErrorCode(error: unknown): string | null {
-  if (!error || typeof error !== 'object') {
-    return null;
-  }
-  const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
-  const graphqlErrors = Array.isArray(response?.errors) ? response.errors : [];
-  for (const graphqlError of graphqlErrors) {
-    const code = graphqlError.extensions?.code;
-    if (typeof code === 'string') {
-      return code;
-    }
-  }
-  return null;
-}
-
 export function revertRefusal(error: unknown): GymClaimRevertRefusal {
-  const code = graphqlErrorCode(error);
+  const code = extractGraphQLErrorCode(error);
   return (code && REVERT_REFUSALS[code]) || 'failed';
 }
 
