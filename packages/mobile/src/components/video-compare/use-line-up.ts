@@ -106,6 +106,13 @@ export function useLineUp(
   // A lined-up move that is being changed keeps its old place on the course until it is saved.
   const corrected = isNew && shown.keep && !isHeld ? shown.move : null;
   const { course, kept, forget } = useLineUpCourse({ seconds, moves, timeline, corrected });
+  // Back on the move it was dragged from, so it was never another one.
+  const returned = shown?.from && shown.from.move.id === shown.move.id ? shown.from.next : null;
+  useEffect(() => {
+    if (returned) {
+      forget(returned);
+    }
+  }, [returned, forget]);
   const playhead = useSharedValue(0);
   useEffect(() => {
     if (at) {
@@ -179,10 +186,11 @@ export function useLineUp(
   const goToMove = useCallback(
     (to: number) => {
       if (lining.current && moves[to]) {
+        forget();
         show(untouched(moves[to]));
       }
     },
-    [moves, show],
+    [moves, forget, show],
   );
   const onPlace = useCallback(
     (placed: GhostPlacement) =>
@@ -233,7 +241,7 @@ export function useLineUp(
       return isNew ? { did: 'linedUp', number, isOnly: next.length === 1 } : { did: 'changed', number };
     };
     hapticSuccess();
-    forget(move.id);
+    forget();
     setDone({ ...how(), before: { moves, shown: before } });
     setShown(untouched(move));
     onLinedUp(next);
@@ -243,18 +251,20 @@ export function useLineUp(
       return;
     }
     const removed = moves[index];
+    forget();
     setDone({ did: 'removed', before: { moves, shown: untouched(removed) } });
     // The videos stay where they are. Lining up here again makes a new move.
     setShown(untouched({ ...shown.move, id: randomUUID() }));
     onMoves(moves.filter((move) => move !== removed));
-  }, [shown, index, moves, onMoves]);
+  }, [shown, index, moves, forget, onMoves]);
   const undo = useCallback(() => {
     if (done) {
+      forget();
       setDone(null);
       show({ ...done.before.shown, keep: false });
       onMoves([...done.before.moves]);
     }
-  }, [done, show, onMoves]);
+  }, [done, forget, show, onMoves]);
 
   const leave = useCallback(() => {
     lining.current = false;

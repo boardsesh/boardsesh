@@ -64,25 +64,60 @@ describe('leaving', () => {
     expect(result.current.moves).toEqual([MOVES[0]]);
   });
 
-  it('keeps a match next to a change made after it, and next to an Undo', () => {
-    const { result, open, stopOn, save, lineUp, ids } = start(MOVES);
+  it('keeps a match next to a change made after scrubbing on', () => {
+    const { result, open, stopOn, lineUp } = start(MOVES);
     open();
-    act(() => lineUp().goToMove(0));
-    act(() => lineUp().seek.a(5.3));
-    save();
-    act(() => lineUp().seekBoth(15));
     stopOn(14, 16);
-    act(() => lineUp().goToMove(1));
-    act(() => lineUp().undo());
-    act(() => lineUp().goToMove(1));
+    // Both videos to the second move. They are two seconds apart from the match on, not before it.
+    act(() => lineUp().seekBoth(10));
+    expect(lineUp().number).toBe(2);
     act(() => lineUp().seek.b(10.3));
     act(() => lineUp().finish());
-    expect(ids().slice(0, 2)).toEqual(['one', 'two']);
     expect(result.current.moves.map(({ at }) => at)).toEqual([
       { a: 5, b: 5 },
       { a: 10, b: 10.3 },
       { a: 14, b: 16 },
     ]);
+  });
+
+  it.each([
+    ['changing the move', true],
+    ['tapping its number', false],
+  ])('forgets an overshoot that was taken back by %s', (_how, changes) => {
+    const { result, open, save, lineUp } = start(MOVES);
+    const drag = (side: 'a' | 'b', to: number) => {
+      act(() => lineUp().onHold[side](true));
+      act(() => lineUp().seek[side](to));
+      act(() => lineUp().onHold[side](false));
+    };
+    open();
+    act(() => lineUp().goToMove(1));
+    drag('a', 11);
+    drag('b', 11);
+    expect(lineUp().number).toBeNull();
+    drag('a', 10.4);
+    drag('b', 10.1);
+    if (changes) {
+      drag('a', 10.1);
+      save();
+    } else {
+      act(() => lineUp().goToMove(1));
+    }
+    act(() => lineUp().finish());
+    const last = changes ? { a: 10.1, b: 10.1 } : { a: 10, b: 10 };
+    expect(result.current.moves.map(({ at }) => at)).toEqual([{ a: 5, b: 5 }, last]);
+  });
+
+  it('forgets a match once something was lined up in its place, also when that is removed', () => {
+    const { result, open, stopOn, save, lineUp } = start(MOVES);
+    open();
+    stopOn(14, 16);
+    act(() => lineUp().seekBoth(10));
+    act(() => lineUp().seekBoth(16.1));
+    save();
+    act(() => lineUp().remove());
+    act(() => lineUp().finish());
+    expect(result.current.moves).toEqual(MOVES);
   });
 
   it('keeps a match on Done after scrubbing on to check it, with its ghost', () => {

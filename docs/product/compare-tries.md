@@ -153,7 +153,8 @@ and a tap on a number goes there.
   We say so before the tap (never while a finger is dragging) and Undo brings it back. Refusing the new one
   was a dead end: the older one is just as likely to be wrong.
 - **Each move is saved as it is lined up.** Done also keeps the last new match made by hand, on screen or
-  scrubbed away from to check it, then plays on from where the videos are. Close and Android's Back leave
+  scrubbed away from to check it, then plays on from where the videos are. Lining up, removing, undoing or a
+  tap on a number drops a match that was scrubbed away from, so it can't come back uninvited. Close and Android's Back leave
   only that out. Undo goes back one tap, and Done after it leaves out what was undone. A change to a move
   that was already lined up counts only while it is on screen.
 - **A new spot is a guess** (`guessAt`): between two moves both climbers are the same share of the way there.

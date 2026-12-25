@@ -23,7 +23,7 @@ type CourseInput = {
 /**
  * Both videos on one clock while lining up. A spot that was matched by hand
  * counts right away: scrubbing on from it keeps the two together, also when the
- * climber forgot to line it up.
+ * climber forgot to line it up. It lasts until they line up, remove, undo or tap a move.
  */
 export function useLineUpCourse({ seconds, moves, timeline, corrected }: CourseInput) {
   const [kept, setKept] = useState<LinedUpMove | null>(null);
@@ -32,18 +32,15 @@ export function useLineUpCourse({ seconds, moves, timeline, corrected }: CourseI
       setKept(clashesWith(moves, corrected).length === 0 ? corrected : null);
     }
   }, [corrected, moves]);
-  /** All of it, or only when it is this one. */
+  /** Whichever it is, or only the one with this id. */
   const forget = useCallback((id?: string) => setKept((last) => (id && last?.id !== id ? last : null)), []);
-  // Other moves can have been lined up or have come back since.
-  const fits = kept !== null && !moves.some(({ id }) => id === kept.id) && clashesWith(moves, kept).length === 0;
-  const loose = fits ? kept : null;
   const course = useMemo<LineUpCourse>(() => {
-    if (!loose) {
+    if (!kept) {
       return { timeline, dots: timeline.dots };
     }
-    const { moves: withKept } = settleMove(moves, loose);
+    const { moves: withKept } = settleMove(moves, kept);
     const shifted = buildTimeline({ seconds, moves: withKept });
-    return { timeline: shifted, dots: shifted.dots.filter((_, index) => withKept[index] !== loose) };
-  }, [loose, moves, seconds, timeline]);
-  return { course, kept: loose, forget };
+    return { timeline: shifted, dots: shifted.dots.filter((_, index) => withKept[index] !== kept) };
+  }, [kept, moves, seconds, timeline]);
+  return { course, kept, forget };
 }
