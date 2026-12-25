@@ -597,6 +597,7 @@
     "empty": "No hay vídeos pendientes",
     "adminsOnly": "Solo los administradores pueden ver esto.",
     "loadFailed": "No se han cargado las denuncias.",
+    "notYet": "Nuestro servidor aún no puede mostrar esto. Inténtalo más tarde.",
     "up": "Ahora está en el bloque",
     "hidden": "Oculto mientras revisamos",
     "offWall": "Lo quitó el dueño del Spraywall",
@@ -604,7 +605,7 @@
     "count_one": "{{count}} denuncia",
     "count_other": "{{count}} denuncias",
     "since": "Llegó {{when}}",
-    "stopped": "{{name}} no puede publicar vídeos",
+    "stopped": "{{name}} no puede publicar vídeos ni comentarlos",
     "stops": "No pueden publicar vídeos",
     "appeal": "{{name}} pide otra revisión",
     "decide": "Decidir",
@@ -615,7 +616,7 @@
     "close": "Cerrar las denuncias",
     "stop": "No dejar que {{name}} publique",
     "stopTitle": "¿No dejar que {{name}} publique?",
-    "stopBody": "Los vídeos que ya están publicados se quedan.",
+    "stopBody": "Los vídeos y comentarios que ya están publicados se quedan.",
     "stopConfirm": "No dejar publicar",
     "allow": "Dejar que {{name}} publique",
     "allowShort": "Dejar publicar",
@@ -654,6 +655,42 @@
       "nothing": "No hace falta hacer nada",
       "what": "¿Qué has hecho?",
       "whoReads": "Solo lo leen los administradores."
+    },
+    "comments": {
+      "title": "Comentarios denunciados",
+      "empty": "No hay comentarios pendientes",
+      "on": {
+        "climb_video": "En un vídeo",
+        "climb": "En un bloque",
+        "tick": "En un registro",
+        "session": "En una sesión",
+        "playlist_climb": "En una playlist",
+        "board": "En un plafón",
+        "gym": "En un rocódromo",
+        "proposal": "En una propuesta",
+        "comment": "En un comentario",
+        "other": "En otro sitio"
+      },
+      "opens": "Lo abre",
+      "noVideo": "No puedes ver este vídeo",
+      "noVideoBody": "Puede estar oculto, eliminado o bloqueado.",
+      "repliesTo": "Responde a: {{words}}",
+      "gone": "Ya no está",
+      "saidThen": "Entonces decía: {{words}}",
+      "counted": "En las primeras {{count}} denuncias",
+      "reason": {
+        "abuse": "Odio, amenazas o acoso",
+        "sexual": "Desnudos o sexo",
+        "childOrPrivate": "Sobre un menor, o datos privados",
+        "spam": "Spam",
+        "other": "Otra cosa"
+      },
+      "remove": "Quitar",
+      "keep": "Dejarlo",
+      "removed": "Quitado",
+      "kept": "Se quedó",
+      "removeTitle": "¿Quitar este comentario?",
+      "removeBody": "Desaparece para todo el mundo y no vuelve. Las respuestas se quedan y no avisamos a nadie."
     }
   },
   "comments": {

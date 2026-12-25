@@ -282,6 +282,12 @@ describe('AppMenu (Android) dividers', () => {
     rerender(createElement(AppMenu, { ...props, menuKey: 'climb-b' }));
     expect(menu()).toBe('false');
     expect(getByText('Climb row')).toBe(row);
+    // The old rows can still be tapped while the menu closes.
+    fireEvent.click(getByText('Share'));
+    expect(props.onSelectIndex).not.toHaveBeenCalled();
+    act(() => menuRef.current?.open());
+    fireEvent.click(getByText('Share'));
+    expect(props.onSelectIndex).toHaveBeenCalledExactlyOnceWith(0);
   });
 
   it('opens nothing from its handle without rows', () => {

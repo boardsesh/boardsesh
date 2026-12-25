@@ -45,6 +45,7 @@ import {
 import { Fragment, useMemo, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MeasuredMenuAnchor } from './MeasuredMenuAnchor';
+import { isPickedTooLate, MenuOpenedOn } from './MenuOpenedOn';
 import { useTheme } from '../providers/theme-provider';
 import { borderRadius, spacing } from '../theme/tokens';
 import { topBarByVariant } from '../theme/top-bar';
@@ -165,6 +166,7 @@ export function AppMenu(props: AppMenuProps) {
   // the target retires those: a stale item belongs to an unmounted Button, so a
   // tap on it runs nothing rather than the new target's row at that index.
   const itemKeyPrefix = props.trigger === 'longPress' && props.menuKey != null ? `${props.menuKey}|` : '';
+  const anchorMenuKey = props.trigger === 'longPress' ? undefined : props.menuKey;
   const renderButton = (action: (typeof resolved)[number], index: number) => (
     <Button
       key={`${itemKeyPrefix}${index}-${action.label}`}
@@ -177,7 +179,9 @@ export function AppMenu(props: AppMenuProps) {
       role={action.isDestructive ? 'destructive' : undefined}
       modifiers={action.isDisabled ? [disabledModifier(true)] : undefined}
       onPress={() => {
-        if (!isMenuActionSelectable(resolved, index)) {
+        // Asked first: whatever was picked, the menu is closed now.
+        const isTooLate = anchorMenuKey !== undefined && isPickedTooLate(anchorMenuKey);
+        if (isTooLate || !isMenuActionSelectable(resolved, index)) {
           return;
         }
         onSelectIndex(index);
@@ -336,7 +340,7 @@ export function AppMenu(props: AppMenuProps) {
       </HStack>
     );
   };
-  return (
+  const menu = (
     <Host
       matchContents
       colorScheme={colorScheme}
@@ -347,6 +351,13 @@ export function AppMenu(props: AppMenuProps) {
         {menuItems}
       </Menu>
     </Host>
+  );
+  return anchorMenuKey === undefined ? (
+    menu
+  ) : (
+    <MenuOpenedOn menuKey={anchorMenuKey}>
+      <View collapsable={false}>{menu}</View>
+    </MenuOpenedOn>
   );
 }
 

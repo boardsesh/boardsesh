@@ -714,7 +714,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 - **An account that signs out** closes the player, stops the download and gets nothing from an answer that
   comes later. The account's generation is part of both lists' keys.
 - **Session replays** mask images but not videos. Every view with a frame in it sits in a `PostHogMaskView`,
-  the posters too.
+  the posters too. Text isn't masked either, so the cards of the admins' queues sit in one as well.
 - The session feed and a session's page show links only.
 
 The cards and the player are drawn without a server in `VideoCards.stories.tsx` and

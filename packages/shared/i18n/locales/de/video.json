@@ -597,6 +597,7 @@
     "empty": "Keine Videos warten",
     "adminsOnly": "Das sehen nur Admins.",
     "loadFailed": "Die Meldungen wurden nicht geladen.",
+    "notYet": "Unser Server kann das noch nicht anzeigen. Versuch es später noch mal.",
     "up": "Gerade beim Boulder zu sehen",
     "hidden": "Ausgeblendet, solange wir prüfen",
     "offWall": "Runtergenommen von der Person, der die Spraywall gehört",
@@ -604,7 +605,7 @@
     "count_one": "{{count}} Meldung",
     "count_other": "{{count}} Meldungen",
     "since": "Eingegangen {{when}}",
-    "stopped": "{{name}} kann keine Videos posten",
+    "stopped": "{{name}} kann keine Videos posten oder kommentieren",
     "stops": "Können keine Videos posten",
     "appeal": "{{name}} bittet um eine zweite Prüfung",
     "decide": "Entscheiden",
@@ -615,7 +616,7 @@
     "close": "Meldungen schließen",
     "stop": "Posten für {{name}} sperren",
     "stopTitle": "Posten für {{name}} sperren?",
-    "stopBody": "Videos, die schon oben sind, bleiben.",
+    "stopBody": "Videos und Kommentare, die schon oben sind, bleiben.",
     "stopConfirm": "Posten sperren",
     "allow": "{{name}} wieder posten lassen",
     "allowShort": "Wieder erlauben",
@@ -654,6 +655,42 @@
       "nothing": "Nichts zu tun",
       "what": "Was hast du gemacht?",
       "whoReads": "Das lesen nur Admins."
+    },
+    "comments": {
+      "title": "Gemeldete Kommentare",
+      "empty": "Keine Kommentare warten",
+      "on": {
+        "climb_video": "Zu einem Video",
+        "climb": "Zu einem Boulder",
+        "tick": "Zu einer Begehung",
+        "session": "Zu einer Session",
+        "playlist_climb": "Zu einer Playlist",
+        "board": "Zu einem Board",
+        "gym": "Zu einer Halle",
+        "proposal": "Zu einem Vorschlag",
+        "comment": "Zu einem Kommentar",
+        "other": "Zu etwas anderem"
+      },
+      "opens": "Öffnet die Seite",
+      "noVideo": "Du kannst dieses Video nicht ansehen",
+      "noVideoBody": "Vielleicht ist es ausgeblendet, gelöscht oder blockiert.",
+      "repliesTo": "Antwort auf: {{words}}",
+      "gone": "Nicht mehr da",
+      "saidThen": "Damals stand da: {{words}}",
+      "counted": "In den ersten {{count}} Meldungen",
+      "reason": {
+        "abuse": "Hass, Drohungen oder Mobbing",
+        "sexual": "Nacktheit oder Sex",
+        "childOrPrivate": "Über ein Kind, oder private Daten",
+        "spam": "Spam",
+        "other": "Etwas anderes"
+      },
+      "remove": "Entfernen",
+      "keep": "Behalten",
+      "removed": "Entfernt",
+      "kept": "Behalten",
+      "removeTitle": "Diesen Kommentar entfernen?",
+      "removeBody": "Er verschwindet für alle und kommt nicht zurück. Antworten darauf bleiben, und niemand erfährt davon."
     }
   },
   "comments": {

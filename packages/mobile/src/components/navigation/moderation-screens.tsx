@@ -37,4 +37,19 @@ export const moderationScreens = [
     name="moderation/climber/[userId]"
     options={{ presentation: 'modal', headerShown: true }}
   />,
+  <Stack.Screen
+    key="moderation/comments"
+    name="moderation/comments"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
+  <Stack.Screen
+    key="moderation/session/[sessionId]"
+    name="moderation/session/[sessionId]"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
+  <Stack.Screen
+    key="moderation/gym/[gym]"
+    name="moderation/gym/[gym]"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
 ];

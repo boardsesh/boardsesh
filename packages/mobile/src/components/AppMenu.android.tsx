@@ -9,7 +9,7 @@
 // `HorizontalDivider` above its row. Controlled `expanded` state, closed on each
 // select.
 
-import { Fragment, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { Fragment, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ComposeHost } from './ComposeHost.android';
 import {
@@ -52,11 +52,14 @@ export function AppMenu(props: AppMenuProps) {
   // a row that is never held costs no host at all.
   const [hostMounted, setHostMounted] = useState(false);
   const resolved = useMemo(() => resolveMenuActions(actions), [actions]);
+  const { menuKey } = props;
+  // A tap can still land on the old rows while the menu closes.
+  const openedOnRef = useRef(menuKey);
   const open = () => {
+    openedOnRef.current = menuKey;
     setHostMounted(true);
     setExpanded(true);
   };
-  const longPressMenuKey = props.trigger === 'longPress' ? props.menuKey : undefined;
   const hasRows = resolved.length > 0;
   useImperativeHandle(
     props.trigger === 'longPress' ? props.menuRef : undefined,
@@ -65,17 +68,18 @@ export function AppMenu(props: AppMenuProps) {
         if (!hasRows) {
           return;
         }
+        openedOnRef.current = menuKey;
         setHostMounted(true);
         setExpanded(true);
       },
     }),
-    [hasRows],
+    [hasRows, menuKey],
   );
   // The rows now act on something else (a recycled cell, a crew edit): close the
   // open menu rather than let a tap land on a row drawn for the old target.
   useEffect(() => {
     setExpanded(false);
-  }, [longPressMenuKey]);
+  }, [menuKey]);
 
   // Every `Text` carries an explicit, scheme-aware colour. The trigger and the menu
   // popup are separate Compose compositions, and a custom `Text` in a slot does NOT
@@ -118,7 +122,9 @@ export function AppMenu(props: AppMenuProps) {
           }
           picked = true;
           setExpanded(false);
-          onSelectIndex(index);
+          if (openedOnRef.current === menuKey) {
+            onSelectIndex(index);
+          }
         };
         return (
           // Composite key: scope entries can share a display name (two gyms named

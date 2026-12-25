@@ -2,7 +2,8 @@
 
 Any signed-in climber can report a comment they can read: on a video, a log, a climb, a session, a playlist, a board, a
 gym or a proposal. An admin looks, and takes it away or leaves it up. In the app it is in the ⋯ of
-[a comment](video-comments.md#the-). www can't report one yet. The rest of this page is the backend. Issue
+[a comment](video-comments.md#the-). www can't report one yet. This page covers the backend and the admins' queue in
+the app. Issue
 [#9146](https://github.com/boardsesh/boardsesh/issues/9146). It works like [reporting a climber](climber-reports.md),
 and shares its code where it can.
 
@@ -63,6 +64,31 @@ commenting on other things.
 **The reason of a proposal** is the first comment in its thread, and is also kept with the proposal. `REMOVE` takes away
 the comment only.
 
+### In the app
+
+The menu › Moderation › **Reported comments**. The button is there for global admins, and the server decides who gets an
+answer. One card per comment:
+
+- Whose it is, with the way to their profile over the queue, and whether they were stopped posting.
+- **On a video**, on a log and so on opens what it was written on, over the queue. A video opens the player, a session, a
+  gym and a board their own page. For a climb, a log, a playlist and a proposal the queue has too little to open them:
+  a climb comes without its board, for one. There it opens the comments. A video that is hidden, deleted or behind a
+  block can't be watched, and a dialog says so.
+- The words as they are now, with the words of the comment they answer. A report whose reporter read other words has
+  those under "Said then".
+- How many of the reports that wait have each reason, when there is more than one. Then each report: the reason, the note,
+  who sent it and when.
+- **Decide** has Remove, Keep, and Stop Sam posting or Let Sam post. Remove asks first, and says that the replies stay.
+  Keep doesn't ask, like leaving up a video.
+- A comment that its author deleted says "Not there any more", with the words the reporters read. There is nothing left
+  to remove, so it only has Close the reports, which is a `KEEP`.
+
+New reports, another admin who was first and a try that failed work as for [climbers](climber-reports.md#in-the-app).
+A failed load or decision also asks again whether this is still an admin, and the page closes itself when not. A server
+that doesn't know the queue yet gets a line that says so, and no button to try again.
+
+There is no count on the button. None of the queues has one.
+
 ## Who learns what
 
 | | Admins | Who wrote it | Who reported it |
@@ -74,6 +100,10 @@ the comment only.
 Nobody gets a notice. The log says `Comment reported` with the comment, what it was on and the reason, never who
 reported it and never the words. Nothing is counted in analytics, and the
 [data export](user-data-exports.md) doesn't have these reports.
+
+From the app, Sentry and Observe get no [request](../analytics/mobile-error-telemetry.md), so nothing of a report. A
+session replay shows text as it is, so the cards of every queue sit in a `PostHogMaskView`
+(`components/moderation/ReviewCard.tsx` in `packages/mobile/src`).
 
 **Deleting.** The reports go with the account that wrote the comment, and with the video it was on. The reports somebody
 made stay without their name, and so do the answers an admin gave. For a comment on anything else that is gone, the report
@@ -96,3 +126,9 @@ somebody's own reports is read once per statement.
 | Queue and answers | `packages/backend/src/graphql/resolvers/comment-reports/review.ts` |
 | Shared with the climbers' queue | `packages/backend/src/graphql/resolvers/shared/report-queue.ts` |
 | Tests | `comment-reports` and `comment-report-review` in `packages/backend/src/__tests__` |
+| Queue in the app, `/moderation/comments` | `components/comment-review/` and `lib/comment-review/` in `packages/mobile/src` |
+| What it shares with the other queues | `lib/moderation/` and `components/moderation/` in `packages/mobile/src` |
+| Pages it opens over itself | `session/`, `gym/` and `climber/` in `packages/mobile/app/moderation` |
+
+The queue is drawn without a server in `CommentReview.stories.tsx`:
+`vp run mobile:ios-shots -- --story comment-review--queue` and `--story comment-review--gone`.

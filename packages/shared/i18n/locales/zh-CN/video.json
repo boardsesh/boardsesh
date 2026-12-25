@@ -597,6 +597,7 @@
     "empty": "没有等待审核的视频",
     "adminsOnly": "只有管理员能看到这里。",
     "loadFailed": "举报未能加载。",
+    "notYet": "我们的服务器暂时还不能显示这里。请稍后再试。",
     "up": "目前在线路上可见",
     "hidden": "审核期间已隐藏",
     "offWall": "已被 Spraywall 的主人移除",
@@ -604,7 +605,7 @@
     "count_one": "{{count}} 条举报",
     "count_other": "{{count}} 条举报",
     "since": "{{when}}收到",
-    "stopped": "{{name}} 不能发布视频",
+    "stopped": "{{name}} 不能发布或评论视频",
     "stops": "不能发布视频的岩友",
     "appeal": "{{name}} 请求重新审核",
     "decide": "处理",
@@ -615,7 +616,7 @@
     "close": "关闭举报",
     "stop": "禁止 {{name}} 发布",
     "stopTitle": "禁止 {{name}} 发布？",
-    "stopBody": "已发布的视频会保留。",
+    "stopBody": "已发布的视频和评论会保留。",
     "stopConfirm": "禁止发布",
     "allow": "允许 {{name}} 发布",
     "allowShort": "允许发布",
@@ -654,6 +655,42 @@
       "nothing": "无需处理",
       "what": "你做了什么？",
       "whoReads": "只有管理员能看到。"
+    },
+    "comments": {
+      "title": "被举报的评论",
+      "empty": "没有等待审核的评论",
+      "on": {
+        "climb_video": "在视频下",
+        "climb": "在线路下",
+        "tick": "在攀爬记录下",
+        "session": "在攀爬活动下",
+        "playlist_climb": "在线路清单下",
+        "board": "在训练板下",
+        "gym": "在岩馆下",
+        "proposal": "在提议下",
+        "comment": "在评论下",
+        "other": "在其他地方"
+      },
+      "opens": "打开页面",
+      "noVideo": "你不能观看这个视频",
+      "noVideoBody": "它可能已隐藏、删除或被屏蔽。",
+      "repliesTo": "回复：{{words}}",
+      "gone": "已经不在了",
+      "saidThen": "当时写的是：{{words}}",
+      "counted": "前 {{count}} 条举报中",
+      "reason": {
+        "abuse": "仇恨、威胁或霸凌",
+        "sexual": "裸露或色情",
+        "childOrPrivate": "涉及儿童或私人信息",
+        "spam": "垃圾信息",
+        "other": "其他"
+      },
+      "remove": "移除",
+      "keep": "保留",
+      "removed": "已移除",
+      "kept": "已保留",
+      "removeTitle": "移除这条评论？",
+      "removeBody": "所有人都不会再看到它，也无法恢复。下面的回复会保留，我们不会通知任何人。"
     }
   },
   "comments": {

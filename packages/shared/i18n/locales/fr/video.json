@@ -597,6 +597,7 @@
     "empty": "Aucune vidéo en attente",
     "adminsOnly": "Réservé aux admins.",
     "loadFailed": "Les signalements n’ont pas chargé.",
+    "notYet": "Notre serveur ne peut pas encore afficher cette page. Réessaie plus tard.",
     "up": "Sur le bloc en ce moment",
     "hidden": "Masquée pendant la vérification",
     "offWall": "Retirée par le propriétaire du Spraywall",
@@ -604,7 +605,7 @@
     "count_one": "{{count}} signalement",
     "count_other": "{{count}} signalements",
     "since": "Reçu {{when}}",
-    "stopped": "{{name}} ne peut pas publier de vidéos",
+    "stopped": "{{name}} ne peut ni publier ni commenter de vidéos",
     "stops": "Ne peuvent pas publier de vidéos",
     "appeal": "{{name}} demande une nouvelle vérification",
     "decide": "Décider",
@@ -615,7 +616,7 @@
     "close": "Clore les signalements",
     "stop": "Empêcher {{name}} de publier",
     "stopTitle": "Empêcher {{name}} de publier ?",
-    "stopBody": "Les vidéos déjà en ligne y restent.",
+    "stopBody": "Les vidéos et les commentaires déjà en ligne y restent.",
     "stopConfirm": "Empêcher de publier",
     "allow": "Laisser {{name}} publier",
     "allowShort": "Laisser publier",
@@ -654,6 +655,42 @@
       "nothing": "Rien à faire",
       "what": "Qu’as-tu fait ?",
       "whoReads": "Seuls les admins le lisent."
+    },
+    "comments": {
+      "title": "Commentaires signalés",
+      "empty": "Aucun commentaire en attente",
+      "on": {
+        "climb_video": "Sur une vidéo",
+        "climb": "Sur un bloc",
+        "tick": "Sur une ascension",
+        "session": "Sur une séance",
+        "playlist_climb": "Sur une playlist",
+        "board": "Sur une board",
+        "gym": "Sur une salle",
+        "proposal": "Sur une proposition",
+        "comment": "Sur un commentaire",
+        "other": "Ailleurs"
+      },
+      "opens": "Ouvre la page",
+      "noVideo": "Tu ne peux pas voir cette vidéo",
+      "noVideoBody": "Elle est peut-être masquée, supprimée ou bloquée.",
+      "repliesTo": "Répond à : {{words}}",
+      "gone": "N’est plus là",
+      "saidThen": "Disait alors : {{words}}",
+      "counted": "Dans les {{count}} premiers signalements",
+      "reason": {
+        "abuse": "Haine, menaces ou harcèlement",
+        "sexual": "Nudité ou sexe",
+        "childOrPrivate": "Sur un enfant, ou infos privées",
+        "spam": "Spam",
+        "other": "Autre chose"
+      },
+      "remove": "Retirer",
+      "keep": "Garder",
+      "removed": "Retiré",
+      "kept": "Gardé",
+      "removeTitle": "Retirer ce commentaire ?",
+      "removeBody": "Il disparaît pour tout le monde, définitivement. Les réponses restent et personne n’est prévenu."
     }
   },
   "comments": {

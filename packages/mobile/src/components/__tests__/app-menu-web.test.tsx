@@ -137,6 +137,18 @@ describe('AppMenu (web) glyph anchor', () => {
   });
 });
 
+describe('AppMenu (web) text anchor', () => {
+  it('closes when what it acts on changes', () => {
+    const props: AppMenuProps = { label: 'Decide', actions: [{ label: 'Keep' }], onSelectIndex: vi.fn() };
+    const { container, getByText, rerender } = render(createElement(AppMenu, { ...props, menuKey: 'one:1' }));
+    fireEvent.click(getByText('Decide'));
+    rerender(createElement(AppMenu, { ...props, menuKey: 'one:1' }));
+    expect(menuVisible(container)).toBe(true);
+    rerender(createElement(AppMenu, { ...props, menuKey: 'one:2' }));
+    expect(menuVisible(container)).toBe(false);
+  });
+});
+
 describe('AppMenu (web) long-press anchor', () => {
   beforeEach(() => {
     nativeMeasurement.immediate = true;

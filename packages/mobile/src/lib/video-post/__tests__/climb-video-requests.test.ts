@@ -27,6 +27,7 @@ vi.mock('../../graphql/client', () => ({
 import { videoLikes } from '../../climb-videos/video-likes';
 import * as links from '../../link-reports/beta-link-report-requests';
 import * as blocks from '../../user-blocks/user-block-requests';
+import * as comments from '../../comment-review/comment-review-requests';
 import * as climbers from '../../user-reports/climber-report-requests';
 import * as reports from '../climb-video-report-requests';
 import * as requests from '../climb-video-requests';
@@ -134,6 +135,13 @@ describe('requests about climb videos, reports and blocks', () => {
       () => climbers.resolveClimberReports('kim', 'DEALT_WITH', '7', 'Talked to them.'),
       { climberId: 'kim', decision: 'DEALT_WITH', upTo: '7', note: 'Talked to them.' },
     ],
+    ['commentReports', () => comments.commentReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    [
+      'resolveCommentReports',
+      () => comments.resolveCommentReports('one', 'REMOVE', '7'),
+      { commentUuid: 'one', decision: 'REMOVE', upTo: '7' },
+    ],
+    ['climbVideo', () => comments.commentedVideo('one'), { id: 'one' }],
     ['betaLinkReports', () => links.betaLinkReports(20, 'next'), { limit: 20, cursor: 'next' }],
     ['reportBetaLink', () => links.reportBetaLink(linkReport), { input: linkReport }],
     ['resolveBetaLinkReports', () => links.resolveBetaLinkReports(linkAnswer), { input: linkAnswer }],
