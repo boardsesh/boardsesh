@@ -1,5 +1,6 @@
 export * from './types';
 export {
+  buildAround,
   buildTimeline,
   guessAt,
   loopAround,

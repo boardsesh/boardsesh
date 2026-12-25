@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
+import type { DbInstance } from '@boardsesh/db/client';
 import { climbVideoWatches as watches } from '@boardsesh/db/schema';
 import { db } from '../db/client';
-import { buildUserDataArchive, MAX_USER_DATA_EXPORT_ROWS } from '../services/user-data-export-archive';
+import {
+  buildUserDataArchive,
+  MAX_USER_DATA_EXPORT_ROWS,
+  type BoardseshUserDataArchive,
+} from '../services/user-data-export-archive';
 import {
   ago,
   climbVideoWatchWorld,
@@ -78,6 +83,30 @@ describe('the videos somebody watched, in their export', () => {
     expect(archive.favorites).toHaveLength(favorites);
     expect(archive.videoWatches?.map(({ videoId }) => videoId)).toEqual(inOrder.slice(3 - fits));
     expect(archive.videoWatchesLeftOut).toBe(3 - fits);
+  });
+});
+
+describe('an export before the database knows what somebody watched', () => {
+  it('has everything else, and nothing about videos', async () => {
+    const { watcher } = world;
+    await db.execute(sql`
+      INSERT INTO user_favorites (user_id, board_name, climb_uuid, angle) VALUES (${watcher}, 'kilter', 'favorite', 40)
+    `);
+    const undo = new Error('undo');
+    const exported = vi.fn();
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`ALTER TABLE climb_video_watches RENAME TO climb_video_watches_later`);
+        exported(await buildUserDataArchive(tx as unknown as DbInstance, watcher, 'kilter', '2026-W52'));
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
+
+    const archive = exported.mock.calls[0][0] as BoardseshUserDataArchive;
+    expect(archive.favorites).toHaveLength(1);
+    expect(archive.offlineWriteDelivery).toEqual([]);
+    expect(archive).not.toHaveProperty('videoWatches');
+    expect(archive).not.toHaveProperty('videoWatchesLeftOut');
   });
 });
 

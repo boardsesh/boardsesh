@@ -23,6 +23,7 @@ import {
   getUserDataExportStatus,
   requestUserDataExport,
 } from '../services/user-data-export';
+import { buildUserDataArchive } from '../services/user-data-export-archive';
 
 const queueState = vi.hoisted(() => ({ boss: null as PgBoss | null }));
 const objects = vi.hoisted(
@@ -231,6 +232,17 @@ describe('durable export producers and restricted workers', () => {
     await expect(restricted`UPDATE board_climbs SET name = name WHERE false`).rejects.toThrow('permission denied');
     await expect(restricted`DELETE FROM background_job_runs WHERE false`).rejects.toThrow('permission denied');
   }, 30000);
+
+  it('fails out loud while the login may not read what they watched, and works once it may', async () => {
+    const build = () => buildUserDataArchive(workerDatabase, userId, 'kilter', '2026-W52');
+    await owner.unsafe(`REVOKE SELECT ON climb_video_watches FROM "${role}"`);
+    try {
+      await expect(build()).rejects.toMatchObject({ cause: { code: '42501' } });
+    } finally {
+      await owner.unsafe(`GRANT SELECT ON climb_video_watches TO "${role}"`);
+    }
+    await expect(build()).resolves.toMatchObject({ videoWatches: [], videoWatchesLeftOut: 0 });
+  });
 
   it('caps manual jobs at two per week after the retry cooldown', async () => {
     await requestUserDataExport(userId, 'kilter');

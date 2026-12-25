@@ -12,6 +12,7 @@ type VideoActions = {
   changeBoard: (() => void) | null;
   openProfile: (() => void) | null;
   report: (() => void) | null;
+  reportClimber: { label: string; run: () => void } | null;
   block: { label: string; run: () => void } | null;
   /** For the owner of the Spraywall it is on. */
   takeOffWall: (() => void) | null;
@@ -28,6 +29,7 @@ export function useVideoMenu({
   changeBoard,
   openProfile,
   report,
+  reportClimber,
   block,
   takeOffWall,
   remove: { label: removeLabel, run: remove },
@@ -35,6 +37,8 @@ export function useVideoMenu({
   const { t } = useTranslation('video');
   const blockLabel = block?.label;
   const runBlock = block?.run;
+  const reportClimberLabel = reportClimber?.label;
+  const runReportClimber = reportClimber?.run;
   return useMemo(() => {
     const row = (label: string, systemIcon: string, onSelect: (() => void) | null): CompareMenuAction[] =>
       onSelect ? [{ label, systemIcon, onSelect }] : [];
@@ -49,6 +53,7 @@ export function useVideoMenu({
     }
     const against = [
       ...row(t('report.title'), 'flag', report),
+      ...row(reportClimberLabel ?? '', 'flag', runReportClimber ?? null),
       ...row(blockLabel ?? '', 'nosign', runBlock ?? null).map((block) => ({ ...block, destructive: true })),
       ...row(t('wall.takeOff'), 'rectangle.badge.minus', takeOffWall).map((off) => ({ ...off, destructive: true })),
     ];
@@ -67,6 +72,8 @@ export function useVideoMenu({
     changeBoard,
     openProfile,
     report,
+    reportClimberLabel,
+    runReportClimber,
     blockLabel,
     runBlock,
     takeOffWall,

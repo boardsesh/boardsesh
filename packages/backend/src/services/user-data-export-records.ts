@@ -1,40 +1,8 @@
-import { and, count, desc, eq, isNotNull } from 'drizzle-orm';
-import type { DbInstance } from '@boardsesh/db/client';
+import { and, count, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { executeFirstRow, type DbInstance } from '@boardsesh/db/client';
 import { climbVideoWatches, hostedBetaVideos, offlineWriteDeliveries } from '@boardsesh/db/schema';
 import type { BoardName } from '@boardsesh/shared-schema';
-
-export type ArchiveDelivery = {
-  deliveryId: string;
-  tableName: string;
-  operation: string;
-  queuedAt: string | null;
-  clientState: string | null;
-  serverAcceptedAt: string | null;
-  serverRejectedAt: string | null;
-  reconciledReportedAt: string | null;
-};
-
-/** One video on a climb that the climber watched. The rest is null while analytics isn't allowed. */
-type ArchiveVideoWatch = {
-  videoId: string;
-  climbUuid: string;
-  angle: number;
-  firstWatchedAt: string;
-  lastWatchedAt: string;
-  furthestMs: number | null;
-  watchedMs: number | null;
-  replays: number | null;
-  slowedDown: boolean | null;
-  openedClimb: boolean | null;
-  putOnBoard: boolean | null;
-};
-
-export type ArchiveVideoWatches = {
-  /** Which videos on climbs of this board they watched. */
-  videoWatches: ArchiveVideoWatch[];
-  /** How many they watched before those, that didn't fit. */
-  videoWatchesLeftOut: number;
-};
+import type { ArchiveDelivery, ArchiveVideoWatches } from './user-data-export-archive-types';
 
 export async function readDeliveries(database: DbInstance, userId: string, limit: number): Promise<ArchiveDelivery[]> {
   const rows = await database
@@ -58,6 +26,19 @@ export async function readDeliveries(database: DbInstance, userId: string, limit
     serverRejectedAt: delivery.serverRejectedAt?.toISOString() ?? null,
     reconciledReportedAt: delivery.reconciledReportedAt?.toISOString() ?? null,
   }));
+}
+
+/**
+ * Whether the migration has created the table: a new worker can start before it has run,
+ * and every export would fail until then. Like `climbLaterTableExists`, it doesn't look
+ * at what the login may read, so a grant that is missing still fails out loud.
+ */
+export async function videoWatchesTableExists(database: DbInstance): Promise<boolean> {
+  const table = await executeFirstRow<{ present: boolean }>(
+    database,
+    sql`SELECT to_regclass('public.climb_video_watches') IS NOT NULL AS present`,
+  );
+  return table?.present === true;
 }
 
 /**

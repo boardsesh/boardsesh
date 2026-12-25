@@ -180,14 +180,14 @@ describe('for a climber who can not post', () => {
   it('has the + it always had, and no line about links', () => {
     phone.canPost = false;
     render(player);
-    expect(buttons()).toEqual(['mobile.betaVideos.addButton']);
+    expect(buttons()).toEqual(['Attach a beta video']);
     fireEvent.click(screen.getByRole('button'));
     expect([openSheet.mock.calls.length, phone.picked]).toEqual([1, []]);
   });
 
   it('is the same without a host around the player, as on the web', () => {
     render(<Player />);
-    expect(buttons()).toEqual(['mobile.betaVideos.addButton']);
+    expect(buttons()).toEqual(['Attach a beta video']);
   });
 
   it('has no + where there was none', () => {
