@@ -150,7 +150,7 @@ describe('the links a video plays from', () => {
   it('do not come for a video that is gone, and then the lists are asked again', async () => {
     server.answer = async () => unavailable();
     const { result } = await watch();
-    expect([result.current.problem, server.refreshed]).toEqual(['gone', 2]);
+    expect([result.current.problem, server.refreshed]).toEqual(['gone', 3]);
     await pass(200 * MINUTE);
     expect(server.asked).toBe(1);
   });

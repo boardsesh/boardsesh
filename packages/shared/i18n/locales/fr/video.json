@@ -62,8 +62,10 @@
     "didReplaceMany_other": "{{count}} mouvements remplacés",
     "closeHint": "Les mouvements que tu as calés restent.",
     "bothVideos": "Moment dans les deux vidéos",
-    "playMatch": "Lire ce moment au ralenti",
+    "playMatch": "Lire ce moment en boucle",
     "stopMatch": "Arrêter la lecture",
+    "toGhost": "Afficher en fantôme",
+    "toSplit": "Afficher côte à côte",
     "beforeFirst": "avant le mouvement 1",
     "afterMove": "après le mouvement {{number}}",
     "atStart": "Calées au début",
@@ -396,6 +398,7 @@
     "gone": "Cette vidéo n’est plus disponible.",
     "notHere": "La vidéo ne s’est pas chargée.",
     "hidden": "Cette vidéo est masquée pendant qu’on vérifie un signalement.",
+    "speedDouble": "Vitesse doublée",
     "speedFull": "Vitesse normale",
     "speedThreeQuarters": "Trois quarts de la vitesse",
     "speedHalf": "Moitié de la vitesse",
@@ -438,7 +441,16 @@
     "moreOn_one": "{{count}} de plus sur {{where}}",
     "moreOn_other": "{{count}} de plus sur {{where}}",
     "both": "Instagram et TikTok",
-    "failed": "Le reste des vidéos ne s’est pas chargé."
+    "failed": "Le reste des vidéos ne s’est pas chargé.",
+    "upToDate": "Tu es à jour",
+    "why": {
+      "tried": "Tu l’as essayé",
+      "followed": "Tu suis {{name}}",
+      "followedUnnamed": "Tu suis cette personne",
+      "level": "Ton niveau à {{angle}}°",
+      "layout": "Sur ton layout",
+      "boardType": "Sur un autre layout de {{board}}"
+    }
   },
   "settings": {
     "title": "Vidéos",

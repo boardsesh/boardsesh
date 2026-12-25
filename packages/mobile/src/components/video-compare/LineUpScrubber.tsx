@@ -6,17 +6,28 @@ import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { CompareScrubber } from './CompareScrubber';
 import { formatClock } from './format-clock';
+import { SpeedButton } from './SpeedButton';
 import { TransportButton } from './TransportButton';
 import type { LineUp } from './use-line-up';
 import { useSpokenPlace } from './use-spoken-place';
 
 /** For both videos while lining up: plays the match, and gets close to the next move or back to an earlier one. */
 export function LineUpScrubber({
-  lineUp: { at, course, clashes, playhead, isPlaying, togglePlay, seekBoth, goToMove, onHold },
+  lineUp: { at, course, clashes, playhead, isPlaying, togglePlay, speed, setSpeed, seekBoth, goToMove, onHold },
 }: {
   lineUp: Pick<
     LineUp,
-    'at' | 'course' | 'clashes' | 'playhead' | 'isPlaying' | 'togglePlay' | 'seekBoth' | 'goToMove' | 'onHold'
+    | 'at'
+    | 'course'
+    | 'clashes'
+    | 'playhead'
+    | 'isPlaying'
+    | 'togglePlay'
+    | 'speed'
+    | 'setSpeed'
+    | 'seekBoth'
+    | 'goToMove'
+    | 'onHold'
   >;
 }) {
   const { t } = useTranslation('video');
@@ -69,12 +80,13 @@ export function LineUpScrubber({
           spoken={spoken}
         />
       </View>
+      <SpeedButton rate={speed} onRate={setSpeed} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   // In line with the arrows of the strips above.
-  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing[1] },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing[1], paddingRight: spacing[4] },
   scrubber: { flex: 1 },
 });

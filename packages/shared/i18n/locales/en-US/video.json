@@ -62,8 +62,10 @@
     "didReplaceMany_other": "{{count}} moves replaced",
     "closeHint": "The moves you lined up stay.",
     "bothVideos": "Moment in both videos",
-    "playMatch": "Play this moment in slow motion",
+    "playMatch": "Play this moment over and over",
     "stopMatch": "Stop playing",
+    "toGhost": "Show as a ghost",
+    "toSplit": "Show side by side",
     "beforeFirst": "before move 1",
     "afterMove": "after move {{number}}",
     "atStart": "Lined up at the start",
@@ -396,6 +398,7 @@
     "gone": "This video isn’t available any more.",
     "notHere": "The video didn’t load.",
     "hidden": "This video is hidden while we check a report.",
+    "speedDouble": "Double speed",
     "speedFull": "Normal speed",
     "speedThreeQuarters": "Three-quarter speed",
     "speedHalf": "Half speed",
@@ -438,7 +441,16 @@
     "moreOn_one": "{{count}} more on {{where}}",
     "moreOn_other": "{{count}} more on {{where}}",
     "both": "Instagram and TikTok",
-    "failed": "The rest of the videos didn’t load."
+    "failed": "The rest of the videos didn’t load.",
+    "upToDate": "You’re up to date",
+    "why": {
+      "tried": "You tried this",
+      "followed": "You follow {{name}}",
+      "followedUnnamed": "You follow this climber",
+      "level": "Your level at {{angle}}°",
+      "layout": "On your layout",
+      "boardType": "On another {{board}}"
+    }
   },
   "settings": {
     "title": "Videos",

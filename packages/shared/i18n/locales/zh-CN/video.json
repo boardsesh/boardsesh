@@ -62,8 +62,10 @@
     "didReplaceMany_other": "已替换 {{count}} 个动作",
     "closeHint": "已对齐的动作会保留。",
     "bothVideos": "两段视频的时刻",
-    "playMatch": "慢速播放这一段",
+    "playMatch": "循环播放这一段",
     "stopMatch": "停止播放",
+    "toGhost": "以重影显示",
+    "toSplit": "并排显示",
     "beforeFirst": "在动作 1 之前",
     "afterMove": "在动作 {{number}} 之后",
     "atStart": "从开头对齐",
@@ -396,6 +398,7 @@
     "gone": "这段视频已不可用。",
     "notHere": "视频没能加载。",
     "hidden": "我们正在审核一条举报，这段视频暂时隐藏。",
+    "speedDouble": "两倍速度",
     "speedFull": "正常速度",
     "speedThreeQuarters": "四分之三速度",
     "speedHalf": "一半速度",
@@ -438,7 +441,16 @@
     "moreOn_one": "{{where}} 上还有 {{count}} 段",
     "moreOn_other": "{{where}} 上还有 {{count}} 段",
     "both": "Instagram 和 TikTok",
-    "failed": "其余视频没能加载。"
+    "failed": "其余视频没能加载。",
+    "upToDate": "最新视频都看完了",
+    "why": {
+      "tried": "你试过这条线路",
+      "followed": "你关注了 {{name}}",
+      "followedUnnamed": "你关注了这位岩友",
+      "level": "{{angle}}° 适合你的难度",
+      "layout": "和你的布局相同",
+      "boardType": "另一种 {{board}} 布局"
+    }
   },
   "settings": {
     "title": "视频",

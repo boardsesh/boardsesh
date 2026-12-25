@@ -6,6 +6,7 @@ import { videoLikes } from './climb-videos/video-likes';
 import { goneComments } from './comments/gone-comments';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
+import { showFreshBetaByDefault } from './home-sections';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 import { forgetKeptAccess } from './video-post/kept-access';
@@ -46,4 +47,6 @@ export function clearAccountScopedCaches(): void {
   // Which comments this account reported, and how many are left on a video after that.
   goneComments.clear();
   videoCommentCounts.clear();
+  // Whether the server had a feed of videos for this account's board.
+  showFreshBetaByDefault(false);
 }

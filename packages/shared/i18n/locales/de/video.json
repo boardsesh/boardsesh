@@ -62,8 +62,10 @@
     "didReplaceMany_other": "{{count}} Züge ersetzt",
     "closeHint": "Die abgeglichenen Züge bleiben erhalten.",
     "bothVideos": "Moment in beiden Videos",
-    "playMatch": "Diese Stelle in Zeitlupe abspielen",
+    "playMatch": "Diese Stelle in Schleife abspielen",
     "stopMatch": "Wiedergabe stoppen",
+    "toGhost": "Als Geist zeigen",
+    "toSplit": "Nebeneinander zeigen",
     "beforeFirst": "vor Zug 1",
     "afterMove": "nach Zug {{number}}",
     "atStart": "Am Start abgeglichen",
@@ -396,6 +398,7 @@
     "gone": "Dieses Video ist nicht mehr verfügbar.",
     "notHere": "Das Video wurde nicht geladen.",
     "hidden": "Dieses Video ist ausgeblendet, solange wir eine Meldung prüfen.",
+    "speedDouble": "Doppeltes Tempo",
     "speedFull": "Normales Tempo",
     "speedThreeQuarters": "Drei Viertel des Tempos",
     "speedHalf": "Halbes Tempo",
@@ -438,7 +441,16 @@
     "moreOn_one": "{{count}} weiteres auf {{where}}",
     "moreOn_other": "{{count}} weitere auf {{where}}",
     "both": "Instagram und TikTok",
-    "failed": "Die übrigen Videos wurden nicht geladen."
+    "failed": "Die übrigen Videos wurden nicht geladen.",
+    "upToDate": "Du bist auf dem neuesten Stand",
+    "why": {
+      "tried": "Hast du schon versucht",
+      "followed": "Du folgst {{name}}",
+      "followedUnnamed": "Du folgst dieser Person",
+      "level": "Dein Level bei {{angle}}°",
+      "layout": "Auf deinem Layout",
+      "boardType": "Auf einem anderen Layout ({{board}})"
+    }
   },
   "settings": {
     "title": "Videos",

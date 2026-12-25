@@ -2,7 +2,7 @@
 
 Videos from many climbs on one type of board, one after the other, in an order made for the climber who watches. Issue [#9148](https://github.com/boardsesh/boardsesh/issues/9148), part of [#9083](https://github.com/boardsesh/boardsesh/issues/9083). The videos themselves are in [hosted-beta.md](../operations/hosted-beta.md).
 
-The server half is here. No app screen asks for it yet.
+The app shows it in two places: [Fresh beta on Home, and the player](#in-the-app).
 
 `climbVideoFeed(boardName, layoutId, angle, first, after)` gives `items`, `endCursor`, `hasMore` and `openForHome`. An item is a video and a `reason`, which the app puts in words itself. A page has 10 videos, or up to 20 when asked.
 
@@ -52,6 +52,28 @@ A position in the order ("after this video") would not do that. A phone sends wh
 - It isn't signed, because it opens nothing. Every page asks again who may watch what, and fills up from the rest when something fell out.
 - The format and its version are in `packages/backend/src/utils/climb-video-feed-cursor.ts`.
 
+## In the app
+
+Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and only with a board selected on Home.
+
+**Home** asks for the first page once its scope has settled (`FreshBetaGate`, `use-video-feed.ts`).
+
+- `openForHome: false`, an error, or a server that doesn't know the question: Home stays as it was, and nothing says why.
+- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
+- A climber who changed anything on Home before this version has a stored switch for Fresh beta, which was off by default then. It can't be told from a choice, so it stays off for them.
+- The shelf leads with the videos posted here, then the links to Instagram and TikTok. **Watch all** starts at the first video and a card at its own. A feed without a video for them shows only the links, and no Watch all.
+- With videos posted here the title is plain "Fresh beta": they are of every layout of the board type, and "on this board" would be wrong.
+- Links that are here wait a second at most for the videos (`use-links-first.ts`). When the videos come later than that they go behind the links, so nothing moves under a finger, until the board or the angle changes.
+- **Watch all keeps the same first page until a refresh:** a pull on Home, a video posted or deleted on this phone, or the app coming back to the front with a page older than five minutes. Then what they watched has moved to the end.
+
+**The player** goes on from the page Home had (`use-feed-videos.ts`). [Swiping](video-swiping.md) works as everywhere else.
+
+- **The reason** is under the names, in the words of `feed-reason.ts`. A reason the app doesn't know shows nothing.
+- **One page per end.** The next one is asked for with two videos to go. A page with nothing new on it doesn't ask for another by itself: the last page then has **Try again**.
+- **"Invalid cursor"** starts over from the first page, once and with 20 videos. What they have stays where it is, and only videos they don't have yet are added.
+- **The last page** says "You're up to date". No **Add video**: that needs a climb.
+- It is no React Query list. A refetch would put what they just watched at the end, under their finger.
+
 ## Adding a ranker
 
 A ranker is one file in `packages/backend/src/services/climb-video-feed/` that exports a `Ranker`: a name, and a function from the board and the viewer to at most 200 ids with a reason, best first. `five-groups.ts` is the first one.
@@ -79,6 +101,8 @@ Measured on PostgreSQL 15 with the planner settings of production (`random_page_
 `hosted_beta_videos_feed_idx` serves the bar and the order, which is why ten times the videos cost the same. The check of who may watch is dearer than the sorting, so the query sorts first and checks from the top until it has 200.
 
 ## Tests
+
+The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and `home-beta-section.test.tsx` (Home), and `video-feed.test.ts` (pages and reasons), in `packages/mobile/src/`. Stories: `video-feed--*` and `home-beta--*`.
 
 On a real database, in `packages/backend/src/__tests__/`:
 

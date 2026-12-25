@@ -95,7 +95,8 @@
           "offline": "Pas de réseau. La beta récente réapparaîtra quand tu seras de nouveau en ligne.",
           "offlineMode": "Le mode hors ligne est activé. La beta récente réapparaîtra quand tu le désactiveras.",
           "unknownClimb": "Bloc inconnu",
-          "openClimb": "Ouvrir {{climb}}"
+          "openClimb": "Ouvrir {{climb}}",
+          "watchAll": "Tout regarder"
         }
       }
     },

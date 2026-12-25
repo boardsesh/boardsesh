@@ -217,7 +217,7 @@ describe('Settings › Videos', () => {
       onOpenSettings: nothing,
     };
     rerender(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['watching', 'videoNotices', 'videoRail', 'offer', 'pairs', 'room']);
+    expect(sections()).toEqual(['watching', 'videoNotices', 'railButtons', 'offer', 'pairs', 'room']);
     cleanup();
     // Somebody who can only compare hears nothing about videos.
     phone.watches = false;

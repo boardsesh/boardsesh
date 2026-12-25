@@ -84,6 +84,7 @@ vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-
 vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
 vi.mock('../EndPage', () => ({ ClimbEnd: () => null, ClimberEnd: () => null }));
 vi.mock('../../video-comments/use-video-comments', () => ({ useVideoComments: () => ({ button: null, open: null }) }));
+vi.mock('../FeedVideos', () => ({ FeedVideos: () => null }));
 vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/use-video-rules', () => ({
   useVideoRules: () => ({ rulesAccepted: true, ask: () => {}, sheet: null, isOpen: false }),

@@ -102,6 +102,7 @@ vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-a
 import { FLAT_STILL, theirVideo } from '../../../dev/fixtures/videos';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import cards from '../../climb-videos/VideoCards.stories';
+import feed from '../VideoFeed.stories';
 import pager from '../VideoPager.stories';
 import player from '../VideoScreen.stories';
 
@@ -109,6 +110,7 @@ const registry = buildStoryRegistry([
   { path: 'climb-videos/VideoCards.stories.tsx', module: cards },
   { path: 'video-player/VideoScreen.stories.tsx', module: player },
   { path: 'video-player/VideoPager.stories.tsx', module: pager },
+  { path: 'video-player/VideoFeed.stories.tsx', module: feed },
 ]);
 const shown: string[] = [];
 
@@ -152,7 +154,7 @@ describe('the stories of the video cards', () => {
 describe('the stories of the player', () => {
   it.each([
     ['playing', '0:07 / 0:24'],
-    ['slow', '7 of 24go to 91×'],
+    ['slow', '7 of 24go to 92×1×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
     ['climb', 'Put on board'],
@@ -236,7 +238,25 @@ describe('the stories of swiping', () => {
   });
 });
 
-it('looks at every story in the three files', () => {
+describe('the stories of the feed', () => {
+  it.each([
+    ['tried', ['Kilter Fullride · BlochausYou tried this']],
+    ['followed', ['You follow Morgan']],
+    ['level', ['Your level at 40°']],
+    ['layout', ['On your layout']],
+    ['board-type', ['Kilter BoardOn another Kilter Board']],
+    ['unknown-reason', ['Left Hand First', 'Kilter Fullride · BlochausLike']],
+    ['up-to-date', ['You’re up to date']],
+    ['more', ['Close']],
+    ['failed', ['The rest of the videos didn’t load.', 'Try again']],
+  ])('%s shows %j', (key, words) => {
+    const all = read(`video-feed--${key}`);
+    expect(words.filter((each) => !all.includes(each))).toEqual([]);
+    expect(all).not.toContain('Add video');
+  });
+});
+
+it('looks at every story in the four files', () => {
   expect([...new Set(shown)].sort()).toEqual(registry.map(({ id }) => id).sort());
 });
 

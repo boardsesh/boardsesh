@@ -3,6 +3,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { VideoPostHost } from '../video-post/VideoPostHost';
 import { ClimbEnd, ClimberEnd } from './EndPage';
+import { FeedVideos } from './FeedVideos';
 import { dropVideoToWatch, videoToWatch, type VideoList, type VideosFrom, type VideoToWatch } from './open-video';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
@@ -42,6 +43,9 @@ function OpenVideos({ opened, onClose }: { opened: VideoToWatch; onClose: () => 
     return <OneVideo {...page} />;
   }
   const { from } = list;
+  if (from.kind === 'feed') {
+    return <FeedVideos {...page} list={list} feed={from.feed} />;
+  }
   return from.kind === 'climb' ? (
     // For Add video on the last page. The one around the play drawer is under this screen.
     <VideoPostHost isPane>

@@ -8,12 +8,13 @@ Only climbers who can watch hosted videos (`useClimbVideoAccess()`) get here.
 
 ## What the next swipe shows
 
-The list they came from, in the order of its cards. Never another climb, and never a suggestion.
+The list they came from, in the order of its cards. Only Fresh beta on Home goes from climb to climb.
 
 | Opened from | Swipe up | Last page |
 | --- | --- | --- |
 | A climb, card or **See why** | The climb's other hosted videos | "That's every video on Left Hand First", **Add video**, the Instagram and TikTok links |
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
+| Fresh beta on Home, a card or **Watch all** | [The feed](video-feed.md#in-the-app): videos on many climbs, each with why it is there | "You're up to date" |
 | A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
 
@@ -239,6 +240,7 @@ In `packages/mobile/src/components/video-player/`:
 | --- | --- |
 | The list a video is opened with | `open-video.ts` |
 | Which list it is, and one page of it after another | `VideoScreen.tsx`, `use-video-list.ts` |
+| The feed, its pages and its last page | `FeedVideos.tsx`, `use-feed-videos.ts`, `FeedEnd.tsx`, `lib/climb-videos/feed-pages.ts`, `feed-reason.ts` |
 | The page in front, sound, places | `VideoPager.tsx` |
 | Who has a player | `turns.ts` |
 | How much a player reads | `read-limits.ts`, `lib/connectivity/metered.ts` |

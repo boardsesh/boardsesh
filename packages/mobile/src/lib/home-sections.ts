@@ -17,6 +17,9 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 // for a climber who customised Home: their own order and switches stay as they
 // were around it.
 //
+// Fresh beta starts shown where the server says there is a feed of videos for the
+// climber's board (docs/product/video-feed.md). Whoever set its switch keeps it.
+//
 // The feed stays last: it scrolls forever, so nothing could sit under it.
 
 export const HOME_SECTION_IDS = [
@@ -90,7 +93,7 @@ export function isFocusedHomeLayout(layout: SectionLayout<HomeSectionId>): boole
 }
 
 export function isDefaultHomeLayout(layout: SectionLayout<HomeSectionId>): boolean {
-  return isSameSectionLayout(layout, HOME_SECTIONS.defaults);
+  return isSameSectionLayout(layout, homeSectionsStore.getDefaults());
 }
 
 /** Which preset a layout matches, for the value beside Settings › Home. */
@@ -110,9 +113,15 @@ export function visibleTopHomeSections(layout: SectionLayout<HomeSectionId>): Ho
 
 export const homeSectionsStore = createSectionLayoutStore({
   spec: HOME_SECTIONS,
+  changingDefaults: ['beta'],
   ...settingsLayoutStorage('homeSectionsV1'),
 });
 
 export function useHomeSectionLayout(): SectionLayout<HomeSectionId> {
   return useSectionLayout(homeSectionsStore);
+}
+
+/** Whether Fresh beta shows for a climber who never touched its switch. Not kept: every account and launch asks again. */
+export function showFreshBetaByDefault(isShown: boolean): void {
+  homeSectionsStore.setDefaultVisible('beta', isShown);
 }

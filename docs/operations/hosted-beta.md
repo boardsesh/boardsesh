@@ -270,7 +270,7 @@ climber's doing.
 | `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link |
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
-| `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). No app screen uses it yet |
+| `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
 
 With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
@@ -668,9 +668,9 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are the heart,
   Compare and the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
   picture and then the names move into it. It starts over at the end.
-- **Speed** is always in the bar: 1×, ¾, ½ and ¼, one tap each. Next to it are the sound and the time. Paused
+- **Speed** is always in the bar: 2×, 1×, ¾, ½ and ¼, one tap each, and never moves. Next to it are the sound and the time. Paused
   or slower than 1×, play, one frame back, one frame forward and the loop take their place. Compare keeps
-  its own bar with three speeds.
+  its own bar, with one button that goes through 2×, 1×, ½ and ¼.
 - **Nothing in front of a move.** Slower than 1×, the names, the fade and the buttons on the right go away.
   They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at
   once. While a screen reader is on they stay, because it can only find what is on the screen.

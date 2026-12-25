@@ -95,7 +95,8 @@
           "offline": "No signal. Fresh beta shows up again when you're back online.",
           "offlineMode": "Offline mode is on. Fresh beta shows up again when you turn it off.",
           "unknownClimb": "Unknown climb",
-          "openClimb": "Open {{climb}}"
+          "openClimb": "Open {{climb}}",
+          "watchAll": "Watch all"
         }
       }
     },

@@ -70,6 +70,8 @@ export type PagedVideoProps = {
   /** Counts from 1. `total` is null while more may come. */
   number: number;
   total: number | null;
+  /** Why it is in the feed, for under the names. */
+  why: string | null;
   /** The one in front of them. */
   isActive: boolean;
   /** Null when it can't have a player. The pager says who can. */
@@ -105,6 +107,7 @@ export const PagedVideo = memo(function PagedVideo({
   generation,
   number,
   total,
+  why,
   isActive,
   limits,
   isNext,
@@ -315,7 +318,7 @@ export const PagedVideo = memo(function PagedVideo({
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
   const spoken = useRef('');
-  spoken.current = [spot, label, climb.name, line, own?.line].filter(Boolean).join(', ');
+  spoken.current = [spot, label, climb.name, line, why, own?.line].filter(Boolean).join(', ');
   // A layout effect, to come before what the page has to say about the video.
   useLayoutEffect(() => {
     if (isActive && hasTurned) {
@@ -361,7 +364,7 @@ export const PagedVideo = memo(function PagedVideo({
     };
     const isSaidOnStage = source.kind === 'nothing';
     // What others see of the board only matters while others see the video.
-    const note = own ? own.note : where?.note;
+    const note = own ? own.note : (where?.note ?? why);
     const startCompare = canPlay && !review ? compare.start : null;
     const gym = where?.gym;
     // An admin is in the middle of a queue of reports, and would lose their place in it.

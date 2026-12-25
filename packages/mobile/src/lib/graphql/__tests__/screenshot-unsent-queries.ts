@@ -48,6 +48,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbVideo',
   'ClimbVideoAccess',
   'ClimbVideoBoards',
+  'ClimbVideoFeed',
   'ClimbVideoNotificationSettings',
   'ClimbVideoPlayback',
   'ClimbVideoPlaybacks',
