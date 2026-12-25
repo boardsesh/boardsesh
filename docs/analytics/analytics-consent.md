@@ -268,7 +268,7 @@ operations in `@boardsesh/graphql/operations/analytics-consent`):
 | iOS Apple Ads attribution | Consent, everywhere | Native token acquisition, the first-party backend exchange with Apple, and campaign-linked PostHog publication require the climber's own current Allow; the region default never enables them. The exchange sends `basis`, and the backend refuses anything but `explicit` (absent, from an older app, reads as explicit). Tokens are never persisted or sent to diagnostics. |
 | Sentry (web, backend, app) | Legitimate interest | `sendDefaultPii: false`, with explicit identity/request-field redaction. User identifiers are removed from the GitHub mirror too. |
 | Backend PostHog events | Legitimate interest | Operational telemetry, non-personal by construction (below). One exception: the community recap names public, non-anonymous climbers in a month's top ten, the names a signed-out visitor already sees on a board leaderboard ([below](#named-climbers-in-the-community-recap)). |
-| Which climb videos somebody watched | The times: legitimate interest, with its own off switch and Clear. How they watched: consent, everywhere | One row per climber and video in our own database (`climb_video_watches`), never a log. The first and last time are kept for the feed, so it can show what is new. How far, how long, replays, slow motion and what they did with the climb are kept only while the account's newest answer is an explicit Allow, for what they watch after that Allow. The region default is not on the account, so those climbers keep the times only. The server checks this, whatever the phone sends. Whoever posted a video never learns who watched it. Deleted after 180 days, with the account and with the video. See [What a climber watched](../operations/hosted-beta.md#what-a-climber-watched). |
+| Which climb videos somebody watched | The times: legitimate interest, with its own off switch and Clear. How they watched: consent, everywhere | One row per climber and video in our own database (`climb_video_watches`), never a log. The first and last time are kept for the feed, so it can show what is new. How far, how long, replays, slow motion and what they did with the climb are kept only while the account's newest answer is an explicit Allow given on or after `WATCH_DETAIL_COPY_SINCE`, for what they watch after that Allow. That date is null until the consent copy names this use, so today nobody has any detail. The region default is not on the account, so those climbers keep the times only, and a No thanks given signed out doesn't reach the account either. The server checks this, whatever the phone sends. Whoever posted a video never learns who watched it. Deleted after 180 days, with the account and with the video. See [What a climber watched](../operations/hosted-beta.md#what-a-climber-watched). |
 | First-party active users | Legitimate interest | Our own service statistic; counts leave the database, user ids never do (below). |
 | OTA health ping | Legitimate interest | Anonymous: one random id per install (`ota-install:<uuid>`, the same id that buckets signed-out flags, with the same 13-month lifetime), no account, no person profile, no GeoIP. Per install so adoption and emergency rates can count phones, not launches. If the app cannot read or persist its install id, install-level health is skipped until storage recovers; the launch-only signed-out flag fallback does not enter these counts. |
 
@@ -379,10 +379,12 @@ erase it.
   `bulk_delete` that finds nothing. A repeated denial queues nothing: the first
   one already did, and nothing was captured since.
 
-A No thanks also clears how that climber watched climb videos, in the same
-transaction and not fail-soft, so no withdrawal can leave it behind. Every No
-thanks does, also a repeated one. That they watched a video, and when, stays:
-its basis is not consent, and it has [its own switch](../operations/hosted-beta.md#what-a-climber-watched).
+A No thanks also clears how that climber watched climb videos. Every No thanks
+does, also a repeated one, in the same transaction and in a savepoint: when it
+fails, that is logged and the No thanks is written all the same. What is left
+then, or after a No thanks to an older server, goes with the next look the
+climber sends or with the daily `purge-user-activity`. That they watched a
+video, and when, stays: its basis is not consent, and it has [its own switch](../operations/hosted-beta.md#what-a-climber-watched).
 
 ### The jobs
 

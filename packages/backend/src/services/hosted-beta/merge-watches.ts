@@ -15,6 +15,8 @@ export type StoredWatch = Pick<ClimbVideoWatchRow, 'firstWatchedAt' | 'lastWatch
 
 /** One look at a video, as the phone tells it. Without a detail the phone may not say how they watched. */
 export type SentWatch = { videoId: string; watchedAt: Date; detail: Detail | null };
+/** `happenedAt` is `watchedAt` by our clock, however wrong the phone's is. */
+export type Look = SentWatch & { happenedAt: Date };
 
 const noDetail: NoDetail = {
   furthestMs: null,
@@ -60,16 +62,20 @@ function addDetail(known: Detail | null, sent: Detail, isNewLook: boolean): Deta
  * phone that sends the same thing twice counts once. What a second phone sends late can
  * be missing from the two sums, and that is the better mistake.
  *
- * `detailSince` is when the climber allowed analytics, or null when they don't.
+ * `watchedAt` stays as the phone said it, or the same look could count as a later one
+ * when it is sent again. What we compare with our own clock is `happenedAt`.
+ *
+ * `detailSince` is when the climber allowed us to keep how they watch. Null when they
+ * don't: then there is no detail afterwards, whatever was stored.
  */
-export function mergeWatches(stored: StoredWatch | undefined, looks: SentWatch[], detailSince: Date | null): Watch {
+export function mergeWatches(stored: StoredWatch | undefined, looks: Look[], detailSince: Date | null): Watch {
   const inOrder = [...looks].sort((one, other) => one.watchedAt.getTime() - other.watchedAt.getTime());
   let firstWatchedAt = stored?.firstWatchedAt ?? inOrder[0].watchedAt;
   let lastWatchedAt = stored?.lastWatchedAt;
-  let detail = storedDetail(stored);
+  let detail = detailSince && storedDetail(stored);
   for (const look of inOrder) {
     const isNewLook = !lastWatchedAt || look.watchedAt > lastWatchedAt;
-    if (look.detail && detailSince && look.watchedAt >= detailSince) {
+    if (look.detail && detailSince && look.happenedAt >= detailSince) {
       detail = addDetail(detail, look.detail, isNewLook);
     }
     firstWatchedAt = look.watchedAt < firstWatchedAt ? look.watchedAt : firstWatchedAt;

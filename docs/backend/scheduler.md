@@ -150,8 +150,9 @@ lives in the backend.
 - `purge-user-activity` (07:30 UTC, after the 07:00 spray-wall purge) deletes
   rows older than 60 days. The same mutation deletes what climbers watched
   longer than 180 days ago
-  ([hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched)); the
-  response counts the first kind only, the backend logs the second.
+  ([hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched)), and
+  clears how somebody watched when their account doesn't allow it. The response
+  counts the first kind only, the backend logs the other two.
   Overlap-safe: a second run deletes nothing.
 
 Same failure handling as the other backend jobs: a non-2xx or GraphQL errors

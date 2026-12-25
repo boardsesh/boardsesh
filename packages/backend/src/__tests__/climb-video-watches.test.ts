@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+const copy = vi.hoisted(() => ({ since: null as string | null }));
+vi.mock('@boardsesh/consent', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/consent')>()),
+  get WATCH_DETAIL_COPY_SINCE() {
+    return copy.since;
+  },
+}));
+
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { MOST_REPLAYS, MOST_WATCHED_MS } from '../services/hosted-beta/merge-watches';
 import { resetAllRateLimits } from '../utils/rate-limiter';
@@ -7,14 +15,15 @@ import { signedOut, viewer } from './helpers/climb-video-world';
 import {
   ago,
   climbVideoWatchWorld,
+  LONG_AGO,
   noDetail,
-  someDetail,
   type ClimbVideoWatchWorld,
 } from './helpers/climb-video-watch-world';
 
 let world: ClimbVideoWatchWorld;
 
 beforeEach(async () => {
+  copy.since = LONG_AGO;
   resetAllRateLimits();
   world = await climbVideoWatchWorld();
 });
@@ -146,11 +155,8 @@ describe('what a phone may send', () => {
     await allowedLongAgo();
     const id = await world.addVideo({ durationMs: 9000 });
     const huge = 2_000_000_000;
-    // A clock that runs days ahead would make everything after it look old.
-    await send([look(id, ago(-60 * 24 * 3), { furthestMs: huge, watchedMs: huge, replays: huge })]);
-    const row = await keptOf(id);
-    expect(row).toMatchObject({ furthestMs: 9000, watchedMs: MOST_WATCHED_MS, replays: MOST_REPLAYS });
-    expect(Math.abs(row.lastWatchedAt.getTime() - Date.now())).toBeLessThan(60_000);
+    await send([look(id, ago(1), { furthestMs: huge, watchedMs: huge, replays: huge })]);
+    expect(await keptOf(id)).toMatchObject({ furthestMs: 9000, watchedMs: MOST_WATCHED_MS, replays: MOST_REPLAYS });
   });
 
   it('is fifty at a time, thirty times a minute', async () => {
@@ -169,65 +175,12 @@ describe('what a phone may send', () => {
   it('needs an account and the switch for watching', async () => {
     const { send, look, kept } = world;
     const watches = [look(await world.addVideo(), ago(5))];
-    await expect(climbVideoMutations.saveClimbVideoWatches(null, { watches }, signedOut())).rejects.toThrow(
+    const sentAt = new Date().toISOString();
+    await expect(climbVideoMutations.saveClimbVideoWatches(null, { watches, sentAt }, signedOut())).rejects.toThrow(
       'Authentication',
     );
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting');
     await expect(send(watches)).resolves.toBe(true);
     expect(await kept()).toEqual([]);
-  });
-});
-
-describe('how they watched', () => {
-  it('is kept only for a climber who allowed analytics', async () => {
-    const { send, look, keptOf, people, allowedLongAgo, answer } = world;
-    const id = await world.addVideo();
-    const looks = [look(id, ago(5), someDetail)];
-    // No answer, and a No, before and after they said it.
-    await send(looks);
-    await send(looks, people.follower);
-    await answer('denied', people.follower);
-    await send([...looks, look(id, ago(-1), someDetail)], people.follower);
-    for (const userId of [world.watcher, people.follower]) {
-      expect(await keptOf(id, userId)).toMatchObject(noDetail);
-    }
-    await allowedLongAgo(people.insider);
-    await send(looks, people.insider);
-    expect(await keptOf(id, people.insider)).toMatchObject(someDetail);
-  });
-
-  it('goes when they turn analytics off, and only what comes after a new yes counts', async () => {
-    const { send, look, keptOf, people, allowedLongAgo, answer } = world;
-    const id = await world.addVideo();
-    const before = look(id, ago(5), someDetail);
-    for (const userId of [world.watcher, people.insider]) {
-      await allowedLongAgo(userId);
-      await send([before], userId);
-    }
-    await answer('denied');
-    // That they watched it stays. Nobody else loses anything.
-    expect(await keptOf(id)).toMatchObject({ lastWatchedAt: new Date(before.watchedAt), ...noDetail });
-    expect(await keptOf(id, people.insider)).toMatchObject(someDetail);
-    await answer('granted');
-    await send([before]);
-    expect(await keptOf(id)).toMatchObject(noDetail);
-    await send([look(id, ago(-1), { watchedMs: 700 })]);
-    expect(await keptOf(id)).toMatchObject({ watchedMs: 700, replays: 0, slowedDown: false });
-  });
-
-  it('is gone too when a phone was sending at that very moment', async () => {
-    const { send, look, kept, allowedLongAgo, answer } = world;
-    await allowedLongAgo();
-    const ids = [await world.addVideo(), await world.addVideo(), await world.addVideo()];
-    await Promise.all([
-      ...ids.map((id) => send([look(id, ago(5), someDetail)])),
-      answer('denied'),
-      ...ids.map((id) => send([look(id, ago(4), someDetail)])),
-    ]);
-    const rows = await kept();
-    expect(rows).toHaveLength(3);
-    for (const row of rows) {
-      expect(row).toMatchObject(noDetail);
-    }
   });
 });

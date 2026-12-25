@@ -4,6 +4,7 @@ export {
   CONSENT_BASES,
   CONSENT_SOURCES,
   CONSENT_VERSION,
+  WATCH_DETAIL_COPY_SINCE,
   createRegionDefaultConsent,
   isAnalyticsConsentChoice,
   isAnalyticsGranted,

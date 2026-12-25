@@ -8,6 +8,7 @@ import type {
 import { consentPromptRequired, normalizeConsentCountry } from '@boardsesh/consent';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import type { DbTransaction } from '../../../db/after-commit';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { SetAnalyticsConsentInputSchema } from '../../../validation/schemas';
 import {
@@ -18,6 +19,7 @@ import {
 } from '../../../services/analytics/account-consent';
 import { enqueuePosthogPersonDeletion } from '../../../services/analytics/posthog-person-deletion';
 import { forgetHowTheyWatched } from '../../../services/hosted-beta/watches';
+import { logger } from '../../../utils/logger';
 
 /**
  * Advisory-lock namespace for consent writes (ASCII "CNST"). Two-int form so it
@@ -92,6 +94,19 @@ function nextDecidedAt(userId: string) {
 }
 
 /**
+ * In a savepoint, because the answer has to be written whatever happens here. What
+ * stays behind is never added to again, and goes with the next look they send or the
+ * daily purge.
+ */
+async function clearHowTheyWatched(transaction: DbTransaction, userId: string): Promise<void> {
+  try {
+    await transaction.transaction((savepoint) => forgetHowTheyWatched(savepoint, userId));
+  } catch (error) {
+    logger.error('[HostedBeta] A "No thanks" left how they watched, the daily purge clears it', error);
+  }
+}
+
+/**
  * Append one answer, compare-and-set for grants and any conditional recovered
  * write. A per-user advisory lock serializes concurrent device answers.
  *
@@ -104,7 +119,7 @@ function nextDecidedAt(userId: string) {
  * nothing: the first one already did, and nothing was captured since.
  *
  * Every denial also clears how they watched climb videos, which only an account
- * that allows analytics keeps.
+ * that allows analytics keeps ({@link clearHowTheyWatched}).
  */
 export async function setAnalyticsConsentForUser(
   userId: string,
@@ -137,8 +152,7 @@ export async function setAnalyticsConsentForUser(
       })
       .returning(consentColumns);
     if (input.analytics === 'denied') {
-      // Not fail-soft: no withdrawal may leave these behind.
-      await forgetHowTheyWatched(transaction, userId);
+      await clearHowTheyWatched(transaction, userId);
     }
     if (input.analytics === 'denied' && latest?.analytics !== 'denied') {
       // Fail-soft: a missing job is logged, and the withdrawal still commits.

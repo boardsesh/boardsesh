@@ -5,7 +5,7 @@ import {
   purgeExpiredUserActivity,
   snapshotActiveUsers,
 } from '../../../services/active-users-snapshot';
-import { purgeOldWatches } from '../../../services/hosted-beta/watches';
+import { clearDetailNotAllowed, purgeOldWatches } from '../../../services/hosted-beta/watches';
 import { logger } from '../../../utils/logger';
 
 /** Same gate as the other scheduler-driven mutations: HTTP cron bearer only. */
@@ -47,7 +47,8 @@ export const activeUsersMutations = {
     const purge = await purgeExpiredUserActivity();
     // The other rows that say what somebody did and when. The answer counts the first kind only.
     const watchesDeleted = await purgeOldWatches();
-    logger.info('[HostedBeta] Purged old watches', { watchesDeleted });
+    const detailsCleared = await clearDetailNotAllowed();
+    logger.info('[HostedBeta] Purged old watches', { watchesDeleted, detailsCleared });
     return purge;
   },
 };

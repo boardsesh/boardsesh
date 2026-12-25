@@ -2700,7 +2700,8 @@ export type ClimbVideoUpload = {
 
 /**
  * One look at one video. Send each look once it is over, with what happened since the
- * last one that was sent. The same look twice, with the same watchedAt, counts once.
+ * last one that was sent. The same look twice, with the same watchedAt, counts once, so
+ * never change a watchedAt before sending it again.
  * Leave out everything after watchedAt while the climber doesn't allow analytics. The
  * server saves that part only when their account allows it too.
  */
@@ -2714,7 +2715,7 @@ export type ClimbVideoWatchInput = {
   /** How often it started over by itself or was played again. */
   replays?: InputMaybe<Scalars['Int']['input']>;
   slowedDown?: InputMaybe<Scalars['Boolean']['input']>;
-  /** When this look ended, as an ISO 8601 time with milliseconds. */
+  /** When this look ended by the phone's clock, as an ISO 8601 time with milliseconds. */
   watchedAt: Scalars['String']['input'];
   /** How long it played during this look, slow motion in real time. */
   watchedMs?: InputMaybe<Scalars['Int']['input']>;
@@ -8122,6 +8123,10 @@ export type Mutation = {
    * Remember that you watched these, at most 50 at a time. Always true. Videos that you
    * may not watch, your own and ids that never were are left out without saying so, and
    * with the history off all of them are.
+   *
+   * sentAt is what the phone's clock says at the moment this request leaves, again an ISO
+   * 8601 time with milliseconds. Take it anew for every try, also when the same watches
+   * are sent again: it shows how far the phone's clock is off.
    */
   saveClimbVideoWatches: Scalars['Boolean']['output'];
   /** Save a new MoonBoard climb. */
@@ -9473,6 +9478,7 @@ export type MutationSaveClimbArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationSaveClimbVideoWatchesArgs = {
+  sentAt: Scalars['String']['input'];
   watches: Array<ClimbVideoWatchInput>;
 };
 
@@ -19964,6 +19970,7 @@ export type SetClimbVideoPostingMutation = { __typename?: 'Mutation'; setClimbVi
 
 export type SaveClimbVideoWatchesMutationVariables = Exact<{
   watches: Array<ClimbVideoWatchInput> | ClimbVideoWatchInput;
+  sentAt: Scalars['String']['input'];
 }>;
 
 export type SaveClimbVideoWatchesMutation = { __typename?: 'Mutation'; saveClimbVideoWatches: boolean };
@@ -28504,6 +28511,11 @@ export const SaveClimbVideoWatchesDocument = {
             },
           },
         },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sentAt' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -28516,6 +28528,11 @@ export const SaveClimbVideoWatchesDocument = {
                 kind: 'Argument',
                 name: { kind: 'Name', value: 'watches' },
                 value: { kind: 'Variable', name: { kind: 'Name', value: 'watches' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sentAt' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sentAt' } },
               },
             ],
           },

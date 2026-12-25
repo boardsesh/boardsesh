@@ -1,17 +1,18 @@
-import { and, eq, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
-import { isAnalyticsGranted } from '@boardsesh/consent';
+import { and, eq, inArray, isNotNull, lt, ne, not, sql } from 'drizzle-orm';
+import { CONSENT_VERSION, isAnalyticsGranted, WATCH_DETAIL_COPY_SINCE } from '@boardsesh/consent';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
   climbVideoWatches as watches,
   climbVideoWatchSettings as settings,
   hostedBetaVideos as videos,
+  userAnalyticsConsentEvents as answers,
   users,
 } from '@boardsesh/db/schema';
 import { db, type Database } from '../../db/client';
 import type { DbTransaction } from '../../db/after-commit';
 import { readLatestConsent, toAnalyticsConsent } from '../analytics/account-consent';
 import { lockAccounts } from '../lock-accounts';
-import { mergeWatches, type SentWatch } from './merge-watches';
+import { mergeWatches, type Look, type SentWatch } from './merge-watches';
 
 const ONE_DAY = 24 * 60 * 60 * 1000;
 /** A video they last watched this long ago counts as one they haven't watched. */
@@ -41,30 +42,40 @@ async function readHistory(tx: DbTransaction, userId: string) {
   return history;
 }
 
-/** When this climber allowed analytics. Null when they didn't, or never answered. */
+/**
+ * Since when we may keep how this climber watches: from their Allow, when it is their
+ * newest answer and the text they agreed to named it. Null when we may not.
+ */
 async function detailAllowedSince(tx: DbTransaction, userId: string): Promise<Date | null> {
   const latest = await readLatestConsent(tx, userId);
-  return latest && isAnalyticsGranted(toAnalyticsConsent(latest)) ? latest.decidedAt : null;
+  if (!latest || !WATCH_DETAIL_COPY_SINCE || !isAnalyticsGranted(toAnalyticsConsent(latest))) {
+    return null;
+  }
+  return latest.decidedAt >= new Date(WATCH_DETAIL_COPY_SINCE) ? latest.decidedAt : null;
 }
 
 /**
- * A phone's clock can be off. More than a day ahead can't be right and becomes now, or
- * nothing they watch later would ever count as later. What is too old to keep is left out.
+ * When each look happened by our clock: as long ago as the phone says it was when it
+ * sent it. Left out are looks from after they were sent, more than a day ahead of us (or
+ * nothing they watch later would ever count as later) and too old to keep.
  */
-function withSaneTimes(looks: SentWatch[], now: Date): SentWatch[] {
-  const latest = now.getTime() + ONE_DAY;
+function byOurClock(looks: SentWatch[], sentAt: Date, now: Date): Look[] {
+  const ahead = sentAt.getTime() - now.getTime();
+  const latest = Math.min(sentAt.getTime(), now.getTime() + ONE_DAY);
   const oldest = now.getTime() - KEEP_WATCHES_MS;
   return looks
-    .filter(({ watchedAt }) => watchedAt.getTime() > oldest)
-    .map((look) => (look.watchedAt.getTime() > latest ? { ...look, watchedAt: now } : look));
+    .filter(({ watchedAt }) => watchedAt.getTime() > oldest && watchedAt.getTime() <= latest)
+    .map((look) => ({ ...look, happenedAt: new Date(look.watchedAt.getTime() - ahead) }));
 }
 
 /**
  * Remembers what this climber watched. Whatever they may not watch, their own videos
  * and ids that never were are left out without a word: saying so would tell which exist.
+ *
+ * `sentAt` is the phone's clock at the moment it sent them.
  */
-export async function saveWatches(userId: string, sent: SentWatch[], now = new Date()): Promise<void> {
-  const looks = withSaneTimes(sent, now);
+export async function saveWatches(userId: string, sent: SentWatch[], sentAt: Date, now = new Date()): Promise<void> {
+  const looks = byOurClock(sent, sentAt, now);
   if (looks.length === 0) {
     return;
   }
@@ -75,7 +86,7 @@ export async function saveWatches(userId: string, sent: SentWatch[], now = new D
       return;
     }
     const { since } = history;
-    const kept = looks.filter(({ watchedAt }) => !since || watchedAt > since);
+    const kept = looks.filter(({ happenedAt }) => !since || happenedAt > since);
     const watchable = await tx
       .select({ id: videos.id, durationMs: videos.durationMs })
       .from(videos)
@@ -174,20 +185,44 @@ export function clearWatches(userId: string): Promise<void> {
   });
 }
 
+const withoutDetail = {
+  furthestMs: null,
+  watchedMs: null,
+  replays: null,
+  slowedDown: null,
+  openedClimb: null,
+  putOnBoard: null,
+};
+
 /** For a "No thanks" to analytics. That they watched a video stays, how they watched it goes. */
 export async function forgetHowTheyWatched(tx: DbTransaction, userId: string): Promise<void> {
   await lockWatches(tx, userId);
   await tx
     .update(watches)
-    .set({
-      furthestMs: null,
-      watchedMs: null,
-      replays: null,
-      slowedDown: null,
-      openedClimb: null,
-      putOnBoard: null,
-    })
+    .set(withoutDetail)
     .where(and(eq(watches.userId, userId), isNotNull(watches.furthestMs)));
+}
+
+/**
+ * Daily: how somebody watched, when their newest answer doesn't allow it. For a "No
+ * thanks" that an older server wrote, or that could not clear it. The same rule as
+ * `detailAllowedSince`.
+ */
+export async function clearDetailNotAllowed(database: Database = db): Promise<number> {
+  const allowed = sql`EXISTS (
+    SELECT 1 FROM (
+      SELECT ${answers.analytics}, ${answers.version}, ${answers.decidedAt} FROM ${answers}
+      WHERE ${answers.userId} = ${watches.userId}
+      ORDER BY ${answers.decidedAt} DESC, ${answers.id} DESC LIMIT 1
+    ) newest
+    WHERE newest.analytics = 'granted' AND newest.version >= ${CONSENT_VERSION}
+      AND newest.decided_at >= ${WATCH_DETAIL_COPY_SINCE}::timestamptz
+  )`;
+  const cleared = await database
+    .update(watches)
+    .set(withoutDetail)
+    .where(and(isNotNull(watches.furthestMs), not(allowed)));
+  return cleared.count ?? 0;
 }
 
 /** Daily, with the purge of `user_activity_days`. Reads the whole table: an index would cost every watch a write. */

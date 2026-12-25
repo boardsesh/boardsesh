@@ -3,7 +3,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { clearWatches, keepsWatchHistory, saveWatches, setWatchHistory } from '../../../services/hosted-beta/watches';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { canWatch } from './access';
-import { ClimbVideoWatchesSchema } from './input';
+import { ClimbVideoWatchesSchema, SentAtSchema } from './input';
 
 const SAVES_A_MINUTE = 30;
 const CHANGES_A_MINUTE = 10;
@@ -18,12 +18,17 @@ export const climbVideoWatchQueries = {
 
 export const climbVideoWatchMutations = {
   // Always true, whatever became of it. The phone has nothing to do about it.
-  saveClimbVideoWatches: async (_: unknown, args: { watches: unknown }, ctx: ConnectionContext): Promise<boolean> => {
+  saveClimbVideoWatches: async (
+    _: unknown,
+    args: { watches: unknown; sentAt: unknown },
+    ctx: ConnectionContext,
+  ): Promise<boolean> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, SAVES_A_MINUTE, 'climb-video-watches');
     const watches = validateInput(ClimbVideoWatchesSchema, args.watches, 'watches');
+    const sentAt = validateInput(SentAtSchema, args.sentAt, 'sentAt');
     if (await canWatch(ctx)) {
-      await saveWatches(ctx.userId!, watches);
+      await saveWatches(ctx.userId!, watches, sentAt);
     }
     return true;
   },

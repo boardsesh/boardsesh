@@ -362,15 +362,25 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
 | What | When it is kept |
 |---|---|
 | First and last time they watched it | Always, until they turn it off |
-| Furthest point, time watched, replays, slow motion, opened the climb, put it on the board | Only after an explicit Allow to analytics on their account, for what they watch after it. A "No thanks" clears it in the same transaction |
+| Furthest point, time watched, replays, slow motion, opened the climb, put it on the board | Only after an explicit Allow to analytics on their account, for what they watch after it. A "No thanks" clears it |
 
 - **`saveClimbVideoWatches`** takes up to 50 looks and always answers true. What this climber may not watch
   (`climbVideoWatchableCondition`), their own videos, ids that don't exist and entries that make no sense are left
   out without a word. The phone sends what it knows; the server decides about the detail.
+- **Nobody has any detail yet.** The consent copy has to name this use first. `WATCH_DETAIL_COPY_SINCE` in
+  `@boardsesh/consent` is the day it started to, and is null until then. Only an Allow from that day on counts. An app
+  that hasn't updated keeps showing the older copy after that day, and its Allow can't be told from a newer one. So set
+  the date once hardly anybody runs such an app.
+- **A "No thanks" is written also when the clearing fails.** The next look they send clears what is left, and so does
+  the daily job, for everybody whose newest answer doesn't allow it.
 - **A phone can send late, twice, or together with another one.** Nothing goes back: not the last time, not the
   furthest point. Time watched and replays only add up for a look that is later than every one we have, so the same
   look counts once. What a second phone sends late can be missing from those two sums.
-- **`watchedAt` is the phone's clock.** More than a day ahead becomes now. Older than 180 days is left out.
+- **`watchedAt` is the phone's clock, and so is `sentAt`**, taken anew for every try. The difference between `sentAt`
+  and our clock says when a look really happened, and that is what we compare with a Clear, the switch and the Allow.
+  To tell the same look twice we use `watchedAt` as it came. Left out are looks from after `sentAt`, more than a day
+  ahead of our clock, or older than 180 days. The time a request needs to reach us counts as part of the difference, so
+  a look from the last moments before a Clear on another phone can stay.
 - **`setVideoWatchHistory(enabled: false)`** clears everything in the same transaction. `clearClimbVideoWatches`
   clears and stays on. Both remember when, in `climb_video_watch_settings`, and looks from before that are ignored.
   So a phone that was offline can't bring back what was cleared. No row there means on.
@@ -1157,7 +1167,7 @@ On the native release branch, also run `vp test run --project mobile hosted-beta
 `climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
 `climb-video-switches.test.ts` turns every switch on and off, with PostHog down too, and asks each way to a video.
 `climb-video-rules.test.ts` and `climb-video-counts.test.ts` are about the rules and the five counts.
-`climb-video-watches.test.ts` and `climb-video-watch-history.test.ts` are about what a climber watched. The tests of
+The four `climb-video-watch*.test.ts` are about what a climber watched. The tests of
 reports, the queue and take-downs are listed in [video-moderation.md](../product/video-moderation.md#where-it-is).
 `hosted-beta-worker-play.test.ts` signs links with the backend's own code and opens them with the
 Worker's. The Worker tests simulate bindings and container transfers. The Python tests exercise

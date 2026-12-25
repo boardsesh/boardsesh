@@ -30,6 +30,18 @@ export const CONSENT_VERSION = 1;
  */
 export const AD_MEASUREMENT_COPY_SINCE = '2026-11-10T00:00:00.000Z';
 
+/**
+ * The day the consent copy, in the app's prompt and settings and on www, started to
+ * say that analytics also covers how a climber watches videos on climbs. Null until
+ * that copy ships: the backend then keeps no such detail for anybody.
+ *
+ * Like {@link AD_MEASUREMENT_COPY_SINCE}: only an explicit Allow from this moment on
+ * counts, and nobody is asked again. An app that hasn't updated still shows the older
+ * copy after this day, so set it once hardly anybody runs one. Never move it earlier.
+ * See docs/operations/hosted-beta.md#what-a-climber-watched.
+ */
+export const WATCH_DETAIL_COPY_SINCE: string | null = null;
+
 export const ANALYTICS_CONSENT_CHOICES = ['granted', 'denied'] as const;
 export type AnalyticsConsentChoice = (typeof ANALYTICS_CONSENT_CHOICES)[number];
 

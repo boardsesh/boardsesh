@@ -96,6 +96,9 @@ const DidThat = z
   .nullish()
   .transform((happened) => happened ?? null);
 
+/** The phone's clock when it sends, to tell when each look happened by ours. */
+export const SentAtSchema = z.iso.datetime({ offset: true }).transform((time) => new Date(time));
+
 /** One look at a video. The detail is null when the phone said nothing about how they watched. */
 const ClimbVideoWatchSchema = z
   .object({

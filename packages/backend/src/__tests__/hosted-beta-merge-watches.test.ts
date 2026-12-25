@@ -3,20 +3,21 @@ import {
   mergeWatches,
   MOST_REPLAYS,
   MOST_WATCHED_MS,
-  type SentWatch,
+  type Look,
   type StoredWatch,
 } from '../services/hosted-beta/merge-watches';
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 25, 10, minute));
 const how = { furthestMs: 0, watchedMs: 0, replays: 0, slowedDown: false, openedClimb: false, putOnBoard: false };
-const look = (minute: number, detail: Partial<typeof how> | null = {}): SentWatch => ({
+const look = (minute: number, detail: Partial<typeof how> | null = {}): Look => ({
   videoId: 'video',
   watchedAt: at(minute),
+  happenedAt: at(minute),
   detail: detail && { ...how, ...detail },
 });
 const allowed = at(0);
 /** Sends these one after the other, each with what the one before left behind. */
-const sendAll = (sends: SentWatch[][], since: Date | null = allowed) =>
+const sendAll = (sends: Look[][], since: Date | null = allowed) =>
   sends.reduce<StoredWatch | undefined>((stored, looks) => mergeWatches(stored, looks, since), undefined)!;
 
 describe('what is kept about a video', () => {
@@ -70,6 +71,21 @@ describe('how they watched', () => {
     expect(sendAll([[look(3, null)]])).toEqual({ ...times, ...nothing });
     expect(sendAll([[look(3, { watchedMs: 10 })]], at(4))).toEqual({ ...times, ...nothing });
     expect(sendAll([[look(4, { watchedMs: 10 })]], at(4))).toMatchObject({ watchedMs: 10 });
+  });
+
+  it('goes, with what is stored, once analytics is not allowed any more', () => {
+    const stored = sendAll([[look(1, { watchedMs: 10 })]]);
+    expect(mergeWatches(stored, [look(2, { watchedMs: 5 })], null)).toEqual({
+      firstWatchedAt: at(1),
+      lastWatchedAt: at(2),
+      ...nothing,
+    });
+  });
+
+  it('goes by our clock, and the same look is told by the clock of the phone', () => {
+    const early = { ...look(30, { watchedMs: 10 }), happenedAt: at(1) };
+    expect(sendAll([[early]], at(2))).toMatchObject({ lastWatchedAt: at(30), watchedMs: null });
+    expect(sendAll([[early], [{ ...early, happenedAt: at(3) }]])).toMatchObject({ watchedMs: 10 });
   });
 
   it('stays when a look says nothing about it', () => {

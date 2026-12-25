@@ -54,7 +54,7 @@ type Documents = {
   '\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n': typeof types.ResolveClimbVideoReportsDocument;
   '\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n': typeof types.ClimbVideoPostingStopsDocument;
   '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n': typeof types.SetClimbVideoPostingDocument;
-  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n': typeof types.SaveClimbVideoWatchesDocument;
+  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n': typeof types.SaveClimbVideoWatchesDocument;
   '\n  query VideoWatchHistory {\n    videoWatchHistory\n  }\n': typeof types.VideoWatchHistoryDocument;
   '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n': typeof types.SetVideoWatchHistoryDocument;
   '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': typeof types.ClearClimbVideoWatchesDocument;
@@ -358,7 +358,7 @@ const documents: Documents = {
     types.ClimbVideoPostingStopsDocument,
   '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n':
     types.SetClimbVideoPostingDocument,
-  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n':
+  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n':
     types.SaveClimbVideoWatchesDocument,
   '\n  query VideoWatchHistory {\n    videoWatchHistory\n  }\n': types.VideoWatchHistoryDocument,
   '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n':
@@ -1052,8 +1052,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n',
-): (typeof documents)['\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n'];
+  source: '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n',
+): (typeof documents)['\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

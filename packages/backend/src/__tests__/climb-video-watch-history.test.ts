@@ -7,7 +7,7 @@ import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/cli
 import { activeUsersMutations } from '../graphql/resolvers/users/active-users';
 import { resetAllRateLimits } from '../utils/rate-limiter';
 import { signedOut, viewer } from './helpers/climb-video-world';
-import { ago, climbVideoWatchWorld, type ClimbVideoWatchWorld } from './helpers/climb-video-watch-world';
+import { ago, climbVideoWatchWorld, momentAfter, type ClimbVideoWatchWorld } from './helpers/climb-video-watch-world';
 
 let world: ClimbVideoWatchWorld;
 let id: string;
@@ -36,7 +36,7 @@ describe('the switch', () => {
     await expect(isOn(people.insider)).resolves.toBe(true);
     expect(await kept(people.insider)).toHaveLength(1);
 
-    await expect(send([look(id, ago(-1))])).resolves.toBe(true);
+    await expect(send([look(id, await momentAfter())])).resolves.toBe(true);
     expect(await kept()).toEqual([]);
   });
 
@@ -44,11 +44,11 @@ describe('the switch', () => {
     const { send, look, kept, turn } = world;
     await turn(false);
     const whileOff = look(id, new Date());
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await momentAfter();
     await expect(turn(true)).resolves.toBe(true);
     await send([whileOff]);
     expect(await kept()).toEqual([]);
-    await send([look(id, ago(-1))]);
+    await send([look(id, await momentAfter())]);
     expect(await kept()).toHaveLength(1);
   });
 
@@ -99,7 +99,7 @@ describe('clearing', () => {
     await send([watched]);
     expect(await kept()).toEqual([]);
     expect(await kept(people.insider)).toHaveLength(1);
-    await send([look(id, ago(-1))]);
+    await send([look(id, await momentAfter())]);
     expect(await kept()).toHaveLength(1);
 
     await turn(false);
@@ -112,7 +112,7 @@ describe('what they watched is gone', () => {
   it('with their account, and so is the switch', async () => {
     const { send, look, kept, clear, watcher, people } = world;
     await clear();
-    await send([look(id, ago(-1))]);
+    await send([look(id, await momentAfter())]);
     await send([look(id, ago(5))], people.insider);
     await db.delete(users).where(eq(users.id, watcher));
     expect(await kept()).toEqual([]);
@@ -121,7 +121,7 @@ describe('what they watched is gone', () => {
     );
     expect(await kept(people.insider)).toHaveLength(1);
     // A phone that is still signed in on an account that is no more.
-    await expect(send([look(id, ago(-1))])).resolves.toBe(true);
+    await expect(send([look(id, await momentAfter())])).resolves.toBe(true);
     await expect(world.turn(false)).resolves.toBe(false);
     expect(await kept()).toEqual([]);
   });

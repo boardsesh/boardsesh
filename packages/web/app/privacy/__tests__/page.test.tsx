@@ -67,7 +67,12 @@ describe('privacy policy, videos on climbs you watch', () => {
   it('says what is remembered, what needs analytics, how to stop it and that nobody else sees it', async () => {
     render(await PrivacyPolicyPage());
     expect(screen.getByText(/we remember which climb videos you watched and when/)).toBeTruthy();
-    expect(screen.getByText(/Only if you chose to allow analytics, we also remember how you watched/)).toBeTruthy();
+    expect(screen.getByText(/Only if you allowed analytics and our question about it named this/)).toBeTruthy();
+    expect(
+      screen.getByText(/to pick which videos to show you, and to see whether slow motion and replays/),
+    ).toBeTruthy();
+    expect(screen.getByText(/while you are signed out, that doesn’t reach your account/)).toBeTruthy();
+    expect(screen.getByText(/A data export you asked for earlier keeps its copy for up to 14 days/)).toBeTruthy();
     expect(screen.getByText(/turn all of this off or clear it at any time in the app’s settings/)).toBeTruthy();
     expect(screen.getByText(/The climber who posted a video never sees who watched it/)).toBeTruthy();
     expect(screen.getByText(/180 days after you last watched it/)).toBeTruthy();

@@ -11,6 +11,15 @@ import { viewer } from './climb-video-world';
 const { climbVideoWatches: watches } = schema;
 
 export const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+/** Now, but really later than this. The database has a clock of its own. */
+export async function momentAfter(earlier: Date | string = new Date()): Promise<Date> {
+  while (Date.now() <= new Date(earlier).getTime() + 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+  return new Date();
+}
+/** An Allow counts from here on when a test sets `WATCH_DETAIL_COPY_SINCE` to it. */
+export const LONG_AGO = '2020-01-01T00:00:00.000Z';
 export const noDetail = {
   furthestMs: null,
   watchedMs: null,
@@ -39,8 +48,13 @@ export async function climbVideoWatchWorld() {
     watchedAt: when.toISOString(),
     ...how,
   });
-  const send = (looks: unknown, userId = watcher): Promise<boolean> =>
-    climbVideoMutations.saveClimbVideoWatches(null, { watches: looks }, viewer(userId));
+  /** From a phone whose clock is this many milliseconds fast. */
+  const send = (looks: unknown, userId = watcher, fast = 0): Promise<boolean> =>
+    climbVideoMutations.saveClimbVideoWatches(
+      null,
+      { watches: looks, sentAt: new Date(Date.now() + fast).toISOString() },
+      viewer(userId),
+    );
   const kept = (userId = watcher) =>
     db.select().from(watches).where(eq(watches.userId, userId)).orderBy(asc(watches.lastWatchedAt));
   const keptOf = async (id: string, userId = watcher) =>
