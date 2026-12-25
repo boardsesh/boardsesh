@@ -1555,7 +1555,7 @@ export { selectRecentBetaVideos, useRecentBetaLinks } from './use-recent-beta-li
 const USER_BETA_LINKS_PAGE_SIZE = 20;
 
 export type UseUserBetaLinksResult = {
-  /** Accumulated, deduped, video-only beta links across all loaded pages. */
+  /** Video-only beta links across all loaded pages. A video on two climbs is in it twice: `useUserVideos` shows one. */
   videos: RecentBetaVideo[];
   /** True while the first page is loading. */
   isLoading: boolean;
@@ -1573,7 +1573,7 @@ export type UseUserBetaLinksResult = {
  * A climber's recent beta videos, offset-paginated for the profile shelf and
  * its "See all" grid. Public query (no auth token). Mirrors the offset-paging
  * shape of `useUserPlaylists`: page 0 on mount/userId-change, more pages on
- * `loadMore`, dedupe + video-only filter persisted across pages.
+ * `loadMore`, one per video and climb + video-only filter persisted across pages.
  */
 export function useUserBetaLinks(
   userId: string | null | undefined,
@@ -1628,7 +1628,7 @@ export function useUserBetaLinks(
           if (!isBetaVideoUrl(betaLink.link)) {
             continue;
           }
-          const identity = betaLinkIdentity(betaLink.link);
+          const identity = `${betaLink.climb_uuid}:${betaLinkIdentity(betaLink.link)}`;
           if (seenIdentitiesRef.current.has(identity)) {
             continue;
           }

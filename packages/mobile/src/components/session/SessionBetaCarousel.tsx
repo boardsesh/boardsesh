@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { BetaLink, SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
 import { SectionHeader } from '../SectionHeader';
 import { betaLinkIdentity, isBetaVideoUrl, mapBetaLink } from '../../lib/beta-video-url';
+import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { spacing } from '../../theme/tokens';
 import { BetaVideoCard, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
 import { useBetaShelfCollapse } from '../../lib/beta-shelf-collapse';
@@ -30,6 +32,7 @@ const CARD_GAP = spacing[3];
 export function SessionBetaCarousel({ ticks, participantById, isMultiUser }: SessionBetaCarouselProps) {
   const { t } = useTranslation('session');
   const { expanded, toggle } = useBetaShelfCollapse();
+  const gone = useGoneVideos();
 
   const items = useMemo<CrewBetaItem[]>(() => {
     const result: CrewBetaItem[] = [];
@@ -38,7 +41,8 @@ export function SessionBetaCarousel({ ticks, participantById, isMultiUser }: Ses
       const uploader = participantById.get(tick.userId);
       for (const raw of tick.betaLinks ?? []) {
         const mapped = mapBetaLink(raw);
-        if (!isBetaVideoUrl(mapped.link)) {
+        // Before the check for one shown already: reported on one climb, it can still be fine on the next.
+        if (!isBetaVideoUrl(mapped.link) || isLinkHidden(gone, mapped)) {
           continue;
         }
         const identity = betaLinkIdentity(mapped.link);
@@ -54,7 +58,7 @@ export function SessionBetaCarousel({ ticks, participantById, isMultiUser }: Ses
       }
     }
     return result;
-  }, [ticks, participantById, isMultiUser]);
+  }, [ticks, participantById, isMultiUser, gone]);
 
   if (items.length === 0) {
     return null;

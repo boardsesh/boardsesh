@@ -3,7 +3,6 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/r
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { reportHandledError } from '../error-reporting';
-import { withoutRequest } from '../graphql/without-request';
 import { changePages } from './change-pages';
 
 const PAGE_SIZE = 20;
@@ -104,7 +103,7 @@ export function useQueueAnswers<Item extends Reported>({ name, keyOf, changedCod
           return failed.current.has(key) ? 'unsure' : 'gone';
         }
         failed.current.add(key);
-        reportHandledError(withoutRequest(error), { tags: { source, op: 'review' } });
+        reportHandledError(error, { tags: { source, op: 'review' } });
         return 'failed';
       }
       if (isSettled) {

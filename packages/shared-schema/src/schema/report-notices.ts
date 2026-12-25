@@ -6,8 +6,7 @@
  * would cost it the whole feed. An app that doesn't know a type shows its general line.
  */
 export const reportNoticesTypeDefs = /* GraphQL */ `
-  # Here and not in the main list, because the app has no words for them yet. Its test
-  # wants words for every type in that list.
+  # Next to the reports they answer, and not in the main list. The app has words for all four.
   extend enum NotificationType {
     "To everyone who reported a climber: we looked at it. Never what we did."
     climber_report_answered
@@ -15,7 +14,7 @@ export const reportNoticesTypeDefs = /* GraphQL */ `
     beta_link_taken_off
     "To everyone who reported a link: we took it off."
     beta_link_report_taken_off
-    "To everyone who reported a link: it stays on, and they still don't see it."
+    "To everyone who reported a link: we didn't take it off, and they still don't see it."
     beta_link_report_left_on
   }
 `;

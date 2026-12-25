@@ -33,6 +33,7 @@ type Documents = {
   '\n  mutation RecordAppWorkoutPlan($workoutId: ID!, $plan: JSON!) {\n    recordAppWorkoutPlan(workoutId: $workoutId, plan: $plan)\n  }\n': typeof types.RecordAppWorkoutPlanDocument;
   '\n  mutation LeaveSessionAndFinishGuestWorkout($sessionId: ID!) {\n    leaveSession(finishGuestWorkoutIn: $sessionId)\n  }\n': typeof types.LeaveSessionAndFinishGuestWorkoutDocument;
   '\n  mutation ExchangeAppleAdsAttribution($token: String!, $consent: AppleAdsConsentInput!) {\n    exchangeAppleAdsAttribution(token: $token, consent: $consent) {\n      status\n      retryAfterSeconds\n      retryReason\n      attribution {\n        orgId\n        campaignId\n        adGroupId\n        keywordId\n        adId\n        conversionType\n        claimType\n        countryOrRegion\n        supplyPlacement\n      }\n    }\n  }\n': typeof types.ExchangeAppleAdsAttributionDocument;
+  '\n  mutation ReportBetaLink($input: ReportBetaLinkInput!) {\n    reportBetaLink(input: $input)\n  }\n': typeof types.ReportBetaLinkDocument;
   '\n  query BetaLinkReports($limit: Int, $cursor: String) {\n    betaLinkReports(limit: $limit, cursor: $cursor) {\n      items {\n        id\n        boardType\n        climbUuid\n        climbName\n        link\n        thumbnail\n        postedBy\n        addedBy {\n          id\n          displayName\n          avatarUrl\n        }\n        isOnClimb\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n      }\n      nextCursor\n      totalCount\n    }\n  }\n': typeof types.BetaLinkReportsDocument;
   '\n  mutation ResolveBetaLinkReports($input: ResolveBetaLinkReportsInput!) {\n    resolveBetaLinkReports(input: $input)\n  }\n': typeof types.ResolveBetaLinkReportsDocument;
   '\n  query BetaLinkTakenOffReason($notificationUuid: ID!) {\n    betaLinkTakenOffReason(notificationUuid: $notificationUuid)\n  }\n': typeof types.BetaLinkTakenOffReasonDocument;
@@ -320,6 +321,8 @@ const documents: Documents = {
     types.LeaveSessionAndFinishGuestWorkoutDocument,
   '\n  mutation ExchangeAppleAdsAttribution($token: String!, $consent: AppleAdsConsentInput!) {\n    exchangeAppleAdsAttribution(token: $token, consent: $consent) {\n      status\n      retryAfterSeconds\n      retryReason\n      attribution {\n        orgId\n        campaignId\n        adGroupId\n        keywordId\n        adId\n        conversionType\n        claimType\n        countryOrRegion\n        supplyPlacement\n      }\n    }\n  }\n':
     types.ExchangeAppleAdsAttributionDocument,
+  '\n  mutation ReportBetaLink($input: ReportBetaLinkInput!) {\n    reportBetaLink(input: $input)\n  }\n':
+    types.ReportBetaLinkDocument,
   '\n  query BetaLinkReports($limit: Int, $cursor: String) {\n    betaLinkReports(limit: $limit, cursor: $cursor) {\n      items {\n        id\n        boardType\n        climbUuid\n        climbName\n        link\n        thumbnail\n        postedBy\n        addedBy {\n          id\n          displayName\n          avatarUrl\n        }\n        isOnClimb\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n      }\n      nextCursor\n      totalCount\n    }\n  }\n':
     types.BetaLinkReportsDocument,
   '\n  mutation ResolveBetaLinkReports($input: ResolveBetaLinkReportsInput!) {\n    resolveBetaLinkReports(input: $input)\n  }\n':
@@ -934,6 +937,12 @@ export function graphql(
 export function graphql(
   source: '\n  mutation ExchangeAppleAdsAttribution($token: String!, $consent: AppleAdsConsentInput!) {\n    exchangeAppleAdsAttribution(token: $token, consent: $consent) {\n      status\n      retryAfterSeconds\n      retryReason\n      attribution {\n        orgId\n        campaignId\n        adGroupId\n        keywordId\n        adId\n        conversionType\n        claimType\n        countryOrRegion\n        supplyPlacement\n      }\n    }\n  }\n',
 ): (typeof documents)['\n  mutation ExchangeAppleAdsAttribution($token: String!, $consent: AppleAdsConsentInput!) {\n    exchangeAppleAdsAttribution(token: $token, consent: $consent) {\n      status\n      retryAfterSeconds\n      retryReason\n      attribution {\n        orgId\n        campaignId\n        adGroupId\n        keywordId\n        adId\n        conversionType\n        claimType\n        countryOrRegion\n        supplyPlacement\n      }\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ReportBetaLink($input: ReportBetaLinkInput!) {\n    reportBetaLink(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation ReportBetaLink($input: ReportBetaLinkInput!) {\n    reportBetaLink(input: $input)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
