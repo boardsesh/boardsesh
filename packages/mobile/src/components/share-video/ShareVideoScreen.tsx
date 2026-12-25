@@ -16,6 +16,7 @@ import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
+import { GettingNote } from '../video-post/GettingNote';
 import { PostPage } from '../video-post/PostPage';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { CantPostView } from './CantPostView';
@@ -73,7 +74,6 @@ type OpenVideoProps = Omit<ShareVideoScreenProps, 'id'> & {
 };
 
 function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
-  const { t } = useTranslation('video');
   const { isAuthenticated } = useAuth();
   const { effectiveOffline: isOffline } = useConnectivity();
   const access = useClimbVideoAccess();
@@ -120,9 +120,7 @@ function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
   return (
     <PostPage bar={bar}>
       {step.kind === 'getting' ? (
-        <View style={styles.getting}>
-          <ActivityIndicator size="large" accessibilityLabel={t('post.getting')} />
-        </View>
+        <Getting isCopying={stage.kind === 'copying'} />
       ) : (
         <HurdleView
           hurdle={step.hurdle}
@@ -131,6 +129,18 @@ function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
         />
       )}
     </PostPage>
+  );
+}
+
+/** Only the copy can take long. After that it is a moment, too short for words to read. */
+function Getting({ isCopying }: { isCopying: boolean }) {
+  const { t } = useTranslation('video');
+  return isCopying ? (
+    <GettingNote line={t('post.getting')} why={t('post.gettingLong')} />
+  ) : (
+    <View style={styles.getting}>
+      <ActivityIndicator size="large" accessibilityLabel={t('post.getting')} />
+    </View>
   );
 }
 

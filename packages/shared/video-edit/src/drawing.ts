@@ -1,4 +1,5 @@
-import { asSticker, isUntouched, stickersOf, type StickerShow } from './stickers';
+import { trimLength } from './edit';
+import { asSticker, cardOf, isUntouched, stickersOf, type ShowOverVideo } from './stickers';
 import type { VideoEdit, VideoLayout, VideoTrim } from './types';
 
 type Size = { width: number; height: number };
@@ -49,8 +50,8 @@ export function placeVideo(frame: Size, aspect: number, { fit, focusX, focusY }:
   };
 }
 
-/** When a sticker shows, in milliseconds of the clip as it was picked. */
-export function shownDuring(show: StickerShow, { startMs, endMs }: VideoTrim): VideoTrim {
+/** When a sticker on the video shows, in milliseconds of the clip as it was picked. */
+export function shownDuring(show: ShowOverVideo, { startMs, endMs }: VideoTrim): VideoTrim {
   switch (show) {
     case 'whole':
       return { startMs, endMs };
@@ -71,7 +72,14 @@ export type DrawnSticker = {
   startSeconds: number;
   endSeconds: number | null;
 };
-export type Drawing = { frame: Size & VideoLayout; layers: DrawnSticker[] };
+/** What fills the screen before the video starts, and for how long. */
+export type DrawnOpening = { id: string; seconds: number };
+/** `layers` are timed from where the video starts. The exporter moves them behind the `opening`. */
+export type Drawing = { frame: Size & VideoLayout; opening: DrawnOpening | null; layers: DrawnSticker[] };
+
+/** How long the copy for Instagram is: what is kept of the clip, and the board before it. */
+export const drawnLength = (edit: Pick<VideoEdit, 'trim' | 'layers'>): number =>
+  trimLength(edit) + (cardOf(edit)?.ms ?? 0);
 
 /**
  * The whole edit in the exporter's numbers. `sizes` has every sticker's own size in points of the
@@ -83,15 +91,18 @@ export function drawingOf(
   sizes: Readonly<Record<string, Pick<Size, 'width'>>>,
 ): Drawing {
   const { trim } = edit;
-  const layers = edit.layers.map((layer): DrawnSticker => {
+  const layers = edit.layers.flatMap((layer): DrawnSticker[] => {
     const sticker = asSticker(layer);
     const size = sizes[layer.id];
     if (!sticker || !size || !(size.width > 0)) {
       throw new Error(`There is no picture of the ${layer.kind} sticker`);
     }
     const { place, show } = sticker.content;
+    if (show === 'before') {
+      return [];
+    }
     const shown = shownDuring(show, trim);
-    return {
+    const drawn = {
       id: layer.id,
       centerX: place.x,
       centerY: place.y,
@@ -101,8 +112,14 @@ export function drawingOf(
       startSeconds: (shown.startMs - trim.startMs) / 1000,
       endSeconds: shown.endMs >= trim.endMs ? null : (shown.endMs - trim.startMs) / 1000,
     };
+    return [drawn];
   });
-  return { frame: { ...DRAWN_FRAME, ...layoutOf(edit, aspect) }, layers };
+  const card = cardOf(edit);
+  return {
+    frame: { ...DRAWN_FRAME, ...layoutOf(edit, aspect) },
+    opening: card && { id: card.id, seconds: card.ms / 1000 },
+    layers,
+  };
 }
 
 const isSameLayout = (one: VideoLayout, other: VideoLayout) =>

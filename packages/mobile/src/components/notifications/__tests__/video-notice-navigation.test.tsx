@@ -203,4 +203,11 @@ describe('a tap on what became of a report', () => {
     await settled();
     expect([app.climbs, app.opened, server.climbVideos.mock.calls.length]).toEqual([['climb-1'], [], 0]);
   });
+
+  it('opens nothing when they can not open the climb any more', async () => {
+    const { result } = notifications();
+    result.current({ ...notice('climb_video_report_resolved'), climbName: null, climbLayoutId: null });
+    await settled();
+    expect(app.climbs).toEqual([]);
+  });
 });

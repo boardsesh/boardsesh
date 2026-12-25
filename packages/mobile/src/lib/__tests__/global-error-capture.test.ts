@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   installGlobalErrorCapture,
+  keepRequestsOutOfUncaughtErrors,
   resetGlobalErrorCaptureForTests,
   type GlobalErrorCaptureDeps,
 } from '../global-error-capture';
+import { PRIVATE, refusedWith } from '../graphql/__tests__/helpers/failing-server';
+import { UNREADABLE } from '../graphql/without-request';
 
 type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void;
 
@@ -126,5 +129,38 @@ describe('installGlobalErrorCapture', () => {
   it('no-ops when ErrorUtils is unavailable', () => {
     delete (globalThis as { ErrorUtils?: unknown }).ErrorUtils;
     expect(() => installGlobalErrorCapture({ report, flush, isDev: false })).not.toThrow();
+  });
+});
+
+describe('keepRequestsOutOfUncaughtErrors', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (globalThis as { ErrorUtils?: unknown }).ErrorUtils;
+  });
+
+  it('hands a failed request on without what was sent, to every handler below it and to the device log', async () => {
+    resetGlobalErrorCaptureForTests();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { previousHandler, dispatch } = installFakeErrorUtils();
+    installGlobalErrorCapture({ report: vi.fn(), isDev: false });
+    keepRequestsOutOfUncaughtErrors();
+    dispatch(await refusedWith('FORBIDDEN'), true);
+    const [error, isFatal] = previousHandler.mock.calls[0] as [Error, boolean];
+    expect([error.message, isFatal]).toEqual(['GraphQL ReportClimber failed: FORBIDDEN', true]);
+    expect(`${error.stack} ${logged.mock.calls.join()}`).not.toMatch(PRIVATE);
+    const other = new Error('boom');
+    dispatch(other, false);
+    expect(previousHandler).toHaveBeenLastCalledWith(other, false);
+  });
+
+  it('hands on an error it cannot read, instead of throwing where nothing would catch it', () => {
+    const { previousHandler, dispatch } = installFakeErrorUtils();
+    keepRequestsOutOfUncaughtErrors();
+    dispatch(Object.defineProperty(new Error('boom'), 'errors', { get: () => expect.fail('read') }), true);
+    expect(previousHandler).toHaveBeenCalledExactlyOnceWith(new Error(UNREADABLE), true);
+  });
+
+  it('does nothing on the web, which has no such handler', () => {
+    expect(keepRequestsOutOfUncaughtErrors).not.toThrow();
   });
 });

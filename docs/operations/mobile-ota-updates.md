@@ -1904,8 +1904,9 @@ production, keeps sending the queries it shipped with. Two rules follow (#5370):
   fingerprints. After the removal, watch Sentry for `schema_mismatch:true` events naming the field. CI's `codegen-drift` guard (a step of ci.yml's `guards` job) runs
   `packages/shared-schema/scripts/check-breaking-changes.ts`, which fails a PR whose generated SDL
   removes a field, argument, type or enum value (or adds a required argument / input field)
-  against the base branch. A deliberate removal opts out with the `schema-breaking-ok` label;
-  adding a label does not re-trigger CI, so re-run the job afterwards.
+  against the base branch as it was when the PR was last pushed. A deliberate removal opts out with
+  the `schema-breaking-ok` label. Push again after adding it, or close and reopen the PR: a label
+  does not start CI, and a re-run keeps the labels it started with.
 
 When a mismatch does reach a phone, the mobile client does not retry the request
 (`GRAPHQL_VALIDATION_FAILED` fails the same way every time) and reports it to Sentry at `warning`
@@ -2397,6 +2398,10 @@ device and crash counts, per update. It needs no app change. Two sources already
 - **`reportError`** (`packages/mobile/src/lib/error-reporting.ts`) sends every handled error to Sentry
   and to Observe from one funnel, so the two agree on what counted as an error.
 - **The SDK's own global handler** records uncaught JavaScript errors.
+
+A failed GraphQL request arrives from both as its operation and code, without the request
+([details](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)). For the second source
+that takes a handler of ours on top of the SDK's, installed last in `observe-bootstrap.ts`.
 
 Sentry stays on. Observe answers "which update did this error arrive with"; Sentry keeps the rest:
 

@@ -1,3 +1,6 @@
+import type { OpaqueColorValue } from 'react-native';
+import type { IconName } from '../icon-map';
+
 export type ClimbActionId =
   | 'queue'
   | 'openQueue'
@@ -23,6 +26,45 @@ export type ClimbActionId =
 export type ClimbListEntryActions = {
   /** Logbook rows: "Edit entry" opens the tick editor. */
   onEditEntry?: () => void;
-  /** Climb later rows: "Remove from Climb later". The list shows the Undo. */
+  /** The Climb later list's own rows: runs in place of the shared row, which could also save. */
   onRemoveFromClimbLater?: () => void;
+};
+
+export type ClimbActionItem = {
+  id: ClimbActionId;
+  /** Already-translated label. */
+  title: string;
+  /** App icon name — also the source of the iOS SF Symbol via `iconMap[icon].ios`. */
+  icon: IconName;
+  /** Resolved foreground colour (monochrome on Liquid Glass, semantic on Material).
+   *  `string | OpaqueColorValue` because iOS system colours are PlatformColor. */
+  color: string | OpaqueColorValue;
+  /** Performs the action, then calls `onAfterAction`. */
+  run: () => void;
+};
+
+/**
+ * The surface the actions were opened from, reported as `source` on the events
+ * this hook tracks. Omitted, each event keeps the long-press menu's historical
+ * source (`climb_actions_menu`, `mobile_climb_actions`, `climb_actions`).
+ */
+export type ClimbActionsAnalyticsSource = 'play_drawer_menu' | 'mini_player_menu';
+
+/**
+ * A favourite the caller already owns. The player's heart keeps an optimistic
+ * override over the server's answer; a menu row reading the server alone would
+ * show the opposite state for the second after a tap, and a tap there would
+ * leave the heart beside it stale.
+ */
+export type ClimbActionsFavoriteControl = {
+  isFavorited: boolean;
+  /** Runs instead of the hook's own mutation. The caller tracks the toggle. */
+  onToggle: () => void;
+};
+
+/** The player's mirror toggle, for its ⋯ row while the bar's button is switched off. */
+export type ClimbActionsMirrorControl = {
+  isMirrored: boolean;
+  /** The same toggle the bar's button runs, shared-session orientation included. */
+  onToggle: () => void;
 };

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { QueryCache, QueryClient, QueryClientProvider, MutationCache, focusManager } from '@tanstack/react-query';
+import { toBoardName } from '@boardsesh/board-config';
 import { reportHandledError } from '../lib/error-reporting';
 import { startConnectivityStore } from '../lib/connectivity/start-connectivity';
 import { shouldRetryQuery } from '../lib/graphql/query-retry';
@@ -41,23 +42,49 @@ if (Platform.OS !== 'web') {
   });
 }
 
-// The serialized failing request, trimmed for triage. queryKey/mutationKey are
-// the React Query identity (e.g. ['searchClimbs', params]); pulling them into
-// PostHog lets us group `$exception`s by what failed without leaking payloads.
+// What failed, for triage. A key starts with a fixed name, and after it come the variables of the request: an id,
+// what somebody typed into a search, where they stand on the map. So the name stays, and of the rest only the
+// shape. Two things are still said as they are. The name of a board, because a failure is often one board's and
+// nothing else in the report says which: there are a handful, and none is about a person. And a value that is
+// missing, because that is what goes wrong when a query runs too early.
 function toReportableKey(key: unknown): string {
   try {
-    return JSON.stringify(key);
+    return JSON.stringify(Array.isArray(key) ? [nameOf(key[0]), ...key.slice(1).map(shapeOf)] : shapeOf(key));
   } catch {
-    return String(key);
+    return '<unreadable>';
   }
 }
 
+function nameOf(first: unknown): unknown {
+  return typeof first === 'string' ? first : shapeOf(first);
+}
+
+function shapeOf(part: unknown): unknown {
+  if (part === null) {
+    return null;
+  }
+  if (typeof part === 'string') {
+    return toBoardName(part) ?? '<string>';
+  }
+  if (Array.isArray(part)) {
+    return '<list>';
+  }
+  if (typeof part !== 'object') {
+    return `<${typeof part}>`;
+  }
+  // The names in an object are ours, except where one is an id.
+  return Object.fromEntries(
+    Object.entries(part).map(([name, value]) => [/^[a-z]+$/i.test(name) ? name : '<id>', shapeOf(value)]),
+  );
+}
+
 // Pure reporters (exported for tests). reportHandledError drops cancellations
-// and downgrades offline noise, so these stay signal-rich.
-export function reportQueryFailure(error: unknown, queryKey: unknown, queryHash: string): void {
+// and downgrades offline noise, so these stay signal-rich. The query's hash is
+// not in it: React Query makes that of the whole key, values included.
+export function reportQueryFailure(error: unknown, queryKey: unknown): void {
   reportHandledError(error, {
     tags: { source: 'react-query', kind: 'query' },
-    extra: { queryKey: toReportableKey(queryKey), queryHash },
+    extra: { queryKey: toReportableKey(queryKey) },
   });
 }
 
@@ -74,7 +101,7 @@ export function reportMutationFailure(error: unknown, mutationKey: unknown): voi
 export function createQueryClient(): QueryClient {
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
-      onError: (error, query) => reportQueryFailure(error, query.queryKey, query.queryHash),
+      onError: (error, query) => reportQueryFailure(error, query.queryKey),
     }),
     mutationCache: new MutationCache({
       // Signature is (error, variables, onMutateResult, mutation, context); the

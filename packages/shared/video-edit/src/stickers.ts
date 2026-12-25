@@ -1,8 +1,15 @@
 import type { VideoEdit, VideoLayer } from './types';
 
-/** `whole` is the whole video, the other two are its first and last seconds. */
-export const STICKER_SHOWS = ['whole', 'start', 'end'] as const;
-export type StickerShow = (typeof STICKER_SHOWS)[number];
+/** Over the video: `whole` is all of it, the other two are its first and last seconds. */
+const OVER_THE_VIDEO = ['whole', 'start', 'end'] as const;
+/** `before` is a full-screen card with the board on it, which shows first. The video starts after it. */
+const BOARD_SHOWS = ['before', ...OVER_THE_VIDEO] as const;
+export type StickerShow = (typeof BOARD_SHOWS)[number];
+/** When something shows that is on the video itself. */
+export type ShowOverVideo = (typeof OVER_THE_VIDEO)[number];
+/** When this sticker can show, in the order they are offered. Only a board can go before the video. */
+export const showsFor = (kind: StickerKind): readonly StickerShow[] =>
+  kind === 'board' ? BOARD_SHOWS : OVER_THE_VIDEO;
 
 /**
  * Where a sticker is. `x` and `y` are its middle, as shares of the finished frame from the top left.
@@ -14,9 +21,14 @@ export type StickerPlace = { x: number; y: number; scale: number; turn: number }
 export const TEXT_LOOKS = ['white', 'black', 'violet'] as const;
 export type TextLook = (typeof TEXT_LOOKS)[number];
 
-type Placed = { place: StickerPlace; show: StickerShow };
+type Placed = { place: StickerPlace; show: ShowOverVideo };
+/**
+ * A board that shows `before` the video keeps its place, for when it goes back onto it, and `beforeMs` says
+ * how long the card stays. Without one it stays as long as `CARD_MS`.
+ */
+type PlacedBoard = { place: StickerPlace; show: StickerShow; beforeMs?: number };
 export type StickerContents = {
-  board: Placed;
+  board: PlacedBoard;
   nameGrade: Placed;
   flash: Placed;
   send: Placed;
@@ -36,6 +48,12 @@ export const MOST_TRIES = 999;
 export const LONGEST_TEXT = 80;
 export const SMALLEST_SCALE = 0.4;
 export const LARGEST_SCALE = 3;
+
+/** How long the board can stay on screen before the video, in milliseconds. */
+export const CARD_CHOICES_MS = [1_000, 2_000, 3_000, 5_000] as const;
+export const CARD_MS = 2_000;
+const SHORTEST_CARD_MS = 1_000;
+const LONGEST_CARD_MS = 5_000;
 
 /**
  * Clear of what Reels draws itself: about 13% at the top and 22% at the bottom. The board starts in the
@@ -85,13 +103,13 @@ function isPlaced(content: Fields): boolean {
     finiteIn(y, 0, 1) &&
     finiteIn(scale, SMALLEST_SCALE, LARGEST_SCALE) &&
     typeof turn === 'number' &&
-    Number.isFinite(turn) &&
-    STICKER_SHOWS.some((show) => show === content.show)
+    Number.isFinite(turn)
   );
 }
 
 const HAS_ITS_OWN: Record<StickerKind, (content: Fields) => boolean> = {
-  board: () => true,
+  board: ({ beforeMs }) =>
+    beforeMs === undefined || (Number.isInteger(beforeMs) && finiteIn(beforeMs, SHORTEST_CARD_MS, LONGEST_CARD_MS)),
   nameGrade: () => true,
   flash: () => true,
   send: () => true,
@@ -111,12 +129,24 @@ export function asSticker(layer: VideoLayer): Sticker | null {
   if (!isKind(kind) || version !== 1 || typeof content !== 'object' || content === null) {
     return null;
   }
-  return isPlaced(content as Fields) && HAS_ITS_OWN[kind](content as Fields) ? (layer as Sticker) : null;
+  const stored = content as Fields;
+  return isPlaced(stored) && showsFor(kind).some((show) => show === stored.show) && HAS_ITS_OWN[kind](stored)
+    ? (layer as Sticker)
+    : null;
 }
 
 /** The stickers of an edit, the last one on top. */
 export const stickersOf = ({ layers }: Pick<VideoEdit, 'layers'>): Sticker[] =>
   layers.map(asSticker).filter((sticker) => sticker !== null);
+
+/** How long a board stays on screen before the video, whether it is there now or not. */
+export const cardLength = ({ content }: Extract<Sticker, { kind: 'board' }>): number => content.beforeMs ?? CARD_MS;
+
+/** The board that shows before the video, and for how long. Null when the video starts right away. */
+export function cardOf(edit: Pick<VideoEdit, 'layers'>): { id: string; ms: number } | null {
+  const board = stickersOf(edit).find((sticker) => sticker.kind === 'board');
+  return board?.content.show === 'before' ? { id: board.id, ms: cardLength(board) } : null;
+}
 
 const isSamePlace = (one: StickerPlace, other: StickerPlace) =>
   one.x === other.x && one.y === other.y && one.scale === other.scale && one.turn === other.turn;

@@ -362,6 +362,55 @@ allowlist.
 The JSON and CSV import parsers are shared with web/mobile so previews and
 server-side validation agree on missing users, board mismatches, and item counts.
 
+**When an import fails.** Both endpoints answer with one sentence for the climber
+in `error` and a `code` (`LogbookImportErrorCode` in
+`packages/shared-schema/src/aurora-import.ts`). A refused request is a JSON body
+with a status; an import that breaks halfway ends its stream with
+`{ "type": "error", "error": ..., "code": ... }`.
+
+| `code`                  | Status    | When                                                       |
+| ----------------------- | --------- | ---------------------------------------------------------- |
+| `UNAUTHENTICATED`       | 401       | No session, or an expired one                              |
+| `RATE_LIMITED`          | 429       | Over the limit below; `Retry-After` says how long          |
+| `PAYLOAD_TOO_LARGE`     | 413       | Over 200 MB (Aurora JSON) or 25 MB (MoonBoard CSV)         |
+| `BAD_USER_INPUT`        | 400       | The file has the wrong shape, or it was cut off on the way |
+| `BAD_USER_INPUT`        | in stream | The file holds a value we can't save                       |
+| `INTERNAL_SERVER_ERROR` | in stream | Something broke on our side                                |
+| `SERVICE_UNAVAILABLE`   | in stream | The database was out of reach                              |
+| none                    | 503       | The sign-in check every REST route shares was out of reach |
+
+- For a problem with the file, `error` names the climb, circuit or CSV line and the
+  field that is off: `We couldn't read the ascent of "Proj" in this file: "angle"
+  should be a number.` It gives no position in the list, because clients send a long
+  logbook in batches.
+- Some values have the right type and still can't be saved, such as the date
+  `unknown` or the angle `40.5`. `logbook-import-refused-value.ts` looks for them
+  only after an import has failed on one. A bad value in a row the import leaves out
+  (a climb we don't know, an ascent already in the logbook) stops nothing, so a check
+  up front would refuse files that import today. The search doesn't know which rows
+  the import leaves out, so it can name one of those first. That value is off all the
+  same, and with it fixed the next try names the next one.
+- The full failure is in the backend log only, with the database's own code as
+  `errorCode`. Never put `error.message` in an answer: it is written for us.
+- Limits are per climber and minute: 120 requests for Aurora (one file is many
+  requests of 500 ascents or attempts), 10 for MoonBoard (one file is one). A request
+  over the limit logs `[rate-limit] rejected`, with the client that sent it.
+- A climb name in an Aurora export may be up to 2,000 characters, with an emoji
+  counted as one. The longest in the Kilter catalogue is 1,321 emoji. The database
+  index on climb names has a limit of its own, 2,704 bytes after compression, so a
+  long name in Chinese, Japanese, Korean or Cyrillic can be refused below 2,000
+  characters. The answer then says that a climb name is too long.
+- www prints `error` as it is. When the first request ends with an answer above
+  that has a code, it stands alone under "Import Failed". A stream that broke halfway can have
+  saved rows by then; its sentence says to import the same file again, and that skips
+  them. In every other case the dialog shows what came in, under its own translated
+  "Import was interrupted", with `error` in it. It adds that importing the same file
+  again fills in the gaps, except after a `BAD_USER_INPUT`, where the sentence says
+  what to do instead.
+- The app prints neither field. Its own translated texts are in `settings.json`:
+  `importFailed`, `importPartial` and `importInterrupted` under `aurora.mobile` for
+  Aurora, and `aurora.moonboard.csvImport` for MoonBoard.
+
 ## Adding a provider
 
 1. Implement `IntegrationProviderImpl` (`integrations/types.ts`):

@@ -12,6 +12,8 @@ export type PublicUserProfile = {
   followerCount: number;
   followingCount: number;
   isFollowedByMe: boolean;
+  /** Their rung and lifetime contribution points; null when not shown (#8409). */
+  contributionStanding?: { rung: number; lifetimePoints: number } | null;
 };
 
 export type FollowConnection = {

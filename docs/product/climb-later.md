@@ -91,7 +91,7 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 ## The list in the app
 
-Climb later is a smart list, on the same screen as Liked Climbs. Two ways in: the first tile on Discover, ahead of saved playlists, and "Climb later (3)" in the Climbs list's ⋯. Both come from the phone's own list and are hidden while it is empty. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
+Climb later is a smart list, on the same screen as Liked Climbs. Two ways in: a tile on Discover and "Climb later (3)" in the Climbs list's ⋯. Both come from the phone's own list, and both are hidden when signed out and on a server without Climb later. With climbs in it, the tile comes first, ahead of saved playlists. With nothing saved, the ⋯ row loses its number, and the tile is the first of the empty smart lists, which only fill the first four places. When the server's counts were drawn before the phone knew its saves, the empty tile stays away until the grid is drawn again: coming in first would push Projects out. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
 
 A link opens the reader's own list, whoever sent it. Signed out it asks to sign in, and on a server without Climb later it says there is no such list.
 
@@ -115,7 +115,25 @@ When the drain outlasts that, or a step after the first server clear fails, the 
 
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.
 
-**Empty states.** Nothing saved, every climb sent, and nothing on this phone are three different texts. None names a button to save with yet: the PRs that add those buttons add the words.
+**Empty states.** Nothing saved, every climb sent, and nothing on this phone are three different texts. "Nothing saved" says what to save: someone's send.
+
+## Saving from a menu
+
+Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. It is the only way in on the player for spray walls and boards without lights.
+
+**What is saved.** The climb on the board the menu was opened on, at that board's angle. The mirror is the player's own when the menu is the player's, otherwise the climb's (`climb-later-target.ts`).
+
+**What the climber sees.** `useClimbLaterTaps` answers with a toast: "Saved to Climb later" with See list, "Removed from Climb later" with Undo, or why a save was lost. Whether a tap saves or removes is read from the store at the tap, so a quick double tap saves and takes off again.
+
+**No toast over the player, a sheet, a modal screen or the Wall display.** iOS draws toasts behind those. There the tap gives a tick in the hand and a line for screen readers, and the row says the other thing the next time the menu opens. The menu's caller says when it is on the first three (`use-climb-later-action.ts`). `useClimbLaterTaps` knows the Wall display by itself, for every page on it. See list is part of the toast, so it is not offered there.
+
+**A save that is lost.** A full list is known once the save is sent. With no signal that can be hours after the tap, on any screen. So the reason looks at what is on screen when it arrives: a toast where one can be seen (`isToastInSight`), otherwise a dialog that names the climb. `isToastInSight` knows the plain pages. Any other page counts as covering, because a dialog is seen everywhere.
+
+**See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
+
+**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it follows Share, because the first three rows there draw as icons side by side.
+
+**Counting.** `source` is `player` from the player's ⋯ and `climb_menu` from every other menu.
 
 ## On the phone
 
@@ -126,6 +144,9 @@ When the drain outlasts that, or a step after the first server clear fails, the 
 | Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
 | What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
 | The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+| A tap that answers with a toast | `useClimbLaterTaps()` in `packages/mobile/src/hooks/use-climb-later-taps.ts` |
+| See list, from any screen | `useGoToClimbLaterList()` in `packages/mobile/src/hooks/use-go-to-climb-later-list.ts` |
+| Whether a toast can be seen now | `isToastInSight()` in `packages/mobile/src/lib/toast-in-sight.ts` |
 | Counts for a tile or a menu row | `packages/mobile/src/hooks/use-climb-later-saves.ts` |
 | The list's screen | `app/(tabs)/discover/smart/[type].tsx`, with `useClimbLaterList` in `packages/mobile/src/components/climb-later` |
 

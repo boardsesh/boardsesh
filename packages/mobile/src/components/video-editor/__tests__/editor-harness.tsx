@@ -77,6 +77,10 @@ const fresh = () => ({
   discards: false,
   /** Where the video was told to go, and whether it had to stand still there. */
   looks: [] as [atMs: number, isDone: boolean][],
+  /** Where it is, in milliseconds of the clip. */
+  at: 0,
+  /** Whether the preview plays the board before the video, the last time it was told. */
+  playsCard: false,
   toggled: 0,
   isPlaying: false,
   closed: 0,
@@ -105,10 +109,20 @@ type HarnessProps = {
   aspect?: number;
   tabs?: readonly EditorTab[];
   canDraw?: boolean;
+  canOpen?: boolean;
   tries?: number | null;
   clipMs?: number;
 };
 const ALL: readonly EditorTab[] = ['trim', 'stickers', 'text', 'layout', 'cover'];
+
+const playhead = {
+  get value() {
+    return phone.at;
+  },
+  get: () => phone.at,
+} as never;
+const look = (atMs: number, isDone: boolean) => void phone.looks.push([atMs, isDone]);
+const showCard = (isOn: boolean) => void (phone.playsCard = isOn);
 
 function Harness({
   first = [BOARD],
@@ -116,12 +130,11 @@ function Harness({
   aspect = 9 / 16,
   tabs = ALL,
   canDraw = true,
+  canOpen = true,
   tries = null,
   clipMs = CLIP_MS,
 }: HarnessProps) {
-  editor = useVideoEdit(clipMs, (atMs, isDone) => void phone.looks.push([atMs, isDone]), first);
-  const look = (atMs: number, isDone: boolean) => void phone.looks.push([atMs, isDone]);
-  const playhead = { value: 0, get: () => 0 } as never;
+  editor = useVideoEdit(clipMs, look, first);
   const toggle = () => void (phone.toggled += 1);
   return (
     <EditorStep
@@ -129,9 +142,10 @@ function Harness({
       clipMs={clipMs}
       aspect={aspect}
       editor={editor}
-      playback={{ isPlaying: phone.isPlaying, canPlay: true, playhead, toggle, look }}
+      playback={{ isPlaying: phone.isPlaying, canPlay: true, playhead, toggle, look, showCard }}
       tabs={tabs}
       canDraw={canDraw}
+      canOpen={canOpen}
       tries={tries}
       video={<b data-testid="frames" />}
       stills={() => <b data-testid="frames" />}

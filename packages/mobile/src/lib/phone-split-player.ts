@@ -56,7 +56,7 @@ export type StackStateLike = {
  */
 const EXPO_ROUTER_ROOT_SLOT = '__root';
 
-function isStackStateLike(state: unknown): state is StackStateLike {
+export function isStackStateLike(state: unknown): state is StackStateLike {
   if (typeof state !== 'object' || state === null) {
     return false;
   }

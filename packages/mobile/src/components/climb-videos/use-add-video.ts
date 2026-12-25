@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { videoPostTarget } from '../video-post/video-post-target';
@@ -16,21 +16,16 @@ export function usePickVideoFor(): ((climb: Climb, board: BoardConfig) => void) 
   );
 }
 
-export type AddVideo = { press: () => void; isPicking: boolean };
-
-/** Straight to the phone's picker for a video of this climb. Null for whoever can't post one here. */
+/** Opens the phone's picker for a video of this climb. Null for whoever can't post one here. */
 export function useAddVideo(
   climb: Climb,
   { boardName, layoutId, sizeId, setIds, angle }: BoardConfig,
   isMirrored: boolean,
-): AddVideo | null {
-  const posting = useVideoPosting();
-  const pick = posting?.pick;
-  const press = useCallback(
-    () => pick?.(videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored)),
+): (() => void) | null {
+  const pick = useVideoPosting()?.pick;
+  return useMemo(
+    () =>
+      pick ? () => pick(videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored)) : null,
     [pick, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored],
   );
-  const isPicking = posting?.picking === true;
-  const canPost = posting !== null;
-  return useMemo(() => (canPost ? { press, isPicking } : null), [canPost, press, isPicking]);
 }

@@ -16,7 +16,7 @@ const ICONS: Record<ClimbActionId, IconName> = {
   angle: 'angle',
   playlist: 'playlist',
   favorite: 'favorite',
-  climbLater: 'saved.fill',
+  climbLater: 'save',
   tick: 'tick',
   editEntry: 'edit',
   betaVideo: 'video',
@@ -36,6 +36,7 @@ const HOOK_ORDER: ClimbActionId[] = [
   'playNext',
   'mirror',
   'angle',
+  'climbLater',
   'playlist',
   'favorite',
   'tick',
@@ -104,6 +105,7 @@ describe('buildPlayDrawerMenuRows', () => {
       'openQueue',
       'mirror',
       'angle',
+      'climbLater',
       'playlist',
       'favorite',
       'share',
@@ -117,7 +119,7 @@ describe('buildPlayDrawerMenuRows', () => {
     ]);
     expect(rows.filter((row) => row.dividerBefore).map((row) => row.id)).toEqual([
       'mirror',
-      'playlist',
+      'climbLater',
       'betaVideo',
       'viewOptions',
       'report',
@@ -201,7 +203,7 @@ describe('buildPlayDrawerMenuRows', () => {
   it('disables no row, whatever board the climb is on', () => {
     const rows = buildPlayDrawerMenuRows(EVERY_ITEM, EVERYTHING_HIDDEN);
     expect(rows.some((row) => row.disabled)).toBe(false);
-    expect(rows).toHaveLength(15);
+    expect(rows).toHaveLength(16);
   });
 
   it('carries each item title, its SF Symbol and the action it runs', () => {

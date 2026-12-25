@@ -2,6 +2,7 @@
 import React, { createElement, useState, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
 
@@ -231,6 +232,26 @@ describe('shared native climb menu commands', () => {
     expect(runtime.renders).toEqual(['a']);
     // On the wall already, so its menu drops Play next; the other keeps it.
     expect(screen.getAllByText('mobile.climbActions.playNext')).toHaveLength(1);
+  });
+
+  it('re-renders only the row whose climb was saved for later', () => {
+    const rows = [target('a'), target('b')];
+    render(<CountedRows rows={rows} />);
+    expect(screen.queryByText('common:climbLater.save')).toBeNull();
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
+    expect(screen.getAllByText('common:climbLater.save')).toHaveLength(2);
+    runtime.renders = [];
+    const save = {
+      boardType: 'kilter',
+      climbUuid: 'a',
+      angle: 40,
+      isMirror: false,
+      savedAt: '2026-12-01T10:00:00.000Z',
+    };
+    act(() => void climbLaterStore.beginToggle(save, save).settle(true));
+    expect(runtime.renders).toEqual(['a']);
+    expect(screen.getAllByText('common:climbLater.remove')).toHaveLength(1);
+    act(() => climbLaterStore.reset());
   });
 
   it('offers Replay from here on a History row only while now-slot mode is on', () => {

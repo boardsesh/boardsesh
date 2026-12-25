@@ -1,5 +1,6 @@
 import { GraphQLError, Kind } from 'graphql';
 import * as Sentry from '@sentry/node';
+import { redactQueryValues } from '@boardsesh/db/client/redact-query-values';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import { markErrorReported, wasErrorReported } from '../utils/sentry-dedupe';
 
@@ -111,14 +112,15 @@ function getSchemaFieldName(error: unknown): string | undefined {
 }
 
 /**
- * drizzle's "Failed query: ..." wrapper message, truncated. `unwrapCause` reports
- * the driver error (see below), which deliberately drops this — so we re-attach
- * it as event context instead of losing the only copy of the SQL.
+ * drizzle's "Failed query: ..." wrapper message without the values it ends in
+ * (#9156), truncated. `unwrapCause` reports the driver error (see below), which
+ * deliberately drops this — so we re-attach it as event context instead of losing
+ * the only copy of the SQL.
  */
 function getFailedQuery(error: unknown): string | undefined {
   for (const candidate of [error, getOriginalError(error)]) {
     if (candidate instanceof Error && messageLeaksQuery(candidate)) {
-      return candidate.message.slice(0, MAX_REPORTED_QUERY_LENGTH);
+      return redactQueryValues(candidate.message).slice(0, MAX_REPORTED_QUERY_LENGTH);
     }
   }
   return undefined;

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useSegments } from 'expo-router';
+import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useAssistiveTechnologyEnabled } from '../../hooks/use-assistive-technology-enabled';
 import { useKeyboardHeight } from '../../hooks/use-keyboard-height';
@@ -19,7 +19,7 @@ import { configureTabBarVisibility, resetTabBarVisibility } from '../../lib/tab-
  */
 export function TabBarVisibilityController() {
   const { jsBarOverlaysContent } = useBottomChromeMetrics();
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const assistiveTechnology = useAssistiveTechnologyEnabled();
   const keyboardOpen = useKeyboardHeight(jsBarOverlaysContent) > 0;
   const reduceMotion = useReduceMotion();

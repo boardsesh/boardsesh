@@ -1,5 +1,9 @@
 import { Stack } from 'expo-router';
-import { createClimbRouteAnimation, createClimbUsesModalCard } from '../create-climb/create-climb-presentation';
+import {
+  createClimbRouteAnimation,
+  createClimbUsesModalCard,
+  currentCreateClimbPresentation,
+} from '../create-climb/create-climb-presentation';
 
 /**
  * Root routes that cover the live tabs, each over an opaque backing it paints
@@ -40,16 +44,22 @@ export const fullScreenCovers = [
     options={{ presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade' }}
   />,
   // Posting a video to a climb: a trim strip is a drag, and leaving can ask first. Presented like New climb,
-  // so a card on an iPad, decided when the route is pushed.
+  // so a card on an iPad, decided when the route is pushed. With `picks` it opens the phone's picker itself, and
+  // what is under it stays in sight until then (app/post-video.tsx). Android's `modal` would take that away.
   <Stack.Screen
     key="post-video"
     name="post-video"
-    options={() => ({
-      presentation: createClimbUsesModalCard() ? 'modal' : 'transparentModal',
-      headerShown: false,
-      gestureEnabled: false,
-      ...createClimbRouteAnimation(),
-    })}
+    options={({ route }) => {
+      const picks = route.params !== undefined && 'picks' in route.params;
+      const isCard = picks ? currentCreateClimbPresentation() === 'card' : createClimbUsesModalCard();
+      return {
+        presentation: isCard ? 'modal' : 'transparentModal',
+        headerShown: false,
+        gestureEnabled: false,
+        ...createClimbRouteAnimation(),
+        ...(picks ? { animation: 'none', contentStyle: { backgroundColor: 'transparent' } } : null),
+      };
+    }}
   />,
   // "Which climb?" for a video that another app shared. The Post screen opens over it, so the two are
   // presented the same way.

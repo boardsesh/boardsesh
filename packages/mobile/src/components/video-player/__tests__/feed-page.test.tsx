@@ -24,7 +24,7 @@ describe('speed', () => {
     await watch();
     await plays();
     const chosen = () =>
-      ['Normal speed', 'Three-quarter speed', 'Half speed', 'Quarter speed'].filter(
+      ['Double speed', 'Normal speed', 'Three-quarter speed', 'Half speed', 'Quarter speed'].filter(
         (name) => screen.getByRole('button', { name }).getAttribute('aria-selected') === 'true',
       );
     expect(chosen()).toEqual(['Normal speed']);
@@ -32,6 +32,8 @@ describe('speed', () => {
     expect([chosen(), player().playbackRate, player().playing]).toEqual([['Three-quarter speed'], 0.75, true]);
     press('Quarter speed');
     expect([chosen(), player().playbackRate]).toEqual([['Quarter speed'], 0.25]);
+    press('Double speed');
+    expect([chosen(), player().playbackRate]).toEqual([['Double speed'], 2]);
   });
 
   it('never reaches a player that stands still, because on iPhone that would start it', async () => {

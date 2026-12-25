@@ -992,7 +992,7 @@ sheet's push), with the existing `mobile.boardPresence.wallDisplay.open` label.
 **The ⋯ menu** (`MiniPlayerActionsMenu`) is the player's ⋯ over the same `useClimbActions` and
 `buildPlayDrawerMenuRows`, in Music's order (`MINI_PLAYER_MENU_GROUPS`):
 
-1. Favourite, Add to playlist, Share
+1. Favourite, Add to playlist, Share, Climb later
 2. Open queue, Wall display (tablets, when ⛶ is not on the bar)
 3. Mirror, Change angle
 4. Add beta video, Edit, Fork

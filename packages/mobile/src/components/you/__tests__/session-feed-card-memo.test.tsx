@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 vi.mock('../../climb-actions/ClimbActionsPressable', () => import('../../../../test/climb-menu-stub'));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { Climb, SessionFeedItem } from '@boardsesh/shared-schema';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
@@ -14,6 +14,7 @@ const renderCounter = vi.hoisted(() => ({ count: 0 }));
 const heroMocks = vi.hoisted(() => ({
   getClimbActions: vi.fn((climb: Climb, boardConfig: BoardConfig) => ({ climb, boardConfig })),
   tickToClimb: vi.fn(() => null as unknown),
+  mapBetaLink: vi.fn(() => null as unknown),
 }));
 
 vi.mock('react-native', () => {
@@ -67,7 +68,7 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn(), hapticMedium: vi.fn() }));
 
-vi.mock('../../../lib/beta-video-url', () => ({ mapBetaLink: () => null }));
+vi.mock('../../../lib/beta-video-url', () => ({ mapBetaLink: heroMocks.mapBetaLink }));
 vi.mock('../../../lib/open-external-link', () => ({ openValidatedUrl: vi.fn() }));
 // The real `renderBoardToPlaylistConfig`, so the test cannot drift from it
 // (a server-resolved renderBoard wins; Woods with none draws a plain tile).
@@ -99,6 +100,7 @@ vi.mock('../FeedSocialRow', () => ({ FeedSocialRow: () => createElement('div', {
 vi.mock('../SessionGradeStrip', () => ({ SessionGradeStrip: () => null }));
 vi.mock('../profile-chart-colors', () => ({ gradeBadgeColor: () => '#000' }));
 
+import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
 import { SessionFeedCard } from '../SessionFeedCard';
 
 function makeSession(overrides: Partial<SessionFeedItem> = {}): SessionFeedItem {
@@ -285,5 +287,35 @@ describe('SessionFeedCard hero board art', () => {
     expect(container.querySelector('[data-native-climb-menu]')).toBeNull();
     expect(heroMocks.getClimbActions).not.toHaveBeenCalled();
     heroMocks.tickToClimb.mockReturnValue(null);
+  });
+
+  it('shows the board art in place of a crew video that was reported on this phone', () => {
+    const reel = { climb_uuid: 'c1', link: 'https://www.instagram.com/reel/aaa/', foreign_username: null };
+    heroMocks.mapBetaLink.mockReturnValue(reel);
+    const hardestSend = {
+      boardType: 'woods',
+      layoutId: 1,
+      frames: 'p1r1',
+      renderBoard: { layoutId: 1, sizeId: 1, setIds: [1] },
+      status: 'send',
+      attemptCount: 1,
+    } as unknown as SessionFeedItem['hardestSend'];
+    const featuredBeta = { betaLink: {}, tick: { userId: 'u1' } } as unknown as SessionFeedItem['featuredBeta'];
+    const { container } = render(
+      <SessionFeedCard
+        session={makeSession({ hardestSend, featuredBeta, boardTypes: ['woods'] })}
+        onOpenComments={onOpenComments}
+        onPress={onPress}
+        onOpenClimb={onOpenClimb}
+      />,
+    );
+    const isArt = () => container.querySelector('[data-thumb]') !== null;
+    const isVideo = () => container.textContent?.includes('SESSIONFEEDCARD.BETAEYEBROW');
+    expect([isArt(), isVideo()]).toEqual([false, true]);
+    act(() => goneVideos.hide([linkId(reel)]));
+    expect([isArt(), isVideo()]).toEqual([true, false]);
+    act(() => goneVideos.show(linkId(reel)));
+    expect([isArt(), isVideo()]).toEqual([false, true]);
+    heroMocks.mapBetaLink.mockReturnValue(null);
   });
 });

@@ -53,10 +53,12 @@ vi.mock('posthog-react-native', () => ({
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 // The editor has its own tests. This phone's build is from before it could draw.
+vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   isVideoCutAvailable: () => false,
   isVideoEditAvailable: () => false,
+  isVideoOpeningAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
@@ -99,6 +101,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: (post: unknown) => (post ? phone.ownStill : null) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {
     phone.opened = onOpened;
@@ -135,20 +138,8 @@ import { becomes, newest, players } from '../../video-compare/__tests__/fake-vid
 import { openPostVideo, type VideoDraft } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
 import { native, pressBack, resetNative } from './fake-native';
+import { READY } from './fake-reel';
 
-const READY: ReelShare = {
-  state: 'ready',
-  choices: ['beta', 'text', 'none'],
-  choice: 'beta',
-  choose: vi.fn(),
-  stickerImage: 'beta.png',
-  plan: { cut: false, extra: 'none', fit: 'ok' },
-  isSharing: false,
-  failure: null,
-  hasOpened: false,
-  share: vi.fn(),
-  making: null,
-};
 const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
   target: {
     climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: false },

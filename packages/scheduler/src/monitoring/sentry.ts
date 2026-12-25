@@ -47,6 +47,8 @@ export function setupCronMonitoring({ env = process.env, logger }: SetupCronMoni
     environment,
     // Matches the backend.
     enableLogs: true,
+    // File names and line numbers are enough here, so it reads no files.
+    integrations: [Sentry.contextLinesIntegration({ frameContextLines: 0 })],
     // Trace every run. The rates on web and backend are a budget problem —
     // millions of requests a month against a ~3M span/month ceiling. This
     // process makes roughly 30 job runs a month, so 100% of them is a rounding
