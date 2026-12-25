@@ -101,11 +101,13 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Tapping and swiping.** Rows of other boards are live here, not dimmed. A climb on another board plays with the saved climbs of that board type.
 
-**Remove and Undo.** "Remove from Climb later" is in the row's ⋯ and its long press. A climb the phone cannot draw has a minus button instead. Undo saves the entry that was taken off, with its old time, so it goes back to its place.
+**Remove and Undo.** "Remove from Climb later" is in the row's ⋯ and its long press. A climb the phone cannot draw has a minus button instead. Undo saves the entry that was taken off, with its old time, so it goes back to its place. It changes nothing when the climb was saved again in the meantime, or when another climber has signed in: `putOnClimbLater` checks both, so callers pass it the very `removed` entry `takeOffClimbLater` returned and not a copy.
 
-**Clear list** is in the header's ⋯ whenever saves are held, also when the list looks empty because every climb was sent, and when the phone cannot say how many there are. Its confirm counts the held saves and names the ones sent since. It needs a connection: hours later, a queued clear would take off climbs saved in between. The server clears first, and only then the phone drops its rows and its waiting saves.
+**Clear list** is in the header's ⋯ whenever saves are held, also when the list looks empty because every climb was sent, and when the phone cannot say how many there are. Its confirm counts the held saves and names the ones sent since. It needs a connection: hours later, a queued clear would take off climbs saved in between. The server clears first, and only then the phone drops its rows and its waiting saves. When the outbox sent a save meanwhile, or was busy sending, the server clears once more, up to the same time.
 
-**Keeping up.** `keepClimbLaterListInStep` edits the cached pages whenever the store changes: a remove, an Undo, a send, or a deleted send. No request is needed. A climb the pages never held makes them read again.
+**Keeping up.** `keepClimbLaterListInStep` edits the cached pages whenever the store changes: a remove, an Undo, a send, or a deleted send. No request is needed. A climb the pages never held makes them read again. With no signal, a save or a remove also makes the pages read SQLite again once it is written. Online they wait until the outbox has sent it, because the server would answer without it.
+
+**Whose list it is** comes from the profile, or from the id stored on the phone until the profile answers, which with no signal is never (`useStoredUserId`). The screen keeps loading while neither is known.
 
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.
 
@@ -148,7 +150,10 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 Known limits:
 
 - With no local database, a save of a duplicate reads as unsaved on its own row after a restart. The climb the server shows still reads as saved.
-- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list.
+- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list. If it is the only save, the tile says 1 and the list says nothing is saved. Clear list takes it off, and it returns if the wall opens again.
+- If the app is killed between the server's clear and the phone's, the saves that were still waiting in the outbox are sent later and come back. Clearing again takes them off.
+- A save that was already on its way can still reach the server after the second clear. It shows on the list again and can be taken off by hand.
+- Online, a refresh that was already asked for when Undo is tapped can hide the row again until the outbox has sent the save.
 - When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
 
 **After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.

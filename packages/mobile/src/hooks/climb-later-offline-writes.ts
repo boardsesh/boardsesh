@@ -156,8 +156,8 @@ export async function removeClimbLaterLocal(
  *
  * Call it once the server's `clearClimbLater(savedBefore)` has answered, with
  * the same time: the clear is online only, and a refused one must leave the
- * phone as it was. A save being sent at that very moment can still land after
- * the clear. It then shows on the list again and can be taken off by hand.
+ * phone as it was. A save being sent at that very moment is out of reach here,
+ * so the caller clears the server again when one may have been.
  *
  * It waits its turn behind earlier taps. Run between them, it would miss a save
  * that was tapped before it and is written after it.
