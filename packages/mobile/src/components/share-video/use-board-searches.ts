@@ -51,11 +51,13 @@ export function useBoardSearches(boards: readonly SearchedBoard[], name: string)
         };
       }),
       isSearching: answers.some(({ isLoading }) => isLoading),
-      hasFailed: answers.some(isStuck),
+      stuck: boards.flatMap(({ key }) =>
+        answers.some((answer, index) => searches[index]?.board.key === key && isStuck(answer)) ? [key] : [],
+      ),
     }),
     [boards, searches],
   );
-  const { results, isSearching, hasFailed } = useQueries({
+  const { results, isSearching, stuck } = useQueries({
     queries: searches.map(({ input }) => ({
       queryKey: [...SEARCH_CLIMBS_QUERY_KEY, input],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -76,13 +78,14 @@ export function useBoardSearches(boards: readonly SearchedBoard[], name: string)
   );
   const showMore = useCallback(
     (key: string) => {
-      if (hasFailed) {
-        retry();
+      // Another board that failed gets a second go, and is no reason to keep the next page of this one back.
+      retry();
+      if (stuck.includes(key)) {
         return;
       }
       setAsked({ name, pages: new Map(pages).set(key, (pages.get(key) ?? 1) + 1) });
     },
-    [hasFailed, retry, name, pages],
+    [stuck, retry, name, pages],
   );
-  return { results, isSearching, hasFailed, retry, showMore };
+  return { results, isSearching, hasFailed: stuck.length > 0, retry, showMore };
 }

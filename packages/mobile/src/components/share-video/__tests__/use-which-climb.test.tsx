@@ -457,6 +457,34 @@ describe('useWhichClimb', () => {
       });
     });
 
+    it('gets more of one board while another keeps failing, and asks that one again', async () => {
+      server.onSearch = ({ sizeId }) => (sizeId === 1 ? Promise.reject(new Error('down')) : Promise.resolve());
+      server.climbs = ({ page }) => found([`kilter-${page}`], page === 0);
+      const { result, keys } = ask({ name: 'e' });
+      const askedOfCave = () => server.searched.filter(({ sizeId }) => sizeId === 1).length;
+      await waitFor(() => expect(keys()).toContain('more:kilter:1'));
+      await waitFor(() => expect(askedOfCave()).toBe(2));
+      act(() => result.current.onShowMore('kilter:1'));
+      await waitFor(() => expect(keys()).toContain('climb:kilter:1:kilter-1'));
+      await waitFor(() => expect(askedOfCave()).toBe(4));
+    });
+
+    it('asks for a page of a board that did not come again, and not for the one after it', async () => {
+      server.onSearch = ({ sizeId, page }) =>
+        sizeId === 7 && page === 1 ? Promise.reject(new Error('down')) : Promise.resolve();
+      server.climbs = ({ page, sizeId }) => (sizeId === 7 ? found([`kilter-${page}`], page < 2) : found([]));
+      const { result, keys } = ask({ name: 'e' });
+      await waitFor(() => expect(keys()).toContain('more:kilter:1'));
+      const pages = () => server.searched.filter(({ sizeId }) => sizeId === 7).map(({ page }) => page);
+      act(() => result.current.onShowMore('kilter:1'));
+      await waitFor(() => expect(pages()).toEqual([0, 1, 1]));
+      server.onSearch = async () => {};
+      await act(async () => {});
+      act(() => result.current.onShowMore('kilter:1'));
+      await waitFor(() => expect(keys()).toContain('climb:kilter:1:kilter-1'));
+      expect(pages()).toEqual([0, 1, 1, 1]);
+    });
+
     it('shows what one board has when another could not be searched', async () => {
       server.onSearch = async ({ sizeId }) => {
         if (sizeId === 7) {
