@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +47,8 @@ export type PageParts = {
   like: (() => boolean) | null;
   /** The comments, while they are open. Only the video stays on the page then. */
   comments?: OpenComments | null;
+  /** Filled in by the page: whether the names and the rail are away, as in slow motion and under the comments. */
+  areWordsAway?: RefObject<boolean>;
 };
 
 type FeedPageProps = PageParts & {
@@ -80,6 +82,7 @@ export function FeedPage({
   sound,
   like,
   comments = null,
+  areWordsAway,
   playback,
   finger,
   notice,
@@ -147,6 +150,11 @@ export function FeedPage({
   const hasFootage = notice === null || notice === 'loading';
   const isScreenReaderOn = useScreenReaderEnabled();
   const isAway = panel !== null || (isStudying && hasFootage && !isScreenReaderOn);
+  useEffect(() => {
+    if (areWordsAway) {
+      areWordsAway.current = isAway;
+    }
+  }, [areWordsAway, isAway]);
   const reduceMotion = useReduceMotion();
   const fadeStyle = useAnimatedStyle(
     () => ({ opacity: withTiming(isAway ? 0 : 1, { duration: reduceMotion ? 0 : FADE_MS }) }),

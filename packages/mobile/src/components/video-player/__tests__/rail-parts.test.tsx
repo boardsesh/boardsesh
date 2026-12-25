@@ -20,12 +20,13 @@ const BUTTONS: RailButtons = {
   like: { key: 'like', icon: 'favorite', label: 'Like', spoken: 'Like, 0 likes', selected: false, onPress },
   comments: { key: 'comments', icon: 'comment', label: 'Comments', spoken: '3 comments', count: 3, onPress },
   compare: { key: 'compare', icon: 'compare', label: 'Compare', onPress },
+  climbLater: null,
   climb: <i />,
 };
 const parts = (hidden: RailButtonId[], menu = MENU) => {
   const { order, visible } = RAIL_BUTTONS.defaults;
   const layout = { order, visible: { ...visible, ...Object.fromEntries(hidden.map((id) => [id, false])) } };
-  const { rail, ...others } = railParts(layout, { comments: true, compare: true }, BUTTONS, menu);
+  const { rail, ...others } = railParts(layout, { comments: true, compare: true, climbLater: true }, BUTTONS, menu);
   return { ...others, rail: render(<>{rail}</>).container.textContent };
 };
 
@@ -54,7 +55,7 @@ describe('what a climber chose for the rail, on one video', () => {
     const like = { ...BUTTONS.like, onMenuPress } as RailButtons['like'];
     const { defaults } = RAIL_BUTTONS;
     const layout = { ...defaults, visible: { ...defaults.visible, like: false } };
-    const { menu } = railParts(layout, { comments: true, compare: true }, { ...BUTTONS, like }, []);
+    const { menu } = railParts(layout, { comments: true, compare: true, climbLater: true }, { ...BUTTONS, like }, []);
     expect(menu.map(({ onSelect: does }) => does)).toEqual([onMenuPress]);
   });
 

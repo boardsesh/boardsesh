@@ -134,16 +134,19 @@ a second. In a development build the same line is in the log of Metro.
 
 ## The buttons beside the video
 
-Like, Comments, Compare and the climb's picture, from the top. **Settings › Videos** has a switch and ↑/↓ for each, and
-**Restore defaults**. ✕ and ⋯ are not among them. A change shows at once, also in a player that is open.
+Like, Comments, Compare, [Climb later](climb-later.md#on-a-video) and the climb's picture, from the top.
+**Settings › Videos** has a switch and ↑/↓ for each, and **Restore defaults**. ✕ and ⋯ are not among them. A change
+shows at once, also in a player that is open.
 
-- **Hidden is not gone.** Like, Comments and Compare go to the top of ⋯, in the climber's order and with a line under
-  them. The climb gets no row there: a tap on its name opens the same sheet, and the name is there whenever the picture
-  could be. Two quick taps like a video as before. ⋯ is where that like is taken back, and where a screen reader likes.
+- **Hidden is not gone.** Like, Comments, Compare and Climb later go to the top of ⋯, in the climber's order and with a
+  line under them. The climb gets no row there: a tap on its name opens the same sheet, and the name is there whenever
+  the picture could be. Two quick taps like a video as before. ⋯ is where that like is taken back, and where a screen
+  reader likes.
 - **What a video can't have stays away**, on the rail and in ⋯, whatever they chose: likes and comments on one that
-  isn't live, or Compare on one that can't be compared.
+  isn't live, Compare on one that can't be compared, or Climb later on their own.
 - **A button that is on no video of theirs has no switch**: Comments while the server has them off, Compare without
-  Compare tries. Its place and its switch are kept, and the arrows step over it.
+  Compare tries, Climb later while signed out or before the phone has read the list. Its place and its switch are kept,
+  and the arrows step over it.
 - **With all of it hidden** the names get the room of the rail. That goes by what they chose and never by the video, so
   the names stand still from one to the next. Beside the video on an iPad nothing changes.
 - **On this phone only**, in `videoRailButtonsV1` of the settings store. It works as the

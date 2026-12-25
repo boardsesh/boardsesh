@@ -19,11 +19,17 @@ export type RailButton = {
   count?: number;
   /** What a screen reader says, when the word and the whole number are not enough. */
   spoken?: string;
+  /** What it is called in ⋯, where the word below is not enough. */
+  menuLabel?: string;
   onPress: () => void;
   /** The same from ⋯, where they can't see or hear the button change. Without it ⋯ does `onPress`. */
   onMenuPress?: () => void;
-  /** Only for what can be on or off. On is red. */
+  /** Only for what can be on or off. On is red, unless it is `prominent`. */
   selected?: boolean;
+  /** For a screen reader, after `spoken`. */
+  hint?: string;
+  /** Filled, with a little room above it. Violet until it is on, then quiet. For one button. */
+  prominent?: boolean;
   /** To send a screen reader back to it. */
   ref?: Ref<ViewInstance>;
 };
@@ -34,7 +40,7 @@ export type RailPicture = { key: string; picture: ReactNode };
 const inFull = (label: string, count?: number) => (count === undefined ? label : `${label}, ${count}`);
 
 function GlyphButton({ button }: { button: RailButton }) {
-  const { icon, label, count, spoken, onPress, selected, ref } = button;
+  const { icon, label, count, spoken, hint, onPress, selected, prominent = false, ref } = button;
   return (
     <PressableSurface
       ref={ref}
@@ -42,16 +48,23 @@ function GlyphButton({ button }: { button: RailButton }) {
       feedback="opacity"
       accessibilityRole="button"
       accessibilityLabel={spoken ?? inFull(label, count)}
+      accessibilityHint={hint}
       accessibilityState={{ selected }}
-      style={styles.slot}
+      style={[styles.slot, prominent && styles.apart]}
     >
       <LargeContentViewer title={inFull(label, count)} onActivate={onPress} style={styles.inSlot}>
-        <View style={styles.glyph}>
+        <View
+          style={[
+            prominent && styles.circle,
+            prominent && (selected ? overVideo.circle : styles.filled),
+            !(prominent && selected) && styles.glyph,
+          ]}
+        >
           <Icon
             name={icon}
-            size={28}
+            size={prominent ? 22 : 28}
             weight="medium"
-            color={selected ? storyColors.error : storyColors.progress}
+            color={selected && !prominent ? storyColors.error : storyColors.progress}
             maxFontSizeMultiplier={1}
           />
         </View>
@@ -89,6 +102,9 @@ export function VideoRail({ buttons }: { buttons: readonly (RailButton | RailPic
 const styles = StyleSheet.create({
   /** A finger between the buttons is on the video. */
   rail: { alignItems: 'center', gap: spacing[1], pointerEvents: 'box-none' },
+  apart: { marginTop: spacing[2] },
+  circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  filled: { backgroundColor: storyColors.fill },
   slot: { width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   inSlot: { alignItems: 'center', gap: 2, maxWidth: '100%' },
   /** White on a white wall needs something behind it. */

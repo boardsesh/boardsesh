@@ -12,6 +12,7 @@ import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
 import { UNDER_NAMES } from './page-layout';
+import { SavedLine, type SavedLineProps } from './SavedLine';
 
 const GAP = spacing[1];
 /** Air above and below the line of the climb. */
@@ -47,6 +48,8 @@ export type VideoNamesProps = {
   action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
   /** Someone else to follow, in the same spot. */
   follow?: ReactNode;
+  /** News about the climb. It is on top because the names stand on the bottom: nothing moves when it comes or goes. */
+  saved?: SavedLineProps | null;
 };
 
 /** On the video at the bottom: who is climbing, on what, and where. */
@@ -63,6 +66,7 @@ export function VideoNames({
   isWrong = false,
   action,
   follow,
+  saved,
 }: VideoNamesProps) {
   const { t } = useTranslation('video');
   const where = line ? null : place;
@@ -99,6 +103,7 @@ export function VideoNames({
   );
   return (
     <View style={styles.names}>
+      {saved ? <SavedLine {...saved} /> : null}
       <View style={styles.climber}>
         <View style={styles.who}>
           <Avatar uri={face.avatarUrl} name={face.name} size={32} />

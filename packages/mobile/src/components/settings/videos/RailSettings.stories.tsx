@@ -9,7 +9,7 @@ import { useRailSection } from './use-rail-settings';
 type Scene = { offered?: OfferedRailButtons; chosen?: SectionLayoutRecord | null };
 
 /** The section on a page of its own. What is changed here stays in the story. */
-function RailPage({ offered = { comments: true, compare: true }, chosen = null }: Scene) {
+function RailPage({ offered = { comments: true, compare: true, climbLater: true }, chosen = null }: Scene) {
   const [store] = useState(() => {
     let kept = chosen;
     return createSectionLayoutStore({ spec: RAIL_BUTTONS, read: () => kept, write: (record) => void (kept = record) });
@@ -32,7 +32,9 @@ const stories: StoryModule = {
     changed: page('Another order, Compare hidden', {
       chosen: { version: 1, order: ['climb', 'comments', 'like', 'compare'], visible: { compare: false } },
     }),
-    fewer: page('Without comments and Compare', { offered: { comments: false, compare: false } }),
+    fewer: page('Without comments, Compare and Climb later', {
+      offered: { comments: false, compare: false, climbLater: false },
+    }),
   },
 };
 export default stories;

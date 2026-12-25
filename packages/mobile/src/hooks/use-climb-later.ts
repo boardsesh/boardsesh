@@ -9,10 +9,6 @@ import {
 } from '../lib/climb-later/climb-later-session';
 import { useClimbLaterSave } from './use-climb-later-saves';
 
-// Common words of Climb later (#6002) whose surface comes in a PR of its own: drop
-// a key's line here once something reads it.
-// i18n-keep common.climbLater.rail
-
 export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 

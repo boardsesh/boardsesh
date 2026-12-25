@@ -22,6 +22,13 @@ import { likeButton } from '../../components/video-player/like-button';
 import { LikeBurst } from '../../components/video-player/LikeBurst';
 import { compareButton, railParts } from '../../components/video-player/rail-parts';
 import { RailClimb } from '../../components/video-player/RailClimb';
+import {
+  climbLaterButton,
+  climbLaterLine,
+  problemOf,
+  sheetWords,
+  type ClimbLaterNews,
+} from '../../components/video-player/climb-later-button';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
 import { useOwnWords } from '../../components/video-player/use-own-words';
 import { useVideoMenu } from '../../components/video-player/use-video-menu';
@@ -41,6 +48,10 @@ export type VideoMoment = 'playing' | 'slow' | 'paused' | 'loading' | 'expired' 
  */
 type Sheet = 'fits' | 'other-board' | 'added' | 'board-failed';
 
+/** Climb later on a video of somebody else. `news` is the line of the last tap, for as long as it is there. */
+export type SceneLater = { isSaved?: boolean; news?: ClimbLaterNews };
+const NOT_SAVED: SceneLater = {};
+
 export type VideoPageSceneProps = StoryRenderControls & {
   video: ShownVideo;
   moment: VideoMoment;
@@ -57,6 +68,10 @@ export type VideoPageSceneProps = StoryRenderControls & {
   comments?: OpenComments;
   /** The buttons as a climber chose them. Never this phone's own choice, or two shots of a story differ. */
   railLayout?: RailLayout;
+  /** Null for a climber without a list, such as one who is signed out. */
+  later?: SceneLater | null;
+  /** The colour that stands in for the footage. */
+  footage?: string;
 };
 
 /** Says it is ready once everything in `parts` has. */
@@ -83,6 +98,8 @@ export function VideoPageScene({
   hasBurst = false,
   comments,
   railLayout = RAIL_BUTTONS.defaults,
+  later = NOT_SAVED,
+  footage = '#4A6A73',
   onReady,
   onError,
 }: VideoPageSceneProps) {
@@ -149,6 +166,9 @@ export function VideoPageScene({
   }
 
   const isSaidOnStage = moment === 'gone' && own !== null;
+  const isSaved = later?.isSaved === true;
+  const news = later?.news;
+  const problem = problemOf(news);
   const note = own ? own.note : (where?.note ?? why);
   // A story opens on its words, so none of them are news.
   const notices = {
@@ -188,6 +208,7 @@ export function VideoPageScene({
             note={isSaidOnStage ? null : note}
             isWrong={own?.isWrong}
             action={own?.action}
+            saved={news ? climbLaterLine(common, news, noop) : null}
             follow={
               isMine ? null : (
                 <FollowClimberButtonView name={climberName} requested={false} loading={false} onPress={noop} />
@@ -197,11 +218,12 @@ export function VideoPageScene({
         }
         {...railParts(
           railLayout,
-          { comments: true, compare: true },
+          { comments: true, compare: true, climbLater: later !== null },
           {
             like: hasButtons ? likeButton(video.like, noop, t, feedText) : null,
             comments: hasButtons ? commentsButton(video.commentCount, noop, t, common) : null,
             compare: hasButtons ? compareButton(noop, t) : null,
+            climbLater: later && hasButtons && !isMine ? climbLaterButton(common, isSaved, noop) : null,
             climb: isKnown ? (
               <RailClimb
                 climb={CLIMB}
@@ -215,7 +237,7 @@ export function VideoPageScene({
           menu,
         )}
       >
-        {hasFootage ? <View style={styles.footage} /> : null}
+        {hasFootage ? <View style={[styles.footage, { backgroundColor: footage }]} /> : null}
       </FeedPage>
       {hasBurst ? <LikeBurst at={{ x: width * 0.45, y: height * 0.4 }} still={0.2} /> : null}
       {sheet === 'board-failed' ? (
@@ -242,6 +264,7 @@ export function VideoPageScene({
           place={where?.place ?? null}
           visible
           isAdded={sheet === 'added'}
+          later={later && { isSaved, problem: problem && sheetWords(common, problem), onPress: noop }}
           onPutOnBoard={sheet === 'other-board' ? null : noop}
           onAddToQueue={noop}
           onOpenClimb={noop}
@@ -255,4 +278,4 @@ export function VideoPageScene({
   );
 }
 
-const styles = StyleSheet.create({ footage: { flex: 1, backgroundColor: '#4A6A73' } });
+const styles = StyleSheet.create({ footage: { flex: 1 } });

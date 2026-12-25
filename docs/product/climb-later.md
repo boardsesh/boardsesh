@@ -115,7 +115,22 @@ When the drain outlasts that, or a step after the first server clear fails, the 
 
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.
 
-**Empty states.** Nothing saved, every climb sent, and nothing on this phone are three different texts. "Nothing saved" says what to save: someone's send.
+**Empty states.** Nothing saved, every climb sent, and nothing on this phone are three different texts. "Nothing saved" says where to save from: a beta video or someone's send.
+
+## On a video
+
+A video posted here has a button of its own (`use-climb-later-on-video.ts` in `packages/mobile/src/components/video-player`). As it comes it is the last one in the rail, right above the climb's picture, and it is the only filled one: violet with "Climb later", dark with "Saved" once saved.
+
+- **What is saved** comes from the video: the climb, its angle and which way round it was climbed. The button does not wait until the phone has found the climb, and works when it never does.
+- **After a tap** a line above the climber's name says "Saved to Climb later" with "See list" behind it, for five seconds. With a screen reader on it stays, because five seconds are not enough to get there. The names stand on the bottom, so nothing moves when the line comes or goes, and the gym under the climb stays a button. The app's own messages are hidden behind this page on iPhone, so a save or a remove that failed is said on the same line, with a warning in front. The line is white on a dark plate of its own (`overlays.scrim`), because it can stand higher than the fade behind the names: 5.7:1 over a white wall.
+- **With the climb's sheet open** a problem is in the sheet's top bar, on one line (`errors.fullShort` for a full list). The app reads the whole sentence out as well, on Android too, where the bar may say it a second time. The bar alone is not enough: Android can miss a text that appears together with its live region.
+- **In a list of videos** every page has its own button and its own line (`PagedVideo.tsx`). Only the page in front (`isActive`) shows a line or reads one out. A page that is swiped away loses its line, and does not have it again when they come back. The next video of the same climb says "Saved" as well, without a line. A save draws only the pages of that climb again.
+- **When the line can't be seen** by the time a save failed, a dialog says so, with the name of the climb. That is when they left, went on to another video, when something covers the page (`isCovered`), and when the names are away, as slower than 1× and under the comments (`areWordsAway`).
+- **The climber can move or hide the button**, like the others on the rail ([The buttons beside the video](video-swiping.md#the-buttons-beside-the-video)). Hidden, it is a row in ⋯, "Save to Climb later" or "Remove from Climb later". No button changes then, so the line also says "Removed from Climb later".
+- **See list** closes the video, then the climb's player if that is under it (`leaveClimb`, which Home and a notice hand over too), and then goes to the list as every other See list does ([Saving from a menu](#saving-from-a-menu)).
+- **No button** on the climber's own videos, on one that is gone or taken down, for an admin who looks at a report, for a climb on a wall they can't see, and on one they reported. The climb's sheet has a row for it, "Save to Climb later", also on their own videos.
+
+The states are drawn in `ClimbLaterOnVideo.stories.tsx`.
 
 ## Saving from a menu
 

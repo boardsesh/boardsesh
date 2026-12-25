@@ -22,8 +22,8 @@ async function startsWith(stored?: unknown) {
   return { store, resetAllSettings, ...rest };
 }
 const kept = (): unknown => JSON.parse(phone.get('videoRailButtonsV1') ?? 'null');
-const DEFAULT = ['like', 'comments', 'compare', 'climb'];
-const ALL_ON = { like: true, comments: true, compare: true, climb: true };
+const DEFAULT = ['like', 'comments', 'compare', 'climbLater', 'climb'];
+const ALL_ON = { like: true, comments: true, compare: true, climbLater: true, climb: true };
 
 beforeEach(() => phone.clear());
 
@@ -35,7 +35,7 @@ describe('the buttons beside a video, as this phone keeps them', () => {
     store.move('climb', -1);
     expect(kept()).toEqual({
       version: 1,
-      order: ['like', 'comments', 'climb', 'compare'],
+      order: ['like', 'comments', 'compare', 'climb', 'climbLater'],
       visible: { ...ALL_ON, like: false },
     });
   });
@@ -43,11 +43,11 @@ describe('the buttons beside a video, as this phone keeps them', () => {
   it('is still there the next time the app starts', async () => {
     const { store } = await startsWith({
       version: 1,
-      order: ['climb', ...DEFAULT.slice(0, 3)],
+      order: ['climb', ...DEFAULT.slice(0, 4)],
       visible: { climb: false },
     });
     expect(store.getLayout()).toEqual({
-      order: ['climb', 'like', 'comments', 'compare'],
+      order: ['climb', 'like', 'comments', 'compare', 'climbLater'],
       visible: { ...ALL_ON, climb: false },
     });
   });
@@ -55,17 +55,17 @@ describe('the buttons beside a video, as this phone keeps them', () => {
   it('keeps a button of a later app through a change made here', async () => {
     const { store } = await startsWith({
       version: 1,
-      order: ['compare', 'share', 'like', 'comments', 'climb'],
+      order: ['compare', 'climbLater', 'share', 'like', 'comments', 'climb'],
       visible: { ...ALL_ON, share: false, like: false },
     });
     expect(store.getLayout()).toEqual({
-      order: ['compare', 'like', 'comments', 'climb'],
+      order: ['compare', 'climbLater', 'like', 'comments', 'climb'],
       visible: { ...ALL_ON, like: false },
     });
     store.setVisible('comments', false);
     expect(kept()).toEqual({
       version: 1,
-      order: ['compare', 'share', 'like', 'comments', 'climb'],
+      order: ['compare', 'climbLater', 'share', 'like', 'comments', 'climb'],
       visible: { ...ALL_ON, share: false, like: false, comments: false },
     });
   });
@@ -77,7 +77,7 @@ describe('the buttons beside a video, as this phone keeps them', () => {
       visible: { climb: true, compare: false, like: true },
     });
     expect(store.getLayout()).toEqual({
-      order: ['climb', 'compare', 'like', 'comments'],
+      order: ['climb', 'compare', 'climbLater', 'like', 'comments'],
       visible: { ...ALL_ON, compare: false },
     });
   });
@@ -106,8 +106,8 @@ describe('the buttons beside a video, as this phone keeps them', () => {
 describe('a rail with nothing on it', () => {
   it('is one where they hid all that they can have', async () => {
     const { store, isRailHidden } = await startsWith();
-    const all = { comments: true, compare: true };
-    const few = { comments: false, compare: false };
+    const all = { comments: true, compare: true, climbLater: true };
+    const few = { comments: false, compare: false, climbLater: false };
     const isHidden = () => [isRailHidden(store.getLayout(), all), isRailHidden(store.getLayout(), few)];
     expect(isHidden()).toEqual([false, false]);
     store.setVisible('like', false);
@@ -115,6 +115,8 @@ describe('a rail with nothing on it', () => {
     expect(isHidden()).toEqual([false, true]);
     store.setVisible('comments', false);
     store.setVisible('compare', false);
+    expect(isHidden()).toEqual([false, true]);
+    store.setVisible('climbLater', false);
     expect(isHidden()).toEqual([true, true]);
   });
 });

@@ -204,7 +204,7 @@
         "description": "Bloques que guardaste para volver a ellos.",
         "empty": {
           "title": "Nada guardado para más tarde",
-          "supporting": "Guarda un bloque que haya encadenado alguien. Se queda aquí hasta que lo encadenes tú.",
+          "supporting": "Guarda un bloque de un vídeo de beta o del encadene de alguien. Se queda aquí hasta que lo encadenes tú.",
           "sentTitle": "Has encadenado todos los bloques que guardaste",
           "sentSupporting": "Si borras un encadene, su bloque vuelve aquí.",
           "notOnPhoneTitle": "Tus bloques guardados no están en este móvil",

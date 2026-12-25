@@ -139,6 +139,10 @@ vi.mock('../VideoRail', () => ({ VideoRail: () => null }));
 vi.mock('../RailClimb', () => ({ RailClimb: () => null }));
 vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
 vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
+vi.mock('../use-climb-later-on-video', () => ({
+  useClimbLaterOnVideo: () => ({ button: null, line: null, inSheet: null }),
+}));
+vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-later')).list);
 vi.mock('../use-compare-video', () => ({ useCompareVideo: () => ({ start: null, isGetting: false }) }));
 vi.mock('../use-share-video', () => ({ useShareVideoLink: () => null, saveVideo: async () => {} }));
 

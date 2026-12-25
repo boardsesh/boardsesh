@@ -44,6 +44,7 @@ const rail = (order: readonly RailButtonId[], hidden: readonly RailButtonId[] = 
     like: isShown('like'),
     comments: isShown('comments'),
     compare: isShown('compare'),
+    climbLater: isShown('climbLater'),
     climb: isShown('climb'),
   };
   return { order, visible };

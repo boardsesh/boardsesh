@@ -70,6 +70,8 @@ describe('the rail nobody changed', () => {
 describe('an order of their own', () => {
   it('shows at once in a player that is open, and goes back in one step', async () => {
     await watch(video);
+    // Past Climb later, which is not there for whoever is signed out, and past Compare.
+    act(() => videoRailStore.move('climb', -1));
     act(() => videoRailStore.move('climb', -1));
     act(() => videoRailStore.move('comments', -1));
     expect(rail()).toEqual(['comments', 'like', 'climb', 'compare']);

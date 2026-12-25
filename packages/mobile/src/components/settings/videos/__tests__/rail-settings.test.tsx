@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MoreFormModel } from '../../../MoreForm.types';
 
 const { phone } = vi.hoisted(() => ({
-  phone: { commentsOpen: true, compares: true as boolean | undefined, tracked: [] as unknown[], said: [] as string[] },
+  phone: {
+    commentsOpen: true,
+    compares: true as boolean | undefined,
+    climbLater: 'ready',
+    tracked: [] as unknown[],
+    said: [] as string[],
+  },
 }));
 vi.mock('react-native', async () => (await import('../../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-native-paper', () => ({ Surface: ({ children }: { children: ReactNode }) => children }));
@@ -43,6 +49,7 @@ vi.mock('../../../MoreForm', () => ({
       .map((row) => (row.kind === 'custom' ? <div key={row.key}>{row.content}</div> : null)),
 }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.compares }));
+vi.mock('../../../../hooks/use-climb-later-saves', () => ({ useClimbLaterStatus: () => phone.climbLater }));
 vi.mock('../../../video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ commentsOpen: phone.commentsOpen }),
 }));
@@ -53,6 +60,7 @@ import { native, resetNative } from '../../../video-post/__tests__/fake-native';
 import railStories from '../RailSettings.stories';
 import { useRailSettings } from '../use-rail-settings';
 
+const ALL = ['Like', 'Comments', 'Compare', 'Climb later', 'Picture of the climb'];
 /** Android's native rows, which can be read without drawing them. */
 const open = () => {
   native.os = 'android';
@@ -83,7 +91,7 @@ const open = () => {
 
 beforeEach(() => {
   resetNative();
-  Object.assign(phone, { commentsOpen: true, compares: true, tracked: [], said: [] });
+  Object.assign(phone, { commentsOpen: true, compares: true, climbLater: 'ready', tracked: [], said: [] });
   videoRailStore.restoreDefaults();
 });
 afterEach(cleanup);
@@ -91,20 +99,20 @@ afterEach(cleanup);
 describe('the buttons beside a video, in Settings › Videos', () => {
   it('can be hidden and moved, and put back in one tap', () => {
     const { row, list, move, restore } = open();
-    expect([list(), restore().disabled]).toEqual([['Like', 'Comments', 'Compare', 'Picture of the climb'], true]);
+    expect([list(), restore().disabled]).toEqual([[...ALL], true]);
     act(() => row('Like').onValueChange(false));
     move('Compare', 'Move Compare up');
     expect([row('Like').value, list(), restore().disabled]).toEqual([
       false,
-      ['Like', 'Compare', 'Comments', 'Picture of the climb'],
+      ['Like', 'Compare', 'Comments', 'Climb later', 'Picture of the climb'],
       false,
     ]);
     expect(videoRailStore.getLayout()).toMatchObject({
-      order: ['like', 'compare', 'comments', 'climb'],
+      order: ['like', 'compare', 'comments', 'climbLater', 'climb'],
       visible: { like: false },
     });
     act(() => restore().onPress());
-    expect([row('Like').value, list()]).toEqual([true, ['Like', 'Comments', 'Compare', 'Picture of the climb']]);
+    expect([row('Like').value, list()]).toEqual([true, ALL]);
     expect(phone.tracked).toEqual([
       ['videos', 'railButton.like', false],
       ['videos', 'railButton.moveUp', 'compare'],
@@ -115,7 +123,7 @@ describe('the buttons beside a video, in Settings › Videos', () => {
   it('tells a screen reader where a button went, and moves nothing past the ends', () => {
     const { list, move } = open();
     move('Comments', 'Move Comments down');
-    expect(phone.said).toEqual(['Comments, 3 of 4']);
+    expect(phone.said).toEqual(['Comments, 3 of 5']);
     move('Like', 'Move Like up');
     expect([phone.said.length, list()[0]]).toEqual([1, 'Like']);
   });
@@ -126,24 +134,25 @@ describe('the buttons beside a video, in Settings › Videos', () => {
     ]).filter(({ id }) => id === 'rail-settings--untouched');
     render(<>{untouched.story.render({ onReady: () => {}, onError: () => {} })}</>);
     fireEvent.click(screen.getByRole('button', { name: 'Move Picture of the climb up' }));
-    expect(phone.said).toEqual(['Picture of the climb, 3 of 4']);
+    expect(phone.said).toEqual(['Picture of the climb, 4 of 5']);
     expect(screen.getAllByRole('switch').map(({ textContent }) => textContent)).toEqual([
       'Like',
       'Comments',
-      'Picture of the climb',
       'Compare',
+      'Picture of the climb',
+      'Climb later',
     ]);
     // What a story changes is not this phone's.
-    expect(videoRailStore.getLayout().order).toEqual(['like', 'comments', 'compare', 'climb']);
+    expect(videoRailStore.getLayout().order).toEqual(['like', 'comments', 'compare', 'climbLater', 'climb']);
   });
 
   it('has no switch for a button that no video of theirs can have, and steps over it', () => {
-    Object.assign(phone, { commentsOpen: false, compares: undefined });
+    Object.assign(phone, { commentsOpen: false, compares: undefined, climbLater: 'loading' });
     const { list, move } = open();
     expect(list()).toEqual(['Like', 'Picture of the climb']);
     move('Picture of the climb', 'Move Picture of the climb up');
     expect([list(), phone.said]).toEqual([['Picture of the climb', 'Like'], ['Picture of the climb, 1 of 2']]);
     // The ones they can't see keep their switches.
-    expect(videoRailStore.getLayout().visible).toMatchObject({ comments: true, compare: true });
+    expect(videoRailStore.getLayout().visible).toMatchObject({ comments: true, compare: true, climbLater: true });
   });
 });

@@ -722,6 +722,8 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   drawn on the largest size of its layout. On a Woods board that could be another climb, and a Spraywall this
   phone has not opened can't be read, so there the line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
+- **Climb later**, the filled button above the climb's picture, saves the climb of somebody else's video
+  ([Climb later](../product/climb-later.md#on-a-video)).
 - **Where it was filmed** is the line under the climb, and in the climb's sheet: "Kilter Fullride · Blochaus", or
   only "Kilter Board" when the board can't be named (`videoPlace()`). A tap on it closes the video and opens the
   gym's page. From a climb it closes the climb's player as well (`leaveClimb`, which their profile goes through
