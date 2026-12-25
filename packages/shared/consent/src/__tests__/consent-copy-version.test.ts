@@ -89,6 +89,19 @@ describe('the text an Allow answered', () => {
     expect(after.sent).toMatchObject([{ analytics: 'granted', copyVersion: CONSENT_COPY_VERSION }]);
   });
 
+  it('is on the device again after a restart, for as long as the account does not have it', async () => {
+    const stored = {
+      record: { ...accountAnswer('granted'), copyVersion: CONSENT_COPY_VERSION },
+      basedOnDecidedAt: null,
+    };
+    const { coordinator, local, lose } = device(stored);
+    lose();
+    await coordinator.sync();
+    const unconfirmed = { ownerAccountId: ACCOUNT, basedOnDecidedAt: null, copyVersion: CONSENT_COPY_VERSION };
+    expect(coordinator.getSnapshot()).toMatchObject({ pending: true, record: unconfirmed });
+    expect(local.at(-1)).toMatchObject(unconfirmed);
+  });
+
   it('comes back with a write that got lost altogether', async () => {
     const unconfirmed: DeviceConsentRecord = {
       ...accountAnswer('granted'),
