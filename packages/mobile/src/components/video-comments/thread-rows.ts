@@ -36,7 +36,8 @@ export function threadRows(
     seen.add(uuid);
     const under = replies.get(uuid);
     const state = stateOf(under);
-    const shown = (under?.comments ?? []).filter((reply) => !gone.has(reply.uuid) && !reply.isDeleted).toReversed();
+    // `filter` made a list of its own, so turning that around changes nothing for anybody else.
+    const shown = (under?.comments ?? []).filter((reply) => !gone.has(reply.uuid) && !reply.isDeleted).reverse();
     const count = state === 'open' ? shown.length : comment.replyCount;
     if (comment.isDeleted && count === 0) {
       return [];
