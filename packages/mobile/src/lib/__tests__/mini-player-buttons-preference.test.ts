@@ -49,7 +49,7 @@ describe('mini player buttons editor', () => {
     act(() => result.current.move('queue', -1));
     expect(stored('miniPlayerButtonsV1')).toMatchObject({
       version: 1,
-      order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'wallDisplay', 'share', 'angle'],
+      order: ['next', 'previous', 'mirror', 'climbLater', 'favorite', 'queue', 'wallDisplay', 'share', 'angle'],
     });
     expect(result.current.buttons.visible.favorite).toBe(true);
     expect(result.current.isDefault).toBe(false);
@@ -88,6 +88,7 @@ describe('mini player buttons editor', () => {
       'next',
       'previous',
       'mirror',
+      'climbLater',
       'queue',
       'share',
       'angle',

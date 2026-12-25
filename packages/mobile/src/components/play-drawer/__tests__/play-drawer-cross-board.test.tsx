@@ -17,6 +17,17 @@ import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target'
 import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
+import {
+  HOMEWALL_CLIMB,
+  SMALL_TWELVE_LAYOUT,
+  TWELVE_BY_TWELVE,
+  TWELVE_CLIMB,
+  climbOn,
+  queueItem,
+} from './helpers/cross-board-climbs';
+import { climbLaterStore } from '@boardsesh/climb-actions';
+import { connectedBluetooth } from './helpers/connected-bluetooth';
+import { lightbulbState, resetLightbulbState } from './helpers/lightbulb-state';
 import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
@@ -557,33 +568,8 @@ vi.mock('../use-wall-climb', () => ({
   useWallClimb: () => ({ uuid: wallClimbState.uuid, name: wallClimbState.uuid, sentAt: wallClimbState.sentAt }),
   usePresenceClearedClimbUuid: () => null,
 }));
-// The status-line cases drive a wall and pick a ledless board; the wall-control
-// cases (#7000) also hold the link and say what a bare tap would do.
-const lightbulbState = vi.hoisted(() => ({
-  lit: false,
-  ledless: false,
-  localConnected: false,
-  pressAction: 'noop' as string,
-  holderIsAuthoritative: false,
-  onPress: vi.fn(),
-  connect: vi.fn(async () => true),
-  moveToClimbBoard: vi.fn(async () => true),
-}));
 vi.mock('../../ble/use-lightbulb-control', () => ({
-  useLightbulbControl: (options: { canRelay?: boolean; onRelayToHolder?: () => void }) => {
-    recorded.lightbulb.push(options);
-    return {
-      lit: lightbulbState.lit,
-      localConnected: lightbulbState.localConnected,
-      pending: false,
-      onPress: lightbulbState.onPress,
-      connect: lightbulbState.connect,
-      moveToClimbBoard: lightbulbState.moveToClimbBoard,
-      pressAction: lightbulbState.pressAction,
-      holderIsAuthoritative: lightbulbState.holderIsAuthoritative,
-      ledless: lightbulbState.ledless,
-    };
-  },
+  useLightbulbControl: (options: Props) => (recorded.lightbulb.push(options), { ...lightbulbState }),
 }));
 vi.mock('../../../lib/analytics-board-connect', () => ({ trackBoardControlsOpened: boardSheet.opened }));
 vi.mock('../../../lib/ble/bluetooth-status-store', async (importOriginal) => ({
@@ -625,34 +611,6 @@ function driveTheWall(): void {
   setSetting('alwaysDrive', true);
   startAlwaysDrive({ sessionId: null, boardId: null });
 }
-
-// The Original 12x12 the climber switched TO.
-const TWELVE_BY_TWELVE = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
-
-function climbOn(boardType: string, layoutId: number, angle: number, uuid: string): Climb {
-  return {
-    uuid,
-    name: `Climb ${uuid}`,
-    frames: 'p1145r15',
-    difficulty: '7A',
-    boardType,
-    layoutId,
-    angle,
-  } as unknown as Climb;
-}
-
-function queueItem(climb: Climb, uuid: string): ClimbQueueItem {
-  return { uuid, climb } as unknown as ClimbQueueItem;
-}
-
-// A smaller wall on the SAME Kilter layout, so a climb set on the 12x12 needs
-// an upsize rather than another board.
-const SMALL_TWELVE_LAYOUT = { boardName: 'kilter', layoutId: 1, sizeId: 14, setIds: '1,20', angle: 40 };
-
-// A Kilter Homewall climb (layout 8) — the board the climber was browsing.
-const HOMEWALL_CLIMB = climbOn('kilter', 8, 30, 'HOMEWALL00000000000000000000AAAA');
-// A climb that genuinely belongs to the selected 12x12.
-const TWELVE_CLIMB = climbOn('kilter', 1, 40, 'TWELVE0000000000000000000000BBBB');
 
 // The drawer host's `resolveSwitchBoard` (#8510): where Switch to {board}
 // goes. The rule has its own tests (`lib/boards/__tests__`); here it is the
@@ -767,12 +725,7 @@ beforeEach(() => {
   queueState.currentClimbQueueItem = null;
   queueState.suggestionSource = null;
   bluetoothContext.value = null;
-  lightbulbState.lit = false;
-  lightbulbState.ledless = false;
-  lightbulbState.localConnected = false;
-  lightbulbState.pressAction = 'noop';
-  lightbulbState.holderIsAuthoritative = false;
-  disconnectAllBluetooth.mockClear();
+  resetLightbulbState();
   crew.shared = false;
   crew.crew = null;
   crewGymBoard.held = false;
@@ -823,6 +776,62 @@ describe('takeover identity for a sanitized saved board', () => {
       expect(recorded.actionBar.at(-1)?.wallControlBoardId).toBe(expected);
     },
   );
+});
+
+describe('PlayDrawer and Climb later (#6002)', () => {
+  beforeEach(() => {
+    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
+    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
+    bluetoothContext.value = {};
+    lightbulbState.pressAction = 'connect';
+  });
+  afterEach(() => act(() => climbLaterStore.reset()));
+
+  it('gives the bar and ⋯ one tap, for the climb on screen, and draws no board again for a save', () => {
+    renderDrawer();
+    const target = { boardType: 'kilter', climbUuid: TWELVE_CLIMB.uuid, angle: 40, isMirror: false };
+    const { climbLater } = recorded.actionBar.at(-1) as { climbLater: { toggle: () => void } };
+    expect(climbLater).toMatchObject({ target, offer: { isReady: true, place: 'besideWall' } });
+    expect(recorded.actionsMenu.at(-1)).toMatchObject({ onToggleClimbLater: climbLater.toggle });
+    const drawn = recorded.board.length;
+    act(() => climbLaterStore.replaceAll([{ ...target, savedAt: '2026-01-01' }], climbLaterStore.getWriteStamp()));
+    expect(recorded.board).toHaveLength(drawn);
+  });
+
+  it.each([[false, 'alone'] as const, [true, null] as const])('without Bluetooth, ledless %s: %s', (ledless, place) => {
+    Object.assign(lightbulbState, { ledless, pressAction: 'noop' });
+    bluetoothContext.value = null;
+    renderDrawer();
+    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { isReady: true, place } } });
+  });
+
+  it('saves a preview as it is mirrored, and leaves it to ⋯ on a phone that holds the board', () => {
+    bluetoothContext.value = connectedBluetooth(null);
+    lightbulbState.localConnected = true;
+    const openTarget = { climb: climbOn('kilter', 1, 40, 'PREVIEW'), nonce: 1 };
+    render(createElement(PlayDrawer, { ...drawerElement().props, openTarget }));
+    const [wallControlState, offer] = ['put_on_wall', { isReady: true, place: null }];
+    expect(recorded.actionBar.at(-1)).toMatchObject({ wallControlState, climbLater: { offer } });
+    act(() => pressBar('onMirror'));
+    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { target: { isMirror: true } } });
+  });
+
+  it('takes the bookmark away as a connect starts, never as the link lands under a thumb', () => {
+    const drawer = renderDrawer();
+    const expectBar = (change: Partial<typeof lightbulbState>, place: string | null, pending: boolean) => {
+      Object.assign(lightbulbState, change);
+      drawer.rerender(drawerElement(vi.fn()));
+      expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { place } }, wallControl: { pending } });
+      expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: place === null } });
+    };
+    expectBar({}, 'besideWall', false);
+    expectBar({ pending: true }, null, true);
+    expectBar({ pending: false }, 'besideWall', false); // It failed: back it comes.
+    expectBar({ pending: true }, null, true);
+    // The link lands before the connect is done. Nothing moves for either.
+    expectBar({ localConnected: true, pressAction: 'disconnect' }, null, true);
+    expectBar({ pending: false }, null, false);
+  });
 });
 
 describe('PlayDrawer relay board compatibility', () => {
@@ -2150,17 +2159,6 @@ describe('PlayDrawer controls position (#6229)', () => {
 // wall, so the dark board doesn't read as a Bluetooth failure.
 describe('PlayDrawer stale-climb hold', () => {
   const LAST_ON_WALL_AT = Date.parse('2026-10-20T08:00:00.000Z');
-
-  function connectedBluetooth(staleCurrentHold: { queueItemUuid: string; lastCurrentChangeAt: number } | null) {
-    return {
-      isConnected: true,
-      staleCurrentHold,
-      reassertWall: vi.fn(),
-      armUndoWallChangeToast: vi.fn(),
-      sendFramesToBoard: vi.fn(async () => true),
-      wallHeldByOtherUser: false,
-    };
-  }
 
   it('reads the held current climb as dark, re-lights it on a tap, with no last-on-the-wall line', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');

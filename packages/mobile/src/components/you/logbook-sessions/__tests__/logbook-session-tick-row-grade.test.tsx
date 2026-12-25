@@ -77,6 +77,12 @@ vi.mock('../../../../hooks/use-grade-format', () => ({
 vi.mock('../../../../lib/playlists/board-details-for-playlist', () => ({
   renderBoardToPlaylistConfig: () => ({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: [1, 20] }),
 }));
+// Its view is only layout, and pulls in react-native itself.
+vi.mock('../../../climb-later/ClimbLaterBookmarkView', () => ({
+  RowWithBookmark: () => null,
+  rowBodyBeforeBookmark: {},
+}));
+vi.mock('../../../climb-later/ClimbLaterBookmark', () => import('../../../../../test/climb-later-bookmark-stub'));
 vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
 vi.mock('../../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({ children }: { children?: ReactNode }) => createElement('div', null, children),

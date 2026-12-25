@@ -132,21 +132,65 @@ The states are drawn in `ClimbLaterOnVideo.stories.tsx`.
 
 ## Saving from a menu
 
-Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. It is the only way in on the player for spray walls and boards without lights.
+Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. On the player it is the only way in for spray walls and boards without lights.
 
 **What is saved.** The climb on the board the menu was opened on, at that board's angle. The mirror is the player's own when the menu is the player's, otherwise the climb's (`climb-later-target.ts`).
 
-**What the climber sees.** `useClimbLaterTaps` answers with a toast: "Saved to Climb later" with See list, "Removed from Climb later" with Undo, or why a save was lost. Whether a tap saves or removes is read from the store at the tap, so a quick double tap saves and takes off again.
+**What the climber sees.** `useClimbLaterTaps` answers with a toast: "Saved to Climb later" with See list, "Removed from Climb later" with Undo, or why it was lost: a lost save "didn't save", a lost removal "is still saved". Whether a tap saves or removes is read from the store at the tap, so a quick double tap saves and takes off again.
 
-**No toast over the player, a sheet, a modal screen or the Wall display.** iOS draws toasts behind those. There the tap gives a tick in the hand and a line for screen readers, and the row says the other thing the next time the menu opens. The menu's caller says when it is on the first three (`use-climb-later-action.ts`). `useClimbLaterTaps` knows the Wall display by itself, for every page on it. See list is part of the toast, so it is not offered there.
+**No toast over the player, a sheet, a modal screen, the Wall display or the summary after a session.** iOS draws toasts behind those. On the player the answer is [a line in its top bar](#saving-from-the-player). On the others the tap gives a tick in the hand and a line for screen readers, and the row says the other thing the next time the menu opens. The menu's caller says when it is on the first three (`use-climb-later-action.ts`). `useClimbLaterTaps` knows the other two by itself, for every page opened from them (`isWallDisplayOpen`, `isSessionSummaryOpen`). See list is part of the toast and of the player's line, so the others do not offer it.
 
-**A save that is lost.** A full list is known once the save is sent. With no signal that can be hours after the tap, on any screen. So the reason looks at what is on screen when it arrives: a toast where one can be seen (`isToastInSight`), otherwise a dialog that names the climb. `isToastInSight` knows the plain pages. Any other page counts as covering, because a dialog is seen everywhere.
+**A save that is lost.** A full list is known once the save is sent. With no signal that can be hours after the tap, on any screen. So the reason looks at what is on screen when it arrives (`useClimbLaterLoss`): a toast where one can be seen (`isToastInSight`), otherwise a dialog that names the climb. `isToastInSight` knows the plain pages. Any other page counts as covering, because a dialog is seen everywhere.
 
 **See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
 
 **In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it follows Share, because the first three rows there draw as icons side by side.
 
 **Counting.** `source` is `player` from the player's ⋯ and `climb_menu` from every other menu.
+
+## On other climbers' climbs
+
+A quiet bookmark, one tap to save. It is an outline until the climb is on the list, then filled. Nobody gets one on their own climbs: the climber's id is compared with the one the list is held for (`isClimbLaterViewer`), so a logbook that has not worked out yet that it is yours has none either. Hidden like the menu row: until the phone's list is read, when signed out, and on a server without Climb later.
+
+| Where | What it saves | `source` |
+| --- | --- | --- |
+| Session card on Home and in a profile's Sessions tab (`SessionFeedCard`) | The climb the card shows: the one in its video, else the hardest send | `feed` |
+| New-climb card (`NewClimbFeedCard`), on every page of it | That climb | `feed` |
+| A session's rows (`SessionTickRow`) | That climber's climb | `session` |
+| Someone else's logbook, by day or by session (`LogbookRow`, `LogbookSessionTickRow`) | That climber's climb | `logbook` |
+
+The angle and mirror are the ones that climber used. Workout sets and planned climbs have no bookmark, and neither have the Climbers card and a climb's logs, which are about the climb already on screen. A climb the server has no name for has none, because the list would never show it (`climbLaterTargetOfTick`).
+
+**On a row** it stands beside the press area, never inside or over it (`RowWithBookmark`), because the row owns tap, hold and swipe. The name gives up the room, about 40 pt, and the grade keeps its width. With a bookmark the grade ends 52 pt from the edge on every kind of row, drawn or text only: 44 for the bookmark's touch area and 8 that stay on the body, because a hold lifts the body without the bookmark. The glyph stands 8 pt toward the grade in its touch area. The lifted copy is about 8% larger and lies over the bookmark, and a glyph in the middle showed past its edge. A row with none is laid out as if there were no bookmarks: its host gets `undefined` from `useRowBookmark`, not an element that draws nothing. The place stays empty, so the grades keep one column, on your own rows in a session with several climbers and on a climb without a name beside others that have one.
+
+**On a card** the bookmark stands by the line with the name and the grade, within 8 pt of it at the default text size (`bookmarkTop`). A card with fewer lines under the name has a larger value, and a video on the session card picks its own by the lines it shows. The whole 44 pt touch area is inside the card, with the glyph at its edge. A page of the batch carousel cuts off anything that sticks out.
+
+**What a tap says.** The first three saves on a phone show the menu's toast (`bookmark-toasts.ts`). A save that is lost does not count as one of them, also when a full list refuses it hours later. After that the filled bookmark says it, with a tick in the hand and a line for screen readers. Taking a climb off shows no toast, unless the toast of its save is still up, from the bookmark or from a menu: then "Removed from Climb later" with Undo replaces it. On the Wall display and on pages opened from the summary after a session, where iOS draws a toast behind, every tap is quiet and no toast is used up. A lost save or removal always says why.
+
+**Screen readers** skip the bookmark on a row, because the row's menu has the same action. A row whose climb cannot be drawn has no menu, so there the bookmark is read out. On a card it is always a button of its own, "Climb later" and the climb's name.
+
+**Cost.** Each bookmark, and each row's menu, listens to its own climb in the store. In a list of 500, a save draws again only the rows of that climb.
+
+## Saving from the player
+
+**Who sees a button.** A climber who is signed in, with the list ready, on a board with lights, while their phone holds no board. That is when a climb is worth keeping for later. `resolveClimbLaterOffer` (`play-drawer/climb-later-on-player.ts`) decides whether, `resolveActionBarLayout` where:
+
+| The wall button says | Climb later |
+| --- | --- |
+| Put on board with no link (`connect`), or on a preview (`put_on_wall`), Switch to {board} (`switch_board`), Put on the gym's board (`move_to_board`) | A round bookmark after the wall button, as tall as it is |
+| Nothing: no board picked, or no Bluetooth | A full-width button in that row |
+| Anything else: the climb on screen is already up, or already the crew's | In ⋯ |
+| The busy-wall question, or Fell / Sent in a block | In ⋯ |
+
+**While the phone connects** the bookmark is away, and it is back if that fails. The wall button widens over its place and ignores presses until the connect is done. If the bookmark left only once the link landed, a tap meant for it would hit Disconnect. The full-width button stays as long as there is no wall button to take its place.
+
+With the bulb chosen the bookmark is last in the bulb's row. Beside a MiniPlayer it is in the wall button's row, wherever that is. The row and the board keep their size. The bookmark is violet, and turns grey with a filled glyph once the climb is saved.
+
+**The climber's own button.** View options has a Climb later switch for the player and the MiniPlayer, off until they turn it on. With it on the player's bar, the bookmark and the wide button are not drawn: one action, one control.
+
+**The answer** is a line in the top bar, for five seconds: "Saved to Climb later · See list", "Removed from Climb later", or why the tap was lost, in the words the toasts use (`useClimbLaterLossWords`). A full list also leads to the list. While a screen reader is on the line stays until the climb changes. It covers the standing notes on line 2. It gives way to an outage and to what the wall is doing: the busy-wall question, the board let go mid-drive, a crewmate's put-up. It belongs to the climb that was tapped, so a swipe takes it down. A tap that is lost is said in that line only while the climber can read it there. With another climb up, the player closed, a page or a sheet over it, or the wall's own news on the line, `useClimbLaterLoss` says it, as for every other surface. It is never said twice. The bar, the bookmark and the player's ⋯ all run the same tap (`use-player-climb-later.ts`).
+
+**A save does not draw the board again.** The player reads only whether the list is ready. The button reads its own climb, and the line reads a small store of its own (`climb-later-news.ts`).
 
 ## On the phone
 
@@ -157,7 +201,9 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 | Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
 | What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
 | The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+| The bookmark on other climbers' climbs | `ClimbLaterBookmark.tsx` in `packages/mobile/src/components/climb-later` |
 | A tap that answers with a toast | `useClimbLaterTaps()` in `packages/mobile/src/hooks/use-climb-later-taps.ts` |
+| The player's tap, and the line that answers it | `use-player-climb-later.ts` and `PlayerTopCaption.tsx` in `packages/mobile/src/components/play-drawer` |
 | See list, from any screen | `useGoToClimbLaterList()` in `packages/mobile/src/hooks/use-go-to-climb-later-list.ts` |
 | Whether a toast can be seen now | `isToastInSight()` in `packages/mobile/src/lib/toast-in-sight.ts` |
 | Counts for a tile or a menu row | `packages/mobile/src/hooks/use-climb-later-saves.ts` |
@@ -194,6 +240,7 @@ Known limits:
 - A save whose request the phone gave up on can still be handled by the server after the last clear. It shows on the list again and can be taken off by hand.
 - A climb saved while Clear list runs stays, unless this phone's clock is ahead of the server's. The server then dates the save before the clear, and the last clear takes it off.
 - Online, a refresh that was already asked for when Undo is tapped can hide the row again until the outbox has sent the save. So can the read after an Undo on a weak signal, when that request gets through.
+- A session or logbook does not say that a climb is another setter's draft, so its row has a bookmark. The save is kept, but the list never shows it.
 - When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
 
 **After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.

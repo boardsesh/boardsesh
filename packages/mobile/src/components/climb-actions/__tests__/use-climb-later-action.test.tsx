@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   tell: vi.fn(async () => {}),
   /** The app's stack, bottom first. */
   stack: ['(tabs)'],
+  /** The pages of the tab that is open. */
+  tab: ['index'],
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
@@ -36,7 +38,13 @@ const navigationRef = {
   getRootState: () => ({
     key: 'app',
     index: mocks.stack.length - 1,
-    routes: mocks.stack.map((name) => ({ name })),
+    routes: mocks.stack.map((name) => ({
+      name,
+      state:
+        name === '(tabs)'
+          ? { key: 'tab', index: mocks.tab.length - 1, routes: mocks.tab.map((page) => ({ name: page })) }
+          : undefined,
+    })),
   }),
 };
 vi.mock('expo-router', () => ({ useRouter: () => router, useNavigationContainerRef: () => navigationRef }));
@@ -69,6 +77,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.request.mockReset().mockResolvedValue({});
   mocks.stack = ['(tabs)'];
+  mocks.tab = ['index'];
   end = startClimbLaterSession({
     userId: 'viewer',
     queryClient: new QueryClient(),
@@ -143,6 +152,33 @@ describe('a tap where a toast can be seen', () => {
   });
 });
 
+describe('a removal that is lost', () => {
+  const quiet = { dismissSourceSheet: vi.fn(async () => ({ status: 'dismissed' as const })) };
+  it.each([
+    ['with a toast', {}],
+    ['quietly', quiet],
+  ])('says the climb is still saved, after a tap answered %s', async (_name, args) => {
+    run();
+    await settle();
+    mocks.request.mockRejectedValue(new Error('offline'));
+    run(args);
+    await settle();
+    expect(climbLaterStore.getSave(REF)).toBeDefined();
+    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.notRemoved', 'error');
+  });
+
+  it('says a lost Undo did not save', async () => {
+    run({}, 2);
+    await settle();
+    mocks.request.mockRejectedValue(new Error('offline'));
+    const [, , , undo] = lastToast();
+    act(() => undo.onPress());
+    await settle();
+    expect(climbLaterStore.getSave(REF)).toBeUndefined();
+    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.failed', 'error');
+  });
+});
+
 describe('a tap where a toast would be hidden', () => {
   const dismiss = vi.fn(async () => ({ status: 'dismissed' as const }));
   it.each([
@@ -159,6 +195,13 @@ describe('a tap where a toast would be hidden', () => {
     expect(mocks.announce).toHaveBeenLastCalledWith('climbLater.removedFrom');
     expect(mocks.showToast).not.toHaveBeenCalled();
   });
+});
+
+it('speaks instead on a page opened from the summary after a session, which does not say it is one', () => {
+  mocks.tab = ['index', 'summary', 'users/[userId]/index'];
+  run({}, 2);
+  expect(mocks.announce.mock.calls).toEqual([['climbLater.savedTo'], ['climbLater.removedFrom']]);
+  expect(mocks.showToast).not.toHaveBeenCalled();
 });
 
 describe('a save that is lost, told where it can be read by then', () => {

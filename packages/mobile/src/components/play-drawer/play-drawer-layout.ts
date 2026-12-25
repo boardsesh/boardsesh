@@ -125,13 +125,16 @@ export function computeFitToHeightFirstScreenHeight({
 /**
  * Whether an item may sit below the fold: a plain player button or the gap
  * between them. The wall button never folds (#6956, Marco's call): a preview's
- * Put on the wall is the only way to commit it, so it stays on screen. The
+ * Put on the wall is the only way to commit it, so it stays on screen. Nor does
+ * the wide Climb later: it is there to be seen. The
  * `never` default makes a new kind of item a compile error here, so it stays
  * on screen until someone decides otherwise.
  */
 function isPlainSecondaryRowItem(item: ActionBarSecondaryItem): boolean {
   switch (item) {
     case 'mirror':
+    case 'climbLater':
+    case 'climbLaterBeside':
     case 'favorite':
     case 'queue':
     case 'share':
@@ -140,6 +143,7 @@ function isPlainSecondaryRowItem(item: ActionBarSecondaryItem): boolean {
     case 'spacer':
       return true;
     case 'wallControl':
+    case 'climbLaterWide':
       return false;
     default: {
       const unhandled: never = item;

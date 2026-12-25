@@ -26,6 +26,8 @@ import { useLogbookSessionActions } from './use-logbook-session-actions';
 
 export type UseLogbookSessionListOptions = {
   logbookFeed: Pick<LogbookFeed, 'listRows' | 'viewOptions' | 'sessionIdPages' | 'sessionMode'>;
+  /** Whose logbook it is. */
+  userId: string | undefined;
   viewerIsOwner: boolean;
   entryHandlers: LogbookEntryHandlers;
   fontScale: number;
@@ -35,6 +37,7 @@ const NO_SESSION_SCREEN_ROWS: LogbookSessionScreenRows = { rows: [], stickyHeade
 
 export function useLogbookSessionList({
   logbookFeed,
+  userId,
   viewerIsOwner,
   entryHandlers,
   fontScale,
@@ -113,6 +116,8 @@ export function useLogbookSessionList({
                 onOpenActions={onOpenActions}
                 onEdit={onEdit}
                 onDeleteRequest={onDeleteRequest}
+                canSaveForLater={!viewerIsOwner}
+                climberId={userId}
               />
             );
           }
@@ -126,12 +131,15 @@ export function useLogbookSessionList({
                 onOpenActions={onOpenActions}
                 onEdit={onEdit}
                 onDeleteRequest={onDeleteRequest}
+                canSaveForLater={!viewerIsOwner}
+                climberId={userId}
               />
             </LogbookSessionCardCell>
           );
       }
     },
     [
+      userId,
       viewerIsOwner,
       fontScale,
       headerDetails,
