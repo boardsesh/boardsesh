@@ -49,11 +49,13 @@ const hasNext = ({ ahead }: Turn) => ahead === 'loading' || ahead === 'loaded';
 export function hear(turn: Turn, index: number, news: VideoNews): Turn {
   const { active, ahead, isStalled } = turn;
   if (index === active + 1) {
-    if (news === 'failed' && hasNext(turn)) {
+    // They went back from it before it could play. It kept its player, and it is the next one now.
+    const isKept = turn.before === index;
+    if (news === 'failed' && (hasNext(turn) || isKept)) {
       // It starts over when they get there. By then it may have the phone to itself.
-      return { ...turn, ahead: 'given-up' };
+      return { ...turn, before: null, ahead: 'given-up' };
     }
-    return news === 'loaded' && ahead === 'loading' ? { ...turn, ahead: 'loaded' } : turn;
+    return news === 'loaded' && (ahead === 'loading' || isKept) ? { ...turn, before: null, ahead: 'loaded' } : turn;
   }
   if (index !== active) {
     return turn;

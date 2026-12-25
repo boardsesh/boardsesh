@@ -85,6 +85,18 @@ describe('links for a few videos at once', () => {
     expect(many.mock.calls[1][0]).not.toContain('video-3');
   });
 
+  it('asks by itself for one that is missing now, also when it has old links of it', async () => {
+    const { one, many, ask } = server();
+    await ask('video-1');
+    vi.advanceTimersByTime(5 * MINUTE);
+    many.mockImplementation(async (asked) =>
+      asked.flatMap((id) => (id === 'video-5' ? [] : { id, playback: linksOf(id) })),
+    );
+    await ask('video-3');
+    await ask('video-5');
+    expect([many.mock.calls.length, one.mock.calls]).toEqual([2, [['video-5']]]);
+  });
+
   it('asks one at a time from a server that does not know the question, and tries it once', async () => {
     const { one, many, ask } = server();
     many.mockRejectedValue(refused('GRAPHQL_VALIDATION_FAILED'));

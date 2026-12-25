@@ -15,6 +15,7 @@ export type AccountModelInput = {
   onChangeEmail?: () => void;
   resetRequired?: boolean;
   onEditProfile: () => void;
+  onReferrals: () => void;
   onExportData: () => void;
   onSignOut: () => void;
   onDeleteAccount: () => void;
@@ -64,6 +65,13 @@ export function buildAccountModel(input: AccountModelInput): MoreFormModel {
               },
             ]
           : []),
+        {
+          kind: 'nav',
+          key: 'referrals',
+          label: t('referralMobile:title'),
+          icon: 'account',
+          onPress: input.onReferrals,
+        },
       ],
     },
     {

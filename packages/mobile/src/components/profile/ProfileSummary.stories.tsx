@@ -1,3 +1,13 @@
+// The Profile summary over fixtures. For the largest text sizes, capture `points-large-text` with the
+// simulator's text size at its accessibility maximum (AX5): the Points rows wrap, never cut off, and
+// another climber's row puts the rung over the points.
+import type { ContributionStanding } from '@boardsesh/graphql/operations';
+import {
+  STORY_EMPTY_STANDING,
+  STORY_NEW_CLIMBER_STANDING,
+  STORY_PUBLIC_STANDING,
+  STORY_STANDING,
+} from '../../dev/fixtures/contributions';
 import {
   EMPTY,
   ESTABLISHED,
@@ -7,9 +17,14 @@ import {
   TYPICAL,
 } from '../../dev/fixtures/profile-summary-data';
 import { ProfileSummaryStory, type ProfileStoryBody } from '../../dev/fixtures/profile-summary-story';
+import { PUBLIC_POINTS_MOVED_UP, PublicPointsStory } from '../../dev/fixtures/public-points-story';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
-import type { StoryModule } from '../../dev/stories/types';
+import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import { PROFILE_SECTION_IDS } from '../../lib/profile-sections';
 import { GradePyramidCard } from './GradePyramidCard';
+import { ProfilePointsShelfView } from './points/ProfilePointsShelfView';
+import { PublicPointsShelf } from './points/PublicPointsShelf';
+import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 // The same climber once the card is closed anywhere, or with `logbook-import-onboarding` off.
@@ -22,6 +37,47 @@ const OFFLINE_ON_A_YEAR: ProfileStoryBody = {
   effectiveOffline: true,
   scope: { period: 'year', month: null, year: 2025, boardType: null },
 };
+
+// Story only: Points comes first so the shot shows it on the first screen. It ships after Logbook.
+const POINTS_MOVED_UP = ['points', ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'points')] as const;
+const noop = () => {};
+
+/** The typical Profile with the Points shelf, from the Your points fixtures. */
+function PointsShelfStory({
+  standing,
+  isPrivate = false,
+  ...controls
+}: StoryRenderControls & {
+  standing: ContributionStanding;
+  isPrivate?: boolean;
+}) {
+  const shelves = {
+    points: <ProfilePointsShelfView standing={standing} isPrivate={isPrivate} onOpen={noop} />,
+  };
+  return (
+    <ProfileSummaryStory
+      fixture={TYPICAL_WITHOUT_CARD}
+      body={{ kind: 'ready', sections: POINTS_MOVED_UP, shelves }}
+      {...controls}
+    />
+  );
+}
+
+/** The shelf at each progress line and another climber's, for the largest text sizes: no row cuts off. */
+function PointsShelfSizes() {
+  return (
+    <StoryPage ground="plain">
+      <StoryPageLabel>Rung 4 at 260 points</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_STANDING} onOpen={noop} />
+      <StoryPageLabel>12 points, below the first rung</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_NEW_CLIMBER_STANDING} onOpen={noop} />
+      <StoryPageLabel>No points yet</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_EMPTY_STANDING} onOpen={noop} />
+      <StoryPageLabel>Another climber: Rung 6 over 1,240 points</StoryPageLabel>
+      <PublicPointsShelf standing={STORY_PUBLIC_STANDING} onOpen={noop} />
+    </StoryPage>
+  );
+}
 
 /** The two chart cards on their own, at the extremes of the data. */
 function ChartSizes() {
@@ -134,6 +190,81 @@ const stories: StoryModule = {
           {...controls}
         />
       ),
+    },
+    points: {
+      name: 'Points shelf, Rung 4 at 260 points: Shown on your profile (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} {...controls} />,
+    },
+    pointsNewClimber: {
+      name: 'Points shelf, 12 points: first rung line (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_NEW_CLIMBER_STANDING} {...controls} />,
+    },
+    pointsEmpty: {
+      name: 'Points shelf, no points yet: what earns points (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} {...controls} />,
+    },
+    pointsLargeText: {
+      name: "Points shelves, yours at every line and another climber's: shoot at AX5",
+      render: () => <PointsShelfSizes />,
+    },
+    pointsPrivate: {
+      name: 'Points shelf, private account: only you see it (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} isPrivate {...controls} />,
+    },
+    publicLine: {
+      name: 'Another climber: "38 followers · 12 following · Rung 6"',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory {...controls} />,
+    },
+    publicShelf: {
+      name: 'Another climber: Points shelf, Rung 6 · 1,240 points (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} {...controls} />,
+    },
+    publicCompareSheet: {
+      name: 'Another climber, Points sheet open: Priya Rung 6 · 1,240 beside You Rung 4 · 260',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="onARung" {...controls} />,
+    },
+    publicCompareSheetLargeText: {
+      name: 'Another climber, Points sheet open, Alexander beside You: shoot at AX5 in de and fr',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="onARung" longOwnerName {...controls} />
+      ),
+    },
+    publicCompareSheetNewViewer: {
+      name: 'Another climber, Points sheet open: You at 12 points, first rung at 25',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="new" {...controls} />,
+    },
+    editSections: {
+      name: 'Edit sections: the Points row and what hiding changes',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <ProfileSectionsSheet visible onClose={noop} pointsAvailable onPresented={onReady} />,
     },
     charts: {
       name: 'Grade pyramid and weekly bars at the extremes',

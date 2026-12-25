@@ -45,6 +45,7 @@ export function AccountSettingsScreen() {
             hapticLight();
             router.push('/settings/edit');
           },
+          onReferrals: () => router.push('/referrals'),
           onExportData: () => {
             hapticLight();
             router.push('/settings/export');

@@ -51,6 +51,7 @@ export type NotificationType =
   | 'beta_link_taken_off'
   | 'beta_link_report_taken_off'
   | 'beta_link_report_left_on'
+  | 'referral_milestone'
   | 'vote_on_climb_video'
   | 'comment_on_climb_video';
 

@@ -19,6 +19,8 @@ import {
   jobQueueTransactionAdapter,
   type BackgroundWorkerRole,
 } from './background-jobs';
+import { CONTRIBUTION_POINTS_QUEUES } from './contribution-points-queue';
+export { CONTRIBUTION_POINTS_QUEUE } from './contribution-points-queue';
 import { PROVIDER_SYNC_GRANTS, ROUTINE_PROVIDER_EXTRA_GRANTS } from './provider-sync-grants';
 import { PRODUCT_QUEUES } from './push-sweep-queues';
 import { USER_DATA_EXPORT_GRANTS } from './user-data-export-grants';
@@ -674,12 +676,6 @@ export async function initializeJobQueueSchema(
     });
     const { policy: _popularPolicy, ...mutablePopularOptions } = POPULAR_BOARD_CONFIGS_REFRESH_QUEUE_OPTIONS;
     await boss.updateQueue(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, mutablePopularOptions);
-    await boss.createQueue(CLIMB_POPULARITY_REFRESH_QUEUE, {
-      partition: false,
-      ...CLIMB_POPULARITY_REFRESH_QUEUE_OPTIONS,
-    });
-    const { policy: _climbPopularityPolicy, ...mutableClimbPopularityOptions } = CLIMB_POPULARITY_REFRESH_QUEUE_OPTIONS;
-    await boss.updateQueue(CLIMB_POPULARITY_REFRESH_QUEUE, mutableClimbPopularityOptions);
     await boss.createQueue(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, {
       partition: false,
       ...PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE_OPTIONS,
@@ -697,6 +693,8 @@ export async function initializeJobQueueSchema(
       [DIRECTORY_REPORT_SWEEP_QUEUE, DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS],
       ...PRODUCT_QUEUES,
       [PARTNER_CONNECTION_NOTICES_QUEUE, PARTNER_CONNECTION_NOTICES_OPTIONS],
+      [CLIMB_POPULARITY_REFRESH_QUEUE, CLIMB_POPULARITY_REFRESH_QUEUE_OPTIONS],
+      ...CONTRIBUTION_POINTS_QUEUES,
     ] as const) {
       await boss.createQueue(queue, { partition: false, ...options });
       const { policy: _policy, ...mutableOptions } = options;

@@ -201,6 +201,31 @@ describe('the next video', () => {
     expect([numbers(), player(1).readsAhead.at(-1)]).toEqual([[1, 2], 1]);
   });
 
+  it('stays when it got ready only after they went back from it, and the one in front runs dry', async () => {
+    vi.useFakeTimers();
+    const most = await mostWhile(async () => {
+      await open();
+      await list.dragsTo(1);
+      await list.dragsTo(0);
+      await loads(1);
+      await starts(0);
+      await runsDry(0);
+    });
+    expect([most, numbers(), player(1).readsAhead.at(-1), players.length]).toEqual([2, [1, 2], 1, 2]);
+  });
+
+  it('is a clean start for them when it failed only after they went back from it', async () => {
+    await open();
+    await list.dragsTo(1);
+    await list.dragsTo(0);
+    becomes(stream(1), 'error');
+    await settled();
+    await starts(0);
+    expect(numbers()).toEqual([1]);
+    await list.dragsTo(1);
+    expect([on(1).queryByRole('button', { name: 'Try again' }), numbers()]).toEqual([null, [1, 2]]);
+  });
+
   it('is a clean start for them when it did not load', async () => {
     await open();
     await starts(0);
