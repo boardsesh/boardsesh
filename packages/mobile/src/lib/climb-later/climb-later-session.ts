@@ -110,16 +110,14 @@ export function startClimbLaterSession(session: ClimbLaterSession): () => void {
   };
 }
 
-// Without the outbox nothing keeps two taps on one climb in order: a remove that
-// overtook its save would leave the climb saved with an empty button.
+// Without the outbox nothing keeps two taps in order: a remove that overtook its
+// save would leave the climb saved with an empty button. One line for the whole
+// account, because a climb and its duplicates have different uuids and the remove
+// may name another one than the save after it.
 const networkWrites = new Map<string, Promise<void>>();
 
-function writeOverNetwork(
-  session: ClimbLaterSession,
-  target: ClimbLaterRef,
-  request: () => Promise<unknown>,
-): Promise<void> {
-  const key = `${session.userId}:${target.boardType}:${target.climbUuid}`;
+function writeOverNetwork(session: ClimbLaterSession, request: () => Promise<unknown>): Promise<void> {
+  const key = session.userId;
   const send = async () => {
     if (activeSession !== session) {
       throw new Error('Account changed before a Climb later write was sent');
@@ -153,7 +151,7 @@ async function writeSave(
     return;
   }
   const { boardType, climbUuid, angle, isMirror, savedAt } = save;
-  await writeOverNetwork(session, save, () =>
+  await writeOverNetwork(session, () =>
     getHttpClient().request<AddClimbLaterMutationResponse, AddClimbLaterMutationVariables>(ADD_CLIMB_LATER, {
       input: { boardType, climbUuid, angle, isMirror, savedAt: sendableSavedAt(savedAt) },
     }),
@@ -173,7 +171,7 @@ async function writeRemoval(
   }
   // One is enough here: the server takes every duplicate of the climb off with it.
   const { boardType, climbUuid } = saves[0];
-  await writeOverNetwork(session, saves[0], () =>
+  await writeOverNetwork(session, () =>
     getHttpClient().request<RemoveClimbLaterMutationResponse, RemoveClimbLaterMutationVariables>(REMOVE_CLIMB_LATER, {
       input: { boardType, climbUuid, savedAt: savedAtOfRemoval(saves) },
     }),

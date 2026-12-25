@@ -189,6 +189,27 @@ describe('a tap without the local database', () => {
     expect(isSaved()).toBe(false);
   });
 
+  it('sends taps on two rows of one climb in order, whichever uuid each names', async () => {
+    const held = heldRequests();
+    const older = { ...CLIMB, savedAt: '2026-12-01T09:00:00.000Z' };
+    const newer = { ...CLIMB, climbUuid: 'old', canonicalUuid: 'one', savedAt: '2026-12-01T10:00:00.000Z' };
+    climbLaterStore.replaceAll([older, newer], climbLaterStore.getWriteStamp());
+    // The remove names the duplicate, its newest save. The save names the tapped row.
+    const written = [1, 2, 3].map(async () => toggleClimbLater(CLIMB, 'list')?.saved);
+    const sent = () => mocks.request.mock.calls.map(([query, { input }]) => [query, input.climbUuid]);
+    await flush();
+    expect(sent()).toEqual([[REMOVE_CLIMB_LATER, 'old']]);
+    held[0].resolve({});
+    await flush();
+    expect(sent().slice(1)).toEqual([[ADD_CLIMB_LATER, 'one']]);
+    held[1].resolve({});
+    await flush();
+    expect(sent().slice(2)).toEqual([[REMOVE_CLIMB_LATER, 'one']]);
+    held[2].resolve({});
+    expect(await Promise.all(written)).toEqual([true, true, true]);
+    expect(isSaved()).toBe(false);
+  });
+
   it('keeps the newest tap when an old one fails late', async () => {
     const held = heldRequests();
     const written = [1, 2, 3].map(async () => toggleClimbLater(CLIMB, 'video')?.saved);
