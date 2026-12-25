@@ -148,56 +148,26 @@ describe('a finger on what stands over the video', () => {
     }
   });
 
-  it('has the gym above See list, and none of the one is under a finger on the other', () => {
-    const saved: SavedLineProps = { words: 'Saved', action: { label: 'See list', onPress: () => {} } };
-    for (const note of [null, 'Only some see this']) {
-      names({ gym: GYM, note, saved });
-      const gym = screen.getByRole('button', { name: 'Open Blochaus' });
+  it('has See list above all of them, in a box of its own', () => {
+    const action = { label: 'See list', onPress: () => {} };
+    const all = { gym: GYM, onOpenClimb: () => {}, follow: <button>Follow</button> };
+    const lines: SavedLineProps[] = [
+      { words: 'Saved', action },
+      { words: 'It is full.', isWrong: true, action },
+    ];
+    for (const saved of lines) {
+      const [line, climber] = names({ ...all, saved }).firstElementChild!.children;
       const list = screen.getByRole('button', { name: 'See list' });
-      const [ofGym, ofList] = [gym, list].map((each) => JSON.parse(each.getAttribute('data-slop') ?? '{}'));
-      const { marginBottom = 0 } = styleOf(gym) as { marginBottom?: number };
-      const gap = Number(styleOf(gym.parentElement).gap);
-      const between = Number(marginBottom) + gap + (note ? 18 + gap : 0);
-      expect(ofGym.bottom + ofList.top).toBeLessThanOrEqual(between);
-      expect(ofGym.top + 18 + ofGym.bottom).toBeGreaterThanOrEqual(24);
-      expect(ofList.top + 18 + ofList.bottom).toBeGreaterThanOrEqual(44);
+      expect([line?.contains(list), climber?.contains(screen.getByText('Follow'))]).toEqual([true, true]);
+      // Its touch ends with its box, and no margin pulls that over the climber or over Follow.
+      const slop = JSON.parse(list.getAttribute('data-slop') ?? '{}');
+      const { paddingTop, paddingBottom } = styleOf(list.parentElement);
+      expect([paddingTop, paddingBottom]).toEqual([slop.top, slop.bottom]);
+      expect(slop.top + 18 + slop.bottom).toBeGreaterThanOrEqual(44);
+      const boxes = [line, ...(line?.querySelectorAll('[data-style]') ?? [])].map((each) => styleOf(each ?? null));
+      expect(boxes.flatMap((box) => Object.keys(box)).filter((key) => key.startsWith('margin'))).toEqual([]);
       cleanup();
     }
-  });
-
-  it('does nothing for a finger that lands where the names just moved', () => {
-    vi.useFakeTimers();
-    const [onOpen, onOpenClimb] = [vi.fn(), vi.fn()];
-    const shown = (saved: SavedLineProps | null) => (
-      <VideoNames
-        name="Morgan"
-        face={{ name: 'Morgan', avatarUrl: null }}
-        climbName="Left Hand First"
-        climbLine="V6 · 40°"
-        onOpenClimb={onOpenClimb}
-        place="Kilter Fullride · Blochaus"
-        gym={{ name: 'Blochaus', onOpen }}
-        saved={saved}
-      />
-    );
-    const tapBoth = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Open Blochaus' }));
-      fireEvent.click(screen.getByRole('button', { name: /Left Hand First/ }));
-      return [onOpen.mock.calls.length, onOpenClimb.mock.calls.length];
-    };
-    const { rerender } = render(shown(null));
-    expect(tapBoth()).toEqual([1, 1]);
-    for (const [saved, taps] of [
-      [{ words: 'Saved', action: null }, 2],
-      [{ words: 'It did not save.', action: null, isWrong: true }, 3],
-      [null, 4],
-    ] as const) {
-      rerender(shown(saved));
-      expect(tapBoth()).toEqual([taps - 1, taps - 1]);
-      vi.advanceTimersByTime(500);
-      expect(tapBoth()).toEqual([taps, taps]);
-    }
-    vi.useRealTimers();
   });
 
   it('leaves the climb its reach where the place is only words', () => {

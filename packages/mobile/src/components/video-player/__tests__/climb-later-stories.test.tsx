@@ -84,14 +84,14 @@ import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import stories from '../ClimbLaterOnVideo.stories';
 
 const registry = buildStoryRegistry([{ path: 'video-player/ClimbLaterOnVideo.stories.tsx', module: stories }]);
-const PLACE = 'Kilter Fullride · Blochaus';
+const PLACE = 'Kilter Fullride · Chalk Barn';
 const FAILED = "That didn't save. Try again.";
 
 afterEach(cleanup);
 
 it.each([
   ['not-saved', ['Climb later', 'Kilter', 'Compare'], ['See list']],
-  ['just-saved', ['Saved', PLACE, 'Saved to Climb later· See list', 'Compare'], []],
+  ['just-saved', ['Saved', PLACE, 'Saved to Climb laterSee list', 'Compare'], []],
   ['saved', ['Saved', 'Kilter'], ['See list']],
   ['failed', ['Climb later', PLACE, FAILED], ['See list']],
   ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', FAILED]],

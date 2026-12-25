@@ -43,35 +43,34 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it.each([
-  ['ios', "That didn't save. Try again."],
-  // The bar of the sheet is read out by Android itself.
-  ['android', 'Saved to Climb later'],
-] as const)('saves the climb of their own video from its sheet, and says there why not, on %s', async (os, said) => {
-  native.os = os;
-  // The harness has a stand-in for the sheet, and for the climb it shows.
-  vi.doUnmock('../use-climb-sheet');
-  vi.doMock('../use-video-climb', () => {
-    const known = { climb: climbs[0], board };
-    return { useVideoClimb: () => known };
-  });
-  vi.doMock('expo-router', () => ({
-    router: { push: () => {} },
-    useRouter: () => ({ push: () => {} }),
-    useIsFocused: () => app.focused,
-  }));
-  const { VideoScreen } = await import('../VideoScreen');
-  openVideo({ video: shownRow(myRow()) });
-  render(<VideoScreen id="video-1" onClose={() => {}} />);
-  await act(async () => {});
-  expect(screen.queryByRole('button', { name: 'Climb later' })).toBeNull();
+it.each(['ios', 'android'] as const)(
+  'saves their own climb from its sheet, and says there why not, on %s',
+  async (os) => {
+    native.os = os;
+    // The harness has a stand-in for the sheet, and for the climb it shows.
+    vi.doUnmock('../use-climb-sheet');
+    vi.doMock('../use-video-climb', () => {
+      const known = { climb: climbs[0], board };
+      return { useVideoClimb: () => known };
+    });
+    vi.doMock('expo-router', () => ({
+      router: { push: () => {} },
+      useRouter: () => ({ push: () => {} }),
+      useIsFocused: () => app.focused,
+    }));
+    const { VideoScreen } = await import('../VideoScreen');
+    openVideo({ video: shownRow(myRow()) });
+    render(<VideoScreen id="video-1" onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: 'Climb later' })).toBeNull();
 
-  await press('Floats Your Boat, V3 · 40°');
-  await press('Save to Climb later');
-  expect(saves.taps.map(({ action, climb }) => [action, climb.climbUuid])).toEqual([['added', 'climb-1']]);
-  expect(screen.getByRole('button', { name: 'Remove from Climb later' })).toBeTruthy();
-  lose('failed');
-  expect(screen.getByTestId('sheet-top-bar-error').textContent).toBe("That didn't save. Try again.");
-  expect(native.said.at(-1)).toBe(said);
-  expect(screen.getByRole('button', { name: 'Save to Climb later' })).toBeTruthy();
-});
+    await press('Floats Your Boat, V3 · 40°');
+    await press('Save to Climb later');
+    expect(saves.taps.map(({ action, climb }) => [action, climb.climbUuid])).toEqual([['added', 'climb-1']]);
+    expect(screen.getByRole('button', { name: 'Remove from Climb later' })).toBeTruthy();
+    lose('failed');
+    expect(screen.getByTestId('sheet-top-bar-error').textContent).toBe("That didn't save. Try again.");
+    expect(native.said.at(-1)).toBe("That didn't save. Try again.");
+    expect(screen.getByRole('button', { name: 'Save to Climb later' })).toBeTruthy();
+  },
+);

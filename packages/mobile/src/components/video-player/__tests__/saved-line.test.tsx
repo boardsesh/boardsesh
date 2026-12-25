@@ -23,15 +23,16 @@ vi.mock('../../video-compare/CompareText', () => ({
   CompareText: ({ color, children }: Glyph & { children?: ReactNode }) => <span data-color={color}>{children}</span>,
 }));
 
+import { COMPARE_TEXT_SCALE } from '../../video-compare/compare-styles';
 import { styleOf } from '../../video-post/__tests__/fake-native';
-import { pageLayout, RAIL_WIDTH, UNDER_NAMES } from '../page-layout';
+import { pageLayout, RAIL_WIDTH } from '../page-layout';
 import type { SavedLineProps } from '../SavedLine';
-import { VideoNames } from '../VideoNames';
+import { VideoNames, type VideoNamesProps } from '../VideoNames';
 import { VideoRail, type RailButton } from '../VideoRail';
 
 type Glyph = { name?: string; color?: string };
 type Pressed = { accessibilityLabel?: string; hitSlop?: object; children?: ReactNode };
-const page = (saved: SavedLineProps | null, own: { line?: string; note?: string } = {}) => (
+const page = (saved: SavedLineProps | null, own: Partial<VideoNamesProps> = {}) => (
   <VideoNames
     name="Morgan"
     face={{ name: 'Morgan', avatarUrl: null }}
@@ -44,7 +45,12 @@ const page = (saved: SavedLineProps | null, own: { line?: string; note?: string 
   />
 );
 const SAVED: SavedLineProps = { words: 'Saved', action: { label: 'See list', onPress: () => {} } };
-/** The boxes on the page under the names, from the top. */
+const FULL: SavedLineProps = { ...SAVED, words: 'The list is full.', isWrong: true };
+const SE = [
+  { width: 375, height: 667 },
+  { top: 20, bottom: 0, left: 0, right: 0 },
+] as const;
+/** The boxes on the page, from the top. */
 const rows = () => [...(document.querySelector('[data-style]')?.children ?? [])].map((each) => each.textContent);
 
 afterEach(cleanup);
@@ -61,96 +67,101 @@ describe('the line of a save', () => {
     }
   });
 
-  it('gives See list the 44 points of a finger, inside the box it is in', () => {
-    render(page(SAVED));
-    const button = screen.getByRole('button', { name: 'See list' });
-    const { top, bottom } = JSON.parse(button.getAttribute('data-slop') ?? '{}');
-    const FOOTNOTE = 18;
-    expect(top + FOOTNOTE + bottom).toBeGreaterThanOrEqual(44);
-    // Android hears nothing outside of that box.
-    const { paddingTop, paddingBottom } = styleOf(button.parentElement);
-    expect([paddingTop, paddingBottom]).toEqual([top, bottom]);
+  it('leaves the names where they are, with and without it', () => {
+    const html = () => [...(document.querySelector('[data-style]')?.children ?? [])].map((each) => each.outerHTML);
+    const gym = { name: 'Chalk Barn', onOpen: () => {} };
+    for (const own of [{}, { gym }, { gym, note: 'Only some see this' }, { line: 'Posting', note: 'Almost there' }]) {
+      const { rerender } = render(page(null, own));
+      const [before, box] = [html(), styleOf(document.querySelector('[data-style]'))];
+      for (const saved of [SAVED, FULL]) {
+        rerender(page(saved, own));
+        expect(rows()[0]).toContain(saved.words);
+        expect(html().slice(1)).toEqual(before);
+        expect(styleOf(document.querySelector('[data-style]'))).toEqual(box);
+      }
+      rerender(page(null, own));
+      expect(html()).toEqual(before);
+      cleanup();
+    }
+    // They stand on the bottom, so what is on top of them moves nothing.
+    expect(Object.keys(pageLayout(...SE, null).names).sort()).toEqual(['bottom', 'left', 'width']);
   });
 
-  it('comes under the board, which stays, and leaves nothing empty there when it goes', () => {
-    const { rerender } = render(page(null));
-    const before = rows();
-    expect(before.slice(-1)).toEqual(['Kilter']);
-    rerender(page(SAVED));
-    expect(rows()).toEqual([...before, 'Saved· See list']);
-    rerender(page(null));
-    expect(rows()).toEqual(before);
-  });
-
-  it('is white with a warning in front when it did not work, and its button starts without a dot', () => {
-    render(page({ ...SAVED, words: 'The list is full.', isWrong: true }));
-    const words = screen.getByText('The list is full.');
+  it('is white with a warning in front when it did not work, with the button under the words', () => {
+    render(page(FULL));
+    const words = screen.getByText(FULL.words);
     const warning = screen.getByTestId('warning');
     expect([words, warning].map((each) => each.getAttribute('data-color'))).toEqual(['#FFFFFF', '#FFFFFF']);
     expect(warning.compareDocumentPosition(words)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByRole('button', { name: 'See list' }).textContent).toBe('See list');
+    // One column for both, and the warning beside it.
+    const column = screen.getByRole('button', { name: 'See list' }).parentElement;
+    expect(column?.contains(words)).toBe(true);
+    expect(column?.contains(warning)).toBe(false);
+    expect(styleOf(column)).toMatchObject({ alignItems: 'flex-start' });
+    expect(styleOf(column).flexDirection).toBeUndefined();
     cleanup();
     render(page(SAVED));
     expect(screen.queryByTestId('warning')).toBeNull();
   });
 
-  describe('the plate of one that did not work', () => {
-    const wrong = { ...SAVED, words: 'The list is full.', isWrong: true };
-    const plate = () => screen.getByTestId('saved-line-plate');
-    const SE = pageLayout({ width: 375, height: 667 }, { top: 20, bottom: 0, left: 0, right: 0 }, null);
-
-    it('is there for a problem only', () => {
-      const { rerender } = render(page(SAVED));
-      expect(screen.queryByTestId('saved-line-plate')).toBeNull();
-      rerender(page({ ...wrong, action: null }));
-      expect(plate()).toBeTruthy();
-      rerender(page(wrong));
-      expect(plate()).toBeTruthy();
-    });
-
-    it('is behind the words, as wide as they are, and moves nothing', () => {
-      render(page(wrong));
-      expect(plate().compareDocumentPosition(screen.getByText('The list is full.'))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
-      expect(styleOf(plate())).toMatchObject({ position: 'absolute', pointerEvents: 'none' });
-      const { alignSelf, ...line } = styleOf(plate().parentElement);
-      expect(alignSelf).toBe('flex-start');
+  it('has no dot, which would be left alone when the button goes to the next line', () => {
+    for (const saved of [SAVED, FULL]) {
+      render(page(saved));
+      expect(rows()[0]).toBe(`${saved.words}See list`);
       cleanup();
-      render(page(SAVED));
-      expect(line).toEqual(styleOf(screen.getByRole('button', { name: 'See list' }).parentElement));
-    });
+    }
+  });
 
-    it('stays off the climb above it, the rail and the scrubber', () => {
-      render(page(wrong));
-      const { top, bottom, left, right } = styleOf(plate()) as Record<string, number>;
-      const { paddingTop, paddingBottom } = styleOf(plate().parentElement) as Record<string, number>;
-      const { gap } = styleOf(document.querySelector('[data-style]')) as Record<string, number>;
-      const around = paddingTop - top;
-      expect([paddingBottom - bottom, -left, -right]).toEqual([around, around, around]);
-      expect(around).toBeGreaterThan(0);
-      expect(around).toBeLessThanOrEqual(gap);
-      expect(SE.names.left + SE.names.width + around).toBeLessThan(SE.rail.left);
-      // Under the names is what the scrubber leaves free.
-      expect(around).toBeLessThan(UNDER_NAMES);
-    });
+  describe('its plate', () => {
+    const plate = () => screen.getByTestId('saved-line-plate');
 
-    it('makes white words readable on a white wall, at the top line of the longest text on a small phone', () => {
-      render(page(wrong));
+    it.each([
+      ['a save', SAVED],
+      ['a full list', FULL],
+      ['a problem without a button', { ...FULL, action: null }],
+    ])('makes %s readable on a white wall, without any help of the fade', (_what, saved) => {
+      render(page(saved));
+      expect(plate().compareDocumentPosition(screen.getByText(saved.words))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       const [, grey, , , alpha] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(
         String(styleOf(plate()).backgroundColor),
       ) as unknown as string[];
-      // Four lines of 18 in German, 53 above the end of a fade that is 219 high and 0.65 black there.
-      const wall = 255 * (1 - 0.65 * (1 - (53 + 4 * 18) / 219));
-      const behind = (Number(grey) * Number(alpha) + wall * (1 - Number(alpha))) / 255;
+      const behind = (Number(grey) * Number(alpha) + 255 * (1 - Number(alpha))) / 255;
       const luminance = ((behind + 0.055) / 1.055) ** 2.4;
       expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(4.5);
     });
-  });
 
-  it('comes under how their own video is doing, which stays', () => {
-    render(page(SAVED, { line: 'Posting', note: 'Almost there' }));
-    expect(rows().slice(-2)).toEqual(['PostingAlmost there', 'Saved· See list']);
+    it('is as wide as the words, and stays off the climber and the rail', () => {
+      for (const saved of [SAVED, FULL]) {
+        render(page(saved));
+        const { top, bottom, left, right, ...style } = styleOf(plate()) as Record<string, number>;
+        expect([style.position, style.pointerEvents]).toEqual(['absolute', 'none']);
+        expect(styleOf(plate().parentElement).alignSelf).toBe('flex-start');
+        const { paddingTop, paddingBottom } = styleOf(
+          screen.getByRole('button', { name: 'See list' }).parentElement,
+        ) as Record<string, number>;
+        const around = paddingTop - top;
+        expect(around).toBeGreaterThan(0);
+        expect([bottom, paddingBottom, -left, -right]).toEqual([0, around, around, around]);
+        const { names, rail } = pageLayout(...SE, null);
+        expect(names.left + names.width + around).toBeLessThan(rail.left);
+        cleanup();
+      }
+    });
+
+    it('stays under the ✕ on a small phone, at the largest text and in the longest language', () => {
+      const { top, names } = pageLayout(...SE, null);
+      render(page(FULL));
+      const box = styleOf(document.querySelector('[data-style]')) as { paddingBottom: number; gap: number };
+      const line = 18 * COMPARE_TEXT_SCALE;
+      // From the bottom: a place with a note of five lines, the climb and the climber.
+      const under = names.bottom + box.paddingBottom + 6 * line + (22 * COMPARE_TEXT_SCALE + 6) + 44 + 4 * box.gap;
+      // A full list in German is four lines and its button.
+      const { paddingTop, paddingBottom } = styleOf(
+        screen.getByRole('button', { name: 'See list' }).parentElement,
+      ) as Record<string, number>;
+      const CLOSE = 44;
+      expect(SE[0].height - under - (paddingTop + 5 * line + paddingBottom)).toBeGreaterThan(top + CLOSE);
+    });
   });
 });
 
@@ -177,10 +188,6 @@ describe('the filled button of the rail', () => {
   });
 
   it('fits a small phone with four buttons and the picture above the scrubber, and stands beside the video on an iPad', () => {
-    const SE = [
-      { width: 375, height: 667 },
-      { top: 20, bottom: 0, left: 0, right: 0 },
-    ] as const;
     const IPAD = [
       { width: 1024, height: 1366 },
       { top: 24, bottom: 20, left: 0, right: 0 },

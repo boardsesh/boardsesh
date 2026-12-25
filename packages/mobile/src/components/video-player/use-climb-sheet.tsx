@@ -38,7 +38,6 @@ type ClimbSheetOptions = {
  */
 export function useClimbSheet({ known, name, line, place, isOverClimb, later, dismiss, onClose }: ClimbSheetOptions): {
   open: (() => void) | null;
-  isOpen: boolean;
   sheet: ReactNode;
 } {
   const { t } = useTranslation('video');
@@ -119,5 +118,5 @@ export function useClimbSheet({ known, name, line, place, isOverClimb, later, di
       </Suspense>
     );
   };
-  return { open: known ? open : null, isOpen: visible, sheet: sheet() };
+  return { open: known ? open : null, sheet: sheet() };
 }

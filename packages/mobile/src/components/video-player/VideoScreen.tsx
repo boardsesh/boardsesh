@@ -233,12 +233,10 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   );
   const known = useVideoClimb(climb, toWatch, !review);
   const seeClimbLater = useOpenClimbLaterList(dismiss, leaveClimb);
-  const isSheetOpen = useRef(false);
   const later = useClimbLaterOnVideo(video, {
     isWanted: !review,
     isGone: source.kind === 'gone',
     isCovered,
-    isSheetOpen,
     onSeeList: seeClimbLater,
   });
   const climbSheet = useClimbSheet({
@@ -251,9 +249,6 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     dismiss,
     onClose,
   });
-  useEffect(() => {
-    isSheetOpen.current = climbSheet.isOpen;
-  }, [climbSheet.isOpen]);
 
   const page = () => {
     if (reel) {

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { NAMED_BOARD, theirVideo } from '../../dev/fixtures/videos';
+import { theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { AlwaysDark } from '../../providers/theme-provider';
@@ -20,8 +20,9 @@ import { VideoRail, type RailButton } from './VideoRail';
 // because that is where the words and the button are hardest to see.
 
 const noop = () => {};
-const PLACE = `${NAMED_BOARD.name} · ${NAMED_BOARD.gymName}`;
-const GYM = { name: NAMED_BOARD.gymName ?? '', onOpen: noop };
+/** Nobody's gym. */
+const GYM = { name: 'Chalk Barn', onOpen: noop };
+const PLACE = `Kilter Fullride · ${GYM.name}`;
 const VIDEO = theirVideo();
 const { board, climbs } = STORY_BOARDS.kilter;
 const [CLIMB] = climbs;
@@ -29,7 +30,7 @@ const AT = { at: 7, rate: 1 };
 
 type LaterStoryProps = StoryRenderControls & {
   isSaved?: boolean;
-  /** The line under the climb, for as long as it is there. */
+  /** The line above the climber, for as long as it is there. */
   news?: ClimbLaterNews;
   hasCompare?: boolean;
   /** Footage of a violet board in a dark room, where the button has the least around it. */

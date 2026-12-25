@@ -19,8 +19,7 @@ const SAVED_TO = 'Saved to Climb later';
 const FAILED = "That didn't save. Try again.";
 const FULL = 'Your Climb later list is full. Take some climbs off, then try again.';
 const STILL_SAVED = 'The climb is still saved. Try again.';
-const sheet = { current: false };
-const page = { isWanted: true, isGone: false, isCovered: false, isSheetOpen: sheet, onSeeList: () => {} };
+const page = { isWanted: true, isGone: false, isCovered: false, onSeeList: () => {} };
 const text = () => document.body.textContent ?? '';
 const button = () => screen.getByRole('button', { name: LATER });
 /** The word below, whether it is on, and the circle it is on. */
@@ -32,10 +31,9 @@ const VIOLET = storyColors.fill;
 const DARK = 'rgba(20, 20, 20, 0.45)';
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   startOver();
   resetSaves();
-  sheet.current = false;
 });
 afterEach(() => {
   cleanup();
@@ -102,7 +100,7 @@ describe('Climb later on a video', () => {
 });
 
 describe('the line after a tap', () => {
-  it('stands under the board for five seconds, and leads to the list', async () => {
+  it('stands with the board for five seconds, and leads to the list', async () => {
     await watch();
     expect(text()).toContain('Kilter');
     press(LATER);
@@ -149,7 +147,6 @@ describe('the line after a tap', () => {
     await watch(shownRow(row({ board: NAMED_BOARD })));
     app.pushed = [];
     press(LATER);
-    // The names have just moved, and a finger on its way somewhere else is not on the gym.
     await pass(1_000);
     expect(text()).toContain(SAVED_TO);
     press('Open Blochaus');
@@ -311,23 +308,4 @@ it('says why in the sheet, where the line under it can not be seen', () => {
   lose('full');
   expect(result.current.inSheet?.problem).toBe('Your list is full. Take some climbs off.');
   expect(native.said.at(-1)).toBe(FULL);
-});
-
-it.each([
-  ['ios', true, true],
-  ['android', false, true],
-  // The page has nothing that Android reads out by itself.
-  ['android', true, false],
-] as const)('on %s it is %s that the app itself says why, with the sheet open: %s', (os, isSaid, isSheetOpen) => {
-  native.os = os;
-  sheet.current = isSheetOpen;
-  const { result } = renderHook(() => useClimbLaterOnVideo(theirVideo(), page));
-  for (const [reason, why] of [
-    ['failed', FAILED],
-    ['full', FULL],
-  ] as const) {
-    act(() => result.current.inSheet?.onPress());
-    lose(reason);
-    expect(native.said.at(-1)).toBe(isSaid ? why : SAVED_TO);
-  }
 });

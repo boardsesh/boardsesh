@@ -13,7 +13,6 @@ import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
 import { UNDER_NAMES } from './page-layout';
 import { SavedLine, type SavedLineProps } from './SavedLine';
-import { useStillPress } from './use-still-press';
 
 const GAP = spacing[1];
 /** Air above and below the line of the climb. */
@@ -47,10 +46,10 @@ export type VideoNamesProps = {
   isWrong?: boolean;
   /** The one thing to do about that. */
   action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
-  /** News about the climb itself, under everything else. Nothing makes room for it: `place` can be a button. */
-  saved?: SavedLineProps | null;
   /** Someone else to follow, in the same spot. */
   follow?: ReactNode;
+  /** News about the climb. It is on top because the names stand on the bottom: nothing moves when it comes or goes. */
+  saved?: SavedLineProps | null;
 };
 
 /** On the video at the bottom: who is climbing, on what, and where. */
@@ -66,15 +65,12 @@ export function VideoNames({
   note,
   isWrong = false,
   action,
-  saved,
   follow,
+  saved,
 }: VideoNamesProps) {
   const { t } = useTranslation('video');
   const where = line ? null : place;
   const gymThere = where ? gym : null;
-  // Under the place itself, and not under a note.
-  const isSavedNext = Boolean(saved) && !line && !note;
-  const whenStill = useStillPress(saved?.words ?? null);
   const spokenClimb = [climbName, climbLine].filter(Boolean).join(', ');
   const climb = (
     <>
@@ -107,6 +103,7 @@ export function VideoNames({
   );
   return (
     <View style={styles.names}>
+      {saved ? <SavedLine {...saved} /> : null}
       <View style={styles.climber}>
         <View style={styles.who}>
           <Avatar uri={face.avatarUrl} name={face.name} size={32} />
@@ -135,7 +132,7 @@ export function VideoNames({
       </View>
       {onOpenClimb ? (
         <PressableSurface
-          onPress={whenStill(onOpenClimb)}
+          onPress={onOpenClimb}
           feedback="opacity"
           hitSlop={{ top: spacing[2] + CLIMB_AIR, bottom: gymThere ? 0 : UP_TO_CLIMB }}
           accessibilityRole="button"
@@ -152,13 +149,13 @@ export function VideoNames({
       )}
       {gymThere ? (
         <PressableSurface
-          onPress={whenStill(gymThere.onOpen)}
+          onPress={gymThere.onOpen}
           feedback="opacity"
-          hitSlop={{ top: UP_TO_CLIMB, bottom: isSavedNext ? 0 : UNDER_NAMES }}
+          hitSlop={{ top: UP_TO_CLIMB, bottom: UNDER_NAMES }}
           accessibilityRole="button"
           accessibilityLabel={t('player.openGym', { gym: gymThere.name })}
           accessibilityValue={{ text: where ?? '' }}
-          style={[styles.gym, isSavedNext && styles.overSaved]}
+          style={styles.gym}
         >
           {whereWords}
           <Icon name="chevron.right" size={10} weight="semibold" color={storyColors.progress} />
@@ -183,7 +180,6 @@ export function VideoNames({
           ) : null}
         </View>
       ) : null}
-      {saved ? <SavedLine {...saved} /> : null}
     </View>
   );
 }
@@ -198,8 +194,6 @@ const styles = StyleSheet.create({
   climb: { marginVertical: CLIMB_AIR, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   /** The room of its words and no more: beside them a finger is on the video, and the names stand where they do without a gym. */
   gym: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  /** The room above See list that is its own, so a finger there is not on the gym. */
-  overSaved: { marginBottom: CLIMB_AIR },
   shrinks: { flexShrink: 1 },
   keeps: { flexShrink: 0 },
   quiet: { opacity: 0.8 },

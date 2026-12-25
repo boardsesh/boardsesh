@@ -212,7 +212,7 @@ export const modules = {
     sheet: {
       useClimbSheet: ({ known, line, place }: { known: object | null; line: string; place: string | null }) => {
         app.climbSheet = { line, place };
-        return { open: known ? () => app.done.push('open the climb') : null, isOpen: false, sheet: null };
+        return { open: known ? () => app.done.push('open the climb') : null, sheet: null };
       },
     },
   },
