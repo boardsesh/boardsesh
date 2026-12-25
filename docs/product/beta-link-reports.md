@@ -82,6 +82,9 @@ A removal is a row in `beta_link_removals` and a rule for every read (`linkNotTa
 Adding it by hand is refused: `BETA_LINK_TAKEN_OFF`, or `BETA_LINK_NOT_THIS_CLIMB` where only that climb is the wrong one.
 A log that comes with such a link is saved without it.
 
+Somebody can add the video while an admin takes it off. One waits for the other then: the link is refused, or it is there
+in time and comes off with the rest. Otherwise it would hold on to its log, and to the video, with nobody seeing it.
+
 The [nightly snapshots](../data/board-snapshots.md) leave it out from the next one on. One that is already out keeps it.
 
 Taking a link off also:

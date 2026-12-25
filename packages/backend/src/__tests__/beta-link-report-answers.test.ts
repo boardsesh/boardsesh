@@ -33,6 +33,13 @@ const attach = (userId: string, climb: Climb, link: string, tickUuid?: string) =
     { input: { boardType: climb.boardName, climbUuid: climb.climbUuid, link, angle: 40, tickUuid } },
     viewer(userId),
   );
+/** Logs a send with the video on it, and gives back the log. */
+const saveLog = async (userId: string, { boardName: boardType, climbUuid }: Climb, videoUrl: string) => {
+  const uuid = randomUUID();
+  const send = { angle: 40, isMirror: false, status: 'send', attemptCount: 1, isBenchmark: false, comment: '' };
+  const input = { uuid, boardType, climbUuid, ...send, climbedAt: '2026-10-03T10:00:00.000Z', videoUrl };
+  return tickMutations.saveTick(null, { input }, viewer(userId));
+};
 const reasonFor = (userId: string, notificationUuid: string) =>
   betaLinkReportQueries.betaLinkTakenOffReason(null, { notificationUuid }, viewer(userId));
 const entityIdOn = ({ boardName, climbUuid }: Climb, link = LINK) => `${boardName}:${climbUuid}:${link}`;
@@ -323,6 +330,58 @@ describe('an answer', () => {
       await expect(world.queue()).resolves.toMatchObject({ totalCount: 0 });
     },
   );
+
+  describe('to a video that somebody adds at the same moment', () => {
+    let right: Climb;
+    let upTo: string;
+    beforeEach(async () => {
+      right = await world.addClimb();
+      // From a sync. A row that a climber added would refuse the second one by itself.
+      await db.update(schema.boardBetaLinks).set({ link: OTHER_SPELLING, videoIdentity: null, createdByUserId: null });
+    });
+
+    it.each(['SPAM', 'NOT_THE_CLIMB'] as const)('keeps it out when the answer is first: %s', async (reason) => {
+      await world.report(reporter, { reason });
+      ({ upTo } = (await world.inQueue())!);
+      const all: Promise<unknown>[] = [];
+      await db.transaction(async (tx) => {
+        // The answer has begun, and nobody can see that yet: the link passes every check.
+        await tx.select().from(schema.users).where(eq(schema.users.id, reporter)).for('update');
+        all.push(world.resolve({ upTo }));
+        await untilWaiting(1);
+        all.push(failure(attach(world.owner, world.on, LINK)), saveLog(world.owner, world.on, LINK));
+        await untilWaiting(3);
+      });
+      const [answered, added, saved] = await Promise.all(all);
+      expect(answered).toBe(true);
+      const code = reason === 'SPAM' ? 'BETA_LINK_TAKEN_OFF' : 'BETA_LINK_NOT_THIS_CLIMB';
+      expect(added).toMatchObject(refusedWith(code));
+      expect(saved).toMatchObject({ climbUuid: world.on.climbUuid });
+      await expect(world.rowsOn()).resolves.toMatchObject([{ link: OTHER_SPELLING, tickUuid: null }]);
+      if (reason === 'NOT_THE_CLIMB') {
+        await expect(attach(world.owner, right, LINK)).resolves.toBe(true);
+      }
+    });
+
+    it('takes it off like any other when the link is first', async () => {
+      const log = await world.addLog();
+      await world.report(reporter, { reason: 'NOT_THE_CLIMB' });
+      ({ upTo } = (await world.inQueue())!);
+      const both: Promise<unknown>[] = [];
+      await db.transaction(async (tx) => {
+        await tx.select().from(schema.boardseshTicks).where(eq(schema.boardseshTicks.uuid, log)).for('update');
+        both.push(attach(world.owner, world.on, LINK, log));
+        await untilWaiting(1);
+        both.push(world.resolve({ upTo }));
+        await untilWaiting(2);
+      });
+      await expect(Promise.all(both)).resolves.toEqual([true, true]);
+      expect(await world.rowsOn()).toMatchObject(Array(2).fill({ tickUuid: null, videoIdentity: null }));
+      expect(await world.removals()).toMatchObject([{ tickUuid: log }]);
+      await expect(world.typesHeardBy(world.owner)).resolves.toEqual(['beta_link_taken_off']);
+      await expect(attach(world.owner, right, LINK)).resolves.toBe(true);
+    });
+  });
 
   it('gets through while a reporter and whoever added it delete their accounts', async () => {
     const other = await world.addPerson('other');
