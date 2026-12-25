@@ -11,6 +11,9 @@ export type GuardStats = {
   activeCrawlers: number;
   peakCrawlers: number;
   crawlerRejected: number;
+  activeAnonymousBoards: number;
+  peakAnonymousBoards: number;
+  anonymousBoardRejected: number;
   deadline: number;
   pressure: boolean;
 };
@@ -18,6 +21,7 @@ type Guard = { wrap: (handler: Handler) => Handler; getStats: () => GuardStats; 
 type GuardOptions = {
   maxConcurrency?: number;
   maxCrawlerConcurrency?: number;
+  maxAnonymousBoardConcurrency?: number;
   timeoutMs?: number;
   readHeap?: () => { used: number; limit: number };
   reportIntervalMs?: number;
