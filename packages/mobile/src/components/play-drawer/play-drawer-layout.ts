@@ -133,7 +133,6 @@ function isPlainSecondaryRowItem(item: ActionBarSecondaryItem): boolean {
   switch (item) {
     case 'mirror':
     case 'climbLater':
-    case 'favorite':
     case 'queue':
     case 'share':
     case 'playNext':

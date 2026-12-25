@@ -1,5 +1,4 @@
 import { visibleSectionIds } from '../../lib/section-layout';
-import { withHeartInClimbLaterPlace } from '../../lib/heart-in-climb-later-place';
 import type { MiniPlayerButtonId, MiniPlayerButtonsLayout } from '../../lib/mini-player-buttons';
 
 /**
@@ -421,8 +420,7 @@ export function resolveMiniPlayerControls({
   const room = Math.max(0, slotCount - trailing.length - (more ? 1 : 0));
   const canClaim = (buttonId: MiniPlayerButtonId) =>
     buttonId === 'wallDisplay' ? wallDisplayOn : isAvailable(buttonId);
-  const buttons = isAvailable('climbLater') ? layout : withHeartInClimbLaterPlace(layout);
-  const claimed = visibleSectionIds(buttons, canClaim).slice(0, room);
+  const claimed = visibleSectionIds(layout, canClaim).slice(0, room);
   const others = claimed.filter((buttonId) => !TRANSPORT_ORDER.includes(buttonId) && buttonId !== 'wallDisplay');
   const transport = TRANSPORT_ORDER.filter((buttonId) => claimed.includes(buttonId));
   return {

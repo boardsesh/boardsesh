@@ -16,8 +16,8 @@ export type StoryClimbLater = {
   news?: ClimbLaterNews;
   /** The list is still loading, as on a cold start. */
   isLoading?: boolean;
-  /** There is no list, as signed out or on an older server. */
-  isNotOffered?: boolean;
+  /** The server has no Climb later. */
+  isUnsupported?: boolean;
 };
 
 type StoryTarget = NonNullable<PlayerClimbLater['target']>;
@@ -62,8 +62,12 @@ export function useStoryClimbLater(
   const climbKey = `${target.boardType}:${target.climbUuid}`;
   const [opening] = useState({ story, target, climbKey });
   useLayoutEffect(() => {
-    if (opening.story.isLoading || opening.story.isNotOffered) {
+    if (opening.story.isLoading) {
       return undefined;
+    }
+    if (opening.story.isUnsupported) {
+      climbLaterStore.markUnsupported();
+      return () => climbLaterStore.reset();
     }
     const { isSaved = false, news: openingNews } = opening.story;
     fillList(opening.target, isSaved);
@@ -85,7 +89,6 @@ export function useStoryClimbLater(
     fillList(target, !isSaved);
     news.show(climbKey, isSaved ? 'removed' : 'saved');
   }, [target, climbKey, news]);
-  const isOffered = !story.isNotOffered;
-  const climbLater = useMemo<PlayerClimbLater>(() => ({ target, toggle, isOffered }), [target, toggle, isOffered]);
+  const climbLater = useMemo<PlayerClimbLater>(() => ({ target, toggle }), [target, toggle]);
   return { climbLater, climbLaterNews: lastingNews, climbKey };
 }

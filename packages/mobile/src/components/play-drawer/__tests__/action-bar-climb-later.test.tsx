@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 
 type Styled = { children?: ReactNode; style?: unknown; testID?: string };
-const saved = vi.hoisted(() => ({ value: false }));
+const list = vi.hoisted(() => ({ isSaved: false, status: 'ready' }));
 vi.mock('react-native', () => {
   const flatten = (style: unknown): Record<string, unknown> => Object.assign({}, ...[style].flat(10).filter(Boolean));
   return {
@@ -28,6 +28,7 @@ vi.mock('../../PressableSurface', () => ({
       accessibilityLabel: string;
       accessibilityHint?: string;
       accessibilityState?: object;
+      disabled?: boolean;
     },
   ) => {
     const style = typeof props.style === 'function' ? props.style({ pressed: false }) : props.style;
@@ -39,6 +40,7 @@ vi.mock('../../PressableSurface', () => ({
         data-state={JSON.stringify(props.accessibilityState)}
         data-hint={props.accessibilityHint}
         data-style={JSON.stringify(Object.assign({}, ...[style].flat(10).filter(Boolean)))}
+        disabled={props.disabled}
         onClick={props.onPress}
       >
         {props.children}
@@ -84,7 +86,8 @@ vi.mock('../../../theme/variants', () => ({
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticMedium: vi.fn(), hapticSelection: vi.fn() }));
 vi.mock('../../../hooks/use-climb-later-saves', () => ({
-  useClimbLaterSave: () => ({ save: saved.value ? {} : undefined, isReady: true }),
+  useClimbLaterSave: () => ({ save: list.isSaved ? {} : undefined, isReady: true }),
+  useClimbLaterStatus: () => list.status,
 }));
 vi.mock('../use-workout-outcome-hold', () => ({}));
 
@@ -96,11 +99,10 @@ type BarProps = ComponentProps<typeof PlayDrawerActionBar>;
 const toggle = vi.fn();
 const pressWall = vi.fn();
 const holdWall = vi.fn();
-const climbLater = (isOffered = true): PlayerClimbLater => ({
+const climbLater: PlayerClimbLater = {
   target: { boardType: 'kilter', climbUuid: 'crimp', angle: 40, isMirror: false },
-  isOffered,
   toggle,
-});
+};
 const noop = () => {};
 const bar = (props: Partial<BarProps>) =>
   render(
@@ -109,7 +111,6 @@ const bar = (props: Partial<BarProps>) =>
       canSwipeNext
       isMirrored={false}
       supportsMirroring={false}
-      isFavorited={false}
       remainingQueueCount={0}
       ascentCount={0}
       currentAngle={40}
@@ -120,7 +121,6 @@ const bar = (props: Partial<BarProps>) =>
       onPrevClick={noop}
       onNextClick={noop}
       onMirror={noop}
-      onToggleFavorite={noop}
       onOpenQueue={noop}
       onShare={noop}
       onTickPress={noop}
@@ -130,7 +130,6 @@ const bar = (props: Partial<BarProps>) =>
   );
 const styleOf = (element: Element | null) => JSON.parse(element?.getAttribute('data-style') ?? '{}');
 const bookmark = () => screen.queryByTestId('player-climb-later');
-const heart = () => document.querySelector('[data-icon^="favorite"]');
 const primaryRow = () => screen.getByTestId('play-drawer-action-bar-primary-row');
 /** The first row's five places, left to right. */
 const places = () =>
@@ -142,7 +141,7 @@ const places = () =>
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  saved.value = false;
+  Object.assign(list, { isSaved: false, status: 'ready' });
 });
 
 describe("the bookmark, in the heart's place", () => {
@@ -151,18 +150,12 @@ describe("the bookmark, in the heart's place", () => {
     ['not connected', 'connect'],
     ['on a preview', 'put_on_wall'],
   ] as const)('is second in the row with the board %s, and Share and Queue are where they were', (_board, state) => {
-    bar({ wallControl: { ...EMPTY_WALL_CONTROL, state }, climbLater: climbLater() });
-    expect(heart()).toBeNull();
-    const withBookmark = places();
-    expect(withBookmark[1]).toBe('save');
-    cleanup();
-    bar({ wallControl: { ...EMPTY_WALL_CONTROL, state }, climbLater: climbLater(false) });
-    expect(bookmark()).toBeNull();
-    expect(places()).toEqual(withBookmark.map((place) => (place === 'save' ? 'favorite' : place)));
+    bar({ wallControl: { ...EMPTY_WALL_CONTROL, state }, climbLater });
+    expect(places()).toEqual(['angle', 'save', 'tick.fill', 'share', 'queue']);
   });
 
   it('is as big as the glyphs beside it, and as neutral until the climb is saved', () => {
-    bar({ climbLater: climbLater() });
+    bar({ climbLater });
     const glyph = bookmark()?.querySelector('i');
     const share = primaryRow().querySelector<HTMLElement>('[data-icon="share"]');
     expect(glyph?.dataset).toMatchObject({ size: share?.dataset.size, color: share?.dataset.color });
@@ -170,13 +163,13 @@ describe("the bookmark, in the heart's place", () => {
   });
 
   it('fills once saved, and says so with more than its colour', () => {
-    bar({ climbLater: climbLater() });
+    bar({ climbLater });
     expect(bookmark()?.querySelector('i')?.dataset).toMatchObject({ icon: 'save' });
     expect(bookmark()?.dataset).toMatchObject({ hint: 'climbLater.hint' });
     expect(JSON.parse(bookmark()?.dataset.state ?? '{}')).toMatchObject({ selected: false });
     cleanup();
-    saved.value = true;
-    bar({ climbLater: climbLater() });
+    list.isSaved = true;
+    bar({ climbLater });
     expect(bookmark()?.querySelector('i')?.dataset).toMatchObject({ icon: 'saved.fill', color: 'violet' });
     expect(bookmark()?.getAttribute('aria-label')).toBe('climbLater.title');
     expect(bookmark()?.dataset.hint).toBeUndefined();
@@ -184,7 +177,7 @@ describe("the bookmark, in the heart's place", () => {
   });
 
   it('taps on its own, and so does the wall button', () => {
-    bar({ climbLater: climbLater() });
+    bar({ climbLater });
     fireEvent.click(bookmark() as Element);
     expect(toggle).toHaveBeenCalledOnce();
     expect(pressWall).not.toHaveBeenCalled();
@@ -195,8 +188,17 @@ describe("the bookmark, in the heart's place", () => {
     expect(toggle).toHaveBeenCalledOnce();
   });
 
+  it('keeps its place on a server without Climb later, greyed out: there is no heart to take it', () => {
+    list.status = 'unsupported';
+    bar({ climbLater });
+    expect(places()[1]).toBe('save');
+    fireEvent.click(bookmark() as Element);
+    expect(toggle).not.toHaveBeenCalled();
+    expect(JSON.parse(bookmark()?.dataset.state ?? '{}')).toMatchObject({ disabled: true });
+  });
+
   it('is not on the read-only bar of a signed-out reader', () => {
-    bar({ viewer: 'anonymous', climbLater: climbLater() });
+    bar({ viewer: 'anonymous', climbLater });
     expect(bookmark()).toBeNull();
   });
 });
@@ -218,7 +220,7 @@ describe.each([
     bar({ miniPlayerMirrors, wallControl });
     const before = { spans: screen.getByTestId('wall-button').dataset.spans, row: styleOf(wallRow()) };
     cleanup();
-    bar({ miniPlayerMirrors, wallControl, climbLater: climbLater() });
+    bar({ miniPlayerMirrors, wallControl, climbLater });
     expect([...wallRow().children]).toEqual([screen.getByTestId('wall-button')]);
     expect(screen.getByTestId('wall-button').dataset.spans).toBe(before.spans);
     expect(before.spans).toBe(String(!miniPlayerMirrors));
@@ -226,7 +228,7 @@ describe.each([
   });
 
   it('leaves no row behind where there is no wall to light', () => {
-    bar({ miniPlayerMirrors, showLightbulb: false, hasWall: false, climbLater: climbLater() });
+    bar({ miniPlayerMirrors, showLightbulb: false, hasWall: false, climbLater });
     expect(screen.queryByTestId('wall-button')).toBeNull();
     expect(screen.queryAllByTestId('player-climb-later')).toHaveLength(miniPlayerMirrors ? 0 : 1);
   });

@@ -35,18 +35,6 @@ export function useClimbLaterSave(climb: ClimbLaterRef | null): {
   return { save, isReady: status === 'ready' && !!boardType && !!climbUuid };
 }
 
-/**
- * Whether to show a Climb later button that has a place of its own on a bar. True
- * from the first frame, while the list still loads: a place that filled later would
- * move the buttons beside it, and a tap meanwhile saves. False for good on a server
- * without Climb later.
- */
-export function useIsClimbLaterOffered(isSignedIn: boolean): boolean {
-  const isSupported = useSyncExternalStore(climbLaterStore.subscribe, readIsSupported, readIsSupported);
-  return isSignedIn && isSupported;
-}
-const readIsSupported = (): boolean => climbLaterStore.getStatus() !== 'unsupported';
-
 /** Whether the climb is on the list. Null while there is nothing to offer: `useClimbLaterSave` is not ready. */
 export function useIsSavedForLater(climb: ClimbLaterRef | null): boolean | null {
   const { save, isReady } = useClimbLaterSave(climb);

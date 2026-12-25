@@ -40,8 +40,8 @@ const preferences = vi.hoisted(() => ({
 const accessibility = vi.hoisted(() => ({ announce: vi.fn() }));
 const playerButtons = vi.hoisted(() => ({
   buttons: {
-    order: ['mirror', 'angle', 'favorite', 'share', 'queue'],
-    visible: { mirror: true, favorite: true, queue: true, share: true, angle: true },
+    order: ['mirror', 'angle', 'climbLater', 'share', 'queue'],
+    visible: { mirror: true, climbLater: true, queue: true, share: true, angle: true },
   } as { order: string[]; visible: Record<string, boolean> },
   previousNext: false,
   position: 'below' as 'below' | 'above',
@@ -75,17 +75,17 @@ vi.mock('../../../lib/player-buttons-preference', () => ({
     mirrorBadge &&
     position === 'below' &&
     boardControl === 'wallButton' &&
-    buttons.order.join() === 'mirror,angle,favorite,share,queue' &&
+    buttons.order.join() === 'mirror,angle,climbLater,share,queue' &&
     buttons.visible.mirror &&
-    buttons.visible.favorite &&
+    buttons.visible.climbLater &&
     buttons.visible.queue &&
     buttons.visible.share &&
     buttons.visible.angle,
 }));
 const miniPlayer = vi.hoisted(() => ({
   buttons: {
-    order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-    visible: { next: true, previous: true, mirror: true, favorite: false, queue: false, share: false, angle: false },
+    order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+    visible: { next: true, previous: true, mirror: true, climbLater: false, queue: false, share: false, angle: false },
   } as { order: string[]; visible: Record<string, boolean> },
   isDefault: true,
   setVisible: vi.fn(),
@@ -364,16 +364,16 @@ beforeEach(() => {
   preferences.restoreDefaults.mockClear();
   accessibility.announce.mockClear();
   playerButtons.buttons = {
-    order: ['mirror', 'angle', 'favorite', 'share', 'queue'],
-    visible: { mirror: true, favorite: true, queue: true, share: true, angle: true },
+    order: ['mirror', 'angle', 'climbLater', 'share', 'queue'],
+    visible: { mirror: true, climbLater: true, queue: true, share: true, angle: true },
   };
   playerButtons.previousNext = false;
   playerButtons.position = 'below';
   playerButtons.boardControl = 'wallButton';
   playerButtons.mirrorBadge = true;
   miniPlayer.buttons = {
-    order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-    visible: { next: true, previous: true, mirror: true, favorite: false, queue: false, share: false, angle: false },
+    order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+    visible: { next: true, previous: true, mirror: true, climbLater: false, queue: false, share: false, angle: false },
   };
   miniPlayer.isDefault = true;
   deviceLayout.isTablet = false;
@@ -612,7 +612,7 @@ describe('PlayDrawerSectionsSheet', () => {
       'mobile.settings.playerButtons.mirrorBadge',
       'mobile.settings.playerButtons.buttons.mirror',
       'mobile.settings.playerButtons.buttons.angle',
-      'mobile.settings.playerButtons.buttons.favorite',
+      'climbLater.title',
       'mobile.settings.playerButtons.buttons.share',
       'mobile.settings.playerButtons.buttons.queue',
     ]);
@@ -633,8 +633,8 @@ describe('PlayDrawerSectionsSheet', () => {
     const screen = render(sheet());
     fireEvent.click(screen.getByRole('radio', { name: 'mobile.settings.climbDrawer.tabs.buttons' }));
 
-    fireEvent.click(screen.getByRole('switch', { name: 'mobile.settings.playerButtons.buttons.favorite' }));
-    expect(playerButtons.setVisible).toHaveBeenCalledWith('favorite', false);
+    fireEvent.click(screen.getByRole('switch', { name: 'climbLater.title' }));
+    expect(playerButtons.setVisible).toHaveBeenCalledWith('climbLater', false);
     fireEvent.click(screen.getByTestId('section-layout-move-up-queue'));
     expect(playerButtons.move).toHaveBeenCalledWith('queue', -1);
     fireEvent.click(screen.getByRole('radio', { name: 'mobile.settings.playerButtons.position.above' }));
@@ -657,7 +657,7 @@ describe('PlayDrawerSectionsSheet', () => {
   });
 
   it('lists the buttons in their saved order and draws the chosen position', () => {
-    playerButtons.buttons = { ...playerButtons.buttons, order: ['queue', 'mirror', 'favorite', 'share', 'angle'] };
+    playerButtons.buttons = { ...playerButtons.buttons, order: ['queue', 'mirror', 'climbLater', 'share', 'angle'] };
     playerButtons.position = 'above';
     const screen = render(sheet());
     fireEvent.click(screen.getByRole('radio', { name: 'mobile.settings.climbDrawer.tabs.buttons' }));
@@ -694,7 +694,7 @@ describe('PlayDrawerSectionsSheet', () => {
       'mobile.settings.miniPlayer.buttons.next',
       'mobile.settings.miniPlayer.buttons.previous',
       'mobile.settings.playerButtons.buttons.mirror',
-      'mobile.settings.playerButtons.buttons.favorite',
+      'climbLater.title',
       'mobile.settings.playerButtons.buttons.queue',
       'mobile.settings.playerButtons.buttons.share',
       'mobile.settings.playerButtons.buttons.angle',

@@ -327,7 +327,7 @@ describe('resolveMiniPlayerControls', () => {
 
   it("follows the climber's order for who claims a short bar", () => {
     const mirrorFirst = layoutWith(
-      ['mirror', 'next', 'previous', 'favorite', 'queue', 'share', 'angle'],
+      ['mirror', 'next', 'previous', 'climbLater', 'queue', 'share', 'angle'],
       ['mirror', 'next'],
     );
     expect(resolve({ slotCount: 3, layout: mirrorFirst })).toEqual({
@@ -341,10 +341,10 @@ describe('resolveMiniPlayerControls', () => {
 
   it("keeps ⏮ ⏭ together before the bulb, whatever the climber's order", () => {
     const shuffled = layoutWith(
-      ['next', 'favorite', 'previous', 'share', 'mirror', 'queue', 'angle'],
-      ['next', 'favorite', 'previous', 'share'],
+      ['next', 'climbLater', 'previous', 'share', 'mirror', 'queue', 'angle'],
+      ['next', 'climbLater', 'previous', 'share'],
     );
-    expect(resolve({ layout: shuffled }).leading).toEqual(['favorite', 'share', 'previous', 'next']);
+    expect(resolve({ layout: shuffled }).leading).toEqual(['climbLater', 'share', 'previous', 'next']);
   });
 
   it('keeps the one slot for the bulb while the board is free, the tick otherwise', () => {
@@ -394,16 +394,16 @@ describe('resolveMiniPlayerControls', () => {
   // #7000, the tablet rule: beside a player the bar is its first row, and the
   // player's wall button replaces the bar's bulb.
   it('keeps the whole bar beside a player, without the bulb when the wall button is chosen', () => {
-    const withFavorite = layoutWith([...DEFAULT_MINI_PLAYER_BUTTONS.order], ['next', 'previous', 'favorite']);
-    expect(resolve({ layout: withFavorite, paneMode: 'mirror' })).toEqual({
-      leading: ['favorite', 'previous', 'next'],
+    const withBookmark = layoutWith([...DEFAULT_MINI_PLAYER_BUTTONS.order], ['next', 'previous', 'climbLater']);
+    expect(resolve({ layout: withBookmark, paneMode: 'mirror' })).toEqual({
+      leading: ['climbLater', 'previous', 'next'],
       workout: [],
       more: false,
       wallDisplay: false,
       trailing: ['log'],
     });
     // The bulb chosen: the bar's bulb is the player's board control.
-    expect(resolve({ layout: withFavorite, paneMode: 'mirror', mirrorShowsBulb: true }).trailing).toEqual([
+    expect(resolve({ layout: withBookmark, paneMode: 'mirror', mirrorShowsBulb: true }).trailing).toEqual([
       'lightbulb',
       'log',
     ]);
@@ -448,10 +448,10 @@ describe("resolveMiniPlayerControls on a wide bar (Music's iPad layout)", () => 
 
   it('puts ⏮ ⏭ first whatever order the climber chose', () => {
     const shuffled = layoutWith(
-      ['next', 'favorite', 'previous', 'share', 'mirror', 'queue', 'angle'],
-      ['next', 'favorite', 'previous', 'share'],
+      ['next', 'climbLater', 'previous', 'share', 'mirror', 'queue', 'angle'],
+      ['next', 'climbLater', 'previous', 'share'],
     );
-    expect(wideBar({ layout: shuffled }).leading).toEqual(['previous', 'next', 'favorite', 'share']);
+    expect(wideBar({ layout: shuffled }).leading).toEqual(['previous', 'next', 'climbLater', 'share']);
   });
 
   it('gives the ⋯ slot back to a button while the player route is up', () => {
@@ -545,14 +545,14 @@ describe('resolveMiniPlayerControls with Wall display (tablets)', () => {
     expect(tabletBar({ slotCount: 7 }).wallDisplay).toBe(false);
     expect(tabletBar({ slotCount: 8 }).wallDisplay).toBe(true);
     const wallFirst = layoutWith(
-      ['wallDisplay', 'next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
+      ['wallDisplay', 'next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
       ['wallDisplay', 'next', 'previous'],
     );
     expect(tabletBar({ slotCount: 4, layout: wallFirst })).toMatchObject({ leading: [], wallDisplay: true });
   });
 
   it('leaves the bar when switched off, or when the bar may not offer it', () => {
-    const off = layoutWith([...DEFAULT_MINI_PLAYER_BUTTONS.order], ['next', 'previous', 'mirror', 'favorite']);
+    const off = layoutWith([...DEFAULT_MINI_PLAYER_BUTTONS.order], ['next', 'previous', 'mirror', 'climbLater']);
     expect(tabletBar({ layout: off }).wallDisplay).toBe(false);
     expect(tabletBar({ isAvailable: (buttonId) => buttonId !== 'wallDisplay' }).wallDisplay).toBe(false);
   });
@@ -619,7 +619,7 @@ describe('resolveMiniPlayerControls in a timed workout block', () => {
   const workout = (overrides: Partial<MiniPlayerControlsInput>) => resolve({ workoutOutcome: true, ...overrides });
   const allOn = layoutWith(
     [...DEFAULT_MINI_PLAYER_BUTTONS.order],
-    ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
+    ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
   );
 
   it('draws Fell, Sent, then the bulb and the tick on a wide bar (iPad, the open Duo)', () => {
@@ -700,7 +700,6 @@ describe('resolveMiniPlayerControls in a timed workout block', () => {
         inTimedBlock: true,
         mirror: true,
         signedIn: false,
-        climbLaterOffered: false,
         isDraft: false,
         angleAdjustable: true,
         playerRouteUp: false,

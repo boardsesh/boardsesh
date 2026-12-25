@@ -135,27 +135,18 @@ let playerRenders = 0;
 type PlayerProps = {
   climb?: typeof CRIMP;
   isMirrored?: boolean;
-  isSignedIn?: boolean;
   isPane?: boolean;
   captions?: Partial<Record<keyof typeof NO_CAPTIONS, string>>;
   dismissPlayerAndWait?: DismissSurfaceAndWait;
 };
 /** The parts of the player that Climb later touches, wired as `PlayCore` does. */
-function Player({
-  climb = CRIMP,
-  isMirrored = false,
-  isSignedIn = true,
-  isPane = false,
-  captions,
-  dismissPlayerAndWait,
-}: PlayerProps) {
+function Player({ climb = CRIMP, isMirrored = false, isPane = false, captions, dismissPlayerAndWait }: PlayerProps) {
   playerRenders += 1;
   const { climbLater, climbLaterLine } = usePlayerClimbLater({
     climb,
     boardConfig: BOARD,
     isMirrored,
     isPane,
-    isSignedIn,
   });
   return (
     <>
@@ -167,7 +158,7 @@ function Player({
         {...climbLaterLine}
         dismissPlayerAndWait={dismissPlayerAndWait}
       />
-      {climbLater.isOffered ? <PlayerClimbLaterButton size="lg" climbLater={climbLater} /> : null}
+      <PlayerClimbLaterButton size="lg" climbLater={climbLater} />
     </>
   );
 }

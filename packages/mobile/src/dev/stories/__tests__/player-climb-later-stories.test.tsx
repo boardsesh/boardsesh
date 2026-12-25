@@ -98,7 +98,6 @@ function open(key: string) {
     boardControl: bar.boardControl,
     boardSwitch: bar.wallControl?.state === 'switch_board',
     miniPlayerMirrors: bar.miniPlayerMirrors,
-    climbLaterOffered: bar.climbLater?.isOffered,
   });
   // The scene has no Share and no Angle sheet, so Play next leads the bar.
   const resolveShown = () => {
@@ -136,8 +135,7 @@ describe('the Climb later stories of the player', () => {
     ['besideMiniPlayerConnected', 'lit', 'wallControlFull', false, null],
     ['besideMiniPlayerNoBoard', null, 'wallControlFull', false, null],
     ['loading', 'connect', 'climbLater', false, null],
-    ['notOffered', 'connect', 'favorite', false, null],
-    ['ownBarWithHeart', 'connect', 'favorite', false, null],
+    ['unsupported', 'connect', 'climbLater', false, null],
     ['saidSaved', 'connect', 'climbLater', true, 'saved'],
     ['saidSavedInWorkout', 'connect', 'climbLater', true, 'saved'],
     ['saidRemoved', 'connect', 'climbLater', false, 'removed'],
@@ -146,9 +144,10 @@ describe('the Climb later stories of the player', () => {
     ['saidFull', 'connect', 'climbLater', false, 'full'],
   ])('%s', (key, wall, shown, isSaved, news) => {
     expect(open(key)).toEqual({ wall, shown, isSaved, news });
+    expect(climbLaterStore.getStatus() === 'unsupported').toBe(key === 'unsupported');
   });
 
   it('has every story here', () => {
-    expect(Object.keys(stories.stories)).toHaveLength(23);
+    expect(Object.keys(stories.stories)).toHaveLength(22);
   });
 });

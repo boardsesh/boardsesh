@@ -87,7 +87,6 @@ function preview(overrides: Partial<Parameters<typeof PlayerButtonsPreview>[0]> 
       previousNext: false,
       position: 'below',
       board: FALLBACK_PREVIEW_BOARD,
-      signedIn: true,
       ...overrides,
     }),
   );
@@ -175,7 +174,6 @@ describe('PlayerButtonsPreview', () => {
       visible: {
         mirror: false,
         climbLater: false,
-        favorite: false,
         angle: false,
         share: false,
         queue: false,
@@ -186,18 +184,9 @@ describe('PlayerButtonsPreview', () => {
     expect(icons(screen.container)).toEqual(['tick.fill', 'lightbulb']);
   });
 
-  // #6002: the player's own rule, so the drawing cannot promise a bookmark it has not.
-  it('holds the bookmark while the list loads, and draws the heart there signed out or on a server without it', () => {
-    const heart = ['angle', 'favorite', 'tick.fill', 'share', 'queue', 'lightbulb'];
+  // #6002: as on the bar, which holds the bookmark's place while the list loads.
+  it('draws the bookmark before the list has loaded', () => {
+    expect(climbLaterStore.getStatus()).toBe('loading');
     expect(icons(preview().container)[1]).toBe('save');
-    cleanup();
-    const signedOut = preview({ signedIn: false });
-    expect(icons(signedOut.container)).toEqual(heart);
-    expect(signedOut.getByTestId('player-buttons-preview').getAttribute('aria-label')).not.toContain(
-      'climbLater.title',
-    );
-    cleanup();
-    climbLaterStore.markUnsupported();
-    expect(icons(preview().container)).toEqual(heart);
   });
 });

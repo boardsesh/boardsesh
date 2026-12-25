@@ -120,7 +120,6 @@ export function PlayerScene({
   const sideInsets = playContentSideInsets('route', useHorizontalSafeArea());
   const [index, setIndex] = useState(0);
   const [mirrored, setMirrored] = useState(false);
-  const [favorite, setFavorite] = useState(false);
   const [lit, setLit] = useState(state === 'lit' || state === 'driving');
   const { board, climbs } = fixture;
   const climb = climbs[index];
@@ -129,7 +128,6 @@ export function PlayerScene({
   const previous = useCallback(() => setIndex((position) => Math.max(0, position - 1)), []);
   const next = useCallback(() => setIndex((position) => Math.min(climbs.length - 1, position + 1)), [climbs.length]);
   const toggleMirror = useCallback(() => setMirrored((current) => !current), []);
-  const toggleFavorite = useCallback(() => setFavorite((current) => !current), []);
   const preview = state === 'preview' || state === 'previewUnlinked' || state === 'crew' || state === 'busy';
   // Until the climber switches: then the fixture's board is theirs, and the
   // scene reads as that board's own state.
@@ -369,7 +367,6 @@ export function PlayerScene({
             canSwipeNext={index < climbs.length - 1}
             isMirrored={mirrored}
             supportsMirroring={boardSupportsMirroring(board.boardName, board.layoutId)}
-            isFavorited={favorite}
             climbLater={climbLater}
             miniPlayerMirrors={miniPlayerMirrors}
             buttons={buttons}
@@ -385,7 +382,6 @@ export function PlayerScene({
             onPrevClick={previous}
             onNextClick={next}
             onMirror={toggleMirror}
-            onToggleFavorite={toggleFavorite}
             onOpenQueue={noop}
             onTickPress={noop}
             onTickLongPress={noop}

@@ -23,7 +23,6 @@ export type PlayDrawerMenuRow = AppMenuAction & { id: PlayDrawerMenuRowId; run: 
 export type PlayDrawerHiddenButtons = {
   /** Log: only in a timed block with the wall button in the top row, where Fell / Sent log each go. */
   tick: boolean;
-  favorite: boolean;
   climbLater: boolean;
   share: boolean;
   queue: boolean;
@@ -57,7 +56,7 @@ export type ClimbMenuGroups = readonly (readonly PlayDrawerMenuRowId[])[];
 const MENU_GROUPS: ClimbMenuGroups = [
   ['tick', 'playNext', 'queue', 'openQueue'],
   ['mirror', 'angle', 'boardControls'],
-  ['climbLater', 'playlist', 'favorite', 'share'],
+  ['climbLater', 'playlist', 'share'],
   ['betaVideo', 'edit', 'fork'],
   ['viewOptions', 'openInApp'],
   ['report', 'delete'],
@@ -75,8 +74,6 @@ function isOffered(id: PlayDrawerMenuRowId, { hidden, isActiveClimb }: PlayDrawe
       return hidden.tick;
     case 'climbLater':
       return hidden.climbLater;
-    case 'favorite':
-      return hidden.favorite;
     case 'share':
       return hidden.share;
     case 'mirror':

@@ -156,15 +156,15 @@ describe('MiniPlayerButtonsPreview', () => {
 
   it("follows the climber's order for the others and keeps previous and next together, first", () => {
     const buttons = {
-      order: ['share', 'next', 'favorite', 'previous', 'mirror', 'queue', 'angle'] as const,
-      visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, climbLater: false, share: true, favorite: true },
+      order: ['share', 'next', 'climbLater', 'previous', 'mirror', 'queue', 'angle'] as const,
+      visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, share: true },
     };
     const { open } = preview({ wide: true, buttons, board: TENSION });
     expect(open).toEqual([
       'skip.previous.fill',
       'skip.next.fill',
       'share',
-      'favorite',
+      'save',
       'mirror',
       'more',
       'lightbulb',
@@ -174,7 +174,7 @@ describe('MiniPlayerButtonsPreview', () => {
 
   it('on an iPhone the first button in the list that is on takes the third slot', () => {
     const buttons = {
-      order: ['share', 'next', 'favorite', 'previous', 'mirror', 'queue', 'angle'] as const,
+      order: ['share', 'next', 'climbLater', 'previous', 'mirror', 'queue', 'angle'] as const,
       visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, share: true },
     };
     expect(preview({ buttons }).open).toEqual(['share', 'lightbulb', 'tick.outline']);
@@ -199,10 +199,10 @@ describe('MiniPlayerButtonsPreview', () => {
     );
   });
 
-  it('leaves Climb later, Favorite and Queue out when signed out, as the bar does', () => {
+  it('leaves Climb later and Queue out when signed out, as the bar does', () => {
     const buttons = {
       order: DEFAULT_MINI_PLAYER_BUTTONS.order,
-      visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, favorite: true, queue: true },
+      visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, queue: true },
     };
     const signedIn = preview({ wide: true, buttons, board: TENSION }).open;
     expect(signedIn).toEqual([
@@ -210,7 +210,6 @@ describe('MiniPlayerButtonsPreview', () => {
       'skip.next.fill',
       'mirror',
       'save',
-      'favorite',
       'queue',
       'more',
       'lightbulb',

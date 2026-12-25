@@ -13,7 +13,6 @@ const DEFAULT_LAYOUT_INPUT: ActionBarLayoutInput = {
   hasShare: true,
   angleAvailable: true,
   buttons: DEFAULT_PLAYER_BUTTONS,
-  climbLaterOffered: true,
   previousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
 };
 

@@ -667,7 +667,6 @@
         "previousNextDescription": "Affiche des flèches à côté de Enregistrer à la place de deux boutons d’action. Glisser sur la board change toujours de bloc.",
         "buttons": {
           "mirror": "Miroir",
-          "favorite": "Favori",
           "angle": "Inclinaison",
           "playNext": "Mettre juste après",
           "share": "Partager",
