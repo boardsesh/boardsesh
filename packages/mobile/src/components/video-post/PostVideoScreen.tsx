@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { GettingVideo } from './GettingVideo';
 import { videoDraft, type VideoDraft } from './open-post-video';
@@ -9,6 +9,8 @@ import { usePickVideoToPost } from './use-pick-video-to-post';
 import { usePostAudience } from './use-post-audience';
 import { usePosting } from './use-posting';
 import type { VideoPostTarget } from './video-post-target';
+
+const ArchiveDraft = lazy(() => import('./ArchiveDraft'));
 
 export type PostVideoScreenProps = {
   id: string | undefined;
@@ -32,6 +34,15 @@ export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
     return null;
   }
   const draft = opened.video === null ? picked : opened;
+  if (draft?.archive) {
+    return (
+      <Suspense fallback={null}>
+        <ArchiveDraft id={id} source={draft.archive} onClose={onClose}>
+          {(archive) => <OpenDraft id={id} picked={{ ...draft, archive }} onClose={onClose} />}
+        </ArchiveDraft>
+      </Suspense>
+    );
+  }
   return draft ? (
     <OpenDraft id={id} picked={draft} onClose={onClose} />
   ) : (

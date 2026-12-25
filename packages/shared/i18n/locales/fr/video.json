@@ -807,5 +807,12 @@
     "remove": "Supprimer la copie chez le fournisseur",
     "removeBody": "Supprimer la vidéo et ses liens au carnet chez ton fournisseur ? Cet appareil garde une copie vérifiée et cesse de synchroniser cette vidéo. Les autres appareils risquent de perdre l’accès. Les publications restent en ligne.",
     "clipFailed": "Vérifie la synchronisation dans Réglages → Vidéos et réessaie."
+  },
+  "archivePublish": {
+    "review": "Vérifier la vidéo avant de publier la bêta",
+    "existing": "Tu as déjà une vidéo ici",
+    "occupied": "Une croix par bloc. Pour la remplacer, ouvre la vidéo et supprime la copie publiée ou arrête la mise en ligne. Tes essais privés restent dans ta bibliothèque.",
+    "open": "Ouvrir la vidéo",
+    "failed": "Impossible d’ouvrir cette vidéo. Vérifie ta connexion et réessaie."
   }
 }

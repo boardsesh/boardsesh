@@ -39,6 +39,7 @@ export type ReelSource = {
   target: VideoPostTarget;
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;
+  privateSource?: boolean;
   /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
   kept: KeptClip | null;
   /** For the picked file. */
@@ -69,7 +70,7 @@ const wasCancelled = (error: unknown) => error instanceof VideoCutError && error
 
 /** From a posted video to Instagram's own Reels editor, with the sticker on top or everything drawn into it. */
 export function useReelShare(source: ReelSource): ReelShare {
-  const { target, pickedUri, kept, edit, clipMs, bytes, generation, onOpened } = source;
+  const { target, pickedUri, kept, edit, clipMs, bytes, generation, onOpened, privateSource } = source;
   const { startsWith = 'beta', draw = null } = source;
   // Once Instagram opened with it, without their stickers, it is a video like any other.
   const [isPlain, setPlain] = useState(false);
@@ -113,9 +114,9 @@ export function useReelShare(source: ReelSource): ReelShare {
       }
       let videoUri: string;
       try {
-        videoUri = await clipFor(load.clip, signal);
+        videoUri = await clipFor(privateSource && load.clip === 'whole' ? 'cut' : load.clip, signal);
       } catch (error) {
-        if (!signal.aborted && !wasCancelled(error)) {
+        if (!privateSource && !signal.aborted && !wasCancelled(error)) {
           reportHandledError(error, { tags: { source: 'integration', op: 'reel-clip' } });
         }
         return failureOf(error, load);
@@ -136,13 +137,13 @@ export function useReelShare(source: ReelSource): ReelShare {
         await (sticker === null ? open() : withTemporaryShareImage(sticker, generation, open));
         return outcome === 'opened' ? null : 'instagram';
       } catch (error) {
-        if (!signal.aborted) {
+        if (!privateSource && !signal.aborted) {
           reportHandledError(error, { tags: { source: 'integration', op: 'reel-open' } });
         }
         return 'instagram';
       }
     },
-    [loadSticker, clipFor, target, alone, generation],
+    [loadSticker, clipFor, target, alone, generation, privateSource],
   );
 
   const start = useCallback(

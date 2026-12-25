@@ -807,5 +807,12 @@
     "remove": "Eliminar copia del proveedor",
     "removeBody": "¿Eliminar el vídeo y sus enlaces al logbook de tu proveedor? Este dispositivo conserva una copia verificada y deja de sincronizar el vídeo. Otros dispositivos podrían perder el acceso. Las publicaciones se mantienen.",
     "clipFailed": "Revisa la sincronización en Ajustes → Vídeos e inténtalo de nuevo."
+  },
+  "archivePublish": {
+    "review": "Revisar el encadene para publicar la beta",
+    "existing": "Ya tienes un vídeo aquí",
+    "occupied": "Un encadene por bloque. Para sustituirlo, abre el vídeo y borra la copia publicada o detén la subida. Tus intentos privados se quedan en tu biblioteca.",
+    "open": "Abrir vídeo",
+    "failed": "No se ha podido abrir este encadene. Comprueba tu conexión y vuelve a intentarlo."
   }
 }

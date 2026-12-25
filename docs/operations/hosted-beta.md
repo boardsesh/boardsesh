@@ -127,6 +127,7 @@ leave posted videos out.
 | `CLIMB_VIDEO_UNAVAILABLE` | Posting is off for this climber, or they cannot open this climb |
 | `CLIMB_VIDEO_RULES` | A new video, and the climber has not agreed to the [rules](#the-rules) that count now. The same request works once they have |
 | `CLIMB_VIDEO_LIMIT` | One of the [limits](#limits) |
+| `CLIMB_VIDEO_SLOT_TAKEN` | A hosted send already exists on this climb. Open that video to remove it before posting a replacement |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
 | `CLIMB_VIDEO_POSTING_STOPPED` | An admin stopped this climber posting, see [video-moderation.md](../product/video-moderation.md#for-admins) |
@@ -249,6 +250,13 @@ Per account. The numbers are in `packages/backend/src/graphql/resolvers/climb-vi
 | 200 videos in total | Storage. Failed and deleted ones don't count |
 | 20 started in 24 hours | More than a long day of climbing. Failed and deleted ones don't count |
 | 40 tries to start one, from midnight to midnight UTC | Whatever became of them, because each can use the encoder that everybody shares |
+
+The separate `HOSTED_BETA_ONE_SEND_PER_CLIMB=true` switch is **off by default**. Turn it on across
+the backend fleet before offering the private library’s `attempt-publish` flag. It applies to every new
+upload, from every client. Under the same account lock as the other limits, the first pending or live video
+takes the slot on that board and climb, across angles and mirrors. Failed or deleted uploads release it.
+Existing videos stay in place. Resuming an upload by id still works. Turning the switch off restores the
+pilot admission policy without changing any files.
 
 40 is twice the 20 that may stay, so every video of a full day can be redone once. What it can cost, with two
 encoders running side by side:
@@ -462,6 +470,16 @@ screen below adds to it.
   any of them, the video shows as failed, and **Try again** or the next start picks it up.
 
 ## Posting a video from a climb
+
+The optional [private video library](../product/attempt-archive.md) also needs the archive flag,
+the hosted pilot, posting access and a build with on-device export. Only a selected send offers review.
+Opening review checks for an existing post online. Replacement requires separately stopping or deleting that
+hosted copy in the player. The private recording stays. Only **Post** in the existing audience and edit
+screen starts an export, initially muted and trimmed to the selected interval (last 60 seconds at most).
+The phone queues only the approved cut, even for small clips. Failed exports never fall back to the original.
+The queue gets its own file and upload id. No private recording id, source path, tick, session, attempt number
+or original timing goes to the server. The library’s local post reference means a post was queued. Check the
+posted video for its current status.
 
 `/post-video` is one screen with two states, **Post** and then **On its way** (#9073). It is in
 `packages/mobile/src/components/video-post/`. Everything that asks the server about climb videos is in

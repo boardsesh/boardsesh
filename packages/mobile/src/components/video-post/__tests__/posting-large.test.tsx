@@ -81,12 +81,13 @@ const edit = {
 const player = { generateThumbnailsAsync: async () => ['the cover'] } as unknown as VideoPlayer;
 const settled = () => act(async () => {});
 
-async function open(bytes = 513 * MB, lender?: VideoDraft['lender']) {
+async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: VideoDraft['archive']) {
   const draft = {
     target: { climb: { uuid: 'abc' } },
     video: { uri: 'picked.mov', seconds: 60, width: 1728, height: 3072 },
     bytes,
     lender,
+    archive,
   } as VideoDraft;
   const view = renderHook(() => usePosting('draft', draft, 'board-1', 1));
   const now = () => view.result.current;
@@ -116,6 +117,49 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+describe('publishing a library send', () => {
+  const borrow = () => ({ owner: 'alex', current: () => true, edit, onQueued: vi.fn() });
+
+  it('queues only a cut copy, even when the original is smaller, and never takes ownership', async () => {
+    const archive = borrow();
+    const { unmount } = await open(5 * MB, undefined, archive);
+    expect(phone.posts).toEqual([]);
+    await act(async () => cut().done());
+    expect(phone.posts).toMatchObject([{ uri: 'copy-1.mp4', isCut: true, expectedOwner: 'alex', clipMs: 45_000 }]);
+    expect(archive.onQueued).not.toHaveBeenCalled();
+    await act(async () => phone.keep[0].done('upload'));
+    expect(archive.onQueued).toHaveBeenCalledWith('upload');
+    unmount();
+    await settled();
+    expect(phone.released).toEqual(['copy-1.mp4']);
+    expect(phone.tracked).toEqual([]);
+  });
+
+  it.each(['error', 'original', 'too-long'])('fails closed on an unsafe cut (%s)', async (reason) => {
+    const { unmount } = await open(5 * MB, undefined, borrow());
+    await act(async () => {
+      if (reason === 'error') {
+        cut().fail('ERR_CUT');
+      } else {
+        cut().done(reason === 'original' ? { uri: 'picked.mov' } : { seconds: 60 });
+      }
+    });
+    unmount();
+    await settled();
+    expect(phone.released).not.toContain('picked.mov');
+    expect([phone.posts, phone.tracked, phone.reported]).toEqual([[], [], 0]);
+  });
+
+  it('drops the cut if archive access is revoked mid-export', async () => {
+    const archive = borrow();
+    await open(5 * MB, undefined, archive);
+    archive.current = () => false;
+    await act(async () => cut().done());
+    expect([phone.posts, phone.released]).toEqual([[], ['copy-1.mp4']]);
+    expect(archive.onQueued).not.toHaveBeenCalled();
+  });
+});
 
 describe('posting a large video', () => {
   it('gives the queue a smaller copy with the edit for it, and keeps the climber’s own for Instagram', async () => {

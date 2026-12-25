@@ -1,14 +1,22 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
+import type { VideoEdit } from '@boardsesh/video-edit';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { VideoPostTarget } from './video-post-target';
 
-/** A picked video and where it goes. `video.uri` is the picker's copy in the app's cache. */
+/** A picked video and where it goes. An archive draft only borrows the original. */
 export type VideoDraft = {
   target: VideoPostTarget;
   video: PickedVideo;
   bytes: number;
+  /** For a library video, keep ownership and its private id out of the upload queue. */
+  archive?: {
+    owner: string;
+    edit: VideoEdit;
+    current: () => boolean;
+    onQueued: (postId: string) => void;
+  };
   /** Whose file it still is until it is posted. Without one it is the Post screen's from the start. */
   lender?: { onPosted: () => void };
 };
@@ -20,7 +28,7 @@ export type EmptyDraft = { target: VideoPostTarget; video: null };
 const ONE_TAP_MS = 1_000;
 
 // In memory, because a route's address is written to logs and to analytics, and a file's is nobody's
-// business. A draft that is gone after a restart has lost its file as well.
+// business. Opening a stale draft after restart never reopens the archive.
 const drafts = new Map<string, VideoDraft | EmptyDraft>();
 let lastAskedAt = -Infinity;
 

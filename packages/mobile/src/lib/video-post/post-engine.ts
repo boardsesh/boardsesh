@@ -389,9 +389,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
 
   return {
     setOwner,
-    async post({ uri, climb, boardUuid, edit, clipMs, isCut }) {
+    async post({ uri, climb, boardUuid, edit, clipMs, isCut, expectedOwner }) {
       const poster = owner;
-      if (poster === null) {
+      if (poster === null || (expectedOwner !== undefined && expectedOwner !== poster)) {
         throw new PostNotQueued('signed-out');
       }
       const bytes = io.files.sizeOf(uri);

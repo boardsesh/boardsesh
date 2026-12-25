@@ -34,6 +34,7 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
     internal: t('sent.reason.internal'),
     removed: t('sent.reason.removed'),
     unavailable: t('sent.reason.unavailable'),
+    'slot-taken': t('archivePublish.occupied'),
     limit: t('sent.reason.limit'),
     rules: t('sent.reason.rules'),
     stopped: t('sent.reason.stopped'),
