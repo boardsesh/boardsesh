@@ -4,9 +4,18 @@ import boards from '../../../../../shared/i18n/locales/en-US/boards.json';
 import settings from '../../../../../shared/i18n/locales/en-US/settings.json';
 import notifications from '../../../../../shared/i18n/locales/en-US/notifications.json';
 import feed from '../../../../../shared/i18n/locales/en-US/feed.json';
+import session from '../../../../../shared/i18n/locales/en-US/session.json';
 
 type Values = Record<string, string | number>;
-const catalogues: Record<string, unknown> = { video: words, common, boards, settings, notifications, feed };
+const catalogues: Record<string, unknown> = {
+  video: words,
+  common,
+  boards,
+  settings,
+  notifications,
+  feed,
+  session,
+};
 
 function find(name: string, key: string): string | undefined {
   const found = key

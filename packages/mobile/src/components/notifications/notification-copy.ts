@@ -117,7 +117,7 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
     return videoNoticeCopy(notification.type, notification);
   }
   if (isReportAnswerType(notification.type)) {
-    return reportAnswerCopy(notification.type);
+    return reportAnswerCopy(notification.type, notification);
   }
   switch (notification.type) {
     case 'app_feedback_reply':

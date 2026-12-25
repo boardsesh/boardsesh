@@ -35,7 +35,9 @@ vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
 }));
 vi.mock('@tanstack/react-query', () => {
-  const client = { invalidateQueries: async () => {} };
+  const client = {
+    invalidateQueries: async ({ queryKey }: { queryKey: string[] }) => void app.refreshed.push(queryKey[0]),
+  };
   return { useQueryClient: () => client };
 });
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);

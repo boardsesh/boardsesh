@@ -96,7 +96,7 @@ import { FollowOnVideo } from '../FollowOnVideo';
 import { useClimbSheet } from '../use-climb-sheet';
 import { useVideoClimb, type VideoClimb } from '../use-video-climb';
 
-const PUT_ON_BOARD = 'playView.wallControl.putOnBoard';
+const PUT_ON_BOARD = 'Put on board';
 const climb = { uuid: 'climb-1', name: 'Floats Your Boat', boardType: 'kilter', layoutId: 1 } as Climb;
 const known: VideoClimb = { climb, board: KILTER };
 const closed = () => phone.done.push(['close the video']);

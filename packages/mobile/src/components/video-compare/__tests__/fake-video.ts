@@ -18,6 +18,8 @@ class FakePlayer {
   audioMixingMode = 'auto';
   /** The phone has it back. */
   released = false;
+  /** What the app asked for. Null is what the player does by itself. */
+  bufferOptions: { maxBufferBytes?: number } | null = null;
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
   private at = 0;
   private chasing = 0;
