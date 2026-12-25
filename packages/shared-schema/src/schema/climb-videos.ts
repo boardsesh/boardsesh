@@ -176,13 +176,6 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     climb_video
   }
 
-  # Not in the main list, because the app has no words for it yet and its test wants
-  # them for every type there. Move it with those words (#9145).
-  extend enum NotificationType {
-    "To the climber who posted a video: somebody liked it. The climb is in the notification."
-    vote_on_climb_video
-  }
-
   extend type Query {
     climbVideoAccess: ClimbVideoAccess!
     "Videos on a climb: your own that are not ready first, then the newest. At most 50."

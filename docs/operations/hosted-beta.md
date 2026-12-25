@@ -333,7 +333,8 @@ videos.
 ### Likes on a video
 
 A like is a vote on the social entity `climb_video`, whose `entityId` is the id of the video in lower case.
-The app sends it with the same `vote` mutation as a like on a log: once to like, again to take it back.
+The app sends it with the same `vote` mutation as a like on a log: once to like, again to take it back. What a climber
+sees and taps is in [video-feed.md](../product/video-feed.md#likes).
 
 - **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
   is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
@@ -341,8 +342,9 @@ The app sends it with the same `vote` mutation as a like on a log: once to like,
 - **`ClimbVideo.likeCount` and `viewerLiked`** come with every list, in the same query as the videos. The count is
   everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
-  push. The inbox groups it per video, and it carries the climb and the board type, so an app without words for it
-  shows its general line and opens the climb. Nobody hears about their own like, or across a block.
+  push. The inbox groups it per video, and it carries the climb and the board type. A tap opens the
+  video, or the climb when it can't be watched. An older app without words for it shows its general line and opens
+  the climb. Nobody hears about their own like, or across a block.
 - **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again, however
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity, but nobody can write one yet: `addComment` refuses `climb_video`. Neither
@@ -614,8 +616,8 @@ again. Swiping from one to the next is in [video-feed.md](../product/video-feed.
   second, and stays paused if it was.
 - **The page** (#9143). The video has the full width of the phone and is never cropped. On a screen too short
   for that it goes up behind the clock first, and only then gets smaller. Under it is one bar. The names are
-  bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are Compare and
-  the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
+  bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are the heart,
+  Compare and the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
   picture and then the names move into it. It starts over at the end.
 - **Speed** is always in the bar: 1×, ¾, ½ and ¼, one tap each. Next to it are the sound and the time. Paused
   or slower than 1×, play, one frame back, one frame forward and the loop take their place. Compare keeps
@@ -624,8 +626,8 @@ again. Swiping from one to the next is in [video-feed.md](../product/video-feed.
   They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at
   once. While a screen reader is on they stay, because it can only find what is on the screen.
 - **Fingers.** A tap pauses as soon as the finger is up. Holding plays at the slow speed they used last, ½
-  at first, and letting go brings back the old speed, or the pause. Dragging sideways scrubs. A double tap
-  has to be added next to the tap (`Gesture.Simultaneous`), never before it, or every pause waits for it.
+  at first, and letting go brings back the old speed, or the pause. Dragging sideways scrubs. Two quick taps
+  like the video, and the first of them still pauses at once: see [Likes](../product/video-feed.md#likes).
 - **A paused video stays paused** when they pick a speed. On iPhone a player that gets a speed starts, so the
   deck keeps the speed until it plays (`compare-deck.ts`).
 - **Players come and go, the page stays.** A new link, another screen on top or a return from the background

@@ -8,7 +8,7 @@ const player = (
   name: string,
   video: ShownVideo,
   moment: VideoMoment,
-  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet'> = {},
+  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet' | 'hasBurst'> = {},
 ): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -34,6 +34,8 @@ const longGym = theirVideo({
 const posting = ownVideo({ kind: 'uploading', safeToLeave: true, pausedWhileAway: false }, 43);
 const failed = ownVideo({ kind: 'failed', reason: 'kept-dropping', canTryAgain: true }, 43);
 const needsRules = ownVideo({ kind: 'failed', reason: 'rules', canTryAgain: true });
+const likedBy = (isLiked: boolean, count: number) => theirVideo({ like: { liked: isLiked, count } });
+const liked = likedBy(true, 13);
 const at = 7;
 
 const stories: StoryModule = {
@@ -84,6 +86,10 @@ const stories: StoryModule = {
     hidden: player('Yours: hidden while we check', ownVideo(takenDown('CHECKING')), 'paused', { at }),
     takenDown: player('Yours: taken down', ownVideo(takenDown('DID_NOT_AGREE')), 'paused', { at }),
     needsRules: player('Yours: the rules come first', needsRules, 'paused'),
+    liked: player('Liked', liked, 'playing', { at }),
+    notLikedWithCount: player('Not liked, with 12 likes', likedBy(false, 12), 'playing', { at }),
+    bigCount: player('1,234 likes', likedBy(false, 1234), 'playing', { at }),
+    likeBurst: player('Just after a double tap: the heart, held still', liked, 'playing', { at, hasBurst: true }),
   },
 };
 export default stories;

@@ -120,7 +120,9 @@
     "climbVideoReportGone": "The video you reported on {{climb}} is gone",
     "climbVideoReportGoneGeneric": "The video you reported is gone",
     "climbVideoReportGeneric": "We checked the video you reported",
-    "climberReportAnswered": "We looked at your report about a climber. Thanks for telling us"
+    "climberReportAnswered": "We looked at your report about a climber. Thanks for telling us",
+    "voteOnClimbVideo": "{{actor}} liked your video on {{climb}}",
+    "voteOnClimbVideoGeneric": "{{actor}} liked your video"
   },
   "followRequest": {
     "approve": "Approve",

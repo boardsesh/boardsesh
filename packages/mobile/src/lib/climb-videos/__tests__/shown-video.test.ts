@@ -7,7 +7,7 @@ import { myRow, post, row, UPLOADING } from './fixture';
 
 describe('a video as a card shows it', () => {
   it("is what the server says about someone else's", () => {
-    expect(shownRow(row())).toEqual({
+    expect(shownRow(row({ likeCount: 12, viewerLiked: true }))).toEqual({
       id: 'video-1',
       board: null,
       namesLostBoard: false,
@@ -26,6 +26,7 @@ describe('a video as a card shows it', () => {
       size: { width: 720, height: 1280 },
       hasAudio: true,
       posterUrl: 'https://videos/video-1.jpg?signed',
+      like: { liked: true, count: 12 },
       post: null,
     });
   });
@@ -40,6 +41,7 @@ describe('a video as a card shows it', () => {
       // The part they kept, not the whole clip.
       seconds: 7.5,
       posterUrl: null,
+      like: { liked: false, count: 0 },
       post: queued,
     });
   });

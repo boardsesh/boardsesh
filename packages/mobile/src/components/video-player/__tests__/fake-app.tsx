@@ -64,6 +64,12 @@ const untouched = () => ({
   /** Whether this phone knows the climb, and the line and place its sheet was opened with. */
   knowsClimb: true,
   climbSheet: null as { line: string; place: string | null } | null,
+  isSignedIn: true,
+  /** The likes that were sent, true for one and false to take it back, and how the server answers. */
+  votes: [] as boolean[],
+  votedOn: null as object | null,
+  vote: async (wantVoted: boolean) => ({ userVote: wantVoted ? 1 : null, upvotes: wantVoted ? 1 : 0 }) as unknown,
+  haptics: 0,
   /** What only has an OK. */
   told: [] as string[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
@@ -92,6 +98,12 @@ const request =
     app.sent.push([name, ...asked]);
     return (await app.server[name]?.()) ?? true;
   };
+
+const vote = ({ wantVoted, ...what }: { wantVoted: boolean }) => {
+  app.votes.push(wantVoted);
+  app.votedOn = what;
+  return app.vote(wantVoted);
+};
 
 /** A page with only its buttons and words. `stage` is there when it is somebody's page, and not an empty one. */
 const Page = ({ names, menu, onClose, words, plays }: PageParts & { words?: string; plays?: boolean }) => (
@@ -211,9 +223,13 @@ export const modules = {
         ? { wallUuid: app.wall.uuid, whereabouts: { ownerId: app.wall.ownerId } }
         : undefined,
   },
-  boards: {
+  hooks: {
+    useVote: () => ({ mutateAsync: vote }),
     useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
   },
+  auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn }) },
+  connectivity: { getConnectivitySnapshot: () => ({ effectiveOffline: app.isOffline }) },
+  haptics: { hapticSelection: () => {}, hapticLight: () => void (app.haptics += 1) },
   /** So has Change board. */
   changeBoard: {
     useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({

@@ -400,7 +400,9 @@
     "addToQueue": "Zur Warteschlange",
     "inQueue": "In deiner Warteschlange",
     "openClimb": "Boulder öffnen",
-    "openGym": "{{gym}} öffnen"
+    "openGym": "{{gym}} öffnen",
+    "like": "Liken",
+    "likeOffline": "Du bist offline. Zum Liken brauchst du Empfang."
   },
   "place": {
     "which": "Welches Board?",

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode, type RefObject } from 'react';
+import { useCallback, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -40,6 +40,8 @@ export type PageParts = {
   onClose: () => void;
   /** Null for a video with nothing to hear. */
   sound: TransportSound | null;
+  /** For a double tap. False when it was not liked. Null when it can't be, and then two taps are two taps. */
+  like: (() => boolean) | null;
 };
 
 type FeedPageProps = PageParts & {
@@ -70,6 +72,7 @@ export function FeedPage({
   menu,
   onClose,
   sound,
+  like,
   playback,
   finger,
   notice,
@@ -88,17 +91,37 @@ export function FeedPage({
   const { isStudying, grab, release, cutOff, nudge, setRate, hold, letGo } = useStudy(playback, finger);
   // At the very end it is about to start over, which is no reason to change the buttons.
   const isPaused = ready && view.phase === 'paused';
-  const { flash, mark } = useTapFlash();
+  const { flash, burst, clear, mark } = useTapFlash();
+  const wasPaused = useRef(false);
   const toggle = useCallback(() => {
+    wasPaused.current = isPaused;
     flash(isPaused ? 'play.fill' : 'pause.fill');
     deck.toggle();
   }, [flash, isPaused, deck]);
+  const { left, top } = room;
+  const likeAt = useCallback(
+    (x: number, y: number) => {
+      // The first of the two taps stopped the video, or started it.
+      if (wasPaused.current) {
+        deck.pause();
+      } else {
+        deck.playOn();
+      }
+      if (like?.()) {
+        burst({ x: left + x, y: top + y });
+      } else {
+        clear();
+      }
+    },
+    [deck, like, burst, clear, left, top],
+  );
   const gesture = usePageGestures({
     isEnabled: ready && isActive,
     width: video.width,
     total: timeline.total,
     playhead,
     onTap: toggle,
+    onTapAgain: like && likeAt,
     onHold: hold,
     onLetGo: letGo,
     onGrab: grab,

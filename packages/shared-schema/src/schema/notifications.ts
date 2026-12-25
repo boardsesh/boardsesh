@@ -18,6 +18,8 @@ export const notificationsTypeDefs = /* GraphQL */ `
     comment_on_climb
     vote_on_tick
     vote_on_comment
+    # To the climber who posted the video. The climb is in the notification.
+    vote_on_climb_video
     new_climb
     new_climb_global
     proposal_approved

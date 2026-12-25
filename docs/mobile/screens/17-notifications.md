@@ -35,7 +35,7 @@ The table records the notification meanings; native glyph selection belongs to
 | `comment_on_gym`                 | "X commented on your gym: [body]" / no body: "X commented on your gym [name]" |
 | `vote_on_tick`                   | "X liked your tick"                 |
 | `vote_on_comment`                | "X liked your comment"              |
-| `vote_on_climb_video`            | No words yet: the general line, and it opens the climb (#9145) |
+| `vote_on_climb_video`            | "X liked your video on [climb]" / no name: "X liked your video" |
 | `proposal_created`               | "X created a proposal" / hide: "X reported [name]" |
 | `proposal_on_your_climb`         | "X reported your climb [name]" (hide) / "X proposed a grade change on your climb" (grade) — pick on `proposalType` |
 | `proposal_approved`              | "X's proposal was approved" / hide: "The crew hid [name] after your report" |
@@ -53,8 +53,9 @@ cannot call `t`, so there is no fallback word to interpolate.
 
 `use-notification-navigation.ts` marks an unread group as read before routing.
 A single follower opens that profile; multiple followers open the follow-back
-list. Follow requests open the requester. Comment and vote types open the
-entity's comment thread using the backend's thread entity pair. Gym claim approval
+list. Follow requests open the requester. Comment types and likes on a log or a
+comment open the entity's comment thread using the backend's thread entity pair.
+A like on a video opens that video, or its climb when it can't be watched. Gym claim approval
 opens gym editing; spray recognition results use their import route.
 
 Proposal notifications with a proposal UUID open Moderation when enabled; otherwise

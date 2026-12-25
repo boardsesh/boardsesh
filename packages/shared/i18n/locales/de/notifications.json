@@ -120,7 +120,9 @@
     "climbVideoReportGone": "Das Video, das du bei {{climb}} gemeldet hast, ist weg",
     "climbVideoReportGoneGeneric": "Das Video, das du gemeldet hast, ist weg",
     "climbVideoReportGeneric": "Wir haben das Video geprüft, das du gemeldet hast",
-    "climberReportAnswered": "Wir haben uns deine Meldung zu einer Person angesehen. Danke für den Hinweis"
+    "climberReportAnswered": "Wir haben uns deine Meldung zu einer Person angesehen. Danke für den Hinweis",
+    "voteOnClimbVideo": "{{actor}} gefällt dein Video bei {{climb}}",
+    "voteOnClimbVideoGeneric": "{{actor}} gefällt dein Video"
   },
   "followRequest": {
     "approve": "Bestätigen",

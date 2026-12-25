@@ -6623,6 +6623,8 @@ enum NotificationType {
   comment_on_climb
   vote_on_tick
   vote_on_comment
+  # To the climber who posted the video. The climb is in the notification.
+  vote_on_climb_video
   new_climb
   new_climb_global
   proposal_approved
@@ -8319,13 +8321,6 @@ type ClimbVideoPlaybackItem {
 extend enum SocialEntityType {
   "A video on a climb, by its id. It takes likes and no downvotes, and no comments yet."
   climb_video
-}
-
-# Not in the main list, because the app has no words for it yet and its test wants
-# them for every type there. Move it with those words (#9145).
-extend enum NotificationType {
-  "To the climber who posted a video: somebody liked it. The climb is in the notification."
-  vote_on_climb_video
 }
 
 extend type Query {

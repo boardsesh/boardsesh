@@ -184,6 +184,10 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return { textI18nKey: 'items.voteOnTick', params: { actor } };
     case 'vote_on_comment':
       return { textI18nKey: 'items.voteOnComment', params: { actor } };
+    case 'vote_on_climb_video':
+      return climb
+        ? { textI18nKey: 'items.voteOnClimbVideo', params: { actor, climb } }
+        : { textI18nKey: 'items.voteOnClimbVideoGeneric', params: { actor } };
     case 'proposal_created':
       return isHide && climb
         ? { textI18nKey: 'items.proposalCreatedHide', params: { actor, climb } }

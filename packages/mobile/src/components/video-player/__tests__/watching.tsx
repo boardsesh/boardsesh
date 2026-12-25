@@ -6,6 +6,7 @@ import './player-harness';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
+import { videoLikes } from '../../../lib/climb-videos/video-likes';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
 import { resetNative, styleOf } from '../../video-post/__tests__/fake-native';
 import { openVideo, type VideoToWatch } from '../open-video';
@@ -59,6 +60,7 @@ export async function plays(length = 20) {
 export function startOver() {
   resetApp();
   resetNative();
+  videoLikes.clear();
   players.length = 0;
   app.links = async () => ({ hlsUrl: 'https://videos/1.m3u8', mp4Url: '', posterUrl: '', expiresAt: '' });
 }

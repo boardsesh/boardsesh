@@ -400,7 +400,9 @@
     "addToQueue": "Aggiungi alla coda",
     "inQueue": "Nella tua coda",
     "openClimb": "Apri il blocco",
-    "openGym": "Apri {{gym}}"
+    "openGym": "Apri {{gym}}",
+    "like": "Mi piace",
+    "likeOffline": "Sei offline. Per mettere mi piace serve segnale."
   },
   "place": {
     "which": "Quale pannello?",

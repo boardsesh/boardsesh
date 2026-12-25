@@ -62,6 +62,7 @@ export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   size: { width: 720, height: 1280 },
   hasAudio: true,
   posterUrl: FLAT_STILL,
+  like: { liked: false, count: 0 },
   post: null,
   ...changes,
 });

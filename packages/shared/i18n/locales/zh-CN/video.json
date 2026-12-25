@@ -400,7 +400,9 @@
     "addToQueue": "加入队列",
     "inQueue": "已在你的队列中",
     "openClimb": "打开线路",
-    "openGym": "打开{{gym}}"
+    "openGym": "打开{{gym}}",
+    "like": "点赞",
+    "likeOffline": "你已离线。点赞需要网络。"
   },
   "place": {
     "which": "哪块训练板？",

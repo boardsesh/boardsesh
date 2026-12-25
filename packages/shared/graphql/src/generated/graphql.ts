@@ -10186,7 +10186,6 @@ export type NotificationType =
   | 'proposal_rejected'
   | 'proposal_vote'
   | 'spray_wall_detection_completed'
-  /** To the climber who posted a video: somebody liked it. The climb is in the notification. */
   | 'vote_on_climb_video'
   | 'vote_on_comment'
   | 'vote_on_tick'

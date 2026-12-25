@@ -1,6 +1,7 @@
 import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearSprayWallArchives } from '../settings';
 import { goneVideos } from './climb-videos/gone-videos';
+import { videoLikes } from './climb-videos/video-likes';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearProfileSummaryCache } from './profile-summary/cache';
@@ -32,4 +33,6 @@ export function clearAccountScopedCaches(): void {
   forgetKeptAccess();
   // Which videos this account deleted: the next one's lists are asked for anew.
   goneVideos.clear();
+  // Which videos this account liked.
+  videoLikes.clear();
 }

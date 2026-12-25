@@ -55,6 +55,7 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   },
 }));
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
+import { videoLikes } from '../../../lib/climb-videos/video-likes';
 import { useClimbVideoAccess } from '../use-climb-video-access';
 
 const NO_ACCESS: ClimbVideoAccess = {
@@ -181,5 +182,11 @@ describe('useClimbVideoAccess', () => {
     cleanup();
     change();
     expect(await startWithoutSignal()).toEqual({ ...NOTHING, isKnown: false });
+  });
+
+  it('takes the likes on videos along at a sign-out', async () => {
+    await videoLikes.wish('one', true, { liked: false, count: 0 }, async () => ({ liked: true, count: 1 }));
+    clearAccountScopedCaches();
+    expect(videoLikes.get('one')).toBeUndefined();
   });
 });

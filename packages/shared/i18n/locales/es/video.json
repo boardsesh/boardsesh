@@ -400,7 +400,9 @@
     "addToQueue": "Añadir a la cola",
     "inQueue": "En tu cola",
     "openClimb": "Abrir el bloque",
-    "openGym": "Abrir {{gym}}"
+    "openGym": "Abrir {{gym}}",
+    "like": "Me gusta",
+    "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal."
   },
   "place": {
     "which": "¿Qué plafón?",

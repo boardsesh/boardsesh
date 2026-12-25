@@ -41,11 +41,12 @@ vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
 }));
 vi.mock('../../../hooks/use-viewer-user-id', () => ({ useViewerUserId: () => 'me' }));
 vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modules.authStore);
+vi.mock('../../../lib/connectivity/connectivity-store', async () => (await import('./fake-app')).modules.connectivity);
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => app.done.push('told Sentry') }));
-vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.boards);
+vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.hooks);
 vi.mock('../../../lib/spray/use-spray-wall-archive', async () => (await import('./fake-app')).modules.walls);
 vi.mock('../../../lib/user-blocks/user-block-requests', async () => (await import('./fake-app')).modules.blockRequests);
 vi.mock('../../../lib/video-post/climb-video-requests', async () => (await import('./fake-app')).modules.requests);
@@ -54,6 +55,7 @@ vi.mock(
   async () => (await import('./fake-app')).modules.reportRequests,
 );
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
+vi.mock('../../../providers/auth-provider', async () => (await import('./fake-app')).modules.auth);
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));

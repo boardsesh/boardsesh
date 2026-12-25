@@ -59,7 +59,7 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  *   climber also answers in place (Approve / Decline).
  * - `board_access_approved` (to the climber who asked) puts them on the board,
  *   as a pick in the board picker would, and lands on Climbs.
- * - `comment_*` and `vote_*` open the thread the row is about, via the
+ * - `comment_*`, `vote_on_tick` and `vote_on_comment` open the thread the row is about, via the
  *   `threadEntityType`/`threadEntityId` pair the resolver fills for exactly
  *   these types.
  * - `gym_claim_approved` opens the gym's page, where the new staff start.
@@ -72,6 +72,7 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  * - A notice about the climber's own video opens that video, on why it is off
  *   the climb when it is. One about a video they reported opens the climb: that
  *   video is never on their screens again.
+ * - A like on the climber's video opens that video, or its climb when the video can't be watched.
  * - `climber_report_answered` opens the profile of the climber they reported.
  * - everything climb-bearing opens the climb.
  *
@@ -136,6 +137,91 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
   // not be overwritten when that slower fetch lands.
   const tapGenerationRef = useRef(0);
 
+  const openClimb = useCallback(
+    (notification: GroupedNotification) => {
+      const { climbUuid, boardType, climbLayoutId, climbAngle } = notification;
+      if (!climbUuid || !boardType) {
+        return;
+      }
+
+      const boardName = toBoardName(boardType);
+      if (!boardName) {
+        return;
+      }
+
+      const sameBoard = activeBoardType === boardType;
+
+      // Layout is the one coordinate that can't be guessed: the climb query
+      // filters on it, so a wrong layout is a "climb not found" dead end rather
+      // than a cosmetic miss. The resolver reads it off `board_climbs`, which
+      // covers every climb-bearing type; the two fallbacks only carry an OTA'd
+      // client that is briefly ahead of the backend deploy.
+      const layoutId = climbLayoutId ?? (sameBoard ? activeBoardLayoutId : undefined) ?? null;
+
+      // Size + sets come from the reader's own board only when the climb really
+      // sits on that layout, so it draws on their wall instead of the layout's
+      // biggest size. Otherwise leave them off and let the `ref` branch resolve
+      // them from the layout.
+      const onReadersLayout = sameBoard && layoutId != null && layoutId === activeBoardLayoutId;
+
+      // Angle ladder: the setter's own angle when they fixed one (that's where
+      // the climb's grade and stats live, and it's what web uses), then the
+      // reader's board, then the board default.
+      const angle = climbAngle ?? (sameBoard ? activeBoardAngle : undefined) ?? defaultAngle(boardName);
+
+      // The row carries the climb's frames, so open the drawer straight away
+      // rather than routing through the climb page. That page is the `ref`
+      // fallback for callers holding only a uuid: it re-fetches by uuid, shows a
+      // spinner while it does, and ignores `preview` (see its docblock). Preview
+      // rather than active because a notification tap is browsing — it should
+      // not append to the reader's queue.
+      const render = notificationClimbRender(notification);
+      if (render) {
+        const climb = notificationToClimb(notification, angle);
+        if (climb) {
+          openClimbInPlayDrawer(
+            {
+              kind: 'climb',
+              climb,
+              boardConfig: {
+                boardName: render.boardConfig.boardName,
+                layoutId: render.boardConfig.layoutId,
+                sizeId: render.boardConfig.sizeId,
+                setIds: render.boardConfig.setIds.join(','),
+                angle,
+              },
+            },
+            { openPlayDrawer, router },
+            { preview: true },
+          );
+          return;
+        }
+      }
+
+      openClimbInPlayDrawer(
+        {
+          kind: 'ref',
+          climbUuid,
+          boardType,
+          layoutId,
+          angle,
+          sizeId: onReadersLayout ? activeBoardSizeId : undefined,
+          setIds: onReadersLayout ? activeBoardSetIds : undefined,
+        },
+        { openPlayDrawer, router },
+      );
+    },
+    [
+      activeBoardType,
+      activeBoardAngle,
+      activeBoardLayoutId,
+      activeBoardSizeId,
+      activeBoardSetIds,
+      openPlayDrawer,
+      router,
+    ],
+  );
+
   return useCallback(
     (notification: GroupedNotification) => {
       tapGenerationRef.current += 1;
@@ -196,6 +282,16 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
       if (isVideoNoticeType(notification.type) && notification.type !== 'climb_video_report_resolved') {
         const tapGeneration = tapGenerationRef.current;
         openVideoNotice(notification, () => tapGeneration !== tapGenerationRef.current);
+        return;
+      }
+
+      if (notification.type === 'vote_on_climb_video') {
+        const tapGeneration = tapGenerationRef.current;
+        openVideoNotice(
+          notification,
+          () => tapGeneration !== tapGenerationRef.current,
+          () => openClimb(notification),
+        );
         return;
       }
 
@@ -300,7 +396,7 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
-      const { climbUuid, boardType, climbLayoutId, climbAngle } = notification;
+      const { climbUuid, boardType } = notification;
 
       // Every proposal row about a specific proposal lands in the feed, whatever
       // the outcome it announces (created, voted, approved, rejected, or one on
@@ -322,76 +418,7 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
-      if (!climbUuid || !boardType) {
-        return;
-      }
-
-      const boardName = toBoardName(boardType);
-      if (!boardName) {
-        return;
-      }
-
-      const sameBoard = activeBoardType === boardType;
-
-      // Layout is the one coordinate that can't be guessed: the climb query
-      // filters on it, so a wrong layout is a "climb not found" dead end rather
-      // than a cosmetic miss. The resolver reads it off `board_climbs`, which
-      // covers every climb-bearing type; the two fallbacks only carry an OTA'd
-      // client that is briefly ahead of the backend deploy.
-      const layoutId = climbLayoutId ?? (sameBoard ? activeBoardLayoutId : undefined) ?? null;
-
-      // Size + sets come from the reader's own board only when the climb really
-      // sits on that layout, so it draws on their wall instead of the layout's
-      // biggest size. Otherwise leave them off and let the `ref` branch resolve
-      // them from the layout.
-      const onReadersLayout = sameBoard && layoutId != null && layoutId === activeBoardLayoutId;
-
-      // Angle ladder: the setter's own angle when they fixed one (that's where
-      // the climb's grade and stats live, and it's what web uses), then the
-      // reader's board, then the board default.
-      const angle = climbAngle ?? (sameBoard ? activeBoardAngle : undefined) ?? defaultAngle(boardName);
-
-      // The row carries the climb's frames, so open the drawer straight away
-      // rather than routing through the climb page. That page is the `ref`
-      // fallback for callers holding only a uuid: it re-fetches by uuid, shows a
-      // spinner while it does, and ignores `preview` (see its docblock). Preview
-      // rather than active because a notification tap is browsing — it should
-      // not append to the reader's queue.
-      const render = notificationClimbRender(notification);
-      if (render) {
-        const climb = notificationToClimb(notification, angle);
-        if (climb) {
-          openClimbInPlayDrawer(
-            {
-              kind: 'climb',
-              climb,
-              boardConfig: {
-                boardName: render.boardConfig.boardName,
-                layoutId: render.boardConfig.layoutId,
-                sizeId: render.boardConfig.sizeId,
-                setIds: render.boardConfig.setIds.join(','),
-                angle,
-              },
-            },
-            { openPlayDrawer, router },
-            { preview: true },
-          );
-          return;
-        }
-      }
-
-      openClimbInPlayDrawer(
-        {
-          kind: 'ref',
-          climbUuid,
-          boardType,
-          layoutId,
-          angle,
-          sizeId: onReadersLayout ? activeBoardSizeId : undefined,
-          setIds: onReadersLayout ? activeBoardSetIds : undefined,
-        },
-        { openPlayDrawer, router },
-      );
+      openClimb(notification);
     },
     // All scalars or stable singletons (expo-router's `useRouter` hands back the
     // module-level imperative api; `openPlayDrawer` is empty-dep in its
@@ -399,16 +426,11 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
     // which is what keeps the screen's `renderItem` — and so every row's memo —
     // from invalidating on unrelated renders.
     [
-      activeBoardType,
-      activeBoardAngle,
-      activeBoardLayoutId,
-      activeBoardSizeId,
-      activeBoardSetIds,
       moderationEnabled,
       directoryReportsEnabled,
       markGroupAsRead,
+      openClimb,
       openCommentThread,
-      openPlayDrawer,
       openVideoNotice,
       router,
     ],
