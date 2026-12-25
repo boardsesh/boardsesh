@@ -10,6 +10,8 @@ import {
   type RogueTimerCommandCode,
 } from '@boardsesh/ble-protocol/rogue-timer';
 import { SCAN_TIMEOUT_MS } from '@boardsesh/ble-protocol/scan-constants';
+import { bounded, raceAbort, throwIfAborted } from '@boardsesh/ble-protocol/transport';
+import { claimQuantumPhysicalOwnership } from './quantum-physical-ownership';
 import { getBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
 import { uint8ArrayToBase64 } from './base64';
@@ -87,9 +89,9 @@ export class RogueTimerController {
   // stale characteristic can never be written after the link is gone.
   private disconnectSubscription: { remove: () => void } | null = null;
   private connectedDeviceName: string | undefined;
-  // True while *this* controller holds the shared ble-plx manager's scan slot. Lets
-  // `teardownConnection` stop only a scan we started, so a provider disconnect
-  // can't kill an unrelated pairing-sheet scan on another controller instance.
+  private attempt: AbortController | null = null;
+  private releaseLink?: () => Promise<void>;
+  // The pairing sheet and the reconnect scan own separate scan tokens.
   private scanActive = false;
   private readonly scanToken = Symbol('rogue-timer-scan');
 
@@ -199,49 +201,52 @@ export class RogueTimerController {
    * adapter's connect flow.
    */
   async connectById(deviceId: string): Promise<RogueTimerConnection> {
-    // Tear down any prior connection first: switching the paired timer (A → B)
-    // must not leak A's OS link or leave A's disconnect listener registered —
-    // that stale listener would otherwise fire later and wipe B's live refs.
-    await this.teardownConnection();
+    const closing = this.disconnect();
+    this.attempt = new AbortController();
+    const { signal } = this.attempt;
+    await raceAbort(closing, signal);
+    throwIfAborted(signal);
 
-    let connectionTimeoutId: ReturnType<typeof setTimeout> | null = null;
-    const connected = await Promise.race([
-      getBleManager().connectToDevice(deviceId),
-      new Promise<never>((_resolve, reject) => {
-        connectionTimeoutId = setTimeout(() => {
-          getBleManager()
-            .cancelDeviceConnection(deviceId)
-            .catch(() => {});
-          reject(new Error('Connection timed out — timer may be powered off'));
-        }, CONNECTION_TIMEOUT_MS);
-      }),
-    ]).finally(() => {
-      if (connectionTimeoutId != null) {
-        clearTimeout(connectionTimeoutId);
-      }
-    });
-
-    // From here the OS link is established; any failure must cancel it so a
-    // discovery/negotiation throw can't leave an untracked dangling connection.
+    const manager = getBleManager();
+    const owner = claimQuantumPhysicalOwnership(manager, `device:${deviceId}`, () => void this.disconnect());
+    const cancel = () => owner.cleanup(() => manager.cancelDeviceConnection(deviceId));
+    this.releaseLink = () => {
+      owner.detachSupersededListener();
+      return cancel();
+    };
     try {
-      // Android: negotiate MTU + a high-priority connection before service
-      // discovery, then let the link settle. iOS negotiates automatically.
+      await raceAbort(owner.waitForCleanup(), signal);
+      throwIfAborted(signal);
+      // On Android the native connect can start after cancellation. Close a
+      // late link only if another attempt hasn't taken over the same timer.
+      const pending = manager.connectToDevice(deviceId).then((device) => {
+        if (signal.aborted) {
+          void cancel();
+        }
+        return device;
+      });
+      const connected = await bounded(pending, signal, CONNECTION_TIMEOUT_MS);
+      throwIfAborted(signal);
       if (Platform.OS === 'android') {
-        try {
-          await connected.requestMTU(REQUESTED_ATT_MTU);
-        } catch {
-          // Negotiation failing is non-fatal for 4-byte frames.
-        }
-        try {
-          await connected.requestConnectionPriority(CONNECTION_PRIORITY_HIGH);
-        } catch {
-          // Priority is a hint; ignore if the platform refuses it.
-        }
-        await delay(ANDROID_SETTLE_DELAY_MS);
+        // Negotiation and priority are optional hints for four-byte frames.
+        await raceAbort(
+          connected.requestMTU(REQUESTED_ATT_MTU).catch(() => {}),
+          signal,
+        );
+        throwIfAborted(signal);
+        await raceAbort(
+          connected.requestConnectionPriority(CONNECTION_PRIORITY_HIGH).catch(() => {}),
+          signal,
+        );
+        throwIfAborted(signal);
+        await raceAbort(delay(ANDROID_SETTLE_DELAY_MS), signal);
+        throwIfAborted(signal);
       }
 
-      const deviceWithServices = await connected.discoverAllServicesAndCharacteristics();
-      const writeCharacteristic = await findTimerCharacteristic(deviceWithServices);
+      const deviceWithServices = await raceAbort(connected.discoverAllServicesAndCharacteristics(), signal);
+      throwIfAborted(signal);
+      const writeCharacteristic = await raceAbort(findTimerCharacteristic(deviceWithServices), signal);
+      throwIfAborted(signal);
       if (!writeCharacteristic) {
         throw new Error('Rogue timer write characteristic (ffe1) not found');
       }
@@ -253,7 +258,12 @@ export class RogueTimerController {
       // Clear cached refs on an unsolicited drop so `pressButton` can't write a
       // dead characteristic. External listeners subscribe separately via
       // `onDisconnect`.
-      this.disconnectSubscription = getBleManager().onDeviceDisconnected(deviceId, () => {
+      this.disconnectSubscription = manager.onDeviceDisconnected(deviceId, () => {
+        if (signal.aborted) {
+          return;
+        }
+        owner.detachSupersededListener();
+        this.releaseLink = undefined;
         this.connectedDevice = null;
         this.writeCharacteristic = null;
         this.connectedDeviceName = undefined;
@@ -263,9 +273,11 @@ export class RogueTimerController {
 
       return { deviceId, deviceName: this.connectedDeviceName };
     } catch (error) {
-      await getBleManager()
-        .cancelDeviceConnection(deviceId)
-        .catch(() => {});
+      if (!signal.aborted) {
+        // A timeout must settle even if native cancellation takes longer.
+        // The next attempt waits for that cleanup before touching the device.
+        void this.disconnect();
+      }
       throw error;
     }
   }
@@ -281,19 +293,35 @@ export class RogueTimerController {
     const target = name.trim().toLowerCase();
     const candidates = new Map<string, DiscoveredDevice>();
 
-    const permitted = await requestBleRuntimePermissions();
+    void this.disconnect();
+    this.attempt = new AbortController();
+    const { signal } = this.attempt;
+    const permitted = await raceAbort(requestBleRuntimePermissions(), signal);
+    throwIfAborted(signal);
     if (!permitted) {
       throw new Error('Bluetooth permission denied');
     }
-    const poweredOn = await waitForBlePoweredOn();
+    const poweredOn = await raceAbort(waitForBlePoweredOn(), signal);
+    throwIfAborted(signal);
     if (!poweredOn) {
       throw new Error('Bluetooth is not powered on');
     }
 
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
+    const scanToken = Symbol('rogue-timer-connect');
+    const stopScan = () => {
+      if (scanTimeoutId != null) {
+        clearTimeout(scanTimeoutId);
+      }
+      if (releaseBleScan(scanToken)) {
+        void Promise.resolve(getBleManager().stopDeviceScan()).catch(() => {});
+      }
+    };
+    signal.addEventListener('abort', stopScan, { once: true });
+    let found: DiscoveredDevice;
     let resolved = false;
     try {
-      const found = await new Promise<DiscoveredDevice>((resolve, reject) => {
+      const scan = new Promise<DiscoveredDevice>((resolve, reject) => {
         const settleWith = (device: DiscoveredDevice) => {
           if (resolved) {
             return;
@@ -302,19 +330,19 @@ export class RogueTimerController {
           resolve(device);
         };
 
-        if (!claimBleScan(this.scanToken)) {
+        if (!claimBleScan(scanToken)) {
           reject(new Error('Bluetooth scan is busy'));
           return;
         }
-        this.scanActive = true;
-        void getBleManager().startDeviceScan(
+        const started = getBleManager().startDeviceScan(
           [ROGUE_TIMER_ADVERTISED_SERVICE_UUID],
           null,
           (scanError, scannedDevice) => {
+            if (signal.aborted || resolved) {
+              return;
+            }
             if (scanError) {
-              if (!resolved) {
-                reject(new Error(`BLE scan failed: ${scanError.message}`));
-              }
+              reject(new Error(`BLE scan failed: ${scanError.message}`));
               return;
             }
             if (!scannedDevice) {
@@ -340,6 +368,7 @@ export class RogueTimerController {
             }
           },
         );
+        void Promise.resolve(started).catch(reject);
 
         scanTimeoutId = setTimeout(() => {
           if (resolved) {
@@ -364,26 +393,14 @@ export class RogueTimerController {
           }
         }, CONNECT_BY_NAME_SCAN_TIMEOUT_MS);
       });
-      // Stop the scan the moment the timer is resolved — scanning through the
-      // (up to 12s) connect window degrades Android connection reliability.
-      if (scanTimeoutId) {
-        clearTimeout(scanTimeoutId);
-      }
-      this.scanActive = false;
-      if (releaseBleScan(this.scanToken)) {
-        void getBleManager().stopDeviceScan();
-      }
-      return await this.connectById(found.deviceId);
+      found = await raceAbort(scan, signal);
     } finally {
-      // Safety net: idempotent stop for the reject/throw paths too.
-      if (scanTimeoutId) {
-        clearTimeout(scanTimeoutId);
-      }
-      this.scanActive = false;
-      if (releaseBleScan(this.scanToken)) {
-        void getBleManager().stopDeviceScan();
-      }
+      // Release the scan slot before starting the native connection.
+      signal.removeEventListener('abort', stopScan);
+      stopScan();
     }
+    throwIfAborted(signal);
+    return this.connectById(found.deviceId);
   }
 
   /**
@@ -401,34 +418,20 @@ export class RogueTimerController {
     const base64Frame = uint8ArrayToBase64(buildRogueTimerFrame(code));
     try {
       await characteristic.writeWithoutResponse(base64Frame);
-    } catch {
+    } catch (error) {
+      if (this.writeCharacteristic !== characteristic) {
+        throw error;
+      }
       // Some peripherals/platforms under-report write-without-response support;
       // fall back to the acknowledged write so the press still lands.
       await characteristic.writeWithResponse(base64Frame);
     }
   }
 
-  /** Disconnect the timer and clear cached refs. */
+  /** Revoke the attempt synchronously, including any pending scan or native link. */
   async disconnect(): Promise<void> {
-    await this.teardownConnection();
-  }
-
-  /**
-   * Drop the current connection (if any): remove the disconnect subscription,
-   * clear cached refs, and cancel the OS link. Shared by `disconnect()` and by
-   * `connectById` (so a reconnect/timer-switch can't leak the prior link). Refs
-   * are cleared before the async cancel so a concurrent `pressButton` can't
-   * write a characteristic that's on its way out.
-   */
-  private async teardownConnection(): Promise<void> {
-    // Release the shared ble-plx manager's scan slot if *this* controller is
-    // scanning: a `connectByName` may be mid-scan when the board LED drops and
-    // the provider calls `disconnect()` (e.g. the timer dropped at the same
-    // moment). Without this, that scan holds the singleton's single scan slot
-    // for up to CONNECT_BY_NAME_SCAN_TIMEOUT_MS and a board reconnect scan
-    // started in that window would fail or be silently replaced. Gated on
-    // `scanActive` so an unrelated teardown can't kill another controller's
-    // scan (e.g. an open pairing sheet).
+    this.attempt?.abort();
+    this.attempt = null;
     if (this.scanActive) {
       this.scanActive = false;
       if (releaseBleScan(this.scanToken)) {
@@ -441,17 +444,12 @@ export class RogueTimerController {
       this.disconnectSubscription = null;
     }
 
-    const device = this.connectedDevice;
+    const release = this.releaseLink;
+    this.releaseLink = undefined;
     this.connectedDevice = null;
     this.writeCharacteristic = null;
     this.connectedDeviceName = undefined;
-    if (device) {
-      try {
-        await getBleManager().cancelDeviceConnection(device.id);
-      } catch {
-        // Device may already be disconnected.
-      }
-    }
+    await release?.();
   }
 
   /**
@@ -464,7 +462,12 @@ export class RogueTimerController {
     if (!device) {
       return () => {};
     }
-    const subscription = getBleManager().onDeviceDisconnected(device.id, () => callback());
+    const signal = this.attempt?.signal;
+    const subscription = getBleManager().onDeviceDisconnected(device.id, () => {
+      if (!signal?.aborted) {
+        callback();
+      }
+    });
     return () => subscription.remove();
   }
 

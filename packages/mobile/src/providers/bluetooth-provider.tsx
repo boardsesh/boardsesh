@@ -89,6 +89,7 @@ import { useSetting } from '../settings';
 import { createBleWriteActivityStore } from '../lib/ble/write-activity-store';
 import { BluetoothWriteActivityProvider } from './bluetooth-write-activity';
 import { useLocalBluetoothHolder } from './use-local-bluetooth-holder';
+import { useVirtualWallHold } from './use-virtual-wall-hold';
 import { SHEET_SETTLE_MS } from './sheet-presentation-provider';
 import { useStaleCurrentHoldEnabled } from './feature-flags-provider';
 import { useSprayLedRouteSender } from '../lib/spray/use-spray-led-route-sender';
@@ -234,6 +235,8 @@ type BluetoothContextValue = {
    * connected and an effect releases the hold the moment BLE connects.
    */
   virtualWallHeld: boolean;
+  /** Board whose climb report was accepted for the current virtual take. */
+  reportedVirtualBoardUuid: string | null;
   /**
    * The server's single holder slot belongs to a DIFFERENT signed-in user. A
    * virtual hold has no radio to enforce exclusivity the way a BLE link does, so
@@ -322,13 +325,6 @@ function settleVirtualWallWrite(
     }
   });
 }
-
-type VirtualWallHold = {
-  boardUuid: string | undefined;
-  boardId: number | null;
-  connectionSeqAtTake: number;
-  controller: AbortController;
-};
 
 /**
  * The release watch's running view of one picker session (2.7): what the list
@@ -1057,10 +1053,8 @@ export function BluetoothProvider({
   // A hold with no radio behind it. Kept OUT of `isConnected` so the Live
   // Activity, the lock-screen Prev/Next and both native iOS intents keep seeing
   // the BLE-only value they see today (no Swift change).
-  const [virtualWallHeld, setVirtualWallHeld] = useState(false);
-  const virtualWallHeldRef = useRef(false);
-  virtualWallHeldRef.current = virtualWallHeld;
-  const virtualWallHoldRef = useRef<VirtualWallHold | null>(null);
+  const { virtualWallHoldRef, virtualWallHeld, reportedVirtualBoardUuid, beginHold, trackWallReport, endHold } =
+    useVirtualWallHold();
   const bleConnectedRef = useRef(false);
   const wallOperationEpochRef = useRef(0);
   const [writeActivityStore] = useState(createBleWriteActivityStore);
@@ -1180,12 +1174,11 @@ export function BluetoothProvider({
       if (!isCurrentOperation()) {
         return false;
       }
-      const report = send();
+      const report = trackWallReport(send, isCurrentOperation);
       climbReportsInFlightRef.current.add(report);
-      void report.finally(() => climbReportsInFlightRef.current.delete(report));
-      return report;
+      return report.finally(() => climbReportsInFlightRef.current.delete(report));
     },
-    [],
+    [trackWallReport],
   );
   const wallCurrentClimbRef = useRef<BoardPresenceClimb | null>(wallCurrentClimb);
   wallCurrentClimbRef.current = wallCurrentClimb;
@@ -1421,7 +1414,7 @@ export function BluetoothProvider({
       }
       return true;
     },
-    [consumeUndoWallChangeToastArm, sendFencedClimbReport],
+    [consumeUndoWallChangeToastArm, sendFencedClimbReport, virtualWallHoldRef],
   );
 
   const replayPendingWallReport = useCallback(
@@ -1791,7 +1784,7 @@ export function BluetoothProvider({
       }
       return Promise.resolve(false);
     },
-    [isConnected, sendFramesToBoard, sendSprayLedFrames],
+    [isConnected, sendFramesToBoard, sendSprayLedFrames, virtualWallHoldRef],
   );
 
   /**
@@ -1804,7 +1797,7 @@ export function BluetoothProvider({
    * is decided here.
    */
   const takeVirtualWall = useCallback(() => {
-    if (isConnected || virtualWallHeldRef.current) {
+    if (isConnected || virtualWallHoldRef.current) {
       return;
     }
     wallOperationEpochRef.current += 1;
@@ -1817,14 +1810,11 @@ export function BluetoothProvider({
     undoWallChangeTargetRef.current = null;
     lastPhysicalFramesRef.current = null;
     restampedReportSignatureRef.current = null;
-    virtualWallHoldRef.current = {
+    beginHold({
       boardUuid: boardUuidRef.current,
       boardId: presenceBoardIdRef.current ?? resolvedPresenceBoardIdRef.current,
       connectionSeqAtTake: lastConnectionSeqRef.current,
-      controller: new AbortController(),
-    };
-    virtualWallHeldRef.current = true;
-    setVirtualWallHeld(true);
+    });
     hapticLight();
     showToast(tSession('mobile.boardPresence.wallTakenToast'), 'success');
     track(SHARED_EVENTS.WallTaken, {
@@ -1836,7 +1826,7 @@ export function BluetoothProvider({
       inSession: sessionIdRef.current != null,
       boardId: presenceBoardIdRef.current ?? resolvedPresenceBoardIdRef.current ?? undefined,
     });
-  }, [isConnected, noLightKit, wallDevice, showToast, tSession]);
+  }, [beginHold, virtualWallHoldRef, isConnected, noLightKit, wallDevice, showToast, tSession]);
 
   /**
    * Give the wall back. Mirrors what a BLE drop does (`handleBluetoothConnectionEnded`):
@@ -1846,7 +1836,7 @@ export function BluetoothProvider({
    */
   const releaseVirtualWall = useCallback(
     (reason: 'user' | 'ble_connected' | 'board_changed' | 'taken_by_peer' | 'unmount' = 'user') => {
-      const virtualHold = virtualWallHoldRef.current;
+      const virtualHold = endHold();
       if (!virtualHold) {
         return;
       }
@@ -1857,13 +1847,9 @@ export function BluetoothProvider({
         noteLinkEnded({ deliberate: reason !== 'taken_by_peer', takenByPeer: reason === 'taken_by_peer' });
       }
       wallOperationEpochRef.current += 1;
-      virtualWallHoldRef.current = null;
-      virtualHold.controller.abort();
       // Letting go leaves the lights alone, as a Bluetooth hang-up does. After a
       // takeover they are already the next climber's.
       releaseSprayLedFrames();
-      virtualWallHeldRef.current = false;
-      setVirtualWallHeld(false);
       pendingReportSignatureRef.current = null;
       // Deliberately does NOT clear `wallHeldByOtherUser`. On a peer takeover
       // this release IS the consequence of that flag going true, and the watch
@@ -1901,7 +1887,15 @@ export function BluetoothProvider({
         boardId: boardId ?? undefined,
       });
     },
-    [clearPendingWallReportAndUndoToastArm, noLightKit, wallDevice, showToast, releaseSprayLedFrames, tSession],
+    [
+      endHold,
+      clearPendingWallReportAndUndoToastArm,
+      noLightKit,
+      wallDevice,
+      showToast,
+      releaseSprayLedFrames,
+      tSession,
+    ],
   );
 
   const releaseVirtualWallForUser = useCallback(() => releaseVirtualWall('user'), [releaseVirtualWall]);
@@ -1931,7 +1925,7 @@ export function BluetoothProvider({
         releaseVirtualWall('taken_by_peer');
       }
     },
-    [releaseVirtualWall],
+    [releaseVirtualWall, virtualWallHoldRef],
   );
 
   // Switching boards (or leaving) hands the wall back.
@@ -3143,6 +3137,7 @@ export function BluetoothProvider({
       setMoonboardLightAdjacentHolds,
       ledless,
       wallDevice,
+      reportedVirtualBoardUuid,
       virtualWallHeld,
       wallHeldByOtherUser: visibleWallHeldByOtherUser({ isBluetoothConnected: isConnected, wallHeldByOtherUser }),
       takeVirtualWall,
@@ -3176,6 +3171,7 @@ export function BluetoothProvider({
       setMoonboardLightAdjacentHolds,
       ledless,
       wallDevice,
+      reportedVirtualBoardUuid,
       virtualWallHeld,
       wallHeldByOtherUser,
       takeVirtualWall,

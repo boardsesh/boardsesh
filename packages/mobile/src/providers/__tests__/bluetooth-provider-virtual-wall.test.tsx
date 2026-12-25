@@ -1030,7 +1030,7 @@ describe('BluetoothProvider — an LED board lit by a wall device', () => {
     await takeTheWall();
     await settle();
 
-    expect(capturedBluetooth?.virtualWallHeld).toBe(true);
+    expect(capturedBluetooth).toMatchObject({ virtualWallHeld: true, reportedVirtualBoardUuid: 'board-uuid-1' });
     expect(presence.reportClimbForBoard).toHaveBeenCalledTimes(1);
     expect(bluetooth.state.sendFramesToBoard).not.toHaveBeenCalled();
     // `ledless` stays the server's no-light-kit flag; the device is said apart.
@@ -1132,7 +1132,7 @@ describe('BluetoothProvider — a rejected report re-stamps membership once', ()
 
     expect(presence.restampBoardMembershipByUuid).toHaveBeenCalledTimes(1);
     expect(presence.reportClimbForBoard).toHaveBeenCalledTimes(1);
-    expect(capturedBluetooth?.virtualWallHeld).toBe(true);
+    expect(capturedBluetooth).toMatchObject({ virtualWallHeld: true, reportedVirtualBoardUuid: null });
   });
 
   it('gives up rather than hammering when the re-stamp says the board moved', async () => {

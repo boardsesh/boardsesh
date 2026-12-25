@@ -655,17 +655,17 @@ export const queriesTypeDefs = /* GraphQL */ `
     ): BoardPresenceStats!
 
     """
-    The board's current connection holder — who's connected and writing right now
-    (the most recent confirmed sender), or null when the board is free. For
-    late-joiner initial state before the \`boardNowPlaying\` /
-    \`BoardConnectionChanged\` stream warms up. Anonymous holders carry null
-    user/name/avatar (clients render a "?").
+    Current board holder for late joiners, or null when free. Anonymous
+    connections have no user id, name or avatar.
     """
     boardConnection(
       boardId: Int!
       "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
       boardUuid: ID
     ): BoardConnectionHolder
+
+    "Paired Rogue timer name for the signed-in holder of this wall-device board."
+    boardWallTimerName(boardId: Int!, boardUuid: ID!): String
 
     """
     Latest confirmed QuantumBoard layer roster. Returns null until a compatible

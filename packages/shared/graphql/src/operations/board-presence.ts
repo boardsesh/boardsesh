@@ -338,6 +338,12 @@ export const BOARD_PRESENCE_STATS = `
 // Resolves null when the board is free.
 export const BOARD_CONNECTION = `query BoardConnection($boardId: Int!, $boardUuid: ID) { boardConnection(boardId: $boardId, boardUuid: $boardUuid) { userId displayName avatarUrl lastSentAt } }`;
 
+export const BOARD_WALL_TIMER_NAME = `
+  query BoardWallTimerName($boardId: Int!, $boardUuid: ID!) {
+    boardWallTimerName(boardId: $boardId, boardUuid: $boardUuid)
+  }
+`;
+
 export const BOARD_LAYERS = `
   query BoardLayers($boardId: Int!, $boardUuid: ID) {
     boardLayers(boardId: $boardId, boardUuid: $boardUuid) {

@@ -105,6 +105,9 @@ export interface BoardPresenceClient {
    */
   fetchConnection?(boardId: number, boardUuid?: string | null): Promise<BoardConnectionHolder | null>;
 
+  /** Temporary pairing for the confirmed wall holder. Never persist it on UserBoard. */
+  fetchWallTimerName?(boardId: number, boardUuid: string): Promise<string | null>;
+
   /** Latest confirmed QuantumBoard roster, or null before the first report. */
   fetchLayers?(boardId: number, boardUuid?: string | null): Promise<BoardLayersSnapshot | null>;
 
