@@ -28,11 +28,8 @@ const site = vi.hoisted(() => ({
 
 let mockAuthState = { token: 'test-token', isLoading: false, isAuthenticated: true, error: null };
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({
+  useSessionUserId: () => null,
   useWsAuthToken: () => mockAuthState,
-}));
-
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: null, status: 'unauthenticated' }),
 }));
 
 vi.mock('@/app/components/providers/snackbar-provider', () => ({
