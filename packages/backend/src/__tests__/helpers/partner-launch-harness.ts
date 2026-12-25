@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { createRequire } from 'node:module';
@@ -9,6 +9,7 @@ import { vi } from 'vite-plus/test';
 import { users } from '@boardsesh/db/schema/auth';
 import { db } from '../../db/client';
 import { API_HOSTNAME } from '../../handlers/api-host';
+import { clientIpSource } from './client-ip-source';
 
 /**
  * The launch suite's harness (F17). Everything here drives the deployed shape:
@@ -54,14 +55,8 @@ async function webGuardsLinks(webMode: string): Promise<boolean> {
 
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-// Redis limiter keys outlive a run by up to two minutes, so each run starts at
-// its own place in 198.19.0.0/16 (65,536 addresses) rather than at the first one.
-let addressCounter = randomInt(0, 65_536);
 /** A fresh address per caller, so no Redis bucket is shared with another test or run. */
-export function freshClientIp(): string {
-  addressCounter = (addressCounter + 1) % 65_536;
-  return `198.19.${addressCounter >> 8}.${addressCounter & 255}`;
-}
+export const freshClientIp = clientIpSource('198.19');
 
 export interface SentResponse {
   status: number;

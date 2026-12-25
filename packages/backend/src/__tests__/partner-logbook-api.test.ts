@@ -48,6 +48,7 @@ import {
   type TestClient,
   type TestClimber,
 } from '../auth/partner/__tests__/partner-fixture';
+import { clientIpSource } from './helpers/client-ip-source';
 import { getWorkerDatabaseUrl } from './worker-db';
 
 /**
@@ -99,9 +100,8 @@ async function enoughWindowLeft(minimumMs = 20_000): Promise<void> {
   }
 }
 
-function randomClientIp(): string {
-  return `198.51.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
-}
+// Not 198.51, which partner-v1-api.test.ts uses: both fill the failed-token limit.
+const freshClientIp = clientIpSource('198.18');
 
 interface SentResponse {
   status: number;
@@ -151,7 +151,7 @@ async function startApiHost(options: PublicApiHandlerOptions) {
           agent: false,
           headers: {
             Host: API_HOSTNAME,
-            'X-Forwarded-For': options.clientIp ?? randomClientIp(),
+            'X-Forwarded-For': options.clientIp ?? freshClientIp(),
             ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
             ...options.headers,
           },
@@ -1266,7 +1266,7 @@ describe('the logbook routes', () => {
 
     it("never refuses a valid token for a neighbour's failed lookups", { timeout: 40_000 }, async () => {
       await enoughWindowLeft();
-      const clientIp = randomClientIp();
+      const clientIp = freshClientIp();
       await seedLimiter(clientIp, 'api-invalid-token-ip', 600);
       const { token } = await connectedApp();
       expect((await getChanges(apiHost, token, {}, { clientIp })).status).toBe(200);

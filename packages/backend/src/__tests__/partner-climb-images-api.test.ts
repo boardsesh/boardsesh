@@ -38,6 +38,7 @@ import {
   type PartnerTestEnvironment,
   type TestClient,
 } from '../auth/partner/__tests__/partner-fixture';
+import { clientIpSource } from './helpers/client-ip-source';
 
 /**
  * `GET /v1/logbook/images` and `GET|HEAD /v1/images/{token}.{ext}` through the
@@ -100,9 +101,7 @@ async function enoughWindowLeft(minimumMs = 20_000): Promise<void> {
   }
 }
 
-function randomClientIp(): string {
-  return `203.0.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
-}
+const freshClientIp = clientIpSource('203.0');
 
 interface SentResponse {
   status: number;
@@ -150,7 +149,7 @@ async function startApiHost(options: PublicApiHandlerOptions) {
           agent: false,
           headers: {
             Host: API_HOSTNAME,
-            'X-Forwarded-For': sendOptions.clientIp ?? randomClientIp(),
+            'X-Forwarded-For': sendOptions.clientIp ?? freshClientIp(),
             ...(sendOptions.token ? { Authorization: `Bearer ${sendOptions.token}` } : {}),
           },
         },
@@ -688,7 +687,7 @@ describe('the climb image routes', () => {
 
     it('limits image requests per address before opening the token', { timeout: 40_000 }, async () => {
       await enoughWindowLeft();
-      const clientIp = randomClientIp();
+      const clientIp = freshClientIp();
       const image = await mint(ticks.kilter, { format: 'jpeg' });
       // Every request that reaches Boardsesh counts, whatever it answers.
       expect((await imagesHost.send('GET', '/v1/images/not-a-token.webp', { clientIp })).status).toBe(404);
