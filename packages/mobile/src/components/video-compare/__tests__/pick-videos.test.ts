@@ -6,12 +6,15 @@ const { picks, discarded, phone } = vi.hoisted(() => ({
   /** Every picker that was opened. An iPhone never settles one that it closed for another screen. */
   picks: [] as { answer: (answer: Answer) => void; fail: (error: Error) => void }[],
   discarded: [] as string[],
-  phone: { whileOpen: () => {}, wasSaid: false },
+  phone: { whileOpen: () => {}, wasSaid: false, styles: [] as unknown[] },
 }));
+vi.mock('react-native', () => ({ AppState: {}, Platform: { OS: 'ios' } }));
 vi.mock('expo-image-picker', () => ({
+  UIImagePickerPresentationStyle: { OVER_FULL_SCREEN: 'overFullScreen' },
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' },
-  launchImageLibraryAsync: () =>
+  launchImageLibraryAsync: ({ presentationStyle }: { presentationStyle?: string }) =>
     new Promise<Answer>((resolve, reject) => {
+      phone.styles.push(presentationStyle);
       phone.whileOpen();
       picks.push({ answer: resolve, fail: reject });
     }),
@@ -38,6 +41,7 @@ const now = (pick: Promise<unknown>) => Promise.race([pick, settled().then(() =>
 beforeEach(() => {
   picks.length = 0;
   discarded.length = 0;
+  phone.styles = [];
   allSharedVideos().forEach(({ id }) => forgetSharedVideo(id));
 });
 
@@ -92,6 +96,32 @@ describe('the phone’s own video picker', () => {
     expect(discarded).toEqual(['late.mov']);
     picks[2].answer({ assets: [{ uri: 'next.mov' }] });
     expect(await next).toEqual([{ uri: 'next.mov' }]);
+    expect(discarded).toEqual(['late.mov']);
+  });
+
+  it('covers the whole screen for whoever draws something under it', () => {
+    void pickVideos(1, { isFullScreen: true });
+    void pickVideos(1);
+    expect(phone.styles).toEqual(['overFullScreen', undefined]);
+  });
+});
+
+describe('what else ends a pick', () => {
+  it('is whoever asked, and then a video that comes anyway is deleted', async () => {
+    let end = () => {};
+    const stopped = vi.fn();
+    const pick = pickVideos(1, {
+      onceOver: (over) => {
+        end = over;
+        return stopped;
+      },
+    });
+    expect(await now(pick)).toBe('waiting');
+    end();
+    expect(await pick).toEqual([]);
+    expect(stopped).toHaveBeenCalledOnce();
+    picks[0].answer({ assets: [{ uri: 'late.mov' }] });
+    await settled();
     expect(discarded).toEqual(['late.mov']);
   });
 });

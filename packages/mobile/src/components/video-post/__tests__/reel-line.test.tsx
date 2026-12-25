@@ -45,6 +45,7 @@ vi.mock('@boardsesh/video-edit', async (importOriginal) => {
   };
   return { ...real, defaultEdit };
 });
+vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   cutVideo: async () => ({ uri: 'cut.mp4' }),

@@ -2,6 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
+import { postScreenCloses, postScreenOpens, publishRouteOnTop } from '../../../lib/see-through-screen';
 import { MiniPlayerMenuAnchor } from '../MiniPlayerMenuAnchor.ios';
 import {
   AccessoryPresentationContext,
@@ -99,7 +100,7 @@ vi.mock('react-native', async () => {
       children,
     );
   });
-  return { View, StyleSheet: { absoluteFill: { position: 'absolute', inset: 0 } } };
+  return { View, Platform: { OS: 'ios' }, StyleSheet: { absoluteFill: { position: 'absolute', inset: 0 } } };
 });
 
 const native: AccessoryPresentationEvent = {
@@ -200,6 +201,18 @@ describe('native mini-player root menu anchor', () => {
     act(() => store.publish(native));
     state.segments = segments;
     rerender(tree());
+    expect(nativeMenu()).toBeNull();
+  });
+
+  it('stays under a Post screen that has nothing to see yet, and leaves for one that has', () => {
+    const { store, rerender, tree } = mount();
+    act(() => store.publish(native));
+    publishRouteOnTop(state.segments);
+    act(() => postScreenOpens('picks', { hasVideo: false }));
+    state.segments = ['post-video'];
+    rerender(tree());
+    expect(nativeMenu()).not.toBeNull();
+    act(() => postScreenCloses('picks'));
     expect(nativeMenu()).toBeNull();
   });
 

@@ -204,6 +204,8 @@
     "gettingFromPhotos": "正在从照片中获取你的视频",
     "gettingLong": "较长的视频可能需要一分钟。",
     "gettingLongFromPhotos": "较长的视频可能需要一分钟。只存在 iCloud 的视频要先下载。",
+    "gettingLast": "还在复制你上次选的视频",
+    "gettingLastThen": "完成后会打开你的照片。",
     "unreadable": "无法读取这段视频",
     "pickAnother": "换一段",
     "portraitTitle": "视频需要是全屏竖屏",

@@ -10,8 +10,6 @@ const { phone } = vi.hoisted(() => ({
     rulesAccepted: true,
     /** What happens once they agree to the rules. Null until they are asked. */
     agree: null as (() => void) | null,
-    picking: false,
-    takesLong: false,
     picked: [] as unknown[],
     busy: [] as unknown[],
     attached: [] as unknown[],
@@ -55,9 +53,7 @@ vi.mock('../../play-drawer/route-player-handoff', () => ({
 vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.canPost, canWatch: true }),
 }));
-vi.mock('../use-pick-video-to-post', () => ({
-  usePickVideoToPost: () => ({ picking: phone.picking, takesLong: phone.takesLong, pick }),
-}));
+vi.mock('../open-post-video', () => ({ pickVideoToPost: (target: unknown) => phone.picked.push(target) }));
 vi.mock('../use-video-rules', () => ({
   useVideoRules: () => ({
     rulesAccepted: phone.rulesAccepted,
@@ -123,7 +119,6 @@ import { resetNative } from './fake-native';
 type FieldProps = { value: string; invalid: boolean; placeholder: string; onChangeText: (text: string) => void };
 type SheetProps = { visible: boolean; header: ReactNode; children: ReactNode; onFullyDismissed: () => void };
 
-const pick = (target: unknown) => void phone.picked.push(target);
 const climb = { uuid: 'abc', name: 'Floats Your Boat' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
 const openSheet = vi.fn();
@@ -164,8 +159,6 @@ beforeEach(() => {
     canPost: true,
     rulesAccepted: true,
     agree: null,
-    picking: false,
-    takesLong: false,
     picked: [],
     busy: [],
     attached: [],
@@ -218,23 +211,6 @@ describe('for a climber who can', () => {
     expect(phone.busy.at(-1)).toEqual(['post', true, true]);
     phone.agree?.();
     expect(phone.picked).toEqual([{ uuid: 'abc', board, isMirror: true }]);
-  });
-
-  it('waits while a video is on its way out of the picker, and holds the player open', () => {
-    phone.picking = true;
-    const { rerender } = render(player);
-    const disabled = (name: string) => screen.getByRole('button', { name }).hasAttribute('disabled');
-    expect(disabled('Getting your video from Photos')).toBe(true);
-    phone.takesLong = true;
-    rerender(
-      <VideoPostHost>
-        <Player />
-      </VideoPostHost>,
-    );
-    expect(
-      disabled('Getting your video from Photos. A long video can take a minute. One in iCloud downloads first.'),
-    ).toBe(true);
-    expect(phone.busy.at(-1)).toEqual(['post', true, true]);
   });
 
   it('keeps the player as it is when the answer comes in', () => {
