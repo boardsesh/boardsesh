@@ -100,6 +100,10 @@ it.each([
   ['just-saved-alone', ['Saved', 'See list'], []],
   ['not-saved-violet', ['Climb later'], ['See list']],
   ['saved-violet', ['Saved'], ['See list']],
+  ['in-feed', ['1.2k12CompareClimb later', 'You tried this'], ['See list']],
+  ['in-feed-saved', ['1.2k12CompareSaved', 'Saved to Climb laterSee list', 'You tried this'], []],
+  ['in-feed-full', ['Your Climb later list is full.', 'See list', 'You tried this'], []],
+  ['in-feed-removed', ['Removed from Climb later', 'Save to Climb later', '1.2k12Compare'], ['See list']],
   ['sheet', ['Save to Climb later'], [FAILED]],
   ['sheet-saved', ['Remove from Climb later'], [FAILED]],
   ['sheet-failed', ['Save to Climb later', FAILED], ['Remove from']],
@@ -124,7 +128,7 @@ it('is on the rail by itself where the others are hidden', () => {
 });
 
 it('has the board of the climb in every one of them', () => {
-  expect(registry).toHaveLength(14);
+  expect(registry).toHaveLength(18);
   for (const { story } of registry) {
     render(<>{story.render({ onReady: () => {}, onError: () => {} })}</>);
     expect(screen.getAllByTestId('board').length).toBeGreaterThan(0);

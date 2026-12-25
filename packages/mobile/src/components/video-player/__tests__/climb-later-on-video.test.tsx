@@ -19,7 +19,14 @@ const SAVED_TO = 'Saved to Climb later';
 const FAILED = "That didn't save. Try again.";
 const FULL = 'Your Climb later list is full. Take some climbs off, then try again.';
 const STILL_SAVED = 'The climb is still saved. Try again.';
-const page = { isWanted: true, isGone: false, isCovered: false, onSeeList: () => {} };
+const page = {
+  isWanted: true,
+  isGone: false,
+  isActive: true,
+  isCovered: false,
+  areWordsAway: { current: false },
+  onSeeList: () => {},
+};
 const text = () => document.body.textContent ?? '';
 const button = () => screen.getByRole('button', { name: LATER });
 /** The word below, whether it is on, and the circle it is on. */

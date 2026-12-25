@@ -25,6 +25,7 @@ import { RailClimb } from '../../components/video-player/RailClimb';
 import {
   climbLaterButton,
   climbLaterLine,
+  problemOf,
   sheetWords,
   type ClimbLaterNews,
 } from '../../components/video-player/climb-later-button';
@@ -167,6 +168,7 @@ export function VideoPageScene({
   const isSaidOnStage = moment === 'gone' && own !== null;
   const isSaved = later?.isSaved === true;
   const news = later?.news;
+  const problem = problemOf(news);
   const note = own ? own.note : (where?.note ?? why);
   // A story opens on its words, so none of them are news.
   const notices = {
@@ -262,9 +264,7 @@ export function VideoPageScene({
           place={where?.place ?? null}
           visible
           isAdded={sheet === 'added'}
-          later={
-            later && { isSaved, problem: news && news !== 'saved' ? sheetWords(common, news) : null, onPress: noop }
-          }
+          later={later && { isSaved, problem: problem && sheetWords(common, problem), onPress: noop }}
           onPutOnBoard={sheet === 'other-board' ? null : noop}
           onAddToQueue={noop}
           onOpenClimb={noop}

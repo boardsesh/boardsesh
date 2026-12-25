@@ -19,11 +19,14 @@ export type RailButton = {
   count?: number;
   /** What a screen reader says, when the word and the whole number are not enough. */
   spoken?: string;
+  /** What it is called in ⋯, where the word below is not enough. */
+  menuLabel?: string;
   onPress: () => void;
   /** The same from ⋯, where they can't see or hear the button change. Without it ⋯ does `onPress`. */
   onMenuPress?: () => void;
   /** Only for what can be on or off. On is red, unless it is `prominent`. */
   selected?: boolean;
+  /** For a screen reader, after `spoken`. */
   hint?: string;
   /** Filled, with a little room above it. Violet until it is on, then quiet. For one button. */
   prominent?: boolean;

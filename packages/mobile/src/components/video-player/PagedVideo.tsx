@@ -310,10 +310,13 @@ export const PagedVideo = memo(function PagedVideo({
   );
   const known = useVideoClimb(climb, opened, !review);
   const seeClimbLater = useOpenClimbLaterList(dismiss, leaveClimb);
+  const areWordsAway = useRef(false);
   const later = useClimbLaterOnVideo(video, {
     isWanted: !review,
     isGone: isHidden || source.kind === 'gone',
-    isCovered: isCovered || !isActive,
+    isActive,
+    isCovered: isCovered || isHidden,
+    areWordsAway,
     onSeeList: seeClimbLater,
   });
   const climbSheet = useClimbSheet({
@@ -395,6 +398,7 @@ export const PagedVideo = memo(function PagedVideo({
       sound,
       like: like.onDoubleTap,
       comments: comments.open,
+      areWordsAway,
       names: (
         <VideoNames
           name={isMine ? t('compare.you') : name}

@@ -192,18 +192,34 @@ describe('the filled button of the rail', () => {
     expect(circles()[0]).toMatchObject({ width: 44, height: 44 });
   });
 
+  it('is never red, which is what the heart is once it is on', () => {
+    const on = { selected: true };
+    render(
+      <VideoRail
+        buttons={[
+          button('like', { ...on, icon: 'favorite.fill' }),
+          button('climb later', { ...on, icon: 'saved.fill', prominent: true }),
+        ]}
+      />,
+    );
+    const colour = (name: string) => screen.getByTestId(name).getAttribute('data-color');
+    expect(colour('saved.fill')).toBe('#FFFFFF');
+    expect(colour('favorite.fill')).not.toBe('#FFFFFF');
+  });
+
   it('has the word that is drawn below, and another one for a screen reader', () => {
     render(<VideoRail buttons={[button('Later', { spoken: 'Climb later' })]} />);
     expect(screen.getByRole('button', { name: 'Climb later' }).textContent).toBe('Later');
   });
 
-  it('fits a small phone with four buttons and the picture above the scrubber, and stands beside the video on an iPad', () => {
+  it('fits a small phone at large text with four buttons and the picture between ⋯ and the scrubber, and stands beside the video on an iPad', () => {
     const IPAD = [
       { width: 1024, height: 1366 },
       { top: 24, bottom: 20, left: 0, right: 0 },
     ] as const;
-    // Like, Comments and Compare at 56, the filled one at 62 with 8 above it, the picture at 52, and 4 between them.
-    const tall = 3 * 56 + 8 + 62 + 52 + 4 * 4;
+    // Like, Comments and Compare at 56, the filled one at 66 with 8 above it, the picture at 52, and 4 between them. The
+    // words under the buttons grow to 1.2 and no further, and only under the filled one is there no room for that.
+    const tall = 3 * 56 + 8 + 66 + 52 + 4 * 4;
     const small = pageLayout(...SE, null);
     expect(small.rail.width).toBe(RAIL_WIDTH);
     expect(SE[0].height - small.rail.bottom - tall).toBeGreaterThan(small.top + 44);

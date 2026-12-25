@@ -12,6 +12,8 @@ export const saves = {
   taps: [] as Tap[],
   /** What the button was asked for last. Null where there is no climb to save. */
   asked: null as ClimbLaterTarget | null,
+  /** How often a page read whether its climb is saved. */
+  reads: 0,
   listOpened: 0,
   /** The way out of the climb's player that See list was given. */
   leaveClimb: undefined as VideoToWatch['leaveClimb'],
@@ -29,6 +31,7 @@ export function resetSaves() {
     uuids: new Set(),
     taps: [],
     asked: null,
+    reads: 0,
     listOpened: 0,
     leaveClimb: undefined,
   });
@@ -50,6 +53,7 @@ const listen = (listener: () => void) => {
 
 function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResult {
   saves.asked = climb;
+  saves.reads += 1;
   const isSaved = useSyncExternalStore(listen, () => climb !== null && saves.uuids.has(climb.climbUuid));
   return {
     isSaved,
