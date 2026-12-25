@@ -1,0 +1,120 @@
+{
+  "drawer": {
+    "row": "我的积分"
+  },
+  "screen": {
+    "title": "我的积分",
+    "explainA11y": "积分规则",
+    "signedOutTitle": "登录后查看你的积分"
+  },
+  "standing": {
+    "rung": "第 {{rung}} 阶",
+    "firstRung": "{{points}} 积分达到第一阶",
+    "progress_one": "{{points}} 积分 · 还差 {{remaining}} 到第 {{next}} 阶",
+    "progress_other": "{{points}} 积分 · 还差 {{remaining}} 到第 {{next}} 阶",
+    "split": "攀爬 {{climbing}} · 定线 {{setting}} · 帮助 {{help}} · 邀请 {{community}}",
+    "splitNoInvites": "攀爬 {{climbing}} · 定线 {{setting}} · 帮助 {{help}}",
+    "pending": "新积分会在几分钟内显示。"
+  },
+  "month": {
+    "total_one": "{{points}} 积分",
+    "total_other": "{{points}} 积分"
+  },
+  "row": {
+    "boardAngle": "{{board}} {{angle}}°",
+    "activeWeek": "攀爬的一周",
+    "weekOf": "{{date}} 起的一周",
+    "firstSend": "首次完攀",
+    "firstSends_one": "首次完攀 {{climbs}} 条线路",
+    "firstSends_other": "首次完攀 {{climbs}} 条线路",
+    "strengthOne": "{{climb}} 的难度加分",
+    "strengthHidden": "一条线路的难度加分",
+    "strength_one": "{{climbs}} 条线路的难度加分",
+    "strength_other": "{{climbs}} 条线路的难度加分",
+    "ratingQualityOne": "你给 {{climb}} 的评星",
+    "ratingQualityHidden": "你给一条线路的评星",
+    "ratingQuality_one": "你给 {{climbs}} 条线路的评星",
+    "ratingQuality_other": "你给 {{climbs}} 条线路的评星",
+    "ratingGradeOne": "你给 {{climb}} 的难度评分",
+    "ratingGradeHidden": "你给一条线路的难度评分",
+    "ratingGrade_one": "你给 {{climbs}} 条线路的难度评分",
+    "ratingGrade_other": "你给 {{climbs}} 条线路的难度评分",
+    "betaFirst": "首个 Beta",
+    "betaWanted": "热门线路的首个 Beta",
+    "betaAlternative": "又一个 Beta 视频",
+    "betaFirstVideos_one": "{{videos}} 个首发 Beta 视频",
+    "betaFirstVideos_other": "{{videos}} 个首发 Beta 视频",
+    "betaWantedVideos_one": "热门线路的 {{videos}} 个首发 Beta 视频",
+    "betaWantedVideos_other": "热门线路的 {{videos}} 个首发 Beta 视频",
+    "betaAlternativeVideos_one": "又 {{videos}} 个 Beta 视频",
+    "betaAlternativeVideos_other": "又 {{videos}} 个 Beta 视频",
+    "settingEarly_one": "{{sends}} 次早期完攀",
+    "settingEarly_other": "{{sends}} 次早期完攀",
+    "settingLater_one": "{{sends}} 次完攀",
+    "settingLater_other": "{{sends}} 次完攀",
+    "referralActivation_one": "一位你邀请的岩友开始攀爬",
+    "referralActivation_other": "{{climbers}} 位你邀请的岩友开始攀爬",
+    "referralRetention_one": "一位你邀请的岩友回来了",
+    "referralRetention_other": "{{climbers}} 位你邀请的岩友回来了",
+    "unreadableClimb": "一条线路",
+    "corrected_one": "已更正 · {{sends}} 次完攀",
+    "corrected_other": "已更正 · {{sends}} 次完攀",
+    "points": "+{{points}}",
+    "takenBack": "已收回",
+    "takenBackA11y_one": "{{points}} 积分，已收回。{{reason}}",
+    "takenBackA11y_other": "{{points}} 积分，已收回。{{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "完攀已移除",
+    "sendDeleted": "完攀已删除",
+    "sendPrivate": "完攀已设为私密",
+    "climbHidden": "线路已隐藏",
+    "climbDraft": "线路已退回草稿",
+    "videoRemoved": "视频已移除",
+    "inviteRemoved": "邀请不再计入",
+    "corrected": "已更正"
+  },
+  "empty": {
+    "title": "还没有积分",
+    "body": "积分来自你的攀爬，以及你为其他岩友添加的内容：首次完攀、评分、Beta 和你定的线路。",
+    "action": "积分规则"
+  },
+  "explain": {
+    "title": "积分规则",
+    "intro": "积分来自你自己的攀爬，以及你为其他岩友添加的内容。",
+    "climbing": {
+      "title": "攀爬",
+      "body": "你攀爬的每一周、每条首次完攀的线路，以及你最难的新完攀。"
+    },
+    "help": {
+      "title": "帮助",
+      "body": "给你完攀的线路评星和评难度，以及发布 Beta 视频。评分较少的线路计分更多，线路的首个视频也是。"
+    },
+    "setting": {
+      "title": "定线",
+      "body": "当其他岩友完攀你定的线路时。最早的完攀计分更多。"
+    },
+    "invites": {
+      "title": "邀请",
+      "body": "当你邀请的岩友开始攀爬时，以及他们回来时。"
+    },
+    "limits": {
+      "title": "每周上限",
+      "body": "首次完攀、难度加分、评分的线路、Beta 视频和定线积分各有每周上限。超过上限后，当周同类内容不再计分。"
+    },
+    "notCounted": {
+      "title": "不计分的情况",
+      "repeats": "已完攀线路的复攀",
+      "ownClimbs": "你自己定的线路上的首次完攀、评分和 Beta",
+      "imported": "从其他应用导入的记录",
+      "private": "仅自己可见的记录、草稿和已隐藏的线路",
+      "sprayWalls": "Spraywall（喷点墙）上的线路",
+      "unverifiedBeta": "无法核实的 Beta 链接，例如 TikTok"
+    },
+    "takenBack": "如果完攀被删除或设为私密、线路被隐藏或视频被移除，积分会被收回。",
+    "rungs": {
+      "title": "阶",
+      "body": "你的阶会随总积分提升，涵盖所有训练板。"
+    }
+  }
+}

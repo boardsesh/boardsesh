@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildHistoryGroups, buildHistorySections, historyReasonFor, type HistoryLedgerRow } from '../history-model';
+import {
+  buildHistoryGroups,
+  buildHistorySections,
+  groupHistorySections,
+  historyCopyKeyFor,
+  historyReasonFor,
+  type HistoryLedgerRow,
+} from '../history-model';
 
 /** Thursday 3 December 2026; its ISO week starts Monday 30 November. */
 const DEC_3 = new Date('2026-12-03T10:00:00Z');
@@ -253,5 +260,38 @@ describe('month sections', () => {
       ['2026-12', 12, 2],
       ['2026-11', 64, 1],
     ]);
+  });
+});
+
+describe('served groups', () => {
+  it('joins one month split over two pages into one section', () => {
+    const pageOne = [{ period: '2026-12-09', points: 12, revoked: false }];
+    const pageTwo = [
+      { period: '2026-12-02', points: 5, revoked: true },
+      { period: '2026-12', points: 20, revoked: false },
+      { period: '2026-11-20', points: 64, revoked: false },
+    ];
+    expect(
+      groupHistorySections([...pageOne, ...pageTwo]).map((section) => [
+        section.month,
+        section.livePoints,
+        section.groups.length,
+      ]),
+    ).toEqual([
+      ['2026-12', 32, 3],
+      ['2026-11', 64, 1],
+    ]);
+  });
+
+  it('titles a served group the way the model titles its own', () => {
+    const base = { kindGroup: 'settingEarly', revoked: false, reason: null, unreadableClimb: false } as const;
+    expect(historyCopyKeyFor(base)).toBe('row.settingEarly');
+    expect(historyCopyKeyFor({ ...base, unreadableClimb: true })).toBe('row.unreadableClimb');
+    expect(historyCopyKeyFor({ ...base, revoked: true, reason: 'corrected' })).toBe('row.corrected');
+    // Groups over several climbs, and invites, never read "A climb".
+    expect(historyCopyKeyFor({ ...base, kindGroup: 'ratingQuality', unreadableClimb: true })).toBe('row.ratingQuality');
+    expect(
+      historyCopyKeyFor({ ...base, kindGroup: 'referralActivation', revoked: true, reason: 'inviteRemoved' }),
+    ).toBe('row.referralActivation');
   });
 });

@@ -1,0 +1,120 @@
+{
+  "drawer": {
+    "row": "Tus puntos"
+  },
+  "screen": {
+    "title": "Tus puntos",
+    "explainA11y": "Cómo funcionan los puntos",
+    "signedOutTitle": "Inicia sesión para ver tus puntos"
+  },
+  "standing": {
+    "rung": "Peldaño {{rung}}",
+    "firstRung": "Primer peldaño a los {{points}} puntos",
+    "progress_one": "{{points}} punto · {{remaining}} para el peldaño {{next}}",
+    "progress_other": "{{points}} puntos · {{remaining}} para el peldaño {{next}}",
+    "split": "Escalada {{climbing}} · Apertura {{setting}} · Ayuda {{help}} · Invitaciones {{community}}",
+    "splitNoInvites": "Escalada {{climbing}} · Apertura {{setting}} · Ayuda {{help}}",
+    "pending": "Los puntos nuevos aparecen en unos minutos."
+  },
+  "month": {
+    "total_one": "{{points}} punto",
+    "total_other": "{{points}} puntos"
+  },
+  "row": {
+    "boardAngle": "{{board}} {{angle}}°",
+    "activeWeek": "Una semana en el plafón",
+    "weekOf": "Semana del {{date}}",
+    "firstSend": "Primer encadene",
+    "firstSends_one": "{{climbs}} primer encadene",
+    "firstSends_other": "{{climbs}} primeros encadenes",
+    "strengthOne": "Bonus de dificultad en {{climb}}",
+    "strengthHidden": "Bonus de dificultad en un bloque",
+    "strength_one": "Bonus de dificultad en {{climbs}} bloque",
+    "strength_other": "Bonus de dificultad en {{climbs}} bloques",
+    "ratingQualityOne": "Tus estrellas en {{climb}}",
+    "ratingQualityHidden": "Tus estrellas en un bloque",
+    "ratingQuality_one": "Tus estrellas en {{climbs}} bloque",
+    "ratingQuality_other": "Tus estrellas en {{climbs}} bloques",
+    "ratingGradeOne": "Tu grado en {{climb}}",
+    "ratingGradeHidden": "Tu grado en un bloque",
+    "ratingGrade_one": "Tus grados en {{climbs}} bloque",
+    "ratingGrade_other": "Tus grados en {{climbs}} bloques",
+    "betaFirst": "Primera beta",
+    "betaWanted": "Primera beta en un bloque muy escalado",
+    "betaAlternative": "Otro vídeo de beta",
+    "betaFirstVideos_one": "{{videos}} primera beta",
+    "betaFirstVideos_other": "{{videos}} primeras betas",
+    "betaWantedVideos_one": "{{videos}} primera beta en un bloque muy escalado",
+    "betaWantedVideos_other": "{{videos}} primeras betas en un bloque muy escalado",
+    "betaAlternativeVideos_one": "{{videos}} vídeo de beta más",
+    "betaAlternativeVideos_other": "{{videos}} vídeos de beta más",
+    "settingEarly_one": "{{sends}} encadene temprano",
+    "settingEarly_other": "{{sends}} encadenes tempranos",
+    "settingLater_one": "{{sends}} encadene",
+    "settingLater_other": "{{sends}} encadenes",
+    "referralActivation_one": "Una persona que invitaste empezó a escalar",
+    "referralActivation_other": "{{climbers}} personas que invitaste empezaron a escalar",
+    "referralRetention_one": "Una persona que invitaste volvió",
+    "referralRetention_other": "{{climbers}} personas que invitaste volvieron",
+    "unreadableClimb": "Un bloque",
+    "corrected_one": "Corregido · {{sends}} encadene",
+    "corrected_other": "Corregido · {{sends}} encadenes",
+    "points": "+{{points}}",
+    "takenBack": "Retirados",
+    "takenBackA11y_one": "{{points}} punto, retirado. {{reason}}",
+    "takenBackA11y_other": "{{points}} puntos, retirados. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Encadene eliminado",
+    "sendDeleted": "Encadene borrado",
+    "sendPrivate": "Encadene hecho privado",
+    "climbHidden": "Bloque oculto",
+    "climbDraft": "Bloque de vuelta en borradores",
+    "videoRemoved": "Vídeo eliminado",
+    "inviteRemoved": "La invitación ya no cuenta",
+    "corrected": "Corregido"
+  },
+  "empty": {
+    "title": "Aún no tienes puntos",
+    "body": "Los puntos salen de tu escalada y de lo que aportas a otras personas: primeros encadenes, valoraciones, beta y los bloques que abres.",
+    "action": "Cómo funcionan los puntos"
+  },
+  "explain": {
+    "title": "Cómo funcionan los puntos",
+    "intro": "Los puntos salen de tu propia escalada y de lo que aportas a otras personas.",
+    "climbing": {
+      "title": "Escalada",
+      "body": "Una semana en la que escalas, cada bloque que encadenas por primera vez y tus nuevos encadenes más duros."
+    },
+    "help": {
+      "title": "Ayuda",
+      "body": "Valorar las estrellas y el grado de los bloques que encadenas, y subir vídeos de beta. Los bloques con pocas valoraciones cuentan más, y también el primer vídeo de un bloque."
+    },
+    "setting": {
+      "title": "Apertura",
+      "body": "Cuando otras personas encadenan un bloque que abriste. Sus primeros encadenes cuentan más."
+    },
+    "invites": {
+      "title": "Invitaciones",
+      "body": "Cuando alguien a quien invitaste empieza a escalar, y otra vez cuando vuelve."
+    },
+    "limits": {
+      "title": "Límites semanales",
+      "body": "Los primeros encadenes, los bonus de dificultad, los bloques valorados, los vídeos de beta y los puntos de apertura tienen cada uno un límite semanal. A partir de ahí, lo mismo no suma nada esa semana."
+    },
+    "notCounted": {
+      "title": "Lo que no cuenta",
+      "repeats": "Repetir bloques que ya encadenaste",
+      "ownClimbs": "Primeros encadenes, valoraciones y beta en tus propios bloques",
+      "imported": "Registros importados de otras apps",
+      "private": "Registros que solo tú puedes ver, borradores y bloques ocultos",
+      "sprayWalls": "Bloques en Spraywalls",
+      "unverifiedBeta": "Enlaces de beta que no podemos comprobar, como los de TikTok"
+    },
+    "takenBack": "Los puntos se retiran si se borra un encadene o se hace privado, se oculta un bloque o se elimina un vídeo.",
+    "rungs": {
+      "title": "Peldaños",
+      "body": "Tu peldaño sube con tus puntos totales, en todos tus plafones."
+    }
+  }
+}
