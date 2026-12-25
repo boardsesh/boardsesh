@@ -65,6 +65,12 @@ export type VideoCutRequest = {
   startSeconds: number;
   endSeconds: number;
   muted: boolean;
+  /**
+   * About what the copy may weigh, in whole bytes. The phone gives up detail for it, never length. A picture
+   * that needs more ends up over it, and a build from before the limit leaves it out, so go by `bytes` of the
+   * result.
+   */
+  maxBytes?: number;
   /** Without one the clip keeps its own shape. Needs `isVideoEditAvailable()`. */
   frame?: VideoFrame;
   /** Drawn in order, the last one on top. At most 20. Needs `isVideoEditAvailable()`. */
@@ -107,6 +113,8 @@ export class VideoCutError extends Error {
 
 type VideoCutNativeModule = {
   reserveCut(): string;
+  /** For the cut with this id. The first builds with a cutter don't have it. */
+  limitCut?(id: string, maxBytes: number): void;
   cut(id: string, sourceUri: string, start: number, end: number, muted: boolean): Promise<VideoCutResult>;
   cancelCut(id: string): void;
   addListener(
@@ -198,7 +206,7 @@ function checkEdit(frame: VideoFrame | undefined, layers: readonly VideoLayerIma
  * that can only cut rejects them with `ERR_UNAVAILABLE`.
  */
 export async function cutVideo(
-  { sourceUri, startSeconds, endSeconds, muted, frame, layers = [] }: VideoCutRequest,
+  { sourceUri, startSeconds, endSeconds, muted, maxBytes, frame, layers = [] }: VideoCutRequest,
   { onProgress, signal }: VideoCutOptions = {},
 ): Promise<VideoCutResult> {
   if (!nativeModule || !isVideoCutAvailable()) {
@@ -238,6 +246,9 @@ export async function cutVideo(
     : null;
   signal?.addEventListener('abort', cancel, { once: true });
   try {
+    if (maxBytes !== undefined) {
+      cutter.limitCut?.(id, maxBytes);
+    }
     if (!editor) {
       return await cutter.cut(id, sourceUri, startSeconds, endSeconds, muted);
     }

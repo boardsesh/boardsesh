@@ -12,7 +12,7 @@ import { SEEK_EVERY_MS } from '../video-compare/use-scrub';
  * the climber taps play, and then it sounds the way it will be posted.
  */
 export function usePostPreview(uri: string, clipMs: number, readEdit: () => VideoEdit, muted: boolean) {
-  const player = useVideoPlayer(uri, preparePlayer);
+  const player = useVideoPlayer(uri, (made) => preparePlayer(made, uri));
   const [isReady, setReady] = useState(false);
   const [hasFailed, setFailed] = useState(false);
   const [isPlaying, setPlaying] = useState(false);

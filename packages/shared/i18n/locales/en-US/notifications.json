@@ -119,7 +119,8 @@
     "climbVideoReportLeftUpGeneric": "We checked the video you reported. It's up, but you won't see it",
     "climbVideoReportGone": "The video you reported on {{climb}} is gone",
     "climbVideoReportGoneGeneric": "The video you reported is gone",
-    "climbVideoReportGeneric": "We checked the video you reported"
+    "climbVideoReportGeneric": "We checked the video you reported",
+    "climberReportAnswered": "We looked at your report about a climber. Thanks for telling us"
   },
   "followRequest": {
     "approve": "Approve",

@@ -16,6 +16,7 @@ import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -53,9 +54,13 @@ internal object FitCutSize : MatrixTransformation {
 internal data class VideoEdit(val frame: VideoFrame? = null, val layers: List<VideoLayer> = emptyList())
 
 internal class VideoCutter(private val context: Context) {
-    /** Writes `output`. The caller removes that file when this throws, a cancel included. */
+    /**
+     * Writes `output`. The caller removes that file when this throws, a cancel included.
+     *
+     * `maxBytes` is about what the file may weigh. null leaves the size to media3.
+     */
     suspend fun cut(
-        source: File, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit,
+        source: File, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit, maxBytes: Long?,
         onProgress: (Double) -> Unit
     ): VideoCutResult {
         edit.frame?.check()
@@ -63,8 +68,10 @@ internal class VideoCutter(private val context: Context) {
         val range = cutRange(start, end, clip)
         val reading = withContext(Dispatchers.IO) { readingRange(context, source, clip, range) }
         val timing = cutTiming(clip, range, reading)
+        val keepSound = clip.hasSound && !muted
+        val maxBitsPerSecond = maxBytes?.let { pictureBitsPerSecond(it, timing.lengthUs, keepSound) }
         suspend fun export(effects: List<Effect>) = export(
-            composition(source, reading, effects, keepSound = clip.hasSound && !muted), output, timing, onProgress
+            composition(source, reading, effects, keepSound), output, timing, maxBitsPerSecond, onProgress
         )
         if (edit.layers.isEmpty()) {
             export(videoEffects(edit, clip))
@@ -116,7 +123,9 @@ internal class VideoCutter(private val context: Context) {
 
     /** Transformer is bound to the thread it is built on, so every call to it stays in this block. */
     @OptIn(UnstableApi::class)
-    private suspend fun export(composition: Composition, output: File, timing: CutTiming, onProgress: (Double) -> Unit) =
+    private suspend fun export(
+        composition: Composition, output: File, timing: CutTiming, maxBitsPerSecond: Int?, onProgress: (Double) -> Unit
+    ) =
         withContext(transformerThread) {
             val finished = CompletableDeferred<Unit>()
             // The muxer copies the source's metadata, which can hold where it was filmed.
@@ -128,6 +137,11 @@ internal class VideoCutter(private val context: Context) {
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .setAssetLoaderFactory(DefaultAssetLoaderFactory(context, decoders, Clock.DEFAULT, null))
                 .setMuxerFactory(CutMuxer.Factory(muxers, timing))
+                .apply {
+                    maxBitsPerSecond?.let { most ->
+                        setEncoderFactory(LimitedEncoders(DefaultEncoderFactory.Builder(context).build(), most))
+                    }
+                }
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         finished.complete(Unit)
