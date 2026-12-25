@@ -100,7 +100,7 @@ groups against the facts as they stand when the page reads them
 | --- | --- | --- |
 | `tick:<uuid>` | `setContentPrivacy` on a tick that already existed (`updateTick`, `setContentAudience`). A tick created in the same transaction writes none: the tail replans it | the tick's fact as a tick change with the same before and after (facts carry no audience), so every bucket it earns or blocks in; and the beta rows on the climb of any beta attached to it, attempts included |
 | `climb-state:<board>:<climb>` | an approved or reverted hide proposal (`social/proposals/effects.ts`); `updateClimb` when a climb goes back to drafts or is republished | nothing directly: it becomes the `climb_state:` key of the canonical climb, which later pages walk |
-| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); account deletion, for beta the account posted or holds on its sends; the Aurora shared sync for every climb a batch inserts or changes, listing toggles included; the direct-Aurora board re-import (`clearAuroraBoardData`) for every climb whose unattributed rows it clears; `db:dedupe-beta-links --apply` for every climb it touches | the beta rows of every poster on any member of the canonical climb (`poster_climb`) |
+| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; an admin taking a video off (`resolveBetaLinkReports` with `TAKE_OFF`, under the video's report lock) for every climb it writes a `beta_link_removals` row for and, unless the reason is `NOT_THE_CLIMB`, every climb holding the video identity, which also covers the logs it lets go of; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); account deletion, for beta the account posted or holds on its sends; the Aurora shared sync for every climb a batch inserts or changes, listing toggles included; the direct-Aurora board re-import (`clearAuroraBoardData`) for every climb whose unattributed rows it clears; `db:dedupe-beta-links --apply` for every climb it touches | the beta rows of every poster on any member of the canonical climb (`poster_climb`) |
 | `grade:<board>:<climb>:<angle>` | the grade trigger on `board_climb_grades` and MoonBoard `board_climb_stats.benchmark_difficulty` (below) | the week of every first send at that climb-angle |
 | `canon:<board>:<climb>` | the alias trigger on `board_climb_aliases` (below) | re-syncs the facts and blockers stored on the climb and every tick on its members, in pages; the first page also replans the beta on the climb's members (`poster_climb`), which no tick change names |
 | `account:<user>` | `deleteAccount` (below) | closes the account |
@@ -159,15 +159,15 @@ Two writes the planners read never reach `logbook_changes`, so deferred
 - The board merge tool moves `board_beta_links.board_id` to the surviving
   board. No planner reads that column (a beta row's board comes from its
   tick), so it needs no key.
-- Taking a beta link off (`beta_link_removals`) has no writer yet: a row is
-  added by hand. The beta reader applies `linkNotTakenOff`, so a taken-off
-  link neither earns nor counts ahead of a later video for first, but only
-  once its climb is replanned. Whoever adds a removal row, by hand or through
-  the coming admin tool, calls `enqueueBetaReplan` in the same transaction:
-  for `NOT_THE_CLIMB` that one climb, for any other reason every climb
-  holding the video identity. Until then, a full rebuild corrects it. A
-  viewer's own report (`beta_link_reports`) hides the link only from that
-  viewer and needs no key.
+- A viewer's own report (`beta_link_reports`) hides the link only from that
+  viewer and needs no key. An admin's answer that takes the link off does
+  write one (the `beta:` row above).
+- A `beta_link_removals` row added by hand, outside the admin tool, writes no
+  key. The beta reader applies `linkNotTakenOff`, so a taken-off link neither
+  earns nor counts ahead of a later video for first, but only once its climb
+  is replanned. Run a full rebuild after one, or call `enqueueBetaReplan` in
+  the same transaction: for `NOT_THE_CLIMB` that one climb, for any other
+  reason every climb holding the video identity.
 
 ## Admin vetoes
 
