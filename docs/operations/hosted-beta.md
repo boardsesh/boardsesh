@@ -544,7 +544,7 @@ Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the foo
 
 `/video` is the player, a black cover like Compare (#9074). A card opens it with `openVideo()`, which hands
 the video and the list it is in over in memory: the route holds an id and nothing else, so an old link closes
-again. Swiping from one to the next is in [video-feed.md](../product/video-feed.md).
+again. Swiping from one to the next is in [video-swiping.md](../product/video-swiping.md).
 
 | Piece | Where, in `packages/mobile/src/` |
 | --- | --- |
