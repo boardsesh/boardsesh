@@ -1137,6 +1137,8 @@ loses the word for them and is never told. A date that is too late does less har
 a few new climbers hear about a heart they never saw. Moving the date never shows
 the sheet twice to somebody who has seen it.
 
+An account made on an older store version after release day is not told either.
+
 ## End-to-end checklist
 
 1. Merge native work into main and wait for its stamp and tester builds of the open version.
