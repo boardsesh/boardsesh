@@ -130,6 +130,32 @@ describe('the form', () => {
   });
 });
 
+describe('a report on something that nobody can say whose it is', () => {
+  it('has no block, and its own words for who sees it', () => {
+    render(
+      <ReportSheet
+        title="Report link"
+        subject={null}
+        reasons={REASONS}
+        climberName={null}
+        isBlocked
+        whoSees="Only the team sees it."
+        sent="Thanks."
+        wasGone="It is gone."
+        state={WRITING}
+        isOffline={false}
+        onSend={() => {}}
+        onBlockAgain={onBlockAgain}
+        onClose={onClose}
+        testID="report"
+      />,
+    );
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(text()).toContain('Only the team sees it.');
+    expect(text()).not.toContain('won’t know it was you');
+  });
+});
+
 describe('the block that did not go through', () => {
   it('can be tried again without the form coming back', async () => {
     const { become } = show(NOT_BLOCKED);

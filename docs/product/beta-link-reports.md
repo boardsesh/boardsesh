@@ -1,8 +1,7 @@
 # Reporting a beta link
 
 Any signed-in climber can report an Instagram or TikTok link on a climb. An admin looks and decides: it comes
-off, or it stays on. Admins do that in the app. The way to send a report is on the server, and not in the app yet.
-Issue [#9124](https://github.com/boardsesh/boardsesh/issues/9124).
+off, or it stays on. Both are in the app. Issue [#9124](https://github.com/boardsesh/boardsesh/issues/9124).
 
 A link is not a video of ours. The video stays on Instagram or TikTok whatever we do, so all this settles is
 whether Boardsesh points at it. [Videos that climbers post here](video-moderation.md),
@@ -50,6 +49,26 @@ wrong report would only cost a climb its beta.
 - A link they can't see on that climb is `BETA_LINK_UNAVAILABLE`, "This link is already gone". That is the same for one
   on a private wall, one by somebody who blocks them, one that is off, and one that never was there, after the same
   work.
+
+## Sending one
+
+The ⋯ on a card in a climb's **Beta Videos** has **Report this link**. On a reel it stands under
+[Compare with this reel](compare-tries.md#getting-in), with a line between them. Whoever is signed out has no Report,
+and with nothing to compare no ⋯. A board's own list can have links to neither Instagram nor TikTok. Those have no
+Report, because the server takes none on them: both sides ask `isBetaVideoUrl`.
+
+The cards on Home, on a profile and in a session have no ⋯. They only lose what was reported.
+
+- **The sheet** has the reasons above, a note, and who gets to see it. There is no "Also block": the name on the card
+  is the one on Instagram or TikTok, and that is often not who added the link.
+- **It goes at once** from every list that is on screen, and comes back when the report did not go through. The app
+  hides it by climb and video (`linkId` in `gone-videos.ts`), so the same video on another climb stays for now.
+- **Once the report arrived** the app asks again for the links on climbs, for recent beta, and for a profile's links
+  when the video is one of them. For most reasons the server hides it on every climb, and only the server knows which
+  those are. A session that is open has the video on its other climbs until it loads again.
+- **The sheet stays** when the shelf under it goes, because `LinkReportHost` holds it and not the card. That one sits
+  next to `CompareReelHost`, in both of [its places](compare-tries.md#comparing-with-a-reel) and for the same reasons.
+  Each link gets a form of its own, so the next one starts empty while the last is still on its way.
 
 ## For admins
 
@@ -109,6 +128,7 @@ its board, climb and video (`linkReviewKey`).
 A removal is a row in `beta_link_removals` and a rule for every read (`linkNotTakenOff` in
 `packages/db/src/queries/beta-links.ts`). The link's own row stays, so a sync that writes it again changes nothing.
 Adding it by hand is refused: `BETA_LINK_TAKEN_OFF`, or `BETA_LINK_NOT_THIS_CLIMB` where only that climb is the wrong one.
+The app says both in its own words (`components/beta-link/use-attach-trouble.ts`), also for a link shared from Instagram.
 A log that comes with such a link is saved without it.
 
 Somebody can add the video while an admin takes it off. One waits for the other then: the link is refused, or it is there
@@ -221,10 +241,12 @@ The [data export](user-data-exports.md) doesn't have these reports.
 | Notices | `packages/backend/src/services/report-answers/` |
 | Adding it again | `packages/backend/src/graphql/resolvers/ticks/beta-link-insert.ts` |
 | Tests | `beta-link-reports`, `beta-link-report-review`, `beta-link-report-answers` and `beta-link-taken-off` in `packages/backend/src/__tests__` |
+| Sending one in the app | `components/link-reports/`, and the ⋯ in `components/video-compare/ReelCard.tsx`, in `packages/mobile/src` |
 | Queue in the app, `/moderation/links` | `components/link-review/` and `lib/link-review/` in `packages/mobile/src` |
 | Requests, reasons and lists in the app | `lib/link-reports/` in `packages/mobile/src` |
 | The words for a reason in the app | `components/link-reports/use-link-reason-words.ts` in `packages/mobile/src`. Those that a video has too are in `components/report-problem/use-reason-words.ts` |
 | What the notices say and do in the app | `components/notifications/report-answer-notice.ts`, `use-explain-link-off.ts` in `packages/mobile/src` |
 
-The queue is drawn without a server in `LinkReports.stories.tsx`:
-`vp run mobile:ios-shots -- --story link-reports--queue` and `--story link-reports--take-off`.
+Both are drawn without a server. The sheet is in `ReportLink.stories.tsx`:
+`vp run mobile:ios-shots -- --story report-link--report`. The queue is in `LinkReports.stories.tsx`:
+`--story link-reports--queue` and `--story link-reports--take-off`.

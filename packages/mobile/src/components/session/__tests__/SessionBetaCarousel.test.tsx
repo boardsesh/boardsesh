@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement, type ReactNode } from 'react';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BetaLink, SessionDetailTick, SessionFeedParticipant, BetaLinksGqlRow } from '@boardsesh/shared-schema';
 
@@ -40,6 +40,7 @@ vi.mock('../../play-drawer/BetaVideoCard', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 3: 12, 4: 16 } }));
 
+import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
 import { SessionBetaCarousel } from '../SessionBetaCarousel';
 
 function betaRow(overrides: Partial<BetaLinksGqlRow> = {}): BetaLinksGqlRow {
@@ -93,6 +94,7 @@ const SOLO = { participantById: new Map<string, SessionFeedParticipant>(), isMul
 beforeEach(() => {
   cards.rendered = [];
   collapse.expanded = true;
+  goneVideos.clear();
 });
 
 describe('SessionBetaCarousel', () => {
@@ -133,6 +135,22 @@ describe('SessionBetaCarousel', () => {
 
     expect(getAllByTestId('beta-card')).toHaveLength(1);
     expect(cards.rendered.map((card) => card.link)).toEqual(['https://www.instagram.com/reel/bbb/']);
+  });
+
+  it('loses a reported link at once, and shows the same video from a climb it was not reported on', () => {
+    const { container } = render(
+      createElement(SessionBetaCarousel, {
+        ...SOLO,
+        ticks: [
+          tick([betaRow(), betaRow({ link: 'https://www.tiktok.com/@user/video/12345' })], { uuid: 't1' }),
+          tick([betaRow({ climbUuid: 'climb-2', link: 'https://www.instagram.com/p/aaa/' })], { uuid: 't2' }),
+        ],
+      }),
+    );
+    const links = () => [...container.querySelectorAll('[data-link]')].map((card) => card.getAttribute('data-link'));
+    expect(links()).toEqual(['https://www.instagram.com/reel/aaa/', 'https://www.tiktok.com/@user/video/12345']);
+    act(() => goneVideos.hide([linkId({ climb_uuid: 'climb-1', link: 'https://instagram.com/reel/aaa/?igsh=x' })]));
+    expect(links()).toEqual(['https://www.tiktok.com/@user/video/12345', 'https://www.instagram.com/p/aaa/']);
   });
 
   it('renders nothing when no tick has beta links', () => {

@@ -449,10 +449,18 @@
     "failed": "Ton signalement n’est pas parti. Réessaie."
   },
   "linkReport": {
+    "action": "Signaler ce lien",
+    "title": "Signaler le lien",
+    "more": "Plus sur cette vidéo",
     "reason": {
       "spam": "Spam ou pub"
     },
-    "wasSpam": "C’est du spam ou de la pub."
+    "whoSees": "L’équipe Boardsesh examine ton signalement, et personne d’autre ne saura que c’est toi. Sur {{site}}, la vidéo reste en ligne dans tous les cas.",
+    "sent": "Merci. Tu ne verras plus ce lien.",
+    "wasGone": "Ce lien n’est déjà plus là.",
+    "wasSpam": "C’est du spam ou de la pub.",
+    "takenOff": "Nous avons retiré cette vidéo de Boardsesh, elle ne peut donc pas être ajoutée à un bloc.",
+    "notThisClimb": "Cette vidéo ne montre pas ce bloc. Ajoute-la au bloc qu’elle montre."
   },
   "rules": {
     "title": "Avant de publier",

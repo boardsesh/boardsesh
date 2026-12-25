@@ -30,21 +30,24 @@ type ReportSheetProps<Reason extends string> = ReportSheetControls<Reason> & {
   subject: string | null;
   /** In the order they are shown. */
   reasons: readonly { value: Reason; label: string }[];
-  /** They block the climber already, so there is no "Also block". */
+  /** No "Also block": they block the climber already, or nobody can say whose it is. */
   isBlocked?: boolean;
+  /** Who gets to know what. Left out, it is that the climber doesn't. */
+  whoSees?: string;
   /** What it says once it arrived, and when there was nothing left to report. */
   sent: string;
   wasGone: string;
   testID: string;
 };
 
-/** "What's wrong?" about a video or a climber, with the block for that climber beside it. */
+/** "What's wrong?" about a video, a link or a climber, with the block for that climber beside it. */
 export function ReportSheet<Reason extends string>({
   title,
   subject,
   reasons,
   climberName,
   isBlocked = false,
+  whoSees,
   sent,
   wasGone,
   state,
@@ -89,7 +92,7 @@ export function ReportSheet<Reason extends string>({
         </InsetGroupedList>
       )}
       <Text variant="footnote" tone="secondary">
-        {climberName ? t('report.whoSees', { name: climberName }) : t('report.whoSeesUnknown')}
+        {whoSees ?? (climberName ? t('report.whoSees', { name: climberName }) : t('report.whoSeesUnknown'))}
       </Text>
     </View>
   );

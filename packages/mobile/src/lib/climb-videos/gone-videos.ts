@@ -1,9 +1,11 @@
+import { betaLinkIdentity, type BetaLink } from '@boardsesh/shared-schema';
 import type { ShownVideo } from './shown-video';
 
 // Videos that must not be on this phone's screens any more, although a list from the server may still
 // have them: lists are up to five minutes old, and a video taken back can take a while to be deleted.
 // The id of a climber hides everything of theirs, for one who was blocked. Both kinds of id are uuids.
 // Which ones are climbers is known too, because those can be unblocked on another phone.
+// A link to Instagram or TikTok that was reported has no id, so it goes by its climb and its video (`linkId`).
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -69,3 +71,10 @@ export const goneVideos = createGoneVideos();
 /** Whether this one is off the screens here, by itself or with everything else of its climber. */
 export const isHidden = (gone: ReadonlySet<string>, { id, climber }: Pick<ShownVideo, 'id' | 'climber'>): boolean =>
   gone.has(id) || (climber !== null && gone.has(climber.id));
+
+type LinkOnClimb = Pick<BetaLink, 'climb_uuid' | 'link'>;
+
+/** Of one video on one climb, whichever way its address is written. */
+export const linkId = ({ climb_uuid, link }: LinkOnClimb): string => `link:${climb_uuid}:${betaLinkIdentity(link)}`;
+
+export const isLinkHidden = (gone: ReadonlySet<string>, link: LinkOnClimb): boolean => gone.has(linkId(link));
