@@ -187,18 +187,6 @@ describe.each([
     expect(beside()).toBeNull();
   });
 
-  it('keeps Previous on ⏮ and Next on ⏭ beside the wall button in a timed block', () => {
-    const [onPrevClick, onNextClick] = [vi.fn(), vi.fn()];
-    const workoutOutcome = {} as BarProps['workoutOutcome'];
-    bar({ miniPlayerMirrors, workoutOutcome, previousNext: true, onPrevClick, onNextClick });
-    fireEvent.click(screen.getByTestId('play-drawer-previous'));
-    expect(onPrevClick).toHaveBeenCalledOnce();
-    expect(onNextClick).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('play-drawer-next'));
-    expect(onPrevClick).toHaveBeenCalledOnce();
-    expect(onNextClick).toHaveBeenCalledOnce();
-  });
-
   it('has one wide button in the row without a wall button', () => {
     bar({ miniPlayerMirrors, showLightbulb: false, hasWall: false, climbLater: climbLater('alone') });
     const wide = screen.getByTestId('player-climb-later-wide');
@@ -267,5 +255,19 @@ describe('the bookmark', () => {
     bar({ viewer: 'anonymous', climbLater: climbLater('besideWall') });
     expect(beside()).toBeNull();
     expect(screen.queryByTestId('player-climb-later')).toBeNull();
+  });
+});
+
+describe('a timed block', () => {
+  it('has Previous on ⏮ and Next on ⏭ beside the wall button', () => {
+    const [onPrevClick, onNextClick] = [vi.fn(), vi.fn()];
+    const workoutOutcome = {} as BarProps['workoutOutcome'];
+    bar({ workoutOutcome, previousNext: true, onPrevClick, onNextClick });
+    fireEvent.click(screen.getByTestId('play-drawer-previous'));
+    expect(onPrevClick).toHaveBeenCalledOnce();
+    expect(onNextClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('play-drawer-next'));
+    expect(onPrevClick).toHaveBeenCalledOnce();
+    expect(onNextClick).toHaveBeenCalledOnce();
   });
 });
