@@ -22,6 +22,7 @@ import {
   isPosthogFlagAuthorityCurrent,
 } from './posthog-flag-authority';
 import { getDiagnosticAnalyticsProperties } from './mobile-diagnostics';
+import { valueWithoutRequest } from './graphql/without-request';
 
 // `sendEvent: false` suppresses the SDK's `$feature_flag_called` capture. Verified
 // in @posthog/core 1.46.1 (shared by posthog-react-native and posthog-js-lite):
@@ -364,7 +365,7 @@ const analytics = createAnalytics(() => (isProductAnalyticsGranted() ? getClient
 
 export const { capture, setPersonProperties } = analytics;
 export const track: typeof analytics.track = (name, properties, options) =>
-  analytics.track(name, { ...properties, ...getDiagnosticAnalyticsProperties() }, options);
+  analytics.track(name, valueWithoutRequest({ ...properties, ...getDiagnosticAnalyticsProperties() }), options);
 export const identify: typeof analytics.identify = (distinctId, properties) => {
   const forwarded = analytics.identify(distinctId, properties);
   if (forwarded) {

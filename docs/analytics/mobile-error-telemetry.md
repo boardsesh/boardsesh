@@ -198,6 +198,7 @@ event, as before.
 | Uncaught errors, in Observe and in React Native's own handler | `keepRequestsOutOfUncaughtErrors()` |
 | Uncaught errors, unhandled rejections and direct `captureToSentry` calls, in Sentry | `beforeSend` (`lib/sentry-before-send.ts`) |
 | Breadcrumbs, console lines among them | `beforeBreadcrumb` (same file) |
+| Texts of errors in product analytics | `track` (`lib/analytics.ts`), and `errorTextForAnalytics` where the text is cut |
 
 It follows `cause` and the `errors` of an `AggregateError`, and also reads the
 websocket's `GraphQLOperationError`. Over HTTP it finds the message anywhere in a text
