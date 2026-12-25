@@ -6,7 +6,7 @@ import type { IconName } from '../icon-map';
 import { Text } from '../Text';
 import type { PlayerButtonsPreviewBoard } from '../player-buttons/PlayerButtonsPreview';
 import type { MiniPlayerButtonId, MiniPlayerButtonsLayout } from '../../lib/mini-player-buttons';
-import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
+import { useIsClimbLaterOffered } from '../../hooks/use-climb-later-saves';
 import { useMeasuredMiniPlayerBar } from '../../lib/mini-player-measured-bar-store';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -95,7 +95,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
   const measuredBar = useMeasuredMiniPlayerBar();
-  const climbLaterReady = useClimbLaterStatus() === 'ready';
+  const climbLaterOffered = useIsClimbLaterOffered(signedIn);
 
   const resolve = useMemo(() => {
     // The bar's own rule. The preview has no session: no timed block, and the climb is not a draft.
@@ -104,7 +104,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
         inTimedBlock: false,
         mirror: board.supportsMirroring,
         signedIn,
-        climbLaterReady,
+        climbLaterOffered,
         isDraft: false,
         angleAdjustable: board.angleAvailable,
         playerRouteUp: false,
@@ -128,7 +128,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
     board.angleAvailable,
     board.showLightbulb,
     signedIn,
-    climbLaterReady,
+    climbLaterOffered,
     wide,
     tablet,
   ]);

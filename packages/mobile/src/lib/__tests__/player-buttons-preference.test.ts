@@ -65,10 +65,10 @@ describe('player buttons preference', () => {
       playerButtonsPosition: 'above',
     });
     const { result } = renderHook(() => usePlayerButtonsPreference());
-    expect(result.current.buttons.order.join(' ')).toBe('queue mirror favorite angle playNext climbLater share');
-    expect(result.current.buttons.visible).toEqual({ ...DEFAULT_PLAYER_BUTTONS.visible, favorite: false });
-    expect(result.current.previousNext).toBe(false);
-    expect(result.current.position).toBe('above');
+    const { order, visible } = result.current.buttons;
+    expect(order.join(' ')).toBe('queue mirror favorite angle playNext climbLater share');
+    expect(visible).toEqual({ ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: false, favorite: false });
+    expect(result.current).toMatchObject({ previousNext: false, position: 'above' });
   });
 
   it.each([true, false])('preserves the stored navigation choice %s', async (previousNext) => {

@@ -48,11 +48,25 @@ vi.mock('../../PressableSurface', () => ({
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
-vi.mock('../../LargeContentViewer', () => ({
-  LargeContentViewer: ({ children }: { children?: ReactNode }) => <>{children}</>,
+vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
+  ActionButton: (props: {
+    iconName: string;
+    active: boolean;
+    onPress: () => void;
+    accessibilityLabel: string;
+    testID: string;
+  }) => (
+    <button
+      type="button"
+      data-testid={props.testID}
+      aria-label={props.accessibilityLabel}
+      aria-pressed={props.active}
+      onClick={props.onPress}
+    >
+      <i data-icon={props.iconName} />
+    </button>
+  ),
 }));
-vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({ ActionButton: () => null }));
-vi.mock('../WallControlButton', () => ({ WALL_CONTROL_HEIGHT: 44 }));
 vi.mock('../PlayListContext', () => ({
   PlayListContext: ({ parts, caption }: { parts: { name: string } | null; caption: string | null }) => (
     <>
@@ -97,7 +111,7 @@ import { startClimbLaterSession } from '../../../lib/climb-later/climb-later-ses
 import { publishSheetVisibility } from '../../../lib/sheet-visibility-store';
 import type { DismissSurfaceAndWait } from '../../create-climb/use-create-climb-navigation';
 import { CLIMB_LATER_LINE_MS, PlayerTopCaption } from '../PlayerTopCaption';
-import { PlayerClimbLaterBookmark } from '../PlayerClimbLaterButton';
+import { PlayerClimbLaterButton } from '../PlayerClimbLaterButton';
 import { resolveTopBarCaption } from '../top-bar-caption';
 import { usePlayerClimbLater } from '../use-player-climb-later';
 
@@ -142,12 +156,6 @@ function Player({
     isMirrored,
     isPane,
     isSignedIn,
-    isBoardConnected: false,
-    isConnecting: false,
-    wallState: 'connect',
-    hasBoard: true,
-    hasBluetooth: true,
-    boardHasLights: true,
   });
   return (
     <>
@@ -159,7 +167,7 @@ function Player({
         {...climbLaterLine}
         dismissPlayerAndWait={dismissPlayerAndWait}
       />
-      {climbLater.offer.place === 'besideWall' ? <PlayerClimbLaterBookmark climbLater={climbLater} /> : null}
+      {climbLater.isOffered ? <PlayerClimbLaterButton size="lg" climbLater={climbLater} /> : null}
     </>
   );
 }
@@ -169,7 +177,7 @@ const wait = (ms: number) =>
     vi.advanceTimersByTime(ms);
   });
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(0));
-const bookmark = () => screen.getByTestId('player-climb-later-beside');
+const bookmark = () => screen.getByTestId('player-climb-later');
 const tap = () => fireEvent.click(bookmark());
 const line = () => screen.queryByTestId('player-climb-later-line')?.textContent ?? null;
 const SAVED_LINE = 'climbLater.savedTo · climbLater.seeList';
@@ -419,20 +427,6 @@ describe('a change of climb', () => {
     seen.length = 0;
     rerender(<Watched climb={SLOPER} />);
     expect(seen.at(-1)).toBeNull();
-  });
-});
-
-describe('with nothing to offer', () => {
-  it('draws no button signed out, before the list has loaded, or on a server without it', () => {
-    const { rerender } = render(<Player isSignedIn={false} />);
-    expect(screen.queryByTestId('player-climb-later-beside')).toBeNull();
-    act(() => climbLaterStore.reset());
-    rerender(<Player />);
-    expect(screen.queryByTestId('player-climb-later-beside')).toBeNull();
-    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
-    expect(bookmark()).toBeTruthy();
-    act(() => climbLaterStore.markUnsupported());
-    expect(screen.queryByTestId('player-climb-later-beside')).toBeNull();
   });
 });
 

@@ -34,13 +34,15 @@ export type MiniPlayerButtonsLayout = SectionLayout<MiniPlayerButtonId>;
 
 /**
  * Next first, so it is the one button an iPhone adds beside the bulb and the
- * tick. Mirror is on, but only boards that mirror give it a place. Favorite is
- * on too: the most-used optional action, and it only shows where the bar has
- * room beyond Next (iPad, the open Duo), since an iPhone's one slot goes to Next.
- * Wall display is on as well, and only ever shows on a tablet: it sits in the
- * defaults straight after Favorite, so a saved layout from before it existed
- * gets it in that place, switched on (`sanitiseSectionOrder`). Climb later is off:
- * the bar's ⋯ and the player have it.
+ * tick. Mirror is on, but only boards that mirror give it a place. Climb later is
+ * on too, where the heart was (#6002): it only shows where the bar has room beyond
+ * Next (iPad, the open Duo), since an iPhone's one slot goes to Next. There the bar
+ * stands in for the player's first row, so the two have the same bookmark. Favorite
+ * is off: the bar's ⋯ has it, and it takes the bookmark's place where there is no
+ * list to save to (`withHeartInClimbLaterPlace`). Wall display is on as well, and
+ * only ever shows on a tablet: it sits in the defaults straight after Favorite, so
+ * a saved layout from before it existed gets it in that place, switched on
+ * (`sanitiseSectionOrder`).
  */
 export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freeze({
   order: MINI_PLAYER_BUTTON_IDS,
@@ -48,8 +50,8 @@ export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freez
     next: true,
     previous: true,
     mirror: true,
-    climbLater: false,
-    favorite: true,
+    climbLater: true,
+    favorite: false,
     wallDisplay: true,
     queue: false,
     share: false,
@@ -60,6 +62,7 @@ export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freez
 export const MINI_PLAYER_BUTTONS_LAYOUT: SectionLayoutSpec<MiniPlayerButtonId> = {
   ids: MINI_PLAYER_BUTTON_IDS,
   defaults: DEFAULT_MINI_PLAYER_BUTTONS,
+  whenNotStored: { climbLater: false, favorite: true },
 };
 
 /** Buttons only a tablet's bar draws, so a phone lists no switch for them. */

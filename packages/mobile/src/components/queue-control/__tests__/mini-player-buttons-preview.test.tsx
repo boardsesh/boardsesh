@@ -105,7 +105,7 @@ describe('MiniPlayerButtonsPreview', () => {
       'skip.previous.fill',
       'skip.next.fill',
       'mirror',
-      'favorite',
+      'save',
       'more',
       'lightbulb',
       'checkmark.circle.fill',
@@ -120,7 +120,7 @@ describe('MiniPlayerButtonsPreview', () => {
       'skip.previous.fill',
       'skip.next.fill',
       'mirror',
-      'favorite',
+      'save',
       'more',
       'expand',
       'lightbulb',
@@ -147,7 +147,7 @@ describe('MiniPlayerButtonsPreview', () => {
     expect(kilter.open).toEqual([
       'skip.previous.fill',
       'skip.next.fill',
-      'favorite',
+      'save',
       'more',
       'lightbulb',
       'checkmark.circle.fill',
@@ -157,7 +157,7 @@ describe('MiniPlayerButtonsPreview', () => {
   it("follows the climber's order for the others and keeps previous and next together, first", () => {
     const buttons = {
       order: ['share', 'next', 'favorite', 'previous', 'mirror', 'queue', 'angle'] as const,
-      visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, share: true, favorite: true },
+      visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, climbLater: false, share: true, favorite: true },
     };
     const { open } = preview({ wide: true, buttons, board: TENSION });
     expect(open).toEqual([
@@ -199,7 +199,7 @@ describe('MiniPlayerButtonsPreview', () => {
     );
   });
 
-  it('leaves Favorite and Queue out when signed out, as the bar does', () => {
+  it('leaves Climb later, Favorite and Queue out when signed out, as the bar does', () => {
     const buttons = {
       order: DEFAULT_MINI_PLAYER_BUTTONS.order,
       visible: { ...DEFAULT_MINI_PLAYER_BUTTONS.visible, favorite: true, queue: true },
@@ -209,6 +209,7 @@ describe('MiniPlayerButtonsPreview', () => {
       'skip.previous.fill',
       'skip.next.fill',
       'mirror',
+      'save',
       'favorite',
       'queue',
       'more',

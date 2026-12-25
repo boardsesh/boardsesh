@@ -13,6 +13,7 @@ import { useMiniPlayerHost } from '../../../hooks/use-mini-player-host';
 import { useActiveBoard } from '../../../lib/graphql/use-active-board';
 import { hapticSelection } from '../../../lib/haptics';
 import { withSettingTracking } from '../../../lib/settings-analytics';
+import { useAuth } from '../../../providers/auth-provider';
 import { usePlayDrawerSectionControls } from '../use-play-drawer-section-controls';
 import { useMiniPlayerButtonControls } from '../use-mini-player-button-controls';
 import { usePlayerButtonControls } from '../use-player-button-controls';
@@ -21,6 +22,7 @@ import { buildClimbViewModel } from './climb-view-model';
 export function ClimbViewSettingsScreen() {
   const { settingsSection: belowTheClimb } = usePlayDrawerSectionControls();
   const playerButtons = usePlayerButtonControls();
+  const { isAuthenticated } = useAuth();
   // No MiniPlayer bar (the glass capsule, the tablet pane): no section. The iOS 26
   // accessory and the Material card both honour these buttons (`useMiniPlayerHost`).
   const miniPlayerHost = useMiniPlayerHost();
@@ -57,6 +59,7 @@ export function ClimbViewSettingsScreen() {
         position={playerButtons.position}
         boardControl={playerButtons.boardControl}
         board={previewBoard}
+        signedIn={isAuthenticated}
       />
     ),
     [
@@ -65,6 +68,7 @@ export function ClimbViewSettingsScreen() {
       playerButtons.position,
       playerButtons.boardControl,
       previewBoard,
+      isAuthenticated,
     ],
   );
 

@@ -1820,12 +1820,6 @@ export function PlayCore({
     isMirrored,
     isPane,
     isSignedIn: isAuthenticated && !isAnonymous,
-    isBoardConnected: phoneLinked,
-    isConnecting: lightbulbPending,
-    wallState: wallControl.state,
-    hasBoard: activeBoardForNavigation != null,
-    hasBluetooth,
-    boardHasLights: playerBoardHasLights,
   });
   const actionBarLayout = useMemo(
     () =>
@@ -1844,7 +1838,7 @@ export function PlayCore({
         // Switch to {board} keeps the wall button's place, wall or no wall here.
         boardSwitch: wallControl.state === 'switch_board',
         miniPlayerMirrors,
-        climbLater: climbLater.offer,
+        climbLaterOffered: climbLater.isOffered,
       }),
     [
       supportsMirroring,
@@ -1860,7 +1854,7 @@ export function PlayCore({
       playerButtons.previousNext,
       playerButtons.boardControl,
       miniPlayerMirrors,
-      climbLater.offer,
+      climbLater.isOffered,
     ],
   );
 

@@ -77,6 +77,20 @@ describe('sanitiseSectionLayout', () => {
   it.each([null, undefined, 'broken', 3])('reads %s as the defaults', (stored) => {
     expect(sanitiseSectionLayout(SPEC, stored)).toEqual(SPEC.defaults);
   });
+
+  it('reads a switch the record does not have as the spec says, and as the default with no switches at all', () => {
+    const spec = { ...SPEC, whenNotStored: { session: false, board: true } };
+    expect(sanitiseSectionLayout(spec, { visible: { feed: false } }).visible).toEqual({
+      board: true,
+      session: false,
+      playlists: false,
+      feed: false,
+    });
+    expect(sanitiseSectionLayout(spec, { visible: { session: true } }).visible.session).toBe(true);
+    for (const stored of [null, {}, { visible: null }]) {
+      expect(sanitiseSectionLayout(spec, stored)).toEqual(SPEC.defaults);
+    }
+  });
 });
 
 describe('moving a section', () => {

@@ -10,8 +10,9 @@ import { DEFAULT_PLAYER_BUTTONS } from '../../../lib/player-buttons';
 import stories from '../../../components/play-drawer/PlayerClimbLater.stories';
 
 // Each Climb later story shows the state it is named after: the wall button's
-// state, where the bar puts the button, what is saved and what the top bar says.
-// The board, header and other leaves are stand-ins; the scene's own rules are real.
+// state and its row, where the bar puts the bookmark, what is saved and what the
+// top bar says. The board, header and other leaves are stand-ins; the scene's own
+// rules are real.
 
 type BarProps = Parameters<typeof PlayDrawerActionBar>[0];
 const seen = vi.hoisted(() => ({ bar: null as unknown, caption: null as unknown }));
@@ -92,22 +93,24 @@ function open(key: string) {
     hasShare: false,
     angleAvailable: false,
     buttons: bar.buttons ?? DEFAULT_PLAYER_BUTTONS,
-    previousNext: true,
+    previousNext: false,
     hasWall: true,
     boardControl: bar.boardControl,
     boardSwitch: bar.wallControl?.state === 'switch_board',
     miniPlayerMirrors: bar.miniPlayerMirrors,
-    climbLater: bar.climbLater?.offer,
+    climbLaterOffered: bar.climbLater?.isOffered,
   });
+  // The scene has no Share and no Angle sheet, so Play next leads the bar.
   const resolveShown = () => {
-    if (layout.climbLaterBesideWall || layout.secondaryRow.includes('climbLaterBeside')) {
-      return 'beside';
+    if (layout.primaryCenter !== 'tick') {
+      return layout.primaryCenter;
     }
-    if (layout.secondaryRow.includes('climbLaterWide')) {
-      return 'wide';
-    }
-    return layout.hidden.climbLater ? 'menu' : 'own';
+    return layout.innerLeadingSlot;
   };
+  // Never beside the wall button.
+  if (bar.boardControl !== 'lightbulb') {
+    expect(['', 'wallControl']).toContain(layout.secondaryRow.toString());
+  }
   return {
     wall: bar.wallControl?.state,
     shown: resolveShown(),
@@ -118,32 +121,34 @@ function open(key: string) {
 
 describe('the Climb later stories of the player', () => {
   it.each([
-    ['connect', 'connect', 'beside', false, null],
-    ['connectSaved', 'connect', 'beside', true, null],
-    ['putOnBoard', 'put_on_wall', 'beside', false, null],
-    ['switchBoard', 'switch_board', 'beside', false, null],
-    ['noBoard', null, 'wide', false, null],
-    ['noBoardSaved', null, 'wide', true, null],
-    ['bulb', 'connect', 'beside', false, null],
-    ['ownButton', 'connect', 'own', true, null],
-    ['besideMiniPlayer', 'connect', 'beside', false, null],
-    ['besideMiniPlayerSaved', 'connect', 'beside', true, null],
-    ['besideMiniPlayerNoBoard', null, 'wide', false, null],
-    ['connected', 'lit', 'menu', false, null],
-    ['putOnFriendsBoard', 'put_on_wall', 'beside', false, null],
-    ['notReady', 'connect', 'menu', false, null],
-    ['sprayWall', 'release_wall', 'menu', false, null],
-    ['saidSaved', 'connect', 'beside', true, 'saved'],
-    ['saidSavedInWorkout', 'connect', 'beside', true, 'saved'],
-    ['saidRemoved', 'connect', 'beside', false, 'removed'],
-    ['saidFailed', 'connect', 'beside', false, 'failed'],
-    ['saidNotRemoved', 'connect', 'beside', true, 'notRemoved'],
-    ['saidFull', 'connect', 'beside', false, 'full'],
+    ['connect', 'connect', 'climbLater', false, null],
+    ['connectSaved', 'connect', 'climbLater', true, null],
+    ['putOnBoard', 'put_on_wall', 'climbLater', false, null],
+    ['putOnBoardSaved', 'put_on_wall', 'climbLater', true, null],
+    ['putOnFriendsBoard', 'put_on_wall', 'climbLater', false, null],
+    ['switchBoard', 'switch_board', 'climbLater', false, null],
+    ['connected', 'lit', 'climbLater', false, null],
+    ['connectedSaved', 'lit', 'climbLater', true, null],
+    ['noBoard', null, 'climbLater', false, null],
+    ['sprayWall', 'release_wall', 'climbLater', false, null],
+    ['bulb', 'connect', 'climbLater', false, null],
+    ['besideMiniPlayer', 'connect', 'wallControlFull', false, null],
+    ['besideMiniPlayerConnected', 'lit', 'wallControlFull', false, null],
+    ['besideMiniPlayerNoBoard', null, 'wallControlFull', false, null],
+    ['loading', 'connect', 'climbLater', false, null],
+    ['notOffered', 'connect', 'favorite', false, null],
+    ['ownBarWithHeart', 'connect', 'favorite', false, null],
+    ['saidSaved', 'connect', 'climbLater', true, 'saved'],
+    ['saidSavedInWorkout', 'connect', 'climbLater', true, 'saved'],
+    ['saidRemoved', 'connect', 'climbLater', false, 'removed'],
+    ['saidFailed', 'connect', 'climbLater', false, 'failed'],
+    ['saidNotRemoved', 'connect', 'climbLater', true, 'notRemoved'],
+    ['saidFull', 'connect', 'climbLater', false, 'full'],
   ])('%s', (key, wall, shown, isSaved, news) => {
     expect(open(key)).toEqual({ wall, shown, isSaved, news });
   });
 
   it('has every story here', () => {
-    expect(Object.keys(stories.stories)).toHaveLength(21);
+    expect(Object.keys(stories.stories)).toHaveLength(23);
   });
 });

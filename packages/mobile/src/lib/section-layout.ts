@@ -18,6 +18,13 @@ export type SectionLayoutSpec<Id extends string> = {
   readonly defaults: SectionLayout<Id>;
   /** Always last, such as Home's endless feed: it never moves, and nothing moves below it. */
   readonly lockedLast?: Id;
+  /**
+   * How a stored record that has no switch for a section reads, when that is not
+   * the default of today. A record from before a button existed was made by a
+   * climber who set up a bar of their own, so a button that is on by default now
+   * must not turn up in it.
+   */
+  readonly whenNotStored?: Readonly<Partial<Record<Id, boolean>>>;
 };
 
 /** -1 moves a section one place up the list, 1 one place down. */
@@ -128,12 +135,14 @@ export function sanitiseSectionLayout<Id extends string>(
   const record =
     typeof stored === 'object' && stored !== null ? (stored as { order?: unknown; visible?: unknown }) : {};
   const storedVisible =
-    typeof record.visible === 'object' && record.visible !== null ? (record.visible as Record<string, unknown>) : {};
+    typeof record.visible === 'object' && record.visible !== null ? (record.visible as Record<string, unknown>) : null;
   const visible = {} as Record<Id, boolean>;
   for (const sectionId of spec.ids) {
-    const choice = storedVisible[sectionId];
+    const choice = storedVisible?.[sectionId];
+    const whenNotStored = storedVisible ? spec.whenNotStored?.[sectionId] : undefined;
     // A spec that leaves a section's default out shows it.
-    visible[sectionId] = typeof choice === 'boolean' ? choice : spec.defaults.visible[sectionId] !== false;
+    const fallback = whenNotStored ?? spec.defaults.visible[sectionId] !== false;
+    visible[sectionId] = typeof choice === 'boolean' ? choice : fallback;
   }
   return { order: sanitiseSectionOrder(spec, record.order), visible };
 }

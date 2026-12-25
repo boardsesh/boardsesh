@@ -295,9 +295,9 @@ function layoutWith(order: MiniPlayerButtonId[], on: MiniPlayerButtonId[]): Mini
 }
 
 describe('resolveMiniPlayerControls', () => {
-  it('draws every default in the iPhone order when the bar has room: Mirror and Favorite, then ⏮ ⏭, then 💡 ✓', () => {
+  it('draws every default in the iPhone order when the bar has room: Mirror and Climb later, then ⏮ ⏭, then 💡 ✓', () => {
     expect(resolve({})).toEqual({
-      leading: ['mirror', 'favorite', 'previous', 'next'],
+      leading: ['mirror', 'climbLater', 'previous', 'next'],
       workout: [],
       more: false,
       wallDisplay: false,
@@ -307,7 +307,7 @@ describe('resolveMiniPlayerControls', () => {
 
   it('leaves Mirror out where the board cannot mirror', () => {
     expect(resolve({ isAvailable: (buttonId) => buttonId !== 'mirror' })).toEqual({
-      leading: ['favorite', 'previous', 'next'],
+      leading: ['climbLater', 'previous', 'next'],
       workout: [],
       more: false,
       wallDisplay: false,
@@ -415,7 +415,7 @@ describe("resolveMiniPlayerControls on a wide bar (Music's iPad layout)", () => 
 
   it('draws ⏮ ⏭ first, then the others, and keeps ⋯ before 💡 ✓', () => {
     expect(wideBar({})).toEqual({
-      leading: ['previous', 'next', 'mirror', 'favorite'],
+      leading: ['previous', 'next', 'mirror', 'climbLater'],
       workout: [],
       more: true,
       wallDisplay: false,
@@ -495,7 +495,7 @@ describe("resolveMiniPlayerControls on a wide bar (Music's iPad layout)", () => 
 
   it("draws the open Duo's 689pt capsule like an iPad: every default button, then ⋯ 💡 ✓", () => {
     expect(wideBar({ slotCount: wide(689) })).toEqual({
-      leading: ['previous', 'next', 'mirror', 'favorite'],
+      leading: ['previous', 'next', 'mirror', 'climbLater'],
       workout: [],
       more: true,
       wallDisplay: false,
@@ -531,7 +531,7 @@ describe('resolveMiniPlayerControls with Wall display (tablets)', () => {
 
   it('draws ⛶ after ⋯, never in the leading cluster', () => {
     expect(tabletBar({})).toEqual({
-      leading: ['previous', 'next', 'mirror', 'favorite'],
+      leading: ['previous', 'next', 'mirror', 'climbLater'],
       workout: [],
       more: true,
       wallDisplay: true,
@@ -539,9 +539,9 @@ describe('resolveMiniPlayerControls with Wall display (tablets)', () => {
     });
   });
 
-  it("claims its slot in the climber's order, straight after Favorite by default", () => {
+  it("claims its slot in the climber's order, after Climb later by default", () => {
     // 💡 ✓ ⋯ and the four before it in the list.
-    expect(tabletBar({ slotCount: 7 })).toMatchObject({ leading: ['previous', 'next', 'mirror', 'favorite'] });
+    expect(tabletBar({ slotCount: 7 })).toMatchObject({ leading: ['previous', 'next', 'mirror', 'climbLater'] });
     expect(tabletBar({ slotCount: 7 }).wallDisplay).toBe(false);
     expect(tabletBar({ slotCount: 8 }).wallDisplay).toBe(true);
     const wallFirst = layoutWith(
@@ -700,7 +700,7 @@ describe('resolveMiniPlayerControls in a timed workout block', () => {
         inTimedBlock: true,
         mirror: true,
         signedIn: false,
-        climbLaterReady: false,
+        climbLaterOffered: false,
         isDraft: false,
         angleAdjustable: true,
         playerRouteUp: false,

@@ -10,8 +10,8 @@ export type MiniPlayerAvailability = {
   /** The climb's board mirrors (Tension, Decoy, Woods...): `boardSupportsMirroring`. */
   mirror: boolean;
   signedIn: boolean;
-  /** The Climb later list is loaded and can be written to (`useClimbLaterStatus`). */
-  climbLaterReady: boolean;
+  /** The climber has a Climb later list to save to (`useIsClimbLaterOffered`): signed in, on a server that knows it. */
+  climbLaterOffered: boolean;
   isDraft: boolean;
   angleAdjustable: boolean;
   /** The `/play` route is up: the host's angle sheet would present behind it, so the bar has no Angle (the player has its own). */
@@ -38,7 +38,7 @@ export function isMiniPlayerButtonAvailable(
     inTimedBlock,
     mirror,
     signedIn,
-    climbLaterReady,
+    climbLaterOffered,
     isDraft,
     angleAdjustable,
     playerRouteUp,
@@ -55,7 +55,7 @@ export function isMiniPlayerButtonAvailable(
     case 'queue':
       return signedIn;
     case 'climbLater':
-      return signedIn && climbLaterReady;
+      return climbLaterOffered;
     case 'share':
       return !isDraft;
     case 'angle':

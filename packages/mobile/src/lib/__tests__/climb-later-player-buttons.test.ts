@@ -18,10 +18,15 @@ const BEFORE = 'before Climb later';
 const NOW = 'now';
 type Bundle = typeof BEFORE | typeof NOW;
 
-const without = <Spec extends SectionLayoutSpec<string>>({ ids, defaults, ...rest }: Spec) => {
+/** The buttons as they were: no Climb later, and the heart on. */
+const without = <Spec extends SectionLayoutSpec<string>>({ ids, defaults, lockedLast }: Spec) => {
   const { climbLater: _climbLater, ...visible } = defaults.visible;
   const known = (id: string) => id !== 'climbLater';
-  return { ...rest, ids: ids.filter(known), defaults: { order: defaults.order.filter(known), visible } };
+  return {
+    lockedLast,
+    ids: ids.filter(known),
+    defaults: { order: defaults.order.filter(known), visible: { ...visible, favorite: true } },
+  };
 };
 
 /** The app as it starts on what is stored, in this bundle or in the one before Climb later. */
@@ -56,17 +61,18 @@ beforeEach(() => {
 });
 
 describe.each(['player', 'miniPlayer'] as const)('Climb later among the buttons of the %s', (surface) => {
-  it('is off for everyone, just before Favorite, and an untouched bar stays the default one', async () => {
+  it("has the heart's place for everyone who never changed the bar, before the update or since", async () => {
+    await launch(BEFORE);
     const buttons = (await launch(NOW))[surface];
     const { order, visible } = buttons.current.buttons;
-    expect((visible as Record<string, boolean>).climbLater).toBe(false);
+    expect(visible).toMatchObject({ climbLater: true, favorite: false });
     expect(order.indexOf('climbLater')).toBe(order.indexOf('favorite') - 1);
     // Nothing stored, so a later release's defaults still reach them.
     const storedBars = [...mockStorage].filter(([key, stored]) => /ButtonsV\d$/.test(key) && stored !== 'null');
     expect(storedBars).toEqual([]);
   });
 
-  it("joins a bar set up before the update, off, with the climber's own choices as they were", async () => {
+  it("joins a bar set up before the update, off, with the climber's own choices as they were, heart included", async () => {
     const before = (await launch(BEFORE))[surface];
     act(() => before.current.setVisible('share', false));
     act(() => before.current.move('queue', -1));
@@ -76,11 +82,28 @@ describe.each(['player', 'miniPlayer'] as const)('Climb later among the buttons 
     const { order, visible } = (await launch(NOW))[surface].current.buttons;
     expect(order.filter((id) => id !== 'climbLater')).toEqual(chosen.order);
     expect(visible).toEqual({ ...chosen.visible, climbLater: false });
+    expect(visible.favorite).toBe(true);
+  });
+
+  it('keeps it off a bar whose heart was switched off', async () => {
+    const before = (await launch(BEFORE))[surface];
+    act(() => before.current.setVisible('favorite', false));
+    expect((await launch(NOW))[surface].current.buttons.visible).toMatchObject({ climbLater: false, favorite: false });
+  });
+
+  it('comes with Restore defaults, which is on offer for a bar from before', async () => {
+    const before = (await launch(BEFORE))[surface];
+    act(() => before.current.setVisible('share', surface === 'miniPlayer'));
+    const now = (await launch(NOW))[surface];
+    expect(now.current.buttons.visible.favorite).toBe(true);
+    act(() => now.current.restoreDefaults());
+    expect(now.current.buttons.visible).toMatchObject({ climbLater: true, favorite: false });
+    expect((await launch(NOW))[surface].current.buttons.visible).toMatchObject({ climbLater: true, favorite: false });
   });
 
   it('keeps its switch and its place through a rollback, an edit there, and the update after it', async () => {
     const first = (await launch(NOW))[surface];
-    act(() => first.current.setVisible('climbLater', true));
+    act(() => first.current.setVisible('climbLater', false));
     act(() => first.current.move('climbLater', 1));
     const chosen = first.current.buttons;
 
@@ -91,5 +114,31 @@ describe.each(['player', 'miniPlayer'] as const)('Climb later among the buttons 
     const { order, visible } = (await launch(NOW))[surface].current.buttons;
     expect(order).toEqual(chosen.order);
     expect(visible).toEqual({ ...chosen.visible, queue: false });
+  });
+});
+
+describe('the bulb, stored with the buttons it was chosen with', () => {
+  it('keeps the heart of a climber who changed nothing else, until they restore the defaults', async () => {
+    const before = (await launch(BEFORE)).player;
+    act(() => before.current.setBoardControl('lightbulb'));
+
+    const { player } = await launch(NOW);
+    expect(player.current.boardControl).toBe('lightbulb');
+    expect(player.current.buttons.visible).toMatchObject({ climbLater: false, favorite: true });
+    act(() => player.current.setBoardControl('wallButton'));
+    expect(player.current.buttons.visible).toMatchObject({ climbLater: false, favorite: true });
+    const { isDefaultPlayerButtons } = await import('../player-buttons-preference');
+    expect(isDefaultPlayerButtons(player.current)).toBe(false);
+
+    act(() => player.current.restoreDefaults());
+    expect(player.current.buttons.visible).toMatchObject({ climbLater: true, favorite: false });
+    expect(isDefaultPlayerButtons(player.current)).toBe(true);
+  });
+
+  it('has the bookmark for a climber who chooses it now', async () => {
+    const { player } = await launch(NOW);
+    act(() => player.current.setBoardControl('lightbulb'));
+    const again = (await launch(NOW)).player;
+    expect(again.current.buttons.visible).toMatchObject({ climbLater: true, favorite: false });
   });
 });

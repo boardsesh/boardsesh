@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSegments } from 'expo-router';
 import type { Climb } from '@boardsesh/queue';
 import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
-import { useIsSavedForLater } from '../../hooks/use-climb-later-saves';
+import { useClimbLaterSave } from '../../hooks/use-climb-later-saves';
 import { useClimbLaterTaps } from '../../hooks/use-climb-later-taps';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 import { isPlayerRoute } from '../../lib/route-segments';
@@ -12,8 +12,9 @@ import { useTheme } from '../../providers/theme-provider';
 import { MiniPlayerIconButton, WIDE_SECONDARY_GLYPH_SIZE } from './MiniPlayerIconButton';
 
 /**
- * Climb later on the bar (#6002), off until the climber turns it on. It says what
- * happened in a toast, which stands above the bar.
+ * Climb later on the bar (#6002), in the place the heart had. It says what happened
+ * in a toast, which stands above the bar. It reads the save while the list still
+ * loads too: a tap then saves, and has to fill the bookmark.
  */
 export function MiniPlayerClimbLaterButton({
   climb,
@@ -29,7 +30,7 @@ export function MiniPlayerClimbLaterButton({
   const { t } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
   const { toggle } = useClimbLaterTaps();
-  const isSaved = useIsSavedForLater(climbLaterTargetOf(climb, climbBoard)) === true;
+  const isSaved = useClimbLaterSave(climbLaterTargetOf(climb, climbBoard)).save !== undefined;
   const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
   // On a tablet the bar stays under the player, where iOS draws a toast behind it.
   const quiet = isPlayerRoute(useSegments());
