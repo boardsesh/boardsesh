@@ -43,7 +43,7 @@ async function pressClear(open: ClimbLaterSave[], sent: ClimbLaterSave[] | null)
 beforeEach(() => {
   mocks.confirm.mockReset().mockResolvedValue(true);
   mocks.showToast.mockReset();
-  mocks.clear.mockReset().mockResolvedValue(undefined);
+  mocks.clear.mockReset().mockResolvedValue('cleared');
   onlineManager.setOnline(true);
 });
 afterEach(() => {
@@ -86,6 +86,16 @@ describe('Clear list', () => {
     );
     await pressClear([], null);
     expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: `${WORDS}.titleUnknown` }));
+  });
+
+  it('never says the list is empty when a save may come back, and says nothing to another account', async () => {
+    mocks.clear.mockResolvedValue('unfinished');
+    await pressClear(OPEN, []);
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${WORDS}.unfinished`, 'error');
+    mocks.showToast.mockReset();
+    mocks.clear.mockResolvedValue('abandoned');
+    await pressClear(OPEN, []);
+    expect(mocks.showToast).not.toHaveBeenCalled();
   });
 
   it('does nothing when the climber backs out', async () => {

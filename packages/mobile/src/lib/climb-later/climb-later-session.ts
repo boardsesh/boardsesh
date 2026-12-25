@@ -1,4 +1,4 @@
-import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import { onlineManager, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { climbLaterToggled, type ClimbLaterSource } from '@boardsesh/analytics';
 import {
   climbLaterStore,
@@ -26,6 +26,7 @@ import {
   smartListKeyPrefix,
 } from '@boardsesh/playlists-react';
 import { getDatabaseHandle } from '../../db';
+import type { LocalClimbLaterListResponse } from '../../db/queries/get-climb-later-list-local';
 import {
   addClimbLaterLocal,
   clearClimbLaterLocal,
@@ -36,6 +37,7 @@ import { subscribeMutationDelivery } from '../../offline/mutation-delivery-store
 import { offlineWriteFetch } from '../../offline/offline-write-transport';
 import { track } from '../analytics';
 import { getHttpClient } from '../graphql/client';
+import { getClimbLaterClearState, setClimbLaterClearState, type ClimbLaterClearState } from './climb-later-clear-state';
 import { keepClimbLaterListInStep } from './climb-later-list-sync';
 
 /**
@@ -114,6 +116,7 @@ function onSaveDelivered(mutationId: number, refusedWith: string | undefined): v
 export function startClimbLaterSession(session: ClimbLaterSession): () => void {
   activeSession = session;
   queuedSaves.clear();
+  setClimbLaterClearState('idle');
   climbLaterStore.reset();
   const stopListSync = keepClimbLaterListInStep(session.queryClient);
   const stopDeliveries = subscribeMutationDelivery(({ tableName, mutationId, status, refusedWith }) => {
@@ -127,6 +130,7 @@ export function startClimbLaterSession(session: ClimbLaterSession): () => void {
     if (activeSession === session) {
       activeSession = null;
       queuedSaves.clear();
+      setClimbLaterClearState('idle');
       climbLaterStore.reset();
     }
   };
@@ -204,14 +208,21 @@ async function writeRemoval(
 }
 
 /**
- * After a tap is in SQLite, where the list comes from with no signal. The pages
- * already changed on screen, but the next one would start a climb too far.
+ * After a tap is in SQLite, where the list comes from with no signal, or when
+ * its request failed. The pages already changed on screen, but the next one
+ * would start a climb too far.
  *
- * Not online: the server answers there and has not heard of the tap, so an Undo
- * would lose its row again until it was sent. The drainer refreshes it then.
+ * Not when the server answered: it has not heard of the tap, so an Undo would
+ * lose its row again until it was sent. The drainer refreshes the list then.
  */
 function refreshListFromPhone({ queryClient }: ClimbLaterSession): void {
-  if (!onlineManager.isOnline()) {
+  const isFromPhone = queryClient
+    .getQueriesData<InfiniteData<LocalClimbLaterListResponse['smartPlaylist']>>({
+      queryKey: smartListKeyPrefix('CLIMB_LATER'),
+    })
+    // Only the phone's own answer has this count.
+    .some(([, list]) => list?.pages.some((page) => page.notOnPhoneCount !== undefined));
+  if (isFromPhone || !onlineManager.isOnline()) {
     void queryClient.invalidateQueries({ queryKey: smartListKeyPrefix('CLIMB_LATER') });
   }
 }
@@ -298,7 +309,8 @@ function writeSaveTap(
  * list, and it says whose it was.
  *
  * Null, and nothing changes, when Undo came too late: another account is signed
- * in, or the climb is saved again and this would put the older save over it.
+ * in, the climb is saved again and this would put the older save over it, or
+ * Clear list is running, which would take the climb off again for its old time.
  */
 export function putOnClimbLater(
   save: ClimbLaterSave,
@@ -306,7 +318,8 @@ export function putOnClimbLater(
   onFailure?: OnClimbLaterFailure,
 ): ClimbLaterTap | null {
   const session = usableSession();
-  if (!session || removedBy.get(save) !== session.userId || climbLaterStore.getSave(save)) {
+  const isTooLate = removedBy.get(save) !== session?.userId || climbLaterStore.getSave(save) !== undefined;
+  if (!session || isTooLate || getClimbLaterClearState() === 'running') {
     return null;
   }
   return writeSaveTap(session, save, source, onFailure);
@@ -349,17 +362,40 @@ export function takeOffClimbLater(
   return { tap, removed };
 }
 
+/** How long Clear list waits for writes that are being sent, before it says that some may come back. */
+export const CLEAR_WAIT_LIMIT_MS = 15_000;
+const CLEAR_POLL_MS = 100;
+
+/** Waits until no drain is running. False when one still is after the limit. */
+async function waitForSendsToEnd(session: ClimbLaterSession): Promise<boolean> {
+  const deadline = Date.now() + CLEAR_WAIT_LIMIT_MS;
+  while (isDraining() && activeSession === session) {
+    if (Date.now() >= deadline) {
+      return false;
+    }
+    await new Promise((resolve) => setTimeout(resolve, CLEAR_POLL_MS));
+  }
+  return true;
+}
+
+/**
+ * - `cleared`: the server and this phone hold nothing saved up to the clear.
+ * - `unfinished`: the server cleared once, but a save may have reached it since.
+ * - `abandoned`: another account is signed in now, so there is nothing to tell.
+ */
+export type ClimbLaterClearOutcome = 'cleared' | 'unfinished' | 'abandoned';
+
 /**
  * Clear list: everything saved up to now, on every board, the climbs sent since
  * included. Online only, and the server goes first, so a refused clear leaves
- * the phone as it was. Rejects when it did not happen everywhere; trying again
- * is safe.
+ * the phone as it was and rejects. After an `unfinished` one, clear again.
  *
- * A save the outbox sends between the two clears is on the server after the
- * first, and off this phone after the second: the next pull would bring it back.
- * So the server clears once more when that can have happened.
+ * A running drain reads ten writes at a time and goes on sending those it has
+ * read, also once they are off this phone. So when saves were waiting, this
+ * waits for the drain to end and then clears the server once more, up to the
+ * same time.
  */
-export async function clearClimbLater(): Promise<void> {
+export async function clearClimbLater(): Promise<ClimbLaterClearOutcome> {
   const session = usableSession();
   if (!session) {
     throw new Error('Nobody is signed in to clear Climb later for');
@@ -375,29 +411,47 @@ export async function clearClimbLater(): Promise<void> {
         savedBefore,
       }),
     );
+  // The drain the last clear did not wait out can still be running, and its saves are off this phone.
+  const wasUnfinished = getClimbLaterClearState() === 'unfinished';
   let wasSaveSent = false;
   const stopWatching = subscribeMutationDelivery(({ tableName, operation, status, refusedWith }) => {
     if (tableName === 'user_climb_later' && operation === 'create' && status === 'acknowledged' && !refusedWith) {
       wasSaveSent = true;
     }
   });
+  /** What can bring a save back after the first clear. False when it still can. */
+  const clearWhatCameSince = async (): Promise<boolean> => {
+    const db = getDatabaseHandle();
+    if (!session.offlineEnabled() || !db) {
+      return true;
+    }
+    const wereSavesWaiting = await clearClimbLaterLocal(db, session.userId, savedBefore);
+    const canStillBeSent = wereSavesWaiting || wasUnfinished;
+    if (!canStillBeSent && !wasSaveSent) {
+      return true;
+    }
+    const didSendsEnd = !canStillBeSent || (await waitForSendsToEnd(session));
+    await clearOnServer();
+    return didSendsEnd;
+  };
+  let nextState: ClimbLaterClearState = 'idle';
+  setClimbLaterClearState('running');
   try {
     await clearOnServer();
-    const db = getDatabaseHandle();
-    if (activeSession === session && session.offlineEnabled() && db) {
-      await clearClimbLaterLocal(db, session.userId, savedBefore);
-      // A running drain can have one on its way that nobody has heard of yet.
-      if (activeSession === session && (wasSaveSent || isDraining())) {
-        await clearOnServer();
-      }
-    }
     if (activeSession === session) {
-      emptySmartList(session.queryClient, 'CLIMB_LATER');
+      // It cleared once already, so "it did not clear" would be untrue from here on.
+      nextState = (await clearWhatCameSince().catch(() => false)) ? 'idle' : 'unfinished';
     }
+    if (activeSession !== session) {
+      return 'abandoned';
+    }
+    emptySmartList(session.queryClient, 'CLIMB_LATER');
+    return nextState === 'idle' ? 'cleared' : 'unfinished';
   } finally {
     stopWatching();
     // After a failure too: the server can have cleared before its answer was lost.
     if (activeSession === session) {
+      setClimbLaterClearState(nextState);
       refreshList(session);
       void session.queryClient.invalidateQueries({ queryKey: ['myClimbLater'] });
     }

@@ -207,7 +207,8 @@
           "supporting": "I blocchi che salvi per dopo ti aspettano qui finché non li chiudi.",
           "sentTitle": "Hai chiuso tutti i blocchi che avevi salvato",
           "sentSupporting": "Se elimini una ripetizione, il suo blocco torna qui.",
-          "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono"
+          "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono",
+          "unfinishedTitle": "La tua lista potrebbe non essere ancora vuota"
         },
         "notOnPhone_one": "1 blocco salvato non è su questo telefono. Scarica il suo pannello per vederlo offline.",
         "notOnPhone_other": "{{count}} blocchi salvati non sono su questo telefono. Scarica i loro pannelli per vederli offline.",
@@ -222,7 +223,9 @@
           "messageWithSent_other": "Ce ne sono {{count}} che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
           "done": "“Scala più tardi” è di nuovo vuota",
           "needsConnection": "Per svuotare la lista serve la connessione.",
-          "failed": "La lista non è stata svuotata."
+          "failed": "La lista non è stata svuotata.",
+          "running": "Svuoto la lista…",
+          "unfinished": "Potrebbero tornare blocchi che erano ancora in fase di sincronizzazione. Svuota di nuovo la lista per toglierli."
         }
       },
       "crowdFavorites": {

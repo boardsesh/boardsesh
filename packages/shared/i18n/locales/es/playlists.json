@@ -207,7 +207,8 @@
           "supporting": "Los bloques que guardes para más tarde te esperan aquí hasta que los encadenes.",
           "sentTitle": "Has encadenado todos los bloques que guardaste",
           "sentSupporting": "Si borras un encadene, su bloque vuelve aquí.",
-          "notOnPhoneTitle": "Tus bloques guardados no están en este móvil"
+          "notOnPhoneTitle": "Tus bloques guardados no están en este móvil",
+          "unfinishedTitle": "Puede que tu lista aún no esté vacía"
         },
         "notOnPhone_one": "1 bloque guardado no está en este móvil. Descarga su plafón para verlo sin conexión.",
         "notOnPhone_other": "{{count}} bloques guardados no están en este móvil. Descarga sus plafones para verlos sin conexión.",
@@ -222,7 +223,9 @@
           "messageWithSent_other": "Incluye {{count}} que ya encadenaste. Tus favoritos y tu logbook se quedan.",
           "done": "«Escalar más tarde» vuelve a estar vacía",
           "needsConnection": "Para vaciar la lista necesitas conexión.",
-          "failed": "La lista no se vació."
+          "failed": "La lista no se vació.",
+          "running": "Vaciando la lista…",
+          "unfinished": "Puede que vuelvan bloques que aún se estaban sincronizando. Vacía la lista otra vez para quitarlos."
         }
       },
       "crowdFavorites": {

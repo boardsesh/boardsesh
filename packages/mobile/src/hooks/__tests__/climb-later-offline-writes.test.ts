@@ -211,7 +211,7 @@ describe('clearing the list', () => {
     await removeClimbLaterLocal(db, 'viewer', [save('taken-off')]);
     await enqueue(db, 'user_favorites', 'create', { climbUuid: 'one', boardName: 'kilter', savedAt: T1 }, 'heart');
 
-    await clearClimbLaterLocal(db, 'viewer', T2);
+    await expect(clearClimbLaterLocal(db, 'viewer', T2)).resolves.toBe(true);
 
     expect(await saved()).toEqual([{ climb_uuid: 'since', angle: 40, saved_at: T3 }]);
     expect((await queued()).map((write) => [write.operation, (write as unknown as ClimbLaterSave).climbUuid])).toEqual([
@@ -219,6 +219,8 @@ describe('clearing the list', () => {
       ['delete', 'taken-off'],
       ['create', 'one'],
     ]);
+    // Only the newer save is left waiting, and it is not part of the clear.
+    await expect(clearClimbLaterLocal(db, 'viewer', T2)).resolves.toBe(false);
   });
 
   it('waits for the saves tapped before it while the database is locked, and spares one tapped after', async () => {
