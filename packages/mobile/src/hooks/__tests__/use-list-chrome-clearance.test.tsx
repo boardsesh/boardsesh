@@ -62,6 +62,24 @@ describe('useListChromeClearance', () => {
     expect(scrollToOffset).toHaveBeenCalledTimes(2);
   });
 
+  it.each([-100, 0])('says whether the list rests at its top, with no render per scroll (rest %s)', (topOffset) => {
+    const { result, scroll, renders, listRef } = renderClearance(topOffset);
+    expect(result.current.isAtTop()).toBe(true);
+    const rendersAtRest = renders();
+    // Less than a row: the cards above the list are still partly on screen.
+    scroll(topOffset + 40);
+    expect(result.current.isAtTop()).toBe(false);
+    scroll(topOffset - 60);
+    expect(result.current.isAtTop()).toBe(true);
+    scroll(topOffset + 500);
+    act(() => result.current.resetScrollToTop());
+    expect(result.current.isAtTop()).toBe(true);
+    scroll(topOffset + 500);
+    listRef.current = { scrollToOffset: vi.fn() };
+    expect(result.current.isAtTop()).toBe(true);
+    expect(renders()).toBe(rendersAtRest);
+  });
+
   it('does not apply a height compensation twice across list layout commits', () => {
     const { measure, scroll, commitLayout, scrollToOffset } = renderClearance();
     measure(44);

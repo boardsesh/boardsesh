@@ -1472,6 +1472,17 @@
     "seeList": "Liste ansehen",
     "undo": "Rückgängig",
     "hint": "Behält diesen Boulder in deiner Liste",
+    "shelf": {
+      "caption_one": "{{count}} passt auf {{board}}",
+      "caption_other": "{{count}} passen auf {{board}}",
+      "savedAt": "Gespeichert: {{angle}}°",
+      "seeAll_one": "{{count}} ansehen",
+      "seeAll_other": "Alle {{count}} ansehen",
+      "hiddenToast": "Ausgeblendet. Du kannst es in den Ansichtsoptionen wieder einschalten.",
+      "dismissAria": "„Später klettern“ ausblenden",
+      "show": "„Später klettern“ anzeigen",
+      "showDescription": "Einmal am Tag, wenn ein gespeicherter Boulder auf dein Board passt."
+    },
     "errors": {
       "failed": "Nicht gespeichert. Versuch es noch mal.",
       "full": "„Später klettern“ ist voll. Nimm erst ein paar Boulder raus."

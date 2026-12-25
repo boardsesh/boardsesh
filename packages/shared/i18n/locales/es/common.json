@@ -1472,6 +1472,17 @@
     "seeList": "Ver lista",
     "undo": "Deshacer",
     "hint": "Guarda este bloque en tu lista",
+    "shelf": {
+      "caption_one": "{{count}} encaja en {{board}}",
+      "caption_other": "{{count}} encajan en {{board}}",
+      "savedAt": "guardado a {{angle}}°",
+      "seeAll_one": "Ver el {{count}}",
+      "seeAll_other": "Ver los {{count}}",
+      "hiddenToast": "Oculto. Vuelve a activarlo en «Opciones de vista».",
+      "dismissAria": "Ocultar «Escalar más tarde»",
+      "show": "Mostrar «Escalar más tarde»",
+      "showDescription": "Una vez al día, cuando un bloque que guardaste encaja en tu plafón."
+    },
     "errors": {
       "failed": "No se guardó. Inténtalo de nuevo.",
       "full": "Tu lista «Escalar más tarde» está llena. Quita algunos bloques e inténtalo de nuevo."
