@@ -15,7 +15,7 @@ import type { DbTransaction } from '../../db/after-commit';
 import { lockAccounts } from '../lock-accounts';
 import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
-import { areCommentsOpenFor } from './switches';
+import { isWatchingOpenFor } from './switches';
 
 // Likes on a video (docs/operations/hosted-beta.md, "Likes on a video"). They are votes on the
 // social entity `climb_video`, whose id is the video's id. The vote itself is written
@@ -77,7 +77,7 @@ type SocialNotice = NoticeClimbFields & {
  * Adds the climb to the notices about a like or a comment on a video among these
  * notifications or groups, and which comment it is. The apps that are out open the climb
  * for a like, and the sheet they have for any comments for a reply. The words go while
- * comments are switched off for the receiver.
+ * watching is off for the receiver.
  */
 export async function enrichVideoSocialNotices(targets: SocialNotice[], recipientId: string) {
   const isAboutComment = ({ type, entityType }: SocialNotice) =>
@@ -134,7 +134,7 @@ async function addComments(notices: SocialNotice[], recipientId: string) {
       ),
     );
   const byNotice = new Map(rows.map((row) => [row.noticeUuid, row]));
-  const mayRead = await areCommentsOpenFor(recipientId);
+  const mayRead = await isWatchingOpenFor(recipientId);
   for (const notice of notices) {
     const found = byNotice.get(notice.uuid);
     notice.commentUuid = found?.commentUuid;

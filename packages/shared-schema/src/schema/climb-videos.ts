@@ -32,8 +32,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     canPost: Boolean!
     canWatch: Boolean!
     """
-    Comments on videos are on for this viewer. Signed out they can be read and not
-    written. Whoever writes one has to accept the rules first, as for a video.
+    The same as canWatch: whoever can watch has the comments. Signed out they can be read
+    and not written. Whoever writes one has to accept the rules first, as for a video.
     """
     commentsOpen: Boolean!
     "Whether they accepted the rules for videos that count now."

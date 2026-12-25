@@ -48,7 +48,7 @@ vi.mock('../../shared/activity-privacy', async (importOriginal) => {
   };
 });
 
-// Comments on videos have a switch, tested in climb-video-comments.test.ts.
+// Comments on videos go with watching, tested in climb-video-comments.test.ts.
 vi.mock('../comment-target', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../comment-target')>()),
   isThreadOpen: async () => true,

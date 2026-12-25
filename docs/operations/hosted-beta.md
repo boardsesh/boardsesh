@@ -186,15 +186,14 @@ rules as any other viewer.
 
 ### Switches
 
-Videos on a climb have three PostHog flags and one environment variable above them. Everything is off until
+Videos on a climb have two PostHog flags and one environment variable above them. Everything is off until
 somebody turns it on, and off again when there is no answer.
 
 | Switch | Decides |
 |---|---|
 | `HOSTED_BETA_ENABLED` | All of them, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
 | `climb-video-posting` | Who can post. Asked on every `postClimbVideo`, also for a video that is halfway |
-| `climb-video-watching` | Who can watch. Asked on every list, for every playback link and for every like |
-| `climb-video-comments` | Who can read and write [comments](../product/video-comments.md), and who gets notices and pushes about them. Watching has to be on for them too |
+| `climb-video-watching` | Who can watch, and read and write [comments](../product/video-comments.md). Asked on every list, for every playback link, for every like and comment, and for notices about comments |
 
 The backend asks two questions (`packages/backend/src/services/hosted-beta/switches.ts`):
 
@@ -210,7 +209,7 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
 - When PostHog doesn't answer, "on for everyone" holds for one more minute and is off after that. Testers are
   off within the minute. Videos come back by themselves with PostHog.
 - `FEATURE_FLAG_OVERRIDES` on the backend goes before PostHog. `climb-video-posting=false` stops posting and
-  `climb-video-watching=false` stops watching, for everybody. `climb-video-comments=false` closes the comments only. Without `=false` the name opens it for everybody,
+  `climb-video-watching=false` stops watching, for everybody, comments included. Without `=false` the name opens it for everybody,
   signed out too. A change needs a restart of the backend, not new code.
 - At 100% a condition that leaves somebody out does nothing, because the first question is yes for everybody. Stop
   one climber posting with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins).
@@ -1030,13 +1029,12 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
    video and **play it first**: that is the only check that Railway and the Worker have the same playback key. When a
    video that is live has no cover and doesn't play, the two differ. Then have them report, ask for another look and
    delete. Answer the reports in the queue.
-5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Do this
+5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Comments
+   open with it, so the app in the stores has to show, report and remove them first. Do this
    before posting, so that whoever posts can also see it.
 6. **Posting, for everybody.** 10%, then 50%, then 100%, with a day or more in between. Go on when
    [the numbers](#what-to-watch) are quiet.
-7. **Comments**, once the app in the stores can show, report and remove them. A flag `climb-video-comments`, first for
-   testers and then for everybody, as in steps 3 and 5. `{ climbVideoAccess { commentsOpen } }` says whether it is on.
-8. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
+7. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
    in `packages/web/app/(site)/video-rules/page.tsx` and in all six `marketing.json` files. The version of the rules
    stays the same.
 
@@ -1070,8 +1068,8 @@ Next to those, at least once a day while a step is new:
 |---|---|---|
 | New videos | Turn `climb-video-posting` off in PostHog | A minute |
 | Watching | Turn `climb-video-watching` off in PostHog | A minute for lists and new links. **Links that are out play on for up to two hours**. Climbers lose the list of their own videos too, so expect [emails](#somebody-asks-us-to-delete-a-video) |
-| Comments on videos | Turn `climb-video-comments` off in PostHog. It deletes none, and they are back when it is on again | A minute |
-| Any of these, while PostHog is down or wrong | `climb-video-posting=false`, `climb-video-watching=false` or `climb-video-comments=false` in `FEATURE_FLAG_OVERRIDES` | A restart of the backend |
+| Comments on videos | Only together with watching. For one climber `setClimbVideoPosting` stops both posting and comments | A minute |
+| Any of these, while PostHog is down or wrong | `climb-video-posting=false` or `climb-video-watching=false` in `FEATURE_FLAG_OVERRIDES` | A restart of the backend |
 | All of them, and the pilot | `HOSTED_BETA_ENABLED=false` | A restart of the backend |
 | One climber | `setClimbVideoPosting` | At once |
 | One video, with its links | Report it, then take it down in the queue | At once |
@@ -1213,7 +1211,7 @@ key may have leaked. For one video, delete it.
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
 the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
 the app update back first and the backend after it. Below the version that added a type of notice, as
-`comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Switch comments off and fix it forward. The app's inbox also asks for `commentUuid` and
+`comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
 `parentCommentUuid`, so below the version that has those it breaks for everybody.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets

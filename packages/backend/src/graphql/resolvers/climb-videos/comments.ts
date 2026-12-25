@@ -5,7 +5,7 @@ import { comments, type HostedBetaRow } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { transactionWithAfterCommit } from '../../../db/after-commit';
 import { db } from '../../../db/client';
-import { commentsSwitch } from '../../../services/hosted-beta/switches';
+import { isWatchingOpenFor } from '../../../services/hosted-beta/switches';
 import { logger } from '../../../utils/logger';
 import { notFound } from '../privacy/errors';
 import { countComments } from '../shared/comment-counts';
@@ -29,7 +29,7 @@ function hasPlaceInThread(): SQL {
  */
 export async function countVideoComments(rows: VideoInList[], viewerId: string | null): Promise<Map<string, number>> {
   const open = rows.filter(({ video, isWatchable }) => isWatchable && !video.hiddenAt).map(({ video }) => video.id);
-  if (open.length === 0 || !(await commentsSwitch.isOnFor(viewerId))) {
+  if (open.length === 0 || !(await isWatchingOpenFor(viewerId))) {
     return new Map();
   }
   return countComments('climb_video', open, and(commentPrivacyCondition(viewerId), hasPlaceInThread())!);

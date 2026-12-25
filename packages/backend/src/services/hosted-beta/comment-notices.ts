@@ -12,7 +12,7 @@ import { lockAccounts } from '../lock-accounts';
 import { lockCommentPushes, queueVideoCommentPush } from './comment-push';
 import { enrichVideoSocialNotices, likeableVideoQuery } from './likes';
 import { readVideoNotificationSettings } from './notification-settings';
-import { areCommentsOpenFor } from './switches';
+import { isWatchingOpenFor } from './switches';
 
 // Notices about a comment on a video (docs/product/video-comments.md, "Notices"). Both
 // writers in events/ come here for them, so they have one set of rules.
@@ -140,7 +140,7 @@ async function writeNotice(
 export async function tellAboutVideoComment(recipient: RecipientInfo, event: SocialEvent): Promise<void> {
   const { recipientId } = recipient;
   // The switch is asked over the network, so before anything is held.
-  if (recipientId === event.actorId || !event.metadata.commentUuid || !(await areCommentsOpenFor(recipientId))) {
+  if (recipientId === event.actorId || !event.metadata.commentUuid || !(await isWatchingOpenFor(recipientId))) {
     return;
   }
   const notification = await db.transaction((tx) => writeNotice(tx, recipient, event));
