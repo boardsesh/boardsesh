@@ -36,7 +36,12 @@ vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modu
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => app.done.push('told Sentry') }));
+vi.mock('../../../lib/error-reporting', () => ({
+  reportHandledError: (error: unknown) => {
+    app.done.push('told Sentry');
+    app.toldSentry.push(error);
+  },
+}));
 vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.boards);
 vi.mock('../../../lib/spray/use-spray-wall-archive', async () => (await import('./fake-app')).modules.walls);
 vi.mock('../../../lib/user-blocks/user-block-requests', async () => (await import('./fake-app')).modules.blockRequests);
@@ -45,7 +50,14 @@ vi.mock(
   '../../../lib/video-post/climb-video-report-requests',
   async () => (await import('./fake-app')).modules.reportRequests,
 );
+vi.mock('../../../lib/user-reports/climber-report-requests', () => ({
+  reportClimber: async (...asked: unknown[]) => {
+    app.sent.push(['reportClimber', ...asked]);
+    return viewer.reportsClimber();
+  },
+}));
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: viewer.isSignedIn }) }));
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
@@ -115,6 +127,9 @@ import { VideoScreen } from '../VideoScreen';
 
 /** How the page comes in: at once, or only when a test that holds it calls `end`. */
 export const transition = { isHeld: false, end: () => {} };
+/** Whoever watches, and how a report of theirs about the climber ends. */
+const signedIn = () => ({ isSignedIn: true, reportsClimber: async (): Promise<unknown> => true });
+export const viewer = signedIn();
 export const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 export const climb = { uuid: 'climb-1', name: 'Floats Your Boat' } as Climb;
 const LIST = climbVideosKey(1, 'kilter', 'climb-1');
@@ -167,6 +182,7 @@ beforeEach(() => {
   resetApp();
   goneVideos.clear();
   transition.isHeld = false;
+  Object.assign(viewer, signedIn());
   closed.mockClear();
   client = new QueryClient();
   client.setQueryData(LIST, []);

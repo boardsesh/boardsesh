@@ -94,6 +94,11 @@ describe('requests about climb videos, reports and blocks', () => {
       { id: 'one', decision: 'TAKE_DOWN', revision: 7, reason: 'ABUSE' },
     ],
     ['setClimbVideoPosting', () => reports.setClimbVideoPosting('kim', false), { userId: 'kim', allowed: false }],
+    [
+      'reportClimber',
+      () => climbers.reportClimber('kim', 'OTHER', 'why'),
+      { userId: 'kim', reason: 'OTHER', note: 'why' },
+    ],
     ['climberReports', () => climbers.climberReports(20, 'next'), { limit: 20, cursor: 'next' }],
     [
       'resolveClimberReports',
