@@ -428,8 +428,9 @@ func testOpening() async throws {
         AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
     ])
-    // The last cut has a hidden frame 0.4 ms before the clip, as above. That can cost the clip its first frame.
-    for (start, seconds) in [(0, 1), (3.25, 1), (1, 1.0004)] {
+    // In the last cut a hidden frame comes up 0.4 ms before the clip, and that costs the clip its first frame. The
+    // clip starts halfway one: from the start of a frame, AVFoundation has the next one right by itself.
+    for (start, seconds) in [(0, 1), (3.25, 1), (1.25, 1.0004)] {
         let (bright, _) = try await cut(hdr, start, start + 0.5, behind: seconds)
         guard let first = bright.times.indices.first(where: { !bright.colour($0, 0.375, 0.5).isNear(.violet) }) else {
             return expect(false, "no clip at all")

@@ -323,11 +323,11 @@ struct VideoCutEdit {
                 request.layers.map { $0.later(by: lead.seconds) }, opening: request.opening,
                 frame: target, roots: request.sourceRoots
             )
-            func stretch(_ start: CMTime, _ end: CMTime, of track: CMPersistentTrackID?, first: FirstFrame?) -> LayerInstruction {
+            func stretch(_ start: CMTime, _ end: CMTime, of track: CMPersistentTrackID?, first: FirstFrames?) -> LayerInstruction {
                 LayerInstruction(timeRange: CMTimeRange(start: start, end: end), track: track, clipSize: size,
                                  toFrame: toFrame, frame: target, painter: painter, first: first)
             }
-            let first = try await FirstFrame.read(video, of: composition, at: lead)
+            let first = try await FirstFrames.read(video, of: composition, at: lead)
             // Apart, so that the opening needs no picture of the clip. As one stretch, AVFoundation's export stood
             // still for ever in 62 of 594 runs of testOpening. Like this it did in none of 844.
             videoComposition.instructions = (lead > .zero ? [stretch(.zero, lead, of: nil, first: nil)] : [])
