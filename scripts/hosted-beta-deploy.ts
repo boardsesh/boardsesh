@@ -122,14 +122,30 @@ export async function prepareVideoDeployment(accountId: string, token: string) {
   await ensureQueue(accountId, token, consumer.queue);
 }
 
-function checkSecret(serviceToken: string | undefined): asserts serviceToken is string {
-  if (!serviceToken || !/^[!-~]{32,}$/.test(serviceToken)) {
-    throw new DeploymentError('Missing or invalid video service secret.');
+/**
+ * The Worker starts without the playback key too, and then nobody can watch. So
+ * stop before deploying, and say which of the two it is.
+ */
+export function checkSecrets(environment: Record<string, string | undefined>) {
+  const [serviceToken, playbackKey] = ['HOSTED_BETA_SERVICE_TOKEN', 'HOSTED_BETA_PLAYBACK_KEY'].map((name) => {
+    const secret = environment[name];
+    if (!secret || !/^[!-~]{32,}$/.test(secret)) {
+      throw new DeploymentError(`Missing or invalid ${name}. Set it in the Production environment on GitHub.`);
+    }
+    return secret;
+  });
+  if (serviceToken === playbackKey) {
+    throw new DeploymentError('HOSTED_BETA_SERVICE_TOKEN and HOSTED_BETA_PLAYBACK_KEY have to differ.');
   }
+  return { serviceToken };
 }
 
-export async function verifyVideoDeployment(accountId: string, token: string, serviceToken: string) {
-  checkSecret(serviceToken);
+export async function verifyVideoDeployment(
+  accountId: string,
+  token: string,
+  environment: Record<string, string | undefined>,
+) {
+  const { serviceToken } = checkSecrets(environment);
   await checkDomain(accountId, token, true);
   const url = `${origin}/internal/videos/${randomUUID()}/status`;
   const request = { method: 'POST', redirect: 'error' } as const;
@@ -145,6 +161,12 @@ export async function verifyVideoDeployment(accountId: string, token: string, se
   if (signed.status !== 200 || (await signed.json())?.status !== 'missing') {
     throw new DeploymentError(`Unexpected authenticated status (HTTP ${signed.status}).`);
   }
+  // Without its key the Worker answers 503 here instead of turning the link down.
+  const link = ['play', randomUUID(), randomUUID(), Date.now() + 60_000, '0'.repeat(64), 'master.m3u8'].join('/');
+  const playback = await fetch(`${origin}/${link}`, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+  if (playback.status !== 404) {
+    throw new DeploymentError(`Unexpected status for a false playback link (HTTP ${playback.status}).`);
+  }
 }
 
 async function run() {
@@ -153,19 +175,18 @@ async function run() {
   if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId) || !token) {
     throw new DeploymentError('Missing or invalid Cloudflare production settings.');
   }
-  const serviceToken = process.env.HOSTED_BETA_SERVICE_TOKEN;
-  checkSecret(serviceToken);
+  checkSecrets(process.env);
   if (process.argv[2] === 'prepare') {
     return prepareVideoDeployment(accountId, token);
   }
   if (process.argv[2] !== 'verify') {
-    throw new DeploymentError('Expected prepare or verify with the production video secret.');
+    throw new DeploymentError('Expected prepare or verify with the production video secrets.');
   }
   // Allow time for Cloudflare to provision the custom domain and TLS certificate.
   for (let attempt = 1; ; attempt++) {
     try {
-      await verifyVideoDeployment(accountId, token, serviceToken);
-      console.log('Verified public denial and authenticated Worker status.');
+      await verifyVideoDeployment(accountId, token, process.env);
+      console.log('Verified public denial, authenticated Worker status and the playback key.');
       return;
     } catch (error) {
       if (attempt >= 12 || error instanceof CloudflareApiRequestError) {

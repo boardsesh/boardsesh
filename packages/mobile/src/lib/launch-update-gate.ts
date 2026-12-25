@@ -105,7 +105,8 @@ export type LaunchUpdateOutcome =
   | 'failed'
   | 'offline'
   | 'nothing_newer'
-  | 'skipped_failed_update';
+  | 'skipped_failed_update'
+  | 'skipped_share';
 /**
  * What expo-updates was doing when the gate ended: still waiting on the
  * manifest (`check`), downloading or holding a downloaded update (`download`),
@@ -202,13 +203,13 @@ export function launchUpdateCapMs(profile: LaunchUpdateProfile): number {
 
 /**
  * The marker is written on every fresh-install or store-update outcome except
- * `offline`. Offline costs one NetInfo read, so trying again on the next launch
- * is free; every other outcome has spent its one long wait. A store update
- * moves the marker on too, so later embedded launches on that binary stop
- * reading as `binary_update`.
+ * `offline` and `skipped_share`. Those two let the app open without a wait, so
+ * trying again on the next launch is free; every other outcome has spent its one
+ * long wait. A store update moves the marker on too, so later embedded launches
+ * on that binary stop reading as `binary_update`.
  */
 export function shouldMarkFirstLaunchHandled(trigger: LaunchUpdateTrigger, outcome: LaunchUpdateOutcome): boolean {
-  return trigger !== 'cold_start' && outcome !== 'offline';
+  return trigger !== 'cold_start' && outcome !== 'offline' && outcome !== 'skipped_share';
 }
 
 /**
@@ -305,6 +306,13 @@ export type LaunchUpdateDecisionInput = {
   /** The profile's full cap timer has fired. */
   capExpired: boolean;
   deviceOffline: boolean;
+  /**
+   * Another app's share started this launch, or came in since, or a shared
+   * video is being copied. Only this runtime has it: a restart would lose it
+   * without a word (#9081). There is nothing to wait for either, so the app
+   * opens and the update applies on the next launch.
+   */
+  hasShare: boolean;
   runningUpdateId: string | null | undefined;
   isEmbeddedLaunch: boolean;
   explicitCheck: ExplicitUpdateCheckStatus;
@@ -464,6 +472,7 @@ export function decideLaunchUpdateStep({
   checkCapExpired,
   capExpired,
   deviceOffline,
+  hasShare,
   runningUpdateId,
   isEmbeddedLaunch,
   explicitCheck,
@@ -478,6 +487,9 @@ export function decideLaunchUpdateStep({
   const startupIdle = !updates.isStartupProcedureRunning && !updates.isChecking && !updates.isDownloading;
   const pendingIsNew = isPendingUpdateNew(updates, runningUpdateId, isEmbeddedLaunch);
   const phase = resolveLaunchUpdatePhase(updates, explicitCheck, pendingIsNew);
+  if (hasShare) {
+    return { step: 'release', outcome: 'skipped_share', phase };
+  }
   // The manifest gets the check cap; only a download gets the full one.
   const capReached = capExpired || (phase !== 'download' && checkCapExpired);
 
@@ -636,48 +648,6 @@ export async function prepareLaunchUpdateGate(deps: LaunchUpdatePreparationDeps)
     explicitCheckRequired,
     lastReloadTargetId,
   };
-}
-
-export type ExplicitUpdateCheckDeps = {
-  checkForUpdate: () => Promise<{ isAvailable: boolean; isRollBackToEmbedded: boolean }>;
-  fetchUpdate: () => Promise<{ isNew: boolean; isRollBackToEmbedded: boolean; manifest?: { id?: string } | null }>;
-  isEmbeddedLaunch: boolean;
-};
-
-export type ExplicitUpdateCheckResult =
-  | { status: 'fetched'; updateId: string | null }
-  | { status: 'nothing' }
-  | { status: 'failed'; error: unknown };
-
-/**
- * The one explicit check a stale-override launch makes, with the clean headers.
- * Answers from the fetch result rather than waiting for `isUpdatePending` to
- * arrive on the event stream: the promise and the state event are separate
- * deliveries, and reading "idle, nothing pending" between them would release
- * the gate one event too early.
- */
-export async function runExplicitUpdateCheck({
-  checkForUpdate,
-  fetchUpdate,
-  isEmbeddedLaunch,
-}: ExplicitUpdateCheckDeps): Promise<ExplicitUpdateCheckResult> {
-  try {
-    const check = await checkForUpdate();
-    if (!check.isAvailable && !check.isRollBackToEmbedded) {
-      return { status: 'nothing' };
-    }
-    const fetched = await fetchUpdate();
-    if (fetched.isNew) {
-      return { status: 'fetched', updateId: fetched.manifest?.id ?? null };
-    }
-    // A rollback directive only changes anything when a downloaded update is running.
-    if (fetched.isRollBackToEmbedded && !isEmbeddedLaunch) {
-      return { status: 'fetched', updateId: null };
-    }
-    return { status: 'nothing' };
-  } catch (error) {
-    return { status: 'failed', error };
-  }
 }
 
 export type LaunchUpdateSettleOp = 'report' | 'flush' | 'mark-first-launch-handled' | 'record-reload-target' | 'reload';

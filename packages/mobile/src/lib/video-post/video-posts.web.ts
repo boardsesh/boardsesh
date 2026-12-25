@@ -1,0 +1,25 @@
+// The browser app posts no videos: it has no folder to keep one in and no way to upload in parts.
+
+import { PostNotQueued, type PostEngine } from './post-engine-io';
+import { createPostViews } from './post-views';
+
+const state: ReturnType<PostEngine['getState']> = {
+  posts: [],
+  phone: { online: true, metered: false, front: true },
+  systemCarriesOn: false,
+  sending: { id: null, allHandedOver: false },
+  waitingToRetry: new Set(),
+  pausedWhileAway: new Set(),
+};
+
+export const videoPosts: PostEngine = {
+  setOwner() {},
+  post: () => Promise.reject(new PostNotQueued('signed-out')),
+  tryAgain: (id) => id,
+  discard() {},
+  chooseData() {},
+  getState: () => state,
+  subscribe: () => () => {},
+};
+
+export const postViews = createPostViews(videoPosts.getState, () => '');

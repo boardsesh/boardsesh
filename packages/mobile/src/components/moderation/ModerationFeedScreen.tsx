@@ -26,6 +26,7 @@ import { SegmentedControl } from '../SegmentedControl';
 import type { SegmentOption } from '../SegmentedControl.types';
 import { AddToPlaylistSheet } from '../AddToPlaylistSheet';
 import { ModerationProposalCard } from './ModerationProposalCard';
+import { ModerationQueueLinks } from './ModerationQueueLinks';
 import { proposalToClimb } from './proposal-presenters';
 import { useBrowseProposals, useClimbProposalsPinned } from '../../lib/graphql/hooks/use-browse-proposals';
 import { useMyRoles } from '../../lib/graphql/hooks/use-my-roles';
@@ -41,7 +42,6 @@ import { defaultAngle } from '../../lib/boards/default-angle';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
 import { useClimbModerationEnabled } from '../../providers/feature-flags-provider';
 import { useTheme } from '../../providers/theme-provider';
-import { useSprayModerationAccess } from '../../lib/spray/use-spray-moderation';
 import { spacing } from '../../theme/tokens';
 
 // Module-level: the empty-list fallback keeps one identity across renders, and
@@ -64,8 +64,6 @@ export type ModerationFeedScreenProps = {
 export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardType }: ModerationFeedScreenProps) {
   const { t } = useTranslation('climbs');
   const { t: tCommon } = useTranslation('common');
-  const { t: tBoards } = useTranslation('boards');
-  const { canReview: canReviewSpray } = useSprayModerationAccess();
   const { systemColors, brandColors } = useTheme();
   const router = useRouter();
   const bottomChrome = useBottomChromeMetrics();
@@ -283,14 +281,10 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
     [activeBoardType],
   );
 
-  const openSprayReports = useCallback(() => router.push('/moderation/spray-walls'), [router]);
-
   const listHeader = useMemo(
     () => (
       <View style={styles.header}>
-        {canReviewSpray ? (
-          <Button title={tBoards('sprayModeration.queueTitle')} variant="tonal" onPress={openSprayReports} />
-        ) : null}
+        <ModerationQueueLinks />
         <SegmentedControl
           options={statusOptions}
           selectedKey={statusScope}
@@ -322,9 +316,6 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
       </View>
     ),
     [
-      canReviewSpray,
-      openSprayReports,
-      tBoards,
       statusOptions,
       statusScope,
       boardOptions,
@@ -361,6 +352,8 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.stateBody}>
             {t('mobile.moderation.unavailable.subtitle')}
           </Text>
+          {/* Reports on videos have no switch. */}
+          <ModerationQueueLinks />
         </View>
       </View>
     );

@@ -17,8 +17,8 @@
 //                 counts writes and fires once per OVERLAY_WRITES_PER_SWEEP,
 //                 which tracks growth rather than the clock.
 //
-// Snapshot leftovers are swept once at launch only: they are orphaned by a kill,
-// so nothing new appears mid-session.
+// Snapshot and clip leftovers are swept once at launch only: they are orphaned by
+// a kill, so nothing new appears mid-session.
 
 import { useEffect, useRef } from 'react';
 import { scheduleIdleTask } from '../lib/schedule-idle-task';
@@ -26,6 +26,7 @@ import { useIsAppBackgrounded } from '../lib/app-visibility';
 import { OVERLAY_WRITES_PER_SWEEP } from '../lib/cache-sweep-plan';
 import { onOverlayWriteThreshold } from '../lib/overlay-index';
 import { sweepBoardArtCache, sweepSnapshotLeftovers, type CacheSweepTrigger } from '../lib/sweep-caches';
+import { sweepClipLeftovers } from '../lib/sweep-clip-leftovers';
 import { reportHandledError } from '../lib/error-reporting';
 
 /** Matches use-deferred-after-interactions' fallback: a starved queue must not mean "never". */
@@ -57,6 +58,9 @@ export function useDiskCacheSweep(): void {
       runSweep('launch');
       void sweepSnapshotLeftovers().catch((error: unknown) => {
         reportHandledError(error, { tags: { source: 'offline-sync', kind: 'snapshot-leftover-sweep' } });
+      });
+      void sweepClipLeftovers().catch((error: unknown) => {
+        reportHandledError(error, { tags: { source: 'integration', op: 'clip-leftover-sweep' } });
       });
     };
 

@@ -2,12 +2,22 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { z } from 'zod';
 import type { MoonBoardImportProgressEvent } from '@boardsesh/shared-schema';
 import { applyCorsHeaders } from './cors';
-import { validateHttpAuthToken } from './auth-admission';
+import { sendJson } from './http-utils';
+import {
+  admitLogbookImport,
+  authenticateLogbookImport,
+  logbookImportFailure,
+  readLogbookImportBody,
+  refuseLogbookFile,
+} from './logbook-import-http';
+import { describeRefusedMoonBoardValue } from './logbook-import-refused-value';
 import { db } from '../db/client';
 import { importMoonBoardExportData } from '../services/moonboard-import';
-import { logger } from '../utils/logger';
 
 const MAX_IMPORT_BODY_BYTES = 25 * 1024 * 1024;
+
+/** One request carries the whole file, so this is ten files a minute. */
+export const MOONBOARD_IMPORT_REQUESTS_PER_MINUTE = 10;
 
 const moonBoardExportLogRowSchema = z
   .object({
@@ -25,7 +35,7 @@ const moonBoardExportLogRowSchema = z
     rating: z.number().int().min(1).max(5).nullable(),
     date: z.string().min(1),
   })
-  .refine((row) => row.problemId != null || row.name != null, { message: 'problemId or name is required' });
+  .refine((row) => row.problemId != null || row.name != null, { message: 'it needs a ProblemId or a Name' });
 
 const requestSchema = z.object({
   data: z.object({
@@ -43,70 +53,6 @@ const requestSchema = z.object({
   }),
 });
 
-function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader) {
-    return null;
-  }
-
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match ? match[1] : null;
-}
-
-async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<string | null> {
-  const token = extractAuthTokenFromHeader(req);
-  if (!token) {
-    sendJson(res, 401, { error: 'Authentication required' });
-    return null;
-  }
-
-  const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) {
-    return null;
-  }
-  const authResult = admission.auth;
-  if (!authResult) {
-    sendJson(res, 401, { error: 'Invalid or expired token' });
-    return null;
-  }
-
-  return authResult.userId;
-}
-
-function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
-  res.writeHead(statusCode, {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.end(JSON.stringify(body));
-}
-
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let bytesRead = 0;
-
-  for await (const chunk of req) {
-    const chunkBuffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    bytesRead += chunkBuffer.byteLength;
-    if (bytesRead > MAX_IMPORT_BODY_BYTES) {
-      throw new Error('Request body too large');
-    }
-    chunks.push(chunkBuffer);
-  }
-
-  const body = Buffer.concat(chunks).toString('utf8');
-  if (!body.trim()) {
-    return {};
-  }
-
-  try {
-    return JSON.parse(body) as unknown;
-  } catch {
-    throw new Error('Invalid JSON body');
-  }
-}
-
 function writeImportEvent(res: ServerResponse, event: MoonBoardImportProgressEvent): void {
   res.write(`${JSON.stringify(event)}\n`);
 }
@@ -121,24 +67,22 @@ export async function handleMoonBoardImport(req: IncomingMessage, res: ServerRes
     return;
   }
 
-  const userId = await authenticate(req, res);
-  if (!userId) {
+  const userId = await authenticateLogbookImport(req, res);
+  if (
+    !userId ||
+    !(await admitLogbookImport(req, res, userId, 'moonBoardImport', MOONBOARD_IMPORT_REQUESTS_PER_MINUTE))
+  ) {
     return;
   }
 
-  let body: unknown;
-  try {
-    body = await readJsonBody(req);
-  } catch (error) {
-    sendJson(res, error instanceof Error && error.message === 'Request body too large' ? 413 : 400, {
-      error: error instanceof Error ? error.message : 'Invalid request body',
-    });
+  const body = await readLogbookImportBody(req, res, MAX_IMPORT_BODY_BYTES);
+  if (!body) {
     return;
   }
 
-  const validationResult = requestSchema.safeParse(body);
+  const validationResult = requestSchema.safeParse(body.json);
   if (!validationResult.success) {
-    sendJson(res, 400, { error: 'Invalid request body', details: validationResult.error.flatten() });
+    refuseLogbookFile(res, body.json, validationResult.error);
     return;
   }
 
@@ -148,14 +92,12 @@ export async function handleMoonBoardImport(req: IncomingMessage, res: ServerRes
     'X-Content-Type-Options': 'nosniff',
   });
 
+  const { data } = validationResult.data;
   try {
-    const results = await importMoonBoardExportData(db, userId, validationResult.data.data, (event) =>
-      writeImportEvent(res, event),
-    );
+    const results = await importMoonBoardExportData(db, userId, data, (event) => writeImportEvent(res, event));
     writeImportEvent(res, { type: 'complete', results });
   } catch (error) {
-    logger.error('[MoonBoardImport] Import failed:', error);
-    writeImportEvent(res, { type: 'error', error: error instanceof Error ? error.message : 'Import failed' });
+    writeImportEvent(res, logbookImportFailure('MoonBoardImport', error, describeRefusedMoonBoardValue(error, data)));
   } finally {
     res.end();
   }

@@ -51,17 +51,21 @@ export const ALL_NAMESPACES = [
   'feed',
   'you',
   'admin',
+  'referralAdmin',
   'aurora',
   'boards',
   'kiosk',
   'gyms',
   'gymFinder',
   'devTools',
+  'referralMobile',
   'oauth',
   'developers',
   'cnc',
   'cnc-legal',
   'comps',
+  'video',
+  'contributions',
 ] as const;
 export type Namespace = (typeof ALL_NAMESPACES)[number];
 
@@ -85,6 +89,9 @@ export const MOBILE_NAMESPACES = [
   'aurora',
   'comps',
   'gymFinder',
+  'video',
+  'referralMobile',
+  'contributions',
 ] as const;
 export type MobileNamespace = (typeof MOBILE_NAMESPACES)[number];
 

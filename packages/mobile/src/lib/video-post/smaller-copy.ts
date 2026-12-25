@@ -1,0 +1,131 @@
+// A camera can fill 500 MB with 45 seconds. Before a large video is sent, the phone makes a copy of the
+// part that is kept, at the size the server would make of it anyway. Only that copy goes up.
+
+import type { videoMadeSmaller } from '@boardsesh/analytics';
+import { editOfCut, trimLength, type VideoEdit } from '@boardsesh/video-edit';
+import type { VideoCutOptions } from '../../../modules/video-cut/src';
+import { cutAgainWhenBack, isPhoneFull, type CutterIO } from './cut-again';
+import { MAX_BYTES } from './video-post';
+
+/** Below this, sending the picked video is quicker than waiting for a copy. */
+export const COPY_OVER_BYTES = 100 * 1024 * 1024;
+/**
+ * What any copy may weigh, for Boardsesh and for Instagram: the one that goes up is also the one that goes to
+ * Reels. On an iPhone it gets there through the clipboard, and Meta asks for less than 50 MB. An encoder can
+ * end up a little over what it was asked for, so it is asked for less. Without a limit a minute at 60 frames a
+ * second came to 120 MB and more.
+ */
+export const COPY_MAX_BYTES = 45_000_000;
+
+type ClipToPost = {
+  uri: string;
+  /** What Boardsesh gets of the edit: no stickers. */
+  edit: VideoEdit;
+  /** How long the file is. */
+  clipMs: number;
+};
+export type PickedClip = ClipToPost & { bytes: number };
+export type ClipToSend = ClipToPost & {
+  /** This phone made the file: only what is kept is in it, and no sound when the climber turned that off. */
+  isCut: boolean;
+  /** Once the queue has its own copy, or when it won't get one. */
+  release: () => void;
+};
+
+export type SmallerCopyIO = CutterIO & {
+  /** Bytes in a file, or null when it is gone. */
+  sizeOf: (uri: string) => number | null;
+  discard: (uri: string) => void;
+  now: () => number;
+  report: (error: unknown) => void;
+  count: (copy: Parameters<typeof videoMadeSmaller>[0]) => void;
+};
+
+/** There is no copy, and the picked video is too large to send in its place. */
+export class NoSmallerCopy extends Error {
+  readonly reason: 'phone-full' | 'file-gone' | 'not-smaller';
+
+  constructor(reason: NoSmallerCopy['reason']) {
+    super(`No smaller copy of the video: ${reason}`);
+    this.name = 'NoSmallerCopy';
+    this.reason = reason;
+  }
+}
+
+/** Whether a picked video gets a smaller copy at all. The phone may have a build that can't make one. */
+export const needsSmallerCopy = (bytes: number, canCut: boolean) => canCut && bytes > COPY_OVER_BYTES;
+
+/**
+ * The file to send for a large video, with the edit that fits it: a smaller copy of what is kept, or the
+ * picked video when there is no such copy and it is small enough itself. Null when it was stopped. Rejects
+ * with a `NoSmallerCopy` when there is nothing to send. No copy is left behind in any of these.
+ */
+export async function makeSmallerCopy(
+  clip: PickedClip,
+  { signal, onProgress }: Required<VideoCutOptions>,
+  io: SmallerCopyIO,
+): Promise<ClipToSend | null> {
+  if (signal.aborted) {
+    return null;
+  }
+  const { trim, muted } = clip.edit;
+  const request = {
+    sourceUri: clip.uri,
+    startSeconds: trim.startMs / 1000,
+    endSeconds: trim.endMs / 1000,
+    muted,
+    maxBytes: COPY_MAX_BYTES,
+  };
+  let tookMs = 0;
+  /** Only the last go counts: not the time they were away. */
+  const timed: CutterIO['cut'] = async (...cut) => {
+    const startedAt = io.now();
+    try {
+      return await io.cut(...cut);
+    } finally {
+      tookMs = io.now() - startedAt;
+    }
+  };
+  const attempt = await cutAgainWhenBack(request, { signal, onProgress }, { cut: timed, app: io.app });
+
+  const { copy } = attempt;
+  const count = (outcome: 'made' | 'kept-original' | 'failed' | 'stopped') =>
+    io.count({ outcome, fromBytes: clip.bytes, toBytes: copy?.bytes ?? null, clipMs: trimLength(clip.edit), tookMs });
+  if (signal.aborted) {
+    // It can be finished in the moment they stop it.
+    if (copy) {
+      io.discard(copy.uri);
+    }
+    count('stopped');
+    return null;
+  }
+  if (copy) {
+    const { uri, seconds, bytes } = copy;
+    if (seconds > 0 && bytes > 0 && bytes < clip.bytes && bytes <= MAX_BYTES) {
+      count('made');
+      const clipMs = seconds * 1000;
+      return { uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: () => io.discard(uri) };
+    }
+    io.discard(uri);
+  }
+
+  const isOriginalGone = io.sizeOf(clip.uri) === null;
+  const isFull = !attempt.copy && isPhoneFull(attempt.error);
+  const canSendOriginal = !isOriginalGone && clip.bytes <= MAX_BYTES;
+  if (!attempt.copy && !isOriginalGone && !isFull && !attempt.wasAway) {
+    io.report(attempt.error);
+  }
+  if (canSendOriginal) {
+    count('kept-original');
+    const { uri, edit, clipMs } = clip;
+    return { uri, edit, clipMs, isCut: false, release: () => {} };
+  }
+  if (attempt.copy) {
+    io.report(new Error('The smaller copy of a large video was no use'));
+  }
+  count('failed');
+  if (isOriginalGone) {
+    throw new NoSmallerCopy('file-gone');
+  }
+  throw new NoSmallerCopy(isFull ? 'phone-full' : 'not-smaller');
+}

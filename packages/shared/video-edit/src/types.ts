@@ -1,0 +1,35 @@
+/** Milliseconds into the clip as it was picked. */
+export type VideoTrim = { startMs: number; endMs: number };
+
+/**
+ * Something the editor draws on top of the video, in the order it is drawn. `stickers.ts` has the kinds.
+ * `kind` and `version` say how to read `content`, so a reader that doesn't know one can still keep it.
+ */
+export type VideoLayer = { id: string; kind: string; version: number; content: unknown };
+
+/**
+ * How the clip sits in the upright copy for Instagram. `fill` crops it around the focus, from 0 to 1 of
+ * what sticks out. `fit` shows all of it on black.
+ */
+export type VideoLayout = { fit: 'fill' | 'fit'; focusX: number; focusY: number };
+
+/** What to do with a picked clip. The clip itself is never changed: this is applied to it later. */
+export type VideoEdit = {
+  version: 1;
+  trim: VideoTrim;
+  muted: boolean;
+  /** The frame people see before they tap play. Null until the climber picks one: then the server does. */
+  coverAtMs: number | null;
+  /** Only on the copy for Instagram, like `layout`. Boardsesh always gets the clean clip. */
+  layers: readonly VideoLayer[];
+  /** Not there until the climber picks one. Then `layoutOf` decides by the shape of the clip. */
+  layout?: VideoLayout;
+};
+
+export type TrimHandle = 'start' | 'end';
+/** Everything on the strip a climber can drag. */
+export type EditControl = TrimHandle | 'cover';
+
+/** The least that Reels takes. A clip that is shorter by itself is kept whole. */
+export const SHORTEST_MS = 3_000;
+export const LONGEST_MS = 60_000;

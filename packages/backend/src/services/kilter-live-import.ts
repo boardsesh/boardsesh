@@ -139,6 +139,7 @@ export async function importKilterDisplays(
       and(
         eq(boardClimbs.boardType, 'kilter'),
         eq(boardClimbs.layoutId, wall.layoutId),
+        sql`${boardClimbs.isDraft} IS NOT TRUE`,
         inArray(boardClimbs.uuid, canonicalUuids),
       ),
     );

@@ -22,6 +22,7 @@ import { rolesGrantGlobalAdmin, rolesGrantScopedAdmin } from '@/app/lib/admin/ad
 
 export default function AdminPage() {
   const { t } = useTranslation('admin');
+  const { t: affiliates } = useTranslation('referralAdmin');
   const { token } = useWsAuthToken();
   const [tab, setTab] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -81,6 +82,14 @@ export default function AdminPage() {
         {t('title')}
       </Typography>
       <Box sx={{ mb: 3, display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+        <MuiLink
+          component={LocaleLink}
+          href="/admin/affiliates"
+          underline="hover"
+          sx={{ color: themeTokens.colors.primary }}
+        >
+          {affiliates('title')}
+        </MuiLink>
         <MuiLink
           component={LocaleLink}
           href="/admin/partner-apps"

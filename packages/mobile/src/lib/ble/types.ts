@@ -6,8 +6,7 @@ export type BleConnection = {
   evidence?: BleConnectionEvidence;
   deviceId: string;
   deviceName?: string;
-  // True only when the Android ble-plx adapter recovered a transient first
-  // GATT connect failure with its single in-budget retry.
+  // The selected controller connected on the one allowed retry.
   retrySucceeded?: boolean;
   // Advertisement recon payload of the connected device, threaded through so the
   // `Bluetooth Connection Success` event can carry it. See `AdvertisementRecon`.
@@ -175,6 +174,8 @@ export type BleAdapterOptions = {
   // only — set by createBluetoothAdapter from Platform.OS, never by a board's
   // own preferences.
   enableAndroidConnectRetry?: boolean;
+  /** A native iOS timeout may retry only while the original request still owns the board. */
+  canRetryConnection?: () => boolean;
   /** Internal best-effort phase callback; never alters transport behavior. */
   onDiagnosticPhase?: (phase: string, attributes?: DiagnosticAttributes) => void;
 };
@@ -209,15 +210,15 @@ export type BluetoothAdapter = {
   // service_missing report. Optional: only native iOS reports it.
   getLastConnectDiagnostics?(): Promise<BleConnectDiagnostics | null>;
   // GATT connect attempts the adapter's most recent connect made: 0 when it
-  // never reached the connect, 1 for a single attempt, 2 when the Android retry
-  // ran. Optional: only the ble-plx adapter counts them.
+  // never reached the connect, 1 for a single attempt, 2 when the adapter
+  // retried. Absent on web.
   getLastConnectAttemptCount?(): number;
   // Whether that retry won its GATT connect, even if the connect then failed
   // downstream (MTU, discovery). Needed on the failure path, where the thrown
-  // error carries no `retrySucceeded`. Optional: only the ble-plx adapter retries.
+  // error carries no `retrySucceeded`. Absent on web.
   getLastConnectRetrySucceeded?(): boolean;
   // The Android GATT status of the first attempt that set off that retry (133
   // or 147), null when Android left it out, undefined when no retry ran.
-  // Optional: only the ble-plx adapter retries.
+  // Only the Android adapter has a GATT status.
   getLastConnectFirstAttemptCode?(): number | null | undefined;
 };

@@ -14,6 +14,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
+import { fullScreenCovers } from './components/navigation/full-screen-covers';
+import { moderationScreens } from './components/navigation/moderation-screens';
 import {
   createClimbRouteAnimation,
   createClimbUsesModalCard,
@@ -39,7 +41,7 @@ import { ToastProvider } from './providers/toast-provider';
 import { ToastOffsetPublisher } from './components/ToastOffsetPublisher';
 import { QueueProvider } from './providers/queue-provider';
 import { QueueSnackbarProvider } from './providers/queue-snackbar-provider';
-import { DrawerHostProvider } from './providers/drawer-host-provider';
+import { ClimbMenuHosts } from './providers/climb-menu-hosts';
 import { BleControlSheetProvider } from './providers/ble-control-sheet-provider';
 import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
@@ -102,6 +104,7 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
+import { ReferralPromptGate } from './components/referrals/ReferralPromptGate';
 import { ImportInviteGates } from './components/integrations/ImportInviteGates';
 import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
@@ -364,7 +367,7 @@ function RootLayout() {
                                                           <BottomChromeMetricsProvider>
                                                             <LogbookDeleteProvider>
                                                               <ShareTargetProvider recordedSession={!!integrationSmoke}>
-                                                                <DrawerHostProvider>
+                                                                <ClimbMenuHosts>
                                                                   <IntegrationSmokeBoundary>
                                                                     <DeepLinkProvider>
                                                                       <TabBarHeightProvider>
@@ -481,29 +484,7 @@ function RootLayout() {
                                                                                   gestureEnabled: false,
                                                                                 }}
                                                                               />
-                                                                              {/* The moderation feed — ONE root modal, not a copy in each
-                                                      tab stack. The play drawer's Community section links into
-                                                      it, and /play is itself a root transparentModal, so a push
-                                                      aimed at a tab stack lands BENEATH the player (dead tap,
-                                                      stranded screen). A root modal card presents above whatever
-                                                      is open, so Settings, both tabs' proposal notifications
-                                                      and the drawer all push the same route. app/moderation.tsx
-                                                      titles itself on its own Stack.Screen, the way
-                                                      about/changelog/scout do. */}
-                                                                              <Stack.Screen
-                                                                                name="moderation"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: true,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="moderation/spray-walls"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: true,
-                                                                                }}
-                                                                              />
+                                                                              {moderationScreens}
                                                                               {/* The walkthrough, now reached only from Settings'
                                                       replay rows (OnboardingGate opens the first-board
                                                       picker at /boards instead, #5654). A full-screen cover
@@ -615,37 +596,7 @@ function RootLayout() {
                                                                                   animation: 'none',
                                                                                 }}
                                                                               />
-                                                                              {/* The monthly recap story (#8682): a full-screen cover over the
-                                                      live tabs. transparentModal with the opaque backing
-                                                      app/profile-recap.tsx paints, NOT fullScreenModal (hard rule 2).
-                                                      Gesture off: the story takes taps, a hold and its own pull-down. */}
-                                                                              <Stack.Screen
-                                                                                name="profile-recap"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'fade',
-                                                                                }}
-                                                                              />
-                                                                              {/* The Wall display, the full-screen kiosk for an iPad
-                                                      mounted at the board (it replaced the iPad "On the Wall"
-                                                      tab). transparentModal like the player, NOT
-                                                      fullScreenModal (hard rule 2): it covers the sidebar, the
-                                                      tab bar and the bottom accessory while they stay live
-                                                      behind it, and paints its own opaque background. Its
-                                                      Settings and profile pages push inside its own Stack. */}
-                                                                              <Stack.Screen
-                                                                                name="wall-display"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  // Exit is the way out; a stray swipe at the wall
-                                                                                  // must not close the kiosk.
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'fade',
-                                                                                }}
-                                                                              />
+                                                                              {fullScreenCovers}
                                                                               {/* New climb: a focused two-step task (set the holds, then
                                                       the details). Full screen on iPhone: transparentModal with the
                                                       opaque backing the editor paints, NOT fullScreenModal, which
@@ -753,10 +704,9 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
-                                                                          {/* The once-only MoonBoard invite and "bring your logbook"
-                                                                          page, each behind its flag. They stand down on the QA
-                                                                          and recovery prompts' routes, and those on theirs. */}
+                                                                          {/* Import invites stand down on the QA and recovery routes. */}
                                                                           <ImportInviteGates />
+                                                                          <ReferralPromptGate />
                                                                           {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}
@@ -788,7 +738,7 @@ function RootLayout() {
                                                                       <KeychainNamespaceMigration />
                                                                     </DeepLinkProvider>
                                                                   </IntegrationSmokeBoundary>
-                                                                </DrawerHostProvider>
+                                                                </ClimbMenuHosts>
                                                               </ShareTargetProvider>
                                                             </LogbookDeleteProvider>
                                                             {/* Carries the toast offset up to ToastProvider, whose

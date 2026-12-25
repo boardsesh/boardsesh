@@ -169,6 +169,19 @@ describe('AppMenu (Android) overflow anchor', () => {
     expect(container.querySelector('[data-host]')?.getAttribute('aria-label')).toBe('More');
   });
 
+  it('takes another colour where it sits on a photo', () => {
+    const { container } = render(
+      createElement(AppMenu, {
+        iconName: 'more',
+        iconColor: '#ffffff',
+        actions: ACTIONS,
+        onSelectIndex: vi.fn(),
+        accessibilityLabel: 'More',
+      }),
+    );
+    expect(container.querySelector('[data-compose-icon]')?.getAttribute('data-tint')).toBe('#ffffff');
+  });
+
   it('opens the menu from the IconButton', () => {
     const { container } = render(
       createElement(AppMenu, {

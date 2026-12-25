@@ -1,7 +1,6 @@
-// Test stub for the platform-split RadioGroup. Its iOS / Android implementations
-// render native @expo/ui trees (a SwiftUI inline Picker / Compose RadioButton
-// group) that can't mount under Vitest's node env, and Vitest doesn't resolve
-// `.ios`/`.android` platform extensions, so any suite that transitively renders a
+// Test stub for the platform-split RadioGroup. Vitest doesn't resolve `.ios`/`.android`
+// platform extensions, and the Android one renders a native @expo/ui Compose tree that
+// can't mount under Vitest's node env, so any suite that transitively renders a
 // RadioGroup redirects here via a vite alias (see vite.config.ts).
 //
 // This is a FAITHFUL PASSTHROUGH (not a null stub): it preserves the public API
@@ -32,7 +31,7 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
             }}
             disabled={disabled}
             accessibilityRole="radio"
-            accessibilityState={{ selected, disabled }}
+            accessibilityState={{ checked: selected, disabled }}
             accessibilityLabel={option.label}
           >
             <Text>{option.label}</Text>

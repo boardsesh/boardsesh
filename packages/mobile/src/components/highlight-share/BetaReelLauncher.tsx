@@ -1,15 +1,15 @@
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { materialSurfaces } from '@boardsesh/velvet-tokens';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { track } from '../../lib/analytics';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import type { ClimbHighlight } from '../../lib/climb-share-target';
-import { cardCorners, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { SegmentedControl } from '../SegmentedControl';
 import { Text } from '../Text';
+import { StickerPreview } from './StickerPreview';
 import { useHighlightArtwork } from './use-highlight-artwork';
 
 type StickerChoice = 'beta' | 'text' | 'none';
@@ -81,19 +81,7 @@ export default function BetaReelLauncher({ target, caption, captionCard, cameraB
         <>
           <View style={showBoard ? styles.boardRow : undefined}>
             {image !== null && (
-              <View style={[styles.preview, choice === 'beta' ? styles.board : styles.text]}>
-                {image ? (
-                  <Image
-                    accessible
-                    accessibilityLabel={common('mobile.highlightShare.stickerPreview')}
-                    source={{ uri: image }}
-                    style={styles.image}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <ActivityIndicator accessibilityLabel={common('mobile.highlightShare.loading')} />
-                )}
-              </View>
+              <StickerPreview sticker={choice} image={image} style={choice === 'text' ? styles.text : undefined} />
             )}
             <Text variant="footnote" style={showBoard ? styles.boardHint : undefined} accessibilityLiveRegion="polite">
               {hint}
@@ -128,12 +116,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   boardHint: { flex: 1 },
-  board: { width: '36%', height: 112 },
-  text: { height: 88, marginBottom: spacing[2] },
-  preview: {
-    ...cardCorners,
-    justifyContent: 'center',
-    backgroundColor: materialSurfaces.dark.secondaryBackground,
-  },
-  image: { width: '100%', height: '100%' },
+  text: { marginBottom: spacing[2] },
 });

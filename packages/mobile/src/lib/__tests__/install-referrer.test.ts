@@ -377,3 +377,27 @@ it('does not read the referrer when consent is withdrawn during the stored-flag 
   expect(fetchNative).not.toHaveBeenCalled();
   expect(preferenceStore.values.has('installReferrerFetched')).toBe(false);
 });
+
+it('suggests an explicitly allowed Play invite with analytics offline without leaking names into raw analytics', async () => {
+  const { updateConsentState } = await import('../consent-state');
+  const { consumePlayInvite, installInvite } = await import('../referrals/play');
+  updateConsentState({ sdkReady: false });
+  const fetchNative = vi.fn(async () => ({
+    installReferrer: 'utm_source=instagram&bse_ref=maya',
+    referrerClickTimestampSeconds: 100,
+    installBeginTimestampSeconds: Math.floor(Date.now() / 1000),
+  }));
+  await maybeFetchAndAttachInstallReferrer(fetchNative);
+  expect(await installInvite('first')).toBe('maya');
+  await consumePlayInvite('first');
+  expect(await installInvite('second')).toBeNull();
+  expect(analytics.setPersonProperties).not.toHaveBeenCalled();
+  expect(analytics.track).not.toHaveBeenCalled();
+  updateConsentState({ sdkReady: true });
+  await maybeFetchAndAttachInstallReferrer(fetchNative);
+  expect(fetchNative).toHaveBeenCalledOnce();
+  expect(analytics.setPersonProperties).toHaveBeenCalledWith(
+    undefined,
+    expect.objectContaining({ install_referrer_raw: 'utm_source=instagram' }),
+  );
+});

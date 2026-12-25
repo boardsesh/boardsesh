@@ -4,6 +4,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { pubsub } from '../pubsub/index';
 import { logger } from '../utils/logger';
+import { isBlockedBetween } from '../services/block-checks';
 import { enqueueRequestPush } from '../services/request-notification-push';
 
 /**
@@ -86,7 +87,8 @@ async function actorCard(actorId: string) {
  * Store one inbox row, replacing an older row of the same kind for the same
  * pair and board, then publish it live. Returns the new row's uuid, or null
  * when the grant is no longer in `requiredStatus` (the request was cancelled or
- * answered before this ran), so a stale row is never written.
+ * answered before this ran), so a stale row is never written, and null when the
+ * two are in a block: the asker got the usual answer, and the owner hears nothing.
  */
 async function writeBoardAccessNotification(input: {
   type: 'board_access_requested' | 'board_access_approved';
@@ -102,6 +104,9 @@ async function writeBoardAccessNotification(input: {
     return null;
   }
   if ((await grantStatus(boardUuid, input.grantUserId)) !== input.requiredStatus) {
+    return null;
+  }
+  if (await isBlockedBetween(recipientId, actorId)) {
     return null;
   }
   const uuid = crypto.randomUUID();

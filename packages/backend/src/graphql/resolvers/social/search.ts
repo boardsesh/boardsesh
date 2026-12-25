@@ -5,7 +5,7 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { SearchUsersInputSchema } from '../../../validation/schemas';
-import { userActivityVisibilityCondition } from '../../../services/privacy';
+import { notBlockedCondition, userActivityVisibilityCondition } from '../../../services/privacy';
 
 export const socialSearchQueries = {
   /**
@@ -28,9 +28,11 @@ export const socialSearchQueries = {
     const searchPattern = `%${escapedQuery}%`;
     const prefixPattern = `${escapedQuery}%`;
 
-    const activityVisible = userActivityVisibilityCondition(dbSchema.users.id, ctx.isAuthenticated ? ctx.userId : null);
+    const viewerId = ctx.isAuthenticated ? ctx.userId : null;
+    const activityVisible = userActivityVisibilityCondition(dbSchema.users.id, viewerId);
     const searchConditions = and(
-      boardType ? activityVisible : undefined,
+      // A private account is still found by its name; one in a block is not.
+      boardType ? activityVisible : notBlockedCondition(dbSchema.users.id, viewerId),
       or(ilike(dbSchema.userProfiles.displayName, searchPattern), ilike(dbSchema.users.name, searchPattern)),
     );
 
@@ -73,7 +75,7 @@ export const socialSearchQueries = {
       avatarUrl: dbSchema.userProfiles.avatarUrl,
       followerCount: sql<number>`CASE WHEN ${activityVisible} THEN (select count(*)::int from user_follows where following_id = ${dbSchema.users.id}) ELSE 0 END`,
       followingCount: sql<number>`CASE WHEN ${activityVisible} THEN (select count(*)::int from user_follows where follower_id = ${dbSchema.users.id}) ELSE 0 END`,
-      recentAscentCount: sql<number>`CASE WHEN ${activityVisible} THEN (select count(*)::int from boardsesh_ticks where user_id = ${dbSchema.users.id} and created_at > ${thirtyDaysAgoIso} and ${tickPrivacyCondition(ctx.isAuthenticated ? ctx.userId : null)}) ELSE 0 END`,
+      recentAscentCount: sql<number>`CASE WHEN ${activityVisible} THEN (select count(*)::int from boardsesh_ticks where user_id = ${dbSchema.users.id} and created_at > ${thirtyDaysAgoIso} and ${tickPrivacyCondition(viewerId)}) ELSE 0 END`,
       isFollowedByMe:
         ctx.isAuthenticated && ctx.userId
           ? sql<boolean>`exists(select 1 from user_follows where follower_id = ${ctx.userId} and following_id = ${dbSchema.users.id})`
@@ -86,7 +88,7 @@ export const socialSearchQueries = {
         sql`case when ${dbSchema.userProfiles.displayName} ilike ${prefixPattern} or ${dbSchema.users.name} ilike ${prefixPattern} then 0 else 1 end`,
       ),
       desc(
-        sql`CASE WHEN ${activityVisible} THEN (select count(*)::int from boardsesh_ticks where user_id = ${dbSchema.users.id} and created_at > ${thirtyDaysAgoIso} and ${tickPrivacyCondition(ctx.isAuthenticated ? ctx.userId : null)}) ELSE 0 END`,
+        sql`CASE WHEN ${activityVisible} THEN (select count(*)::int from boardsesh_ticks where user_id = ${dbSchema.users.id} and created_at > ${thirtyDaysAgoIso} and ${tickPrivacyCondition(viewerId)}) ELSE 0 END`,
       ),
     ];
 

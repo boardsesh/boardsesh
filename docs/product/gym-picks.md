@@ -59,7 +59,8 @@ Saving (`setGymPicks`):
 4. A newly added pick needs a list that is public to a signed-out climber (`PLAYLIST_NOT_PUBLIC`), matches the board's type and has its layout or none, has at most 4,096 rows (`SCOPE_TOO_LARGE`), and has at least one climb that lights (`PLAYLIST_DOES_NOT_FIT`).
 5. A pick the gym already has (same board and list) is kept even if its list is private now, so reordering never forces staff to drop it. The same list added to a different board counts as new.
 6. A list the staffer cannot see and the gym does not already pick reads as `PLAYLIST_NOT_FOUND`, whether it exists or not.
-7. The save locks the gym row, deletes the gym's rows and inserts the new list in one transaction, so two saves at once run one after the other and the second one wins. Lock or statement timeouts come back as `TEMPORARILY_UNAVAILABLE`.
+7. A pick climbers can see and the staffer cannot, because they and the list's author [are in a block](blocking.md), stays where it was (`readPicksBehindBlock`). The editor never showed it, so the save did not ask to remove it. It does not count towards the 50. Another staff member can remove it, and so can this one after lifting the block.
+8. The save locks the gym row, deletes the gym's rows and inserts the new list in one transaction, so two saves at once run one after the other and the second one wins. Lock or statement timeouts come back as `TEMPORARILY_UNAVAILABLE`.
 
 Errors that point at one row carry `boardUuid` and, where it applies, `playlistUuid` in their extensions.
 
@@ -68,7 +69,7 @@ Errors that point at one row carry `boardUuid` and, where it applies, `playlistU
 Every pick needs a live board still on this gym (`user_boards.gym_id` equal to the pick's gym, not deleted, not merged away) that the viewer may see in the gym's board list, and a list the viewer may see (`playlistVisibilityCondition` with the real viewer, which also applies the owner's content rules).
 
 - **Climbers** get only picks where `isVisibleToClimbers` is true (the board is listed for a signed-out climber and the list is public to one) and `shownToViewer` is true (they are new to the gym, below).
-- **Staff** (anyone who can edit the gym) get every pick: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", with the staffer's own `shownToViewer`, so the editor can mark "Only climbers new to this gym see this" when the staffer is a regular. A list its owner hides even from the staffer drops out of the staff read too; the next save removes it.
+- **Staff** (anyone who can edit the gym) get every pick: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", with the staffer's own `shownToViewer`, so the editor can mark "Only climbers new to this gym see this" when the staffer is a regular. A list its owner hides even from the staffer drops out of the staff read too; the next save removes it, unless climbers still see it (rule 7).
 
 `position` in the answer is counted over the picks that viewer receives, so it always runs 0, 1, 2 without gaps.
 

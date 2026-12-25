@@ -170,7 +170,7 @@ export function AppMenu(props: AppMenuProps) {
             <Icon
               source={anchorIcon === 'add' ? ADD_ICON : MORE_VERT_ICON}
               size={topBarByVariant.material.glyphSize}
-              tint={caretColor}
+              tint={props.iconColor ?? caretColor}
             />
           </IconButton>
         );

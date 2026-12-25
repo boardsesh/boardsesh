@@ -3,6 +3,7 @@
 // Sending a climb is the climber's activity, so the card applies the climber's
 // account privacy and the wall rule, and no climb rule: a draft, someone else's
 // unlisted climb and a climb the community hid are named like any other send.
+// The card's clip is beta, so that one does follow the climb (#9155).
 // Real Postgres throughout.
 
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
@@ -89,15 +90,21 @@ describe('the session feed card names the climbs sent in the session', () => {
     }
   });
 
-  it("features the clip on the climber's send on someone else's unlisted climb", async () => {
+  it("features the clip on a send of an unlisted climb to the climb's setter alone", async () => {
     const clip = 'https://www.instagram.com/p/card-names-unlisted-clip/';
     await db.execute(sql`INSERT INTO board_beta_links
       (board_type, climb_uuid, link, is_listed, tick_uuid, created_by_user_id, angle)
       VALUES ('kilter', ${UNLISTED}, ${clip}, true, ${UNLISTED_TICK}, ${CLIMBER}, 40)`);
-    const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input: { limit: 20 } }, context(CLIMBER));
-    const featured = feed.sessions.find((session) => session.sessionId === SESSION)?.featuredBeta;
+    const featuredFor = async (viewerId: string) => {
+      const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input: { limit: 20 } }, context(viewerId));
+      return feed.sessions.find((session) => session.sessionId === SESSION)?.featuredBeta ?? null;
+    };
+    const featured = await featuredFor(SETTER);
     expect(featured?.betaLink.link).toBe(clip);
     expect(featured?.tick).toMatchObject({ climbUuid: UNLISTED, climbName: 'Unlisted climb' });
+    for (const viewerId of [CLIMBER, VIEWER]) {
+      expect(await featuredFor(viewerId)).toBeNull();
+    }
   });
 });
 

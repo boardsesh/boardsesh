@@ -11,28 +11,10 @@ import {
   type CollectedEvidence,
   type EvidenceMemberFacts,
   type EvidenceUserRow,
-  type ReferencingColumn,
 } from '../evidence';
+import { COLUMN_ROLES, COLUMNS } from './fixtures/referencing-columns';
 
 // Synthetic only: no real address, ID or name.
-const COLUMNS: ReferencingColumn[] = [
-  { schema: 'public', table: 'boardsesh_ticks', column: 'user_id', indexed: true },
-  { schema: 'public', table: 'playlists', column: 'owner_id', indexed: false },
-  { schema: 'public', table: 'user_follows', column: 'follower_id', indexed: true },
-  { schema: 'public', table: 'user_follows', column: 'following_id', indexed: true },
-  { schema: 'public', table: 'feed_items', column: 'actor_id', indexed: false },
-  { schema: 'public', table: 'feed_items', column: 'recipient_id', indexed: true },
-  { schema: 'public', table: 'notifications', column: 'recipient_id', indexed: true },
-  { schema: 'public', table: 'user_climb_percentiles', column: 'user_id', indexed: true },
-  { schema: 'public', table: 'user_profiles', column: 'user_id', indexed: true },
-  { schema: 'public', table: 'auth_password_recovery_tokens', column: 'user_id', indexed: false },
-  { schema: 'public', table: 'oauth_grants', column: 'user_id', indexed: false },
-  { schema: 'public', table: 'user_follow_requests', column: 'recipient_id', indexed: true },
-  { schema: 'public', table: 'user_follow_requests', column: 'requester_id', indexed: false },
-  { schema: 'public', table: 'community_roles', column: 'user_id', indexed: false },
-  { schema: 'public', table: 'community_roles', column: 'granted_by', indexed: false },
-  { schema: 'public', table: 'resource_grants', column: 'user_id', indexed: true },
-];
 const PENDING_INVITE = 'public.resource_grants.user_id:pending-invite';
 
 const TICKS = 'public.boardsesh_ticks.user_id';
@@ -139,24 +121,7 @@ describe('own-data rules', () => {
     const roles = Object.fromEntries(
       COLUMNS.map((column) => [`${column.table}.${column.column}`, referencingColumnRole(column)]),
     );
-    expect(roles).toEqual({
-      'boardsesh_ticks.user_id': 'own-data',
-      'playlists.owner_id': 'own-data',
-      'user_follows.follower_id': 'own-data',
-      'user_follows.following_id': 'caused-by-others',
-      'feed_items.actor_id': 'own-data',
-      'feed_items.recipient_id': 'caused-by-others',
-      'notifications.recipient_id': 'caused-by-others',
-      'user_climb_percentiles.user_id': 'derived',
-      'user_profiles.user_id': 'housekeeping',
-      'auth_password_recovery_tokens.user_id': 'housekeeping',
-      'oauth_grants.user_id': 'housekeeping',
-      'user_follow_requests.recipient_id': 'caused-by-others',
-      'user_follow_requests.requester_id': 'own-data',
-      'community_roles.user_id': 'caused-by-others',
-      'community_roles.granted_by': 'own-data',
-      'resource_grants.user_id': 'own-data',
-    });
+    expect(roles).toEqual(COLUMN_ROLES);
     // A pending invite from someone else is split out of resource_grants and excluded; other grants stay own data.
     const rowKeys = referencingRowKeyRoles(COLUMNS);
     expect(rowKeys.get(PENDING_INVITE)?.role).toBe('caused-by-others');
@@ -327,6 +292,8 @@ describe('mutation checks on the own-data exclusions', () => {
     pair({ data: true, stamped: true }, { rows: { 'public.notifications.recipient_id': 1 } }),
     pair({ data: true, stamped: true }, { rows: { 'public.user_follows.following_id': 1 } }),
     pair({ data: true, stamped: true }, { rows: { 'public.user_follow_requests.recipient_id': 1 } }),
+    pair({ data: true, stamped: true }, { rows: { 'public.user_blocks.blocked_id': 1 } }),
+    pair({ data: true, stamped: true }, { rows: { 'public.climber_reports.climber_id': 1 } }),
     pair({ data: true, stamped: true }, { rows: { 'public.community_roles.user_id': 1 } }),
     pair({ data: true, stamped: true }, { rows: { [PENDING_INVITE]: 1 } }),
     pair({ data: true, stamped: true }, {}),
@@ -334,19 +301,19 @@ describe('mutation checks on the own-data exclusions', () => {
   const baseline = buildAccountEmailEvidence(collect(groups)).summary.groupsByKind;
 
   it('classifies the baseline as one-data-holder groups', () => {
-    expect(baseline).toEqual({ A: 0, B: 0, C: 7, D: 0, E: 0 });
+    expect(baseline).toEqual({ A: 0, B: 0, C: 9, D: 0, E: 0 });
   });
 
   it('dropping the user_climb_percentiles exclusion turns every group into a contact group', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, derivedTables: [] }).summary;
     expect(mutated.groupsByKind).not.toEqual(baseline);
-    expect(mutated.groupsByKind).toEqual({ A: 7, B: 0, C: 0, D: 0, E: 0 });
-    expect(mutated.contactEmails).toBe(7);
+    expect(mutated.groupsByKind).toEqual({ A: 9, B: 0, C: 0, D: 0, E: 0 });
+    expect(mutated.contactEmails).toBe(9);
   });
 
   it('dropping the pending-invite row exclusion changes the counts', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, causedByOthersRows: [] }).summary;
-    expect(mutated.groupsByKind).toEqual({ A: 1, B: 0, C: 6, D: 0, E: 0 });
+    expect(mutated.groupsByKind).toEqual({ A: 1, B: 0, C: 8, D: 0, E: 0 });
   });
 
   it.each(OWN_DATA_RULES.causedByOthers.map((rule) => [`${rule.table}.${rule.column}`, rule] as const))(
@@ -358,14 +325,14 @@ describe('mutation checks on the own-data exclusions', () => {
       };
       const mutated = buildAccountEmailEvidence(collect(groups), rules).summary.groupsByKind;
       expect(mutated).not.toEqual(baseline);
-      expect(mutated).toEqual({ A: 1, B: 0, C: 6, D: 0, E: 0 });
+      expect(mutated).toEqual({ A: 1, B: 0, C: 8, D: 0, E: 0 });
     },
   );
 
   it('dropping the housekeeping exclusion changes the counts', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, housekeepingTables: [] }).summary
       .groupsByKind;
-    expect(mutated).toEqual({ A: 7, B: 0, C: 0, D: 0, E: 0 });
+    expect(mutated).toEqual({ A: 9, B: 0, C: 0, D: 0, E: 0 });
   });
 });
 

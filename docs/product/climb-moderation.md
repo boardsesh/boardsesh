@@ -103,7 +103,8 @@ privacy: a private proposer or resolver the viewer cannot see comes back with no
 private reporter's reason comment reads for their followers only. A proposal has no owner, so that
 includes the first reporter: unless they follow a later private reporter, they read neither that
 reporter's words nor their name, and their inbox names a private moderator or voter only on the same
-terms. The proposal's own `reason` column carries the first
+terms. The comment count is the same for everyone, except that it leaves out comments across a
+[block](blocking.md), as the thread does. The proposal's own `reason` column carries the first
 reporter's words for everyone. The spray wall rule still hides every part of a proposal on a wall the
 viewer cannot see. `voteOnProposal` applies the listings' climb check before it loads the proposal: a
 draft, a climb its setter's privacy hides, or a climb on a spray wall the voter cannot see reads as
@@ -326,7 +327,8 @@ Four entry points, all behind one flag.
   root route, so there is no tab to pick. A row with no `proposalUuid` still opens the plain climb,
   and marking the group read happens first either way (`use-notification-navigation.ts`).
 - **Kill flag** `climb-moderation-kill` — a mobile PostHog flag read as a kill switch: an unresolved
-  read means enabled, and only `true` hides every moderation entry point, without a store release.
+  read means enabled, and only `true` hides every moderation entry point, without a store release. Admins keep
+  the way into Moderation, because the queue for reported videos opens from there and has no switch.
   See `docs/operations/feature-flags.md`. With the kill on, the notification row falls back to the climb, so a
   closed feed is never a dead tap.
 

@@ -44,7 +44,7 @@ import { androidSafeSnapPoints } from './sheet-snap-points';
 import { useSheetBodyContentStyle } from './sheet-content-inset';
 import { useSheetKeyboardInset } from './sheet-keyboard-inset';
 import { useSheetColumnStyle } from './use-sheet-column-style';
-import { LIST_BODY_SHEET_MODIFIERS } from './sheet-bottom-edge-modifiers';
+import { sheetModifiers } from './sheet-modifiers';
 import { useSheetDetentProbe } from './sheet-detent-probe';
 import {
   SheetScrollIntoViewProvider,
@@ -155,7 +155,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   },
   ref,
 ) {
-  const { systemColors, sheet, variant } = useTheme();
+  const { systemColors, sheet, variant, alwaysDark } = useTheme();
   const backgroundStyle = useSheetBackgroundStyle();
   const snapPoints = useMemo(() => customSnapPoints ?? ['50%', '90%'], [customSnapPoints]);
 
@@ -426,7 +426,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
       snapPoints={useContentFitting ? undefined : effectiveSnapPoints}
       enableDynamicSizing={useContentFitting}
       enablePanDownToClose={enablePanDownToClose}
-      modifiers={bodyClearsBottomInset ? LIST_BODY_SHEET_MODIFIERS : undefined}
+      modifiers={sheetModifiers(bodyClearsBottomInset, alwaysDark)}
       handleIndicatorStyle={sheet.handleStyle}
       backgroundStyle={backgroundStyle}
       onChange={handleChange}

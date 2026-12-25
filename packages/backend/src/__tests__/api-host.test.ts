@@ -1,6 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { users, userProfiles } from '@boardsesh/db/schema';
+import { users, userProfiles, referralNames, referrals } from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { request, type IncomingMessage, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -344,6 +345,37 @@ describe('the running server on restricted hosts', () => {
     expect((await send('GET', '/?next=https://example.org', 'bse.sh')).headers.location).toBe(
       'https://www.boardsesh.com/',
     );
+  });
+
+  it('isolates referral redirects from ordinary shares and never credits previews', async () => {
+    const userId = randomUUID();
+    const name = 'crew' + userId.slice(0, 8);
+    await db.insert(users).values({ id: userId, email: userId + '@test.com' });
+    await db.insert(referralNames).values({ name, userId });
+    for (const method of ['GET', 'HEAD']) {
+      const reply = await send(
+        method,
+        '/r/' + name.toUpperCase() + '?utm_source=ig&next=https://example.org',
+        'bse.sh',
+      );
+      expect(reply.status).toBe(302);
+      expect(reply.headers.location).toBe('https://www.boardsesh.com/?bse_ref=' + name);
+      expect(reply.headers['cache-control']).toContain('no-store');
+      expect(reply.headers['referrer-policy']).toBe('no-referrer');
+    }
+    for (const method of ['GET', 'HEAD']) {
+      const reply = await send(method, '/share-links/r/' + name, 'ws.boardsesh.com');
+      expect(reply.status).toBe(302);
+      expect(reply.headers.location).toBe('https://www.boardsesh.com/?bse_ref=' + name);
+      expect(reply.headers['cache-control']).toContain('no-store');
+      expect(reply.headers['x-robots-tag']).toBe('noindex, follow');
+    }
+    expect((await send('POST', '/share-links/r/' + name, 'ws.boardsesh.com')).status).toBe(404);
+    expect((await send('GET', '/share-links/r/unknown', 'ws.boardsesh.com')).status).toBe(404);
+    expect((await send('POST', '/r/' + name, 'bse.sh')).status).toBe(404);
+    expect((await send('GET', '/r/unknown/extra', 'bse.sh')).status).toBe(404);
+    expect((await send('GET', '/r/unknown', 'bse.sh')).status).toBe(404);
+    expect(await db.select().from(referrals).where(eq(referrals.referrerId, userId))).toHaveLength(0);
   });
 
   it('converges concurrent shares, rechecks visibility and preserves the public page for previews', async () => {

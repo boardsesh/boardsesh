@@ -57,6 +57,7 @@ type AppMenuTextAnchorProps = AppMenuSharedProps & {
   /** The anchor button's text (the active scope). The native trigger renders this — there's no RN `children` anchor anymore. */
   label: string;
   iconName?: never;
+  iconColor?: never;
   /** Falls back to `label` — the anchor already reads its scope aloud. */
   accessibilityLabel?: string;
   /** Trailing down-caret on the anchor. Default `true`. */
@@ -78,6 +79,8 @@ type AppMenuIconAnchorProps = AppMenuSharedProps & {
   iconName: IconName;
   /** Shared toolbar supplies the surface; retain the full icon touch target. */
   iconAppearance?: 'filled' | 'plain';
+  /** The glyph's colour, where it sits on a photo instead of one of the theme's surfaces. */
+  iconColor?: string;
   /** Required here: a glyph-only anchor has no visible text for a screen reader to fall back on. */
   accessibilityLabel: string;
   /** A glyph anchor never carries a caret — the glyph itself is the affordance. */
@@ -122,6 +125,7 @@ type AppMenuLongPressAnchorProps = AppMenuSharedProps & {
   label?: never;
   iconName?: never;
   iconAppearance?: never;
+  iconColor?: never;
   showCaret?: never;
   headline?: never;
   anchorSize?: never;

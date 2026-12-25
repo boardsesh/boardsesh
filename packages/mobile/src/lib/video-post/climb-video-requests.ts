@@ -1,0 +1,123 @@
+// Every request about climb videos. Those about reports are in `climb-video-report-requests.ts`. What each
+// field means is written down in the schema, `packages/shared-schema/src/schema/climb-videos.ts`.
+
+import {
+  ACCEPT_CLIMB_VIDEO_RULES,
+  DELETE_CLIMB_VIDEO,
+  GET_CLIMB_VIDEO_ACCESS,
+  GET_CLIMB_VIDEO_BOARDS,
+  GET_CLIMB_VIDEO_PLAYBACK,
+  GET_CLIMB_VIDEOS,
+  GET_USER_VIDEOS,
+  POST_CLIMB_VIDEO,
+  SET_CLIMB_VIDEO_BOARD,
+  type ClimbVideo as SchemaClimbVideo,
+  type ClimbVideoAccess as SchemaClimbVideoAccess,
+  type ClimbVideoBoardChoices as SchemaClimbVideoBoardChoices,
+  type ClimbVideoPlayback as SchemaClimbVideoPlayback,
+  type ClimbVideoUpload as SchemaClimbVideoUpload,
+  type PostClimbVideoInput as SchemaPostClimbVideoInput,
+} from '@boardsesh/graphql/operations/climb-videos';
+import { getHttpClient } from '../graphql/client';
+import type { ServerAnswer } from './server-answer';
+
+export type { ClimbVideoFailure, ClimbVideoState } from '@boardsesh/graphql/operations/climb-videos';
+export type {
+  ClimbVideoAppeal,
+  ClimbVideoRemovedReason,
+  ClimbVideoReportReason,
+} from '@boardsesh/graphql/operations/climb-video-reports';
+
+/**
+ * Every field is sent, also one without a value: the same post again has to be the same input. The board is
+ * no part of that, and goes along only when there is one.
+ */
+export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid'>> & { boardUuid?: string };
+export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
+/** Anyone but its own climber only ever sees one that is `READY`. */
+export type ClimbVideo = ServerAnswer<SchemaClimbVideo>;
+export type ClimbVideoClimber = ClimbVideo['climber'];
+export type ClimbVideoBoardChoices = ServerAnswer<SchemaClimbVideoBoardChoices>;
+export type ClimbVideoBoard = ClimbVideoBoardChoices['boards'][number];
+/** The links are keys: they run out at `expiresAt`, and are never kept or logged. */
+export type ClimbVideoPlayback = ServerAnswer<SchemaClimbVideoPlayback>;
+export type ClimbVideoAccess = ServerAnswer<SchemaClimbVideoAccess>;
+
+/** Whether the signed-in climber may post and watch. */
+export async function climbVideoAccess(): Promise<ClimbVideoAccess> {
+  const answer = await getHttpClient().request<{ climbVideoAccess: ClimbVideoAccess }>(GET_CLIMB_VIDEO_ACCESS);
+  return answer.climbVideoAccess;
+}
+
+/** True again for who agreed already. A version that doesn't count any more fails with `CLIMB_VIDEO_RULES`. */
+export async function acceptClimbVideoRules(version: number): Promise<boolean> {
+  const answer = await getHttpClient().request<{ acceptClimbVideoRules: boolean }>(ACCEPT_CLIMB_VIDEO_RULES, {
+    version,
+  });
+  return answer.acceptClimbVideoRules;
+}
+
+/**
+ * The same input again, with the same id, is how an upload resumes. The id of a video that was deleted
+ * since answers `REMOVED`, and never starts it over.
+ */
+export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbVideoUpload> {
+  const answer = await getHttpClient().request<{ postClimbVideo: ClimbVideoUpload }>(POST_CLIMB_VIDEO, { input });
+  return answer.postClimbVideo;
+}
+
+/** The climber's own unfinished ones first, then newest first. 50 at most. */
+export async function climbVideos(boardName: string, climbUuid: string): Promise<readonly ClimbVideo[]> {
+  const answer = await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
+    boardName,
+    climbUuid,
+  });
+  return answer.climbVideos;
+}
+
+/** In the same order. */
+export async function userVideos(userId: string, limit: number, offset: number): Promise<readonly ClimbVideo[]> {
+  const answer = await getHttpClient().request<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
+    userId,
+    limit,
+    offset,
+  });
+  return answer.userVideos;
+}
+
+/** Every reason why this one can't be watched gives the same error. */
+export async function climbVideoPlayback(id: string): Promise<ClimbVideoPlayback> {
+  const answer = await getHttpClient().request<{ climbVideoPlayback: ClimbVideoPlayback }>(GET_CLIMB_VIDEO_PLAYBACK, {
+    id,
+  });
+  return answer.climbVideoPlayback;
+}
+
+/** True for an id the server does not know, too: then nothing is left to delete. */
+export async function deleteClimbVideo(id: string): Promise<boolean> {
+  const answer = await getHttpClient().request<{ deleteClimbVideo: boolean }>(DELETE_CLIMB_VIDEO, { id });
+  return answer.deleteClimbVideo;
+}
+
+/** The boards this climber can name on a video of this climb. Those of `alsoBoardUuids` only if they may use them. */
+export async function climbVideoBoards(
+  boardName: string,
+  climbUuid: string,
+  alsoBoardUuids: readonly string[],
+): Promise<ClimbVideoBoardChoices> {
+  const answer = await getHttpClient().request<{ climbVideoBoards: ClimbVideoBoardChoices }>(GET_CLIMB_VIDEO_BOARDS, {
+    boardName,
+    climbUuid,
+    alsoBoardUuids,
+  });
+  return answer.climbVideoBoards;
+}
+
+/** Null takes the board off. So does one the server no longer takes, so go by the board in the answer. */
+export async function setClimbVideoBoard(id: string, boardUuid: string | null): Promise<ClimbVideo> {
+  const answer = await getHttpClient().request<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_BOARD, {
+    id,
+    boardUuid,
+  });
+  return answer.setClimbVideoBoard;
+}

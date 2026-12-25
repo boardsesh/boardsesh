@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, isNull, not, sql, type SQL } from 'drizzle-orm';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { playlistVisibilityCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -157,6 +157,35 @@ export async function playlistObjects(rows: PlaylistRow[], viewerId: string | nu
 /** True when a signed-out climber could see this board at the gym and open this list. */
 function visibleToClimbersSql(): SQL<boolean> {
   return sql<boolean>`(${and(...gymBoardListingConditions(undefined, false))} AND ${playlistVisibilityCondition(null)})`;
+}
+
+/**
+ * The picks climbers may see and this staff member may not, because they and the
+ * list's author are in a block. The editor never shows one, so no save names it:
+ * the save has to put it back, or one person's block would take a public list
+ * away from every climber. The board rules are the staff read's own, so a pick
+ * whose board is gone is not kept.
+ */
+export function readPicksBehindBlock(tx: GymReportingTransaction, gymId: number, viewerId: string) {
+  const picks = dbSchema.gymFeaturedPlaylists;
+  return tx
+    .select(getTableColumns(picks))
+    .from(picks)
+    .innerJoin(
+      dbSchema.userBoards,
+      and(eq(dbSchema.userBoards.id, picks.boardId), eq(dbSchema.userBoards.gymId, picks.gymId)),
+    )
+    .innerJoin(dbSchema.playlists, eq(dbSchema.playlists.id, picks.playlistId))
+    .where(
+      and(
+        eq(picks.gymId, gymId),
+        isNull(dbSchema.userBoards.mergedIntoBoardUuid),
+        ...gymBoardListingConditions(viewerId, true),
+        playlistVisibilityCondition(null),
+        not(playlistVisibilityCondition(viewerId)),
+      ),
+    )
+    .orderBy(asc(picks.position));
 }
 
 /** What a viewer who is not staff gets in place of the fit. */

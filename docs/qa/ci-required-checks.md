@@ -4,8 +4,17 @@
 is the original creation payload, not a mirror of current live repository settings.
 A read-only API check on 2026-11-21 confirmed the active rule still requires
 `ci-status` from GitHub Actions (integration `15368`). The observations below are
-dated; inspect live settings before relying on them. This PR makes no
-repository-settings changes.
+dated. Inspect live settings before relying on them.
+
+## Maintenance branches on 2026-12-24
+
+GitHub rulesets `26983823`, `27205495`, `23720085` and `26983822` now include
+`refs/heads/release/ios/*` and `refs/heads/release/android/*` alongside main.
+They share the same update restrictions, PR rules, CI, exceptions and history protection.
+Keep those patterns together when adding rules. Leave the original creation payload intact.
+[OTA maintenance](../operations/mobile-ota-maintenance.md) verifies the effective rules
+before registration and publication. The publisher requires successful `ci-status` and
+`release-ota-check` jobs on the reviewed PR head, including for exempt users.
 
 ## Observed policy on 2026-11-21
 

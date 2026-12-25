@@ -9,7 +9,7 @@ import { batchEnrichUserProfiles } from './helpers';
 import { pubsub } from '../../../pubsub/index';
 import { createEagerAsyncIterator } from '../shared/async-iterators';
 import { enrichSprayNotificationTargets } from './spray-notification-targets';
-import { enrichDirectoryNotices } from './directory-reports/notices';
+import { enrichReportNotices } from './report-notices';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
@@ -200,7 +200,7 @@ export const socialNotificationQueries = {
 
     const notifications = rows.map(mapNotificationRow);
     await enrichSprayNotificationTargets(notifications, userId);
-    await enrichDirectoryNotices(notifications, userId);
+    await enrichReportNotices(notifications, userId);
     const totalCount = rows.length > 0 ? Number(rows[0].totalCount) : 0;
     const unreadCount = rows.length > 0 ? Number(rows[0].unreadCount) : 0;
 
@@ -625,7 +625,7 @@ export const socialNotificationQueries = {
     }
 
     await enrichSprayNotificationTargets(groups, userId);
-    await enrichDirectoryNotices(groups, userId);
+    await enrichReportNotices(groups, userId);
 
     // Unread count (individual notifications, not groups)
     const unreadCountResult = await db
@@ -787,29 +787,21 @@ export const socialNotificationMutations = {
     await applyRateLimit(ctx, 60, 'markGroupNotificationsRead');
     const userId = ctx.userId!;
 
-    // Build conditions for the group
-    const conditions = [
-      eq(dbSchema.notifications.recipientId, userId),
-      sql`${dbSchema.notifications.type} = ${type}`,
-      isNull(dbSchema.notifications.readAt),
-    ];
-
-    if (entityType != null) {
-      conditions.push(sql`${dbSchema.notifications.entityType} = ${entityType}`);
-    } else {
-      conditions.push(sql`${dbSchema.notifications.entityType} IS NULL`);
-    }
-
-    if (entityId != null) {
-      conditions.push(sql`${dbSchema.notifications.entityId} = ${entityId}`);
-    } else {
-      conditions.push(sql`${dbSchema.notifications.entityId} IS NULL`);
-    }
-
+    const { notifications } = dbSchema;
     const result = await db
-      .update(dbSchema.notifications)
+      .update(notifications)
       .set({ readAt: new Date() })
-      .where(and(...conditions))
+      .where(
+        and(
+          eq(notifications.recipientId, userId),
+          sql`${notifications.type} = ${type}`,
+          isNull(notifications.readAt),
+          entityType == null ? isNull(notifications.entityType) : sql`${notifications.entityType} = ${entityType}`,
+          entityId == null ? isNull(notifications.entityId) : eq(notifications.entityId, entityId),
+          // The count must not give away a notification the inbox leaves out.
+          notificationPrivacyCondition(userId),
+        ),
+      )
       .returning();
 
     return result.length;

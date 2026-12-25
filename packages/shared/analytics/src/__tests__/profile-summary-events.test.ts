@@ -34,7 +34,7 @@ describe('profile summary events', () => {
       properties: { section: 'topSends', own: false },
     });
     // The cards that open a detail screen report by their own section id.
-    for (const section of ['grades', 'climbingDays', 'months', 'benchmarks'] as const) {
+    for (const section of ['grades', 'climbingDays', 'months', 'benchmarks', 'points'] as const) {
       expect(profileSectionTapped({ section, own: true }).properties).toEqual({ section, own: true });
     }
     expect(PROFILE_SUMMARY_TAP_SECTIONS).toEqual([
@@ -45,6 +45,7 @@ describe('profile summary events', () => {
       'climbingDays',
       'months',
       'benchmarks',
+      'points',
     ]);
   });
 

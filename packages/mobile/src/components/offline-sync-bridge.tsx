@@ -222,7 +222,7 @@ export function OfflineSyncBridge() {
           // Nothing drains or pulls for this account before the claim below
           // (#6824). The wipe still bumps the global purge epoch first, as every
           // global wipe does.
-          await wipePreviousAccountLocalData(db);
+          await wipePreviousAccountLocalData(db, localUserId);
           if (cancelled) {
             return;
           }

@@ -1,0 +1,137 @@
+name: Mobile Release PR
+run-name: 'OTA #${{ github.event.pull_request.number }} on ${{ github.base_ref }} at ${{ github.event.pull_request.head.sha }}'
+
+# Seeded on the verified source when a branch is opened. The candidate is
+# PR-scoped; the preview job consumes only frozen files and trusted main tools.
+on:
+  pull_request:
+    branches: ['release/ios/*', 'release/android/*']
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: mobile-ota-preview-lifecycle-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  EXPO_PUBLIC_BACKEND_URL: https://ws.boardsesh.com
+  EXPO_PUBLIC_WS_URL: wss://ws.boardsesh.com/graphql
+  EXPO_PUBLIC_WEB_URL: https://www.boardsesh.com
+  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 401523882502-0f6d7te1vekvkpmg18t8di6l0ig560q7.apps.googleusercontent.com
+  EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 401523882502-h92kdkck1qhmdbgq7ltek87g4rg8rg3h.apps.googleusercontent.com
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 401523882502-hvfhh79p4q1qq0md7lk646c6sgmsi9q0.apps.googleusercontent.com
+  EXPO_PUBLIC_SENTRY_DSN: https://f55e6626faf787ae5291ad75b010ea14@o4510644927660032.ingest.us.sentry.io/4510644930150400
+  EXPO_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+  EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.boardsesh.com/board-snapshots/v1-gzip
+  EXPO_PUBLIC_USE_RN_FETCH: '1'
+  EXPO_UPDATES_CHANNEL: production
+  EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL || 'https://updates.boardsesh.com/manifest' }}
+  BUNDLE_DIR: ${{ github.workspace }}/.boardsesh/ota-bundle
+  RELEASE_DIR: ${{ github.workspace }}/.boardsesh/app
+  EXPO_PUBLIC_SENTRY_ENVIRONMENT: preview
+  RELEASE_BRANCH: ${{ github.base_ref }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  release-ota-check:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    environment: ota-preview
+    timeout-minutes: 40
+    outputs:
+      platform: ${{ steps.target.outputs.platform }}
+      runtime: ${{ steps.target.outputs.runtime }}
+      tools: ${{ steps.tools.outputs.commit }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.bundle.outputs.receipt_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        id: tools
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - &setup
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - name: Check the approved platform and list all affected builds
+        id: target
+        env:
+          MAIN_SHA: ${{ steps.tools.outputs.commit }}
+          GOOGLE_MAPS_API_KEY: ${{ startsWith(github.base_ref, 'release/android/') && secrets.GOOGLE_MAPS_API_KEY || '' }}
+        run: vp exec tsx scripts/mobile-release-ota-source.ts --target-only
+      - name: Check protection, latest live source, branch and app-only diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUNTIME_VERSION: ${{ steps.target.outputs.runtime }}
+          ANCHOR_SHA: ${{ steps.target.outputs.anchor_sha }}
+          BUILD_NUMBER: ${{ steps.target.outputs.build_number }}
+        run: |
+          vp exec tsx scripts/mobile-release-ota.ts review
+          GITHUB_SHA="$SOURCE_SHA" node scripts/mobile-ota-schema-ready.mjs --allow-compatible-schema
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .boardsesh/app
+          persist-credentials: false
+      - run: vp install --frozen-lockfile
+        working-directory: .boardsesh/app
+      - name: Resolve the actual fingerprint and check the exported bundle
+        id: bundle
+        env:
+          PLATFORM: ${{ steps.target.outputs.platform }}
+          GOOGLE_MAPS_API_KEY: ${{ steps.target.outputs.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
+          RUNTIME_VERSION: ${{ steps.target.outputs.runtime }}
+        run: vp exec tsx scripts/mobile-release-ota-bundle.ts export
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: upload
+        with:
+          path: ${{ env.BUNDLE_DIR }}
+          name: release-preview-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  preview:
+    needs: release-ota-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    environment: ota-preview
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.release-ota-check.outputs.tools }}
+          persist-credentials: false
+      - *setup
+      - run: vp install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.release-ota-check.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ env.BUNDLE_DIR }}
+      - name: Confirm this exact PR revision is still open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+            jq -e '.state == "open" and .head.sha == env.SOURCE_SHA and .base.ref == env.RELEASE_BRANCH'
+      - name: Send the matching platform to the PR preview
+        env:
+          PLATFORM: ${{ needs.release-ota-check.outputs.platform }}
+          RUNTIME_VERSION: ${{ needs.release-ota-check.outputs.runtime }}
+          RECEIPT_SHA256: ${{ needs.release-ota-check.outputs.digest }}
+          PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
+          EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+        run: vp exec tsx scripts/mobile-release-ota-bundle.ts preview

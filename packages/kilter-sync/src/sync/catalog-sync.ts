@@ -10,7 +10,7 @@ import {
   type NewBoardClimb,
 } from '@boardsesh/db/schema';
 import { isSyncFenceError, populateDenormalizedColumns, mergeCatalogCharacteristicsSql } from '@boardsesh/db/queries';
-import { isNoMatchClimb, CLIMB_CHARACTERISTICS } from '@boardsesh/shared-schema';
+import { CLIMB_CHARACTERISTICS } from '@boardsesh/shared-schema';
 
 import type { KilterTokenProvider } from '../api/token-provider';
 import {
@@ -42,6 +42,14 @@ import {
   summarizeSkipReasons,
   type ClimbIngestSkip,
 } from './catalog-backlog';
+import {
+  catalogClimbColumns,
+  catalogClimbFields,
+  isPublishedCatalogClimb,
+  shouldNotifyForNewCanonical,
+  type DraftDetails,
+} from './catalog-climb';
+import { loadDraftUuids, refreshCatalogHolds } from './catalog-hold-refresh';
 import { fingerprintFromHolds } from './fingerprint';
 import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 import { createSetterSyncNotifications, type NewClimbInfo } from './notifications';
@@ -305,7 +313,7 @@ export function decideIdentityRelist(
   lowerUuid: string,
   deletedLowerUuids: ReadonlySet<string> | null,
 ): IdentityRelistDecision {
-  // A draft is deliberately invisible; the catalog sync doesn't publish it.
+  // Only the atomic refresh may publish a draft with its final holds.
   if (canonicalMeta?.isDraft === true) {
     return 'not_needed';
   }
@@ -327,28 +335,7 @@ export function decideIdentityRelist(
 // a systemic mapping break can't balloon the log.
 const UNMAPPED_SAMPLE_LIMIT = 10;
 
-// A newly-ingested climb only fires "your setter posted a new climb" if it was
-// actually created upstream recently. Without this, any ingest that recovers a
-// backlog — like the multi-frame decoder landing in #3523, which picks up
-// animated climbs first published as far back as 2021 — would spam every
-// follower of those setters with years-old climbs presented as new.
-const NOTIFY_MAX_CLIMB_AGE_DAYS = 30;
-
-/**
- * Whether a newly-inserted canonical should notify the setter's followers.
- * A climb with no parseable upstream `createdAt` is treated as new, matching
- * the behaviour before this gate existed. Pure + exported for unit testing.
- */
-export function shouldNotifyForNewCanonical(createdAt: string | null | undefined, now: Date): boolean {
-  if (!createdAt) {
-    return true;
-  }
-  const createdMs = Date.parse(createdAt);
-  if (Number.isNaN(createdMs)) {
-    return true;
-  }
-  return now.getTime() - createdMs <= NOTIFY_MAX_CLIMB_AGE_DAYS * 24 * 60 * 60 * 1000;
-}
+export { shouldNotifyForNewCanonical } from './catalog-climb';
 
 // Mutable per-(canonical, angle) stat accumulator. kilterCount is summed across
 // every source UUID that resolves to the canonical; the display fields are
@@ -523,10 +510,8 @@ function aliasUpsertSelect(rows: NewAliasRow[]): SQL {
  * groups. A process kill between the climbs insert and any later step left
  * `board_climbs` rows committed (is_listed=true, hold_fingerprint set) with
  * no `board_climb_holds` rows and NULL `required_set_ids`/`compatible_size_ids`.
- * Worse, the next cycle's UUID-identity short-circuit in `syncBoardLayoutGroup`
- * matches these stranded rows by uuid and skips all hold/fingerprint
- * re-derivation forever — there is no self-heal path, so the gap is permanent
- * per affected climb. Wrapping the whole flush in one `db.transaction` makes
+ * The next cycle sees a matching fingerprint, so it cannot detect those
+ * missing derived rows. Wrapping the whole flush in one transaction makes
  * it all-or-nothing: either every row for this batch lands, or none does and
  * the climb is re-attempted (and re-derived from scratch) on the next cycle.
  *
@@ -616,7 +601,15 @@ export async function flushKilterLayoutBatch(
 export type ExistingClimbMeta = { isListed: boolean | null; userId: string | null; isDraft: boolean | null };
 
 /** One board_climbs row as the layout index loads it. */
-export type LayoutCatalogClimbRow = ExistingClimbMeta & { uuid: string; fingerprint: string | null };
+export type LayoutCatalogClimbRow = ExistingClimbMeta & {
+  uuid: string;
+  fingerprint: string | null;
+  isBoardseshAuthored: boolean;
+  synced: boolean;
+  framesCount: number | null;
+  animatedFrames?: string | null;
+  draftDetails?: DraftDetails | null;
+};
 
 /**
  * One board layout's existing catalog, loaded once so dedup runs in memory.
@@ -631,7 +624,7 @@ export type LayoutCatalogIndex = {
   /** hold_fingerprint → canonical uuid. The first row seen for a fingerprint wins. */
   fingerprintToCanonical: Map<string, string>;
   /** canonical uuid (as stored) → listing/ownership/draft state. */
-  existingCanonicalMeta: Map<string, ExistingClimbMeta>;
+  existingCanonicalMeta: Map<string, LayoutCatalogClimbRow>;
   /**
    * lower(uuid) of every canonical that already has its self-alias. Shared by
    * every layout in a run (see loadKilterSelfAliasLower) and grown as staging
@@ -654,11 +647,11 @@ export function buildLayoutCatalogIndex(input: {
 }): LayoutCatalogIndex {
   const existingByLowerUuid = new Map<string, string>();
   const fingerprintToCanonical = new Map<string, string>();
-  const existingCanonicalMeta = new Map<string, ExistingClimbMeta>();
+  const existingCanonicalMeta = new Map<string, LayoutCatalogClimbRow>();
   for (const row of input.climbRows) {
     existingByLowerUuid.set(row.uuid.toLowerCase(), row.uuid);
-    existingCanonicalMeta.set(row.uuid, { isListed: row.isListed, userId: row.userId, isDraft: row.isDraft });
-    if (row.fingerprint && !fingerprintToCanonical.has(row.fingerprint)) {
+    existingCanonicalMeta.set(row.uuid, row);
+    if (!row.isDraft && row.fingerprint && !fingerprintToCanonical.has(row.fingerprint)) {
       fingerprintToCanonical.set(row.fingerprint, row.uuid);
     }
   }
@@ -727,13 +720,7 @@ async function loadLayoutCatalogIndex(
   existingSelfAliasLower: Set<string>,
 ): Promise<LayoutCatalogIndex> {
   const climbRows = await db
-    .select({
-      uuid: boardClimbs.uuid,
-      fingerprint: boardClimbs.holdFingerprint,
-      isListed: boardClimbs.isListed,
-      userId: boardClimbs.userId,
-      isDraft: boardClimbs.isDraft,
-    })
+    .select(catalogClimbColumns)
     .from(boardClimbs)
     .where(and(eq(boardClimbs.boardType, KILTER), eq(boardClimbs.layoutId, layoutId)));
 
@@ -811,15 +798,14 @@ export function stageCatalogClimb(
   const { index, batch, result, openSkips, climbUuidToCanonical, canonicalsToRelist } = context;
   const lowerUuid = climb.climbUuid.toLowerCase();
 
-  // 1. UUID identity — the Grips catalog inherited Aurora's climb UUIDs, so
-  //    most incoming climbs already exist as their own canonical. Match on
-  //    UUID *before* parsing climb_concat: existing climbs keep their
-  //    backfilled holds + fingerprint (no need to re-derive), it skips
-  //    parsing for the ~80% UUID-matched majority. The fingerprint dedup
-  //    map is pre-seeded from the DB load, so nothing is lost by not
-  //    re-fingerprinting existing rows here.
+  // Reconcile existing UUIDs before staging so even an earlier alias in
+  // this response sees the current fingerprint. A failed draft promotion
+  // must stay private, including its stats and self-alias.
   const existingUuid = index.existingByLowerUuid.get(lowerUuid);
   if (existingUuid) {
+    if (index.existingCanonicalMeta.get(existingUuid)?.isDraft) {
+      return 'identity';
+    }
     climbUuidToCanonical.set(lowerUuid, existingUuid);
     const resolvedByIdentity = openSkips.get(lowerUuid);
     if (resolvedByIdentity) {
@@ -952,24 +938,8 @@ export function stageCatalogClimb(
     uuid: climb.climbUuid,
     boardType: KILTER,
     layoutId: index.layoutId,
-    setterId: null,
-    setterUsername: climb.username,
-    name: climb.name,
-    description: climb.description ?? '',
-    // Derive the structured no_match characteristic from the Aurora "No match"
-    // description convention (carried through the Kilter Grips catalog too).
-    characteristics: isNoMatchClimb(climb.description) ? [CLIMB_CHARACTERISTICS.NO_MATCH] : null,
-    edgeLeft: climb.edgeLeft,
-    edgeRight: climb.edgeRight,
-    edgeBottom: climb.edgeBottom,
-    edgeTop: climb.edgeTop,
-    framesCount: climb.frameCount,
-    framesPace: climb.framesPace,
-    frames,
-    isDraft: climb.isDraft,
-    isListed: climb.isListed,
+    ...catalogClimbFields(climb, frames, fingerprint),
     createdAt: climb.createdAt,
-    holdFingerprint: fingerprint,
   });
   for (const hold of holds) {
     batch.newHoldRows.push({
@@ -1015,6 +985,8 @@ async function relistCanonicals(db: DrizzleDb, canonicalUuids: string[]): Promis
         and(
           eq(boardClimbs.boardType, KILTER),
           isNull(boardClimbs.userId),
+          eq(boardClimbs.isBoardseshAuthored, false),
+          sql`${boardClimbs.isDraft} IS NOT TRUE`,
           // IS NOT TRUE, not `= false`: is_listed is nullable and search filters
           // on `is_listed = true`, so a NULL row is just as invisible as a false
           // one. shouldRelistFoldedCanonical classifies NULL as re-listable; a
@@ -1049,6 +1021,7 @@ type SyncBoardLayoutGroupArgs = {
   holeToPlacement: Map<number, number>;
   /** The run-wide self-alias set (loadKilterSelfAliasLower). */
   existingSelfAliasLower: Set<string>;
+  draftUuids: Set<string>;
   /** Collects climbs Kilter tagged with the wrong layout, for the final reroute pass. */
   reroute: RerouteContext;
   /** Announces a flush's new canonicals inside that flush's transaction. */
@@ -1083,11 +1056,20 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
 
   // lower(sourceUuid) → canonicalUuid, for routing stats. Spans the whole group.
   const climbUuidToCanonical = new Map<string, string>();
+  const deferred: { context: StageCatalogClimbContext; unseen: KilterCatalogClimb[]; count: number }[] = [];
+  const drafts: KilterCatalogClimb[] = [];
   for (const gripsLayoutUuid of gripsLayoutUuids) {
     const climbs = await withToken(state, (token) => fetchLayoutClimbs(token, gripsLayoutUuid, state.signal));
 
+    const listed = climbs.filter(isPublishedCatalogClimb);
+    result.climbsSeen += listed.length;
+    for (const climb of climbs) {
+      if (climb.isDraft === true) {
+        drafts.push(climb);
+      }
+    }
+    await refreshCatalogHolds({ climbs: listed, index, deletedLowerUuids, write, notify, log });
     const batch = createStagingBatch();
-    const newCanonicalsBefore = result.newCanonicals.length;
     const context: StageCatalogClimbContext = {
       index,
       sourceLayoutUuid: gripsLayoutUuid,
@@ -1100,20 +1082,32 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
       result,
       now: groupStartedAt,
     };
-    for (const climb of climbs) {
-      if (!climb.isListed || climb.isDraft || climb.isDeleted) {
-        continue;
+    // A later endpoint for this same board layout may edit the owner of
+    // a fingerprint. Retain only unknown UUIDs until all owners are current.
+    const unseen = [];
+    for (const climb of listed) {
+      const key = climb.climbUuid.toLowerCase();
+      if (index.existingByLowerUuid.has(key)) {
+        stageCatalogClimb(climb, context);
+      } else if (!args.draftUuids.has(key)) {
+        unseen.push(climb);
       }
-      result.climbsSeen += 1;
+    }
+    deferred.push({ context, unseen, count: climbs.length });
+  }
+
+  for (const { context, unseen, count } of deferred) {
+    const { batch, sourceLayoutUuid: gripsLayoutUuid } = context;
+    const newCanonicalsBefore = result.newCanonicals.length;
+    for (const climb of unseen) {
       stageCatalogClimb(climb, context);
     }
-
     // Flush this Grips layout. Order matters: climbs before holds (FK) before
     // aliases (canonical FK). Stats are deferred to the group-level pass.
     // The whole flush runs in one transaction — a crash/kill between steps
     // must never leave a canonical committed without its holds/aliases/denorm
-    // columns (see #3538: a stranded climb matches on UUID identity on every
-    // later run and never gets its holds re-derived). The flush's setter
+    // columns (see #3538: a fingerprint cannot reveal missing derived
+    // rows). The flush's setter
     // notifications commit with it too: once these canonicals exist, no later
     // run sees them as new, so a run that stopped before an end-of-run
     // notification batch would have left them unannounced for good.
@@ -1125,34 +1119,24 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
     result.canonicalsInserted += batch.newClimbInserts.length;
     result.aliasesUpserted += batch.aliasRows.length;
     log(
-      `[kilter-catalog] layout ${gripsLayoutUuid}: ${climbs.length} climbs, +${batch.newClimbInserts.length} canonical, +${batch.aliasRows.length} aliases`,
+      `[kilter-catalog] layout ${gripsLayoutUuid}: ${count} climbs, +${batch.newClimbInserts.length} canonical, +${batch.aliasRows.length} aliases`,
     );
   }
 
-  // Re-list synced canonicals the current catalog pull proves are on the wall.
-  // Two paths feed this set, and they are protected differently:
-  //
-  // 1. The FOLD path — a live-listed Grips climb fingerprint-matched this
-  //    canonical. Ordering vs deletions: reconcileDeletions runs LAST in
-  //    syncKilterCatalog (after every layout group), so it is the authority
-  //    within a cycle. The fold leaves the canonical with ≥2 aliases: the
-  //    folded one, plus its self-alias, which stageCatalogClimb stages into the
-  //    same batch when the canonical is one of the ~6k that never got one. So
-  //    even if the same cycle's /delteduuids names it, the deletion pass
-  //    classifies it as skippedCanonicalWithAliases (it still backs a live
-  //    alias) and does NOT re-unlist it — correct, because a live alias proves
-  //    the wall position exists. That staged self-alias is what makes the
-  //    invariant true: without it the canonical misses the alias-graph lookup
-  //    entirely and the direct-uuid fallback re-unlists it every cycle. A
-  //    genuinely-dead canonical (no live folded alias) never reaches the fold,
-  //    so it cannot resurrect a truly-deleted climb.
-  // 2. The IDENTITY path — Kilter listed the same uuid on /climbs/all. That
-  //    argument does NOT hold here: the canonical usually has only its own
-  //    self-alias, so the deletion pass would re-unlist it in the same cycle
-  //    and the two would fight forever. decideIdentityRelist is what keeps them
-  //    apart: a uuid on this run's /delteduuids is blocked (and counted in
-  //    relistsBlockedByDeletionHistory) instead of re-listed, and with no
-  //    deletion list at all nothing is re-listed through this path.
+  // A public version always wins over a stale draft in another response.
+  await refreshCatalogHolds({
+    climbs: drafts,
+    index,
+    deletedLowerUuids,
+    write,
+    notify,
+    log,
+    draftUuids: args.draftUuids,
+  });
+
+  // A folded alias keeps its canonical live during deletion reconciliation
+  // because the fold also ensures a self-alias. A UUID match alone has no
+  // such protection, so decideIdentityRelist checks the deletion list first.
   if (canonicalsToRelist.size > 0) {
     const relistedCount = await write((tx) => relistCanonicals(tx, [...canonicalsToRelist]));
     result.canonicalsRelisted += relistedCount;
@@ -1389,22 +1373,14 @@ async function ingestRerouteCandidatesForLayout(input: {
   // second time), plus the target layout's rows carrying a candidate
   // fingerprint, so a reroute folds onto an existing canonical instead of
   // duplicating it.
-  const climbColumns = {
-    uuid: boardClimbs.uuid,
-    layoutId: boardClimbs.layoutId,
-    fingerprint: boardClimbs.holdFingerprint,
-    isListed: boardClimbs.isListed,
-    userId: boardClimbs.userId,
-    isDraft: boardClimbs.isDraft,
-  };
   const uuidRows = await db
-    .select(climbColumns)
+    .select(catalogClimbColumns)
     .from(boardClimbs)
     .where(and(eq(boardClimbs.boardType, KILTER), inArray(sql`lower(${boardClimbs.uuid})`, candidateLowerUuids)));
   const fingerprintRows =
     candidateFingerprints.length > 0
       ? await db
-          .select(climbColumns)
+          .select(catalogClimbColumns)
           .from(boardClimbs)
           .where(
             and(
@@ -1435,6 +1411,14 @@ async function ingestRerouteCandidatesForLayout(input: {
     holeToPlacement,
   });
 
+  await refreshCatalogHolds({
+    climbs: candidates.map(({ climb }) => climb),
+    index,
+    deletedLowerUuids,
+    write,
+    notify: input.notify,
+    log,
+  });
   const batch = createStagingBatch();
   const climbUuidToCanonical = new Map<string, string>();
   const canonicalsToRelist = new Set<string>();
@@ -1692,6 +1676,7 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   // Loaded once for the whole run; see loadKilterSelfAliasLower.
   const existingSelfAliasLower = byBoardLayout.size > 0 ? await loadKilterSelfAliasLower(args.db) : new Set<string>();
 
+  const draftUuids = await loadDraftUuids(args.db);
   for (const [boardLayoutId, gripsLayoutUuids] of byBoardLayout) {
     args.signal?.throwIfAborted();
     const groupResult = await syncBoardLayoutGroup({
@@ -1699,6 +1684,7 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
       write,
       state,
       boardLayoutId,
+      draftUuids,
       gripsLayoutUuids,
       openSkips,
       deletedLowerUuids,

@@ -1,34 +1,29 @@
 // Both the play drawer and standalone sheets keep this form mounted while
 // Instagram opens, so the posted link can be attached on return.
-import { useScopedSheetError } from '../hooks/use-scoped-sheet-error';
 import { InlineSheetError } from './InlineSheetError';
 import { useUnsavedSheetGuard } from '../hooks/use-unsaved-sheet-guard';
-import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from './AccessibleBottomSheetTextInput';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, View, StyleSheet, type ViewInstance } from 'react-native';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
+import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
-import { isBetaVideoUrl, isInstagramShareUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { ModalSheet } from './ModalSheet';
 import { Text } from './Text';
 import { Button } from './Button';
 import { SheetTopBar } from './SheetTopBar';
-import { useSheetScrollIntoView } from './sheet-scroll-into-view';
+import { BetaUrlField } from './beta-link/BetaUrlField';
+import { useBetaLinkForm } from './beta-link/use-beta-link-form';
 import { openInstagram } from '../lib/instagram';
 import { climbShareTarget } from '../lib/climb-share-target';
 import { useHighlightShare } from '../hooks/use-highlight-share';
 import { track } from '../lib/analytics';
-import { useAttachBetaLink } from '../lib/graphql/hooks';
-import { extractGraphqlMessage } from '../lib/graphql/extract-error-message';
 import { useToast } from '../providers/toast-provider';
 import { useTheme } from '../providers/theme-provider';
 import { spacing, borderRadius } from '../theme/tokens';
-import { textStyles } from '../theme/typography';
 import { LARGE_SNAP_POINTS } from './sheet-snap-points';
 
 const BetaReelLauncher = lazy(() => import('./highlight-share/BetaReelLauncher'));
@@ -62,7 +57,6 @@ export function AddBetaVideoSheet({
   const { t } = useTranslation('session');
   const { showToast } = useToast();
   const { systemColors } = useTheme();
-  const [url, setUrl] = useState('');
   const shareHighlights = useHighlightShare();
   const target = useMemo(
     () =>
@@ -72,13 +66,24 @@ export function AddBetaVideoSheet({
     [visible, climb, shareHighlights, boardName, layoutId, sizeId, setIds, angle],
   );
 
-  const attach = useAttachBetaLink();
-
-  const { submitError, setSubmitError, clearError } = useScopedSheetError(climb?.uuid ?? 'beta', visible && !!climb);
+  const climbUuid = climb?.uuid;
+  const linkTarget = useMemo(
+    () => (climbUuid === undefined ? null : { boardName, climbUuid, angle }),
+    [boardName, climbUuid, angle],
+  );
+  const handleAttached = useCallback(() => {
+    showToast(t('mobile.betaVideos.attachSuccess'), 'success');
+    onClose();
+  }, [showToast, t, onClose]);
+  const { url, change, reset, invalid, canSubmit, isPending, submit, submitError, setSubmitError } = useBetaLinkForm({
+    target: linkTarget,
+    visible,
+    onAttached: handleAttached,
+  });
   const guard = useUnsavedSheetGuard({
     visible: visible && !!climb,
     dirty: url.length > 0,
-    busy: attach.isPending,
+    busy: isPending,
     onClose,
     scope: climb?.uuid,
   });
@@ -98,10 +103,9 @@ export function AddBetaVideoSheet({
   }, [climb, angle, boardName, layoutId]);
 
   const handleFullyDismissed = useCallback(() => {
-    setUrl('');
-    clearError();
+    reset();
     onFullyDismissed?.();
-  }, [onFullyDismissed, clearError]);
+  }, [onFullyDismissed, reset]);
 
   const handleCopyCaption = useCallback(async () => {
     if (!caption || !climb) {
@@ -133,50 +137,11 @@ export function AddBetaVideoSheet({
     }
   }, [caption, climb, boardName, showToast, t, setSubmitError]);
 
-  const trimmed = url.trim();
-  const hasInput = trimmed.length > 0;
-  const isValid = hasInput && isBetaVideoUrl(trimmed);
-  // Only nag once they've typed something that fails the pattern.
-  const showError = hasInput && !isValid;
-
-  const handleSubmit = useCallback(() => {
-    if (!climb || !isValid || attach.isPending) {
-      return;
-    }
-    setSubmitError(null);
-    attach.mutate(
-      {
-        boardType: boardName,
-        climbUuid: climb.uuid,
-        link: trimmed,
-        angle,
-      },
-      {
-        onSuccess: () => {
-          let platform: 'TikTok' | 'Instagram' | 'Unknown' = 'Unknown';
-          if (isTikTokUrl(trimmed)) {
-            platform = 'TikTok';
-          } else if (isInstagramUrl(trimmed) || isInstagramShareUrl(trimmed)) {
-            platform = 'Instagram';
-          }
-          track(SHARED_EVENTS.BetaVideoAdded, { boardType: boardName, climbUuid: climb.uuid, platform });
-          showToast(t('mobile.betaVideos.attachSuccess'), 'success');
-          setUrl('');
-          onClose();
-        },
-        onError: (error: unknown) => {
-          setSubmitError(extractGraphqlMessage(error) ?? t('mobile.betaVideos.attachError'));
-        },
-      },
-    );
-  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError]);
-
   // A form: large, so the field and its keyboard both fit (HIG Sheets).
   const snapPoints = LARGE_SNAP_POINTS;
-  const submitDisabled = !isValid || attach.isPending;
 
   // Once a link is being entered, Attach is the primary action.
-  const instagramVariant = hasInput ? 'outlined' : 'filled';
+  const instagramVariant = url.trim() ? 'outlined' : 'filled';
   const captionCard = (
     <View style={[styles.captionBox, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
       <Text variant="subheadline" style={styles.caption}>
@@ -213,9 +178,9 @@ export function AddBetaVideoSheet({
       trailing={{
         kind: 'confirm',
         label: t('mobile.betaVideos.submitButton'),
-        onPress: handleSubmit,
-        disabled: submitDisabled,
-        loading: attach.isPending,
+        onPress: submit,
+        disabled: !canSubmit,
+        loading: isPending,
         prominent: true,
       }}
     />
@@ -241,12 +206,10 @@ export function AddBetaVideoSheet({
           </Text>
           <BetaUrlField
             value={url}
-            invalid={showError}
-            onChangeText={(next) => {
-              setUrl(next);
-              setSubmitError(null);
-            }}
-            onSubmit={handleSubmit}
+            invalid={invalid}
+            placeholder={t('mobile.betaVideos.urlPlaceholder')}
+            onChangeText={change}
+            onSubmit={submit}
           />
         </View>
 
@@ -286,70 +249,6 @@ export function AddBetaVideoSheet({
   );
 }
 
-type BetaUrlFieldProps = {
-  value: string;
-  /** Shows the invalid-URL message under the input. */
-  invalid: boolean;
-  onChangeText: (next: string) => void;
-  onSubmit: () => void;
-};
-
-/** The paste field and its error. The wrapper scrolls above the keyboard, so
- *  the error clears it too. */
-function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldProps) {
-  const { t } = useTranslation('session');
-  const { systemColors, brandColors } = useTheme();
-  const fieldRef = useRef<ViewInstance>(null);
-  const scrollIntoView = useSheetScrollIntoView();
-  const [focused, setFocused] = useState(false);
-  const handleFocus = useCallback(() => {
-    setFocused(true);
-  }, []);
-  const handleBlur = useCallback(() => {
-    setFocused(false);
-  }, []);
-  // The error line grows the wrapper after the focus reveal measured it, so
-  // scroll again to keep the error above the keyboard. `follow`, not `reveal`:
-  // it never moves the sheet's detent.
-  const handleLayout = useCallback(() => {
-    if (focused && fieldRef.current) {
-      scrollIntoView?.follow(fieldRef.current);
-    }
-  }, [focused, scrollIntoView]);
-  return (
-    <View ref={fieldRef} style={styles.urlField} onLayout={handleLayout}>
-      <BottomSheetTextInput
-        value={value}
-        onChangeText={onChangeText}
-        sheetRevealTargetRef={fieldRef}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        accessibilityLabel={t('mobile.betaVideos.urlPlaceholder')}
-        placeholder={t('mobile.betaVideos.urlPlaceholder')}
-        placeholderTextColor={systemColors.secondaryLabel}
-        keyboardType="url"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="send"
-        onSubmitEditing={onSubmit}
-        style={[
-          styles.input,
-          {
-            color: systemColors.label,
-            backgroundColor: systemColors.secondaryGroupedBackground,
-            borderColor: focused ? brandColors.primary : systemColors.separator,
-          },
-        ]}
-      />
-      {invalid && (
-        <Text variant="footnote" color={brandColors.error}>
-          {t('mobile.betaVideos.urlInvalid')}
-        </Text>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: spacing[4],
@@ -372,15 +271,5 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     width: '100%',
-  },
-  input: {
-    borderWidth: 2,
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[3],
-    fontSize: textStyles.callout.fontSize,
-  },
-  urlField: {
-    gap: spacing[1],
   },
 });

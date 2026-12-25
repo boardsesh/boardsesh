@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   localEncoderDockerfile,
+  localSecrets,
   localWranglerConfig,
   splitCertificate,
   type VideoWranglerConfig,
@@ -42,6 +43,17 @@ describe('dev:video', () => {
   it('refuses a Dockerfile or host it cannot edit safely', () => {
     expect(() => localEncoderDockerfile('FROM scratch\n', host)).toThrow('USER uid:gid');
     expect(() => localEncoderDockerfile(dockerfile, { ...host, name: "a'; rm -rf /" })).toThrow('plain hostname');
+  });
+
+  it('makes both secrets once, also for a folder from before the second one', () => {
+    const token = `HOSTED_BETA_SERVICE_TOKEN=${'a'.repeat(64)}`;
+    let made = 0;
+    const create = () => String(++made).repeat(64);
+    const first = localSecrets('', create);
+    expect(first).toBe(`HOSTED_BETA_SERVICE_TOKEN=${'1'.repeat(64)}\nHOSTED_BETA_PLAYBACK_KEY=${'2'.repeat(64)}\n`);
+    expect(localSecrets(first, create)).toBe(first);
+    expect(localSecrets(`${token}\n`, create)).toBe(`${token}\nHOSTED_BETA_PLAYBACK_KEY=${'3'.repeat(64)}\n`);
+    expect(localSecrets(`${token}\nHOSTED_BETA_PLAYBACK_KEY=short\n`, create)).toContain('4'.repeat(64));
   });
 
   it('separates the certificate chain from the key', () => {

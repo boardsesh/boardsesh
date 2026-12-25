@@ -8,11 +8,14 @@ const SELF_CONTAINED_SHARED_PACKAGES = [
   'gym-finder',
   'community-roles',
   'directory-moderation',
+  'contribution-points',
   'consent',
   'kiosk',
   'comp-scoring',
   'i18n',
   'email',
+  'video-compare',
+  'video-edit',
 ] as const;
 
 type SelfContainedTypecheckTask = `typecheck:${(typeof SELF_CONTAINED_SHARED_PACKAGES)[number]}`;

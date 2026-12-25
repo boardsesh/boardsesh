@@ -3,6 +3,7 @@
 import type { SocialEntityType } from './comments';
 import type { ProposalType } from './proposals';
 import type { DirectoryNotice } from './directory-reports';
+import type { ClimbVideoNotice } from './climb-video-reports';
 
 export type NotificationType =
   | 'app_feedback_reply'
@@ -40,7 +41,17 @@ export type NotificationType =
   | 'board_access_requested'
   | 'board_access_approved'
   | 'logbook_import_arrived'
-  | 'year_recap_ready';
+  | 'year_recap_ready'
+  | 'climb_video_hidden'
+  | 'climb_video_taken_down'
+  | 'climb_video_stays_down'
+  | 'climb_video_restored'
+  | 'climb_video_report_resolved'
+  | 'climber_report_answered'
+  | 'beta_link_taken_off'
+  | 'beta_link_report_taken_off'
+  | 'beta_link_report_left_on'
+  | 'referral_milestone';
 
 export type Notification = {
   uuid: string;
@@ -70,6 +81,8 @@ export type Notification = {
   sprayResetOfWallUuid?: string | null;
   /** What a directory notification (reports, staff actions on boards) is about. */
   directoryNotice?: DirectoryNotice | null;
+  /** What a `climb_video_*` notification is about. */
+  climbVideoNotice?: ClimbVideoNotice | null;
   isRead: boolean;
   createdAt: string;
 };
@@ -133,6 +146,8 @@ export type GroupedNotification = {
   sprayResetOfWallUuid?: string | null;
   /** What a directory notification (reports, staff actions on boards) is about. */
   directoryNotice?: DirectoryNotice | null;
+  /** What a `climb_video_*` notification is about. */
+  climbVideoNotice?: ClimbVideoNotice | null;
   isRead: boolean;
   createdAt: string;
 };

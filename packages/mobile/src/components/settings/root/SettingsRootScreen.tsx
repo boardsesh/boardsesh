@@ -14,6 +14,7 @@ import { gradeFormatOptions } from '../climbs/climbs-model';
 import { restLengthSummary } from '../timers/timers-model';
 import { useSetting } from '../../../settings';
 import { useDeveloperSettingsAccess } from '../developer/use-developer-settings-access';
+import { useVideosPage } from '../videos/use-videos-page';
 import { SETTINGS_ROOT_ROUTES } from './settings-pages';
 import { buildSettingsRootModel } from './settings-root-model';
 import { useSyncIssuesSection } from './use-sync-issues';
@@ -34,6 +35,7 @@ export function SettingsRootScreen() {
   const { allowed: showDeveloper } = useDeveloperSettingsAccess();
   const { show: showQaPreviews } = useQaMenu();
   const [restTargetSeconds] = useSetting('restTimerTargetSeconds');
+  const showVideos = Boolean(useVideosPage());
 
   // Whether this build can draw the Boardsesh look at all. Without it every
   // board renders Classic, so the value must say Classic, not the Aura look
@@ -66,6 +68,7 @@ export function SettingsRootScreen() {
         syncIssues,
         visible: {
           account: isAuthenticated,
+          videos: showVideos,
           earlyAccess: showQaPreviews,
           developer: showDeveloper,
         },
@@ -84,6 +87,7 @@ export function SettingsRootScreen() {
       t,
       syncIssues,
       isAuthenticated,
+      showVideos,
       showQaPreviews,
       showDeveloper,
       boardLookLabel,

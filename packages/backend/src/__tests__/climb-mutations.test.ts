@@ -871,8 +871,8 @@ describe('climb mutations', () => {
       makeCtx(),
     );
 
-    expect(insertCalls).toHaveLength(1);
-    expect(insertCalls[0].values).toMatchObject({
+    expect(insertCalls.map((call) => call.table)).toEqual([dbSchema.contributionDirty, dbSchema.boardClimbStats]);
+    expect(insertCalls[1].values).toMatchObject({
       boardType: 'kilter',
       climbUuid: 'climb-1',
       angle: 35,

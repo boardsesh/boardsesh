@@ -1,8 +1,9 @@
+import { INSTALL_REFERRER_RESULT_KEY, playResultStored, stripReferralName } from './referrals/play';
 import { installReferrerNative, type NativeInstallReferrerResult } from '../../modules/install-referrer/src/index';
 import { setPersonProperties, track } from './analytics';
 import { reportError } from './error-reporting';
 import { getPreference, setPreference } from './preference-store';
-import { isAttributionPublicationGranted } from './consent-state';
+import { isAttributionAuthorityGranted, isAttributionPublicationGranted } from './consent-state';
 
 // Android-only: Play Install Referrer is a Play Store mechanism with no iOS
 // equivalent in this PR (an iOS equivalent — SKAdNetwork / Apple Search Ads
@@ -15,7 +16,6 @@ import { isAttributionPublicationGranted } from './consent-state';
 export const INSTALL_ATTRIBUTED_EVENT = 'Install Attributed';
 
 const INSTALL_REFERRER_FETCHED_KEY = 'installReferrerFetched';
-const INSTALL_REFERRER_RESULT_KEY = 'installReferrerResult';
 const INSTALL_REFERRER_PUBLISHED_KEY = 'installReferrerPublished';
 
 // In-memory guard against a concurrent overlapping call — e.g. if the mount
@@ -82,7 +82,8 @@ export function classifyInstallChannel(parsed: ParsedInstallReferrer): InstallCh
   return 'unknown';
 }
 
-// Fetch-once-ever, cache-the-flag, never-throw. `fetchNative` is injectable so
+// The Play read requires explicit consent but works even when PostHog is blocked.
+// Publishing analytics still needs its separate SDK-ready check. `fetchNative` is injectable so
 // tests can supply a fake result without mocking the native module resolver.
 //
 // Nothing is read before the climber's own Allow. Reading the referrer is
@@ -95,7 +96,7 @@ export async function maybeFetchAndAttachInstallReferrer(
   fetchNative: () => Promise<NativeInstallReferrerResult | null> = () =>
     installReferrerNative?.getInstallReferrer() ?? Promise.resolve(null),
 ): Promise<void> {
-  if (!isAttributionPublicationGranted()) {
+  if (!isAttributionAuthorityGranted()) {
     return;
   }
   if (fetchInFlight) {
@@ -110,7 +111,7 @@ export async function maybeFetchAndAttachInstallReferrer(
     }
 
     // Consent can be withdrawn while the preference read is in flight.
-    if (!isAttributionPublicationGranted()) {
+    if (!isAttributionAuthorityGranted()) {
       return;
     }
     const result = await fetchNative();
@@ -122,6 +123,7 @@ export async function maybeFetchAndAttachInstallReferrer(
     // on the next launch.
     if (result) {
       await setPreference(INSTALL_REFERRER_RESULT_KEY, result);
+      playResultStored();
     }
     await setPreference(INSTALL_REFERRER_FETCHED_KEY, true);
     if (!result) {
@@ -168,7 +170,7 @@ export async function publishStoredInstallReferrer(): Promise<void> {
     // a new-install count either — `install_begin_timestamp` says when Play
     // saw the install.
     setPersonProperties(undefined, {
-      install_referrer_raw: parsed.raw,
+      install_referrer_raw: stripReferralName(parsed.raw),
       install_source: parsed.source,
       install_medium: parsed.medium,
       install_campaign: parsed.campaign,

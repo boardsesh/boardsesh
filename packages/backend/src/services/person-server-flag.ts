@@ -29,6 +29,13 @@ const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 export type PersonServerFlag = {
   /** Whether the flag is on for this distinct id. Never throws. */
   isEnabledFor: (distinctId: string) => Promise<boolean>;
+  /**
+   * The answer without waiting, for code that holds row locks: the override,
+   * else the last answer PostHog gave for this id, even a stale one. Null when
+   * there is none. A stale or missing answer starts a refresh in the
+   * background, so the next call usually knows. Never throws.
+   */
+  answerNow: (distinctId: string) => boolean | null;
   resetForTests: () => void;
 };
 
@@ -121,20 +128,47 @@ export function createPersonServerFlag(flagKey: string): PersonServerFlag {
     answers.set(cacheKey, { enabled, expiresAt: Date.now() + FLAG_CACHE_MS });
   }
 
-  async function isEnabledFor(distinctId: string): Promise<boolean> {
+  /** The override's answer, or the cache key and endpoint to ask; null when the flag reads as off. */
+  function locate(distinctId: string): { override: boolean } | { cacheKey: string; apiKey: string; url: URL } | null {
     if (!distinctId || distinctId.trim() !== distinctId) {
-      return false;
+      return null;
     }
     const override = parseFeatureFlagOverrides(process.env[FEATURE_FLAG_OVERRIDES_ENV])[flagKey];
     if (override !== undefined) {
-      return override;
+      return { override };
     }
     const apiKey = process.env.POSTHOG_PROJECT_KEY?.trim() || process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
     const url = flagsUrl();
     if (!apiKey || !url) {
+      return null;
+    }
+    return { cacheKey: JSON.stringify([apiKey, url.href, distinctId]), apiKey, url };
+  }
+
+  function answerNow(distinctId: string): boolean | null {
+    const target = locate(distinctId);
+    if (target === null) {
       return false;
     }
-    const cacheKey = JSON.stringify([apiKey, url.href, distinctId]);
+    if ('override' in target) {
+      return target.override;
+    }
+    const cached = answers.get(target.cacheKey);
+    if (!cached || cached.expiresAt <= Date.now()) {
+      void isEnabledFor(distinctId);
+    }
+    return cached ? cached.enabled : null;
+  }
+
+  async function isEnabledFor(distinctId: string): Promise<boolean> {
+    const target = locate(distinctId);
+    if (target === null) {
+      return false;
+    }
+    if ('override' in target) {
+      return target.override;
+    }
+    const { cacheKey, apiKey, url } = target;
     const cached = answers.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.enabled;
@@ -163,6 +197,7 @@ export function createPersonServerFlag(flagKey: string): PersonServerFlag {
 
   return {
     isEnabledFor,
+    answerNow,
     resetForTests: () => {
       answers.clear();
       pending.clear();

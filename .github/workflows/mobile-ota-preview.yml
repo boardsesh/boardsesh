@@ -96,6 +96,7 @@ concurrency:
     mobile-ota-preview-lifecycle-${{
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event.action == 'closed' || !(startsWith(github.base_ref, 'release/ios/') || startsWith(github.base_ref, 'release/android/'))) &&
        github.event.pull_request.number) ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.pr) ||
       github.run_id }}
@@ -149,10 +150,10 @@ jobs:
   # dispatcher selects, gated instead by dispatch REQUIRING REPO WRITE ACCESS — that is
   # what makes the fork / on-demand path safe.
   gate:
-    # Skip unrelated comments (issue_comment fires on every comment in the repo).
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'pull_request' ||
+      (github.event_name == 'pull_request' && (github.event.action == 'closed' ||
+       !(startsWith(github.base_ref, 'release/ios/') || startsWith(github.base_ref, 'release/android/')))) ||
       (github.event_name == 'issue_comment' &&
        github.event.issue.pull_request != null &&
        github.event.comment.body == '/ota-preview')
@@ -222,9 +223,6 @@ jobs:
             // directly; for comment / dispatch we resolve it via the API below.
             let headSha = '';
 
-            const { nativeAppAffectingPaths } =
-              await import(`${process.env.GITHUB_WORKSPACE}/scripts/lib/app-build-inputs.mjs`);
-
             // Paths that can move the native fingerprint, and therefore turn a
             // platform native-only mid-PR. Mirrors the native-input globs the
             // screenshot app cache is keyed on in mobile-screenshots-ios.yml.
@@ -257,6 +255,8 @@ jobs:
             // with durable deployment context: a new revision, changed bases, or an
             // incomplete previous attempt reset before publishing runtime variants.
             const hasMobileChanges = async (number) => {
+              const { nativeAppAffectingPaths } =
+                await import(`${process.env.GITHUB_WORKSPACE}/scripts/lib/app-build-inputs.mjs`);
               const files = await github.paginate(github.rest.pulls.listFiles, {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -340,9 +340,7 @@ jobs:
               headSha = '';
             }
 
-            // Dispatch publishes only carried a PR number. Reconcile closed PRs
-            // and open PRs with no remaining mobile changes to cleanup,
-            // and pin the exact current SHA while no secrets are in scope.
+            // Closed PRs still use normal cleanup. Maintenance previews have their own platform and source.
             if (action === 'publish' && !headSha) {
               const { data: prData } = await github.rest.pulls.get({
                 owner: context.repo.owner, repo: context.repo.repo, pull_number: Number(prNumber),
@@ -352,6 +350,8 @@ jobs:
                 action = 'cleanup';
                 cleanupReason = 'closed';
                 headSha = prData.head.sha;
+              } else if (/^release\/(ios|android)\//.test(prData.base?.ref ?? '')) {
+                action = 'skip';
               } else if (!(await hasMobileChanges(prNumber))) {
                 action = 'cleanup';
                 cleanupReason = 'no-mobile';
@@ -365,8 +365,7 @@ jobs:
             // writes entries every branch and PR reads, so it must never execute PR
             // code. Only a pull_request run (PR-scoped) or a ci-sandbox dispatch
             // publishes; anywhere else the `handoff` job re-dispatches this workflow
-            // on a throwaway sandbox branch at the same trusted commit.
-            // Keep the prefix in step with scripts/lib/ci-sandbox.cjs.
+            // on a throwaway branch at the same commit (scripts/lib/ci-sandbox.cjs).
             const sandboxPrefix = `refs/heads/ci-sandbox/ota-preview/pr-${prNumber}/`;
             const onSandbox = Boolean(prNumber) && context.ref.startsWith(sandboxPrefix) &&
               /^[1-9][0-9]*$/.test(context.ref.slice(sandboxPrefix.length));

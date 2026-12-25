@@ -3,6 +3,8 @@
 export type PublicUserProfile = {
   isPrivate?: boolean;
   canViewActivity?: boolean;
+  /** Whether the viewer blocks this climber. Absent where a query did not ask. */
+  isBlockedByMe?: boolean;
   id: string;
   displayName?: string;
   avatarUrl?: string;
@@ -10,6 +12,8 @@ export type PublicUserProfile = {
   followerCount: number;
   followingCount: number;
   isFollowedByMe: boolean;
+  /** Their rung and lifetime contribution points; null when not shown (#8409). */
+  contributionStanding?: { rung: number; lifetimePoints: number } | null;
 };
 
 export type FollowConnection = {
