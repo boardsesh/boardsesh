@@ -129,6 +129,9 @@ describe('ProfileBetaShelf collapse', () => {
     expect([card.getAttribute('data-size'), card.getAttribute('data-on')]).toEqual(['compact', 'climber']);
     expect(getByTestId('shelf-scroll').children).toHaveLength(2);
     fireEvent.click(card);
-    expect(opened).toHaveBeenCalledWith({ video: { id: 'video-1' } });
+    expect(opened).toHaveBeenCalledWith({
+      video: { id: 'video-1' },
+      list: { videos: [{ id: 'video-1' }], from: { kind: 'climber', userId: 'user-1', pageSize: undefined } },
+    });
   });
 });

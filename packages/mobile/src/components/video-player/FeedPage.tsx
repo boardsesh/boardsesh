@@ -6,22 +6,19 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
-import { AppMenu } from '../AppMenu';
-import { ChromeIconButton } from '../ChromeIconButton';
-import { storyColors } from '../story-player/story-palette';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
 import type { Size } from '../video-compare/stage-layout';
 import type { Playback } from '../video-compare/use-deck';
-import { overVideo } from './over-video';
 import { PageBar } from './PageBar';
 import { pageLayout } from './page-layout';
 import { PageScrubber, SCRUBBER_ABOVE } from './PageScrubber';
+import { PageTop } from './PageTop';
 import { usePageGestures } from './use-page-gestures';
 import { useStudy, type UnderFinger } from './use-study';
 import { useTapFlash } from './use-tap-flash';
-import { WatchStage, type StageNotice, type WatchStill } from './WatchStage';
+import { WatchStage, type PageTurns, type StageNotice, type WatchStill } from './WatchStage';
 
 const FADE_MS = 160;
 /** How far up the video the dark behind the names starts, at the usual text size. */
@@ -52,13 +49,17 @@ type FeedPageProps = PageParts & {
   notice: StageNotice | null;
   /** False when no video is going to come. */
   hasControls: boolean;
+  /** The one in front of them. Half of the next one shows during a swipe, and that half does nothing. */
+  isActive: boolean;
+  /** To the videos before and after this one. */
+  turns?: PageTurns;
   /** The video. */
   children?: ReactNode;
 };
 
 /**
  * One video on a whole screen. It knows nothing about the page before or after it: whoever shows several
- * decides which of them plays (`VideoPage`), and keeps for all of them what outlives one video, like the sound.
+ * decides which of them plays (`VideoPager`), and keeps for all of them what outlives one video, like the sound.
  */
 export function FeedPage({
   label,
@@ -73,10 +74,11 @@ export function FeedPage({
   finger,
   notice,
   hasControls,
+  isActive,
+  turns,
   children,
 }: FeedPageProps) {
   const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const layout = useMemo(() => pageLayout({ width, height }, insets, size), [width, height, insets, size]);
@@ -92,7 +94,7 @@ export function FeedPage({
     deck.toggle();
   }, [flash, isPaused, deck]);
   const gesture = usePageGestures({
-    isEnabled: ready,
+    isEnabled: ready && isActive,
     width: video.width,
     total: timeline.total,
     playhead,
@@ -117,27 +119,7 @@ export function FeedPage({
   );
   return (
     <View style={styles.page}>
-      <View style={[styles.top, { top: layout.top, left: insets.left + 16, right: insets.right + 16 }]}>
-        <ChromeIconButton
-          icon="close"
-          onPress={onClose}
-          accessibilityLabel={common('actions.close')}
-          color={storyColors.progress}
-          style={overVideo.circle}
-        />
-        {menu.length > 0 ? (
-          <View style={[styles.menu, overVideo.circle]}>
-            <AppMenu
-              iconName="more"
-              iconAppearance="plain"
-              iconColor={storyColors.progress}
-              accessibilityLabel={t('compare.options')}
-              actions={menu}
-              onSelectIndex={(index) => menu[index]?.onSelect()}
-            />
-          </View>
-        ) : null}
-      </View>
+      <PageTop top={layout.top} menu={menu} onClose={onClose} />
       <WatchStage
         label={label}
         room={room}
@@ -145,12 +127,15 @@ export function FeedPage({
         still={still}
         notice={notice}
         gesture={gesture}
+        isActive={isActive}
+        turns={turns}
         tap={ready ? { hint: isPaused ? t('compare.play') : t('compare.pause'), run: toggle } : null}
       >
         {children}
       </WatchStage>
       <Animated.View
-        style={[styles.over, isAway ? styles.untouchable : styles.betweenTouchable, fadeStyle]}
+        // Also nothing to press in the names or on the rail of a page that is only half in view.
+        style={[styles.over, isAway || !isActive ? styles.untouchable : styles.betweenTouchable, fadeStyle]}
         accessibilityElementsHidden={isAway}
         importantForAccessibility={isAway ? 'no-hide-descendants' : 'auto'}
         testID="page-words"
@@ -182,6 +167,7 @@ export function FeedPage({
               elapsed={view.elapsed}
               loop={view.loop}
               isBig={isPaused || isStudying}
+              disabled={!isActive}
               onGrab={grab}
               onSeek={deck.seek}
               onRelease={release}
@@ -196,7 +182,7 @@ export function FeedPage({
               looping={view.loop !== null}
               elapsed={view.elapsed}
               total={timeline.total}
-              disabled={!ready}
+              disabled={!ready || !isActive}
               sound={sound}
               onToggle={deck.toggle}
               onNudge={nudge}
@@ -212,15 +198,6 @@ export function FeedPage({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#000' },
-  /** First for a screen reader, and still in front of the video. */
-  top: {
-    position: 'absolute',
-    zIndex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    pointerEvents: 'box-none',
-  },
-  menu: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   over: { ...StyleSheet.absoluteFill },
   untouchable: { pointerEvents: 'none' },
   betweenTouchable: { pointerEvents: 'box-none' },

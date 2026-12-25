@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
@@ -16,6 +16,8 @@ const TakenDownSheet = lazy(() => import('./TakenDownSheet'));
 type VideoTrustOptions = Pick<VideoToWatch, 'board' | 'whyFirst' | 'review'> & {
   video: ShownVideo;
   generation: number;
+  /** The one in front of them. */
+  isActive: boolean;
   canReport: boolean;
   /** Both are for its own climber, from the page that says why it was taken down. */
   save: (() => void) | null;
@@ -34,6 +36,7 @@ export function useVideoTrust({
   whyFirst = false,
   review,
   generation,
+  isActive,
   canReport,
   save,
   remove,
@@ -46,7 +49,15 @@ export function useVideoTrust({
   const { climber, climb, isMine } = video;
   const isTheirs = !isMine && climber !== null && review === undefined;
 
-  const report = useReportVideo(video, generation, onClose);
+  const isInFront = useRef(isActive);
+  isInFront.current = isActive;
+  /** A report can land after they swiped on, and the video they are watching by then has nothing to do with it. */
+  const closeAfterReport = useCallback(() => {
+    if (isInFront.current) {
+      onClose();
+    }
+  }, [onClose]);
+  const report = useReportVideo(video, generation, closeAfterReport);
   const wall = useTakeOffWall(video, review ? undefined : board, generation, onClose);
   const rules = useVideoRules();
   const why = useTakenDown(video, generation, whyFirst);

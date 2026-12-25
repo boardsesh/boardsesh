@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { board as openedOn, button, climb, held, isListOld, isPlaying, menu, open, tap } from './trust-harness';
 import { app } from './fake-app';
+import { list } from './fake-list';
 import { CREW_BOARD, HOME_WALL, NAMED_BOARD, takenDown } from '../../../dev/fixtures/videos';
 import { myRow, post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow } from '../../../lib/climb-videos/shown-video';
@@ -74,6 +75,26 @@ describe('Change board', () => {
     expect(where()).toBe('Kilter Board');
     await tap('Change board');
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
+  });
+
+  it('still has it when they come back to its page, after a swipe so far that the page was gone', async () => {
+    offers(NAMED_BOARD, HOME_WALL);
+    saves(NAMED_BOARD);
+    const mine = shownRow(myRow({ board: HOME_WALL }));
+    const others = [2, 3, 4, 5].map((number) => shownRow(row({ id: `video-${number}` })));
+    await open(mine, { list: { videos: [mine, ...others], from: { kind: 'climber', userId: 'kim' } } });
+    await tap('Change board');
+    await tap(PLACE, 'radio');
+    for (const index of [1, 2, 3]) {
+      await list.dragsTo(index);
+    }
+    expect(screen.queryByTestId('page 0')).toBeNull();
+    for (const index of [2, 1, 0]) {
+      await list.dragsTo(index);
+    }
+    expect(within(screen.getByTestId('page 0')).getByTestId('whose').textContent).toBe(PLACE);
+    await tap('Change board');
+    expect(screen.getByRole('radio', { checked: true }).textContent).toBe(PLACE);
   });
 
   it('sends nothing for the one it has already', async () => {

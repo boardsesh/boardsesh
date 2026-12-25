@@ -7,7 +7,15 @@ import { app, resetApp } from './fake-app';
 // The player with everything about reports, blocks and take-downs on it, for the tests of those. Import this
 // before anything of the app: it is what puts the stand-ins in place.
 
-vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('react-native', async () => ({
+  ...(await import('../../video-post/__tests__/fake-native')).reactNative,
+  FlatList: (await import('./fake-list')).PageList,
+}));
+vi.mock(
+  'react-native-reanimated',
+  async () => (await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
+);
+vi.mock('react-native-gesture-handler', async () => (await import('./fake-gestures')).gestureHandler);
 vi.mock('expo-router', () => ({
   router: { push: () => {} },
   useIsFocused: () => true,
@@ -55,6 +63,10 @@ vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => null }))
 vi.mock('../../create-climb/use-player-dismiss-and-wait', () => ({
   usePlayerDismissAndWait: () => async () => ({ status: app.dismissed }),
 }));
+vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-app')).modules.betaVideos);
+vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
+vi.mock('../EndPage', () => ({ ClimbEnd: () => null, ClimberEnd: () => null }));
+vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/use-video-rules', () => ({
   useVideoRules: () => ({ rulesAccepted: true, ask: () => {}, sheet: null, isOpen: false }),
 }));
@@ -64,7 +76,7 @@ vi.mock('../../video-compare/ComparePage', async () => {
   return {
     CompareGetting: ({ words, ...bar }: { words: string } & Parameters<typeof CompareTopBar>[0]) => (
       <>
-        <CompareTopBar {...bar} />
+        <CompareTopBar {...bar} menu={[]} />
         {words}
       </>
     ),
@@ -158,10 +170,10 @@ export const button = (name: string) => screen.getByRole<HTMLButtonElement>('but
 
 export async function open(video: ShownVideo, from: Partial<VideoToWatch> = { climb, board }) {
   openVideo({ video, ...from });
-  // Another element each time, or React would leave the page as it is.
+  // Another way to close each time, or React would leave the page as it is.
   const page = () => (
     <QueryClientProvider client={client}>
-      <VideoScreen id="video-1" onClose={closed} />
+      <VideoScreen id="video-1" onClose={() => closed()} />
     </QueryClientProvider>
   );
   const view = render(page());
