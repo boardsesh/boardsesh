@@ -814,5 +814,32 @@
     "occupied": "Eine Begehung pro Boulder. Zum Ersetzen öffne das Video und lösche die veröffentlichte Kopie oder stoppe den Upload. Deine privaten Versuche bleiben in deiner Mediathek.",
     "open": "Video öffnen",
     "failed": "Das Video lässt sich nicht öffnen. Prüfe deine Verbindung und versuche es erneut."
+  },
+  "bulk": {
+    "position": "Video {{index}} von {{total}}",
+    "unreviewed": "Noch zu prüfen",
+    "attempt": "Versuch",
+    "ascent": "Getoppt",
+    "resume": "Videos prüfen ({{number}})",
+    "importing": "Importiere {{index}} von {{total}}",
+    "more": "Videos hinzufügen",
+    "save": "{{number}} speichern",
+    "choose": "Boulder wählen",
+    "wall": "Um {{time}} beleuchtet",
+    "logged": "Um {{time}} eingetragen",
+    "unknown": "Aufnahmezeit unbekannt",
+    "skip": "Überspringen",
+    "undo": "Rückgängig",
+    "private": "Markierungen bleiben privat. Keine neuen Einträge im Routenbuch.",
+    "remove": "Dieses Video aus der Auswahl entfernen?",
+    "original": "Das Original bleibt in deinen Fotos.",
+    "suggested": "Vorschlag",
+    "remaining": "Noch {{number}} zu prüfen",
+    "ready": "Bereit zum Speichern",
+    "saved": "In „Meine Versuche“ gespeichert ({{number}})",
+    "review": "Videos prüfen",
+    "same": "Vorherigen Boulder verwenden",
+    "finish": "In „Meine Versuche“ speichern ({{number}})",
+    "recent": "Letzte Boulder"
   }
 }

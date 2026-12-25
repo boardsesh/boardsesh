@@ -814,5 +814,32 @@
     "occupied": "每条线路可以发布一个完攀视频。要替换视频，请打开视频并删除已发布的副本，或停止上传。视频库中的私人尝试视频会保留。",
     "open": "打开视频",
     "failed": "无法打开此视频。检查网络连接后重试。"
+  },
+  "bulk": {
+    "position": "第 {{index}} 个视频，共 {{total}} 个",
+    "unreviewed": "待确认",
+    "attempt": "尝试",
+    "ascent": "完攀",
+    "resume": "回看视频（{{number}}）",
+    "importing": "正在导入第 {{index}} 个，共 {{total}} 个",
+    "more": "添加视频",
+    "save": "保存 {{number}} 个",
+    "choose": "选择线路",
+    "wall": "{{time}} 亮灯",
+    "logged": "{{time}} 记录",
+    "unknown": "拍摄时间未知",
+    "skip": "跳过",
+    "undo": "撤销",
+    "private": "标签仅自己可见。不会新增攀爬记录。",
+    "remove": "从待确认列表中移除此视频？",
+    "original": "原视频会保留在相册里。",
+    "suggested": "推荐",
+    "remaining": "还剩 {{number}} 个待确认",
+    "ready": "可以保存了",
+    "saved": "已保存到「我的尝试」（{{number}}）",
+    "review": "回看视频",
+    "same": "沿用上一条线路",
+    "finish": "保存到「我的尝试」（{{number}}）",
+    "recent": "最近的线路"
   }
 }

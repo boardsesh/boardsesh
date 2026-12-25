@@ -68,6 +68,28 @@ export class Catalog {
     if ((await this.setting('owner')) !== ownerKey) {
       throw new Error('Archive unavailable');
     }
+    // Additive to v1 so an older app can still read its library. Inbox files are
+    // invisible to project cleanup and personal sync until a review is committed.
+    // Both tables use the same movie path. Reserve inbox IDs even when a cloud
+    // restore supplies the UUID (including a case change on iOS).
+    await this.db.execAsync(`CREATE TABLE IF NOT EXISTS review (
+      id TEXT PRIMARY KEY NOT NULL,
+      filmedMs INTEGER,
+      addedAt INTEGER NOT NULL,
+      durationMs INTEGER NOT NULL,
+      width INTEGER NOT NULL,
+      height INTEGER NOT NULL,
+      bytes INTEGER NOT NULL,
+      outcome TEXT CHECK(outcome IN ('send','try')),
+      project TEXT,
+      state TEXT NOT NULL CHECK(state IN ('importing','ready','missing','removing'))
+    );
+    CREATE TRIGGER IF NOT EXISTS protect_review_movie BEFORE INSERT ON clips
+      WHEN EXISTS(SELECT 1 FROM review WHERE id=lower(NEW.id))
+      BEGIN SELECT RAISE(ABORT, 'Recording still in review'); END;
+    CREATE TRIGGER IF NOT EXISTS protect_filed_movie BEFORE INSERT ON review
+      WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
+      BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;`);
   }
 
   async setting(key: string) {

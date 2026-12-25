@@ -1,3 +1,5 @@
+import { Paths } from 'expo-file-system';
+import { discardVideo } from '../../lib/video-compare/comparison-store';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
@@ -43,4 +45,49 @@ export async function importAttempts(archive: Destination, project: AttemptProje
     }
   }
   return { saved, total: picked.length };
+}
+
+/** Photos can return a mix of playable, blank and inaccessible assets. Probe only one at a time. */
+export async function importForReview(
+  archive: Pick<Archive, 'current' | 'importForReview'>,
+  progress: (index: number, total: number) => void,
+  active: () => boolean,
+) {
+  const picked = await pickVideos(50);
+  const imported = new Set<string>();
+  try {
+    for (const [index, { uri }] of picked.entries()) {
+      if (!active() || !archive.current()) {
+        break;
+      }
+      progress(index + 1, picked.length);
+      try {
+        const checked = await lookAtVideo(uri, nowMs());
+        if (typeof checked === 'string' || !active() || !archive.current()) {
+          continue;
+        }
+        const { video, filmedMs } = checked;
+        const clip = await archive.importForReview({
+          uri,
+          width: video.width,
+          height: video.height,
+          durationMs: video.seconds * 1000,
+          recordedAt: filmedMs ?? undefined,
+        });
+        imported.add(clip.id);
+      } catch {
+        // A picker/provider exception can contain the private filename. Only report the count.
+      }
+    }
+    return { imported, total: picked.length };
+  } finally {
+    // The picker materializes the full selection up front. Dispose only its cache
+    // copies, including those we never reached after a switch or interrupted read.
+    const cache = Paths.cache.uri.replace(/\/?$/, '/');
+    for (const { uri } of picked) {
+      if (uri.startsWith(cache) && !uri.includes('..')) {
+        discardVideo(uri);
+      }
+    }
+  }
 }

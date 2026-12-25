@@ -24,7 +24,7 @@ function remember(archive: Archive, key: string, frame: VideoThumbnail) {
   cache.set(archive, frames);
 }
 
-type Props = { archive: Archive; attempt: Attempt; compact?: boolean };
+type Props = { archive: Archive; attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local'>; compact?: boolean };
 
 export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact }: Props) {
   const { systemColors } = useTheme();

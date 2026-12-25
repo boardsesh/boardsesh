@@ -31,6 +31,7 @@ const key = (attempt: Attempt) => attempt.id;
 
 export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const { t } = useTranslation('video');
+  const { t: session } = useTranslation('session');
   const { t: common } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
@@ -162,7 +163,14 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
           archive={archive}
           onClose={cancel}
           onSaved={(updated) => {
-            setSelected((before) => before.map((clip) => (clip.id === updated.id ? updated : clip)));
+            setSelected((before) =>
+              selectionAfterMark(
+                before.map((clip) => (clip.id === updated.id ? updated : clip)),
+                updated.id,
+                updated.outcome,
+                filters,
+              ),
+            );
             cancel();
           }}
         />
@@ -193,7 +201,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
           ListHeaderComponent={
             <View style={styles.stack}>
               <Text variant="title2" accessibilityRole="header">
-                {project.climbName}
+                {project.climbName || session('detail.unknownClimb')}
               </Text>
               <Text variant="subheadline" color={systemColors.secondaryLabel}>
                 {t('attempts.private')}

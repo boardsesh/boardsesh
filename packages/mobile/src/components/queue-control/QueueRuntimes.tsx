@@ -1,3 +1,4 @@
+import { ReviewWallCache } from '../../lib/attempts/match-wall-cache';
 import { ArchiveRuntime } from '../../lib/attempts/ArchiveRuntime';
 import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
@@ -42,6 +43,7 @@ export function QueueRuntimes() {
       {/* Climb videos (#9148): sends which ones they watched. */}
       <VideoWatchRuntime />
       <ArchiveRuntime />
+      <ReviewWallCache />
     </>
   );
 }

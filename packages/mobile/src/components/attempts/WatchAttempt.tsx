@@ -9,6 +9,7 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { OutcomeButtons } from './OutcomeButtons';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { storyColors } from '../story-player/story-palette';
@@ -24,7 +25,9 @@ type Props = Viewing & { archive: Archive; onClose: () => void; onSaved: (attemp
 
 export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props) {
   const { t } = useTranslation('video');
+  const { t: session } = useTranslation('session');
   const [tool, setTool] = useState<'trim' | 'cover'>('trim');
+  const [outcome, setOutcome] = useState(attempt.outcome);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const names = useControlNames();
@@ -54,7 +57,8 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
     true,
   );
   show.current = showAt;
-  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: saving, onClose });
+  const dirty = editor.isEdited || outcome !== attempt.outcome;
+  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty, busy: saving, onClose });
   useEffect(() => {
     if (!focused) {
       pause();
@@ -76,7 +80,7 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
     setFailed(false);
     try {
       const edit = editor.read();
-      const patch = { ...edit.trim, coverMs: coverTime(edit) };
+      const patch = { ...edit.trim, outcome, coverMs: coverTime(edit) };
       await archive.update(attempt.id, patch);
       if (archive.current()) {
         onSaved({ ...attempt, ...patch });
@@ -91,10 +95,10 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
     <AlwaysDark>
       <View style={styles.stage}>
         <SheetTopBar
-          title={attempt.climbName}
+          title={attempt.climbName || session('detail.unknownClimb')}
           leading={{ kind: 'back', onPress: requestClose, disabled: saving }}
           trailing={
-            editor.isEdited
+            dirty
               ? { kind: 'confirm', label: t('attempts.save'), onPress: save, loading: saving, prominent: true }
               : undefined
           }
@@ -124,6 +128,7 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
               }}
             />
           </View>
+          <OutcomeButtons outcome={outcome} disabled={saving} onMark={setOutcome} />
           <View style={styles.strip}>
             <EditStrip
               clipMs={clipMs}

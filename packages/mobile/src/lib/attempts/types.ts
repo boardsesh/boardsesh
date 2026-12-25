@@ -62,33 +62,11 @@ const positive = (input: unknown): input is number =>
 export const validId = (id: unknown): id is string =>
   typeof id === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id);
 
-/** Extract only known fields. A manifest must never supply a path or change storage state. */
-export function readClip(input: unknown): Clip {
+export function readProject(input: unknown): AttemptProject {
   if (input && typeof input === 'object') {
-    const {
-      id,
-      boardName,
-      climbUuid,
-      climbName,
-      layoutId,
-      angle,
-      isMirror,
-      sessionId,
-      tickUuid,
-      recordedAt,
-      attemptNumber,
-      outcome,
-      durationMs,
-      width,
-      height,
-      bytes,
-      startMs,
-      endMs,
-      coverMs,
-      postId,
-    } = input as Partial<Clip>;
+    const { boardName, climbUuid, climbName, layoutId, angle, isMirror, sessionId, tickUuid } =
+      input as Partial<AttemptProject>;
     if (
-      validId(id) &&
       bounded(boardName) &&
       bounded(climbUuid) &&
       typeof climbName === 'string' &&
@@ -99,21 +77,41 @@ export function readClip(input: unknown): Clip {
       Math.abs(angle) <= 180 &&
       typeof isMirror === 'boolean' &&
       (sessionId === null || bounded(sessionId)) &&
-      (tickUuid === null || (bounded(tickUuid) && !tickUuid.startsWith('temp-'))) &&
-      positive(recordedAt) &&
-      recordedAt < 8640000000000000 &&
+      (tickUuid === null || (bounded(tickUuid) && !tickUuid.startsWith('temp-')))
+    ) {
+      return { boardName, climbUuid, climbName, layoutId, angle, isMirror, sessionId, tickUuid };
+    }
+  }
+  throw new Error('Invalid attempt project');
+}
+
+export function readMedia(input: Partial<Pick<Clip, 'durationMs' | 'width' | 'height' | 'bytes'>>) {
+  const { durationMs, width, height, bytes } = input;
+  if (!positive(durationMs) || !positive(width) || !positive(height) || !positive(bytes)) {
+    throw new Error('Invalid attempt media');
+  }
+  return { durationMs, width, height, bytes };
+}
+
+export const validTimestamp = (input: unknown): input is number => positive(input) && input < 8640000000000000;
+
+/** Extract only known fields. A manifest must never supply a path or change storage state. */
+export function readClip(input: unknown): Clip {
+  if (input && typeof input === 'object') {
+    const clip = input as Partial<Clip>;
+    const { id, recordedAt, attemptNumber, outcome, startMs, endMs, coverMs, postId } = clip;
+    const media = readMedia(clip);
+    if (
+      validId(id) &&
+      validTimestamp(recordedAt) &&
       positive(attemptNumber) &&
       (outcome === 'try' || outcome === 'send') &&
-      positive(durationMs) &&
-      positive(width) &&
-      positive(height) &&
-      positive(bytes) &&
       typeof startMs === 'number' &&
       Number.isFinite(startMs) &&
       startMs >= 0 &&
       typeof endMs === 'number' &&
       startMs < endMs &&
-      endMs <= durationMs &&
+      endMs <= media.durationMs &&
       typeof coverMs === 'number' &&
       startMs <= coverMs &&
       coverMs <= endMs &&
@@ -121,21 +119,11 @@ export function readClip(input: unknown): Clip {
     ) {
       return {
         id,
-        boardName,
-        climbUuid,
-        climbName,
-        layoutId,
-        angle,
-        isMirror,
-        sessionId,
-        tickUuid,
+        ...readProject(clip),
         recordedAt,
         attemptNumber,
         outcome,
-        durationMs,
-        width,
-        height,
-        bytes,
+        ...media,
         startMs,
         endMs,
         coverMs,

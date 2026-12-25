@@ -12,14 +12,13 @@ import { publishArchive, type Archive } from './use-archive';
 
 let closing = Promise.resolve();
 
-/** No file or provider access while disabled. Never surface a native error carrying a path. */
+/** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
-  const enabled = useFeatureFlag('attempt-archive') === true;
   const personal = useFeatureFlag('attempt-personal-storage') === true;
   const { isAuthenticated, isLoading } = useAuth();
   const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
   useEffect(() => {
-    if (!enabled || !isAuthenticated || isLoading || !canCompareVideos) {
+    if (!isAuthenticated || isLoading || !canCompareVideos) {
       return;
     }
     let cancelled = false;
@@ -69,6 +68,6 @@ export function ArchiveRuntime() {
       stop();
       retire();
     };
-  }, [enabled, personal, generation, isAuthenticated, isLoading]);
+  }, [personal, generation, isAuthenticated, isLoading]);
   return null;
 }

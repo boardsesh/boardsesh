@@ -814,5 +814,32 @@
     "occupied": "Un encadene por bloque. Para sustituirlo, abre el vídeo y borra la copia publicada o detén la subida. Tus intentos privados se quedan en tu biblioteca.",
     "open": "Abrir vídeo",
     "failed": "No se ha podido abrir este encadene. Comprueba tu conexión y vuelve a intentarlo."
+  },
+  "bulk": {
+    "position": "Vídeo {{index}} de {{total}}",
+    "unreviewed": "Por revisar",
+    "attempt": "Intento",
+    "ascent": "Encadenado",
+    "resume": "Revisar vídeos ({{number}})",
+    "importing": "Importando {{index}} de {{total}}",
+    "more": "Añadir vídeos",
+    "save": "Guardar {{number}}",
+    "choose": "Elegir un bloque",
+    "wall": "Iluminado a las {{time}}",
+    "logged": "Registrado a las {{time}}",
+    "unknown": "Hora de grabación desconocida",
+    "skip": "Omitir",
+    "undo": "Deshacer",
+    "private": "Tus etiquetas son privadas. No se añaden registros al logbook.",
+    "remove": "¿Quitar este vídeo de la revisión?",
+    "original": "El original se queda en tus fotos.",
+    "suggested": "Sugerido",
+    "remaining": "Por revisar ({{number}})",
+    "ready": "Listo para guardar",
+    "saved": "Guardados en Mis intentos ({{number}})",
+    "review": "Revisar vídeos",
+    "same": "Usar el bloque anterior",
+    "finish": "Guardar en Mis intentos ({{number}})",
+    "recent": "Bloques recientes"
   }
 }

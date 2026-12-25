@@ -4,14 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { useArchive, useArchiveRevision, type Archive } from '../../../lib/attempts/use-archive';
 import type { ProjectUsage } from '../../../lib/attempts/types';
 import { formatStorageSize } from '../../../lib/format-storage-size';
+import { openReview, useReviewSummary } from '../../attempts/open-review';
 import { openAttempts } from '../../attempts/open-attempts';
 import type { MoreSection, MoreRow } from '../../MoreForm.types';
 
 /** No analytics wrapper. Names and project sizes belong only on this device. */
 export function useArchiveSections(): MoreSection[] {
   const { t } = useTranslation('video');
+  const { t: session } = useTranslation('session');
   const archive = useArchive();
   const revision = useArchiveRevision();
+  const inbox = useReviewSummary(archive);
   const [usage, setUsage] = useState<{ archive: Archive; projects: ProjectUsage[] | null }>();
   const [listed, setListed] = useState(20);
   useEffect(() => {
@@ -55,7 +58,7 @@ export function useArchiveSections(): MoreSection[] {
     .map(({ climbName, boardName, climbUuid, count, localBytes, cloudBytes }, index) => ({
       key: 'project-' + index,
       kind: 'nav',
-      label: climbName,
+      label: climbName || session('detail.unknownClimb'),
       subtitle: t('storage.amount', {
         number: count,
         local: formatStorageSize(localBytes),
@@ -81,8 +84,19 @@ export function useArchiveSections(): MoreSection[] {
       title: t('attempts.title'),
       footer: t('storage.local'),
       rows: [
-        { kind: 'value', key: 'count', label: t('storage.count'), value: String(total('count')) },
-        { kind: 'value', key: 'local', label: t('attempts.device'), value: formatStorageSize(total('localBytes')) },
+        {
+          kind: 'nav',
+          key: 'import',
+          label: inbox.count ? t('bulk.resume', { number: inbox.count }) : t('attempts.import'),
+          onPress: () => openReview(archive),
+        },
+        { kind: 'value', key: 'count', label: t('storage.count'), value: String(total('count') + inbox.count) },
+        {
+          kind: 'value',
+          key: 'local',
+          label: t('attempts.device'),
+          value: formatStorageSize(total('localBytes') + inbox.bytes),
+        },
         { kind: 'value', key: 'provider', label: t('storage.provider'), value: formatStorageSize(total('cloudBytes')) },
       ],
     },

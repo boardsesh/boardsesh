@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AttemptProject } from '../../../lib/attempts/types';
-import { importAttempts, saveTake } from '../attempt-import';
+import { importAttempts, importForReview, saveTake } from '../attempt-import';
 
-const picker = vi.hoisted(() => ({ pick: vi.fn(), inspect: vi.fn() }));
+const picker = vi.hoisted(() => ({ pick: vi.fn(), inspect: vi.fn(), discard: vi.fn() }));
+vi.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache' } } }));
+vi.mock('../../../lib/video-compare/comparison-store', () => ({ discardVideo: picker.discard }));
 vi.mock('../../video-compare/pick-videos', () => ({ pickVideos: picker.pick }));
 vi.mock('../../../lib/share-video/look-at-video', () => ({ lookAtVideo: picker.inspect }));
 const archive = { current: vi.fn(), importVideo: vi.fn() };
@@ -68,5 +70,41 @@ describe('Saving recordings and imports', () => {
     archive.current.mockReturnValueOnce(true);
     await expect(saveTake(archive, project, 'photo')).rejects.toThrow('Video unavailable');
     expect(archive.importVideo).not.toHaveBeenCalled();
+  });
+});
+
+describe('Selecting recordings for review', () => {
+  it('retains an unknown filming time, handles a corrupt middle file and leaves originals alone', async () => {
+    const stage = vi.fn().mockResolvedValueOnce({ id: 'one' }).mockResolvedValueOnce({ id: 'two' });
+    const progress = vi.fn();
+    picker.inspect.mockResolvedValueOnce({ ...measured, filmedMs: null }).mockResolvedValueOnce('empty');
+    picker.pick.mockResolvedValue([
+      { uri: 'file:///cache/ImagePicker/first' },
+      { uri: 'file:///cache/bad' },
+      { uri: 'file:///library/last' },
+    ]);
+    const result = await importForReview({ ...archive, importForReview: stage }, progress, () => true);
+    expect(picker.pick).toHaveBeenCalledWith(50);
+    expect(result).toEqual({ total: 3, imported: new Set(['one', 'two']) });
+    expect(stage.mock.calls[0][0].recordedAt).toBeUndefined();
+    expect(stage.mock.calls[1][0].recordedAt).toBe(1000);
+    expect(progress).toHaveBeenLastCalledWith(3, 3);
+    expect(picker.discard.mock.calls.flat()).toEqual(['file:///cache/ImagePicker/first', 'file:///cache/bad']);
+  });
+  it('disposes unprocessed picker copies when the account changes during inspection', async () => {
+    const stage = vi.fn();
+    picker.pick.mockResolvedValue([
+      { uri: 'file:///cache/one' },
+      { uri: 'file:///cache/two' },
+      { uri: 'file:///cache-backup/three' },
+    ]);
+    picker.inspect.mockImplementationOnce(() => {
+      archive.current.mockReturnValue(false);
+      return measured;
+    });
+    await importForReview({ ...archive, importForReview: stage }, vi.fn(), () => true);
+    expect(stage).not.toHaveBeenCalled();
+    expect(picker.inspect).toHaveBeenCalledTimes(1);
+    expect(picker.discard.mock.calls.flat()).toEqual(['file:///cache/one', 'file:///cache/two']);
   });
 });

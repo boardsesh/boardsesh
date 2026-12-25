@@ -8,6 +8,16 @@ import { finishRemoval } from './cleanup';
 import { Catalog, parseRow } from './catalog';
 import { notifyArchive } from './changes';
 import {
+  discardReview,
+  editReview,
+  fileReview,
+  reviewClips,
+  reviewSummary,
+  stageReview,
+  type ReviewClip,
+  type ReviewPatch,
+} from './review';
+import {
   readClip,
   validId,
   type Attempt,
@@ -175,26 +185,107 @@ export class Archive {
         coverMs: 0,
         postId: null,
       });
-      const disposable = file.uri.startsWith(Paths.cache.uri.replace(/\/?$/, '/'));
-      const destination = new File(this.root, clip.id + (disposable ? '.incoming' : '.copy'));
-      if (Paths.availableDiskSpace < (disposable ? 0 : bytes) + 1024 * 1024) {
-        throw new Error('Storage full');
-      }
-      await this.catalog.stage(clip);
-      this.assertCurrent();
-      // Only a camera/picker cache copy can be moved. Never move a file in a personal folder.
-      if (disposable) {
-        await file.move(destination);
-      } else {
-        await file.copy(destination);
-      }
-      if (!destination.exists || destination.size !== bytes) {
-        throw new Error('Incomplete clip');
-      }
-      await destination.move(this.movie(clip.id));
+      await this.storeMovie(clip.id, file, bytes, () => this.catalog.stage(clip));
       await this.catalog.setState(clip.id, 'ready');
       this.changed();
       return { ...clip, local: true, cloud: false };
+    });
+  }
+
+  private async storeMovie(id: string, file: File, bytes: number, stage: () => Promise<void>) {
+    const disposable = file.uri.startsWith(Paths.cache.uri.replace(/\/?$/, '/'));
+    const destination = new File(this.root, id + (disposable ? '.incoming' : '.copy'));
+    if (Paths.availableDiskSpace < (disposable ? 0 : bytes) + 1024 * 1024) {
+      throw new Error('Storage full');
+    }
+    this.assertCurrent();
+    await stage();
+    this.assertCurrent();
+    // Only a camera/picker cache copy can be moved. Never move a file in a personal folder.
+    if (disposable) {
+      await file.move(destination);
+    } else {
+      await file.copy(destination);
+    }
+    if (!destination.exists || destination.size !== bytes) {
+      throw new Error('Incomplete clip');
+    }
+    await destination.move(this.movie(id));
+  }
+
+  importForReview(source: ImportSource): Promise<ReviewClip> {
+    return this.run(async () => {
+      const file = new File(source.uri);
+      const clip: ReviewClip = {
+        id: randomUUID().toLowerCase(),
+        filmedMs: source.recordedAt == null ? null : Math.round(source.recordedAt),
+        addedAt: Date.now(),
+        width: source.width,
+        height: source.height,
+        durationMs: Math.round(source.durationMs),
+        bytes: file.size,
+        outcome: null,
+        project: null,
+      };
+      await this.storeMovie(clip.id, file, clip.bytes, () => stageReview(this.catalog.db, clip));
+      await this.catalog.db.runAsync("UPDATE review SET state='ready' WHERE id=?", [clip.id]);
+      notifyArchive();
+      return clip;
+    });
+  }
+
+  reviewClips() {
+    return this.run(async () => {
+      const clips = await reviewClips(this.catalog.db);
+      for (const clip of clips) {
+        this.assertCurrent();
+        const file = this.movie(clip.id);
+        const knownMissing = this.damaged.has(clip.id);
+        try {
+          if (file.exists && file.size === clip.bytes) {
+            this.damaged.delete(clip.id);
+          } else {
+            this.damaged.add(clip.id);
+            clip.missing = true;
+          }
+          if (knownMissing !== !!clip.missing) {
+            await this.catalog.db.runAsync('UPDATE review SET state=? WHERE id=?', [
+              clip.missing ? 'missing' : 'ready',
+              clip.id,
+            ]);
+            notifyArchive();
+          }
+        } catch {
+          // A locked or unavailable file must not stop the rest of a review.
+          clip.missing = true;
+        }
+      }
+      return clips;
+    });
+  }
+
+  reviewSummary() {
+    return this.run(() => reviewSummary(this.catalog.db));
+  }
+
+  updateReview(ids: readonly string[], patch: ReviewPatch) {
+    return this.run(async () => {
+      await this.batch(ids, (id) => editReview(this.catalog.db, id, patch));
+      notifyArchive();
+    });
+  }
+
+  finishReview(ids: readonly string[]) {
+    return this.run(async () => {
+      await this.batch(ids, (id) => fileReview(this, id));
+      this.changed();
+    });
+  }
+
+  discardReview(id: string) {
+    return this.run(async () => {
+      await discardReview(this, id);
+      notifyArchive();
     });
   }
 
@@ -214,19 +305,24 @@ export class Archive {
     await this.catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   }
 
+  private async batch(ids: readonly string[], apply: (id: string) => Promise<void>) {
+    await this.catalog.db.execAsync('BEGIN IMMEDIATE');
+    try {
+      for (const id of new Set(ids)) {
+        this.assertCurrent();
+        await apply(id);
+      }
+      this.assertCurrent();
+      await this.catalog.db.execAsync('COMMIT');
+    } catch {
+      await this.catalog.db.execAsync('ROLLBACK');
+      throw new Error('Recording changes rolled back');
+    }
+  }
+
   attach(ids: string[], tickUuid: string | null, sessionId: string | null) {
     return this.run(async () => {
-      await this.catalog.db.execAsync('BEGIN IMMEDIATE');
-      try {
-        for (const id of ids) {
-          await this.edit(id, { tickUuid, sessionId });
-        }
-        this.assertCurrent();
-        await this.catalog.db.execAsync('COMMIT');
-      } catch {
-        await this.catalog.db.execAsync('ROLLBACK');
-        throw new Error('Attachment failed');
-      }
+      await this.batch(ids, (id) => this.edit(id, { tickUuid, sessionId }));
       this.changed();
     });
   }
@@ -248,6 +344,27 @@ export class Archive {
     return this.sync.download(id);
   }
 
+  private async recoverMovie(id: string, bytes: number): Promise<'ready' | 'missing' | null> {
+    const file = this.movie(id);
+    const copy = new File(this.root, id + '.copy');
+    // Only an incomplete copy can be reclaimed. A camera take may be the only original.
+    if (copy.exists && copy.size < bytes) {
+      copy.delete();
+    }
+    const staged = copy.exists ? copy : new File(this.root, id + '.incoming');
+    if (!file.exists && staged.exists && staged.size === bytes) {
+      await staged.move(file);
+    }
+    if (file.exists && file.size === bytes) {
+      return 'ready';
+    }
+    if (!file.exists && !staged.exists) {
+      return null;
+    }
+    this.damaged.add(id);
+    return 'missing';
+  }
+
   async recover() {
     // No live transfers at first open. Transfers use fresh UUIDs, never the final movie path.
     try {
@@ -259,7 +376,10 @@ export class Archive {
     } catch {
       // A locked scratch file can be retried at next launch.
     }
-    const missing = await this.catalog.db.getAllAsync<{ id: string }>("SELECT id FROM clips WHERE state='missing'", []);
+    const missing = await this.catalog.db.getAllAsync<{ id: string }>(
+      "SELECT id FROM clips WHERE state='missing' UNION ALL SELECT id FROM review WHERE state='missing'",
+      [],
+    );
     for (const { id } of missing) {
       this.damaged.add(id);
     }
@@ -273,27 +393,36 @@ export class Archive {
         } else if (row.state === 'removing') {
           await finishRemoval(this, clip.id);
         } else if (row.state === 'importing') {
-          // An interrupted copy is never made playable. Its source still belongs to the picker.
-          const copy = new File(this.root, clip.id + '.copy');
-          // Only an incomplete copy can be reclaimed. A camera take may be the only original.
-          if (copy.exists && copy.size < clip.bytes) {
-            copy.delete();
-          }
-          const staged = copy.exists ? copy : new File(this.root, clip.id + '.incoming');
-          if (!file.exists && staged.exists && staged.size === clip.bytes) {
-            await staged.move(file);
-          }
-          if (file.exists && file.size === clip.bytes) {
-            await this.catalog.setState(clip.id, 'ready');
-          } else if (!file.exists && !staged.exists) {
-            await this.catalog.db.runAsync("DELETE FROM clips WHERE id=? AND state='importing'", [clip.id]);
+          const recovered = await this.recoverMovie(clip.id, clip.bytes);
+          if (recovered) {
+            await this.catalog.setState(clip.id, recovered);
           } else {
-            this.damaged.add(clip.id);
-            await this.catalog.setState(clip.id, 'missing');
+            await this.catalog.db.runAsync("DELETE FROM clips WHERE id=? AND state='importing'", [clip.id]);
           }
         }
       } catch {
         // Keep the journal intent. One unavailable file must not lock the entire library.
+      }
+    }
+    const inbox = await this.catalog.db.getAllAsync<{ id: string; bytes: number; state: string }>(
+      "SELECT id,bytes,state FROM review WHERE state IN ('importing','removing')",
+      [],
+    );
+    for (const { id, bytes, state } of inbox) {
+      this.assertCurrent();
+      try {
+        if (state === 'removing') {
+          await discardReview(this, id);
+        } else {
+          const recovered = await this.recoverMovie(id, bytes);
+          if (recovered) {
+            await this.catalog.db.runAsync('UPDATE review SET state=? WHERE id=?', [recovered, id]);
+          } else {
+            await this.catalog.db.runAsync("DELETE FROM review WHERE id=? AND state='importing'", [id]);
+          }
+        }
+      } catch {
+        // Keep the journal intent until this account can access the file again.
       }
     }
   }

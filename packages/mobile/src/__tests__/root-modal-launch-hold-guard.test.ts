@@ -129,6 +129,7 @@ describe('root modal routes and the launch update gate', () => {
       'profile-recap',
       'qa/brief',
       'qa/pick',
+      'review-videos',
       'send-recovery',
       'share-beta',
       'share-video',

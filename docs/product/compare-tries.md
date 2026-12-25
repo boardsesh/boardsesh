@@ -113,7 +113,7 @@ dialog opens over it. After a failed download the picked try is kept for the nex
 
 ## From My attempts
 
-With [the archive](attempt-archive.md) and Compare tries both on, select two attempts on one climb
+With [a local archive](attempt-archive.md) available and Compare tries enabled, select two attempts on one climb
 to compare them, or select one and tap **Compare with beta**. Choose a climber’s posted video from
 the cards. Only their MP4 downloads. The seven-day offer has no bearing on this entry point.
 
