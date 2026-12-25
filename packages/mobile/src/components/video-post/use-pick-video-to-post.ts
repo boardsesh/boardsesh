@@ -1,128 +1,102 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { isVideoCutAvailable } from '../../../modules/video-cut/src';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useIsFocused, useNavigation } from 'expo-router';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { reportError } from '../../lib/error-reporting';
-import { discardVideo } from '../../lib/video-compare/comparison-store';
-import { usableVideo } from '../../lib/video-compare/new-comparison';
-import { keptVideos } from '../../lib/video-post/kept-videos';
-import { MAX_BYTES } from '../../lib/video-post/video-post';
-import { shapeProblem, type ShapeProblem } from '../../lib/video-post/video-shape';
-import { useConfirm } from '../../providers/dialog-provider';
-import { pickVideos } from '../video-compare/pick-videos';
-import { openPostVideo } from './open-post-video';
+import { pickerIsBusy } from '../video-compare/pick-videos';
+import { onceBehindThePicker, pickerIsGone, screenIsUp } from './behind-the-picker';
+import { dropVideoDraft, type VideoDraft } from './open-post-video';
+import { pickOneVideo } from './pick-one-video';
+import { usePickFailure } from './use-pick-failure';
 import type { VideoPostTarget } from './video-post-target';
 
-/** After this the climber is told why it can take so long. */
-export const LONG_AFTER_MS = 5_000;
+type PickToPost = {
+  draftId: string;
+  target: VideoPostTarget;
+  onPicked: (draft: VideoDraft) => void;
+  /** Whether there is anything to see of the screen. */
+  onShownChange?: (isShown: boolean) => void;
+  onClose: () => void;
+};
 
-type PickFailure = ShapeProblem | 'unreadable' | 'too-large' | 'error';
+/** Hidden, waiting for the video before this one, or waiting for this one. */
+export type PickStage = 'hidden' | 'last-one' | 'getting';
 
-/** Once through the picker. Resolves what went wrong, or null: also when the climber picked nothing. */
-async function pickOnce(target: VideoPostTarget, account: number): Promise<PickFailure | null> {
-  let left: string | null = null;
-  try {
-    const [asset] = await pickVideos(1);
-    if (!asset) {
-      return null;
-    }
-    left = asset.uri;
-    if (!isAuthCredentialGenerationCurrent(account)) {
-      return null;
-    }
-    const video = usableVideo(asset);
-    // From the file itself: what the picker says can be about the one in the photo library.
-    const bytes = keptVideos.sizeOf(asset.uri);
-    if (!video || !bytes) {
-      return 'unreadable';
-    }
-    // Before the size: trimming it would not help.
-    const wrongShape = shapeProblem(video);
-    if (wrongShape) {
-      return wrongShape;
-    }
-    // A build that can cut makes a smaller copy of it when it is posted.
-    if (bytes > MAX_BYTES && !isVideoCutAvailable()) {
-      return 'too-large';
-    }
-    left = null;
-    openPostVideo({ target, video, bytes });
-    return null;
-  } catch (error) {
-    reportError(error);
-    return 'error';
-  } finally {
-    if (left !== null) {
-      discardVideo(left);
-    }
-  }
-}
+/**
+ * Opens the phone's picker on top of the Post screen, once the screen is there. Nothing is drawn until the
+ * picker covers it, so whoever goes back in the picker is where they were. Leaving, or signing out, while
+ * the phone still copies the video ends it here: the copy is deleted when it comes.
+ */
+export function usePickVideoToPost({ draftId, target, onPicked, onShownChange, onClose }: PickToPost): PickStage {
+  const navigation = useNavigation();
+  const askAgain = usePickFailure();
+  const [stage, setStage] = useState<PickStage>('hidden');
+  const [isOver, setOver] = useState(false);
+  const isFocused = useIsFocused();
+  const isHere = useRef(true);
 
-/** From "Add video" to the Post screen: nothing comes before the phone's own picker. */
-export function usePickVideoToPost() {
-  const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
-  const confirm = useConfirm();
-  const [picking, setPicking] = useState(false);
-  const [isLong, setLong] = useState(false);
-  const busy = useRef(false);
-  useEffect(() => {
-    if (!picking) {
-      return;
-    }
-    const timer = setTimeout(setLong, LONG_AFTER_MS, true);
-    return () => {
-      clearTimeout(timer);
-      setLong(false);
+  const run = useEffectEvent(async (isWanted: () => boolean) => {
+    const showStage = (next: PickStage) => {
+      setStage(next);
+      onShownChange?.(next !== 'hidden');
     };
-  }, [picking]);
-
-  const pick = useCallback(
-    async (target: VideoPostTarget) => {
-      if (busy.current) {
+    await screenIsUp(navigation as unknown as Parameters<typeof screenIsUp>[0]);
+    let again = true;
+    while (again) {
+      again = false;
+      const lastOne = pickerIsBusy();
+      if (lastOne && isWanted()) {
+        showStage('last-one');
+        await lastOne;
+      }
+      // A video from another app can have opened its own screen on top of this one.
+      if (!isWanted() || !navigation.isFocused()) {
+        break;
+      }
+      const stop = onceBehindThePicker(() => showStage('getting'));
+      const result = await pickOneVideo(isWanted).finally(stop);
+      if (!isWanted()) {
+        break;
+      }
+      if (result.kind === 'picked') {
+        onShownChange?.(true);
+        onPicked({ target, video: result.video, bytes: result.bytes });
         return;
       }
-      busy.current = true;
-      const account = captureAuthCredentialGeneration();
-      let again = true;
-      while (again) {
-        setPicking(true);
-        const failure = await pickOnce(target, account);
-        setPicking(false);
-        // A dialog, because the player covers the app's own messages on iOS.
-        again =
-          failure !== null &&
-          isAuthCredentialGenerationCurrent(account) &&
-          (await confirm({
-            ...{
-              sideways: {
-                title: t('post.portraitTitle'),
-                message: t('post.sidewaysBody'),
-                confirmLabel: t('post.pickAnother'),
-              },
-              'not-portrait': {
-                title: t('post.portraitTitle'),
-                message: t('post.notPortraitBody'),
-                confirmLabel: t('post.pickAnother'),
-              },
-              unreadable: { title: t('post.unreadable'), confirmLabel: t('post.pickAnother') },
-              'too-large': {
-                title: t('post.tooLargeTitle'),
-                message: t('post.tooLargeBody'),
-                confirmLabel: t('post.pickAnother'),
-              },
-              error: {
-                title: t('post.pickFailed'),
-                message: t('offer.failedBody'),
-                confirmLabel: common('actions.retry'),
-              },
-            }[failure],
-            cancelLabel: common('actions.cancel'),
-          }));
+      if (result.kind === 'failed') {
+        // It is about a video, so it is said on the page that the video was for.
+        showStage('getting');
+        again = (await askAgain(result.why)) && isWanted();
+        if (!again) {
+          setOver(true);
+          return;
+        }
       }
-      busy.current = false;
-    },
-    [confirm, t, common],
-  );
-  return { picking, takesLong: picking && isLong, pick };
+    }
+    if (isHere.current) {
+      showStage('hidden');
+      await pickerIsGone();
+      setOver(true);
+    }
+  });
+
+  const hasStarted = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    if (!hasStarted.current) {
+      hasStarted.current = true;
+      const account = captureAuthCredentialGeneration();
+      void run(() => isHere.current && isAuthCredentialGenerationCurrent(account));
+    }
+    return () => {
+      isHere.current = false;
+      dropVideoDraft(draftId);
+    };
+  }, [draftId]);
+
+  // Not while another screen is on top, because then that one would close.
+  useEffect(() => {
+    if (isOver && isFocused) {
+      onClose();
+    }
+  }, [isOver, isFocused, onClose]);
+  return stage;
 }

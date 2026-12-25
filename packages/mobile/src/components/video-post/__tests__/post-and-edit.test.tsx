@@ -39,6 +39,7 @@ vi.mock('expo-router', () => ({ router: { push: () => {} }, useIsFocused: () => 
 vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [] }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: { children?: ReactNode }) => children }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({ VideoCutError: Error, isVideoCutAvailable: () => true }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),

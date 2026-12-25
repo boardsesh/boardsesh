@@ -12,9 +12,16 @@ export type VideoDraft = {
   lender?: { onPosted: () => void };
 };
 
+/** Only the climb. The Post screen opens the phone's picker for the video itself. */
+export type EmptyDraft = { target: VideoPostTarget; video: null };
+
+/** Two quick taps on + open one picker. */
+const ONE_TAP_MS = 1_000;
+
 // In memory, because a route's address is written to logs and to analytics, and a file's is nobody's
 // business. A draft that is gone after a restart has lost its file as well.
-const drafts = new Map<string, VideoDraft>();
+const drafts = new Map<string, VideoDraft | EmptyDraft>();
+let lastAskedAt = -Infinity;
 
 /** Opens the Post screen with a picked video. The screen owns the file from here on, unless it is lent. */
 export function openPostVideo(draft: VideoDraft): void {
@@ -23,7 +30,23 @@ export function openPostVideo(draft: VideoDraft): void {
   router.push({ pathname: '/post-video', params: { id } });
 }
 
-export const videoDraft = (id: string | undefined): VideoDraft | null =>
+/**
+ * Opens the phone's picker for a video of this climb, on top of a Post screen that nobody sees yet. The phone
+ * only hands a video over once all of it is copied, and doesn't say when its picker closes. This way the Post
+ * screen is what the picker closes on.
+ */
+export function pickVideoToPost(target: VideoPostTarget): void {
+  const now = performance.now();
+  if (now - lastAskedAt < ONE_TAP_MS) {
+    return;
+  }
+  lastAskedAt = now;
+  const id = randomUUID();
+  drafts.set(id, { target, video: null });
+  router.push({ pathname: '/post-video', params: { id, picks: 'yes' } });
+}
+
+export const videoDraft = (id: string | undefined): VideoDraft | EmptyDraft | null =>
   (id === undefined ? undefined : drafts.get(id)) ?? null;
 
 export const dropVideoDraft = (id: string): void => {

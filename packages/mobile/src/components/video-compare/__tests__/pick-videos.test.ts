@@ -6,12 +6,21 @@ const { picks, discarded, phone } = vi.hoisted(() => ({
   /** Every picker that was opened. An iPhone never settles one that it closed for another screen. */
   picks: [] as { answer: (answer: Answer) => void; fail: (error: Error) => void }[],
   discarded: [] as string[],
-  phone: { whileOpen: () => {}, wasSaid: false },
+  phone: { os: 'ios', whileOpen: () => {}, wasSaid: false, styles: [] as unknown[] },
+}));
+vi.mock('react-native', () => ({
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+  },
 }));
 vi.mock('expo-image-picker', () => ({
+  UIImagePickerPresentationStyle: { OVER_FULL_SCREEN: 'overFullScreen' },
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' },
-  launchImageLibraryAsync: () =>
+  launchImageLibraryAsync: ({ presentationStyle }: { presentationStyle?: string }) =>
     new Promise<Answer>((resolve, reject) => {
+      phone.styles.push(presentationStyle);
       phone.whileOpen();
       picks.push({ answer: resolve, fail: reject });
     }),
@@ -26,7 +35,7 @@ import {
   forgetSharedVideo,
   putSharedVideo,
 } from '../../../lib/share-video/shared-video-store';
-import { pickVideos } from '../pick-videos';
+import { pickerIsBusy, pickVideos } from '../pick-videos';
 
 const comesIn = (id: string) =>
   putSharedVideo({ id, arrivedMs: 0, stage: { kind: 'copying' }, isUnclaimed: false, isOpened: false });
@@ -38,6 +47,7 @@ const now = (pick: Promise<unknown>) => Promise.race([pick, settled().then(() =>
 beforeEach(() => {
   picks.length = 0;
   discarded.length = 0;
+  Object.assign(phone, { os: 'ios', styles: [] });
   allSharedVideos().forEach(({ id }) => forgetSharedVideo(id));
 });
 
@@ -93,5 +103,49 @@ describe('the phone’s own video picker', () => {
     picks[2].answer({ assets: [{ uri: 'next.mov' }] });
     expect(await next).toEqual([{ uri: 'next.mov' }]);
     expect(discarded).toEqual(['late.mov']);
+  });
+
+  it('covers the whole screen for whoever draws something under it', () => {
+    void pickVideos(1, { isFullScreen: true });
+    void pickVideos(1);
+    expect(phone.styles).toEqual(['overFullScreen', undefined]);
+  });
+});
+
+describe('Android’s picker, which turns a pick down while it copies the one before', () => {
+  beforeEach(() => {
+    phone.os = 'android';
+  });
+
+  it('opens once that copy is there, or broke', async () => {
+    const left = pickVideos(1);
+    const next = pickVideos(1);
+    expect(await now(next)).toBe('waiting');
+    expect([picks.length, pickerIsBusy() !== null]).toEqual([1, true]);
+    picks[0].fail(new Error('gone'));
+    await expect(left).rejects.toThrow('gone');
+    await settled();
+    expect(picks).toHaveLength(2);
+    picks[1].answer({ assets: [{ uri: 'next.mov' }] });
+    expect(await next).toEqual([{ uri: 'next.mov' }]);
+    expect(pickerIsBusy()).toBeNull();
+  });
+
+  it('stays closed when another app shared a video during the wait', async () => {
+    void pickVideos(1);
+    const next = pickVideos(1);
+    comesIn('shared');
+    opens('shared');
+    expect(await next).toEqual([]);
+    picks[0].answer({ assets: null });
+    await settled();
+    expect([picks.length, pickerIsBusy()]).toEqual([1, null]);
+  });
+
+  it('is never waited for on an iPhone, which copies next to an open picker', () => {
+    phone.os = 'ios';
+    void pickVideos(1);
+    void pickVideos(1);
+    expect([picks.length, pickerIsBusy()]).toEqual([2, null]);
   });
 });
