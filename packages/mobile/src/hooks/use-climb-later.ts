@@ -11,7 +11,6 @@ import {
 
 // The words every Climb later button shares, in `common` (#6002). The buttons come
 // in PRs of their own: drop a key's line here once one of them reads it.
-// i18n-keep common.climbLater.title
 // i18n-keep common.climbLater.rail
 // i18n-keep common.climbLater.saved
 // i18n-keep common.climbLater.save

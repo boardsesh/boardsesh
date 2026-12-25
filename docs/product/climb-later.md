@@ -78,7 +78,7 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 ## The list in the app
 
-Climb later is a smart list, on the same screen as Liked Climbs. Two ways in: the first tile on Discover, ahead of saved playlists, and "Climb later (3)" in the Climbs list's ⋯. Both come from the phone's own list and are hidden while it is empty. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
+Climb later is a smart list, on the same screen as Liked Climbs. Three ways in: the first tile on Discover, ahead of saved playlists, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list and are hidden while it is empty. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
 
 A link opens the reader's own list, whoever sent it. Signed out it asks to sign in, and on a server without Climb later it says there is no such list.
 

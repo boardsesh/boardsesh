@@ -573,6 +573,7 @@
           "board": "Sfoglia i blocchi o cambia pannello",
           "session": "Il tuo ultimo allenamento, o avvia una session",
           "projects": "Blocchi con tentativi registrati che non hai ancora chiuso",
+          "climbLater": "Blocchi che hai salvato e non hai ancora chiuso",
           "newBenchmarks": "Compare quando i tuoi pannelli ricevono nuovi blocchi benchmark.",
           "playlists": "Trova blocchi che non hai ancora registrato",
           "climbingNow": "Session in diretta a cui puoi unirti",

@@ -573,6 +573,7 @@
           "board": "浏览线路或更换训练板",
           "session": "上次训练，或开始攀爬活动",
           "projects": "你已记录尝试但尚未完攀的线路",
+          "climbLater": "你已保存但尚未完攀的线路",
           "newBenchmarks": "你的训练板有新的 Benchmark 时显示。",
           "playlists": "寻找你尚未记录攀爬的线路",
           "climbingNow": "可以加入的进行中活动",

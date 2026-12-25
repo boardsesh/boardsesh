@@ -421,7 +421,7 @@ export const SHARED_EVENTS = {
   AppWorkoutCompleted: 'App Workout Completed',
   ...SESSION_EVENTS,
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
+  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home

@@ -131,6 +131,27 @@ export async function getClimbLaterListLocal(
   });
 }
 
+/**
+ * These saves' climbs, for the Home shelf, in the order given: angles and grades
+ * as on the list. The caller holds the saves already, so they are not read
+ * again. Climbs this phone has no copy of are left out. Null when it cannot
+ * answer for this climber.
+ */
+export function getSavedClimbsLocal(
+  db: OfflineDatabase,
+  saves: readonly ClimbLaterSave[],
+  activeBoard:
+    | Pick<MemberListInput, 'activeBoardName' | 'activeAngle' | 'activeLayoutId' | 'activeSizeId' | 'activeSetIds'>
+    | undefined,
+  viewerId: string,
+): Promise<LocalClimbLaterListResponse['smartPlaylist']['climbs'] | null> {
+  return withOwner(db, viewerId, async () => {
+    const base = climbLaterMembers(saves, activeBoard ?? {}, viewerId);
+    const page = await readMemberClimbsLocal(db, base, { ...activeBoard, pageSize: saves.length }, viewerId);
+    return page.climbs;
+  });
+}
+
 /** The setters on the list, for the filter sheet. Null when the phone cannot answer. */
 export async function getClimbLaterSettersLocal(
   db: OfflineDatabase,

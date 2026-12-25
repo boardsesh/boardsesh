@@ -176,6 +176,7 @@ describe('HomeCustomizeSheet', () => {
       `${SECTION_KEY}.session`,
       `${SECTION_KEY}.climbingNow`,
       `${SECTION_KEY}.projects`,
+      'climbLater.title',
       `${SECTION_KEY}.newBenchmarks`,
       `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.board`,
@@ -183,6 +184,7 @@ describe('HomeCustomizeSheet', () => {
       `${SECTION_KEY}.feed`,
     ]);
     expect(screen.getAllByRole('switch').map((element) => (element as HTMLInputElement).checked)).toEqual([
+      true,
       true,
       true,
       true,
@@ -220,6 +222,7 @@ describe('HomeCustomizeSheet', () => {
       'climbingNow',
       'session',
       'projects',
+      'climbLater',
       'newBenchmarks',
       'playlists',
       'board',
@@ -261,6 +264,7 @@ describe('HomeCustomizeSheet', () => {
       'session',
       'climbingNow',
       'projects',
+      'climbLater',
       'newBenchmarks',
       'playlists',
       'beta',

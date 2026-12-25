@@ -58,6 +58,11 @@
           "seeAll": "查看全部",
           "unknownClimb": "未知线路"
         },
+        "climbLater": {
+          "seeAll": "查看全部",
+          "seeAllCount_one": "查看全部 {{count}} 条",
+          "seeAllCount_other": "查看全部 {{count}} 条"
+        },
         "newBenchmarks": {
           "titleVerified": "新的已认证线路",
           "titleBenchmarks": "新的 Benchmark",
