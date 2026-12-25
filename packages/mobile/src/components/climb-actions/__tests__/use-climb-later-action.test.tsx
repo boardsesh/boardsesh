@@ -14,8 +14,10 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   announce: vi.fn(),
   hapticSelection: vi.fn(),
-  hapticError: vi.fn(),
   track: vi.fn(),
+  tell: vi.fn(async () => {}),
+  /** The app's stack, bottom first. */
+  stack: ['(tabs)'],
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
@@ -24,14 +26,25 @@ vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: 
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 vi.mock('../../../lib/analytics', () => ({ track: mocks.track }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: mocks.announce }));
-vi.mock('../../../lib/haptics', () => ({ hapticSelection: mocks.hapticSelection, hapticError: mocks.hapticError }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: mocks.hapticSelection }));
+vi.mock('../../../hooks/use-tell', () => ({ useTell: () => mocks.tell }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 const router = { push: mocks.push };
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+const navigationRef = {
+  isReady: () => true,
+  getCurrentRoute: () => ({ name: 'index' }),
+  getRootState: () => ({
+    key: 'app',
+    index: mocks.stack.length - 1,
+    routes: mocks.stack.map((name) => ({ name })),
+  }),
+};
+vi.mock('expo-router', () => ({ useRouter: () => router, useNavigationContainerRef: () => navigationRef }));
 const translation = { t: (key: string) => key };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 
 import { startClimbLaterSession } from '../../../lib/climb-later/climb-later-session';
+import { publishSheetVisibility } from '../../../lib/sheet-visibility-store';
 import type { UseClimbActionsArgs } from '../use-climb-actions';
 import { useClimbLaterAction } from '../use-climb-later-action';
 
@@ -55,6 +68,7 @@ let end: () => void;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.request.mockReset().mockResolvedValue({});
+  mocks.stack = ['(tabs)'];
   end = startClimbLaterSession({
     userId: 'viewer',
     queryClient: new QueryClient(),
@@ -62,7 +76,10 @@ beforeEach(() => {
   });
   climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
 });
-afterEach(() => end());
+afterEach(() => {
+  publishSheetVisibility(false);
+  end();
+});
 
 describe('a tap where a toast can be seen', () => {
   it('saves the climb as it was where the menu was opened, and leads to the list', async () => {
@@ -122,6 +139,7 @@ describe('a tap where a toast can be seen', () => {
     await settle();
     expect(climbLaterStore.getSave(REF)).toBeUndefined();
     expect(mocks.showToast).toHaveBeenLastCalledWith(words, 'error');
+    expect(mocks.tell).not.toHaveBeenCalled();
   });
 });
 
@@ -139,11 +157,51 @@ describe('a tap where a toast would be hidden', () => {
     expect(mocks.announce).toHaveBeenLastCalledWith('climbLater.savedTo');
     run(args);
     expect(mocks.announce).toHaveBeenLastCalledWith('climbLater.removedFrom');
-    mocks.request.mockRejectedValue(new Error('offline'));
+    expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('a save that is lost, told where it can be read by then', () => {
+  const quiet = { dismissPlayerAndWait: vi.fn(async () => ({ status: 'dismissed' as const })) };
+  /** Taps in one place and hears back in another. */
+  const lose = async (args: Partial<UseClimbActionsArgs>, meanwhile: () => void) => {
+    let refuse = (_error: Error) => {};
+    mocks.request.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
     run(args);
     await settle();
-    expect(mocks.announce).toHaveBeenLastCalledWith('climbLater.errors.failed');
-    expect(mocks.hapticError).toHaveBeenCalledOnce();
+    mocks.showToast.mockClear();
+    meanwhile();
+    refuse(new Error('offline'));
+    await settle();
+  };
+
+  it('is a dialog that names the climb while the player is still up', async () => {
+    mocks.stack = ['(tabs)', 'play'];
+    await lose(quiet, () => {});
+    expect(mocks.tell).toHaveBeenCalledExactlyOnceWith('climbLater.errors.failed', 'Crimp Line');
+    expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+
+  it('is a toast once the player is closed', async () => {
+    mocks.stack = ['(tabs)', 'play'];
+    await lose(quiet, () => {
+      mocks.stack = ['(tabs)'];
+    });
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith('climbLater.errors.failed', 'error');
+    expect(mocks.tell).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the player', () => (mocks.stack = ['(tabs)', 'play'])],
+    ['a sheet', () => publishSheetVisibility(true)],
+  ])('is a dialog when %s was opened after a tap in a list', async (_name, meanwhile) => {
+    await lose({}, meanwhile);
+    expect(mocks.tell).toHaveBeenCalledExactlyOnceWith('climbLater.errors.failed', 'Crimp Line');
     expect(mocks.showToast).not.toHaveBeenCalled();
   });
 });

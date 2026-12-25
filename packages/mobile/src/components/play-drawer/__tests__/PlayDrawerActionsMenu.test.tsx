@@ -230,7 +230,7 @@ describe('PlayDrawerActionsMenu', () => {
     expect(climbLaterTaps.toggle).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ boardType: 'tension', climbUuid: 'climb-1', angle: 35, isMirror: true }),
       'player',
-      { quiet: true },
+      { quiet: true, climbName: 'Crimp Line' },
     );
     expectNoRootOpener();
     climbLaterStore.reset();

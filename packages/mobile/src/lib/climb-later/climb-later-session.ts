@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { climbLaterToggled, type ClimbLaterSource } from '@boardsesh/analytics';
 import {
   climbLaterStore,
@@ -18,7 +18,7 @@ import {
   type RemoveClimbLaterMutationResponse,
   type RemoveClimbLaterMutationVariables,
 } from '@boardsesh/graphql/operations';
-import { CLIMB_LATER_FULL, hasGraphqlErrorCode, TABLE_INVALIDATE_KEYS } from '@boardsesh/offline-sync';
+import { CLIMB_LATER_FULL, hasGraphqlErrorCode, isDraining, TABLE_INVALIDATE_KEYS } from '@boardsesh/offline-sync';
 import {
   emptySmartList,
   removeClimbFromSmartList,
@@ -89,6 +89,9 @@ export type ClimbLaterTap = {
 const UNKNOWN_SAVED_AT = '1970-01-01T00:00:00.000Z';
 
 let activeSession: ClimbLaterSession | null = null;
+
+/** Who took a climb off, by the entry handed out for Undo. Its toast can outlive the account. */
+const removedBy = new WeakMap<ClimbLaterSave, string>();
 
 /**
  * Saves in the outbox that the server may still refuse, by the id of the queued
@@ -171,9 +174,7 @@ async function writeSave(
     if (mutationId !== undefined && activeSession === session) {
       queuedSaves.set(mutationId, { save, onFailure });
     }
-    // The list reads this row from SQLite when there is no signal, and the button
-    // flipped before the row was there.
-    void session.queryClient.invalidateQueries({ queryKey: smartListKeyPrefix('CLIMB_LATER') });
+    refreshListFromPhone(session);
     scheduleDrain(db, session.queryClient, offlineWriteFetch);
     return;
   }
@@ -193,6 +194,7 @@ async function writeRemoval(
   const db = getDatabaseHandle();
   if (session.offlineEnabled() && db) {
     await removeClimbLaterLocal(db, session.userId, saves);
+    refreshListFromPhone(session);
     scheduleDrain(db, session.queryClient, offlineWriteFetch);
     return;
   }
@@ -204,6 +206,19 @@ async function writeRemoval(
     }),
   );
   refreshList(session);
+}
+
+/**
+ * After a tap is in SQLite, where the list comes from with no signal. The pages
+ * already changed on screen, but the next one would start a climb too far.
+ *
+ * Not online: the server answers there and has not heard of the tap, so an Undo
+ * would lose its row again until it was sent. The drainer refreshes it then.
+ */
+function refreshListFromPhone({ queryClient }: ClimbLaterSession): void {
+  if (!onlineManager.isOnline()) {
+    void queryClient.invalidateQueries({ queryKey: smartListKeyPrefix('CLIMB_LATER') });
+  }
 }
 
 /** A queued write does this from the drainer, once the server has it. */
@@ -268,16 +283,27 @@ export function toggleClimbLater(
   if (climbLaterStore.getSave(target)) {
     return takeOffClimbLater(target, source, onFailure)?.tap ?? null;
   }
-  return putOnClimbLater(
-    { boardType, climbUuid, angle, isMirror: isMirror ?? false, savedAt: new Date().toISOString() },
-    source,
-    onFailure,
-  );
+  const session = usableSession();
+  const save = { boardType, climbUuid, angle, isMirror: isMirror ?? false, savedAt: new Date().toISOString() };
+  return session && writeSaveTap(session, save, source, onFailure);
+}
+
+function writeSaveTap(
+  session: ClimbLaterSession,
+  save: ClimbLaterSave,
+  source: ClimbLaterSource,
+  onFailure?: OnClimbLaterFailure,
+): ClimbLaterTap {
+  return writeTap(session, save, save, source, () => writeSave(session, save, onFailure), onFailure);
 }
 
 /**
- * Save exactly this: the angle, mirror and time of the entry given. Undo passes
- * the entry it took off, so the climb goes back to its old place on the list.
+ * Undo. Pass the very entry `takeOffClimbLater` returned as `removed`, not a
+ * copy: it goes back with its angle, mirror and time, so to its old place on the
+ * list, and it says whose it was.
+ *
+ * Null, and nothing changes, when Undo came too late: another account is signed
+ * in, or the climb is saved again and this would put the older save over it.
  */
 export function putOnClimbLater(
   save: ClimbLaterSave,
@@ -285,7 +311,10 @@ export function putOnClimbLater(
   onFailure?: OnClimbLaterFailure,
 ): ClimbLaterTap | null {
   const session = usableSession();
-  return session && writeTap(session, save, save, source, () => writeSave(session, save, onFailure), onFailure);
+  if (!session || removedBy.get(save) !== session.userId || climbLaterStore.getSave(save)) {
+    return null;
+  }
+  return writeSaveTap(session, save, source, onFailure);
 }
 
 /**
@@ -313,6 +342,7 @@ export function takeOffClimbLater(
     isMirror: isMirror ?? false,
     savedAt: new Date().toISOString(),
   };
+  removedBy.set(removed, session.userId);
   const named = known ?? { ...removed, savedAt: UNKNOWN_SAVED_AT };
   const tap = writeTap(session, removed, undefined, source, () => writeRemoval(session, [named, ...older]), onFailure);
   if (!known) {
@@ -327,7 +357,12 @@ export function takeOffClimbLater(
 /**
  * Clear list: everything saved up to now, on every board, the climbs sent since
  * included. Online only, and the server goes first, so a refused clear leaves
- * the phone as it was. Rejects when it did not happen; trying again is safe.
+ * the phone as it was. Rejects when it did not happen everywhere; trying again
+ * is safe.
+ *
+ * A save the outbox sends between the two clears is on the server after the
+ * first, and off this phone after the second: the next pull would bring it back.
+ * So the server clears once more when that can have happened.
  */
 export async function clearClimbLater(): Promise<void> {
   const session = usableSession();
@@ -338,17 +373,38 @@ export async function clearClimbLater(): Promise<void> {
   const now = new Date().toISOString();
   const newestSave = climbLaterStore.getSaves()[0]?.savedAt ?? now;
   const savedBefore = newestSave > now ? newestSave : now;
-  await getHttpClient().request<ClearClimbLaterMutationResponse, ClearClimbLaterMutationVariables>(CLEAR_CLIMB_LATER, {
-    savedBefore,
+  // Behind the taps that go straight to the server: a save that arrived after the clear would stay.
+  const clearOnServer = () =>
+    writeOverNetwork(session, () =>
+      getHttpClient().request<ClearClimbLaterMutationResponse, ClearClimbLaterMutationVariables>(CLEAR_CLIMB_LATER, {
+        savedBefore,
+      }),
+    );
+  let wasSaveSent = false;
+  const stopWatching = subscribeMutationDelivery(({ tableName, operation, status, refusedWith }) => {
+    if (tableName === 'user_climb_later' && operation === 'create' && status === 'acknowledged' && !refusedWith) {
+      wasSaveSent = true;
+    }
   });
-  if (activeSession !== session) {
-    return;
+  try {
+    await clearOnServer();
+    const db = getDatabaseHandle();
+    if (activeSession === session && session.offlineEnabled() && db) {
+      await clearClimbLaterLocal(db, session.userId, savedBefore);
+      // A running drain can have one on its way that nobody has heard of yet.
+      if (activeSession === session && (wasSaveSent || isDraining())) {
+        await clearOnServer();
+      }
+    }
+    if (activeSession === session) {
+      emptySmartList(session.queryClient, 'CLIMB_LATER');
+    }
+  } finally {
+    stopWatching();
+    // After a failure too: the server can have cleared before its answer was lost.
+    if (activeSession === session) {
+      refreshList(session);
+      void session.queryClient.invalidateQueries({ queryKey: ['myClimbLater'] });
+    }
   }
-  const db = getDatabaseHandle();
-  if (session.offlineEnabled() && db) {
-    await clearClimbLaterLocal(db, session.userId, savedBefore);
-  }
-  emptySmartList(session.queryClient, 'CLIMB_LATER');
-  refreshList(session);
-  void session.queryClient.invalidateQueries({ queryKey: ['myClimbLater'] });
 }

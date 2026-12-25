@@ -44,6 +44,32 @@ describe('useQuickGrid', () => {
     ]);
   });
 
+  it('keeps the grid as it was drawn when the counts came before the saves', () => {
+    const result = grid(true, []);
+    const keys = () => result.current.gridTiles.map(quickGridTileKey);
+    const drawn = ['smart:LIKED_CLIMBS', 'smart:FIVE_STARS', 'smart:CREATED_CLIMBS', 'smart:PROJECTS'];
+    expect(keys()).toEqual(drawn);
+    holdSaves([]);
+    expect(keys()).toEqual(drawn);
+    // A climb on the list always has its tile, and the tile stays once there.
+    holdSaves([SAVE]);
+    expect(keys()[0]).toBe('smart:CLIMB_LATER');
+    holdSaves([]);
+    expect(keys()[0]).toBe('smart:CLIMB_LATER');
+  });
+
+  it('starts over with the next grid', () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useQuickGrid<QuickGridPlaylist>({ enabled, saved: [], own: [], smartCounts: [], myDraftCount: 0 }),
+      { initialProps: { enabled: true } },
+    );
+    holdSaves([]);
+    rerender({ enabled: false });
+    rerender({ enabled: true });
+    expect(result.current.gridTiles.map(quickGridTileKey)[0]).toBe('smart:CLIMB_LATER');
+  });
+
   it('shows no tile while the grid is off', () => {
     const result = grid(false);
     holdSaves([SAVE]);

@@ -23,11 +23,17 @@ vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: 
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 vi.mock('../../../lib/analytics', () => ({ track: mocks.track }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: mocks.announce }));
-vi.mock('../../../lib/haptics', () => ({ hapticSelection: mocks.hapticSelection, hapticError: vi.fn() }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: mocks.hapticSelection }));
 const toast = { showToast: mocks.showToast };
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => toast }));
 const router = { push: mocks.push };
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+const navigationRef = {
+  isReady: () => true,
+  getCurrentRoute: () => ({ name: 'index' }),
+  getRootState: () => ({ key: 'app', index: 0, routes: [{ name: '(tabs)' }] }),
+};
+vi.mock('expo-router', () => ({ useRouter: () => router, useNavigationContainerRef: () => navigationRef }));
+vi.mock('../../../hooks/use-tell', () => ({ useTell: () => vi.fn() }));
 const translation = { t: (key: string) => key };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('react-native', () => ({

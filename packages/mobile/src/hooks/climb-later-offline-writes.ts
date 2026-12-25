@@ -2,7 +2,7 @@ import { getLocalUserId, type OfflineDatabase, type SqlExecutor } from '@boardse
 import { savedAtOfRemoval, sendableSavedAt, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import type { AddClimbLaterInput, RemoveClimbLaterInput } from '@boardsesh/shared-schema';
 import { cancelMeasuredMutations, enqueueMeasuredMutation as enqueue } from '../offline/offline-write-context';
-import { runLocalWrite, runOrderedToggle } from '../offline/interactive-write';
+import { runOrderedToggle } from '../offline/interactive-write';
 import { notifyOutboxChanged } from '../offline/outbox-store';
 import { newEnqueueOutcome, reportEnqueueOutcome } from './use-offline-mutations';
 
@@ -156,11 +156,14 @@ export async function removeClimbLaterLocal(
  *
  * Call it once the server's `clearClimbLater(savedBefore)` has answered, with
  * the same time: the clear is online only, and a refused one must leave the
- * phone as it was. A save being sent at that very moment can still land after
- * the clear. It then shows on the list again and can be taken off by hand.
+ * phone as it was. A save being sent at that very moment is out of reach here,
+ * so the caller clears the server again when one may have been.
+ *
+ * It waits its turn behind earlier taps. Run between them, it would miss a save
+ * that was tapped before it and is written after it.
  */
 export async function clearClimbLaterLocal(db: OfflineDatabase, userId: string, savedBefore: string): Promise<void> {
-  await runLocalWrite(db, TABLE, 'delete', async (txn) => {
+  await runOrderedToggle(db, TABLE, 'all', 'delete', async (txn) => {
     await assertOwnDatabase(txn, userId);
     await cancelMeasuredMutations(
       txn,
