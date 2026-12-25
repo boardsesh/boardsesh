@@ -75,7 +75,7 @@ const LINKS = [
   link('story3', 'alex.on.board', 'instagram'),
 ];
 
-type End = { of: 'climb' | 'climber' } & Partial<Pick<ComponentProps<typeof EndPageView>, 'add' | 'links' | 'rest'>>;
+type End = { of: 'climb' | 'climber' } & Partial<Pick<ComponentProps<typeof EndPageView>, 'onAdd' | 'links' | 'rest'>>;
 
 function EndStory({ of, onReady, onError, rest = 'all', ...more }: StoryRenderControls & End) {
   const { t } = useTranslation('video');
@@ -104,15 +104,14 @@ const story = (name: string, render: ComponentStory['render']): ComponentStory =
 const swipe = (name: string, pages: ScenePage[], at: number) =>
   story(name, (controls) => <SwipeStory {...controls} pages={pages} at={at} />);
 const end = (name: string, page: End) => story(name, (controls) => <EndStory {...controls} {...page} />);
-const add = { onPress: noop, isPicking: false, getting: null };
 
 const stories: StoryModule = {
   title: 'Beta videos / Swiping',
   stories: {
     halfway: swipe('Halfway to the next video', onTheWay, 0.5),
     pastOneThatIsGone: swipe('Past one that is gone', withOneGone, 0.25),
-    endOfClimb: end('Last page: a climb', { of: 'climb', add }),
-    endOfClimbWithLinks: end('Last page: a climb with links', { of: 'climb', add, links: LINKS }),
+    endOfClimb: end('Last page: a climb', { of: 'climb', onAdd: noop }),
+    endOfClimbWithLinks: end('Last page: a climb with links', { of: 'climb', onAdd: noop, links: LINKS }),
     endOfClimber: end('Last page: a climber', { of: 'climber' }),
     endFailed: end('Last page: the rest did not load', { of: 'climber', rest: 'failed' }),
   },
