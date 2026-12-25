@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { shownRow } from '../../lib/climb-videos/shown-video';
 import { formatRelativeTime } from '../../lib/format-relative-time';
-import type { ClimbVideoReport } from '../../lib/video-post/climb-video-report-requests';
 import type { ReviewItem } from '../../lib/video-review/review-queue';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { AppMenu, type AppMenuAction } from '../AppMenu';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
+import { ReportLines } from '../moderation/ReportLines';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
 import { useReviewWords } from './use-review-words';
@@ -94,13 +94,18 @@ export const VideoReviewCard = memo(function VideoReviewCard({
         </View>
       </View>
       {video.appeal === 'WAITING' ? (
-        <View style={styles.report} accessible>
+        <View style={styles.appeal} accessible>
           <Text variant="subheadline">{t('review.appeal', { name })}</Text>
           {appealNote ? <Text>{appealNote}</Text> : null}
         </View>
       ) : null}
       {reports.map((report) => (
-        <ReportLines key={report.id} report={report} />
+        <ReportLines
+          key={report.id}
+          report={report}
+          reason={words.reported(report.reason)}
+          outcome={report.outcome && words.outcome(report.outcome)}
+        />
       ))}
       {state === 'changed' || state === 'failed' ? (
         <Text accessibilityRole="alert" color={state === 'failed' ? systemColors.error : undefined}>
@@ -115,24 +120,6 @@ export const VideoReviewCard = memo(function VideoReviewCard({
   );
 });
 
-/** Who reported is for admins only, and the climber of the video never hears it. */
-function ReportLines({ report: { reason, note, reporter, createdAt, outcome } }: { report: ClimbVideoReport }) {
-  const { t } = useTranslation('video');
-  const { systemColors } = useTheme();
-  const words = useReviewWords();
-  const who = reporter ? reporter.displayName?.trim() || t('compare.climber') : t('review.deletedAccount');
-  const about = [who, formatRelativeTime(createdAt), outcome && words.outcome(outcome)];
-  return (
-    <View style={styles.report} accessible>
-      <Text variant="subheadline">{words.reported(reason)}</Text>
-      {note ? <Text>{note}</Text> : null}
-      <Text variant="caption1" color={systemColors.secondaryLabel}>
-        {about.filter(Boolean).join(' · ')}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   card: {
     marginBottom: spacing[4],
@@ -143,6 +130,6 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', gap: spacing[3] },
   about: { flex: 1, gap: spacing[1] },
-  report: { gap: spacing[1] },
+  appeal: { gap: spacing[1] },
   foot: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing[2] },
 });

@@ -33,7 +33,6 @@ import {
   type SetupSelectionAction,
 } from '@boardsesh/board-config';
 import {
-  OTHER_REASON_NOTE_MIN_LENGTH,
   REPORT_NOTE_MAX_LENGTH,
   SETUP_CHANGE_BOARD_COOLDOWN_HOURS,
   SETUP_CHANGE_REVIEW_DAYS_AFTER_UNDO,
@@ -59,7 +58,7 @@ import { RadioGroup } from '../RadioGroup';
 import { Button } from '../Button';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
-import { TickNoteField } from '../tick';
+import { ReportNote } from './ReportNote';
 import { ReportProblemSheet } from './ReportProblemSheet';
 import { SetupSuggestionFields } from './SetupSuggestionFields';
 import { formatBoardSetupSummary, formatSetupSummary } from './setup-summary';
@@ -472,7 +471,6 @@ export function ReportDirectorySheet({
     },
     [pending],
   );
-  const changeNote = useCallback((next: string) => setNote(next.slice(0, REPORT_NOTE_MAX_LENGTH)), []);
   const changeSetup = useCallback(
     (action: SetupSelectionAction) => {
       if (!pending) {
@@ -688,8 +686,6 @@ export function ReportDirectorySheet({
   }
 
   const noteRequired = reason === 'other';
-  const trimmedLength = note.trim().length;
-  const remaining = noteRequired ? Math.max(0, OTHER_REASON_NOTE_MIN_LENGTH - trimmedLength) : 0;
   let detail: ReactNode = null;
   if (reason !== null) {
     const resolvePlaceholder = () => {
@@ -727,18 +723,7 @@ export function ReportDirectorySheet({
             </View>
           </View>
         ) : null}
-        <TickNoteField
-          submitBehavior="newline"
-          value={note}
-          onChangeText={changeNote}
-          placeholder={resolvePlaceholder()}
-          accessibilityLabel={noteRequired ? t('report.noteRequiredLabel') : t('report.noteLabel')}
-        />
-        {remaining > 0 ? (
-          <Text variant="footnote" tone="secondary">
-            {t('report.noteRemaining', { count: remaining })}
-          </Text>
-        ) : null}
+        <ReportNote note={note} onChange={setNote} isNeeded={noteRequired} placeholder={resolvePlaceholder()} />
       </View>
     );
   }

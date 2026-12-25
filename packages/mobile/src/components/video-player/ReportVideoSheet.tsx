@@ -1,23 +1,20 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  OTHER_REASON_NOTE_MIN_LENGTH,
-  REPORT_NOTE_MAX_LENGTH,
-  normalizeReportNote,
-} from '@boardsesh/directory-moderation';
+import { normalizeReportNote } from '@boardsesh/directory-moderation';
 import { noteProblem, REPORT_REASONS } from '../../lib/climb-videos/report-video';
 import type { ClimbVideoReportReason } from '../../lib/video-post/climb-video-requests';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { InsetGroupedList } from '../InsetGroupedList';
 import type { RadioOption } from '../RadioGroup';
+import { ReportNote } from '../report-problem/ReportNote';
 import { ReportProblemSheet } from '../report-problem/ReportProblemSheet';
+import type { ReportState } from '../report-problem/use-report';
 import { SwitchRow } from '../SwitchRow';
 import { Text } from '../Text';
-import { TickNoteField } from '../tick';
 import { useBlockWords } from '../user-blocks/use-block-words';
-import type { ReportState, VideoReport } from './use-report-video';
+import type { VideoReport } from './use-report-video';
 
 type ReportVideoSheetProps = {
   climbName: string;
@@ -51,7 +48,6 @@ export default function ReportVideoSheet({
   const isSending = state.kind === 'sending';
 
   const pickReason = useCallback((next: ClimbVideoReportReason) => setReason(next), []);
-  const changeNote = useCallback((next: string) => setNote(next.slice(0, REPORT_NOTE_MAX_LENGTH)), []);
   const canSend = reason !== null && noteProblem(reason, note) === null && !isOffline;
   const send = () => {
     if (canSend) {
@@ -73,28 +69,12 @@ export default function ReportVideoSheet({
     disabled: isSending,
   }));
 
-  const isNoteNeeded = reason === 'OTHER';
-  const missing = isNoteNeeded ? Math.max(0, OTHER_REASON_NOTE_MIN_LENGTH - note.trim().length) : 0;
   const detail =
     reason === null ? null : (
-      <View style={styles.detail}>
-        <TickNoteField
-          submitBehavior="newline"
-          value={note}
-          onChangeText={changeNote}
-          editable={!isSending}
-          placeholder={isNoteNeeded ? t('report.noteNeeded') : boards('report.noteLabel')}
-          accessibilityLabel={isNoteNeeded ? boards('report.noteRequiredLabel') : boards('report.noteLabel')}
-        />
-        {missing > 0 ? (
-          <Text variant="footnote" tone="secondary">
-            {boards('report.noteRemaining', { count: missing })}
-          </Text>
-        ) : null}
-      </View>
+      <ReportNote note={note} onChange={setNote} isNeeded={reason === 'OTHER'} isLocked={isSending} />
     );
   const footer = (
-    <View style={styles.detail}>
+    <View style={styles.footer}>
       <InsetGroupedList>
         <SwitchRow
           label={climberName ? t('report.alsoBlock', { name: climberName }) : t('report.alsoBlockUnknown')}
@@ -162,4 +142,4 @@ export default function ReportVideoSheet({
   );
 }
 
-const styles = StyleSheet.create({ detail: { gap: spacing[2] } });
+const styles = StyleSheet.create({ footer: { gap: spacing[2] } });

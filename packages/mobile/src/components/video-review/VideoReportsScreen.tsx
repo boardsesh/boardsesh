@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useTell } from '../../hooks/use-tell';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { shownRow } from '../../lib/climb-videos/shown-video';
@@ -12,11 +10,8 @@ import type { ClimbVideoReportReason } from '../../lib/video-post/climb-video-re
 import { askForReviewLinks, type ReviewItem } from '../../lib/video-review/review-queue';
 import { usePostingStops, useVideoDecisions, useVideoReviewQueue } from '../../lib/video-review/use-video-review';
 import { useConfirm } from '../../providers/dialog-provider';
-import { spacing } from '../../theme/tokens';
-import { ActivityIndicator } from '../ActivityIndicator';
-import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
-import { OfflineState } from '../OfflineState';
+import { QueueLoading, useQueuePlacard } from '../moderation/use-queue-placard';
 import { openVideo } from '../video-player/open-video';
 import { TakeDownSheet } from './TakeDownSheet';
 import { VideoReportsView, type ReviewRow } from './VideoReportsView';
@@ -33,13 +28,6 @@ const watch = ({ video }: ReviewItem) =>
     review: REVIEW,
   });
 
-const styles = StyleSheet.create({ loading: { paddingVertical: spacing[8] } });
-const loading = (
-  <View style={styles.loading}>
-    <ActivityIndicator size="large" />
-  </View>
-);
-
 /** Community › Reported videos, for global admins. */
 export function VideoReportsScreen() {
   const { t } = useTranslation('video');
@@ -52,7 +40,6 @@ export function VideoReportsScreen() {
   const queue = useVideoReviewQueue(canReview);
   const { items, refetch, hasNextPage, isFetchingNextPage, isRefetching, fetchNextPage } = queue;
   const { stops, refetch: refetchStops, ...stopped } = usePostingStops(canReview);
-  const offline = useOfflineQueryState(queue);
   const { decide, setPosting } = useVideoDecisions();
 
   const [states, setStates] = useState(NO_STATES);
@@ -134,6 +121,7 @@ export function VideoReportsScreen() {
     void refetch();
     void refetchStops();
   }, [refetch, refetchStops]);
+  const placard = useQueuePlacard(queue, refresh);
   // One page per end-reach; never drains the queue.
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -146,27 +134,11 @@ export function VideoReportsScreen() {
     [items, states],
   );
   if (isAsking) {
-    return loading;
+    return <QueueLoading />;
   }
   if (!canReview) {
     return <EmptyState size="screen" icon="lock" title={t('review.adminsOnly')} />;
   }
-  const placard = () => {
-    if (offline.isBlocked && offline.reason) {
-      return <OfflineState reason={offline.reason} onRetry={refresh} />;
-    }
-    if (queue.isPending) {
-      return loading;
-    }
-    return queue.isError ? (
-      <EmptyState
-        size="section"
-        icon="error"
-        title={t('review.loadFailed')}
-        actions={<Button title={common('actions.retry')} onPress={refresh} />}
-      />
-    ) : null;
-  };
   const state = takingDown && states.get(takingDown.video.id);
   return (
     <>
@@ -179,7 +151,7 @@ export function VideoReportsScreen() {
         isOffline={effectiveOffline}
         isRefreshing={isRefetching && !isFetchingNextPage}
         isLoadingMore={isFetchingNextPage}
-        placard={placard()}
+        placard={placard}
         onRefresh={refresh}
         onEndReached={loadMore}
         onMoreStops={() => void stopped.fetchNextPage()}

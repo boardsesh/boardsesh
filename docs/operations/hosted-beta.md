@@ -535,6 +535,7 @@ What climbers can do about a video or about each other, and what the admins do w
 | Blocking, on the player and on a profile | `lib/user-blocks/blocked-users.ts`, `components/user-blocks/` |
 | Before you post | `lib/video-post/video-rules.ts`, `components/video-post/use-video-rules.tsx` |
 | The queue for admins, `/moderation/videos` | `components/video-review/`, `lib/video-review/` |
+| Shared with other reports: sending one, its note, its lines in a queue, a queue that loads or can't | `components/report-problem/use-report.ts`, `ReportNote.tsx`, `components/moderation/ReportLines.tsx`, `use-queue-placard.tsx` |
 | What a notice says and opens | `components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
 
 The profile's ⋯ and Settings › Privacy › **Blocked climbers** have no switch in front of them. The
