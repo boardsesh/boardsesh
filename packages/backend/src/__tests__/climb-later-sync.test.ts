@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
-import { sql } from 'drizzle-orm';
+import { getTableColumns, sql } from 'drizzle-orm';
+import { WORKER_ROLE_DATA_GRANTS } from '@boardsesh/db/job-queue-schema';
+import { userClimbLater } from '@boardsesh/db/schema';
 import type { SyncCursorInput, SyncResult } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { schema } from '../graphql/index';
@@ -159,6 +161,16 @@ describe('the data export', () => {
       }),
       expect.objectContaining({ climbUuid: 'cl-b', canonicalClimbUuid: null, angle: null, savedAt: AFTER }),
     ]);
+  });
+
+  it('is built by a worker login that may read every column of a save, and only read', () => {
+    const grants = WORKER_ROLE_DATA_GRANTS['maintenance-delivery'].filter(
+      (grant) => grant.table === 'user_climb_later',
+    );
+    const columns = Object.values(getTableColumns(userClimbLater)).map((column) => column.name);
+    expect(grants).toHaveLength(1);
+    expect(grants[0]?.privileges).toEqual(['SELECT']);
+    expect([...(grants[0]?.columns ?? [])].sort()).toEqual(columns.sort());
   });
 
   it('keeps a save on a wall the climber can no longer see, without the climb’s name', async () => {
