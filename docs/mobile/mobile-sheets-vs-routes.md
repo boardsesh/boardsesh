@@ -1007,6 +1007,11 @@ focus. The context is fixed by where the screen is registered.
 A screen that can only ever be inside the picker (`addBoardRoute('gym_map')`) names the `boards`
 copy directly.
 
+The moderation pages are root modals without a stack of their own, so the queue of reported climbers
+opens a profile through `app/moderation/climber/[userId].tsx`: a root `modal` of its own around the
+same profile, with Close in front (`modalClose` in `ModerationHeader.tsx`). `/users/[userId]` pushed
+there would be a page sheet too, but with no button to leave it.
+
 Sign-in has no copy: from inside the picker `openSignIn(router, stack)`
 (`src/lib/routing/open-sign-in.ts`) calls `router.dismissTo('/auth/login')`, which pops the picker
 and puts sign-in in its place (StackRouter's `POP_TO` with no `auth` below), so it opens as the

@@ -529,6 +529,18 @@
     "tellNote": "Nunca sabrá quién lo denunció.",
     "changed": "Ha llegado algo nuevo. Míralo otra vez y decide.",
     "failed": "No se ha guardado. Inténtalo de nuevo.",
-    "gone": "Quien lo publicó ha eliminado este vídeo."
+    "gone": "Quien lo publicó ha eliminado este vídeo.",
+    "climbers": {
+      "title": "Personas denunciadas",
+      "empty": "No hay personas pendientes",
+      "nameThen": "Entonces se llamaba {{name}}",
+      "pictureChanged": "Desde entonces ha cambiado de foto",
+      "dealtWith": "Resuelto",
+      "nothing": "No hace falta hacer nada",
+      "what": "¿Qué has hecho?",
+      "whoReads": "Solo lo leen los administradores.",
+      "tooLate": "Estas denuncias ya no están pendientes.",
+      "notSaved": "No se ha guardado nada."
+    }
   }
 }

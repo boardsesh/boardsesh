@@ -529,6 +529,18 @@
     "tellNote": "Wer es gemeldet hat, erfährt sie nie.",
     "changed": "Es ist etwas Neues dazugekommen. Schau noch mal und entscheide dann.",
     "failed": "Das wurde nicht gespeichert. Versuch es noch mal.",
-    "gone": "Die Person hat dieses Video gelöscht."
+    "gone": "Die Person hat dieses Video gelöscht.",
+    "climbers": {
+      "title": "Gemeldete Personen",
+      "empty": "Keine Personen warten",
+      "nameThen": "Hieß damals {{name}}",
+      "pictureChanged": "Seitdem neues Profilbild",
+      "dealtWith": "Erledigt",
+      "nothing": "Nichts zu tun",
+      "what": "Was hast du gemacht?",
+      "whoReads": "Das lesen nur Admins.",
+      "tooLate": "Diese Meldungen warten nicht mehr.",
+      "notSaved": "Es wurde nichts gespeichert."
+    }
   }
 }

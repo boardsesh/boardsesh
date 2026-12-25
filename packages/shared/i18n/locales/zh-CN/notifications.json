@@ -119,7 +119,8 @@
     "climbVideoReportLeftUpGeneric": "我们审核了你举报的视频。它现在正常显示，但你不会看到",
     "climbVideoReportGone": "你在 {{climb}} 上举报的视频已经不在了",
     "climbVideoReportGoneGeneric": "你举报的视频已经不在了",
-    "climbVideoReportGeneric": "我们审核了你举报的视频"
+    "climbVideoReportGeneric": "我们审核了你举报的视频",
+    "climberReportAnswered": "我们查看了你对一位岩友的举报。谢谢你告诉我们"
   },
   "followRequest": {
     "approve": "同意",

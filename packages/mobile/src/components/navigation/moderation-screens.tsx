@@ -22,4 +22,14 @@ export const moderationScreens = [
     name="moderation/videos"
     options={{ presentation: 'modal', headerShown: true }}
   />,
+  <Stack.Screen
+    key="moderation/climbers"
+    name="moderation/climbers"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
+  <Stack.Screen
+    key="moderation/climber/[userId]"
+    name="moderation/climber/[userId]"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
 ];

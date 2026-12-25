@@ -19,11 +19,10 @@
 // Keeping the gate in the screen also covers any future host of it.
 
 import { HighlightShareHost } from '../src/components/highlight-share/HighlightShareHost';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { HeaderLeadingButton } from '../src/components/HeaderActionButtons';
 import { ModerationFeedScreen } from '../src/components/moderation/ModerationFeedScreen';
-import { useStackScreenOptions } from '../src/hooks/use-stack-screen-options';
+import { ModerationHeader } from '../src/components/moderation/ModerationHeader';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 
 type Params = {
@@ -35,32 +34,11 @@ type Params = {
 
 function ModerationRoute() {
   const params = useLocalSearchParams<Params>();
-  const { t } = useTranslation('common');
-  const { t: tClimbs } = useTranslation('climbs');
-  // Variant-aware header from the shared hook, the same way about/changelog/scout
-  // title themselves: a transparent header on Liquid Glass, an opaque M3 app bar
-  // on Material.
-  const screenOptions = useStackScreenOptions();
+  const { t } = useTranslation('climbs');
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          ...screenOptions,
-          title: tClimbs('mobile.moderation.title'),
-          headerShown: true,
-          // Same call the boards picker makes: a modal reached from three
-          // different surfaces needs a visible way out, not only the iOS
-          // swipe-down.
-          headerLeft: () => (
-            <HeaderLeadingButton
-              kind="close"
-              onPress={() => router.back()}
-              accessibilityLabel={t('ariaLabels.close')}
-            />
-          ),
-        }}
-      />
+      <ModerationHeader title={t('mobile.moderation.title')} />
       <HighlightShareHost />
       <ModerationFeedScreen
         highlightProposalUuid={params.proposalUuid}

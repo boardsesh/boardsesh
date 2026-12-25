@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import {
   climbVideoPostingStops,
@@ -11,6 +11,7 @@ import {
 import type { ClimbVideoReportReason } from '../video-post/climb-video-requests';
 import { refreshVideoLists } from '../climb-videos/video-lists';
 import { reportHandledError } from '../error-reporting';
+import { changePages } from '../moderation/change-pages';
 import {
   forgetReviewLinks,
   loadReviewPage,
@@ -26,7 +27,6 @@ const STOPS_AT_ONCE = 25;
 
 /** `isFull`: there can be more after it. Not read from the length, which changes with what the admin does. */
 type StopsPage = { stops: readonly ClimbVideoPostingStop[]; isFull: boolean };
-type StopsData = InfiniteData<StopsPage, number>;
 
 async function loadStops(offset: number): Promise<StopsPage> {
   const stops = await climbVideoPostingStops(STOPS_AT_ONCE, offset);
@@ -79,25 +79,18 @@ export function usePostingStops(isAllowed: boolean) {
 /** Takes the climber off, and puts them on top when they are stopped. */
 const withPosting =
   (climber: ClimbVideoPostingStop['climber'], allowed: boolean) =>
-  (data: StopsData | undefined): StopsData | undefined =>
-    data && {
-      ...data,
-      pages: data.pages.map((page, index) => {
-        const others = page.stops.filter((stop) => stop.climber.id !== climber.id);
-        const isTop = index === 0 && !allowed;
-        return { ...page, stops: isTop ? [{ climber, stoppedAt: new Date().toISOString() }, ...others] : others };
-      }),
-    };
+  (page: StopsPage, index: number): StopsPage => {
+    const others = page.stops.filter((stop) => stop.climber.id !== climber.id);
+    const isTop = index === 0 && !allowed;
+    return { ...page, stops: isTop ? [{ climber, stoppedAt: new Date().toISOString() }, ...others] : others };
+  };
 
 /** What an admin can do. Both resolve why it did not work, or null. */
 export function useVideoDecisions() {
   const client = useQueryClient();
   const change = useCallback(
     (next: (items: readonly ReviewItem[]) => readonly ReviewItem[]) =>
-      client.setQueriesData<InfiniteData<ReviewPage>>(
-        { queryKey: [QUEUE] },
-        (data) => data && { ...data, pages: data.pages.map((page) => ({ ...page, items: next(page.items) })) },
-      ),
+      changePages<ReviewPage>(client, [QUEUE], (page) => ({ ...page, items: next(page.items) })),
     [client],
   );
 
@@ -140,7 +133,7 @@ export function useVideoDecisions() {
       change((items) =>
         items.map((item) => (item.video.climber.id === climber.id ? { ...item, postingStopped: !allowed } : item)),
       );
-      client.setQueriesData<StopsData>({ queryKey: [STOPS] }, withPosting(climber, allowed));
+      changePages(client, [STOPS], withPosting(climber, allowed));
       return null;
     },
     [client, change],

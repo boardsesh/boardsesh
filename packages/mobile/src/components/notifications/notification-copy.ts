@@ -18,6 +18,7 @@
 // mobile lint config bans (Hermes ships without it).
 
 import type { DirectoryNotice, GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
+import { isReportAnswerType, reportAnswerCopy } from './report-answer-notice';
 import { isVideoNoticeType, videoNoticeCopy } from './video-notice';
 
 /**
@@ -114,6 +115,9 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
 
   if (isVideoNoticeType(notification.type)) {
     return videoNoticeCopy(notification.type, notification);
+  }
+  if (isReportAnswerType(notification.type)) {
+    return reportAnswerCopy(notification.type);
   }
   switch (notification.type) {
     case 'app_feedback_reply':

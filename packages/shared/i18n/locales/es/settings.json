@@ -1076,5 +1076,13 @@
     "nobodyBody": "Puedes bloquear a alguien desde el ⋯ de su perfil o de uno de sus vídeos.",
     "listFooter": "Nadie recibe ningún aviso. Si os seguíais, desbloquear no lo recupera.",
     "offline": "Conéctate para desbloquear a alguien."
+  },
+  "reportClimber": {
+    "reason": {
+      "nameOrPicture": "Un nombre o una foto inapropiados",
+      "bullying": "Acoso o amenazas",
+      "pretending": "Se hace pasar por otra persona",
+      "other": "Otra cosa"
+    }
   }
 }

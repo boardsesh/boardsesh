@@ -529,6 +529,18 @@
     "tellNote": "对方永远不会知道是谁举报的。",
     "changed": "有新的情况。请再看一次，然后决定。",
     "failed": "未能保存，请重试。",
-    "gone": "发布者已删除这段视频。"
+    "gone": "发布者已删除这段视频。",
+    "climbers": {
+      "title": "被举报的岩友",
+      "empty": "没有等待审核的岩友",
+      "nameThen": "当时叫 {{name}}",
+      "pictureChanged": "之后换过头像",
+      "dealtWith": "已处理",
+      "nothing": "无需处理",
+      "what": "你做了什么？",
+      "whoReads": "只有管理员能看到。",
+      "tooLate": "这些举报已不在等待处理。",
+      "notSaved": "没有保存任何内容。"
+    }
   }
 }

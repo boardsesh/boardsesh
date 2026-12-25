@@ -529,6 +529,18 @@
     "tellNote": "They never hear who reported it.",
     "changed": "Something new came in. Look again, then decide.",
     "failed": "That didn’t save. Try again.",
-    "gone": "The climber deleted this video."
+    "gone": "The climber deleted this video.",
+    "climbers": {
+      "title": "Reported climbers",
+      "empty": "No climbers waiting",
+      "nameThen": "Was called {{name}} then",
+      "pictureChanged": "New picture since then",
+      "dealtWith": "Dealt with",
+      "nothing": "Nothing to do",
+      "what": "What did you do?",
+      "whoReads": "Only admins read this.",
+      "tooLate": "These reports aren’t waiting any more.",
+      "notSaved": "Nothing was saved."
+    }
   }
 }
