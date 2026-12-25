@@ -142,42 +142,62 @@ describe('streamImport', () => {
   });
 
   describe('error handling', () => {
+    /** Imports a file that fits in one request, and gives the last event. */
+    async function lastEventOfSmallImport() {
+      const received: ImportProgressEvent[] = [];
+      await streamImport('kilter', { user: { username: 'test' }, ascents: [1] }, (e) => received.push(e));
+      return received.at(-1);
+    }
+
     it("ends a refused first request with the server's sentence", async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(
         mockFetchResponse(null, {
           ok: false,
           status: 400,
-          jsonBody: { error: 'Bad request data' },
+          jsonBody: { error: 'Bad request data', code: 'BAD_USER_INPUT' },
         }),
       );
 
-      const received: ImportProgressEvent[] = [];
-      await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
-
-      expect(received.at(-1)).toEqual({ type: 'error', error: 'Bad request data' });
+      expect(await lastEventOfSmallImport()).toEqual({
+        type: 'error',
+        error: 'Bad request data',
+        code: 'BAD_USER_INPUT',
+      });
     });
 
-    it('ends with a generic message on a non-ok response with a non-JSON body', async () => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-        ok: false,
-        status: 500,
-        json: () => Promise.reject(new Error('not json')),
-        body: null,
-      } as unknown as Response);
+    // The backend didn't answer, so part of the request may be in: importing the same file again is the way on.
+    it.each<[string, () => Promise<Response>, string]>([
+      ['the connection drops', () => Promise.reject(new TypeError('Failed to fetch')), 'Failed to fetch'],
+      [
+        'something in between answers with a page',
+        () => Promise.resolve(mockFetchResponse(null, { ok: false, status: 502 })),
+        'Import failed',
+      ],
+      ['the response has no body', () => Promise.resolve(mockFetchResponse(null)), 'No response body'],
+      [
+        'the stream ends without a result',
+        () =>
+          Promise.resolve(
+            mockFetchResponse(
+              createMockReadableStream([
+                JSON.stringify({ type: 'progress', step: 'resolving', message: 'working...' }) + '\n',
+              ]),
+            ),
+          ),
+        'Import was interrupted: server response ended without a result',
+      ],
+      [
+        'the stream is empty',
+        () => Promise.resolve(mockFetchResponse(createMockReadableStream([]))),
+        'Import was interrupted: server response ended without a result',
+      ],
+    ])('ends the first request as a partial import when %s', async (_case, answer, partialError) => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
 
-      const received: ImportProgressEvent[] = [];
-      await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
-
-      expect(received.at(-1)).toEqual({ type: 'error', error: 'Import failed' });
-    });
-
-    it('ends with an error when the response has no body', async () => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockFetchResponse(null));
-
-      const received: ImportProgressEvent[] = [];
-      await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
-
-      expect(received.at(-1)).toEqual({ type: 'error', error: 'No response body' });
+      expect(await lastEventOfSmallImport()).toEqual({
+        type: 'complete',
+        results: { ...emptyResult, partialError },
+      });
     });
 
     it('skips malformed JSON lines without throwing', async () => {
@@ -205,15 +225,13 @@ describe('streamImport', () => {
     it("ends with the server's sentence when the first stream fails", async () => {
       const errorEvent: ImportProgressEvent = {
         type: 'error',
-        error: 'Database connection failed',
+        error: 'Try again in a few minutes.',
+        code: 'SERVICE_UNAVAILABLE',
       };
       const stream = createMockReadableStream([JSON.stringify(errorEvent) + '\n']);
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockFetchResponse(stream));
 
-      const received: ImportProgressEvent[] = [];
-      await streamImport('kilter', { user: { username: 'test' }, ascents: [1] }, (e) => received.push(e));
-
-      expect(received.at(-1)).toEqual({ type: 'error', error: 'Database connection failed' });
+      expect(await lastEventOfSmallImport()).toEqual(errorEvent);
     });
 
     it('skips malformed JSON in remaining buffer without throwing', async () => {
@@ -227,32 +245,6 @@ describe('streamImport', () => {
       await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
 
       expect(warnSpy).toHaveBeenCalledWith('Failed to parse import stream buffer:', 'not json at all');
-    });
-
-    it('ends with an error when the server stream ends without a complete or error event', async () => {
-      // Stream with only progress events, no complete/error
-      const progressOnly: ImportProgressEvent = {
-        type: 'progress',
-        step: 'resolving',
-        message: 'working...',
-      };
-      const stream = createMockReadableStream([JSON.stringify(progressOnly) + '\n']);
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockFetchResponse(stream));
-
-      const received: ImportProgressEvent[] = [];
-      await streamImport('kilter', { user: { username: 'test' }, ascents: [1] }, (e) => received.push(e));
-
-      expect(received.at(-1)).toEqual({ type: 'error', error: expect.stringContaining('Import was interrupted') });
-    });
-
-    it('ends with an error when the server stream is completely empty', async () => {
-      const stream = createMockReadableStream([]);
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockFetchResponse(stream));
-
-      const received: ImportProgressEvent[] = [];
-      await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
-
-      expect(received.at(-1)).toEqual({ type: 'error', error: expect.stringContaining('Import was interrupted') });
     });
   });
 
@@ -404,7 +396,11 @@ describe('streamImport', () => {
       const ascents = Array.from({ length: 1500 }, (_, i) => ({ id: i }));
 
       const firstResult = makeResult({ ascents: { imported: 500, skipped: 0, failed: 0 } });
-      const errorEvent: ImportProgressEvent = { type: 'error', error: 'Server overloaded' };
+      const errorEvent: ImportProgressEvent = {
+        type: 'error',
+        error: 'Server overloaded',
+        code: 'SERVICE_UNAVAILABLE',
+      };
       const errorStream = createMockReadableStream([JSON.stringify(errorEvent) + '\n']);
 
       const fetchSpy = vi
@@ -422,6 +418,7 @@ describe('streamImport', () => {
       expect(complete).toBeDefined();
       if (complete?.type === 'complete') {
         expect(complete.results.partialError).toBe('Server overloaded');
+        expect(complete.results.partialErrorCode).toBe('SERVICE_UNAVAILABLE');
         // First chunk's imports survive in the merged result
         expect(complete.results.ascents.imported).toBe(500);
       }

@@ -70,14 +70,31 @@ describe('an import the backend refuses', () => {
     expect(screen.queryByText(/will fill in the gaps/)).toBeNull();
   });
 
-  it('shows what did come in when a later request is refused', async () => {
-    importAnswers
-      .mockReturnValueOnce(new Response(JSON.stringify(firstRequestSaved)))
-      .mockReturnValueOnce(Response.json({ error: FILE_PROBLEM }, { status: 400 }));
-    await importFile(501);
+  it('says the same file fills the gaps when we never got an answer', async () => {
+    importAnswers.mockImplementationOnce(() => {
+      throw new TypeError('Failed to fetch');
+    });
+    await importFile(1);
 
-    expect(await screen.findByText(FILE_PROBLEM)).toBeTruthy();
-    expect(screen.getByText('Import was interrupted')).toBeTruthy();
-    expect(screen.getByText(/^500 imported/)).toBeTruthy();
+    expect(await screen.findByText('Import was interrupted')).toBeTruthy();
+    expect(screen.getByText(/will fill in the gaps/)).toBeTruthy();
   });
+
+  it.each([
+    ['our side', 'SERVICE_UNAVAILABLE', 'Something went wrong on our end.', true],
+    ['the file', 'BAD_USER_INPUT', FILE_PROBLEM, false],
+  ])(
+    'shows what did come in when a later request stops on %s',
+    async (_side, code, error, isSameFileWorthAnotherTry) => {
+      importAnswers
+        .mockReturnValueOnce(new Response(JSON.stringify(firstRequestSaved)))
+        .mockReturnValueOnce(new Response(JSON.stringify({ type: 'error', error, code })));
+      await importFile(501);
+
+      expect(await screen.findByText(error)).toBeTruthy();
+      expect(screen.getByText('Import was interrupted')).toBeTruthy();
+      expect(screen.getByText(/^500 imported/)).toBeTruthy();
+      expect(screen.queryByText(/will fill in the gaps/) !== null).toBe(isSameFileWorthAnotherTry);
+    },
+  );
 });

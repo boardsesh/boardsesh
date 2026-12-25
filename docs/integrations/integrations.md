@@ -387,7 +387,9 @@ with a status; an import that breaks halfway ends its stream with
   `unknown` or the angle `40.5`. `logbook-import-refused-value.ts` looks for them
   only after an import has failed on one. A bad value in a row the import leaves out
   (a climb we don't know, an ascent already in the logbook) stops nothing, so a check
-  up front would refuse files that import today.
+  up front would refuse files that import today. The search doesn't know which rows
+  the import leaves out, so it can name one of those first. That value is off all the
+  same, and with it fixed the next try names the next one.
 - The full failure is in the backend log only, with the database's own code as
   `errorCode`. Never put `error.message` in an answer: it is written for us.
 - Limits are per climber and minute: 120 requests for Aurora (one file is many
@@ -398,11 +400,14 @@ with a status; an import that breaks halfway ends its stream with
   index on climb names has a limit of its own, 2,704 bytes after compression, so a
   long name in Chinese, Japanese, Korean or Cyrillic can be refused below 2,000
   characters. The answer then says that a climb name is too long.
-- www prints `error` as it is. When the first request fails it stands under "Import
-  Failed". When a later one does, the dialog shows what came in, with `error` below
-  its own translated "Import was interrupted" note. The app prints neither field: it
-  shows its own translated "Import failed. Try again." or, when a later batch fails,
-  "Import partially finished. Re-importing the file is safe."
+- www prints `error` as it is. When the backend refuses the first request, it stands
+  under "Import Failed". In every other case the dialog shows what came in, under its
+  own translated "Import was interrupted", with `error` in it. It adds that importing
+  the same file again fills in the gaps, except after a `BAD_USER_INPUT`: that file
+  stops at the same place every time.
+- The app prints neither field. It has its own translated text for each import:
+  `aurora.import.*` for Aurora and `aurora.moonboard.csvImport.*` for MoonBoard, in
+  `settings.json`.
 
 ## Adding a provider
 

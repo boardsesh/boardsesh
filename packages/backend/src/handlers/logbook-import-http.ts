@@ -26,7 +26,7 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
 function refuse(
   res: ServerResponse,
   statusCode: number,
-  refusal: { code: LogbookImportErrorCode; error: string; details?: unknown },
+  refusal: { code: LogbookImportErrorCode; error: string },
   extraHeaders?: Record<string, string>,
 ): void {
   sendJson(res, statusCode, refusal, extraHeaders);
@@ -138,7 +138,6 @@ export function refuseLogbookFile(res: ServerResponse, body: unknown, validation
   refuse(res, 400, {
     code: 'BAD_USER_INPUT',
     error: describeLogbookFileProblem(body, validationError.issues[0]),
-    details: validationError.flatten(),
   });
 }
 

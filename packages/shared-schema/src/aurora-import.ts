@@ -43,6 +43,11 @@ export type ImportResult = {
    * saved. Keeps them from being told the whole import failed.
    */
   partialError?: string;
+  /**
+   * Set by the streaming client next to `partialError`, when the backend gave a code.
+   * With `BAD_USER_INPUT`, importing the same file again stops at the same place.
+   */
+  partialErrorCode?: LogbookImportErrorCode;
 };
 
 /**

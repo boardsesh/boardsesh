@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 import type { ImportProgressEvent, ImportResult } from './json-import';
-import type { AuroraBoardName } from '@boardsesh/shared-schema';
+import type { AuroraBoardName, LogbookImportErrorCode } from '@boardsesh/shared-schema';
 import { webClientIdentityHeaders } from '@/app/lib/client-identity';
 
 const CHUNK_SIZE = 500;
@@ -21,6 +21,16 @@ type StreamImportOptions = {
   backendUrl?: string | null;
   authToken?: string | null;
 };
+
+/** The backend said why it stopped, in a sentence for the climber. Any other error is our own wording. */
+class RefusedImportError extends Error {
+  constructor(
+    message: string,
+    readonly code?: LogbookImportErrorCode,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * Splits an array into chunks of the given size.
@@ -98,14 +108,13 @@ async function sendChunk(
   });
 
   if (!response.ok) {
-    let message = 'Import failed';
+    let refusal: { error?: string; code?: LogbookImportErrorCode } | null = null;
     try {
-      const errorBody = await response.json();
-      message = errorBody.error || message;
+      refusal = await response.json();
     } catch {
       // Response body isn't valid JSON (e.g. HTML error page)
     }
-    throw new Error(message);
+    throw refusal?.error ? new RefusedImportError(refusal.error, refusal.code) : new Error('Import failed');
   }
 
   if (!response.body) {
@@ -139,7 +148,7 @@ async function sendChunk(
         if (event.type === 'complete') {
           result = event.results;
         } else if (event.type === 'error') {
-          throw new Error(event.error);
+          throw new RefusedImportError(event.error, event.code);
         } else if (event.type === 'progress') {
           onEvent(event);
         }
@@ -161,7 +170,7 @@ async function sendChunk(
     if (event.type === 'complete') {
       result = event.results;
     } else if (event.type === 'error') {
-      throw new Error(event.error);
+      throw new RefusedImportError(event.error, event.code);
     }
   }
 
@@ -283,7 +292,7 @@ export async function streamImport(
       merged = mergeResults(merged, chunkResult);
     } catch (error) {
       // Capture the failure with rich context. Earlier chunks have already
-      // committed server-side, so then attach a partialError to the merged result
+      // committed server-side, so attach a partialError to the merged result
       // and let the UI render the summary panel as a partial success.
       const message = error instanceof Error ? error.message : 'Import failed';
       Sentry.captureException(error, {
@@ -301,14 +310,17 @@ export async function streamImport(
           mergedSoFar: merged,
         },
       });
-      if (i === 0) {
-        // Nothing came in before this, so it is a failed import and not a partial one.
-        onEvent({ type: 'error', error: message });
+      const refusal = error instanceof RefusedImportError ? error : null;
+      if (i === 0 && refusal) {
+        // The backend refused the first chunk and said why, so this import failed. Without
+        // its answer (a dropped connection), some of the chunk may have been saved.
+        onEvent({ type: 'error', error: message, code: refusal.code });
         return;
       }
       merged = {
         ...merged,
         partialError: merged.partialError ? `${merged.partialError}\n${message}` : message,
+        partialErrorCode: refusal?.code,
       };
       break;
     }
