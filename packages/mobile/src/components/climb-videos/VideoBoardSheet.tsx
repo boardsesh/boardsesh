@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { boardTypeName, videoPlace } from '../../lib/climb-videos/video-place';
+import { boardTypeName, videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -14,7 +15,6 @@ import type { RadioOption } from '../RadioGroup.types';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
-import type { PickableBoard } from './use-video-boards';
 
 /** No board has an empty uuid. */
 const NO_BOARD = '';
@@ -23,12 +23,15 @@ export type VideoBoardSheetProps = {
   /** The climb's type of board, which everybody sees. */
   boardName: string;
   /** Those the climber can pick. While the server has not answered, only what this phone knows of. */
-  boards: readonly PickableBoard[];
-  chosenUuid: string | null;
+  boards: readonly ClimbVideoBoard[];
+  /** Null is "Don't show a board". Undefined when it is neither that nor one of these. */
+  chosenUuid: string | null | undefined;
   /** `loading`: the server is still looking for theirs. */
   list: 'ready' | 'loading' | 'failed';
   isSaving?: boolean;
   problem?: string | null;
+  /** What there is to know about the board that it names now. */
+  note?: string | null;
   visible: boolean;
   /** A tap is the answer. Whoever shows the sheet closes it. */
   onPick: (boardUuid: string | null) => void;
@@ -46,6 +49,7 @@ export default function VideoBoardSheet({
   list,
   isSaving = false,
   problem = null,
+  note = null,
   visible,
   onPick,
   onAskAgain,
@@ -61,7 +65,7 @@ export default function VideoBoardSheet({
       ...boards.map((board): RadioOption<string> => ({
         value: board.uuid,
         label: videoPlace(board, boardName, t),
-        description: board.isShown === false ? t('place.onlyType', { type: typeName }) : undefined,
+        description: whatOthersSee(board, boardName, t) ?? undefined,
         disabled: isSaving,
       })),
       {
@@ -91,9 +95,14 @@ export default function VideoBoardSheet({
     >
       <View style={styles.body}>
         <InlineSheetError message={problem} visible={visible} scope="video-board" />
+        {note ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {note}
+          </Text>
+        ) : null}
         <RadioGroup
           options={options}
-          value={chosenUuid ?? NO_BOARD}
+          value={chosenUuid === null ? NO_BOARD : (chosenUuid ?? null)}
           onChange={(uuid) => onPick(uuid === NO_BOARD ? null : uuid)}
         />
         {list === 'loading' || isSaving ? (

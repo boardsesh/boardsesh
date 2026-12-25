@@ -2454,6 +2454,11 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /**
+   * Only ever true on your own: it names a board that you can't open any more, and others
+   * may still see that name. board is null then. setClimbVideoBoard takes it off.
+   */
+  namesLostBoard: Scalars['Boolean']['output'];
   postedAt: Scalars['String']['output'];
   /** A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch. */
   posterUrl?: Maybe<Scalars['String']['output']>;
@@ -2498,14 +2503,11 @@ export type ClimbVideoAppeal =
 export type ClimbVideoBoard = {
   __typename?: 'ClimbVideoBoard';
   gymName?: Maybe<Scalars['String']['output']>;
-  /** Null unless isShown. */
+  /** Null when nobody but the climber sees the name. */
   gymUuid?: Maybe<Scalars['ID']['output']>;
-  /**
-   * Whether the climber's viewers get to see this name. Only ever false on their own
-   * videos and in climbVideoBoards. Then everybody else sees no more than the type of board.
-   */
-  isShown: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
+  /** Who else sees this name. For the climber: null on somebody else's video. */
+  seenBy?: Maybe<ClimbVideoBoardViewers>;
   uuid: Scalars['ID']['output'];
 };
 
@@ -2520,6 +2522,13 @@ export type ClimbVideoBoardChoices = {
   /** The one of their newest log of this climb in the past week. Null when that log has no board. */
   loggedOnUuid?: Maybe<Scalars['ID']['output']>;
 };
+
+/** Who gets to see the name of a board on a video. Everybody else sees no more than the type of board. */
+export type ClimbVideoBoardViewers =
+  | 'EVERYONE'
+  | 'NOBODY'
+  /** Climbers with access to the board, such as its followers or those it was shared with. */
+  | 'WITH_ACCESS';
 
 export type ClimbVideoClimber = {
   __typename?: 'ClimbVideoClimber';
@@ -19793,6 +19802,7 @@ export type ClimbVideoReportsQuery = {
         removedReason?: ClimbVideoRemovedReason | null;
         removedUntil?: string | null;
         appeal?: ClimbVideoAppeal | null;
+        namesLostBoard: boolean;
         climber: {
           __typename?: 'ClimbVideoClimber';
           id: string;
@@ -19805,7 +19815,7 @@ export type ClimbVideoReportsQuery = {
           name: string;
           gymUuid?: string | null;
           gymName?: string | null;
-          isShown: boolean;
+          seenBy?: ClimbVideoBoardViewers | null;
         } | null;
       };
       playback?: {
@@ -19900,6 +19910,7 @@ export type ClimbVideoFieldsFragment = {
   removedReason?: ClimbVideoRemovedReason | null;
   removedUntil?: string | null;
   appeal?: ClimbVideoAppeal | null;
+  namesLostBoard: boolean;
   climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
   board?: {
     __typename?: 'ClimbVideoBoard';
@@ -19907,7 +19918,7 @@ export type ClimbVideoFieldsFragment = {
     name: string;
     gymUuid?: string | null;
     gymName?: string | null;
-    isShown: boolean;
+    seenBy?: ClimbVideoBoardViewers | null;
   } | null;
 };
 
@@ -19939,6 +19950,7 @@ export type ClimbVideosQuery = {
     removedReason?: ClimbVideoRemovedReason | null;
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -19946,7 +19958,7 @@ export type ClimbVideosQuery = {
       name: string;
       gymUuid?: string | null;
       gymName?: string | null;
-      isShown: boolean;
+      seenBy?: ClimbVideoBoardViewers | null;
     } | null;
   }>;
 };
@@ -19980,6 +19992,7 @@ export type UserVideosQuery = {
     removedReason?: ClimbVideoRemovedReason | null;
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -19987,7 +20000,7 @@ export type UserVideosQuery = {
       name: string;
       gymUuid?: string | null;
       gymName?: string | null;
-      isShown: boolean;
+      seenBy?: ClimbVideoBoardViewers | null;
     } | null;
   }>;
 };
@@ -20053,7 +20066,7 @@ export type ClimbVideoBoardsQuery = {
       name: string;
       gymUuid?: string | null;
       gymName?: string | null;
-      isShown: boolean;
+      seenBy?: ClimbVideoBoardViewers | null;
     }>;
   };
 };
@@ -20086,6 +20099,7 @@ export type SetClimbVideoBoardMutation = {
     removedReason?: ClimbVideoRemovedReason | null;
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20093,7 +20107,7 @@ export type SetClimbVideoBoardMutation = {
       name: string;
       gymUuid?: string | null;
       gymName?: string | null;
-      isShown: boolean;
+      seenBy?: ClimbVideoBoardViewers | null;
     } | null;
   };
 };
@@ -25256,10 +25270,11 @@ export const ClimbVideoFieldsFragmentDoc = {
                 { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isShown' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
               ],
             },
           },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
         ],
       },
     },
@@ -28100,10 +28115,11 @@ export const ClimbVideoReportsDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isShown' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
               ],
             },
           },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
         ],
       },
     },
@@ -28401,10 +28417,11 @@ export const ClimbVideosDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isShown' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
               ],
             },
           },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
         ],
       },
     },
@@ -28513,10 +28530,11 @@ export const UserVideosDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isShown' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
               ],
             },
           },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
         ],
       },
     },
@@ -28740,7 +28758,7 @@ export const ClimbVideoBoardsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'isShown' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
                     ],
                   },
                 },
@@ -28846,10 +28864,11 @@ export const SetClimbVideoBoardDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isShown' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
               ],
             },
           },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
         ],
       },
     },

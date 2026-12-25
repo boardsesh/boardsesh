@@ -167,8 +167,8 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     remove: remove.run,
     onClose,
   });
-  const { board: boardInVideo, open: changeBoard, ...boardChange } = useChangeBoard(video, generation, !review);
-  const where = useVideoPlace(video, boardInVideo);
+  const { open: changeBoard, ...boardChange } = useChangeBoard(video, generation, !review);
+  const where = useVideoPlace(video, boardChange);
   const menu = useVideoMenu({
     isMine,
     climberName: name,

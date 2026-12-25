@@ -14,6 +14,23 @@ export function boardTypeName(boardName: string, t: Translate): string {
   return /board$/i.test(label) ? label : `${label} Board`;
 }
 
+/** For its climber: what others see when a board's name is not for everyone. Null when it is, or when nobody can say yet. */
+export function whatOthersSee(
+  { seenBy }: Pick<ClimbVideoBoard, 'seenBy'>,
+  boardName: string,
+  t: Translate,
+): string | null {
+  const type = boardTypeName(boardName, t);
+  switch (seenBy) {
+    case 'NOBODY':
+      return t('video:place.onlyType', { type });
+    case 'WITH_ACCESS':
+      return t('video:place.withoutAccess', { type });
+    default:
+      return null;
+  }
+}
+
 /**
  * Where a video was filmed, "Kilter Fullride · Blochaus". A board that is named after its gym says that
  * once. Without a board that may be named it is only the type.

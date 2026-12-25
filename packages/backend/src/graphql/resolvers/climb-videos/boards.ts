@@ -1,5 +1,10 @@
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { climbVideoBoardShownCondition, climbVideoBoardVisibleCondition } from '@boardsesh/db/queries';
+import {
+  climbVideoBoardLostCondition,
+  climbVideoBoardOpenCondition,
+  climbVideoBoardShownCondition,
+  climbVideoBoardVisibleCondition,
+} from '@boardsesh/db/queries';
 import {
   boardClimbs,
   boardseshTicks as ticks,
@@ -9,7 +14,7 @@ import {
   userBoards,
   type HostedBetaRow,
 } from '@boardsesh/db/schema';
-import type { ClimbVideoBoard, ClimbVideoBoardChoices } from '@boardsesh/shared-schema/generated';
+import type { ClimbVideo, ClimbVideoBoard, ClimbVideoBoardChoices } from '@boardsesh/shared-schema/generated';
 import type { DbTransaction } from '../../../db/after-commit';
 import { db } from '../../../db/client';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
@@ -29,29 +34,50 @@ const boardFields = (climberId: SQL) => ({
   gymUuid: gyms.uuid,
   gymName: gyms.name,
   isShown: climbVideoBoardShownCondition(climberId),
+  isOpen: climbVideoBoardOpenCondition(),
 });
+type BoardRow = Omit<ClimbVideoBoard, 'seenBy'> & { isShown: boolean; isOpen: boolean };
 
-/** Nobody else gets the gym of a board like that, so its climber is not shown one either. */
-const describeBoard = ({ isShown, gymUuid, gymName, ...board }: ClimbVideoBoard): ClimbVideoBoard => ({
-  ...board,
-  gymUuid: isShown ? gymUuid : null,
-  gymName: isShown ? gymName : null,
-  isShown,
-});
+/** Who sees the name is for its climber to know, and nobody else. */
+function describeBoard({ uuid, name, gymUuid, gymName, isShown, isOpen }: BoardRow, isOwn: boolean): ClimbVideoBoard {
+  if (!isShown) {
+    // Nobody else gets the gym either, so its climber is not shown one.
+    return { uuid, name, gymUuid: null, gymName: null, seenBy: isOwn ? 'NOBODY' : null };
+  }
+  const seenBy = isOpen ? 'EVERYONE' : 'WITH_ACCESS';
+  return { uuid, name, gymUuid, gymName, seenBy: isOwn ? seenBy : null };
+}
 
-/** The boards that this viewer may know of, by the id of the video. One query for all of them, or none. */
+export type BoardOnVideo = Pick<ClimbVideo, 'board' | 'namesLostBoard'>;
+
+/** What this viewer may know of the boards, by the id of the video. One query for all of them, or none. */
 export async function boardsOnVideos(rows: { video: HostedBetaRow }[], viewerId: string | null) {
   const videoIds = rows.filter(({ video }) => video.boardId !== null).map(({ video }) => video.id);
   if (videoIds.length === 0) {
-    return new Map<string, ClimbVideoBoard>();
+    return new Map<string, BoardOnVideo>();
   }
   const found = await db
-    .select({ videoId: videos.id, ...boardFields(sql`${videos.userId}`) })
+    .select({
+      videoId: videos.id,
+      climberId: videos.userId,
+      isLost: climbVideoBoardLostCondition(viewerId),
+      ...boardFields(sql`${videos.userId}`),
+    })
     .from(videos)
     .innerJoin(userBoards, eq(userBoards.id, videos.boardId))
     .leftJoin(gyms, eq(gyms.id, userBoards.gymId))
-    .where(and(inArray(videos.id, videoIds), climbVideoBoardVisibleCondition(viewerId)));
-  return new Map(found.map(({ videoId, ...board }) => [videoId, describeBoard(board)]));
+    .where(
+      and(
+        inArray(videos.id, videoIds),
+        or(climbVideoBoardVisibleCondition(viewerId), climbVideoBoardLostCondition(viewerId)),
+      ),
+    );
+  return new Map(
+    found.map(({ videoId, climberId, isLost, ...board }): [string, BoardOnVideo] => [
+      videoId,
+      { board: isLost ? null : describeBoard(board, climberId === viewerId), namesLostBoard: isLost },
+    ]),
+  );
 }
 
 const layoutOf = ({ boardName, climbUuid }: ClimbTarget, condition?: SQL) =>
@@ -138,7 +164,7 @@ export async function listFittingBoards(
     .orderBy(sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST`, asc(userBoards.name), asc(userBoards.id))
     .limit(MAX_BOARDS);
   return {
-    boards: found.map(({ id: _id, ...board }) => describeBoard(board)),
+    boards: found.map((board) => describeBoard(board, true)),
     loggedOnUuid: found.find(({ id }) => id === loggedOn)?.uuid ?? null,
   };
 }

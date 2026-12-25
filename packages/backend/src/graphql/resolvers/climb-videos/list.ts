@@ -1,13 +1,13 @@
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { climbVideoListedCondition, climbVideoWatchableCondition, getGradeLabel } from '@boardsesh/db/queries';
 import { boardClimbs, boardClimbStats, hostedBetaVideos as videos, userProfiles, users } from '@boardsesh/db/schema';
-import type { ClimbVideo, ClimbVideoBoard, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
+import type { ClimbVideo, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { openableClimbCondition } from '../../../services/hosted-beta/admission';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { describeRemoval } from '../../../services/hosted-beta/take-down';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
-import { boardsOnVideos } from './boards';
+import { boardsOnVideos, type BoardOnVideo } from './boards';
 
 type Page = { limit: number; offset?: number; hasPosters?: boolean };
 
@@ -67,7 +67,7 @@ export const describeClimber = ({ id, name, image, displayName, avatarUrl }: Nam
 export function describeVideo(
   { video, isWatchable, climbName, difficulty, climber }: VideoRow,
   viewerId: string | null,
-  board: ClimbVideoBoard | undefined,
+  onBoard: BoardOnVideo | undefined,
 ): ClimbVideo {
   return {
     id: video.id,
@@ -87,7 +87,8 @@ export function describeVideo(
     height: video.height,
     hasAudio: video.hasAudio,
     posterUrl: isWatchable ? signPlayback(video).smallPosterUrl : null,
-    board: board ?? null,
+    board: onBoard?.board ?? null,
+    namesLostBoard: onBoard?.namesLostBoard ?? false,
     ...describeRemoval(video),
   };
 }

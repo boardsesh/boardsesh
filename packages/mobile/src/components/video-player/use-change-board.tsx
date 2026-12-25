@@ -15,6 +15,7 @@ const VideoBoardSheet = lazy(() => import('../climb-videos/VideoBoardSheet'));
 export type ChangeBoard = {
   /** The board as it is now, also when the list that this page was opened from says otherwise. */
   board: ClimbVideoBoard | null;
+  namesLostBoard: boolean;
   /** Null where it can't be changed. */
   open: (() => void) | null;
   isOpen: boolean;
@@ -27,7 +28,9 @@ export function useChangeBoard(video: ShownVideo, generation: number, canChange:
   const client = useQueryClient();
   const { id, climb, isMine, stage } = video;
   const [changed, setChanged] = useState<{ id: string; board: ClimbVideoBoard | null } | null>(null);
-  const board = changed?.id === id ? changed.board : video.board;
+  const isChanged = changed?.id === id;
+  const board = isChanged ? changed.board : video.board;
+  const namesLostBoard = !isChanged && video.namesLostBoard;
   /** The boards to ask about, as they were when the sheet opened: its list stays put while it slides away. */
   const { data: also, visible, open: show, close, clearIfClosed } = useDeferredSheetData<readonly string[]>();
   const [isSaving, setSaving] = useState(false);
@@ -43,7 +46,8 @@ export function useChangeBoard(video: ShownVideo, generation: number, canChange:
     if (isBusy.current || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
-    if (uuid === boardUuid) {
+    // Null always goes: without a name here, others can still see one.
+    if (uuid !== null && uuid === boardUuid) {
       close();
       return;
     }
@@ -71,6 +75,7 @@ export function useChangeBoard(video: ShownVideo, generation: number, canChange:
   };
   return {
     board,
+    namesLostBoard,
     // Until it is live the board goes up with it, and nobody else sees one that was taken down.
     open: canChange && isMine && stage.kind === 'live' ? open : null,
     isOpen: visible,
@@ -79,7 +84,8 @@ export function useChangeBoard(video: ShownVideo, generation: number, canChange:
         <VideoBoardSheet
           boardName={climb.boardName}
           boards={choices?.boards ?? (board ? [board] : [])}
-          chosenUuid={boardUuid}
+          chosenUuid={namesLostBoard ? undefined : boardUuid}
+          note={namesLostBoard ? t('place.lost') : null}
           list={list()}
           isSaving={isSaving}
           problem={hasFailed ? t('place.notSaved') : null}

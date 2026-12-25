@@ -48,6 +48,7 @@ export function reviewItem({
       removedUntil: null,
       appeal: null,
       board: null,
+      namesLostBoard: false,
       ...video,
     },
     revision: 4,

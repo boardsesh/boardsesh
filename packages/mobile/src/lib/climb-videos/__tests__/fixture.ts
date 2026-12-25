@@ -28,6 +28,7 @@ export const row = (changes: Partial<ClimbVideo> = {}): ClimbVideo => ({
   removedUntil: null,
   appeal: null,
   board: null,
+  namesLostBoard: false,
   ...changes,
 });
 

@@ -8230,18 +8230,23 @@ type ClimbVideoClimber {
   avatarUrl: String
 }
 
+"Who gets to see the name of a board on a video. Everybody else sees no more than the type of board."
+enum ClimbVideoBoardViewers {
+  EVERYONE
+  "Climbers with access to the board, such as its followers or those it was shared with."
+  WITH_ACCESS
+  NOBODY
+}
+
 "The board in a video, for a viewer who may know."
 type ClimbVideoBoard {
   uuid: ID!
   name: String!
-  "Null unless isShown."
+  "Null when nobody but the climber sees the name."
   gymUuid: ID
   gymName: String
-  """
-  Whether the climber's viewers get to see this name. Only ever false on their own
-  videos and in climbVideoBoards. Then everybody else sees no more than the type of board.
-  """
-  isShown: Boolean!
+  "Who else sees this name. For the climber: null on somebody else's video."
+  seenBy: ClimbVideoBoardViewers
 }
 
 "What a climber can pick from for a video of one climb."
@@ -8281,6 +8286,11 @@ type ClimbVideo {
   posterUrl: String
   "Where it was filmed. Null when nobody said, or when this viewer may not know."
   board: ClimbVideoBoard
+  """
+  Only ever true on your own: it names a board that you can't open any more, and others
+  may still see that name. board is null then. setClimbVideoBoard takes it off.
+  """
+  namesLostBoard: Boolean!
 }
 
 "Links to one video. They give access until they end, so never save or share them."

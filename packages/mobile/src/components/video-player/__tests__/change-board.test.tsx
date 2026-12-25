@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { board as openedOn, button, climb, held, isListOld, isPlaying, menu, open, tap } from './trust-harness';
 import { app } from './fake-app';
-import { HOME_WALL, NAMED_BOARD, takenDown } from '../../../dev/fixtures/videos';
+import { CREW_BOARD, HOME_WALL, NAMED_BOARD, takenDown } from '../../../dev/fixtures/videos';
 import { myRow, post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow } from '../../../lib/climb-videos/shown-video';
 
@@ -31,6 +31,9 @@ describe('where a video was filmed', () => {
   it('says on their own what others see of it', async () => {
     await open(shownRow(myRow({ board: HOME_WALL })));
     expect(where()).toBe('Garage 40 / Climbers only see Kilter Board');
+    cleanup();
+    await open(shownRow(myRow({ board: CREW_BOARD })));
+    expect(where()).toBe('Training room · Blochaus / Climbers without access only see Kilter Board');
   });
 
   it('waits until the server has described one of theirs', async () => {
@@ -75,6 +78,32 @@ describe('Change board', () => {
     await tap(PLACE, 'radio');
     expect(app.sent.map(([name]) => name)).toEqual(['climbVideoBoards']);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('always sends that no board should show, whatever this phone thinks', async () => {
+    offers(NAMED_BOARD);
+    saves(null);
+    await open(shownRow(myRow({ board: null })));
+    await tap('Change board');
+    await tap('Don’t show a board', 'radio');
+    expect(app.sent).toContainEqual(['setClimbVideoBoard', 'video-1', null]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says when the video names a board they can’t open anymore, until they take it off', async () => {
+    const lost = 'This video names a board you can’t open anymore. Others may still see it.';
+    offers(NAMED_BOARD);
+    saves(null);
+    await open(shownRow(myRow({ board: null, namesLostBoard: true })));
+    expect(where()).toBe(`Kilter Board / ${lost}`);
+    await tap('Change board');
+    expect(screen.getByRole('dialog').textContent).toContain(lost);
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    await tap('Don’t show a board', 'radio');
+    expect(app.sent).toContainEqual(['setClimbVideoBoard', 'video-1', null]);
+    expect(where()).toBe('Kilter Board');
+    await tap('Change board');
+    expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
   });
 
   it('stays open when it did not save, and can be tried again', async () => {

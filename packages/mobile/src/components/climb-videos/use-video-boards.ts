@@ -1,11 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
-import { climbVideoBoards, type ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
+import { climbVideoBoards } from '../../lib/video-post/climb-video-requests';
 
 const STALE_AFTER_MS = 60_000;
-
-/** A board to pick for a video. `isShown` is null while only this phone knows about it. */
-export type PickableBoard = Omit<ClimbVideoBoard, 'isShown'> & { isShown: boolean | null };
 
 /** What the server says this climber can name on a video of this climb. */
 export function useVideoBoards(

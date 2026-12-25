@@ -152,6 +152,8 @@ describe('the stories of the player', () => {
     ['climb-added', 'In your queue'],
     ['paused', 'Report videoBlock Morgan'],
     ['unnamed', '40°Kilter BoardCompare'],
+    ['yours-with-crew', 'Training room · BlochausClimbers without access only see Kilter Board'],
+    ['yours-lost', 'Kilter BoardThis video names a board you can’t open anymore. Others may still see it.'],
     ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],

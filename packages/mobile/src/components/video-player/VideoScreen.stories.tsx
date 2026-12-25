@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { FLAT_STILL, HOME_WALL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
+import { CREW_BOARD, FLAT_STILL, HOME_WALL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
@@ -99,7 +99,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
   });
-  const where = useVideoPlace(video, video.board);
+  const where = useVideoPlace(video, video);
   const own = useOwnWords(video, { follow: noop, seeRules: noop, seeWhy: noop });
   const line = climbLine(climb, formatGrade, t);
   if (moment === 'getting') {
@@ -248,6 +248,18 @@ const stories: StoryModule = {
     yoursAtHome: player(
       'Yours: on a board others don’t see',
       { ...ownVideo({ kind: 'live' }), board: HOME_WALL },
+      'playing',
+      { at },
+    ),
+    yoursWithCrew: player(
+      'Yours: on a board that not everyone can open',
+      { ...ownVideo({ kind: 'live' }), board: CREW_BOARD },
+      'playing',
+      { at },
+    ),
+    yoursLost: player(
+      'Yours: on a board you can’t open anymore',
+      { ...ownVideo({ kind: 'live' }), board: null, namesLostBoard: true },
       'playing',
       { at },
     ),

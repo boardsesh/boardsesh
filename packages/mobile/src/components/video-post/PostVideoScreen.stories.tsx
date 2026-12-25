@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
-import { HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
+import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { reelPlan } from '../../lib/video-post/reel-plan';
 import { AlwaysDark } from '../../providers/theme-provider';
-import type { PickableBoard } from '../climb-videos/use-video-boards';
 import VideoBoardSheet, { type VideoBoardSheetProps } from '../climb-videos/VideoBoardSheet';
 import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
@@ -43,7 +43,7 @@ const footage = <VideoFrame aspect={PORTRAIT}>{flat()}</VideoFrame>;
 
 type PostStoryProps = {
   /** Undefined for a climber without any board. */
-  board?: PickableBoard | null;
+  board?: ClimbVideoBoard | null;
   on?: VideoPostTarget;
   audience?: Audience;
   clipMs?: number;
@@ -175,7 +175,7 @@ function BoardsStory({ list, onReady }: Pick<VideoBoardSheetProps, 'list'> & Pic
   return (
     <VideoBoardSheet
       boardName="kilter"
-      boards={list === 'ready' ? [NAMED_BOARD, HOME_WALL] : [NAMED_BOARD]}
+      boards={list === 'ready' ? [NAMED_BOARD, CREW_BOARD, HOME_WALL] : [NAMED_BOARD]}
       chosenUuid={chosen}
       list={list}
       visible={visible}
@@ -197,6 +197,11 @@ const stories: StoryModule = {
       name: 'Post: a board others don’t see',
       layout: 'fullscreen',
       render: () => <PostStory board={HOME_WALL} />,
+    },
+    crewBoard: {
+      name: 'Post: a board that not everyone can open',
+      layout: 'fullscreen',
+      render: () => <PostStory board={CREW_BOARD} />,
     },
     noBoard: {
       name: 'Post: no board picked',

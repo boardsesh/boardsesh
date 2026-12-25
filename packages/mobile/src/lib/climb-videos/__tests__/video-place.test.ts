@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reactI18next } from '../../../components/video-post/__tests__/english';
-import { videoPlace } from '../video-place';
+import { videoPlace, whatOthersSee } from '../video-place';
 
 const { t } = reactI18next.useTranslation('video');
 
@@ -19,4 +19,15 @@ describe('videoPlace', () => {
     ['moonboard', 'MoonBoard'],
     ['quantum', 'Quantum Board'],
   ])('calls %s what climbers call it', (boardName, name) => expect(videoPlace(null, boardName, t)).toBe(name));
+});
+
+describe('whatOthersSee', () => {
+  it.each([
+    ['NOBODY', 'Climbers only see Kilter Board'],
+    ['WITH_ACCESS', 'Climbers without access only see Kilter Board'],
+    ['EVERYONE', null],
+    [null, null],
+  ] as const)('says of a board for %s: %s', (seenBy, words) => {
+    expect(whatOthersSee({ seenBy }, 'kilter', t)).toBe(words);
+  });
 });

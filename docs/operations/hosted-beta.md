@@ -155,8 +155,9 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
   `packages/db/src/queries/climb-video-boards.ts` decide on every read. The table below has the rules. For
   whoever may not know, `board` is null: no name, no uuid and no gym. The app then shows the type of board, which
   the climb gives away already.
-- **Which boards to pick from.** `climbVideoBoards` lists those that fit the climb, says for each whether
-  others get to see its name, and names the one of the climber's newest log here of the past week.
+- **Which boards to pick from.** `climbVideoBoards` lists those that fit the climb, says for each who gets to see
+  its name, and names the one of the climber's newest log here of the past week. A video that starts from a log
+  names that board or none: the app never fills in the session's or the active board there.
 - **When a board goes.** A deleted one is never shown, and the column empties if its row ever goes. A merge moves
   the videos to the board that stays ([board merges](../boards/board-merge-tombstones.md)).
 
@@ -165,11 +166,22 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
 | Has a public, listed gym. Nobody has to have claimed it | Its name and the gym |
 | Has no gym, or a private or unlisted one | The type |
 | Hides its location, or shows it to fewer people than everyone | The type |
+| Is unlisted, for followers or by invitation | Its name and the gym for climbers with access, the type for the rest |
 | Is one the viewer can't open, such as a private Spraywall | The type |
 | Belongs to somebody else, and the climber is anonymous on boards they don't own | The type |
 
-Its climber sees the name of a board they can still open, with `isShown: false` when others don't. The admins'
-queue follows the same rules as any other viewer.
+Its climber sees the name of a board they can still open. `seenBy` tells them, and nobody else, who sees it too:
+
+| `seenBy` | The board | The app says |
+|---|---|---|
+| `EVERYONE` | Shows, and is public | "Shows on your video" |
+| `WITH_ACCESS` | Shows, but is unlisted, for followers or by invitation | "Climbers without access only see Kilter Board" |
+| `NOBODY` | Has one of the reasons above to stay hidden from everybody | "Climbers only see Kilter Board" |
+
+A climber can lose access to a board that others still see on their video. Then `board` is null for them and
+`namesLostBoard` is true. The app says so without the name, and "Don't show a board" in Change board takes it
+off. The app always sends that choice, also when it thinks there is no board. The admins' queue follows the same
+rules as any other viewer.
 
 ### Switches
 
@@ -396,9 +408,10 @@ screen below adds to it.
   because after Post it can't be trimmed any more. Without Instagram, or before we know, there is no
   line. A session that ends takes this screen with it, and the picked video too.
 - **The board** is the first row under the edit controls (`use-board-to-post.tsx`). It starts with the board of
-  the log, when they came from **Add video** in the Logbook. Otherwise it is the board of the live session, then
+  the log, when they came from **Add video** in the Logbook. Until the server names it, or when the log has
+  none, the row asks **Which board?** and guesses nothing. Without a log it is the board of the live session, then
   the active one, and each only when its type and layout are the climb's. Location is never used. The second line
-  says "Shows on your video" or "Climbers only see Kilter Board". That comes from the server, so without a signal
+  says "Shows on your video" for a public board, or else what climbers see instead. That comes from the server, so without a signal
   the row says what it depends on. A tap opens the climber's boards that fit, and **Don't show a board**. The
   row isn't there for a climber without a board that fits. The queue saves the uuid with the video, and a
   record from before that has none.

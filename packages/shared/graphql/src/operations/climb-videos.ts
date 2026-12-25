@@ -58,8 +58,9 @@ export const CLIMB_VIDEO_FIELDS = gql`
       name
       gymUuid
       gymName
-      isShown
+      seenBy
     }
+    namesLostBoard
   }
 `;
 
@@ -129,7 +130,7 @@ export const GET_CLIMB_VIDEO_BOARDS = gql`
         name
         gymUuid
         gymName
-        isShown
+        seenBy
       }
       loggedOnUuid
     }

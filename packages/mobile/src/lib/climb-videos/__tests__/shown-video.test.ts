@@ -10,6 +10,7 @@ describe('a video as a card shows it', () => {
     expect(shownRow(row())).toEqual({
       id: 'video-1',
       board: null,
+      namesLostBoard: false,
       climb: {
         boardName: 'kilter',
         uuid: 'climb-1',
