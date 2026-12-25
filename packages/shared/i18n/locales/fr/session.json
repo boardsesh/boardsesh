@@ -489,7 +489,7 @@
       "retry": "Reessayer",
       "cardLabelWithUser": "Video beta de @{{username}}",
       "cardLabel": "Video beta",
-      "openError": "Impossible d ouvrir ce lien",
+      "openError": "Impossible d'ouvrir ce lien",
       "urlInvalid": "Doit etre une URL Instagram ou TikTok",
       "shareTargetTitle": "Joindre ta beta",
       "shareTargetPrompt": "Touche le bloc que tu as grimpé",

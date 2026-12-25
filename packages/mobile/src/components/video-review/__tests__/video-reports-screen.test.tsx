@@ -287,6 +287,26 @@ describe('the queue', () => {
     expect(server.climbVideoReports.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'next', 'next']);
   });
 
+  it('goes on to the next page once every video on this one was answered', async () => {
+    server.climbVideoReports.mockResolvedValueOnce(pageOf([inQueue()], 'next'));
+    await open();
+    const next = onItsWay<object>();
+    server.climbVideoReports.mockReturnValueOnce(next.answer);
+    await decideOn(0, 'Put it back up');
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(text()).not.toContain('No videos waiting');
+    await next.arrive(pageOf([inQueue({ video: { id: 'video-2' } })]));
+    expect(screen.getAllByRole('button', { name: 'watch' })).toHaveLength(1);
+    expect(server.climbVideoReports.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'next']);
+  });
+
+  it('is asked for again with who can’t post on a pull', async () => {
+    await open();
+    await tap('pull');
+    expect(server.climbVideoReports).toHaveBeenCalledTimes(2);
+    expect(server.climbVideoPostingStops).toHaveBeenCalledTimes(2);
+  });
+
   it('can be asked for again when it did not load', async () => {
     server.climbVideoReports.mockRejectedValueOnce(new Error('broken'));
     await open();

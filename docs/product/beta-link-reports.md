@@ -68,7 +68,7 @@ The cards on Home, on a profile and in a session have no ⋯. They only lose wha
   already, and only the first reason when somebody sends a second one.
 - **Once the report arrived** the app asks again for the links on climbs and for recent beta. A profile and an open
   session stay as they are, because the video is out of them already and a profile would go back to its top. The
-  server's list is shorter then, by one for each climb the video was on, so the next page of that profile can miss as
+  server's list is shorter then, by one for each climb it came off, so the next page of that profile can miss as
   many until it is opened again.
 - **The sheet stays** when the shelf under it goes, because `LinkReportHost` holds it and not the card. That one sits
   next to `CompareReelHost`, in both of [its places](compare-tries.md#comparing-with-a-reel) and for the same reasons.
