@@ -10,6 +10,8 @@ import { storyColors } from '../story-player/story-palette';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
+import { UNDER_NAMES } from './page-layout';
+import { SavedLine, type SavedLineProps } from './SavedLine';
 
 export type VideoNamesProps = {
   /** How the page names them. "You" for the climber's own. */
@@ -30,6 +32,8 @@ export type VideoNamesProps = {
   isWrong?: boolean;
   /** The one thing to do about that. */
   action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
+  /** News about the climb itself. For as long as it is there, it stands where the lines about the video do. */
+  saved?: SavedLineProps | null;
   /** Someone else to follow, in the same spot. */
   follow?: ReactNode;
 };
@@ -46,6 +50,7 @@ export function VideoNames({
   note,
   isWrong = false,
   action,
+  saved,
   follow,
 }: VideoNamesProps) {
   const spokenClimb = [climbName, climbLine].filter(Boolean).join(', ');
@@ -113,8 +118,9 @@ export function VideoNames({
           {climb}
         </View>
       )}
+      {saved ? <SavedLine {...saved} /> : null}
       <View style={[styles.state, styles.onlyWords]}>
-        {line ? (
+        {line && !saved ? (
           <CompareText
             variant="footnote"
             color={isWrong ? storyColors.error : storyColors.progress}
@@ -123,12 +129,12 @@ export function VideoNames({
             {line}
           </CompareText>
         ) : null}
-        {note ? (
+        {note && !saved ? (
           <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
             {note}
           </CompareText>
         ) : null}
-        {place && !line ? (
+        {place && !line && !saved ? (
           <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
             {place}
           </CompareText>
@@ -140,7 +146,7 @@ export function VideoNames({
 
 const styles = StyleSheet.create({
   // A finger between the buttons, or on plain words, is on the video.
-  names: { gap: spacing[1], pointerEvents: 'box-none' },
+  names: { gap: spacing[1], paddingBottom: UNDER_NAMES, pointerEvents: 'box-none' },
   climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'box-none' },
   who: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'none' },
   state: { gap: spacing[1] },

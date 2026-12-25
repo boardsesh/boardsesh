@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { defaultEdit } from '@boardsesh/video-edit';
@@ -23,9 +23,11 @@ import { FollowOnVideo } from './FollowOnVideo';
 import { dropVideoToWatch, videoToWatch, type VideoToWatch } from './open-video';
 import { RailClimb } from './RailClimb';
 import { ShareReelStep } from './ShareReelStep';
+import { useClimbLaterOnVideo } from './use-climb-later-on-video';
 import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
+import { useOpenClimbLaterList } from './use-open-climb-later-list';
 import { useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
@@ -34,7 +36,7 @@ import { useVideoTrust } from './use-video-trust';
 import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
 import { VideoNames } from './VideoNames';
-import { VideoRail } from './VideoRail';
+import { VideoRail, type RailButton } from './VideoRail';
 import { VideoPage } from './VideoPage';
 import type { ReadPlace } from './WatchPlayer';
 import type { StageNotice } from './WatchStage';
@@ -78,7 +80,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     }
   }, [isTheirs, onClose]);
 
-  const { climb: wholeClimb, board, onOpenClimberProfile, whyFirst, review } = toWatch;
+  const { climb: wholeClimb, board, leaveClimb, whyFirst, review } = toWatch;
   const { video, follow } = useWatchedVideo(toWatch.video);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
@@ -131,18 +133,27 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   }, [climb, wholeClimb, board, t]);
 
   const dismiss = usePlayerDismissAndWait();
-  const climberId = climber?.id;
-  const openProfile = useMemo(() => {
-    if (!climberId || !onOpenClimberProfile) {
-      return null;
-    }
-    const leave = async () => {
+  /** The player goes first: whatever comes next is under it. */
+  const leaveFor = useCallback(
+    async (then: () => void) => {
       if ((await dismiss()).status === 'dismissed') {
-        onOpenClimberProfile(climberId);
+        then();
       }
-    };
-    return () => void leave();
-  }, [climberId, onOpenClimberProfile, dismiss]);
+    },
+    [dismiss],
+  );
+  const climberId = climber?.id;
+  const openProfile = useMemo(
+    () =>
+      // Without a climb under it, it was opened from that profile.
+      climberId && leaveClimb
+        ? () =>
+            void leaveFor(() =>
+              leaveClimb(() => router.push({ pathname: '/users/[userId]', params: { userId: climberId } })),
+            )
+        : null,
+    [climberId, leaveClimb, leaveFor],
+  );
 
   const name = climber?.displayName?.trim() || t('compare.climber');
   // One of their own that has not reached the server yet does not say whose it is.
@@ -218,12 +229,19 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   const boardPlace =
     climb.boardName === 'spray' ? boards('mobile.boardDetail.spray.kind') : formatBoardDisplayName(climb.boardName);
   const known = useVideoClimb(climb, toWatch, !review);
+  const seeClimbLater = useOpenClimbLaterList(dismiss, leaveClimb);
+  const later = useClimbLaterOnVideo(video, {
+    isWanted: !review,
+    isGone: source.kind === 'gone',
+    onSeeList: seeClimbLater,
+  });
   const climbSheet = useClimbSheet({
     known,
     name: climb.name ?? '',
     line,
     place: boardPlace,
     isOverClimb: wholeClimb !== undefined,
+    later: later.inSheet,
     dismiss,
     onClose,
   });
@@ -258,6 +276,13 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     };
     const isSaidOnStage = source.kind === 'nothing';
     const startCompare = canPlay && !review ? compare.start : null;
+    const railButtons: RailButton[] = [];
+    if (startCompare) {
+      railButtons.push({ key: 'compare', icon: 'compare', label: t('compare.title'), onPress: startCompare });
+    }
+    if (later.button) {
+      railButtons.push(later.button);
+    }
     const parts: PageParts = {
       label: isMine ? t('card.yours') : t('card.by', { name }),
       size,
@@ -277,15 +302,12 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
           note={isSaidOnStage ? null : own?.note}
           isWrong={own?.isWrong}
           action={own?.action}
+          saved={later.line}
           follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
         />
       ),
       rail: (
-        <VideoRail
-          buttons={
-            startCompare ? [{ key: 'compare', icon: 'compare', label: t('compare.title'), onPress: startCompare }] : []
-          }
-        >
+        <VideoRail buttons={railButtons}>
           {known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null}
         </VideoRail>
       ),

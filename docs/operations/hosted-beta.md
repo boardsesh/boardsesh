@@ -554,6 +554,8 @@ the video over in memory: the route holds an id and nothing else, so an old link
   climb up in the boards downloaded to this phone. When it is in none of them there is no picture and the
   line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
+- **Climb later**, the filled button above the climb's picture, saves the climb of somebody else's video
+  ([Climb later](../product/climb-later.md#on-a-video)).
 - **⋯** has Share to Reels, Save video, Share link and Delete on the climber's own. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Block Sam** and, for the owner of the
   Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). **Save video**

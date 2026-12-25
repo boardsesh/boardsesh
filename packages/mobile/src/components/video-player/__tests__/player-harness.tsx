@@ -23,7 +23,11 @@ vi.mock('expo-video', async () => ({
 }));
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => <i data-testid="fade" /> }));
-vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
+vi.mock('expo-haptics', () => ({
+  selectionAsync: async () => {},
+  notificationAsync: async () => {},
+  NotificationFeedbackType: {},
+}));
 vi.mock('expo-router', () => ({ router: { push: () => {} }, useIsFocused: () => app.focused }));
 vi.mock('expo-sharing', () => ({ shareAsync: async (uri: string) => void app.shared.push(uri) }));
 vi.mock('posthog-react-native', () => ({
@@ -43,6 +47,7 @@ vi.mock('../../../hooks/use-grade-format', () => ({
 vi.mock('../../../hooks/use-short-share-link', () => ({
   useShortShareLink: () => async (link: unknown) => void app.shared.push(link),
 }));
+vi.mock('../../../hooks/use-climb-later', async () => (await import('./fake-climb-later')).climbLater);
 vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modules.authStore);
 vi.mock('../../../lib/climb-share-link', () => ({
   climbShareLink: (climb: Climb, board: { angle: number }) => ({
@@ -89,6 +94,7 @@ vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scru
 vi.mock('../RailClimb', async () => (await import('./fake-app')).modules.climb.RailClimb);
 vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
 vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
+vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-later')).list);
 vi.mock('../ShareReelStep', () => ({
   ShareReelStep: (source: Record<string, unknown> & { onBack: () => void; onOpened: () => void }) => {
     app.reel = source;

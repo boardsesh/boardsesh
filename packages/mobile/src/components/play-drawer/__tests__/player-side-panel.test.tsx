@@ -94,8 +94,8 @@ vi.mock('../../video-compare/CompareOffer', () => ({
     createElement('div', { 'data-testid': 'compare-offer' }, `${boardName} ${climb.uuid} ${angle}`),
 }));
 vi.mock('../PanelBetaVideos', () => ({
-  PanelBetaVideos: ({ displayed }: { displayed: PlayerSidePanelClimb }) =>
-    createElement('div', { 'data-testid': 'beta', 'data-climb': displayed.climb.uuid }),
+  PanelBetaVideos: ({ displayed, leaveClimb }: { displayed: PlayerSidePanelClimb; leaveClimb: () => void }) =>
+    createElement('div', { 'data-testid': 'beta', 'data-climb': displayed.climb.uuid, onClick: leaveClimb }),
 }));
 
 import { PlayerSidePanel, type PlayerSidePanelHandle } from '../PlayerSidePanel';
@@ -113,6 +113,7 @@ const displayed: PlayerSidePanelClimb = {
   logbookCardActions: { onWriteNote: vi.fn(), onNotePromptSeen: vi.fn(), onLogTry: vi.fn() },
 };
 
+const leaveClimb = vi.fn();
 function renderPanel(
   overrides: { displayed?: PlayerSidePanelClimb | null; queueBoard?: typeof queueBoard | null } = {},
 ) {
@@ -126,6 +127,7 @@ function renderPanel(
       onOpenActions: vi.fn(),
       onSuggestionPress: vi.fn(),
       onTickHistory: vi.fn(),
+      leaveClimb,
       ...overrides,
     }),
   );
@@ -181,6 +183,8 @@ describe('PlayerSidePanel', () => {
     tapSegment('beta');
     expect(screen.getByTestId('beta').getAttribute('data-climb')).toBe('climb-1');
     expect(screen.queryByTestId('logbook')).toBeNull();
+    fireEvent.click(screen.getByTestId('beta'));
+    expect(leaveClimb).toHaveBeenCalledTimes(1);
     tapSegment('upNext');
     expect(screen.queryByTestId('beta')).toBeNull();
   });

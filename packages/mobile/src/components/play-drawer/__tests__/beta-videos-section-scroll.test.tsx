@@ -151,8 +151,8 @@ import { BetaVideosSection } from '../BetaVideosSection';
 
 const climb = { uuid: 'climb-1', name: 'Proud Mary' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
-const onOpenClimberProfile = () => {};
-const section = () => createElement(BetaVideosSection, { climb, ...board, isMirrored: false, onOpenClimberProfile });
+const leaveClimb = () => {};
+const section = () => createElement(BetaVideosSection, { climb, ...board, isMirrored: false, leaveClimb });
 
 function betaLink(url: string): BetaLink {
   return {
@@ -252,9 +252,7 @@ describe('BetaVideosSection', () => {
     it('opens the player with what the climb knows about it', () => {
       const { getByRole } = render(section());
       fireEvent.click(getByRole('button', { name: 'video-1' }));
-      expect(here.opened).toEqual([
-        { video: expect.objectContaining({ id: 'video-1' }), climb, board, onOpenClimberProfile },
-      ]);
+      expect(here.opened).toEqual([{ video: expect.objectContaining({ id: 'video-1' }), climb, board, leaveClimb }]);
     });
   });
 
@@ -342,7 +340,7 @@ describe('BetaVideosSection', () => {
     expect(getByText('mobile.betaVideos.empty')).toBeTruthy();
     const press = vi.fn();
     here.addVideo = { press, isPicking: false };
-    rerender(createElement(BetaVideosSection, { climb, ...board, isMirrored: true, onOpenClimberProfile }));
+    rerender(createElement(BetaVideosSection, { climb, ...board, isMirrored: true, leaveClimb }));
     expect(getByText('card.empty')).toBeTruthy();
     expect(queryByText('mobile.betaVideos.empty')).toBeNull();
     fireEvent.click(getByText('offer.addVideo'));

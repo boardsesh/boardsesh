@@ -88,6 +88,18 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 **The table does not raise the schema version.** The previous stable bundle must still open the database, as with `board_climb_ratings`. A trigger empties the table and its markers when the owner stamp goes, so an older bundle's sign-out clears it too.
 
+### On a video
+
+A video posted here is the first place with a button (`use-climb-later-on-video.ts` in `packages/mobile/src/components/video-player`). It is the last one in the rail, right above the climb's picture, and the only filled one: violet with "Climb later", dark with "Saved" once saved.
+
+- **What is saved** comes from the video: the climb, its angle and which way round it was climbed. The button does not wait until the phone has found the climb, and works when it never does.
+- **After a tap** the line with the board says "Saved to Climb later · See list" for five seconds. With a screen reader on it stays, because five seconds are not enough to get there. The app's own messages are hidden behind this page on iPhone, so a save that failed is said on the same line.
+- **When they left before it failed**, a dialog says so, with the name of the climb.
+- **See list** closes the video, then the climb's player if the video was opened from it (`leaveClimb`), and then opens the list. From a page that lies over the tabs it goes back to them, so there is never a second set of tabs.
+- **No button** on the climber's own videos, on one that is gone or taken down, for an admin who looks at a report, and for a climb on a wall they can't see. The climb's sheet has a row for it, "Save to Climb later", also on their own videos.
+
+The states are drawn in `ClimbLaterOnVideo.stories.tsx`.
+
 **Where the answer comes from.** SQLite, once `checkpoint:climb-later-mode` is `read` ([what that marker means](../data/offline-sync.md#tables-an-older-server-may-not-serve)). Until then the local reader says "cannot say", never an empty list, and the store asks `myClimbLater`. On a server that does not know that query, `isReady` stays false and buttons stay hidden.
 
 **Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way.

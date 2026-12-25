@@ -15,6 +15,9 @@ import { Text } from '../Text';
 
 const PICTURE = { width: 96, height: 120 };
 
+/** Climb later, as the sheet shows it. */
+export type ClimbSheetLater = { isSaved: boolean; problem: string | null; onPress: () => void };
+
 type ClimbSheetProps = {
   climb: Climb;
   board: BoardConfig;
@@ -23,6 +26,8 @@ type ClimbSheetProps = {
   place: string | null;
   visible: boolean;
   isAdded: boolean;
+  /** Null, or left out, when this climb can't be saved. */
+  later?: ClimbSheetLater | null;
   /** Null when their board can't show this climb. */
   onPutOnBoard: (() => void) | null;
   onAddToQueue: () => void;
@@ -42,6 +47,7 @@ export default function ClimbSheet({
   place,
   visible,
   isAdded,
+  later,
   onPutOnBoard,
   onAddToQueue,
   onOpenClimb,
@@ -52,6 +58,7 @@ export default function ClimbSheet({
 }: ClimbSheetProps) {
   const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
+  const { t: common } = useTranslation('common');
   const { systemColors } = useTheme();
   const boardName = toBoardName(board.boardName);
   return (
@@ -107,6 +114,14 @@ export default function ClimbSheet({
           </View>
         </View>
         <InsetGroupedList>
+          {later ? (
+            <InsetGroupedActionRow
+              icon={later.isSaved ? 'saved.fill' : 'save'}
+              label={later.isSaved ? common('climbLater.remove') : common('climbLater.save')}
+              accessibilityHint={later.isSaved ? undefined : common('climbLater.hint')}
+              onPress={later.onPress}
+            />
+          ) : null}
           <InsetGroupedActionRow
             icon={isAdded ? 'confirm' : 'queue.last'}
             label={isAdded ? t('player.inQueue') : t('player.addToQueue')}
@@ -115,6 +130,11 @@ export default function ClimbSheet({
           />
           <InsetGroupedActionRow icon="chevron.right" label={t('player.openClimb')} onPress={onOpenClimb} />
         </InsetGroupedList>
+        {later?.problem ? (
+          <Text variant="footnote" color={systemColors.error}>
+            {later.problem}
+          </Text>
+        ) : null}
       </View>
     </ModalSheet>
   );

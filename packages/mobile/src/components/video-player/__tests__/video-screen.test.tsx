@@ -6,6 +6,7 @@ import { app, resetApp } from './fake-app';
 import { finger } from './fake-gestures';
 import './player-harness';
 
+import { router } from 'expo-router';
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
@@ -74,7 +75,7 @@ describe("someone else's video", () => {
 
   it('says which climb and whose, and offers what can be done with it', async () => {
     app.compare = vi.fn();
-    await watch({ angle: 25 }, { climb, board, onOpenClimberProfile: () => {} });
+    await watch({ angle: 25 }, { climb, board, leaveClimb: () => {} });
     await plays();
     expect(buttons()).toContain('Floats Your Boat, V3 · 25°');
     expect(text()).toContain('Kilter');
@@ -285,16 +286,18 @@ describe('leaving the player', () => {
 
 describe('the menu', () => {
   it("goes to the climber's profile once the player is out of the way", async () => {
-    const open = vi.fn();
+    const push = vi.spyOn(router, 'push');
+    const leaveClimb = vi.fn((then: () => void) => then());
     app.dismissed = 'aborted';
-    await watch({}, { climb, board, onOpenClimberProfile: open });
+    await watch({}, { climb, board, leaveClimb });
+    push.mockClear();
     press('Kim’s profile');
     await settled();
-    expect(open).not.toHaveBeenCalled();
+    expect(leaveClimb).not.toHaveBeenCalled();
     app.dismissed = 'dismissed';
     press('Kim’s profile');
     await settled();
-    expect(open).toHaveBeenCalledWith('kim');
+    expect(push.mock.calls).toEqual([[{ pathname: '/users/[userId]', params: { userId: 'kim' } }]]);
   });
 
   it("shares the climb's page at the angle of the video, and only one that others can open", async () => {
