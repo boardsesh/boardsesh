@@ -140,7 +140,10 @@ export function useReport<Reason extends string>({
         if (trouble === 'failed') {
           reportHandledError(withoutRequest(error), { tags: { source, op: 'report' } });
         }
-        show?.(reason);
+        // What the next account has hidden by now is theirs.
+        if (isAuthCredentialGenerationCurrent(generation)) {
+          show?.(reason);
+        }
         if (!end(mine)) {
           return;
         }

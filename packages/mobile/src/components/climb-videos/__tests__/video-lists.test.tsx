@@ -280,4 +280,17 @@ describe('the videos of a climber', () => {
     act(() => goneVideos.hide([linkVideoId('https://instagram.com/p/bbb/?igsh=tracking')]));
     expect(keys(result.current.items)).toEqual([expect.stringContaining('aaa')]);
   });
+
+  it('have one on two climbs once, and still on the other when one of them was reported', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('aaa', 'climb-2'), linkOf('bbb', 'climb-2')];
+    const result = of('kim');
+    const climbs = () =>
+      result.current.items.map((item) => (item.kind === 'link' ? item.link.betaLink.climb_uuid : item.key));
+    expect(climbs()).toEqual(['climb-1', 'climb-2']);
+    act(() => goneVideos.hide([linkId(reel('aaa', 'climb-1'))]));
+    expect(climbs()).toEqual(['climb-2', 'climb-2']);
+    act(() => goneVideos.hide([linkVideoId(reel('aaa').link)]));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('bbb')]);
+  });
 });

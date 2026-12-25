@@ -156,6 +156,42 @@ describe('a report on something that nobody can say whose it is', () => {
   });
 });
 
+describe('a reason with thanks of its own', () => {
+  const send = async (wasGone: boolean) => {
+    const own = [{ value: 'NOT_THE_CLIMB', label: 'Wrong climb', sent: 'Off this climb.' }] as const;
+    const form = (state: ReportState) => (
+      <ReportSheet
+        title="Report link"
+        subject={null}
+        reasons={own}
+        climberName={null}
+        sent="Thanks."
+        wasGone="It is gone."
+        state={state}
+        isOffline={false}
+        onSend={() => {}}
+        onBlockAgain={onBlockAgain}
+        onClose={onClose}
+        testID="report"
+      />
+    );
+    const { rerender } = render(form(WRITING));
+    await tap('Wrong climb', 'radio');
+    rerender(form({ kind: 'sent', wasGone, block: 'not-asked' }));
+  };
+
+  it('gives them', async () => {
+    await send(false);
+    expect(text()).toContain('Off this climb.');
+  });
+
+  it('says that it was gone already when it was', async () => {
+    await send(true);
+    expect(text()).toContain('It is gone.');
+    expect(text()).not.toContain('Off this climb.');
+  });
+});
+
 describe('the block that did not go through', () => {
   it('can be tried again without the form coming back', async () => {
     const { become } = show(NOT_BLOCKED);
