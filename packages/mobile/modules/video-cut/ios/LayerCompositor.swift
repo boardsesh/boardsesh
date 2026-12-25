@@ -12,7 +12,7 @@ struct FirstFrames {
     private let frames: [(picture: CVPixelBuffer, until: CMTime)]
 
     /// nil once they are over.
-    func picture(at time: CMTime) -> CVPixelBuffer? { frames.first { time < $0.until }?.picture }
+    func picture(at time: CMTime) -> CVPixelBuffer? { frames.first { time + Self.clockSlack < $0.until }?.picture }
 
     /// Frame times are rounded to the file's own clock, so allow for less than half a frame.
     private static let clockSlack = CMTime(value: 1, timescale: 2_000)
@@ -44,7 +44,8 @@ struct FirstFrames {
             if found.count == 2 { return FirstFrames(frames: found) }
             last = picture
         }
-        guard let last else {
+        // A read that broke off would hold its last frame up to the end.
+        guard let last, reader.status != .failed else {
             throw reader.error ?? VideoCutError.cut("The first frame of the video could not be read")
         }
         return FirstFrames(frames: found + [(last, .positiveInfinity)])
