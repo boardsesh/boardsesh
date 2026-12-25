@@ -128,6 +128,8 @@ export const CLIMBING_WORDS = {
     'Tusind tak, kys!',
     'Godt klatret i dag. Kys!',
     'En neger på väggen',
+    'Grattis till polacken som vann VM',
+    'Polacken flashade den direkt',
     'Negeer die voetsteun en trek door',
     'Te Paki, New Zealand',
     'Cripple Creek, Bishop, Rocklands, Fontainebleau',

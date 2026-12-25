@@ -33,7 +33,6 @@ export const de: WordList = {
     'saujuden',
     'judensau',
     'polacke',
-    'polacken',
     'itaker',
     'schlitzauge',
     'schlitzaugen',
