@@ -17,6 +17,9 @@ export type ClimbLaterSave = {
 
 export type ClimbLaterRef = Pick<ClimbLaterSave, 'boardType' | 'climbUuid'>;
 
+/** One held row, with the climb it is a duplicate of when it is one. */
+type HeldRef = ClimbLaterRef & Pick<ClimbLaterSave, 'canonicalUuid'>;
+
 /**
  * - `loading`: nothing has answered yet for this account.
  * - `ready`: the saves are known.
@@ -51,12 +54,39 @@ const climbKey = ({ boardType, climbUuid }: ClimbLaterRef) => `${boardType}:${cl
 
 const NOT_HELD: HeldSave = { save: undefined, isSent: false };
 
-/** Newest first. Times are `toISOString` text, so text order is time order. */
+/**
+ * Newest first. Times are `toISOString` text, so text order is time order. The
+ * climb breaks a tie, as in the server's `climbLaterOrder`.
+ */
 function byNewest(left: ClimbLaterSave, right: ClimbLaterSave): number {
-  if (left.savedAt === right.savedAt) {
+  if (left.savedAt !== right.savedAt) {
+    return left.savedAt < right.savedAt ? 1 : -1;
+  }
+  const leftClimb = [left.boardType, left.canonicalUuid ?? left.climbUuid];
+  const rightClimb = [right.boardType, right.canonicalUuid ?? right.climbUuid];
+  const differing = leftClimb.findIndex((part, index) => part !== rightClimb[index]);
+  if (differing === -1) {
     return 0;
   }
-  return left.savedAt < right.savedAt ? 1 : -1;
+  return leftClimb[differing] < rightClimb[differing] ? -1 : 1;
+}
+
+/**
+ * One save per climb, newest first: of two saved duplicates the newest, as the
+ * server lists them. `keyOfClimb` says which saves are one climb.
+ */
+export function newestPerClimb(
+  saves: Iterable<ClimbLaterSave>,
+  keyOfClimb = ({ boardType, climbUuid, canonicalUuid }: ClimbLaterSave) =>
+    climbKey({ boardType, climbUuid: canonicalUuid ?? climbUuid }),
+): ClimbLaterSave[] {
+  const listed = new Set<string>();
+  return [...saves].sort(byNewest).filter((save) => {
+    const key = keyOfClimb(save);
+    const isFirst = !listed.has(key);
+    listed.add(key);
+    return isFirst;
+  });
 }
 
 function isSameSave(left: ClimbLaterSave | undefined, right: ClimbLaterSave | undefined): boolean {
@@ -131,7 +161,7 @@ export class ClimbLaterStore {
     return duplicates ? [canonicalKey, ...duplicates] : [canonicalKey];
   }
 
-  private learnDuplicate({ boardType, climbUuid, canonicalUuid }: ClimbLaterSave): void {
+  private learnDuplicate({ boardType, climbUuid, canonicalUuid }: HeldRef): void {
     if (canonicalUuid === undefined) {
       return;
     }
@@ -158,24 +188,29 @@ export class ClimbLaterStore {
   getHeldCount = (): number | null => (this.sentKeys === null ? null : this.saves.size + this.sentKeys.size);
 
   /**
-   * One save per climb, newest first: of two saved duplicates the newest, as the
-   * server lists them. The same array until something changes.
+   * How many climbs were sent since they were saved and are not on the list.
+   * Climbs, not saves: `getHeldCount` counts every duplicate. Null when this
+   * phone cannot say.
    */
-  getSaves = (): readonly ClimbLaterSave[] => {
-    this.sortedSaves ??= this.saves.size === 0 ? NO_SAVES : this.newestPerClimb();
-    return this.sortedSaves;
+  getSentCount = (): number | null => {
+    if (this.sentKeys === null) {
+      return null;
+    }
+    const sentClimbs = new Set([...this.sentKeys].map((key) => this.canonicalKeys.get(key) ?? key));
+    this.getSaves().forEach((save) => sentClimbs.delete(this.keyOfClimb(save)));
+    return sentClimbs.size;
   };
 
-  private newestPerClimb(): ClimbLaterSave[] {
-    const listed = new Set<string>();
-    return [...this.saves.values()].sort(byNewest).filter((save) => {
-      const key = climbKey(save);
-      const canonicalKey = this.canonicalKeys.get(key) ?? key;
-      const isFirst = !listed.has(canonicalKey);
-      listed.add(canonicalKey);
-      return isFirst;
-    });
-  }
+  private keyOfClimb = (save: ClimbLaterSave): string => {
+    const key = climbKey(save);
+    return this.canonicalKeys.get(key) ?? key;
+  };
+
+  /** The list (`newestPerClimb`). The same array until something changes. */
+  getSaves = (): readonly ClimbLaterSave[] => {
+    this.sortedSaves ??= this.saves.size === 0 ? NO_SAVES : newestPerClimb(this.saves.values(), this.keyOfClimb);
+    return this.sortedSaves;
+  };
 
   /** Told when this climb is saved, taken off or re-saved, and when the status changes. */
   subscribeToClimb(climb: ClimbLaterRef, listener: () => void): () => void {
@@ -207,7 +242,7 @@ export class ClimbLaterStore {
    * from before the tap. `sent` are the saves of climbs sent since, when known.
    * A read from before the last `reset` is of another session and is ignored.
    */
-  replaceAll(saves: readonly ClimbLaterSave[], startedAtStamp: number, sent?: readonly ClimbLaterRef[]): void {
+  replaceAll(saves: readonly ClimbLaterSave[], startedAtStamp: number, sent?: readonly HeldRef[]): void {
     if (startedAtStamp < this.resetStamp) {
       return;
     }
@@ -220,6 +255,7 @@ export class ClimbLaterStore {
       next.set(key, current && isSameSave(current, save) ? current : save);
       this.learnDuplicate(save);
     }
+    sent?.forEach((ref) => this.learnDuplicate(ref));
     for (const key of this.stamps.keys()) {
       if (!this.pending.has(key) && (this.stamps.get(key) ?? 0) <= startedAtStamp) {
         continue;

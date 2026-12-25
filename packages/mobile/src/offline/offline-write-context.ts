@@ -38,7 +38,7 @@ export async function cancelMeasuredMutations(
   db: SqlExecutor,
   deleteSql: string,
   parameters: SqlValue[],
-): Promise<void> {
+): Promise<number> {
   const mutations = await db.getAllAsync<{ idempotency_key: string }>(
     deleteSql.replace('DELETE FROM pending_mutations', 'SELECT idempotency_key FROM pending_mutations'),
     parameters,
@@ -48,4 +48,5 @@ export async function cancelMeasuredMutations(
     mutations.map((mutation) => mutation.idempotency_key),
   );
   await db.runAsync(deleteSql, parameters);
+  return mutations.length;
 }

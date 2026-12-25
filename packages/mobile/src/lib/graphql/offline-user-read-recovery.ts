@@ -120,6 +120,8 @@ export function bindOfflineUserReadRecovery(queryClient: QueryClient): () => voi
           void queryClient.invalidateQueries({ queryKey: [root] });
         }
         if (family === 'playlists') {
+          // The one smart list the phone answers for itself.
+          void queryClient.invalidateQueries({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] });
           refreshPlaylistMemberships(queryClient);
         }
       }

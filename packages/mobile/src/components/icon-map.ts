@@ -105,6 +105,8 @@ export const iconMap = {
   edit: { ios: 'pencil', android: 'pencil-outline' },
   pin: { ios: 'pin', android: 'pin-outline' },
   'pin.fill': { ios: 'pin.fill', android: 'pin' },
+  // Climb later (#6002): the outline saves a climb, `saved.fill` says it is saved.
+  save: { ios: 'bookmark', android: 'bookmark-outline' },
   // A playlist's save count on its cover stamp (Discover round 5).
   'saved.fill': { ios: 'bookmark.fill', android: 'bookmark' },
   transfer: { ios: 'arrow.left.arrow.right', android: 'swap-horizontal' },

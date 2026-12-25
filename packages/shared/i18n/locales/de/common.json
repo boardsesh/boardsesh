@@ -1460,5 +1460,21 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Später klettern",
+    "rail": "Später",
+    "saved": "Gespeichert",
+    "save": "In „Später klettern“ speichern",
+    "remove": "Aus „Später klettern“ entfernen",
+    "savedTo": "In „Später klettern“ gespeichert",
+    "removedFrom": "Aus „Später klettern“ entfernt",
+    "seeList": "Liste ansehen",
+    "undo": "Rückgängig",
+    "hint": "Behält diesen Boulder in deiner Liste",
+    "errors": {
+      "failed": "Nicht gespeichert. Versuch es noch mal.",
+      "full": "Deine Liste „Später klettern“ ist voll. Nimm ein paar Boulder raus und versuch es noch mal."
+    }
   }
 }

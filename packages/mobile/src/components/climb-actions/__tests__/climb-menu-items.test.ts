@@ -50,6 +50,14 @@ describe('buildClimbMenuItems', () => {
     expect(withCallers).toEqual(expect.arrayContaining(['editEntry', 'openQueue', 'viewOptions', 'angle', 'mirror']));
   });
 
+  it('offers to take a climb off Climb later only from that list', () => {
+    expect(ids({ isAuthenticated: true })).not.toContain('climbLater');
+    expect(menu({ onRemoveFromClimbLater: vi.fn() }).find((item) => item.id === 'climbLater')).toMatchObject({
+      title: 'common:climbLater.remove',
+      icon: 'saved.fill',
+    });
+  });
+
   it('gates the signed-in and board rows', () => {
     expect(ids({ isAuthenticated: true })).toEqual(expect.arrayContaining(['betaVideo', 'report']));
     expect(ids({ isAuthenticated: true }, { moderationEnabled: false })).not.toContain('report');

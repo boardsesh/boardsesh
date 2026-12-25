@@ -4,12 +4,7 @@ import {
   isTableCovered,
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
-import {
-  isClimbLaterSentBy,
-  nameSavesAsTapped,
-  type ClimbLaterRef,
-  type ClimbLaterSave,
-} from '@boardsesh/climb-actions';
+import { isClimbLaterSentBy, nameSavesAsTapped, type ClimbLaterSave } from '@boardsesh/climb-actions';
 
 type SavedRow = {
   board_type: string;
@@ -38,7 +33,7 @@ export type LocalClimbLater = {
   /** The list: what was saved and not sent since. */
   saves: ClimbLaterSave[];
   /** Saves of climbs sent since. The server holds them and its limit counts them. */
-  sent: ClimbLaterRef[];
+  sent: ClimbLaterSave[];
 };
 
 const climbKey = (boardType: string, climbUuid: string) => `${boardType}:${climbUuid}`;

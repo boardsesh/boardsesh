@@ -199,6 +199,35 @@
           "supporting": "Touchez le cœur d'une voie pour la garder ici."
         }
       },
+      "climbLater": {
+        "title": "À grimper plus tard",
+        "description": "Les blocs que tu as gardés pour y revenir.",
+        "empty": {
+          "title": "Rien de gardé pour plus tard",
+          "supporting": "Les blocs que tu gardes pour plus tard t'attendent ici jusqu'à ce que tu les enchaînes.",
+          "sentTitle": "Tu as enchaîné tous les blocs que tu avais gardés",
+          "sentSupporting": "Supprime une croix et son bloc revient ici.",
+          "notOnPhoneTitle": "Tes blocs gardés ne sont pas sur ce téléphone",
+          "unfinishedTitle": "Ta liste n'est peut-être pas encore vide"
+        },
+        "notOnPhone_one": "1 bloc gardé n'est pas sur ce téléphone. Télécharge sa board pour le voir hors ligne.",
+        "notOnPhone_other": "{{count}} blocs gardés ne sont pas sur ce téléphone. Télécharge leurs boards pour les voir hors ligne.",
+        "savedAt": "Gardé à {{angle}}°",
+        "clear": {
+          "action": "Vider la liste",
+          "title_one": "Retirer ton bloc de « À grimper plus tard » ?",
+          "title_other": "Retirer les {{count}} blocs de « À grimper plus tard » ?",
+          "titleUnknown": "Retirer tous les blocs de « À grimper plus tard » ?",
+          "message": "Tes j'aime et ton carnet restent.",
+          "messageWithSent_one": "Dont 1 que tu as enchaîné depuis. Tes j'aime et ton carnet restent.",
+          "messageWithSent_other": "Dont {{count}} que tu as enchaînés depuis. Tes j'aime et ton carnet restent.",
+          "done": "« À grimper plus tard » est de nouveau vide",
+          "needsConnection": "Il faut une connexion pour vider la liste.",
+          "failed": "La liste n'a pas été vidée.",
+          "running": "On vide ta liste…",
+          "unfinished": "Des blocs encore en cours de synchronisation peuvent revenir. Vide à nouveau la liste pour les retirer."
+        }
+      },
       "crowdFavorites": {
         "title": "Favoris de la communauté",
         "description": "Des blocs populaires pour votre board, pas encore dans votre carnet."

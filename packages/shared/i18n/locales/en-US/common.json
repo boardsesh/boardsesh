@@ -1460,5 +1460,21 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Climb later",
+    "rail": "Climb later",
+    "saved": "Saved",
+    "save": "Save to Climb later",
+    "remove": "Remove from Climb later",
+    "savedTo": "Saved to Climb later",
+    "removedFrom": "Removed from Climb later",
+    "seeList": "See list",
+    "undo": "Undo",
+    "hint": "Keeps this climb in your list",
+    "errors": {
+      "failed": "That didn't save. Try again.",
+      "full": "Your Climb later list is full. Take some climbs off, then try again."
+    }
   }
 }

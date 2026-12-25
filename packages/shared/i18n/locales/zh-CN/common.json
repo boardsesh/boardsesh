@@ -1432,5 +1432,21 @@
     "continue": "继续使用 Boardsesh",
     "formPending": "术语问卷还在准备中。你仍然可以在「设置 → 通用 → 帮助翻译」中参与改进。",
     "formDescription": "填写 Google 问卷，帮我们把攀岩术语翻得更地道。"
+  },
+  "climbLater": {
+    "title": "稍后攀爬",
+    "rail": "稍后攀爬",
+    "saved": "已保存",
+    "save": "保存到“稍后攀爬”",
+    "remove": "从“稍后攀爬”移除",
+    "savedTo": "已保存到“稍后攀爬”",
+    "removedFrom": "已从“稍后攀爬”移除",
+    "seeList": "查看清单",
+    "undo": "撤销",
+    "hint": "将此线路留在你的清单中",
+    "errors": {
+      "failed": "保存失败，请重试。",
+      "full": "你的“稍后攀爬”清单已满。请先移除一些线路，再重试。"
+    }
   }
 }

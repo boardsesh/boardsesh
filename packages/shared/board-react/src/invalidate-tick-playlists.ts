@@ -7,6 +7,8 @@ const tickPlaylists: readonly SmartPlaylistType[] = [
   'RECOMMENDED_HIDDEN_GEMS',
   'RECOMMENDED_FRESH',
   'PROJECTS',
+  // A send takes a climb off, and deleting that send puts it back (#6002).
+  'CLIMB_LATER',
 ];
 
 export function invalidateTickPlaylists(queryClient: QueryClient): void {
