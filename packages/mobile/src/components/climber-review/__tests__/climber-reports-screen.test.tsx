@@ -43,7 +43,7 @@ vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
 vi.mock('../../../lib/error-reporting', () => ({
-  reportHandledError: (_error: unknown, context: unknown) => app.reported.push(context),
+  reportHandledError: ({ message }: Error, context: unknown) => app.reported.push(message, context),
 }));
 vi.mock('../../../lib/graphql/hooks/use-is-admin', () => ({
   useIsAdmin: () => ({ isAdmin: app.isAdmin, isLoading: app.isAsking }),
@@ -250,11 +250,12 @@ describe('nothing to do', () => {
   });
 
   it('says so when it did not save', async () => {
-    server.resolveClimberReports.mockRejectedValue(new Error('offline'));
+    server.resolveClimberReports.mockRejectedValue(refused('INTERNAL_SERVER_ERROR'));
     await open();
     await tap('Nothing to do');
     expect(screen.getByText('That didn’t save. Try again.')).toBeDefined();
-    expect(app.reported).toEqual([{ tags: { source: 'climber-report', op: 'review' } }]);
+    const about = { tags: { source: 'climber-report', op: 'review' } };
+    expect(app.reported).toEqual(['GraphQL request failed: INTERNAL_SERVER_ERROR', about]);
   });
 });
 

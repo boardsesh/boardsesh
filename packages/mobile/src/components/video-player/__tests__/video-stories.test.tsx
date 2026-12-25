@@ -155,7 +155,7 @@ describe('the stories of the player', () => {
     ['climb', 'playView.wallControl.putOnBoard'],
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
-    ['paused', 'Report videoBlock Morgan'],
+    ['paused', 'Report videoReport MorganBlock Morgan'],
     ['at-gym', '40°Kilter Fullride · BlochausCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
     ['yours-no-board', '40°Kilter BoardCompare'],

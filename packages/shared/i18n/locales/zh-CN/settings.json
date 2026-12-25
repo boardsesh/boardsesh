@@ -1078,11 +1078,15 @@
     "offline": "请联网后取消拉黑。"
   },
   "reportClimber": {
+    "action": "举报 {{name}}",
+    "actionUnknown": "举报这位岩友",
+    "title": "举报岩友",
     "reason": {
       "nameOrPicture": "名字或头像不合适",
       "bullying": "欺凌或威胁",
       "pretending": "冒充他人",
       "other": "其他"
-    }
+    },
+    "sent": "谢谢。我们会查看。"
   }
 }

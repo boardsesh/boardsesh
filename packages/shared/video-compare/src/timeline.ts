@@ -55,6 +55,25 @@ export function buildTimeline({ seconds, moves }: LinedUpPair): Timeline {
   return { total: clock, legs, dots };
 }
 
+/**
+ * A clock for a few seconds on either side of a match, as far as both videos
+ * have them. It is one leg, so nobody stops at the match to wait for the other.
+ */
+export function buildAround(seconds: SideTimes, at: SideTimes, around: number): Timeline {
+  const before = clamp(Math.min(at.a, at.b), 0, around);
+  const after = clamp(Math.min(seconds.a - at.a, seconds.b - at.b), 0, around);
+  const leg: Leg = {
+    kind: 'between',
+    start: 0,
+    length: before + after,
+    from: { a: at.a - before, b: at.b - before },
+    to: { a: at.a + after, b: at.b + after },
+    delay: { a: 0, b: 0 },
+    leader: 'a',
+  };
+  return { total: leg.length, legs: [leg], dots: [before] };
+}
+
 /** The leg playing at a moment. On a boundary that is the later one. */
 export function legAt(timeline: Timeline, playhead: number): number {
   const next = timeline.legs.findIndex((leg) => leg.start > playhead + INSTANT);
