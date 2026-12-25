@@ -347,7 +347,14 @@
     "getting": "Getting the video",
     "gone": "This video isn’t available any more.",
     "notHere": "The video didn’t load.",
-    "hidden": "This video is hidden while we check a report."
+    "hidden": "This video is hidden while we check a report.",
+    "speedFull": "Normal speed",
+    "speedThreeQuarters": "Three-quarter speed",
+    "speedHalf": "Half speed",
+    "speedQuarter": "Quarter speed",
+    "addToQueue": "Add to queue",
+    "inQueue": "In your queue",
+    "openClimb": "Open climb"
   },
   "settings": {
     "title": "Videos",

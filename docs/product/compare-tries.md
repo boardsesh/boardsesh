@@ -38,7 +38,7 @@ back out. Keep it that way.
   a try, Compare tries is.
 - **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
   with that reel when its videos are still on the phone, and the sheet below when not.
-- **Compare in the player** of a video that was posted here, next to its climber's name.
+- **Compare in the player** of a video that was posted here, on its right.
 - **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
   gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
   the [editor's](../operations/hosted-beta.md#the-editor) First sticker and its tabs there.

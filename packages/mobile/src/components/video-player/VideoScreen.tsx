@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -17,21 +18,26 @@ import { CompareGetting } from '../video-compare/ComparePage';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { ReelSource } from '../video-post/use-reel-share';
 import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-target';
+import type { PageParts } from './FeedPage';
+import { FollowOnVideo } from './FollowOnVideo';
 import { IdlePlayer } from './IdlePlayer';
 import { dropVideoToWatch, videoToWatch, type VideoToWatch } from './open-video';
+import { RailClimb } from './RailClimb';
 import { ShareReelStep } from './ShareReelStep';
+import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
 import { useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
+import { useVideoClimb } from './use-video-climb';
 import { useVideoMenu } from './use-video-menu';
 import { useVideoTrust } from './use-video-trust';
 import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
-import { WatchPage } from './WatchPage';
+import { VideoNames } from './VideoNames';
+import { VideoRail } from './VideoRail';
 import { WatchPlayer, type ReadPlace } from './WatchPlayer';
 import type { StageNotice } from './WatchStage';
-import { WhoseVideo } from './WhoseVideo';
 
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };
 
@@ -61,6 +67,7 @@ type ReelFile = Pick<ReelSource, 'pickedUri' | 'kept' | 'edit' | 'clipMs' | 'byt
 
 function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () => void }) {
   const { t } = useTranslation('video');
+  const { t: boards } = useTranslation('boards');
   const { formatGrade } = useGradeFormat();
   // The account that opened it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
@@ -73,7 +80,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
 
   const { climb: wholeClimb, board, onOpenClimberProfile, whyFirst, review } = toWatch;
   const { video, follow } = useWatchedVideo(toWatch.video);
-  const { id, isMine, climb, climber, stage, post, seconds, posterUrl } = video;
+  const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
   const source = useWatchSource(video, review?.askForLinks);
 
@@ -210,7 +217,19 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     formatGrade,
     t,
   );
-  const bar = { title: climb.name ?? t('card.yours'), subtitle: line, menu, onClose };
+  const boardPlace =
+    climb.boardName === 'spray' ? boards('mobile.boardDetail.spray.kind') : formatBoardDisplayName(climb.boardName);
+  const known = useVideoClimb(climb, toWatch, !review);
+  const climbSheet = useClimbSheet({
+    known,
+    name: climb.name ?? '',
+    line,
+    place: boardPlace,
+    isMirror: climb.isMirror,
+    isOverClimb: wholeClimb !== undefined,
+    dismiss,
+    onClose,
+  });
 
   const page = () => {
     if (reel) {
@@ -219,6 +238,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
       );
     }
     if (isWorking) {
+      const bar = { title: climb.name ?? t('card.yours'), subtitle: line, onClose };
       const words = remove.isDeleting ? t('player.deleting') : trust.working;
       return words ? (
         <CompareGetting {...bar} words={words} />
@@ -227,15 +247,6 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
       );
     }
 
-    if (trust.isHidden) {
-      return (
-        <WatchPage {...bar} menu={NO_MENU}>
-          {null}
-        </WatchPage>
-      );
-    }
-
-    const label = isMine ? t('card.yours') : t('card.by', { name });
     const notice = (): StageNotice | null => {
       switch (source.kind) {
         case 'gone':
@@ -249,52 +260,56 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
       }
     };
     const isSaidOnStage = source.kind === 'nothing';
-    const action = () => {
-      if (own?.action) {
-        return own.action;
-      }
-      return compare.start && canPlay && !review
-        ? { title: t('compare.title'), icon: 'compare' as const, onPress: compare.start }
-        : null;
+    const startCompare = canPlay && !review ? compare.start : null;
+    const parts: PageParts = {
+      label: isMine ? t('card.yours') : t('card.by', { name }),
+      size,
+      still,
+      menu,
+      onClose,
+      sound,
+      names: (
+        <VideoNames
+          name={isMine ? t('compare.you') : name}
+          face={face}
+          climbName={climb.name}
+          climbLine={line}
+          onOpenClimb={climbSheet.open}
+          place={boardPlace}
+          line={isSaidOnStage ? null : own?.line}
+          note={isSaidOnStage ? null : own?.note}
+          isWrong={own?.isWrong}
+          action={own?.action}
+          follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
+        />
+      ),
+      rail: (
+        <VideoRail
+          buttons={
+            startCompare ? [{ key: 'compare', icon: 'compare', label: t('compare.title'), onPress: startCompare }] : []
+          }
+        >
+          {known && climbSheet.open ? (
+            <RailClimb {...known} isMirror={climb.isMirror} onPress={climbSheet.open} />
+          ) : null}
+        </VideoRail>
+      ),
     };
-    const whose = (
-      <WhoseVideo
-        name={isMine ? t('compare.you') : name}
-        face={face}
-        line={isSaidOnStage ? null : own?.line}
-        note={isSaidOnStage ? null : own?.note}
-        isWrong={own?.isWrong}
-        action={action()}
+    if (trust.isHidden) {
+      const empty = { ...parts, still: null, menu: NO_MENU, names: null, rail: null };
+      return <IdlePlayer page={empty} notice={null} seconds={0} place={place} hasControls={false} />;
+    }
+    return source.kind === 'ready' && !isCovered ? (
+      <WatchPlayer
+        key={`${source.watchable.key}-${visit}`}
+        watchable={source.watchable}
+        page={parts}
+        isActive
+        place={place}
+        onLost={reopen}
       />
-    );
-    return (
-      <WatchPage {...bar}>
-        {source.kind === 'ready' && !isCovered ? (
-          <WatchPlayer
-            key={`${source.watchable.key}-${visit}`}
-            watchable={source.watchable}
-            label={label}
-            still={still}
-            sound={sound}
-            place={place}
-            onLost={reopen}
-          >
-            {whose}
-          </WatchPlayer>
-        ) : (
-          <IdlePlayer
-            label={label}
-            still={still}
-            notice={notice()}
-            seconds={seconds ?? 0}
-            sound={sound}
-            place={place}
-            hasControls={canPlay}
-          >
-            {whose}
-          </IdlePlayer>
-        )}
-      </WatchPage>
+    ) : (
+      <IdlePlayer page={parts} notice={notice()} seconds={seconds ?? 0} place={place} hasControls={canPlay} />
     );
   };
   // The sheets stay where they are in the tree while the page behind them changes, or they would close.
@@ -302,6 +317,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     <>
       {page()}
       {trust.sheets}
+      {climbSheet.sheet}
     </>
   );
 }

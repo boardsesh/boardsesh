@@ -16,7 +16,12 @@ vi.mock('react-native-reanimated', async () => ({
   cancelAnimation: () => {},
 }));
 vi.mock('react-native-svg', () => ({ default: () => <i data-testid="ring" />, Circle: () => null }));
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+vi.mock('react-native-gesture-handler', async () => (await import('./fake-gestures')).gestureHandler);
+vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
+vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('expo-image', () => ({ Image: () => <i data-testid="picture" /> }));
 vi.mock('posthog-react-native', () => ({
@@ -25,6 +30,7 @@ vi.mock('posthog-react-native', () => ({
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V6' }) }));
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
+vi.mock('../../../hooks/use-screen-reader-enabled', () => ({ useScreenReaderEnabled: () => false }));
 vi.mock('../../../lib/announce-queued', () => ({
   announceQueued: () => {
     throw new Error('A story has no news to read out');
@@ -47,6 +53,33 @@ vi.mock('../../you/ProfileBetaShelfView', () => ({
     renderItem: (row: { item: unknown }) => ReactNode;
   }) => items.map((item, index) => <div key={index}>{renderItem({ item })}</div>),
 }));
+vi.mock('../../AppMenu', async () => (await import('./fake-sheets')).sheets.AppMenu);
+vi.mock('../../ChromeIconButton', async () => (await import('./fake-app')).modules.chrome);
+vi.mock('../../ClimbListThumbnail', async () => {
+  const { useEffect } = await import('react');
+  return {
+    ClimbListThumbnail: ({ onArtDisplayed }: { onArtDisplayed?: () => void }) => {
+      useEffect(() => onArtDisplayed?.(), [onArtDisplayed]);
+      return <i data-testid="board" />;
+    },
+  };
+});
+vi.mock(
+  '../../InsetGroupedActionRow',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedActionRow,
+);
+vi.mock(
+  '../../InsetGroupedList',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
+);
+vi.mock('../../LargeContentViewer', () => ({
+  LargeContentViewer: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('../../ModalSheet', async () => (await import('./fake-sheets')).sheets.ModalSheet);
+vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
+vi.mock('../../play-drawer/climbers/FollowClimberButtonView', () => ({
+  FollowClimberButtonView: ({ name }: { name: string }) => <button>{`Follow ${name}`}</button>,
+}));
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -56,7 +89,7 @@ vi.mock(
 );
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../TextAction', () => ({ TextAction: ({ label }: { label: string }) => <button>{label}</button> }));
-vi.mock('../../video-compare/CompareScrubber', async () => (await import('./fake-app')).modules.scrubber);
+vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scrubber);
 vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
 vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-app')).modules.topBar);
 
@@ -109,6 +142,13 @@ describe('the stories of the video cards', () => {
 
 describe('the stories of the player', () => {
   it.each([
+    ['playing', '0:07 / 0:24'],
+    ['slow', '7 of 24go to 91×'],
+    ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
+    ['board-not-known', 'Kilter'],
+    ['climb', 'playView.wallControl.putOnBoard'],
+    ['climb-other-board', 'Open climb'],
+    ['climb-added', 'In your queue'],
     ['paused', 'Report videoBlock Morgan'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],
@@ -118,10 +158,29 @@ describe('the stories of the player', () => {
     ['yours', 'Delete'],
     ['posting', '43%'],
     ['failed', 'Try again'],
-    ['hidden', 'This video is hidden while we check a report.See why'],
-    ['taken-down', 'This video was taken down.See why'],
-    ['needs-rules', 'Read the rules for videos first.See the rules'],
+    ['hidden', 'This video is hidden while we check a report.'],
+    ['taken-down', 'This video was taken down.'],
+    ['needs-rules', 'Read the rules for videos first.'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
+
+  it('offer the one thing to do about their own, and Put on board only where it fits', () => {
+    const has = (key: string, words: string) => {
+      const isThere = read(`video-screen--${key}`).includes(words);
+      cleanup();
+      return isThere;
+    };
+    expect([has('hidden', 'See why'), has('taken-down', 'See why'), has('needs-rules', 'See the rules')]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(has('climb-other-board', 'putOnBoard')).toBe(false);
+    expect([has('playing', 'Compare'), has('posting', 'Compare'), has('gone', 'Compare')]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
 
   it('spin while there is something on its way, and only then', () => {
     const spins = (key: string) => {

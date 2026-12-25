@@ -1,0 +1,144 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { spacing } from '../../theme/tokens';
+import { Avatar } from '../Avatar';
+import { Button } from '../Button';
+import type { ButtonProps } from '../Button.types';
+import { Icon } from '../Icon';
+import { PressableSurface } from '../PressableSurface';
+import { storyColors } from '../story-player/story-palette';
+import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
+import { CompareText } from '../video-compare/CompareText';
+import { overVideo } from './over-video';
+
+export type VideoNamesProps = {
+  /** How the page names them. "You" for the climber's own. */
+  name: string;
+  /** Whose picture. Its initials come from their own name, never from "You". */
+  face: { name: string | null; avatarUrl: string | null };
+  /** Null on a wall that is not theirs to see any more. */
+  climbName: string | null;
+  /** "V6 · 40°". It never gets shorter: the name of the climb does. */
+  climbLine: string | null;
+  /** Null where nothing can be done with the climb, and then its line is only words. */
+  onOpenClimb: (() => void) | null;
+  /** The board, and the gym it is in. */
+  place: string | null;
+  /** How the climber's own is doing, until it is live. It takes the place of `place`. */
+  line?: string | null;
+  note?: string | null;
+  isWrong?: boolean;
+  /** The one thing to do about that. */
+  action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
+  /** Someone else to follow, in the same spot. */
+  follow?: ReactNode;
+};
+
+/** On the video at the bottom: who is climbing, on what, and where. */
+export function VideoNames({
+  name,
+  face,
+  climbName,
+  climbLine,
+  onOpenClimb,
+  place,
+  line,
+  note,
+  isWrong = false,
+  action,
+  follow,
+}: VideoNamesProps) {
+  const spokenClimb = [climbName, climbLine].filter(Boolean).join(', ');
+  const climb = (
+    <>
+      {climbName ? (
+        <CompareText
+          variant="headline"
+          color={storyColors.progress}
+          numberOfLines={1}
+          style={[overVideo.words, styles.shrinks]}
+        >
+          {climbName}
+        </CompareText>
+      ) : null}
+      {climbLine ? (
+        <CompareText variant="headline" color={storyColors.progress} style={[overVideo.words, styles.keeps]}>
+          {climbLine}
+        </CompareText>
+      ) : null}
+    </>
+  );
+  return (
+    <View style={styles.names}>
+      <View style={styles.climber}>
+        <Avatar uri={face.avatarUrl} name={face.name} size={32} />
+        <CompareText
+          variant="subheadline"
+          emphasized
+          color={storyColors.progress}
+          numberOfLines={1}
+          style={[overVideo.words, styles.shrinks]}
+        >
+          {name}
+        </CompareText>
+        {action ? (
+          <Button
+            {...action}
+            variant="tonal"
+            over="content"
+            size="small"
+            maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+            minHeight={44}
+          />
+        ) : (
+          follow
+        )}
+      </View>
+      {onOpenClimb ? (
+        <PressableSurface
+          onPress={onOpenClimb}
+          feedback="opacity"
+          hitSlop={{ top: spacing[2], bottom: spacing[1] }}
+          accessibilityRole="button"
+          accessibilityLabel={spokenClimb}
+          style={styles.climb}
+        >
+          {climb}
+          <Icon name="chevron.right" size={12} weight="semibold" color={storyColors.progress} />
+        </PressableSurface>
+      ) : (
+        <View style={styles.climb} accessible accessibilityLabel={spokenClimb}>
+          {climb}
+        </View>
+      )}
+      {line ? (
+        <CompareText
+          variant="footnote"
+          color={isWrong ? storyColors.error : storyColors.progress}
+          style={overVideo.words}
+        >
+          {line}
+        </CompareText>
+      ) : null}
+      {note ? (
+        <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
+          {note}
+        </CompareText>
+      ) : null}
+      {place && !line ? (
+        <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
+          {place}
+        </CompareText>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  names: { gap: spacing[1] },
+  climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  climb: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  shrinks: { flexShrink: 1 },
+  keeps: { flexShrink: 0 },
+  quiet: { opacity: 0.8 },
+});

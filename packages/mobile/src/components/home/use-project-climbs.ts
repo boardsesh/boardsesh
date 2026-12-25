@@ -7,10 +7,9 @@ import {
   type AscentFeedItem,
   type GetUserAscentsFeedQueryResponse,
 } from '@boardsesh/graphql/operations';
-import { getDatabaseHandle } from '../../db';
 import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
-import { readClimbArtLocal, type LocalClimbArt } from '../../db/queries/get-climb-art-local';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
+import { climbArtKey, useLocalClimbArt } from '../../hooks/use-local-climb-art';
 import { getHttpClient } from '../../lib/graphql/client';
 import { getBoardConfigForClimb, type PlaylistBoardConfig } from '../../lib/playlists/board-details-for-playlist';
 
@@ -28,7 +27,7 @@ export type ProjectClimbView = {
 const RECENT_ATTEMPTS_LIMIT = 50;
 const RECENT_ATTEMPTS_STALE_MS = 5 * 60 * 1000;
 
-export const projectKey = (boardType: string, climbUuid: string) => `${boardType}\u0000${climbUuid}`;
+export const projectKey = climbArtKey;
 
 /** The board an ascent was climbed on, as the logbook row draws it. */
 function feedBoardConfig(item: AscentFeedItem): PlaylistBoardConfig | null {
@@ -57,20 +56,7 @@ export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<stri
     () => projects.map(({ latest }) => ({ boardType: latest.boardType, climbUuid: latest.climbUuid })),
     [projects],
   );
-  const refKeys = useMemo(() => refs.map((ref) => projectKey(ref.boardType, ref.climbUuid)), [refs]);
-
-  const { data: localArt } = useQuery({
-    queryKey: ['localClimbArt', viewerId ?? '', refKeys],
-    enabled: refs.length > 0 && !!viewerId,
-    // The board_climbs sync invalidates this key, so a board downloaded later
-    // fills the rows in.
-    staleTime: Infinity,
-    networkMode: 'always',
-    queryFn: async (): Promise<LocalClimbArt[]> => {
-      const db = getDatabaseHandle();
-      return db && viewerId ? readClimbArtLocal(db, refs, viewerId) : [];
-    },
-  });
+  const { data: localArt } = useLocalClimbArt(refs, viewerId);
   const localByKey = useMemo(
     () => new Map((localArt ?? []).map((art) => [projectKey(art.boardType, art.climbUuid), art])),
     [localArt],
