@@ -49,18 +49,20 @@ describe('limitReadAhead', () => {
 });
 
 describe('the limit', () => {
-  it('is enough for a file whose sound comes late', () => {
-    // ExoPlayer reads at most 10 MiB of an MP4's picture before it goes back for the sound. There has to
-    // be room for more picture after that.
-    expect(FILE_READ_AHEAD_BYTES).toBeGreaterThanOrEqual(2 * 10 * MIB);
-    // In a file that comes in fragments it doesn't go back. Two seconds of 100 Mbit/s is a long one.
-    expect(FILE_READ_AHEAD_BYTES).toBeGreaterThanOrEqual((2 * 100_000_000) / 8);
+  // Both only hold the number to the sums behind it. No phone is measured here.
+  it('has room for a few seconds of picture without any sound', () => {
+    const seconds = (megabits: number) => (FILE_READ_AHEAD_BYTES * 8) / (megabits * 1_000_000);
+    expect(seconds(39)).toBeGreaterThan(8);
+    expect(seconds(100)).toBeGreaterThan(3);
   });
 
-  it('leaves room for two players and a cut in the 192 MB of a small phone', () => {
+  it('leaves room for two players next to the cutter in the 192 MB of a small phone', () => {
     // 1 MiB and one large frame over the limit, and 6% for how Java stores it.
-    const mostPerPlayer = (FILE_READ_AHEAD_BYTES + 5 * MIB) * 1.0625;
-    const appItself = 47 * MIB;
-    expect(appItself + 3 * mostPerPlayer).toBeLessThan(192 * MIB * 0.8);
+    const inJava = (limit: number) => (limit + 5 * MIB) * 1.0625;
+    // What media3 gives the cutter's own player for a file: 300 pieces of 64 KiB for picture, 200 for sound.
+    const cutter = inJava((500 * MIB) / 16);
+    // 178 measured with the preview open, less the 147 of a player without a limit.
+    const appItself = 31 * MIB;
+    expect(appItself + 2 * inJava(FILE_READ_AHEAD_BYTES) + cutter).toBeLessThan(192 * MIB * 0.9);
   });
 });

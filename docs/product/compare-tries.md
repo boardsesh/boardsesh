@@ -138,7 +138,7 @@ them out on two expo-video players. Things that are easy to break:
 - The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
 - An Android player holds what it has read ahead in the app's Java memory: up to 138 MiB each when nobody says
   otherwise, where many phones give the whole app 192. `limitReadAhead` (`lib/video-read-ahead.ts`) gives a video
-  on the phone 24 MiB and leaves a stream alone. `preparePlayer` calls it. A player made any other way has to call it too.
+  on the phone 40 MiB and leaves a stream alone. `preparePlayer` calls it. A player made any other way has to call it too.
 
 ## Lining up
 

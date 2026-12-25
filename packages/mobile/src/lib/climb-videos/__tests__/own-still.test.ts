@@ -18,11 +18,16 @@ vi.mock('expo-video', () => ({
     const made: Made = { uri, released: false };
     phone.made.push(made);
     let tell: Listener = () => {};
-    queueMicrotask(() => tell({ status: phone.loads }));
+    let readsAhead: number | undefined;
+    queueMicrotask(() => {
+      // Too late from here on: the player has read as much of the file as it was allowed to.
+      made.readsAhead = readsAhead;
+      tell({ status: phone.loads });
+    });
     return {
       status: 'loading',
       set bufferOptions({ maxBufferBytes }: { maxBufferBytes?: number }) {
-        made.readsAhead = maxBufferBytes;
+        readsAhead = maxBufferBytes;
       },
       addListener: (_event: string, listener: Listener) => {
         tell = listener;
