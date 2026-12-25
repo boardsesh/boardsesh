@@ -717,7 +717,7 @@
     "cloud": "Solo nel cloud",
     "both": "Dispositivo e cloud",
     "missing": "File mancante",
-    "shared": "Condiviso",
+    "shared": "Proposto come beta",
     "linked": "Nel diario",
     "private": "I tuoi video restano privati finché non scegli di condividerli. Selezionane due per confrontarli.",
     "angles": "Tutte le inclinazioni",
@@ -764,5 +764,21 @@
     "empty": "Nessun altro ha ancora pubblicato una beta per questo blocco.",
     "deleteBody": "I movimenti allineati e la beta scaricata verranno eliminati. I tuoi tentativi privati resteranno nella libreria.",
     "missing": "Seleziona di nuovo i video in I miei tentativi. Se sono nel cloud, controlla la connessione."
+  },
+  "storage": {
+    "count": "Video",
+    "provider": "Spazio personale",
+    "projects": "Per progetto",
+    "amount": "{{number}} · {{local}} qui · {{cloud}} nello spazio personale",
+    "local": "I video privati sono esclusi dal backup del dispositivo. Esportali prima di disinstallare l’app.",
+    "review": "Apri un progetto e seleziona la ripetizione per scegliere quali tentativi tenere.",
+    "keepSelected": "Tieni ripetizioni e tentativi selezionati",
+    "keepAll": "Tieni tutto",
+    "remove": "Elimina dalla raccolta",
+    "removeBody": "Eliminare definitivamente {{number}} video solo su questo dispositivo ({{size}})? Galleria, video sincronizzati e pubblicazioni restano intatti.",
+    "removeFailed": "Nessun altro video eliminato. Verifica quali sono solo su questo dispositivo.",
+    "export": "Esporta originale",
+    "exportBody": "L’originale include le parti tagliate e l’audio registrato. Scegli una destinazione privata.",
+    "account": "Esporta i video privati in Impostazioni → Video. Eliminando l’account non potrai più accedere alla raccolta. I file nel cloud rimangono presso il gestore."
   }
 }

@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useArchive, useArchiveRevision, type Archive } from '../../../lib/attempts/use-archive';
+import type { ProjectUsage } from '../../../lib/attempts/types';
+import { formatStorageSize } from '../../../lib/format-storage-size';
+import { openAttempts } from '../../attempts/open-attempts';
+import type { MoreSection, MoreRow } from '../../MoreForm.types';
+
+/** No analytics wrapper. Names and project sizes belong only on this device. */
+export function useArchiveSections(): MoreSection[] {
+  const { t } = useTranslation('video');
+  const archive = useArchive();
+  const revision = useArchiveRevision();
+  const [usage, setUsage] = useState<{ archive: Archive; projects: ProjectUsage[] | null }>();
+  const [listed, setListed] = useState(20);
+  useEffect(() => {
+    if (!archive) {
+      return;
+    }
+    let here = true;
+    void archive
+      .usage()
+      .catch(() => null)
+      .then((projects) => {
+        if (here && archive.current()) {
+          setUsage({ archive, projects });
+        }
+      });
+    return () => {
+      here = false;
+    };
+  }, [archive, revision]);
+  if (!archive || usage?.archive !== archive) {
+    return [];
+  }
+  const { projects } = usage;
+  if (!projects) {
+    return [
+      {
+        key: 'archive',
+        rows: [{ kind: 'info', key: 'failure', label: t('attempts.title'), body: t('attempts.unavailable') }],
+      },
+    ];
+  }
+  const total = (field: 'count' | 'localBytes' | 'cloudBytes' | 'reclaimable') =>
+    projects.reduce((sum, project) => sum + project[field], 0);
+
+  const rows: MoreRow[] = projects
+    .slice(0, listed)
+    .map(({ climbName, boardName, climbUuid, count, localBytes, cloudBytes }, index) => ({
+      key: 'project-' + index,
+      kind: 'nav',
+      label: climbName,
+      subtitle: t('storage.amount', {
+        number: count,
+        local: formatStorageSize(localBytes),
+        cloud: formatStorageSize(cloudBytes),
+      }),
+      onPress: () => {
+        void archive
+          .list({ boardName, climbUuid, limit: 1 })
+          .then(([latest]) => {
+            if (latest && archive.current()) {
+              openAttempts({ ...latest, sessionId: null, tickUuid: null }, archive.owner);
+            }
+          })
+          .catch(() => {});
+      },
+    }));
+  if (projects.length > listed) {
+    rows.push({ kind: 'button', key: 'more', label: t('settings.showMore'), onPress: () => setListed(listed + 20) });
+  }
+  const sections: MoreSection[] = [
+    {
+      key: 'archive',
+      title: t('attempts.title'),
+      footer: t('storage.local'),
+      rows: [
+        { kind: 'value', key: 'count', label: t('storage.count'), value: String(total('count')) },
+        { kind: 'value', key: 'local', label: t('attempts.device'), value: formatStorageSize(total('localBytes')) },
+        { kind: 'value', key: 'provider', label: t('storage.provider'), value: formatStorageSize(total('cloudBytes')) },
+      ],
+    },
+  ];
+  if (rows.length) {
+    sections.push({ key: 'projects', title: t('storage.projects'), footer: t('storage.review'), rows });
+  }
+  return sections;
+}

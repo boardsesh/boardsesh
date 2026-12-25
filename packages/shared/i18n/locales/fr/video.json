@@ -717,7 +717,7 @@
     "cloud": "Dans le cloud uniquement",
     "both": "Appareil et cloud",
     "missing": "Fichier introuvable",
-    "shared": "Partagé",
+    "shared": "Proposé en beta",
     "linked": "Dans le carnet",
     "private": "Tes vidéos restent privées jusqu’à ce que tu les partages. Choisis-en deux pour les comparer.",
     "angles": "Tous les angles",
@@ -764,5 +764,21 @@
     "empty": "Personne d’autre n’a encore publié de beta pour ce bloc.",
     "deleteBody": "Les mouvements alignés et la beta téléchargée seront supprimés. Tes essais privés resteront dans ta bibliothèque.",
     "missing": "Sélectionne de nouveau les vidéos dans Mes essais. Si elles sont dans le cloud, vérifie ta connexion."
+  },
+  "storage": {
+    "count": "Vidéos",
+    "provider": "Espace personnel",
+    "projects": "Par projet",
+    "amount": "{{number}} · {{local}} ici · {{cloud}} dans ton espace",
+    "local": "La sauvegarde de l’appareil exclut les vidéos privées. Exporte-les avant de désinstaller l’appli.",
+    "review": "Ouvre un projet et sélectionne ta croix pour choisir les essais à garder.",
+    "keepSelected": "Garder les croix et les essais sélectionnés",
+    "keepAll": "Tout garder",
+    "remove": "Supprimer de la bibliothèque",
+    "removeBody": "Supprimer définitivement {{number}} vidéos locales ({{size}}) ? La pellicule, les vidéos synchronisées et les publications restent intactes.",
+    "removeFailed": "Aucune autre vidéo supprimée. Vérifie celles qui sont uniquement sur cet appareil.",
+    "export": "Exporter l’original",
+    "exportBody": "L’original inclut les parties coupées et le son enregistré. Choisis un emplacement privé.",
+    "account": "Exporte tes vidéos privées dans Réglages → Vidéos. La suppression du compte bloque l’accès à ta bibliothèque. Les fichiers en ligne restent chez ton fournisseur."
   }
 }

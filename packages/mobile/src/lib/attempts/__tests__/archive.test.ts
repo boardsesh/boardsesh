@@ -105,3 +105,47 @@ describe('Device-only attempts', () => {
     await archive.close();
   });
 });
+
+import { planRemoval, removeConfirmed } from '../cleanup';
+it('keeps sends and chosen clips and refuses a stale deletion plan', async () => {
+  const { archive, catalog } = await phone();
+  const clips = [];
+  for (const number of [1, 2, 3, 4]) {
+    files.set(video.uri, 2400);
+    clips.push(await archive.importVideo(project, { ...video, outcome: number === 1 ? 'send' : 'try' }));
+  }
+  await catalog.db.runAsync('UPDATE clips SET synced=revision WHERE id=?', [clips[3].id]);
+  const plan = await planRemoval(archive, clips.slice(0, 2), true);
+  expect(plan.map((clip) => clip.id)).toEqual([clips[2].id]);
+  await archive.update(clips[2].id, { outcome: 'send' });
+  await expect(removeConfirmed(archive, plan)).rejects.toThrow();
+  expect(files.size).toBe(4);
+  await removeConfirmed(archive, await planRemoval(archive, [clips[1]], false));
+  expect(files.size).toBe(3);
+  expect(await archive.list(project)).toHaveLength(3);
+  await archive.close();
+});
+
+it('rolls a batch attachment back if a single clip disappeared', async () => {
+  const { archive } = await phone();
+  files.set(video.uri, 2400);
+  const clip = await archive.importVideo(project, video);
+  await expect(archive.attach([clip.id, fixture().id], 'tick', 'other-session')).rejects.toThrow();
+  expect(await archive.list(project)).toMatchObject([{ tickUuid: null, sessionId: 'session' }]);
+  await archive.attach([clip.id], 'tick', null);
+  expect(await archive.list({ ...project, tickUuid: 'tick' })).toMatchObject([{ sessionId: null }]);
+  await archive.close();
+});
+
+it('reclaims only incomplete scratch copies and leaves the rest accessible', async () => {
+  const { archive, catalog } = await phone();
+  files.set(video.uri, 2400);
+  await archive.importVideo(project, video);
+  const partial = fixture();
+  await catalog.stage(partial);
+  files.set('private/' + partial.id + '.copy', 100);
+  await archive.recover();
+  expect(files.size).toBe(1);
+  expect(await archive.list(project)).toHaveLength(1);
+  await archive.close();
+});
