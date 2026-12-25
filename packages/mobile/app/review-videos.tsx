@@ -21,7 +21,7 @@ function ReviewRoute() {
       router.replace('/(tabs)/climbs');
     }
   }, [router]);
-  const available = archive && archive === intent && archive.current();
+  const available = intent && archive === intent.archive && archive.current();
   useEffect(() => {
     clearIntent(intent);
     if (!available && focused) {
@@ -32,7 +32,7 @@ function ReviewRoute() {
   return available ? (
     <Suspense fallback={null}>
       <SystemBars style="light" />
-      <ReviewVideos archive={archive} focused={focused} onClose={close} />
+      <ReviewVideos {...intent} focused={focused} onClose={close} />
     </Suspense>
   ) : null;
 }

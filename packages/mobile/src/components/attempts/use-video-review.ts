@@ -4,12 +4,13 @@ import type { ReviewClip, ReviewPatch } from '../../lib/attempts/review';
 import type { AttemptProject, Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { importForReview } from './attempt-import';
+import type { ReviewIntent } from './open-review';
 
 type Screen = 'play' | 'choose' | 'summary';
 type Edit = Pick<ReviewClip, 'id' | 'project' | 'outcome'>;
 const ready = (clip: ReviewClip) => !clip.missing && clip.project !== null && clip.outcome !== null;
 
-export function useVideoReview(archive: Archive, focused: boolean, onClose: () => void) {
+export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], focused: boolean, onClose: () => void) {
   const { t } = useTranslation('video');
   const [clips, setClips] = useState<ReviewClip[]>([]);
   const [current, setCurrent] = useState<string>();
@@ -58,36 +59,43 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
     [active],
   );
 
-  const pick = useCallback(async () => {
-    const { imported, total } = await importForReview(
-      archive,
-      (position, count) => {
-        setProgress(t('bulk.importing', { index: position, total: count }));
-      },
-      active,
-    );
-    if (!active()) {
-      return;
-    }
-    const all = await archive.reviewClips();
-    if (!active()) {
-      return;
-    }
-    if (!total && !all.length) {
-      setCancelled(true);
-      return;
-    }
-    if (imported.size < total) {
-      setError(t('attempts.importPartial', { saved: imported.size, total }));
-    }
-    setClips(all);
-    const first = all.find((item) => imported.has(item.id));
-    if (first) {
-      setCurrent(first.id);
-      setScreen('play');
-      setLast(undefined);
-    }
-  }, [active, archive, t]);
+  const pick = useCallback(
+    async (opening = false) => {
+      const { imported, total } = await importForReview(
+        archive,
+        (position, count) => {
+          setProgress(t('bulk.importing', { index: position, total: count }));
+        },
+        active,
+      );
+      if (!active()) {
+        return;
+      }
+      const all = await archive.reviewClips();
+      if (!active()) {
+        return;
+      }
+      // Backing out of the picker returns to where it was opened, not to last week's videos.
+      if (!total && (opening || !all.length)) {
+        setCancelled(true);
+        return;
+      }
+      if (imported.size < total) {
+        setError(t('attempts.importPartial', { saved: imported.size, total }));
+      }
+      setClips(all);
+      const first = all.find((item) => imported.has(item.id));
+      if (first) {
+        setCurrent(first.id);
+        setScreen('play');
+        setLast(undefined);
+      } else {
+        // Nothing new could be read. Stay on what was open, or show what was already waiting.
+        setCurrent((open) => open ?? all[0]?.id);
+      }
+    },
+    [active, archive, t],
+  );
 
   useEffect(() => {
     // A shared video can supersede the native picker. Never pop its route.
@@ -108,12 +116,15 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
     }
     started.current = true;
     void run(async () => {
+      if (mode === 'add') {
+        return pick(true);
+      }
       const all = await archive.reviewClips();
       if (!active()) {
         return;
       }
       if (!all.length) {
-        return pick();
+        return pick(true);
       }
       setClips(all);
       const first = all.find((item) => !ready(item));
@@ -122,7 +133,7 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
         setScreen('summary');
       }
     }, t('attempts.importFailed'));
-  }, [archive, active, focused, pick, run, t]);
+  }, [archive, active, focused, mode, pick, run, t]);
 
   const watch = useCallback((id: string) => {
     if (lock.current) {
@@ -240,7 +251,7 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
     count: complete.length,
     initialTime: clip ? (times.current.get(clip.id) ?? 0) : 0,
     remember: (seconds: number) => times.current.set(clip.id, seconds),
-    add: () => void run(pick, t('attempts.importFailed')),
+    add: () => void run(() => pick(), t('attempts.importFailed')),
     mark: (outcome: Attempt['outcome'], suggestion?: AttemptProject) =>
       edit({ outcome, project: clip.project ?? suggestion ?? null }),
     choose: (project: AttemptProject) => edit({ project }),

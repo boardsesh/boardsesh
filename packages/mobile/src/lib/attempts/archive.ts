@@ -289,9 +289,10 @@ export class Archive {
     });
   }
 
-  finishReview(ids: readonly string[]) {
+  /** Labels accepted by the save itself land in the same transaction as the filing. */
+  finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewPatch>) {
     return this.run(async () => {
-      await this.batch(ids, (id) => fileReview(this, id));
+      await this.batch(ids, (id) => fileReview(this, id, accepted?.get(id)));
       this.changed();
     });
   }

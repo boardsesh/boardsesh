@@ -141,6 +141,22 @@ describe('Bulk import inbox', () => {
     await archive.close();
   });
 
+  it('files the climb and result accepted by the save, and keeps neither when one of the batch fails', async () => {
+    const { archive } = await phone();
+    const first = await archive.importForReview(video);
+    const second = await archive.importForReview(video);
+    const accepted = new Map([
+      [first.id, { project, outcome: 'try' as const }],
+      [second.id, { project, outcome: 'send' as const }],
+    ]);
+    await expect(archive.finishReview([first.id, second.id, fixture().id], accepted)).rejects.toThrow();
+    expect(await archive.reviewClips()).toEqual([first, second]);
+    await archive.finishReview([first.id, second.id], accepted);
+    expect(await archive.reviewClips()).toEqual([]);
+    expect(await archive.list(project)).toMatchObject([{ outcome: 'send' }, { outcome: 'try' }]);
+    await archive.close();
+  });
+
   it('rolls back a stale selection, an invalid tick, and partially reviewed or damaged batches', async () => {
     const { archive } = await phone();
     const first = await archive.importForReview(video);

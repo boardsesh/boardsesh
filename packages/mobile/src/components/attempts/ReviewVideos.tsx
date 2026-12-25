@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Archive } from '../../lib/attempts/use-archive';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -12,6 +11,7 @@ import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
 import { OutcomeButtons } from './OutcomeButtons';
+import type { ReviewIntent } from './open-review';
 import { ReviewChoice } from './ReviewChoice';
 import { ReviewBackdrop, ReviewHeader } from './ReviewChrome';
 import { ReviewPlayer } from './ReviewPlayer';
@@ -20,16 +20,16 @@ import { ReviewSummary } from './ReviewSummary';
 import { ReviewTrack } from './ReviewTrack';
 import { useVideoReview } from './use-video-review';
 
-export type ReviewVideosProps = { archive: Archive; focused: boolean; onClose: () => void };
+export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () => void };
 
-export function ReviewVideos({ archive, focused, onClose }: ReviewVideosProps) {
+export function ReviewVideos({ archive, mode, session, focused, onClose }: ReviewVideosProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { top, bottom } = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
-  const review = useVideoReview(archive, focused, onClose);
+  const review = useVideoReview(archive, mode, focused, onClose);
   const { clips, clip, screen, index, busy, progress, error, back } = review;
-  const { matches, loading, recent } = useReviewMatches(archive, clips);
+  const { matches, loading, recent } = useReviewMatches(archive, clips, session);
   const match = clip && matches.get(clip.id);
   const suggestion = clip?.project ? undefined : match?.suggested;
   const position = t('bulk.position', { index: index + 1, total: clips.length });

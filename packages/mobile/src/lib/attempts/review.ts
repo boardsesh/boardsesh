@@ -94,8 +94,11 @@ export async function editReview(db: CatalogDb, id: string, patch: ReviewPatch) 
 }
 
 /** Called inside the same transaction for every selected recording. The movie never moves. */
-export async function fileReview(archive: Archive, id: string) {
+export async function fileReview(archive: Archive, id: string, accepted?: ReviewPatch) {
   const { catalog } = archive;
+  if (accepted) {
+    await editReview(catalog.db, id, accepted);
+  }
   const clip = await find(catalog.db, id);
   const { project, outcome } = clip;
   const file = archive.movie(id);

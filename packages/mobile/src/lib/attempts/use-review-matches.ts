@@ -9,11 +9,18 @@ import { usePendingLogbookDeletes } from '../../providers/logbook-delete-provide
 import { useUserAscentsFeed } from '../graphql/hooks/use-you-data';
 import { useActiveBoard } from '../graphql/use-active-board';
 import type { Archive } from './archive';
-import { createReviewMatcher, type ReviewCandidate, type ReviewMatch } from './match-clips';
+import {
+  createReviewMatcher,
+  type LoggedTick,
+  type ReviewCandidate,
+  type ReviewMatch,
+  type ReviewSession,
+} from './match-clips';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from './match-wall';
 import type { ReviewClip } from './review';
+import { suggestOutcomes, type OutcomeSuggestion } from './suggest-outcome';
 
-export type { ReviewCandidate, ReviewMatch };
+export type { ReviewCandidate, ReviewMatch, ReviewSession };
 
 function useWallHistory(archive: Archive, enabled: boolean) {
   const snapshot = wallSnapshot(archive);
@@ -63,10 +70,13 @@ function useWallHistory(archive: Archive, enabled: boolean) {
 export function useReviewMatches(
   archive: Archive,
   clips: readonly ReviewClip[],
+  session?: ReviewSession,
 ): {
   loading: boolean;
   matches: ReadonlyMap<string, ReviewMatch>;
   recent: readonly ReviewCandidate[];
+  logs: ReadonlyMap<string, LoggedTick>;
+  outcomes: ReadonlyMap<string, OutcomeSuggestion>;
 } {
   const schemaReady = useOfflineSchemaReady();
   const offline = useIsOffline();
@@ -126,11 +136,15 @@ export function useReviewMatches(
     return createReviewMatcher(
       [...ticks.values()],
       displays.filter((entry) => entry.wallAt >= cutoff),
+      session,
     );
-  }, [local.data, feed.data, displays, deleted]);
-  const result = useMemo(() => match(clips), [match, clips]);
+  }, [local.data, feed.data, displays, deleted, session]);
+  const result = useMemo(() => {
+    const found = match(clips);
+    return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs) };
+  }, [match, clips]);
   if (!enabled) {
-    return { loading: false, matches: new Map(), recent: [] };
+    return { loading: false, matches: new Map(), recent: [], logs: new Map(), outcomes: new Map() };
   }
   return { ...result, loading: local.isLoading || (!offline && feed.isLoading) };
 }

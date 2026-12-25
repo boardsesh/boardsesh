@@ -43,7 +43,8 @@ function phone(rows: ReviewClip[] = [first, second]) {
   };
   const archive = database as unknown as Archive;
   const close = vi.fn();
-  const start = () => renderHook((focused: boolean) => useVideoReview(archive, focused, close), { initialProps: true });
+  const start = (mode: 'add' | 'resume' = 'resume') =>
+    renderHook((focused: boolean) => useVideoReview(archive, mode, focused, close), { initialProps: true });
   return { database, archive, close, start };
 }
 beforeEach(() => {
@@ -157,6 +158,32 @@ describe('private video review', () => {
     expect(result.current.screen).toBe('play');
   });
 
+  it('opens Photos for a new import even with older videos waiting, and shows the new one first', async () => {
+    const { database, start, close } = phone([first]);
+    database.reviewClips.mockResolvedValueOnce([first, second]);
+    pick.mockResolvedValue({ imported: new Set(['b']), total: 1 });
+    const { result } = start('add');
+    await waitFor(() => expect(result.current.clip).toEqual(second));
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('goes back when Photos is dismissed instead of opening videos from another day', async () => {
+    const { start, close } = phone([first]);
+    pick.mockResolvedValue({ imported: new Set(), total: 0 });
+    start('add');
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  });
+
+  it('falls back to the waiting videos when none of the new ones could be read', async () => {
+    const { start, close } = phone([first]);
+    pick.mockResolvedValue({ imported: new Set(), total: 2 });
+    const { result } = start('add');
+    await waitFor(() => expect(result.current.clip).toEqual(first));
+    expect(result.current.error).toBe('attempts.importPartial');
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('does not pop a superseding share route when the picker is interrupted', async () => {
     const { start, close } = phone([]);
     let resolve: () => void = () => {};
@@ -178,13 +205,15 @@ describe('private video review', () => {
 
   it('never routes a retired archive and sends no private parameters to the router', () => {
     const { archive, database } = phone();
-    openReview(archive);
-    openReview(archive);
+    const session = { id: 's1', startedAt: 1, endedAt: 2 };
+    openReview(archive, 'add', session);
+    openReview(archive, 'resume');
     expect(push.mock.calls).toEqual([['/review-videos']]);
-    expect(reviewIntent()).toBe(archive);
-    clearIntent(archive);
+    const intent = reviewIntent();
+    expect(intent).toEqual({ archive, mode: 'add', session });
+    clearIntent(intent);
     database.current.mockReturnValue(false);
-    openReview(archive);
+    openReview(archive, 'add');
     expect(reviewIntent()).toBeNull();
     expect(push).toHaveBeenCalledTimes(1);
   });
