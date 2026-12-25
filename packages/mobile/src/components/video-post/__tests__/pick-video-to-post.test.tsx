@@ -101,6 +101,7 @@ vi.mock('../../create-climb/create-climb-presentation', () => ({
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'fullScreen' }));
 vi.mock('../../launch-update/hold-until-launch-ready', () => ({ holdUntilLaunchReady: (route: unknown) => route }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-posting', () => ({ usePosting: () => ({ sent: null }) }));
 vi.mock('../SentStep', () => ({ SentStep: () => null }));
 vi.mock('../PostStep', () => ({
