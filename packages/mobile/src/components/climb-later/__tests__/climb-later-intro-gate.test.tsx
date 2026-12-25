@@ -34,12 +34,14 @@ const app = vi.hoisted(() => ({
   launchUrl: null as string | null,
   fromNotification: false,
   userId: 'ana' as string | undefined,
-  profile: undefined as { id: string; createdAt: string } | undefined,
-  storedUserId: 'ana' as string | undefined,
-  stored: new Map<string, unknown>(),
+  profile: { id: 'ana', createdAt: '2025-01-01T00:00:00Z' } as { id: string; createdAt: string } | undefined,
+  dialogOpen: false,
+  stored: new Map<string, string>(),
+  storageReads: 0,
 }));
 const track = vi.hoisted(() => vi.fn());
-const push = vi.hoisted(() => vi.fn());
+const useProfile = vi.hoisted(() => vi.fn());
+const links = vi.hoisted(() => new Set<() => void>());
 const sheet = vi.hoisted(() => ({ latest: null as SheetProps | null }));
 
 vi.mock('react-native', () => ({
@@ -57,11 +59,26 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock('expo-router', () => ({ router: { push }, useSegments: () => app.segments }));
-vi.mock('expo-linking', () => ({ getInitialURL: async () => app.launchUrl }));
+vi.mock('expo-router', () => ({ router: {}, useSegments: () => app.segments }));
+vi.mock('expo-linking', () => ({
+  getInitialURL: async () => app.launchUrl,
+  addEventListener: (_event: string, listener: () => void) => {
+    links.add(listener);
+    return { remove: () => links.delete(listener) };
+  },
+}));
+vi.mock('react-native-mmkv', () => ({
+  createMMKV: () => ({
+    getString: (key: string) => {
+      app.storageReads += 1;
+      return app.stored.get(key);
+    },
+    set: (key: string, answer: string) => void app.stored.set(key, answer),
+  }),
+}));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../lib/analytics', () => ({ track }));
-vi.mock('../../../lib/error-reporting', () => ({ reportError: vi.fn() }));
+vi.mock('../../../lib/open-dialogs', () => ({ isAnyDialogOpen: () => app.dialogOpen }));
 vi.mock('../../../lib/consent-hooks', () => ({ useConsentSettled: () => app.consentSettled }));
 vi.mock('../../../lib/sheet-visibility-store', () => ({
   isAnySheetVisible: () => app.sheetVisible,
@@ -77,20 +94,7 @@ vi.mock('../../../lib/logbook-import/logbook-offer-session', () => ({
 vi.mock('../../../lib/onboarding/launch-notification', () => ({
   wasOpenedFromNotification: () => app.fromNotification,
 }));
-vi.mock('../../../lib/graphql/hooks', () => ({ useProfile: () => ({ data: app.profile }) }));
-vi.mock('../../../lib/local-user-id', () => ({ readLocalUserId: async () => app.storedUserId }));
-vi.mock('../../../lib/active-board-store', () => ({ getStoredActiveBoard: async () => null }));
-vi.mock('../../../lib/preference-store', () => ({
-  getPreference: async (key: string) => app.stored.get(key) ?? null,
-  setPreference: async (key: string, stored: unknown) => void app.stored.set(key, stored),
-  removePreference: async (key: string) => void app.stored.delete(key),
-}));
-vi.mock('../../../lib/preferences/secure-store-adapter', () => ({
-  secureStorePreferences: {
-    get: async (key: string) => app.stored.get(key) ?? null,
-    set: async (key: string, stored: unknown) => void app.stored.set(key, stored),
-  },
-}));
+vi.mock('../../../lib/graphql/hooks', () => ({ useProfile }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: (enabled: boolean) => ({ userId: enabled ? app.userId : undefined, isLoading: false }),
 }));
@@ -124,13 +128,15 @@ vi.mock('../../ModalSheet', () => ({
 }));
 
 import { CLIMB_LATER_INTRO_QUIET_MS } from '../../../hooks/use-climb-later-intro-turn';
-import { resetClimbLaterIntroInstallForTests } from '../../../lib/climb-later/climb-later-intro-install';
+import { CLIMB_LATER_INTRO_ACCOUNTS_BEFORE } from '../../../lib/climb-later/climb-later-intro-rule';
+import { resetClimbLaterIntroStateForTests } from '../../../lib/climb-later/climb-later-intro-state';
 import { noteLaunchPrompt, resetLaunchPromptsForTests, wasLaunchPromptShown } from '../../../lib/launch-prompts';
 import {
   noteFirstBoardPickerShown,
   resetFirstBoardPickerSessionForTests,
 } from '../../../lib/onboarding/first-board-picker-session';
 import { ClimbLaterIntroGate } from '../ClimbLaterIntroGate';
+import { CLIMB_LATER_INTRO_PRESENT_MS } from '../ClimbLaterIntroPrompt';
 
 const FRESH = { ...app };
 let view: ReturnType<typeof render>;
@@ -147,7 +153,7 @@ const change = async (changes: Partial<typeof app>) => {
 /** The app starts: nothing in memory, and on the phone what the last launch left. */
 const launch = async () => {
   cleanup();
-  resetClimbLaterIntroInstallForTests();
+  resetClimbLaterIntroStateForTests();
   resetLaunchPromptsForTests();
   resetFirstBoardPickerSessionForTests();
   sheet.latest = null;
@@ -168,13 +174,14 @@ const fillList = (climbs: number) =>
   );
 const present = () => act(() => sheet.latest?.onPresented?.());
 const dismissed = () => act(() => sheet.latest?.onFullyDismissed?.());
+const BEN = { id: 'ben', createdAt: '2025-01-01T00:00:00Z' };
 const SHOWN = ['Climb Later Intro Shown', { favorites: 'counted', climbs: 3 }];
 
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(app, FRESH, { stored: new Map() });
+  useProfile.mockReset().mockImplementation(() => ({ data: app.profile }));
   track.mockClear();
-  push.mockClear();
   climbLaterStore.reset();
   fillList(3);
 });
@@ -184,7 +191,7 @@ afterEach(() => {
 });
 
 describe('who sees it', () => {
-  it('tells a climber who had the app, once', async () => {
+  it('tells an older account, once', async () => {
     await launch();
     expect(isUp()).toBe(false);
     await quietMoment();
@@ -202,51 +209,69 @@ describe('who sees it', () => {
     expect(track.mock.calls).toEqual([SHOWN, ['Climb Later Intro Resolved', { choice: 'closed' }]]);
   });
 
-  it('never tells a new install, not after signing in to an old account either', async () => {
-    Object.assign(app, { userId: undefined, storedUserId: undefined });
-    await launch();
-    await change({ userId: 'ana', storedUserId: 'ana', profile: { id: 'ana', createdAt: '2025-01-01T00:00:00Z' } });
-    await passMs(60_000);
-    expect(isUp()).toBe(false);
+  it('never tells an account made after the change, on any phone', async () => {
+    app.profile = { id: 'ana', createdAt: CLIMB_LATER_INTRO_ACCOUNTS_BEFORE };
     await launch();
     await passMs(60_000);
     expect(isUp()).toBe(false);
   });
 
-  it('tells an older account that signs in later on an old install, and not one made since', async () => {
-    Object.assign(app, { userId: undefined, storedUserId: undefined });
-    app.stored.set('onboarding_seen', true);
+  it('waits for the date of the account, and for the right one', async () => {
+    app.profile = undefined;
     await launch();
     await passMs(60_000);
     expect(isUp()).toBe(false);
     // The profile of whoever was here before is no answer.
-    await change({ userId: 'ben', profile: { id: 'ana', createdAt: '2025-01-01T00:00:00Z' } });
-    await quietMoment();
+    await change({ profile: BEN });
+    await passMs(60_000);
     expect(isUp()).toBe(false);
-    await change({ profile: { id: 'ben', createdAt: new Date(Date.now() + 60_000).toISOString() } });
-    await quietMoment();
-    expect(isUp()).toBe(false);
-    await change({ profile: { id: 'ben', createdAt: '2025-01-01T00:00:00Z' } });
+    await change({ profile: { id: 'ana', createdAt: '2025-01-01T00:00:00Z' } });
     await quietMoment();
     expect(isUp()).toBe(true);
   });
 
-  it('tells each account on the phone', async () => {
+  it('tells a climber who signs in later, and each account on the phone', async () => {
+    Object.assign(app, { userId: undefined, profile: undefined });
     await launch();
+    await passMs(60_000);
+    expect(isUp()).toBe(false);
+    await change({ userId: 'ana', profile: FRESH.profile });
     await quietMoment();
     present();
     fireEvent.click(screen.getByText('close'));
     dismissed();
-    await change({ userId: 'ben', profile: { id: 'ben', createdAt: '2025-01-01T00:00:00Z' } });
+    await change({ userId: 'ben', profile: BEN });
     await quietMoment();
     expect(isUp()).toBe(true);
   });
 
-  it('shows with no signal, when nothing has loaded but what the phone holds', async () => {
-    Object.assign(app, { offline: true, offerEnabled: true, offerVerdict: 'pending', profile: undefined });
+  it('comes up when the signal goes after the account has loaded', async () => {
+    Object.assign(app, { offline: true, offerEnabled: true, offerVerdict: 'pending' });
     await launch();
     await quietMoment();
     expect(isUp()).toBe(true);
+  });
+
+  it.each<[string, () => void | Promise<void>]>([
+    [
+      'has seen it',
+      async () => {
+        await quietMoment();
+        present();
+      },
+    ],
+    ['is too new', () => change({ profile: { id: 'ana', createdAt: CLIMB_LATER_INTRO_ACCOUNTS_BEFORE } })],
+  ])('costs a launch of an account that %s one read, and no question to the server', async (_what, settle) => {
+    await launch();
+    await settle();
+    app.storageReads = 0;
+    useProfile.mockClear();
+    await launch();
+    await passMs(60_000);
+    expect(useProfile).not.toHaveBeenCalled();
+    expect(links.size).toBe(0);
+    // React reads a subscribed value again to see that it held: never on a timer.
+    expect(app.storageReads).toBeLessThanOrEqual(3);
   });
 
   it('stays out of the browser app', async () => {
@@ -272,6 +297,7 @@ describe('its turn', () => {
     ['a session being put together', { segments: ['(tabs)', 'record'] }, { segments: ['(tabs)', 'climbs'] }],
     ['a page inside a tab', { segments: ['(tabs)', 'discover', 'all'] }, { segments: ['(tabs)', 'discover'] }],
     ['another sheet', { sheetVisible: true }, { sheetVisible: false }],
+    ['a dialog', { dialogOpen: true }, { dialogOpen: false }],
     ['the keyboard', { keyboard: true }, { keyboard: false }],
     ['the app in the background', { appState: 'background' }, { appState: 'active' }],
   ])('waits for %s', async (_what, busy, free) => {
@@ -329,6 +355,7 @@ describe('its turn', () => {
     ['the invitation sheet', () => noteLaunchPrompt('referral')],
     ['the privacy question', () => change({ segments: ['privacy-consent'] })],
     ['the import invite', () => change({ segments: ['moonboard-import'] })],
+    ['a link that arrived while the app ran', () => links.forEach((arrive) => arrive())],
   ])('leaves the launch alone after %s, and takes the next one', async (_what, happen) => {
     await launch();
     await happen();
@@ -410,15 +437,15 @@ describe('being seen', () => {
     expect(track.mock.calls.filter(([name]) => name === SHOWN[0])).toHaveLength(1);
   });
 
-  it('counts when it is swiped away on its way up', async () => {
+  it('is still owed in the same launch when the phone never put the sheet up', async () => {
     await launch();
     await quietMoment();
-    act(() => sheet.latest?.onClose?.());
+    await passMs(CLIMB_LATER_INTRO_PRESENT_MS);
     dismissed();
-    expect(track.mock.calls).toEqual([SHOWN, ['Climb Later Intro Resolved', { choice: 'closed' }]]);
-    await launch();
-    await passMs(60_000);
-    expect(isUp()).toBe(false);
+    await passMs(0);
+    await quietMoment();
+    expect(isUp()).toBe(true);
+    expect(track).not.toHaveBeenCalled();
   });
 
   it('comes back when another sheet takes its place before it was on screen', async () => {
@@ -441,28 +468,11 @@ describe('being seen', () => {
     expect(isUp()).toBe(false);
     expect(track.mock.calls).toEqual([SHOWN, ['Climb Later Intro Resolved', { choice: 'replaced' }]]);
 
-    await change({ userId: 'ben', profile: { id: 'ben', createdAt: '2025-01-01T00:00:00Z' } });
+    await change({ userId: 'ben', profile: BEN });
     await quietMoment();
     present();
     await change({ userId: undefined });
     expect(track).toHaveBeenCalledTimes(4);
     expect(track).toHaveBeenLastCalledWith('Climb Later Intro Resolved', { choice: 'replaced' });
-  });
-
-  it('opens the list once the sheet is gone, and says so once', async () => {
-    await launch();
-    await quietMoment();
-    present();
-    fireEvent.click(screen.getByText('See your list'));
-    expect(isUp()).toBe(false);
-    expect(push).not.toHaveBeenCalled();
-    dismissed();
-    expect(push.mock.calls).toEqual([
-      [
-        { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'CLIMB_LATER', source: 'intro' } },
-        { withAnchor: true },
-      ],
-    ]);
-    expect(track.mock.calls).toEqual([SHOWN, ['Climb Later Intro Resolved', { choice: 'see_list' }]]);
   });
 });

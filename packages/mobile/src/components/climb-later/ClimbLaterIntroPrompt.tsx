@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { climbLaterIntroResolved, climbLaterIntroShown, type ClimbLaterIntroChoice } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
-import { markClimbLaterIntroSeen } from '../../lib/climb-later/climb-later-intro-install';
+import { markClimbLaterIntroSeen } from '../../lib/climb-later/climb-later-intro-state';
 import type { ClimbLaterIntroContent } from '../../lib/climb-later/climb-later-intro-rule';
 import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { ModalSheet } from '../ModalSheet';
@@ -17,10 +17,18 @@ export type ClimbLaterIntroPromptProps = {
   onGone: () => void;
 };
 
+/** How long the phone gets to put the sheet up. */
+export const CLIMB_LATER_INTRO_PRESENT_MS = 4000;
+
 /**
- * The introduction's sheet. It counts as seen once it is on screen, or closed
- * on its way there, and never before: a climber who closes the app first is
- * still owed it.
+ * The introduction's sheet. It counts as seen once it is on screen, or when one
+ * of its buttons is tapped, and never before: a climber who closes the app first
+ * is still owed it.
+ *
+ * iOS drops a sheet without a word when a system alert is up. `onPresented` needs
+ * the size SwiftUI gives the sheet's content (a sheet with a header and no footer
+ * has none of its own), so such a sheet never counts. It is taken down again, or
+ * the app would think a sheet is open for as long as it runs.
  */
 export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterIntroPromptProps) {
   const [isVisible, setVisible] = useState(true);
@@ -54,6 +62,21 @@ export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterInt
 
   // Signing out takes the sheet down with no close of its own.
   useEffect(() => () => resolve('replaced'), [resolve]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!isShown.current) {
+        setVisible(false);
+      }
+    }, CLIMB_LATER_INTRO_PRESENT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Swiped away, or dropped by the phone before anybody saw it, which says nothing.
+  const handleClosedByPhone = useCallback(() => {
+    resolve('closed');
+    setVisible(false);
+  }, [resolve]);
 
   const close = useCallback(() => {
     noteShown();
@@ -90,7 +113,7 @@ export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterInt
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
       accessibilityLabel={title}
       onPresented={noteShown}
-      onClose={close}
+      onClose={handleClosedByPhone}
       onDisplaced={handleDisplaced}
       onFullyDismissed={handleFullyDismissed}
       header={<ClimbLaterIntroTopBar onClose={close} onSeeList={seeList} />}

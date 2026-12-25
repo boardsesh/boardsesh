@@ -87,6 +87,7 @@ vi.mock('../theme-provider', () => ({
   useTheme: () => ({ variant: ctrl.variant, m3: { error: '#B00020' } }),
 }));
 
+import { isAnyDialogOpen } from '../../lib/open-dialogs';
 import { DialogProvider, useChoose, useConfirm, type ChooseOptions } from '../dialog-provider';
 
 let confirmFn: ReturnType<typeof useConfirm>;
@@ -129,6 +130,33 @@ beforeEach(() => {
   alertMock.calls = [];
   actionSheetMock.calls = [];
   nativeModalMock.onRequestClose = undefined;
+});
+
+// First in the file: later cases leave prompts without an answer.
+describe('what the rest of the app can see of a prompt', () => {
+  it.each<['ios' | 'android', string, () => Promise<unknown>, (container: HTMLElement) => void]>([
+    ['android', 'a Paper dialog', () => confirmFn(OPTS), (container) => materialButton(container, 'Cancel').click()],
+    ['ios', 'an alert', () => chooseFn(CROSS_BOARD), () => alertMock.calls[0].buttons[0].onPress?.()],
+    [
+      'ios',
+      'an action sheet',
+      () => confirmFn({ ...OPTS, destructive: true }),
+      () => actionSheetMock.calls[0].callback(1),
+    ],
+  ])('on %s, that %s is open until it is answered', async (os, _what, open, answer) => {
+    ctrl.os = os;
+    const { container } = setup();
+    let answered!: Promise<unknown>;
+    act(() => {
+      answered = open();
+    });
+    expect(isAnyDialogOpen()).toBe(true);
+    await act(async () => {
+      answer(container);
+      await answered;
+    });
+    expect(isAnyDialogOpen()).toBe(false);
+  });
 });
 
 describe('useConfirm — Android Material (Paper Dialog)', () => {

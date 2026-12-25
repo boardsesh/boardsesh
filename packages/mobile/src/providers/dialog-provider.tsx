@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Modal as NativeModal, Platform, StyleSheet } from 'react-native';
 import { Button, Dialog, Text } from 'react-native-paper';
+import { trackOpenDialog } from '../lib/open-dialogs';
 import { useTheme } from './theme-provider';
 
 /** One action in a `choose()` prompt. Rendered in the order given. */
@@ -149,7 +150,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   // Native iOS always uses Alert; Android glass retains its existing Alert path.
   const useNativeAlert = Platform.OS !== 'web' && (variant === 'liquidGlass' || Platform.OS === 'ios');
 
-  const choose = useCallback(
+  const ask = useCallback(
     <TValue extends string>(options: ChooseOptions<TValue>) =>
       new Promise<TValue>((resolve) => {
         if (useNativeAlert) {
@@ -177,12 +178,17 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     [useNativeAlert],
   );
 
+  const choose = useCallback(
+    <TValue extends string>(options: ChooseOptions<TValue>) => trackOpenDialog(ask(options)),
+    [ask],
+  );
+
   const confirm = useCallback(
     async (options: ConfirmOptions) => {
       // iOS only: Android keeps the M3 dialog (or the Alert on Liquid Glass),
       // which is Material's own pattern for a destructive confirm.
       if (options.destructive && Platform.OS === 'ios') {
-        return showConfirmationDialog(options);
+        return trackOpenDialog(showConfirmationDialog(options));
       }
       const picked = await choose({
         title: options.title,

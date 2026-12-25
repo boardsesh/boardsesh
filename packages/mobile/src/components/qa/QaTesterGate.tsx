@@ -1,6 +1,7 @@
 import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { useEffect, useRef } from 'react';
+import { isClimbLaterIntroAhead } from '../../lib/climb-later/climb-later-intro-state';
 import { wasLaunchPromptShown } from '../../lib/launch-prompts';
 import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { router, useSegments } from 'expo-router';
@@ -142,6 +143,14 @@ export function QaTesterGate() {
     if (preflight === 'none') {
       return;
     }
+    // The Climb later introduction goes first, once: this prompt is back at the
+    // next launch, and coming up at every one it would never leave a quiet tab.
+    if (
+      wasLaunchPromptShown('climbLaterIntro') ||
+      (userId !== undefined && isClimbLaterIntroAhead(userId, profile?.createdAt))
+    ) {
+      return;
+    }
 
     let cancelled = false;
     const interaction = scheduleIdleTask(() => {
@@ -203,10 +212,6 @@ export function QaTesterGate() {
           onboardingSeen,
           prBranchCount,
         });
-        // Not on top of the Climb later introduction: the prompt offers itself again next launch.
-        if (wasLaunchPromptShown('climbLaterIntro')) {
-          return;
-        }
 
         if (decision === 'pick') {
           track(QA_PREVIEW_PROMPTED_EVENT, { count: prBranchCount });

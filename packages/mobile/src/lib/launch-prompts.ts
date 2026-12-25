@@ -3,9 +3,11 @@
 //
 // The older gates keep their own order and do not all read this. What it holds
 // for all of them: the Climb later introduction (#6002) stays away once another
-// prompt has been up, and no other prompt lands on top of the introduction.
+// prompt has been up, and no other one lands on top of the introduction, but for
+// the Chinese translation dialog.
 
-export type LaunchPrompt = 'climbLaterIntro' | 'referral' | 'chineseTranslation' | 'route';
+/** `link`: not a prompt, but it takes the climber somewhere just the same. */
+export type LaunchPrompt = 'climbLaterIntro' | 'referral' | 'chineseTranslation' | 'route' | 'link';
 
 /**
  * The first path segment of every page a launch gate opens. A visit to one

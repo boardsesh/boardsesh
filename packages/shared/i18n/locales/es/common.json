@@ -1542,7 +1542,7 @@
       "allThereCount_one": "Tu bloque favorito está en tu lista.",
       "allThereCount_other": "Tus {{count}} bloques favoritos están en tu lista.",
       "sentStay": "Los bloques que encadenas se quedan, con la marca «Encadenado», hasta que los quites.",
-      "likedClimbs": "«Bloques favoritos» ahora muestra los bloques a los que diste cinco estrellas.",
+      "likedClimbs": "«Bloques que te gustan» ahora muestra los bloques a los que diste cinco estrellas.",
       "onlyYou": "Solo tú ves tu lista.",
       "seeList": "Ver tu lista"
     },

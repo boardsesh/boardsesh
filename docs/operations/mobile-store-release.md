@@ -1119,6 +1119,24 @@ anchor is commit-addressed through the `build-*` tags, so it is correct wherever
 the build ran. These anchors preserve the existing JS-only OTA backport path
 after the shipped fingerprint moves on.
 
+### Climb later introduction date
+
+Once, for the first store release in which favorites are called Climb later.
+
+Climbers whose account is older than `CLIMB_LATER_INTRO_ACCOUNTS_BEFORE`
+(`packages/mobile/src/lib/climb-later/climb-later-intro-rule.ts`) get a sheet that
+says so. Until that release is out, the store version still makes accounts with
+favorites, so the date has to be the day the release becomes available:
+
+1. On release day, open a PR that sets the constant to the next midnight UTC.
+2. Merge it. It is JavaScript only, so it reaches the new version over the air.
+3. With a phased release, move it again when the release reaches everyone.
+
+An account made between the date in the app and the real release day has hearts,
+loses the word for them and is never told. A date that is too late does less harm:
+a few new climbers hear about a heart they never saw. Moving the date never shows
+the sheet twice to somebody who has seen it.
+
 ## End-to-end checklist
 
 1. Merge native work into main and wait for its stamp and tester builds of the open version.
@@ -1133,6 +1151,8 @@ after the shipped fingerprint moves on.
    The anchor closes the version; the next native merge opens the next patch.
 6. Hold the phased release at 5% until the connect alerts stay quiet for 48 hours
    (Phased release: hold at 5%, above).
+7. For the first release with Climb later in place of favorites, move the
+   [introduction date](#climb-later-introduction-date).
 
 ## Notes
 
