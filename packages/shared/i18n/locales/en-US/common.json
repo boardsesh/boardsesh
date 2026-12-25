@@ -1533,6 +1533,19 @@
       "show": "Show Climb later",
       "showDescription": "Once a day, when a climb you saved fits your board."
     },
+    "intro": {
+      "title": "Favorites are now Climb later",
+      "titleNoFavorites": "The heart is now a bookmark",
+      "bookmark": "The heart is now a bookmark. Same place, same tap.",
+      "bookmarkNoFavorites": "Tap it to save a climb to Climb later.",
+      "allThere": "Every climb you favorited is on your list.",
+      "allThereCount_one": "The climb you favorited is on your list.",
+      "allThereCount_other": "All {{count}} climbs you favorited are on your list.",
+      "sentStay": "Sent climbs stay, marked Sent, until you take them off.",
+      "likedClimbs": "Liked Climbs now shows the climbs you gave five stars.",
+      "onlyYou": "Only you can see your list.",
+      "seeList": "See your list"
+    },
     "errors": {
       "failed": "That didn't save. Try again.",
       "notRemoved": "The climb is still saved. Try again."

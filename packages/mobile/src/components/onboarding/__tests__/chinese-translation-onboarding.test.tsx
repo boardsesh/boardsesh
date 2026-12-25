@@ -26,10 +26,12 @@ vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
 vi.mock('../../../lib/open-url', () => ({ openExternalUrl: mocks.openExternalUrl }));
 vi.mock('../../../lib/error-reporting', () => ({ reportError: mocks.reportError }));
 
+import { resetLaunchPromptsForTests, wasLaunchPromptShown } from '../../../lib/launch-prompts';
 import { ChineseTranslationOnboarding } from '../ChineseTranslationOnboarding';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetLaunchPromptsForTests();
   Object.assign(mocks.state, { language: 'zh-CN', ready: true, consentSettled: true, segments: ['(tabs)'] });
   vi.stubEnv('EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL', 'https://forms.gle/nativeTerms');
   mocks.hasSeenTip.mockResolvedValue(false);
@@ -70,6 +72,7 @@ describe('ChineseTranslationOnboarding', () => {
       }),
     );
     expect(mocks.openExternalUrl).not.toHaveBeenCalled();
+    expect(wasLaunchPromptShown('chineseTranslation')).toBe(true);
   });
 
   it('opens the form only when the climber chooses it', async () => {

@@ -4,6 +4,7 @@ import * as Linking from 'expo-linking';
 import { useQueryClient } from '@tanstack/react-query';
 import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
+import { wasLaunchPromptShown } from '../../lib/launch-prompts';
 import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { hasSeenOnboarding } from '../../lib/onboarding/onboarding-storage';
 import { wasFirstBoardPickerShownThisLaunch } from '../../lib/onboarding/first-board-picker-session';
@@ -152,7 +153,8 @@ function MoonBoardImportInviteDecider() {
           return;
         }
         decidedForUser = userId;
-        if (decision === 'none') {
+        // The Climb later introduction may be on screen: the invite is still owed next launch.
+        if (decision === 'none' || (decision === 'show' && wasLaunchPromptShown('climbLaterIntro'))) {
           return;
         }
         // Seen before it opens: a dismissal, a link or a force-quit all count.

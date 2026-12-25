@@ -1533,6 +1533,19 @@
       "show": "Mostra “Scala più tardi”",
       "showDescription": "Una volta al giorno, quando un blocco che hai salvato va bene per il tuo pannello."
     },
+    "intro": {
+      "title": "I tuoi preferiti ora sono “Scala più tardi”",
+      "titleNoFavorites": "Il cuore ora è un segnalibro",
+      "bookmark": "Il cuore ora è un segnalibro. Stesso posto, stesso tocco.",
+      "bookmarkNoFavorites": "Toccalo per salvare un blocco in “Scala più tardi”.",
+      "allThere": "Tutti i tuoi blocchi preferiti sono nella tua lista.",
+      "allThereCount_one": "Il tuo blocco preferito è nella tua lista.",
+      "allThereCount_other": "I tuoi {{count}} blocchi preferiti sono nella tua lista.",
+      "sentStay": "I blocchi chiusi restano, segnati “Chiuso”, finché non li togli.",
+      "likedClimbs": "“Blocchi che ti piacciono” ora mostra i blocchi a cui hai dato cinque stelle.",
+      "onlyYou": "Solo tu vedi la tua lista.",
+      "seeList": "Vedi la tua lista"
+    },
     "errors": {
       "failed": "Non salvato. Riprova.",
       "notRemoved": "Il blocco è ancora salvato. Riprova."

@@ -358,3 +358,31 @@ The day is used up when half the shelf has been on screen with Climbs in front, 
 **The climbs** come from `smartPlaylist(type: CLIMB_LATER)` with `onlyActiveBoard` and `hideCompleted`, through the query, cache and offline read of the list itself. That filter looks at sends at the wall's angle only, so the shelf leaves out climbs sent at any other by itself (`unsentAsSaved`). When a page holds nothing else it reads the next one, up to five (`FITTING_CLIMB_LATER_PAGE_LIMIT`). Past those the shelf stays away. They open at the wall's angle; "saved at 40°" shows when that angle is another one. That line wraps at large text and is never cut. Every card keeps room for the longest one, worked out before anything is drawn (`saved-line-height.ts`). With nothing saved, or once hidden, nothing is read. The last tile, **See all**, counts the saves on every board, sent ones included, and shows when there are more than the cards.
 
 **With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up: up to 600 ms with rows on screen, 2 seconds without, with or without a signal. That happens once per board. After they were let through, a later look for the shelf can bring it up, but does not take them away first.
+
+## The introduction
+
+Favorites became Climb later, and the heart became a bookmark. Climbers who had the app before that are told once, on a sheet with "See your list" as its way forward.
+
+| Part | Where |
+| --- | --- |
+| Who is owed it, when it may open and what it can say, pure | `packages/mobile/src/lib/climb-later/climb-later-intro-rule.ts` |
+| Whether this phone had the app, and which accounts have seen it | `packages/mobile/src/lib/climb-later/climb-later-intro-install.ts` |
+| Waiting for a quiet moment | `packages/mobile/src/hooks/use-climb-later-intro-turn.ts` |
+| What this launch has already shown | `packages/mobile/src/lib/launch-prompts.ts` |
+| The sheet | `ClimbLaterIntroGate.tsx`, `ClimbLaterIntroPrompt.tsx` and `ClimbLaterIntroView.tsx` in `packages/mobile/src/components/climb-later` |
+
+**Who had the app.** The first run of a bundle with the introduction writes one record: whether the phone held a sign-in, a finished onboarding or a board at that moment, and when. No version number is read, so an install that jumps over several versions is still an old one. The record is kept in SecureStore and in AsyncStorage, because a reinstall can bring back either one: an iPhone's keychain outlives a deleted app, and Android can restore AsyncStorage from a backup. A reinstall that brings back nothing counts as new. If a store does not answer, nothing is written and the next launch tries again.
+
+| Climber | Sees it |
+| --- | --- |
+| Signed in on an old install | Yes, once |
+| Signs in later on an old install, or is a second account there | Yes, if the account is older than the record |
+| New install, whatever the account's age | No |
+| Same account on a second phone that had the app | Yes, once there too |
+| Browser app, screenshot mode, integration smoke | No |
+
+**When.** It waits for the launch, the flags, the privacy question, the last queue and the "bring your logbook" verdict. Then a tab's first page has to stay still for 2.5 seconds with no sheet, keyboard, live session or open player. The Record tab does not count as quiet. It leaves the launch alone when a link or a notification opened the app, or when another prompt came first. The other prompts do the same after this one. A new launch prompt has to join `launch-prompts.ts`.
+
+**What it says.** The number of climbs comes from the list on the phone. If that has not loaded after three quiet moments, the sheet opens without a number, and it never says zero. A climber with nothing on the list gets "The heart is now a bookmark", because the heart is gone for them too. One line says that Liked Climbs now shows the climbs they gave five stars. Its name in each language has to match the list's (`climb-later-intro-words.test.ts`). The line on who can see the list is only in the version without favorites, to keep the other one short.
+
+**Seen** is written when the sheet is on screen, or when it is closed on its way up. If the app closes before that, it comes back at the next launch. After an OTA rollback the record stays, so rolling forward does not show it again.
