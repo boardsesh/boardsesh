@@ -477,6 +477,17 @@
     "tellNote": "Elle ne saura jamais qui l’a signalée.",
     "changed": "Il y a du nouveau. Regarde encore, puis décide.",
     "failed": "Ça n’a pas été enregistré. Réessaie.",
-    "gone": "La personne qui l’a publiée a supprimé cette vidéo."
+    "gone": "La personne qui l’a publiée a supprimé cette vidéo.",
+    "climbers": {
+      "title": "Personnes signalées",
+      "empty": "Personne en attente",
+      "nameThen": "S’appelait {{name}} à ce moment-là",
+      "pictureChanged": "A changé de photo depuis",
+      "dealtWith": "Réglé",
+      "nothing": "Rien à faire",
+      "what": "Qu’as-tu fait ?",
+      "whoReads": "Seuls les admins le lisent.",
+      "tooLate": "Ces signalements ne sont plus en attente. Rien n’a été enregistré."
+    }
   }
 }

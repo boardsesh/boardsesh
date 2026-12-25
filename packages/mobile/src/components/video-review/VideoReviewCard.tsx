@@ -11,12 +11,10 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { AppMenu, type AppMenuAction } from '../AppMenu';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
 import { ReportLines } from '../moderation/ReportLines';
+import type { ReviewState } from '../moderation/use-queue-decisions';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
 import { useReviewWords } from './use-review-words';
-
-/** `changed`: something came in while they decided, so the card has news. */
-export type ReviewState = 'idle' | 'working' | 'changed' | 'failed';
 
 export type ReviewActions = {
   onWatch: (item: ReviewItem) => void;

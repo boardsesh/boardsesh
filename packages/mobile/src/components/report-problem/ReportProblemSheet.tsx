@@ -1,8 +1,9 @@
 // "Report a problem": one sheet for every kind of report about a place or a
 // wall. The board and gym reports (ReportDirectorySheet) and the Spraywall
 // report (ReportSprayWallSheet) each own their reasons, their mutation and
-// their copy, and hand this sheet the result. It owns the chrome: the top bar
-// (Cancel / title / ✓ Send, then Done), the reason picker, the unsaved
+// their copy, and hand this sheet the result. So do the admins' sheets that
+// answer a report (TakeDownSheet, DealtWithSheet). It owns the chrome: the top
+// bar (Cancel / title / ✓ Send, then Done), the reason picker, the unsaved
 // guard, and the offline, error and done lines.
 //
 // Controlled on purpose: the sheet holds no report state, so a caller can lock
@@ -28,10 +29,10 @@ export type ReportProblemSheetProps<R extends string> = {
   subject?: string | null;
   /** A heading above the reasons ("What's wrong?"). */
   question?: string | null;
-  /** The reasons, already labelled. Locked while `pending`. */
-  reasons: readonly RadioOption<R>[];
-  reason: R | null;
-  onReasonChange: (reason: R) => void;
+  /** The reasons, already labelled. Locked while `pending`. Left out where there is nothing to pick. */
+  reasons?: readonly RadioOption<R>[];
+  reason?: R | null;
+  onReasonChange?: (reason: R) => void;
   /** Under the reasons, for the chosen reason: an inline picker, a note. */
   detail?: ReactNode;
   /** The foot of the form: who will see it, and anything offered beside that. */
@@ -75,7 +76,7 @@ export function ReportProblemSheet<R extends string>({
   subject,
   question,
   reasons,
-  reason,
+  reason = null,
   onReasonChange,
   detail,
   footer,
@@ -154,15 +155,17 @@ export function ReportProblemSheet<R extends string>({
         ) : null}
         {/* Locked while the report is in flight: the whole group stops taking touches,
               and the caller refuses a change too. */}
-        <View
-          pointerEvents={pending ? 'none' : 'auto'}
-          accessibilityState={{
-            disabled: pending,
-          }}
-          style={pending ? styles.locked : undefined}
-        >
-          <RadioGroup options={reasons} value={reason} onChange={onReasonChange} />
-        </View>
+        {reasons && onReasonChange ? (
+          <View
+            pointerEvents={pending ? 'none' : 'auto'}
+            accessibilityState={{
+              disabled: pending,
+            }}
+            style={pending ? styles.locked : undefined}
+          >
+            <RadioGroup options={reasons} value={reason} onChange={onReasonChange} />
+          </View>
+        ) : null}
         {detail}
         {footer}
         {offlineMessage ? <Text color={systemColors.secondaryLabel}>{offlineMessage}</Text> : null}

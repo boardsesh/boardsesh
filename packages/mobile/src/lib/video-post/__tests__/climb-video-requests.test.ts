@@ -25,6 +25,7 @@ vi.mock('../../graphql/client', () => ({
 }));
 
 import * as blocks from '../../user-blocks/user-block-requests';
+import * as climbers from '../../user-reports/climber-report-requests';
 import * as reports from '../climb-video-report-requests';
 import * as requests from '../climb-video-requests';
 
@@ -93,6 +94,12 @@ describe('requests about climb videos, reports and blocks', () => {
       { id: 'one', decision: 'TAKE_DOWN', revision: 7, reason: 'ABUSE' },
     ],
     ['setClimbVideoPosting', () => reports.setClimbVideoPosting('kim', false), { userId: 'kim', allowed: false }],
+    ['climberReports', () => climbers.climberReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    [
+      'resolveClimberReports',
+      () => climbers.resolveClimberReports('kim', 'DEALT_WITH', '7', 'Talked to them.'),
+      { climberId: 'kim', decision: 'DEALT_WITH', upTo: '7', note: 'Talked to them.' },
+    ],
     ['blockedUsers', () => blocks.blockedUsers(), undefined],
     ['blockUser', () => blocks.blockUser('kim'), { userId: 'kim' }],
     ['unblockUser', () => blocks.unblockUser('kim'), { userId: 'kim' }],

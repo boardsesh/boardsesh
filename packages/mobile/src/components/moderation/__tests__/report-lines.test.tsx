@@ -49,3 +49,11 @@ it('knows somebody without a name from somebody who is gone', () => {
   const report = { note: null, reporter: { ...kim, displayName: null }, createdAt };
   expect(read({ report, reason: 'Spam or ads', outcome: null })).toBe('Spam or adsClimber · 2 days ago');
 });
+
+it('has room for what a queue knows besides, and for what an admin wrote down', () => {
+  const report = { note: 'Look at the name.', reporter: kim, createdAt };
+  const more = ['Was called Ana then', 'New picture since then'];
+  expect(read({ report, reason: 'Something else', outcome: 'Dealt with', more, adminNote: 'Asked them.' })).toBe(
+    'Something elseLook at the name.Was called Ana thenNew picture since thenKim · 2 days ago · Dealt withAsked them.',
+  );
+});

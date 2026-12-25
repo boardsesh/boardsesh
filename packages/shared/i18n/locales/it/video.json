@@ -477,6 +477,17 @@
     "tellNote": "Non saprà mai chi l’ha segnalato.",
     "changed": "È arrivato qualcosa di nuovo. Riguarda, poi decidi.",
     "failed": "Non è stato salvato. Riprova.",
-    "gone": "Chi l’ha pubblicato ha eliminato questo video."
+    "gone": "Chi l’ha pubblicato ha eliminato questo video.",
+    "climbers": {
+      "title": "Persone segnalate",
+      "empty": "Nessuna persona in attesa",
+      "nameThen": "Allora si chiamava {{name}}",
+      "pictureChanged": "Da allora ha cambiato foto",
+      "dealtWith": "Risolto",
+      "nothing": "Non serve fare nulla",
+      "what": "Che cosa hai fatto?",
+      "whoReads": "Lo leggono solo gli admin.",
+      "tooLate": "Queste segnalazioni non sono più in attesa. Non è stato salvato nulla."
+    }
   }
 }

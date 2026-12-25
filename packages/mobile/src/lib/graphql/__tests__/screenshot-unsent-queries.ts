@@ -47,6 +47,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbVideoPostingStops',
   'ClimbVideoReports',
   'ClimbVideos',
+  // Reports about climbers: only the admins' queue asks.
+  'ClimberReports',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its

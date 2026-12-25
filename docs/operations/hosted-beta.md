@@ -546,6 +546,8 @@ What climbers can do about a video or about each other, and what the admins do w
 | Before you post | `lib/video-post/video-rules.ts`, `components/video-post/use-video-rules.tsx` |
 | The queue for admins, `/moderation/videos` | `components/video-review/`, `lib/video-review/` |
 | Shared with other reports: sending one, its note, its lines in a queue, a queue that loads or can't | `components/report-problem/use-report.ts`, `ReportNote.tsx`, `components/moderation/ReportLines.tsx`, `use-queue-placard.tsx` |
+| Shared by the queues: a card with its menu, how far each decision is, stopping somebody from posting, the bar of the page | `components/moderation/ReviewCard.tsx`, `use-queue-decisions.ts`, `use-change-posting.ts`, `ModerationHeader.tsx` |
+| Shared by the queues: taking an answered card off the pages, also when another one is still loading | `lib/moderation/change-pages.ts` |
 | What a notice says and opens | `components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
 
 The profile's ⋯ and Settings › Privacy › **Blocked climbers** have no switch in front of them. The
@@ -595,10 +597,11 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   links. **Try again** asks for those.
 - **Messages** are dialogs, not toasts: on iOS a toast draws behind the player.
 
-Not in the app yet: reporting a profile ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
+Not there yet: reporting a climber ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
 Instagram or TikTok link on a climb ([#9124](https://github.com/boardsesh/boardsesh/issues/9124)). The server
-takes both, see [climbers](../product/climber-reports.md) and [links](../product/beta-link-reports.md). Settle both
-before posting opens to everybody.
+takes both, see [climbers](../product/climber-reports.md) and [links](../product/beta-link-reports.md). Admins
+have a queue for climbers, not for links yet. The way to send either one is missing in the app. Settle both before
+posting opens to everybody.
 
 The states are in `VideoTrust.stories.tsx`, `BlockedClimbers.stories.tsx` and `VideoReports.stories.tsx`:
 `vp run mobile:ios-shots -- --story video-trust--report`, `--story blocked-climbers--list` and

@@ -1076,5 +1076,13 @@
     "nobodyBody": "Tu peux bloquer quelqu’un depuis le ⋯ de son profil ou d’une de ses vidéos.",
     "listFooter": "Personne n’est prévenu. Si vous vous suiviez, débloquer ne le rétablit pas.",
     "offline": "Connecte-toi à internet pour débloquer quelqu’un."
+  },
+  "reportClimber": {
+    "reason": {
+      "nameOrPicture": "Un nom ou une photo déplacés",
+      "bullying": "Harcèlement ou menaces",
+      "pretending": "Se fait passer pour quelqu’un d’autre",
+      "other": "Autre chose"
+    }
   }
 }

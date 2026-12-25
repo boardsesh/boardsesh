@@ -1,8 +1,8 @@
 # Reporting a climber
 
 Any signed-in climber can report another one: for a name or a picture, for bullying, for pretending to be
-somebody else. An admin looks, does what is needed, and answers. This page covers the backend. Issue
-[#9121](https://github.com/boardsesh/boardsesh/issues/9121).
+somebody else. An admin looks, does what is needed, and answers. The admins' side is in the app. The way to send a
+report is not there yet. Issue [#9121](https://github.com/boardsesh/boardsesh/issues/9121).
 
 A report hides nobody. Whoever wants somebody out of their sight [blocks them](blocking.md), and the two go
 together well. Videos, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
@@ -67,13 +67,29 @@ What an admin can do about a climber today:
 
 There is no way yet to take away a name or a picture, to freeze an account or to delete somebody else's comment.
 
+### In the app
+
+The menu › Moderation › **Reported climbers**. The button is there for global admins, and the server decides who gets
+an answer. One card per climber:
+
+- Their picture and name open their profile over the queue. Closing it leads back to the card.
+- Each report has the reason in the words it was sent with, the note, who sent it and when. "Was called Mo then" and
+  "New picture since then" are there when what the reporter saw is gone. Under an answered one stands what the admin
+  wrote.
+- **Decide** has Dealt with, Nothing to do, and Stop Sam posting or Let Sam post. Dealt with asks what they did.
+  Stopping somebody answers no report: the card stays until one of the first two.
+- When something came in meanwhile, or more waits than the card showed, the card stays with the news on it and says
+  "Look again, then decide". What they wrote about it is still in the sheet.
+- When another admin was first and nothing waits any more, the card goes and a dialog says that nothing was saved.
+
 ## What people hear
 
 Each reporter gets `climber_report_answered` in the feed, and live in an open app. It is the same for both answers and
 says only that we looked. What we did stays with the admins, also towards the reporter: it is about somebody else's
 account. There is no push. An app that doesn't know the type shows its general line.
 
-The notice has no actor. Its `entityId` is the climber it is about, and it has no entity type.
+The notice has no actor. Its `entityId` is the climber it is about, and it has no entity type. In the app it says "We
+looked at your report about a climber. Thanks for telling us", and a tap opens that climber's profile.
 
 ## Who learns what
 
@@ -101,3 +117,9 @@ nothing. The reports somebody made stay without their name, and so do the answer
 | Queue and answers | `packages/backend/src/graphql/resolvers/climber-reports/review.ts` |
 | Notices | `packages/backend/src/services/report-answers/notices.ts` |
 | Tests | `climber-reports` and `climber-report-review` in `packages/backend/src/__tests__` |
+| Queue in the app, `/moderation/climbers` | `components/climber-review/` and `lib/climber-review/` in `packages/mobile/src` |
+| Requests of the app | `lib/user-reports/climber-report-requests.ts` in `packages/mobile/src` |
+| What the notice says in the app | `components/notifications/report-answer-notice.ts` in `packages/mobile/src` |
+
+The queue is drawn without a server in `ClimberReports.stories.tsx`:
+`vp run mobile:ios-shots -- --story climber-reports--queue` and `--story climber-reports--dealt-with`.

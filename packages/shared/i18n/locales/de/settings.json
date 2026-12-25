@@ -1076,5 +1076,13 @@
     "nobodyBody": "Blockieren kannst du über das ⋯ im Profil oder bei einem Video der Person.",
     "listFooter": "Niemand erfährt davon. Falls ihr euch gefolgt seid, kommt das beim Freigeben nicht zurück.",
     "offline": "Verbinde dich, um jemanden freizugeben."
+  },
+  "reportClimber": {
+    "reason": {
+      "nameOrPicture": "Name oder Bild ist nicht okay",
+      "bullying": "Mobbing oder Drohungen",
+      "pretending": "Gibt sich als jemand anderes aus",
+      "other": "Etwas anderes"
+    }
   }
 }
