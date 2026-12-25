@@ -19952,6 +19952,14 @@ export type DeleteClimbVideoMutationVariables = Exact<{
 
 export type DeleteClimbVideoMutation = { __typename?: 'Mutation'; deleteClimbVideo: boolean };
 
+export type ReportClimberMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  reason: ClimberReportReason;
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ReportClimberMutation = { __typename?: 'Mutation'; reportClimber: boolean };
+
 export type ClimberReportsQueryVariables = Exact<{
   limit?: InputMaybe<Scalars['Int']['input']>;
   cursor?: InputMaybe<Scalars['String']['input']>;
@@ -28475,6 +28483,62 @@ export const DeleteClimbVideoDocument = {
     },
   ],
 } as unknown as DocumentNode<DeleteClimbVideoMutation, DeleteClimbVideoMutationVariables>;
+export const ReportClimberDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportClimber' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimberReportReason' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportClimber' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportClimberMutation, ReportClimberMutationVariables>;
 export const ClimberReportsDocument = {
   kind: 'Document',
   definitions: [

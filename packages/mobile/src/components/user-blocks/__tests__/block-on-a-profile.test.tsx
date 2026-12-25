@@ -36,6 +36,8 @@ vi.mock('../../../providers/dialog-provider', () => ({
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
 vi.mock('../../../theme/top-bar', () => ({ topBarFor: () => ({ nativeBarGlyphFrame: 44 }) }));
+// What the report does has a test of its own (user-reports/__tests__/report-from-a-profile.test.tsx).
+vi.mock('../../user-reports/use-report-climber', () => ({ useReportClimber: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../../AppMenu', () => ({
   AppMenu: ({ accessibilityLabel, actions, onSelectIndex }: MenuProps) => (
     <div role="group" aria-label={accessibilityLabel}>
@@ -83,7 +85,7 @@ const tap = async (name: string) => {
 };
 
 function Bar(options: Options) {
-  return useProfileHeaderActions(options)?.() ?? <p>nothing in the bar</p>;
+  return useProfileHeaderActions(options).headerRight?.() ?? <p>nothing in the bar</p>;
 }
 async function show(page: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -103,8 +105,8 @@ afterEach(cleanup);
 
 describe('the ⋯ on a profile', () => {
   it.each([
-    ['somebody else’s, with a link to share', SAM, 'me', link, ['Share', 'Block Sam']],
-    ['somebody else’s private one', SAM, 'me', noLink, ['Block Sam']],
+    ['somebody else’s, with a link to share', SAM, 'me', link, ['Share', 'Report Sam', 'Block Sam']],
+    ['somebody else’s private one', SAM, 'me', noLink, ['Report Sam', 'Block Sam']],
     ['their own', SAM, 'sam', link, ['Share']],
     ['anyone’s, signed out', SAM, undefined, link, ['Share']],
     ['one that is still loading', undefined, 'me', noLink, []],
@@ -127,7 +129,7 @@ describe('the ⋯ on a profile', () => {
       }),
     ]);
     expect(server.blockUser).toHaveBeenCalledWith('sam');
-    expect([buttons(), goneVideos.get().has('sam')]).toEqual([['Unblock Sam'], true]);
+    expect([buttons(), goneVideos.get().has('sam')]).toEqual([['Report Sam', 'Unblock Sam'], true]);
     // The page under it says so already.
     expect(app.told).toEqual([]);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deleteDay } from '../delete-day';
-import { noteProblem, REPORT_REASONS, reportTrouble } from '../report-video';
+import { noteProblem } from '../../user-reports/note-problem';
+import { REPORT_REASONS, reportTrouble } from '../report-video';
 
 const refused = (code: string) =>
   Object.assign(new Error(code), {

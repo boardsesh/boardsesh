@@ -175,6 +175,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     shareLink: isLive && source.kind !== 'gone' && !review ? shareLink : null,
     openProfile,
     report: trust.report,
+    reportClimber: trust.reportClimber,
     block: trust.block,
     takeOffWall: trust.takeOffWall,
     remove,

@@ -1,8 +1,8 @@
-// "Report a problem": one sheet for every kind of report about a place or a
-// wall. The board and gym reports (ReportDirectorySheet) and the Spraywall
-// report (ReportSprayWallSheet) each own their reasons, their mutation and
-// their copy, and hand this sheet the result. So do the admins' sheets that
-// answer a report (TakeDownSheet, DealtWithSheet). It owns the chrome: the top
+// "Report a problem": one sheet for every kind of report. The board and gym
+// reports (ReportDirectorySheet), the Spraywall report (ReportSprayWallSheet)
+// and the ones about a video or a climber (ReportSheet) each own their reasons,
+// their mutation and their copy, and hand this sheet the result. So do the
+// admins' sheets that answer a report (TakeDownSheet, DealtWithSheet). It owns the chrome: the top
 // bar (Cancel / title / ✓ Send, then Done), the reason picker, the unsaved
 // guard, and the offline, error and done lines.
 //

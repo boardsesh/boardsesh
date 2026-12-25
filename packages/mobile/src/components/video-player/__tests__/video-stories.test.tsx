@@ -150,7 +150,7 @@ describe('the stories of the player', () => {
     ['climb', 'playView.wallControl.putOnBoard'],
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
-    ['paused', 'Report videoBlock Morgan'],
+    ['paused', 'Report videoReport MorganBlock Morgan'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],
     ['expired', '7 of 24'],

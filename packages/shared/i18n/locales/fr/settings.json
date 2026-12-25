@@ -1078,11 +1078,15 @@
     "offline": "Connecte-toi à internet pour débloquer quelqu’un."
   },
   "reportClimber": {
+    "action": "Signaler {{name}}",
+    "actionUnknown": "Signaler cette personne",
+    "title": "Signaler une personne",
     "reason": {
       "nameOrPicture": "Un nom ou une photo déplacés",
       "bullying": "Harcèlement ou menaces",
       "pretending": "Se fait passer pour quelqu’un d’autre",
       "other": "Autre chose"
-    }
+    },
+    "sent": "Merci. On va regarder ça."
   }
 }

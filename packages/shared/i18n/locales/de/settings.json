@@ -1078,11 +1078,15 @@
     "offline": "Verbinde dich, um jemanden freizugeben."
   },
   "reportClimber": {
+    "action": "{{name}} melden",
+    "actionUnknown": "Diese Person melden",
+    "title": "Person melden",
     "reason": {
       "nameOrPicture": "Name oder Bild ist nicht okay",
       "bullying": "Mobbing oder Drohungen",
       "pretending": "Gibt sich als jemand anderes aus",
       "other": "Etwas anderes"
-    }
+    },
+    "sent": "Danke. Wir sehen uns das an."
   }
 }

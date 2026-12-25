@@ -1,8 +1,8 @@
 # Reporting a climber
 
 Any signed-in climber can report another one: for a name or a picture, for bullying, for pretending to be
-somebody else. An admin looks, does what is needed, and answers. The admins' side is in the app. The way to send a
-report is not there yet. Issue [#9121](https://github.com/boardsesh/boardsesh/issues/9121).
+somebody else. An admin looks, does what is needed, and answers. Both are in the app. Issue
+[#9121](https://github.com/boardsesh/boardsesh/issues/9121).
 
 A report hides nobody. Whoever wants somebody out of their sight [blocks them](blocking.md), and the two go
 together well. Videos, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
@@ -40,6 +40,29 @@ disappear.
 The name and the address of the picture are kept with the report, as the reporter saw them. A name can be
 changed before an admin looks. The old picture itself is gone by then, because a new one overwrites it, so all we can
 say is that there is another one since.
+
+## Sending one
+
+**Report Sam** is in the ⋯ of a profile and of a video on a climb, above **Block Sam**. It is there for whoever is
+signed in, on anybody but themselves, and not in the admins' player. Somebody they block already still has it on their
+profile, next to Unblock.
+
+- The sheet has the four reasons and a note. It says that the Boardsesh team checks it, and that Sam won't know who it
+  was.
+- **Also block Sam** is a switch in the same sheet. The report goes first, then the block. It isn't there for somebody
+  they block already. Only a profile knows that, so on a video the switch is always there, and blocking somebody twice
+  changes nothing.
+- A report hides nothing, so the page stays as it is and the video goes on. With the block, the profile turns into the
+  one about the block, and the player closes with the sheet.
+- One that didn't go through can be sent again, with what they wrote still there. When another sheet pushed this one
+  away meanwhile, a dialog asks. When only the block failed, the report counts and the sheet offers the block again.
+- When the server says `NOT_FOUND` the sheet says "This climber isn't here any more." That covers somebody who blocks
+  them too, so the app must never say more than that.
+- Without a signal nothing can be sent, and nothing is kept for later. A report also goes with the account that opened
+  the sheet: signing out closes it.
+
+It is drawn without a server in `ReportClimber.stories.tsx`:
+`vp run mobile:ios-shots -- --story report-climber--report` and `--story report-climber--sent-and-blocked`.
 
 ## For admins
 
@@ -125,6 +148,8 @@ nothing. The reports somebody made stay without their name, and so do the answer
 | Queue and answers | `packages/backend/src/graphql/resolvers/climber-reports/review.ts` |
 | Notices | `packages/backend/src/services/report-answers/notices.ts` |
 | Tests | `climber-reports` and `climber-report-review` in `packages/backend/src/__tests__` |
+| Sending one in the app | `components/user-reports/` and `lib/user-reports/` in `packages/mobile/src` |
+| What it shares with the report on a video | `components/report-problem/ReportSheet.tsx` and `use-report.ts` in `packages/mobile/src` |
 | Queue in the app, `/moderation/climbers` | `components/climber-review/` and `lib/climber-review/` in `packages/mobile/src` |
 | Requests of the app | `lib/user-reports/climber-report-requests.ts` in `packages/mobile/src` |
 | What the notice says in the app | `components/notifications/report-answer-notice.ts` in `packages/mobile/src` |

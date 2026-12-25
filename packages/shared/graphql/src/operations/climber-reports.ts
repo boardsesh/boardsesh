@@ -10,6 +10,12 @@ export type {
 
 // Reports about a climber (docs/product/climber-reports.md).
 
+export const REPORT_CLIMBER = gql`
+  mutation ReportClimber($userId: ID!, $reason: ClimberReportReason!, $note: String) {
+    reportClimber(userId: $userId, reason: $reason, note: $note)
+  }
+`;
+
 /** For admins. */
 export const GET_CLIMBER_REPORTS = gql`
   query ClimberReports($limit: Int, $cursor: String) {

@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const profileState = vi.hoisted(() => ({
   currentUserId: undefined as string | undefined,
   isPrivate: undefined as boolean | undefined,
+  isBlocked: false,
   setOptions: vi.fn(),
 }));
 const segment = vi.hoisted(() => ({ onSelect: null as null | ((key: string) => void) }));
@@ -63,8 +64,13 @@ vi.mock('../../../src/components/SegmentedControl', () => ({
   },
 }));
 vi.mock('../../../src/components/you/PublicProfileHeaderBlock', () => ({ PublicProfileHeaderBlock: () => null }));
-vi.mock('../../../src/lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => false }));
-vi.mock('../../../src/components/user-blocks/BlockedProfile', () => ({ BlockedProfile: () => null }));
+vi.mock('../../../src/lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => profileState.isBlocked }));
+vi.mock('../../../src/components/user-blocks/BlockedProfile', () => ({
+  BlockedProfile: () => createElement('p', null, 'blocked'),
+}));
+vi.mock('../../../src/components/user-reports/use-report-climber', () => ({
+  useReportClimber: () => ({ open: () => {}, sheet: createElement('p', null, 'report sheet') }),
+}));
 vi.mock('../../../src/components/user-blocks/use-block-climber', () => ({ useBlockClimber: () => ({}) }));
 vi.mock('../../../src/components/AppMenu', () => ({ AppMenu: () => null }));
 vi.mock('../../../src/theme/top-bar', () => ({}));
@@ -93,6 +99,7 @@ import PublicProfileScreen from '../[userId]/index';
 beforeEach(() => {
   profileState.currentUserId = undefined;
   profileState.isPrivate = undefined;
+  profileState.isBlocked = false;
   profileState.setOptions.mockClear();
   segment.onSelect = null;
   logbookTab.mounts = [];
@@ -132,4 +139,13 @@ describe('PublicProfileScreen Logbook', () => {
     expect(logbookTab.mounts).toEqual([false]);
     expect(logbookTab.latestViewerIsOwner).toBe(false);
   });
+});
+
+it('keeps the same report sheet up when the page turns into the one about the block', () => {
+  const view = render(createElement(PublicProfileScreen));
+  const sheet = view.getByText('report sheet');
+  profileState.isBlocked = true;
+  view.rerender(createElement(PublicProfileScreen));
+  expect(view.getByText('blocked')).toBeTruthy();
+  expect(view.getByText('report sheet')).toBe(sheet);
 });

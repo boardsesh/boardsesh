@@ -32,7 +32,7 @@ async function openReport(reason = 'It’s someone else’s video') {
 describe('the ⋯ on somebody else’s video', () => {
   it('has Report and Block, and nothing for the owner of a Spraywall', async () => {
     await open(theirs());
-    expect(menu()).toEqual(['Close', 'Report video', 'Block Kim']);
+    expect(menu()).toEqual(['Close', 'Report video', 'Report Kim', 'Block Kim']);
   });
 
   it('has neither on their own', async () => {

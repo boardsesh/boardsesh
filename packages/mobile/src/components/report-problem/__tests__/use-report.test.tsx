@@ -140,6 +140,13 @@ describe('a report that hides nothing', () => {
     expect(result.current.state).toEqual({ kind: 'writing', trouble: null });
   });
 
+  it('starts empty after a sheet that went with its account, and that nobody closed', async () => {
+    const result = open({ send: failing });
+    await settled(() => result.current.send(report));
+    act(() => result.current.open());
+    expect(result.current.state).toEqual({ kind: 'writing', trouble: null });
+  });
+
   it('is sent once, and is still on its way when they come back to it', async () => {
     const { send, end } = held();
     const result = open({ send });

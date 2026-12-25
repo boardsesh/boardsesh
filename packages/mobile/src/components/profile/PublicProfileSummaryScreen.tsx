@@ -1,6 +1,6 @@
 import type { PublicUserProfile } from '@boardsesh/shared-schema';
 import { useNavigation } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
@@ -30,7 +30,7 @@ export function PublicProfileSummaryScreen({ userId }: { userId: string | undefi
   const { systemColors } = useTheme();
   const nativeRootHeader = useNativeRootHeader();
   const { known, own, viewerId } = useProfileOwnership(userId);
-  usePublicProfileHeader(userId, viewerId);
+  const headerSheet = usePublicProfileHeader(userId, viewerId);
 
   const renderPrivate = useCallback(
     (profile: PublicUserProfile) => <PrivateProfile profile={profile} viewerId={viewerId} />,
@@ -56,12 +56,13 @@ export function PublicProfileSummaryScreen({ userId }: { userId: string | undefi
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <ReadableColumn style={styles.fill}>{renderBody()}</ReadableColumn>
+      {headerSheet}
     </View>
   );
 }
 
-/** An opaque bar, like the other pushed profile screens: the page lays out below it. */
-function usePublicProfileHeader(userId: string | undefined, viewerId: string | undefined) {
+/** An opaque bar, like the other pushed profile screens: the page lays out below it. Returns what its ⋯ opens. */
+function usePublicProfileHeader(userId: string | undefined, viewerId: string | undefined): ReactNode {
   const { t } = useTranslation('you');
   const navigation = useNavigation();
   const publicProfile = usePublicProfile(userId);
@@ -74,7 +75,7 @@ function usePublicProfileHeader(userId: string | undefined, viewerId: string | u
     displayName: profile?.displayName,
     isPrivate: profile?.isPrivate,
   });
-  const headerRight = useProfileHeaderActions({ profile, viewerId, share });
+  const { headerRight, sheet } = useProfileHeaderActions({ profile, viewerId, share });
   const title = profile?.displayName || t('mobile.profile.title');
 
   useEffect(() => {
@@ -89,6 +90,7 @@ function usePublicProfileHeader(userId: string | undefined, viewerId: string | u
   }, [navigation, title, headerRight]);
   // The tabbed profile that may replace this one (the flag turned off) sets no title style of its own.
   useEffect(() => () => navigation.setOptions({ headerTitleStyle: undefined }), [navigation]);
+  return sheet;
 }
 
 type PrivateProfileProps = {

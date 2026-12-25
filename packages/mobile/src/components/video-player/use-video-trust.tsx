@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
+import { useAuth } from '../../providers/auth-provider';
 import { useBlockClimber } from '../user-blocks/use-block-climber';
+import { useClimberReportWords } from '../user-reports/use-climber-report-words';
+import { useReportClimber } from '../user-reports/use-report-climber';
 import { useVideoRules } from '../video-post/use-video-rules';
 import type { VideoToWatch } from './open-video';
 import { useReportVideo } from './use-report-video';
@@ -24,9 +27,9 @@ type VideoTrustOptions = Pick<VideoToWatch, 'board' | 'whyFirst' | 'review'> & {
 };
 
 /**
- * Everything about a video that is about being fine with it: Report, Block and Take off my wall on
- * somebody else's, and on their own why it was taken down, and the rules. `sheets` has to be rendered by
- * whoever calls this.
+ * Everything about a video that is about being fine with it: Report, for the video and for its climber,
+ * Block and Take off my wall on somebody else's, and on their own why it was taken down, and the rules.
+ * `sheets` has to be rendered by whoever calls this.
  */
 export function useVideoTrust({
   video,
@@ -44,14 +47,18 @@ export function useVideoTrust({
   const { effectiveOffline } = useConnectivity();
   const tell = useTell();
   const { climber, climb, isMine } = video;
-  const isTheirs = !isMine && climber !== null && review === undefined;
+  // The server takes no report and no block from somebody who is signed out, and they can watch.
+  const { isAuthenticated } = useAuth();
+  const theirs = isAuthenticated && !isMine && review === undefined ? climber : null;
 
   const report = useReportVideo(video, generation, onClose);
+  // It hides nothing, so only a block that went with it closes the page.
+  const climberReport = useReportClimber(onClose);
   const wall = useTakeOffWall(video, review ? undefined : board, generation, onClose);
   const rules = useVideoRules();
   const why = useTakenDown(video, generation, whyFirst);
 
-  const { words, askToBlock, isWorking: isBlocking } = useBlockClimber(isTheirs ? climber : null);
+  const { words, askToBlock, isWorking: isBlocking } = useBlockClimber(theirs);
   const block = useCallback(async () => {
     if (await askToBlock()) {
       // The page goes first. What it says next is true everywhere.
@@ -59,6 +66,9 @@ export function useVideoTrust({
       await tell(words.done);
     }
   }, [askToBlock, onClose, tell, words]);
+
+  const { action: reportWords } = useClimberReportWords();
+  const { open: openClimberReport } = climberReport;
 
   const { ask: askRules } = rules;
   const seeRules = useCallback(() => askRules(() => {}), [askRules]);
@@ -78,6 +88,7 @@ export function useVideoTrust({
           />
         </Suspense>
       ) : null}
+      {climberReport.sheet}
       {why.takenDown ? (
         <Suspense fallback={null}>
           <TakenDownSheet
@@ -104,19 +115,20 @@ export function useVideoTrust({
     return wall.isWorking ? t('wall.working') : null;
   };
   return {
-    report: isTheirs && canReport ? report.open : null,
-    block: useMemo(
-      () => (isTheirs ? { label: words.block, run: () => void block() } : null),
-      [isTheirs, words.block, block],
+    report: theirs && canReport ? report.open : null,
+    reportClimber: useMemo(
+      () => theirs && { label: reportWords(theirs.displayName), run: () => openClimberReport(theirs) },
+      [theirs, reportWords, openClimberReport],
     ),
+    block: useMemo(() => theirs && { label: words.block, run: () => void block() }, [theirs, words.block, block]),
     takeOffWall: wall.run,
     seeWhy: why.open,
     seeRules,
     /** What to say while it takes the whole page. */
     working: working(),
-    /** Reported: out of their sight from the moment they send it. */
-    isHidden: report.isHidden,
-    isCovered: report.isOpen || why.isOpen || rules.isOpen,
+    /** Out of their sight: from the moment they report it, or once they blocked its climber. */
+    isHidden: report.isHidden || climberReport.hasBlocked,
+    isCovered: report.isOpen || climberReport.isOpen || why.isOpen || rules.isOpen,
     sheets,
   };
 }

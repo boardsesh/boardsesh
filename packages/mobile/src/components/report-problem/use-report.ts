@@ -148,8 +148,9 @@ export function useReport<Reason extends string>({
   };
   const open = () => {
     isShown.current = true;
-    // Where the page stays open after a report, the next one starts empty.
-    if (state.kind === 'sent') {
+    // Where the page stays open after a report, the next one starts empty. So does one after the sheet of an
+    // account that signed out, which nobody closed.
+    if (state.kind !== 'sending') {
       setState(EMPTY);
     }
     setOpen(true);
