@@ -134,16 +134,18 @@ describe('referral on first use', { timeout: 15000 }, () => {
     fireEvent(window, new Event('focus'));
     expect(screen.getByRole('button', { name: 'Confirm referral' }).hasAttribute('disabled')).toBe(true);
   });
-  it.each(['/auth/verify-email', '/api/links/auth/confirm-first-password', '/es/api/links/auth/confirm-email'])(
-    'never covers %s',
-    async (path) => {
-      page.path = path;
-      mount();
-      await Promise.resolve();
-      expect(request).not.toHaveBeenCalled();
-      expect(screen.queryByRole('dialog')).toBeNull();
-    },
-  );
+  it.each([
+    '/auth/verify-email',
+    '/developers/apps',
+    '/api/links/auth/confirm-first-password',
+    '/es/api/links/auth/confirm-email',
+  ])('never covers %s', async (path) => {
+    page.path = path;
+    mount();
+    await Promise.resolve();
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
   it('keeps an invitation that arrived in a different tab', () => {
     document.cookie = 'bse_ref=latest; Path=/';
     clearInvitation('crimpcrew');

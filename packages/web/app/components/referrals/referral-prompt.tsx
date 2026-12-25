@@ -17,7 +17,7 @@ const Invitation = dynamic(() => import('./referral-invitation'), { ssr: false }
  * Pages that ask for one thing of their own. Settings has its own manual entry. A link from an
  * email shows an auth page under its `/api/links/auth/...` address.
  */
-const PAGES_WITHOUT_PROMPT = /^\/(?:auth|admin|oauth|settings|api\/links)(?:\/|$)/;
+const PAGES_WITHOUT_PROMPT = /^\/(?:auth|admin|oauth|settings|developers|api\/links)(?:\/|$)/;
 
 /** Only mount the prompt on regular pages. */
 export default function ReferralPrompt({ settings = false }: { settings?: boolean }) {
