@@ -13,18 +13,18 @@ import {
   userBoards,
   userFavorites,
   users,
-  offlineWriteDeliveries,
 } from '@boardsesh/db/schema';
 import type { AuroraBoardName, BoardName } from '@boardsesh/shared-schema';
 import { buildAuroraJsonExport, type ExportCircuitRow } from './user-data-export-format';
-
 import type { ArchivePlaylist, BoardseshUserDataArchive } from './user-data-export-archive-types';
 import { climbLaterArchiveBudget, climbLaterTableExists, readArchiveClimbLater } from './user-data-export-climb-later';
+import { readDeliveries, readVideoWatches, videoWatchesTableExists } from './user-data-export-records';
 
 export type * from './user-data-export-archive-types';
 
 // Query and upload limits are deliberately all-or-nothing: an oversized history
-// fails rather than producing a plausible archive with missing records.
+// fails rather than producing a plausible archive with missing records. Only watched
+// videos give way: the oldest are left out, and the archive says how many.
 export const MAX_USER_DATA_EXPORT_ROWS = 20_000;
 export const MAX_USER_DATA_EXPORT_BYTES = 32 * 1024 * 1024;
 
@@ -383,21 +383,12 @@ export async function buildUserDataArchive(
       });
     }
   }
-  const deliveryRows = await database
-    .select({
-      deliveryId: offlineWriteDeliveries.deliveryId,
-      tableName: offlineWriteDeliveries.tableName,
-      operation: offlineWriteDeliveries.operation,
-      queuedAt: offlineWriteDeliveries.queuedAt,
-      clientState: offlineWriteDeliveries.clientState,
-      serverAcceptedAt: offlineWriteDeliveries.serverAcceptedAt,
-      serverRejectedAt: offlineWriteDeliveries.serverRejectedAt,
-      reconciledReportedAt: offlineWriteDeliveries.reconciledReportedAt,
-    })
-    .from(offlineWriteDeliveries)
-    .where(eq(offlineWriteDeliveries.userId, userId))
-    .limit(MAX_USER_DATA_EXPORT_ROWS + 1);
-  checkedRowCount(loadedRows, deliveryRows);
+  const deliveries = await readDeliveries(database, userId, MAX_USER_DATA_EXPORT_ROWS + 1);
+  loadedRows = checkedRowCount(loadedRows, deliveries);
+  signal?.throwIfAborted();
+  const watched = (await videoWatchesTableExists(database))
+    ? await readVideoWatches(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows)
+    : {};
   return {
     schemaVersion: 1,
     boardType,
@@ -418,13 +409,8 @@ export async function buildUserDataArchive(
     ...(climbLater ? { climbLater } : {}),
     playlists: [...archivedPlaylists.values()],
     climbs: climbs.map((climb) => ({ ...climb, updatedAt: timestamp(climb.updatedAt) })),
-    offlineWriteDelivery: deliveryRows.map((delivery) => ({
-      ...delivery,
-      queuedAt: delivery.queuedAt?.toISOString() ?? null,
-      serverAcceptedAt: delivery.serverAcceptedAt?.toISOString() ?? null,
-      serverRejectedAt: delivery.serverRejectedAt?.toISOString() ?? null,
-      reconciledReportedAt: delivery.reconciledReportedAt?.toISOString() ?? null,
-    })),
+    offlineWriteDelivery: deliveries,
+    ...watched,
     ...(boardType === 'spray'
       ? {
           sprayWalls: ownedSprayWalls.map((wall) => ({

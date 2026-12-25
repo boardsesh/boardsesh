@@ -96,6 +96,39 @@ export type ArchiveSprayWall = {
   trainingConsentAt: string | null;
 };
 
+export type ArchiveDelivery = {
+  deliveryId: string;
+  tableName: string;
+  operation: string;
+  queuedAt: string | null;
+  clientState: string | null;
+  serverAcceptedAt: string | null;
+  serverRejectedAt: string | null;
+  reconciledReportedAt: string | null;
+};
+
+/** One video on a climb that the climber watched. The rest is null while analytics isn't allowed. */
+type ArchiveVideoWatch = {
+  videoId: string;
+  climbUuid: string;
+  angle: number;
+  firstWatchedAt: string;
+  lastWatchedAt: string;
+  furthestMs: number | null;
+  watchedMs: number | null;
+  replays: number | null;
+  slowedDown: boolean | null;
+  openedClimb: boolean | null;
+  putOnBoard: boolean | null;
+};
+
+export type ArchiveVideoWatches = {
+  /** Which videos on climbs of this board they watched. */
+  videoWatches: ArchiveVideoWatch[];
+  /** How many they watched before those, that didn't fit. */
+  videoWatchesLeftOut: number;
+};
+
 /** Personal climbing records, not a catalogue or an authentication backup. */
 export type BoardseshUserDataArchive = {
   schemaVersion: 1;
@@ -112,14 +145,6 @@ export type BoardseshUserDataArchive = {
   /** Spray exports only: the walls the climber owns. */
   sprayWalls?: ArchiveSprayWall[];
   /** Private operational evidence belongs in the owner's archive, never in aggregate analytics. */
-  offlineWriteDelivery?: {
-    deliveryId: string;
-    tableName: string;
-    operation: string;
-    queuedAt: string | null;
-    clientState: string | null;
-    serverAcceptedAt: string | null;
-    serverRejectedAt: string | null;
-    reconciledReportedAt: string | null;
-  }[];
-};
+  offlineWriteDelivery?: ArchiveDelivery[];
+  /** What they watched is absent from archives made before the database kept that. */
+} & Partial<ArchiveVideoWatches>;
