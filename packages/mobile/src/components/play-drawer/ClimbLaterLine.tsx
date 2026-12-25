@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useCappedTextProps } from '../../hooks/use-capped-text-props';
+import { useClimbLaterLossWords } from '../../hooks/use-climb-later-loss-words';
 import { useTheme } from '../../providers/theme-provider';
 import { materialSurfaces } from '../../theme/colors';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
@@ -23,6 +24,7 @@ type ClimbLaterLineProps = {
  */
 export function ClimbLaterLine({ news, hasLineAbove, onSeeList }: ClimbLaterLineProps) {
   const { t } = useTranslation('common');
+  const wordsForLoss = useClimbLaterLossWords();
   const { brandColors, colorScheme } = useTheme();
   const lineText = useCappedTextProps('caption2', CHROME_LABEL_MAX_FONT_SCALE);
   const resolveWords = (): string => {
@@ -31,10 +33,8 @@ export function ClimbLaterLine({ news, hasLineAbove, onSeeList }: ClimbLaterLine
         return t('climbLater.savedTo');
       case 'removed':
         return t('climbLater.removedFrom');
-      case 'full':
-        return t('climbLater.errors.full');
-      case 'failed':
-        return t('climbLater.errors.failed');
+      default:
+        return wordsForLoss(news);
     }
   };
   const words = resolveWords();

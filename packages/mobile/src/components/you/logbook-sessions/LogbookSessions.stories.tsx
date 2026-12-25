@@ -7,27 +7,23 @@
 // size at its accessibility maximum.
 
 import { formatBoardDisplayName } from '@boardsesh/board-config';
-import type { LogbookAscentFeedItem } from '@boardsesh/graphql/operations';
 import { buildLogbookSessionRows } from '@boardsesh/logbook';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import type { FlashListRef } from '@shopify/flash-list';
 import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import type { SearchBarCommands } from 'react-native-screens';
 import { buildLogbookSessionsFixture, type LogbookSessionsScenario } from '../../../dev/fixtures/logbook-sessions';
+import { StoryLogbookSessionRow } from '../../../dev/fixtures/logbook-session-row';
 import { useStoryBoardFixture } from '../../../dev/stories/story-board-fixture';
-import { renderStoryClimbContent, StoryClimbArtObserverProvider } from '../../../dev/stories/StoryClimbRow';
+import { StoryClimbArtObserverProvider } from '../../../dev/stories/StoryClimbRow';
 import type { StoryModule, StoryRenderControls } from '../../../dev/stories/types';
 import { readFlashListViewport, useVisibleArtReadiness } from '../../../dev/stories/use-visible-art-readiness';
 import { useStoryBottomInset } from '../../../dev/stories/use-story-bottom-inset';
 import { useHeaderSearchField } from '../../../hooks/use-header-search-field';
-import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-details-for-playlist';
 import { LOGBOOK_DEFAULT_PINNED_CHIPS, type LogbookPinnableChipKind } from '../../../lib/logbook-pinnable-chips';
-import { tickToClimb } from '../../../lib/tick-to-climb';
-import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
 import type { WorkoutHeadlineView } from '../../session/workout/types';
-import { logbookAttemptsText } from '../logbook-attempts-label';
 import { LogbookControls } from '../LogbookControls';
 import { useLogbookFilterSurfaces } from '../use-logbook-filter-surfaces';
 import { useLogbookFilters } from '../use-logbook-filters';
@@ -57,45 +53,8 @@ const TODAY_WORKOUT: WorkoutHeadlineView = {
   blockCount: 3,
   extraMainBlocks: 0,
 };
-const plainWrap = (children: React.ReactNode, style: React.ComponentProps<typeof View>['style']) => (
-  <View style={style}>{children}</View>
-);
-
 function rowAssetId(row: LogbookSessionScreenRow): string | null {
   return row.type === 'entry' ? row.item.climbUuid : null;
-}
-
-/** A climb in a card, as LogbookSessionTickRow draws it, with story board art and no gestures. */
-function StoryTickRow({ ascent, groupTries }: { ascent: LogbookAscentFeedItem; groupTries?: number }) {
-  const { t } = useTranslation('you');
-  const climb = useMemo(
-    () => tickToClimb({ ...ascent, difficultyName: ascent.difficultyName ?? ascent.consensusDifficultyName }),
-    [ascent],
-  );
-  const boardConfig = renderBoardToPlaylistConfig(ascent.boardType, ascent.layoutId, ascent.renderBoard);
-  const attempts = logbookAttemptsText(ascent.status, ascent.attemptCount, groupTries, t);
-  const detailParts = [attempts.label, ascent.comment.trim() || null].filter((part): part is string => !!part);
-  return (
-    <SessionHistoryRowView
-      status={ascent.status}
-      wrap={plainWrap}
-      fallback={{ title: ascent.climbName, subtitle: detailParts.join(' · '), gradeLabel: null, gradeColor: undefined }}
-      climbContent={
-        climb && boardConfig
-          ? renderStoryClimbContent({
-              climb,
-              boardName: boardConfig.boardName,
-              layoutId: boardConfig.layoutId,
-              sizeId: boardConfig.sizeId,
-              setIds: boardConfig.setIds.join(','),
-              angle: ascent.angle,
-              subtitleDetailParts: [`${ascent.angle}°`, ...detailParts],
-              showAscentStatus: false,
-            })
-          : undefined
-      }
-    />
-  );
 }
 
 function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState } & StoryRenderControls) {
@@ -203,7 +162,7 @@ function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState }
         case 'entry':
           return (
             <LogbookSessionCardCell position={row.cardPosition ?? 'only'}>
-              <StoryTickRow ascent={row.item} groupTries={row.item.groupTries} />
+              <StoryLogbookSessionRow ascent={row.item} groupTries={row.item.groupTries} />
             </LogbookSessionCardCell>
           );
         default:

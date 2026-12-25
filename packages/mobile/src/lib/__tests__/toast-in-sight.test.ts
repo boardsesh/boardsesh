@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { publishSheetVisibility } from '../sheet-visibility-store';
-import { isToastInSight } from '../toast-in-sight';
+import { isSessionSummaryOpen, isToastInSight } from '../toast-in-sight';
 
 type Route = { name: string; state?: unknown };
 const stack = (...routes: Route[]) => ({ key: routes[0]?.name ?? 'none', index: routes.length - 1, routes });
@@ -31,6 +31,10 @@ describe('isToastInSight', () => {
     ['a page this list does not know', app({ name: '(tabs)' }, { name: 'something-new' })],
     ['the summary after a session', app(tab('record', 'index', 'summary'))],
     ['a session opened from that summary', app(tab('record', 'index', 'summary', 'session/[sessionId]'))],
+    [
+      'a profile over the tabs, with that summary under it',
+      app(tab('record', 'summary'), { name: 'users/[userId]/index' }),
+    ],
     ['an app that has not opened yet', undefined],
   ])('does not see one behind %s', (_name, state) => expect(isToastInSight(state)).toBe(false));
 
@@ -38,6 +42,18 @@ describe('isToastInSight', () => {
     publishSheetVisibility(true);
     expect(isToastInSight(app(tab('climbs', 'index')))).toBe(false);
   });
+});
+
+describe('isSessionSummaryOpen', () => {
+  it.each([
+    ['the summary', app(tab('record', 'index', 'summary')), true],
+    ['a profile opened from it', app(tab('record', 'index', 'summary', 'users/[userId]/index')), true],
+    ['a profile over the tabs', app(tab('record', 'summary'), { name: 'users/[userId]/index' }), true],
+    ['a profile in a tab', app(tab('home', 'index', 'users/[userId]/index')), false],
+    // Not plain for `isToastInSight`, but a toast is seen there.
+    ['a setter', app({ name: '(tabs)' }, { name: 'setter/[username]' }), false],
+    ['an app that has not opened yet', undefined, false],
+  ])('on %s', (_name, state, isOpen) => expect(isSessionSummaryOpen(state)).toBe(isOpen));
 });
 
 // The rule above names pages. These fail when a page changes how it is shown.

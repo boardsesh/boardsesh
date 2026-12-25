@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useNavigationContainerRef } from 'expo-router';
-import { useTranslation } from 'react-i18next';
 import type { OnClimbLaterFailure } from '../lib/climb-later/climb-later-session';
 import { isToastInSight } from '../lib/toast-in-sight';
 import { useToast } from '../providers/toast-provider';
+import { resolveClimbLaterLoss, useClimbLaterLossWords, type LostClimbLaterTap } from './use-climb-later-loss-words';
 import { useTell } from './use-tell';
 
 /**
@@ -12,20 +12,20 @@ import { useTell } from './use-tell';
  * not at the tap, which can be hours earlier. The same function until the language
  * changes.
  */
-export function useClimbLaterLoss(): (climbName: string | undefined) => OnClimbLaterFailure {
-  const { t } = useTranslation('common');
+export function useClimbLaterLoss(): (lost: LostClimbLaterTap, climbName: string | undefined) => OnClimbLaterFailure {
+  const wordsFor = useClimbLaterLossWords();
   const { showToast } = useToast();
   const tell = useTell();
   const navigationRef = useNavigationContainerRef();
   return useCallback(
-    (climbName) => (reason) => {
-      const words = reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed');
+    (lost, climbName) => (reason) => {
+      const words = wordsFor(resolveClimbLaterLoss(lost, reason));
       if (navigationRef.isReady() && isToastInSight(navigationRef.getRootState())) {
         showToast(words, 'error');
       } else {
         void tell(words, climbName);
       }
     },
-    [t, showToast, tell, navigationRef],
+    [wordsFor, showToast, tell, navigationRef],
   );
 }

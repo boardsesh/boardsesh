@@ -137,12 +137,13 @@ describe('the Climb later stories of the player', () => {
     ['saidSavedInWorkout', 'connect', 'beside', true, 'saved'],
     ['saidRemoved', 'connect', 'beside', false, 'removed'],
     ['saidFailed', 'connect', 'beside', false, 'failed'],
+    ['saidNotRemoved', 'connect', 'beside', true, 'notRemoved'],
     ['saidFull', 'connect', 'beside', false, 'full'],
   ])('%s', (key, wall, shown, isSaved, news) => {
     expect(open(key)).toEqual({ wall, shown, isSaved, news });
   });
 
   it('has every story here', () => {
-    expect(Object.keys(stories.stories)).toHaveLength(20);
+    expect(Object.keys(stories.stories)).toHaveLength(21);
   });
 });

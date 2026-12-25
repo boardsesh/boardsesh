@@ -11,6 +11,23 @@ const isPlainPage = (routeName: string) =>
 const MODAL_IN_A_TAB = 'summary';
 
 /**
+ * Whether that summary is open, on top or under the pages opened from it. iOS
+ * draws a toast behind all of those, and none of them can tell.
+ */
+export function isSessionSummaryOpen(rootState: unknown): boolean {
+  return (resolveAppStackState(rootState)?.routes ?? []).some(({ state }) => {
+    let nested = state;
+    while (isStackStateLike(nested)) {
+      if (nested.routes.some(({ name }) => name === MODAL_IN_A_TAB)) {
+        return true;
+      }
+      nested = nested.routes[nested.index]?.state;
+    }
+    return false;
+  });
+}
+
+/**
  * Whether a toast shown now can be seen. iOS draws toasts behind a sheet and
  * behind any modal page. For words that arrive long after the tap, when nobody
  * knows what is on screen: a toast when this is true, a dialog (`useTell`) when
@@ -21,15 +38,10 @@ const MODAL_IN_A_TAB = 'summary';
  */
 export function isToastInSight(rootState: unknown): boolean {
   const appStack = resolveAppStackState(rootState);
-  if (!appStack || isAnySheetVisible() || !appStack.routes.every(({ name }) => isPlainPage(name))) {
-    return false;
-  }
-  let nested = appStack.routes[appStack.index]?.state;
-  while (isStackStateLike(nested)) {
-    if (nested.routes.some(({ name }) => name === MODAL_IN_A_TAB)) {
-      return false;
-    }
-    nested = nested.routes[nested.index]?.state;
-  }
-  return true;
+  return (
+    appStack !== null &&
+    !isAnySheetVisible() &&
+    appStack.routes.every(({ name }) => isPlainPage(name)) &&
+    !isSessionSummaryOpen(rootState)
+  );
 }

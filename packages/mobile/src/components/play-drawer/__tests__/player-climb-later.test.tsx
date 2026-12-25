@@ -288,6 +288,14 @@ describe('the line in the top bar', () => {
 
 describe('a save that is lost', () => {
   const loseWith = (error: unknown) => mocks.request.mockRejectedValue(error);
+  const failLater = () => {
+    let reject = (_error: unknown) => {};
+    mocks.request.mockReturnValue(new Promise((_resolve, refuse) => (reject = refuse)));
+    return async (error: unknown) => {
+      await act(async () => reject(error));
+      await settle();
+    };
+  };
 
   it('says it failed, and the bookmark goes back', async () => {
     loseWith(new Error('no'));
@@ -310,27 +318,46 @@ describe('a save that is lost', () => {
     expect(screen.getByTestId('track').textContent).toBe('');
   });
 
-  it('names the climb in a dialog once another one is on screen', async () => {
-    let fail = (_error: unknown) => {};
-    mocks.request.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+  it.each([
+    ['save', false, FULL, 'climbLater.errors.full'],
+    ['removal', true, new Error('no'), 'climbLater.errors.notRemoved'],
+  ])('names the climb of a lost %s in a dialog once another one is on screen', async (_lost, isSaved, error, words) => {
     const { rerender } = render(<Player />);
+    if (isSaved) {
+      tap();
+      await settle();
+    }
+    const fail = failLater();
     tap();
     rerender(<Player climb={SLOPER} />);
-    await act(async () => fail(FULL));
-    await settle();
+    await fail(error);
     expect(line()).toBeNull();
-    expect(mocks.tell).toHaveBeenCalledExactlyOnceWith('climbLater.errors.full', 'Crimp Line');
-    expect(mocks.announce).toHaveBeenCalledExactlyOnceWith('climbLater.savedTo');
+    expect(mocks.tell).toHaveBeenCalledExactlyOnceWith(words, 'Crimp Line');
+    expect(mocks.announce).not.toHaveBeenCalledWith(words);
+  });
+
+  it('says a climb it could not take off is still saved, not that a save was lost', async () => {
+    render(<Player />);
+    tap();
+    await settle();
+    loseWith(new Error('no'));
+    tap();
+    expect(line()).toBe('climbLater.removedFrom');
+    await settle();
+    expect(line()).toBe('climbLater.errors.notRemoved');
+    expect(screen.queryByTestId('player-climb-later-see-list')).toBeNull();
+    expect(bookmark().getAttribute('aria-pressed')).toBe('true');
+    expect(mocks.announce).toHaveBeenLastCalledWith('climbLater.errors.notRemoved');
   });
 
   // One place says it, wherever the climber is by then.
-  const saidIn = () => ({
-    line: line()?.includes('errors') ?? false,
-    dialog: mocks.tell.mock.calls.length,
-    toast: mocks.toast.mock.calls.length,
-  });
-  it.each<[string, PlayerProps, (view: ReturnType<typeof render>) => void, ReturnType<typeof saidIn>]>([
-    ['in the top bar, on the player', {}, () => {}, { line: true, dialog: 0, toast: 0 }],
+  const saidIn = () => [
+    ...(line()?.includes('errors') ? ['line'] : []),
+    ...mocks.tell.mock.calls.map(() => 'dialog'),
+    ...mocks.toast.mock.calls.map(() => 'toast'),
+  ];
+  it.each<[string, PlayerProps, (view: ReturnType<typeof render>) => void, string]>([
+    ['in the top bar, on the player', {}, () => {}, 'line'],
     [
       'in a toast, back in the tabs',
       {},
@@ -338,7 +365,7 @@ describe('a save that is lost', () => {
         unmount();
         mocks.pages = ['(tabs)'];
       },
-      { line: false, dialog: 0, toast: 1 },
+      'toast',
     ],
     [
       'in a dialog, with the player closed over another modal',
@@ -347,47 +374,30 @@ describe('a save that is lost', () => {
         unmount();
         mocks.pages = ['(tabs)', 'wall-display'];
       },
-      { line: false, dialog: 1, toast: 0 },
+      'dialog',
     ],
-    [
-      'in a dialog, under a page over the player',
-      {},
-      () => (mocks.pages = ['(tabs)', 'play', 'compare']),
-      { line: false, dialog: 1, toast: 0 },
-    ],
-    [
-      'in a dialog, under a sheet over the player',
-      {},
-      () => publishSheetVisibility(true),
-      { line: false, dialog: 1, toast: 0 },
-    ],
+    ['in a dialog, under a page over the player', {}, () => (mocks.pages = ['(tabs)', 'play', 'compare']), 'dialog'],
+    ['in a dialog, under a sheet over the player', {}, () => publishSheetVisibility(true), 'dialog'],
     [
       'in a dialog, while the wall has the line',
       {},
       ({ rerender }) => rerender(<Player captions={{ busyWallCaption: 'Sam is up' }} />),
-      { line: false, dialog: 1, toast: 0 },
+      'dialog',
     ],
-    [
-      'in the top bar of the pane',
-      { isPane: true },
-      () => (mocks.pages = ['(tabs)']),
-      { line: true, dialog: 0, toast: 0 },
-    ],
+    ['in the top bar of the pane', { isPane: true }, () => (mocks.pages = ['(tabs)']), 'line'],
     [
       'in a dialog, under a page over the pane',
       { isPane: true },
       () => (mocks.pages = ['(tabs)', 'compare']),
-      { line: false, dialog: 1, toast: 0 },
+      'dialog',
     ],
   ])('is said once: %s', async (_place, props, move, expected) => {
-    let fail = (_error: unknown) => {};
-    mocks.request.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+    const fail = failLater();
     const view = render(<Player {...props} />);
     tap();
     act(() => move(view));
-    await act(async () => fail(new Error('no')));
-    await settle();
-    expect(saidIn()).toEqual(expected);
+    await fail(new Error('no'));
+    expect(saidIn()).toEqual([expected]);
   });
 });
 
