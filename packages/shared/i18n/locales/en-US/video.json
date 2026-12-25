@@ -487,7 +487,8 @@
       "nothing": "Nothing to do",
       "what": "What did you do?",
       "whoReads": "Only admins read this.",
-      "tooLate": "These reports aren’t waiting any more. Nothing was saved."
+      "tooLate": "These reports aren’t waiting any more.",
+      "notSaved": "Nothing was saved."
     }
   }
 }

@@ -487,7 +487,8 @@
       "nothing": "No hace falta hacer nada",
       "what": "¿Qué has hecho?",
       "whoReads": "Solo lo leen los administradores.",
-      "tooLate": "Estas denuncias ya no están pendientes. No se ha guardado nada."
+      "tooLate": "Estas denuncias ya no están pendientes.",
+      "notSaved": "No se ha guardado nada."
     }
   }
 }

@@ -2,12 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClimberReviewItem } from '../../../lib/user-reports/climber-report-requests';
 
 const app = vi.hoisted(() => ({
   isAdmin: true,
   isAsking: false,
   isOffline: false,
+  account: 1,
   told: [] as string[],
   asked: [] as string[],
   answer: true,
@@ -28,13 +28,8 @@ vi.mock('react-native', async () => {
 vi.mock('expo-router', () => ({ router: { push: (href: unknown) => app.pushed.push(href) } }));
 vi.mock('@shopify/flash-list', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.FlashList);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
-vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
-vi.mock('../../../hooks/use-offline-query-state', () => ({
-  useOfflineQueryState: ({ data }: { data?: unknown }) => ({
-    isBlocked: app.isOffline && !data,
-    reason: app.isOffline ? 'offline' : null,
-  }),
-}));
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => app.account }));
+vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState: () => ({ isBlocked: false }) }));
 vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
   useUnsavedSheetGuard: ({ onClose, dirty }: { onClose: () => void; dirty: boolean }) => ({
     requestClose: () => (dirty ? app.asked.push('Discard?') : onClose()),
@@ -65,8 +60,8 @@ vi.mock('../../../providers/dialog-provider', () => ({
     },
   useChoose:
     () =>
-    async ({ title }: { title: string }) =>
-      void app.told.push(title),
+    async ({ title, message }: { title: string; message?: string }) =>
+      void app.told.push([title, message].filter(Boolean).join(' ')),
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => <i role="progressbar" /> }));
@@ -76,9 +71,7 @@ vi.mock('../../Button', async () => (await import('../../video-player/__tests__/
 vi.mock('../../EmptyState', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.EmptyState);
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../ModalSheet', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.ModalSheet);
-vi.mock('../../OfflineState', () => ({
-  OfflineState: ({ reason }: { reason: string }) => <p>{`placard: ${reason}`}</p>,
-}));
+vi.mock('../../OfflineState', () => ({ OfflineState: () => null }));
 vi.mock(
   '../../PressableSurface',
   async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
@@ -90,43 +83,40 @@ vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake
 vi.mock('../../tick', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.tick);
 
 import { climberReport, climberReviewItem } from '../../../dev/fixtures/climber-reviews';
+import {
+  decideOn,
+  onItsWay,
+  pageOf,
+  refused,
+  settled,
+  sheet,
+  tap,
+  text,
+} from '../../moderation/__tests__/queue-on-screen';
 import { ClimberReportsScreen } from '../ClimberReportsScreen';
 
-const pageOf = (items: ClimberReviewItem[], nextCursor: string | null = null) => ({
-  items,
-  nextCursor,
-  totalCount: items.length,
-});
 const robin = climberReviewItem({ climber: { id: 'robin', displayName: 'Robin' } });
-const refused = (code: string) => {
-  const errors = [{ message: code, extensions: { code } }];
-  return Object.assign(new Error(code), { response: { status: 200, errors } });
-};
+const kai = climberReviewItem({ climber: { id: 'kai', displayName: 'Kai' } });
 let client = new QueryClient();
-/** Long enough for an answer to come in, and for the query to tell the page about it. */
-const settled = () =>
-  act(async () => {
-    for (let turn = 0; turn < 3; turn += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  });
-const tap = async (name: string, within_ = screen as Pick<typeof screen, 'getByRole'>) => {
-  fireEvent.click(within_.getByRole('button', { name }));
-  await settled();
-};
-const text = () => document.body.textContent ?? '';
-const sheet = () => within(screen.getByRole('dialog'));
 const field = () => sheet().getByRole<HTMLTextAreaElement>('textbox', { name: 'What did you do?' });
 const write = (words: string) => fireEvent.change(field(), { target: { value: words } });
 const canSave = () => !sheet().getByRole<HTMLButtonElement>('button', { name: 'Dealt with' }).disabled;
+const isInQueue = (...names: string[]) => names.map((name) => text().includes(name));
 
 async function open() {
-  render(
+  const page = () => (
     <QueryClientProvider client={client}>
       <ClimberReportsScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(page());
   await settled();
+  /** Draws it again, with what changed on the phone. */
+  return async (changes: Partial<typeof app>) => {
+    Object.assign(app, changes);
+    rerender(page());
+    await settled();
+  };
 }
 
 beforeEach(() => {
@@ -135,6 +125,7 @@ beforeEach(() => {
     isAdmin: true,
     isAsking: false,
     isOffline: false,
+    account: 1,
     told: [],
     asked: [],
     answer: true,
@@ -202,6 +193,14 @@ describe('a climber in the queue', () => {
     ]);
   });
 
+  it('can be without a name', async () => {
+    server.climberReports.mockResolvedValue(pageOf([climberReviewItem({ climber: { displayName: '  ' } })]));
+    await open();
+    expect(screen.getByRole('button', { name: 'Stop Climber posting' })).toBeDefined();
+    await tap('Dealt with');
+    expect(sheet().getByText('Climber')).toBeDefined();
+  });
+
   it('can’t be decided on without a connection', async () => {
     app.isOffline = true;
     await open();
@@ -215,9 +214,9 @@ describe('nothing to do', () => {
     const reports = [climberReport({ id: '3' }), climberReport({ id: '8' })];
     server.climberReports.mockResolvedValue(pageOf([climberReviewItem({ reports }), robin]));
     await open();
-    await tap('Nothing to do', within(screen.getAllByRole('group', { name: 'Decide' })[0]!));
+    await decideOn(0, 'Nothing to do');
     expect(server.resolveClimberReports).toHaveBeenCalledWith('morgan', 'NOTHING_TO_DO', '8', null);
-    expect([text().includes('Morgan'), text().includes('Robin')]).toEqual([false, true]);
+    expect(isInQueue('Morgan', 'Robin')).toEqual([false, true]);
     expect(server.climberReports).toHaveBeenCalledTimes(1);
   });
 
@@ -327,6 +326,47 @@ describe('dealt with', () => {
     expect(text()).toContain('No climbers waiting');
   });
 
+  it('can’t say that nothing was saved when the try before that got no answer', async () => {
+    server.resolveClimberReports.mockRejectedValueOnce(new Error('offline'));
+    await open();
+    await tap('Dealt with');
+    write('Talked to them.');
+    await tap('Dealt with', sheet());
+    // That one did arrive.
+    server.resolveClimberReports.mockRejectedValueOnce(refused('CLIMBER_REPORTS_CHANGED'));
+    server.climberReports.mockResolvedValue(pageOf([]));
+    await tap('Dealt with', sheet());
+    expect([app.told, screen.queryByRole('dialog')]).toEqual([['These reports aren’t waiting any more.'], null]);
+  });
+
+  it('keeps what they wrote for when the climber turns up further down', async () => {
+    server.resolveClimberReports.mockRejectedValueOnce(refused('CLIMBER_REPORTS_CHANGED'));
+    await open();
+    await tap('Dealt with');
+    write('Talked to them.');
+    server.climberReports.mockResolvedValueOnce(pageOf([robin], 'next'));
+    await tap('Dealt with', sheet());
+    expect([app.told.length, ...isInQueue('Morgan', 'Robin')]).toEqual([1, false, true]);
+    server.climberReports.mockResolvedValue(pageOf([climberReviewItem({ reports: [climberReport({ id: '99' })] })]));
+    await tap('scroll to the end');
+    await decideOn(1, 'Dealt with');
+    expect(field().value).toBe('Talked to them.');
+  });
+
+  it('is locked while it saves, and without a connection', async () => {
+    server.resolveClimberReports.mockReturnValue(onItsWay().answer);
+    const change = await open();
+    await tap('Dealt with');
+    write('Talked to them.');
+    await change({ isOffline: true });
+    expect(canSave()).toBe(false);
+    expect(sheet().getByText('Needs a connection')).toBeDefined();
+    await change({ isOffline: false });
+    expect([canSave(), field().disabled]).toEqual([true, false]);
+    await tap('Dealt with', sheet());
+    expect([canSave(), field().disabled]).toEqual([false, true]);
+  });
+
   it('asks before it throws their words away', async () => {
     await open();
     await tap('Dealt with');
@@ -356,12 +396,43 @@ describe('the queue', () => {
   });
 
   it('goes on to the next page once every card on this one was answered', async () => {
+    const next = onItsWay<object>();
     server.climberReports.mockResolvedValueOnce(pageOf([climberReviewItem()], 'next'));
-    server.climberReports.mockResolvedValueOnce(pageOf([robin]));
+    server.climberReports.mockReturnValueOnce(next.answer);
     await open();
     await tap('Nothing to do');
     expect(server.climberReports).toHaveBeenLastCalledWith(20, 'next');
+    // Nobody is on the page now, and somebody still waits.
+    expect(screen.getByRole('progressbar')).toBeDefined();
+    expect(text()).not.toContain('No climbers waiting');
+    await next.arrive(pageOf([robin]));
     expect(text()).toContain('Robin');
+  });
+
+  it.each([
+    ['the next page', 'scroll to the end', [[20, 'next']], pageOf([kai])],
+    ['a reload', 'pull', [[20, null]], pageOf([climberReviewItem(), robin], 'next')],
+  ])('does not get an answered card back from %s that was on its way', async (_what, ask, asked, before) => {
+    server.climberReports.mockResolvedValueOnce(pageOf([climberReviewItem(), robin], 'next'));
+    await open();
+    const late = onItsWay<object>();
+    server.climberReports.mockReturnValueOnce(late.answer);
+    // Asked again after the answer, the server no longer has Morgan.
+    server.climberReports.mockImplementation(async (_size, cursor) =>
+      cursor ? pageOf([kai]) : pageOf([robin], 'next'),
+    );
+    await tap(ask);
+    await decideOn(0, 'Nothing to do');
+    await late.arrive(before);
+    expect(isInQueue('Morgan', 'Robin', 'Kai')).toEqual([false, true, ask !== 'pull']);
+    expect(server.climberReports.mock.calls.slice(2)).toEqual(asked);
+  });
+
+  it('is asked for again by the next account', async () => {
+    const change = await open();
+    server.climberReports.mockResolvedValue(pageOf([robin]));
+    await change({ account: 2 });
+    expect(isInQueue('Morgan', 'Robin')).toEqual([false, true]);
   });
 
   it('tries the next page once, and then offers to', async () => {
@@ -418,6 +489,7 @@ describe('posting videos', () => {
     expect([isOff('Stop Morgan posting'), isOff('Stop Robin posting')]).toEqual([true, true]);
     // Robin's reports can be answered meanwhile, Morgan's can't.
     expect(nothing.map(({ disabled }) => disabled)).toEqual([true, false]);
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
     fail(new Error('offline'));
     await settled();
     expect(app.told).toEqual(['That didn’t save. Try again.']);

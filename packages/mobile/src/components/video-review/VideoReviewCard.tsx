@@ -6,11 +6,11 @@ import { shownRow } from '../../lib/climb-videos/shown-video';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import type { ReviewItem } from '../../lib/video-review/review-queue';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
-import { ActivityIndicator } from '../ActivityIndicator';
-import { AppMenu, type AppMenuAction } from '../AppMenu';
+import { spacing } from '../../theme/tokens';
+import type { AppMenuAction } from '../AppMenu';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
 import { ReportLines } from '../moderation/ReportLines';
+import { postingAction, ReviewCard, type ReviewCardChoice } from '../moderation/ReviewCard';
 import type { ReviewState } from '../moderation/use-queue-decisions';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
@@ -47,31 +47,25 @@ export const VideoReviewCard = memo(function VideoReviewCard({
   );
   const name = video.climber.displayName?.trim() || t('compare.climber');
   const { takeDown, leaveUp } = words.decisions(item);
-  const isLocked = isOffline || state === 'working';
+  const isWorking = state === 'working';
+  const isLocked = isOffline || isWorking;
   const choices = useMemo(() => {
-    const row = (action: AppMenuAction, run: () => void) => ({ action: { ...action, disabled: isLocked }, run });
+    const row = (action: AppMenuAction, run: () => void): ReviewCardChoice => ({
+      action: { ...action, disabled: isLocked },
+      run,
+    });
     return [
       ...(takeDown
         ? [row({ label: takeDown, systemIcon: 'eye.slash', destructive: true }, () => onTakeDown(item))]
         : []),
       row({ label: leaveUp, systemIcon: 'checkmark.circle' }, () => onLeaveUp(item)),
-      row(
-        postingStopped
-          ? {
-              label: t('review.allow', { name }),
-              systemIcon: 'person.crop.circle.badge.checkmark',
-              dividerBefore: true,
-            }
-          : { label: t('review.stop', { name }), systemIcon: 'nosign', destructive: true, dividerBefore: true },
-        () => onSetPosting(item, postingStopped),
-      ),
+      row(postingAction(t, name, postingStopped), () => onSetPosting(item, postingStopped)),
     ];
   }, [t, item, name, takeDown, leaveUp, postingStopped, isLocked, onTakeDown, onLeaveUp, onSetPosting]);
-  const actions = useMemo(() => choices.map(({ action }) => action), [choices]);
   const secondary = systemColors.secondaryLabel;
 
   return (
-    <View style={[styles.card, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
+    <ReviewCard state={state} isWorking={isWorking} choices={choices}>
       <View style={styles.top}>
         <HostedVideoCard video={shown} on={{ page: 'climb', angle: video.angle }} onOpen={() => onWatch(item)} />
         <View style={styles.about}>
@@ -105,29 +99,12 @@ export const VideoReviewCard = memo(function VideoReviewCard({
           outcome={report.outcome && words.outcome(report.outcome)}
         />
       ))}
-      {state === 'changed' || state === 'failed' ? (
-        <Text accessibilityRole="alert" color={state === 'failed' ? systemColors.error : undefined}>
-          {state === 'failed' ? t('review.failed') : t('review.changed')}
-        </Text>
-      ) : null}
-      <View style={styles.foot}>
-        {state === 'working' ? <ActivityIndicator /> : null}
-        <AppMenu label={t('review.decide')} actions={actions} onSelectIndex={(index) => choices[index]?.run()} />
-      </View>
-    </View>
+    </ReviewCard>
   );
 });
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: spacing[4],
-    padding: spacing[4],
-    borderRadius: borderRadius.lg,
-    borderCurve: 'continuous',
-    gap: spacing[3],
-  },
   top: { flexDirection: 'row', gap: spacing[3] },
   about: { flex: 1, gap: spacing[1] },
   appeal: { gap: spacing[1] },
-  foot: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing[2] },
 });

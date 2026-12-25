@@ -4,12 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import type { ClimberReviewItem } from '../../lib/user-reports/climber-report-requests';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
-import { ActivityIndicator } from '../ActivityIndicator';
-import { AppMenu, type AppMenuAction } from '../AppMenu';
+import { spacing } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
 import { Icon } from '../Icon';
 import { ReportLines } from '../moderation/ReportLines';
+import { postingAction, ReviewCard, type ReviewCardChoice } from '../moderation/ReviewCard';
 import type { ReviewState } from '../moderation/use-queue-decisions';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -55,11 +54,8 @@ export const ClimberReviewCard = memo(function ClimberReviewCard({
   const name = climber.displayName?.trim() || t('compare.climber');
   const isWorking = state === 'working' || isChangingPosting;
   const isLocked = isOffline || isWorking;
-  const choices = useMemo<{ action: AppMenuAction; run: () => void }[]>(() => {
-    const posting = postingStopped
-      ? { label: t('review.allow', { name }), systemIcon: 'person.crop.circle.badge.checkmark' }
-      : { label: t('review.stop', { name }), systemIcon: 'nosign', destructive: true };
-    return [
+  const choices = useMemo<ReviewCardChoice[]>(
+    () => [
       {
         action: { label: words.decision('DEALT_WITH'), systemIcon: 'checkmark.circle', disabled: isLocked },
         run: () => onDealtWith(item),
@@ -69,16 +65,16 @@ export const ClimberReviewCard = memo(function ClimberReviewCard({
         run: () => onNothingToDo(item),
       },
       {
-        action: { ...posting, dividerBefore: true, disabled: isLocked || isPostingLocked },
+        action: { ...postingAction(t, name, postingStopped), disabled: isLocked || isPostingLocked },
         run: () => onSetPosting(item, postingStopped),
       },
-    ];
-  }, [t, words, item, name, postingStopped, isLocked, isPostingLocked, onDealtWith, onNothingToDo, onSetPosting]);
-  const actions = useMemo(() => choices.map(({ action }) => action), [choices]);
+    ],
+    [t, words, item, name, postingStopped, isLocked, isPostingLocked, onDealtWith, onNothingToDo, onSetPosting],
+  );
   const secondary = systemColors.secondaryLabel;
 
   return (
-    <View style={[styles.card, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
+    <ReviewCard state={state} isWorking={isWorking} choices={choices}>
       <PressableSurface
         onPress={() => onOpenProfile(item)}
         feedback="opacity"
@@ -111,29 +107,12 @@ export const ClimberReviewCard = memo(function ClimberReviewCard({
           adminNote={report.adminNote}
         />
       ))}
-      {state === 'changed' || state === 'failed' ? (
-        <Text accessibilityRole="alert" color={state === 'failed' ? systemColors.error : undefined}>
-          {state === 'failed' ? t('review.failed') : t('review.changed')}
-        </Text>
-      ) : null}
-      <View style={styles.foot}>
-        {isWorking ? <ActivityIndicator /> : null}
-        <AppMenu label={t('review.decide')} actions={actions} onSelectIndex={(index) => choices[index]?.run()} />
-      </View>
-    </View>
+    </ReviewCard>
   );
 });
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: spacing[4],
-    padding: spacing[4],
-    borderRadius: borderRadius.lg,
-    borderCurve: 'continuous',
-    gap: spacing[3],
-  },
   climber: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   name: { flex: 1 },
   about: { gap: spacing[1] },
-  foot: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing[2] },
 });

@@ -34,7 +34,10 @@ export function ClimberReportsScreen() {
   const { states, run, forget } = useQueueDecisions();
   const { busyClimberId, changePosting } = useChangePosting(setPosting);
   const [dealingWith, setDealingWith] = useState<{ item: ClimberReviewItem; draft?: string } | null>(null);
-  /** What they wrote about somebody whose reports changed meanwhile, so that they don't have to write it again. */
+  /**
+   * What they wrote about somebody when it was not saved, so that they don't have to write it again. Also when no
+   * card is left: a climber with new reports turns up further down.
+   */
   const drafts = useRef(new Map<string, string>());
 
   const answer = useCallback(
@@ -44,15 +47,15 @@ export function ClimberReportsScreen() {
         id,
         () => decide(item, decision, note),
         (trouble) => {
-          if (trouble === 'changed' && note !== null) {
-            drafts.current.set(id, note);
-          } else {
+          if (trouble === null) {
             drafts.current.delete(id);
+          } else if (note !== null) {
+            drafts.current.set(id, note);
           }
           // A failed one can be tried again from the sheet. What changed has to be read first.
           setDealingWith((open) => (open?.item.climber.id === id && trouble !== 'failed' ? null : open));
-          if (trouble === 'gone') {
-            void tell(t('review.climbers.tooLate'));
+          if (trouble === 'gone' || trouble === 'unsure') {
+            void tell(t('review.climbers.tooLate'), trouble === 'gone' ? t('review.climbers.notSaved') : undefined);
           }
         },
       );

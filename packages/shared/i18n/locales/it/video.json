@@ -487,7 +487,8 @@
       "nothing": "Non serve fare nulla",
       "what": "Che cosa hai fatto?",
       "whoReads": "Lo leggono solo gli admin.",
-      "tooLate": "Queste segnalazioni non sono più in attesa. Non è stato salvato nulla."
+      "tooLate": "Queste segnalazioni non sono più in attesa.",
+      "notSaved": "Non è stato salvato nulla."
     }
   }
 }

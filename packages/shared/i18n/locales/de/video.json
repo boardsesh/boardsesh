@@ -487,7 +487,8 @@
       "nothing": "Nichts zu tun",
       "what": "Was hast du gemacht?",
       "whoReads": "Das lesen nur Admins.",
-      "tooLate": "Diese Meldungen warten nicht mehr. Es wurde nichts gespeichert."
+      "tooLate": "Diese Meldungen warten nicht mehr.",
+      "notSaved": "Es wurde nichts gespeichert."
     }
   }
 }

@@ -72,15 +72,23 @@ There is no way yet to take away a name or a picture, to freeze an account or to
 The menu › Moderation › **Reported climbers**. The button is there for global admins, and the server decides who gets
 an answer. One card per climber:
 
-- Their picture and name open their profile over the queue. Closing it leads back to the card.
+- Their picture and name open their profile over the queue. Closing it leads back to the card. An admin sees no more
+  of it than any climber does: a private profile is a lock with a request to follow, and somebody who blocks the admin
+  is "Climber not found". That doesn't mean that the account is gone. The reports about a deleted account go with it,
+  so it is no longer in the queue once that loads again.
 - Each report has the reason in the words it was sent with, the note, who sent it and when. "Was called Mo then" and
   "New picture since then" are there when what the reporter saw is gone. Under an answered one stands what the admin
   wrote.
 - **Decide** has Dealt with, Nothing to do, and Stop Sam posting or Let Sam post. Dealt with asks what they did.
   Stopping somebody answers no report: the card stays until one of the first two.
-- When something came in meanwhile, or more waits than the card showed, the card stays with the news on it and says
-  "Look again, then decide". What they wrote about it is still in the sheet.
-- When another admin was first and nothing waits any more, the card goes and a dialog says that nothing was saved.
+- When something came in meanwhile, or more waits than the card showed, the queue loads again. The card then has the
+  news on it and says "Look again, then decide".
+- A climber's place in the queue comes from the oldest report that still waits. What is left is newer, so it can be on a
+  page that isn't loaded yet. Then the card goes, and turns up again further down.
+- When another admin was first and no card is left, a dialog says that nothing was saved. When a try before that failed,
+  it says only that the reports aren't waiting any more: that try can have been saved, with the answer lost.
+- What they wrote and what wasn't saved is in the sheet the next time they open it for that climber, as long as the
+  queue stays open.
 
 ## What people hear
 
