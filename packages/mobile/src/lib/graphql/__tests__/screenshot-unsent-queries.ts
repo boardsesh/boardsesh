@@ -115,7 +115,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetMyBoardSerialConfigs',
   'GetMyCompEntries', // Gym comps (gym-comps flag, off in every capture).
   'GetMyConnectedApps', // Only Settings › Connected apps; no capture flow opens it.
-  // Only the user drawer's "Your points" row and /contributions; no capture flow opens either.
+  // Only the Points shelf on your own Profile and /contributions; no capture flow shows either.
   'GetMyContributionHistory',
   'GetMyContributionStanding',
   'GetMyGyms',

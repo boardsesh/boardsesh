@@ -13,7 +13,7 @@ import { createSystemServerFlag, type FlagEnvironment } from '../system-server-f
  * `system:contribution-points`. PostHog holds one flag for this key: during
  * QA its condition lists that id plus the testers' user ids; at launch it
  * becomes a plain 100% condition. The points reads, and so the app's
- * drawer row, ask it per person too (`isContributionPointsShownTo`), so a
+ * Points shelf, ask it per person too (`isContributionPointsShownTo`), so a
  * 100% condition before launch would open them to every climber. `FEATURE_FLAG_OVERRIDES`
  * decides it on or off in every environment. It fails closed, and only a
  * boolean `true` opens it.
@@ -33,7 +33,7 @@ export function isContributionPointsReadEnabled(environment: FlagEnvironment = p
   return contributionPointsFlag.isEnabled(environment);
 }
 
-/** The same flag asked for one climber's `users.id`, as the app's drawer row asks it. */
+/** The same flag asked for one climber's `users.id`, as the app's Points shelf asks it. */
 const contributionPointsPersonFlag = createPersonServerFlag(CONTRIBUTION_POINTS_FLAG);
 
 /**
