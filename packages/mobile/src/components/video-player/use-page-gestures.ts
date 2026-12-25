@@ -24,6 +24,8 @@ type PageGestures = {
   onGrab: () => void;
   onSeek: (to: number) => void;
   onRelease: () => void;
+  /** Instead of `onRelease`, for a drag that the phone took away. */
+  onCutOff: () => void;
 };
 
 /**
@@ -43,6 +45,7 @@ export function usePageGestures({
   onGrab,
   onSeek,
   onRelease,
+  onCutOff,
 }: PageGestures) {
   const from = useSharedValue(0);
   const lastSeek = useSharedValue(0);
@@ -65,7 +68,12 @@ export function usePageGestures({
         runOnJS(onGrab)();
       })
       .onUpdate(({ translationX }) => seek(translationX, false))
-      .onEnd(({ translationX }) => seek(translationX, true))
+      .onEnd(({ translationX }, isWhole) => {
+        seek(translationX, true);
+        if (!isWhole) {
+          runOnJS(onCutOff)();
+        }
+      })
       .onFinalize((_event, moved) => {
         if (moved) {
           runOnJS(onRelease)();
@@ -87,5 +95,5 @@ export function usePageGestures({
         }
       });
     return Gesture.Race(drag, hold, tap);
-  }, [isEnabled, width, total, playhead, from, lastSeek, onTap, onHold, onLetGo, onGrab, onSeek, onRelease]);
+  }, [isEnabled, width, total, playhead, from, lastSeek, onTap, onHold, onLetGo, onGrab, onSeek, onRelease, onCutOff]);
 }

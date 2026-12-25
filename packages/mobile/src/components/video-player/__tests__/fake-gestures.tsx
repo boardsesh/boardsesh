@@ -57,6 +57,11 @@ export const finger = {
     run('pan', 'onEnd', { translationX }, true);
     run('pan', 'onFinalize', { translationX }, true);
   },
+  /** The phone takes the drag away, for a call or its own gesture. */
+  losesDrag: (translationX: number) => {
+    run('pan', 'onEnd', { translationX }, false);
+    run('pan', 'onFinalize', { translationX }, false);
+  },
   /** How it was set up. */
   settings: (kind: Kind) => made[kind],
 };

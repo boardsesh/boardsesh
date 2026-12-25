@@ -27,6 +27,8 @@ type Scrub = {
   onGrab?: () => void;
   onSeek: (to: number) => void;
   onRelease?: () => void;
+  /** Instead of `onRelease`, for a drag that the phone took away. */
+  onCutOff?: () => void;
 };
 
 const NO_MARKS: readonly number[] = [];
@@ -43,6 +45,7 @@ export function useScrub({
   onGrab,
   onSeek,
   onRelease,
+  onCutOff,
 }: Scrub) {
   const isHeld = useSharedValue(false);
   const lastSeek = useSharedValue(0);
@@ -83,11 +86,12 @@ export function useScrub({
       .onUpdate(({ x }) => seekTo(x, false))
       .onEnd(({ x }) => seekTo(x, true))
       // Also when the phone takes the touch away.
-      .onFinalize(() => {
+      .onFinalize((_event, isWhole) => {
         const wasHeld = isHeld.value;
         isHeld.value = false;
-        if (wasHeld && onRelease) {
-          runOnJS(onRelease)();
+        const done = isWhole ? onRelease : (onCutOff ?? onRelease);
+        if (wasHeld && done) {
+          runOnJS(done)();
         }
       });
     const tap = Gesture.Tap().onEnd(({ x, y }) => {
@@ -100,5 +104,20 @@ export function useScrub({
       }
     });
     return Gesture.Race(drag, tap);
-  }, [gutter, width, stops, marks, onMark, total, follow, onGrab, onSeek, onRelease, isHeld, lastStop, lastSeek]);
+  }, [
+    gutter,
+    width,
+    stops,
+    marks,
+    onMark,
+    total,
+    follow,
+    onGrab,
+    onSeek,
+    onRelease,
+    onCutOff,
+    isHeld,
+    lastStop,
+    lastSeek,
+  ]);
 }

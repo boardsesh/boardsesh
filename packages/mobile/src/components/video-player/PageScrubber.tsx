@@ -23,6 +23,7 @@ type PageScrubberProps = {
   onGrab: () => void;
   onSeek: (to: number) => void;
   onRelease: () => void;
+  onCutOff: () => void;
   accessibilityLabel: string;
 };
 
@@ -36,11 +37,12 @@ export function PageScrubber({
   onGrab,
   onSeek,
   onRelease,
+  onCutOff,
   accessibilityLabel,
 }: PageScrubberProps) {
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const gesture = useScrub({ width, total, stops: NO_STOPS, onGrab, onSeek, onRelease });
+  const gesture = useScrub({ width, total, stops: NO_STOPS, onGrab, onSeek, onRelease, onCutOff });
   const playedStyle = useAnimatedStyle(() => ({ width: total > 0 ? (playhead.value / total) * width : 0 }));
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: total > 0 ? (playhead.value / total) * width : 0 }],

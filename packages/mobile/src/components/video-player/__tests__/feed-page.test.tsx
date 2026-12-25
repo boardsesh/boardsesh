@@ -1,56 +1,22 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Climb } from '@boardsesh/shared-schema';
-import { app, resetApp } from './fake-app';
+import { app } from './fake-app';
 import { finger } from './fake-gestures';
-import './player-harness';
+import { AWAY, has, player, plays, press, settled, SHOWN, startOver, STREAM, watch, words } from './watching';
 
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import { takenDown } from '../../../dev/fixtures/videos';
 import { FROM_THE_START } from '../../video-compare/compare-deck';
-import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
-import { resetNative, styleOf } from '../../video-post/__tests__/fake-native';
+import { becomes, players, reports } from '../../video-compare/__tests__/fake-video';
+import { styleOf } from '../../video-post/__tests__/fake-native';
 import type { PageParts } from '../FeedPage';
-import { openVideo, type VideoToWatch } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
 import { VideoPage } from '../VideoPage';
 import type { ReadPlace } from '../WatchPlayer';
 
-const STREAM = '.m3u8';
-const climb = { uuid: 'climb-1', name: 'Floats Your Boat', difficulty: '6a/V3' } as Climb;
-const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
-const settled = () => act(async () => {});
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const has = (name: string) => screen.queryByRole('button', { name }) !== null;
-const player = () => newest(STREAM);
-/** The names, the rail and the fade behind them. */
-const words = () => {
-  const { opacity, pointerEvents } = styleOf(screen.getByTestId('page-words'));
-  return { opacity, pointerEvents };
-};
-const SHOWN = { opacity: 1, pointerEvents: 'box-none' };
-const AWAY = { opacity: 0, pointerEvents: 'none' };
-
-async function watch(video = shownRow(row()), from: Partial<VideoToWatch> = { climb, board }) {
-  openVideo({ video, ...from });
-  const view = render(<VideoScreen id="video-1" onClose={() => {}} />);
-  await settled();
-  return view;
-}
-async function plays(length = 20) {
-  becomes(STREAM, 'readyToPlay', length);
-  await settled();
-  reports(STREAM, player().currentTime);
-}
-
-beforeEach(() => {
-  resetApp();
-  resetNative();
-  players.length = 0;
-  app.links = async () => ({ hlsUrl: 'https://videos/1.m3u8', mp4Url: '', posterUrl: '', expiresAt: '' });
-});
+beforeEach(startOver);
 afterEach(cleanup);
 
 describe('speed', () => {
@@ -136,73 +102,6 @@ describe('the bar', () => {
     expect(words()).toEqual(AWAY);
     press('Play');
     expect(words()).toEqual(SHOWN);
-  });
-});
-
-describe('a finger on the footage', () => {
-  it('pauses as soon as a tap is over, and plays with the next one', async () => {
-    await watch();
-    finger.taps();
-    await plays();
-    expect(player().playing).toBe(true);
-    finger.taps();
-    expect(player().playing).toBe(false);
-    finger.taps();
-    expect(player().playing).toBe(true);
-  });
-
-  it('plays slowly while it is held, at the slow speed they used last', async () => {
-    await watch();
-    await plays();
-    finger.holds();
-    expect([player().playbackRate, words()]).toEqual([0.5, AWAY]);
-    finger.letsGo();
-    expect([player().playbackRate, player().playing, words()]).toEqual([1, true, SHOWN]);
-    press('Quarter speed');
-    press('Normal speed');
-    finger.holds();
-    expect(player().playbackRate).toBe(0.25);
-    finger.letsGo();
-    expect(player().playbackRate).toBe(1);
-  });
-
-  it('keeps going slowly under a thumb that rolls, while a tap has to stay put', async () => {
-    await watch();
-    await plays();
-    expect(['hold', 'tap'].map((kind) => finger.settings(kind as 'hold' | 'tap').get('maxDistance'))).toEqual([60, 10]);
-  });
-
-  it('leaves a paused video paused after a hold', async () => {
-    await watch();
-    await plays();
-    finger.taps();
-    finger.holds();
-    expect([player().playing, player().playbackRate]).toEqual([true, 0.5]);
-    finger.letsGo();
-    expect(player().playing).toBe(false);
-    press('Play');
-    expect([player().playing, player().playbackRate]).toEqual([true, 1]);
-  });
-
-  it('scrubs from where the video is, and plays on after', async () => {
-    await watch();
-    await plays();
-    reports(STREAM, 5);
-    finger.startsToDrag();
-    expect([player().playing, words()]).toEqual([false, AWAY]);
-    // A quarter of the width is a quarter of the video.
-    const { width } = styleOf(screen.getByTestId('watch-stage').firstElementChild);
-    finger.endsDrag(Number(width) / 4);
-    expect(player().currentTime).toBeCloseTo(10);
-    reports(STREAM, 10);
-    expect([player().playing, words()]).toEqual([true, SHOWN]);
-  });
-
-  it('leaves a drag up or down, and the edges of the screen, to others', async () => {
-    await watch();
-    await plays();
-    const drag = finger.settings('pan');
-    expect([drag.get('failOffsetY'), drag.get('hitSlop')]).toEqual([[-10, 10], { left: -24, right: -24 }]);
   });
 });
 
@@ -398,6 +297,21 @@ describe('one page with a player of its own', () => {
       expect([players.length, player().playbackRate, player().playing]).toEqual([3, 1, false]);
     },
   );
+
+  it('goes on as they left it after a drag that the phone took away', async () => {
+    const { rerender } = render(one(true));
+    await plays();
+    finger.startsToDrag();
+    finger.losesDrag(0);
+    press('Quarter speed');
+    press('Play');
+    finger.taps();
+    rerender(one(true, 'links-2'));
+    await plays();
+    expect([players.length, player().playing]).toEqual([2, false]);
+    press('Play');
+    expect(player().playbackRate).toBe(0.25);
+  });
 
   it('forgets a hold whose end never came', async () => {
     const { rerender } = render(one(true));

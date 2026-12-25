@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
 import type { PageParts } from '../FeedPage';
+import type { PageScrubber } from '../PageScrubber';
 
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
@@ -200,10 +201,13 @@ export const modules = {
   },
   scrubber: {
     SCRUBBER_ABOVE: 34,
-    PageScrubber: ({ elapsed, total, onSeek }: { elapsed: number; total: number; onSeek: (to: number) => void }) => (
+    PageScrubber: ({ elapsed, total, onGrab, onSeek, onRelease, onCutOff }: ComponentProps<typeof PageScrubber>) => (
       <div data-testid="scrubber">
         {`${elapsed} of ${total}`}
+        <button aria-label="grab the line" onClick={onGrab} />
         <button onClick={() => onSeek(9)}>go to 9</button>
+        <button aria-label="let go of the line" onClick={onRelease} />
+        <button aria-label="lose the line" onClick={onCutOff} />
       </div>
     ),
   },

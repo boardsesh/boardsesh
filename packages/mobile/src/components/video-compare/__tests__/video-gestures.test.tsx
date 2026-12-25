@@ -69,12 +69,22 @@ describe('nearestStop', () => {
 });
 
 describe('useScrub', () => {
-  function scrub(stops: number[] = [], gutter = 0) {
+  function scrub(stops: number[] = [], gutter = 0, onCutOff?: () => void) {
     const onSeek = vi.fn<(to: number) => void>();
     const onRelease = vi.fn();
     const follow = { value: 0 };
     renderHook(() =>
-      useScrub({ gutter, width: 360, total: 60, stops, follow: follow as never, onSeek, onGrab: () => {}, onRelease }),
+      useScrub({
+        gutter,
+        width: 360,
+        total: 60,
+        stops,
+        follow: follow as never,
+        onSeek,
+        onGrab: () => {},
+        onRelease,
+        onCutOff,
+      }),
     );
     return { onSeek, onRelease, follow };
   }
@@ -137,6 +147,22 @@ describe('useScrub', () => {
     const { onRelease } = scrub();
     fingers.pan.onFinalize({}, false);
     expect(onRelease).not.toHaveBeenCalled();
+  });
+
+  it('says so instead, to whoever asks, when the phone takes a drag away', () => {
+    const cutOff = vi.fn();
+    const { onSeek, onRelease } = scrub([], 0, cutOff);
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onEnd({ x: 120 });
+    fingers.pan.onFinalize({}, false);
+    expect(onSeek.mock.calls).toEqual([[10], [20]]);
+    expect(onRelease).not.toHaveBeenCalled();
+    expect(cutOff).toHaveBeenCalledOnce();
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onEnd({ x: 120 });
+    fingers.pan.onFinalize({}, true);
+    expect(onRelease).toHaveBeenCalledOnce();
+    expect(cutOff).toHaveBeenCalledOnce();
   });
 });
 

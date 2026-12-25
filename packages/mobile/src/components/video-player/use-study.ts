@@ -29,9 +29,12 @@ export function useStudy(
 
   const latestPhase = useRef(phase);
   latestPhase.current = phase;
+  /** With two fingers down, how it was before the first of them still counts. */
   const press = useCallback(
-    (does: UnderFinger['does']) => {
-      finger.current ??= { does, rate: deck.rate, ran: latestPhase.current !== 'paused' };
+    (does: UnderFinger['does']): UnderFinger => {
+      const under = { rate: deck.rate, ran: latestPhase.current !== 'paused', ...finger.current, does };
+      finger.current = under;
+      return under;
     },
     [deck, finger],
   );
@@ -54,9 +57,11 @@ export function useStudy(
     [deck, finger],
   );
 
+  /** Takes over from a finger that was holding, slow motion and all. */
   const grab = useCallback(() => {
-    press('drag');
+    const { rate: before } = press('drag');
     deck.pause();
+    deck.setRate(before);
     setMoved(true);
   }, [press, deck]);
   const release = useCallback(() => {
@@ -64,6 +69,8 @@ export function useStudy(
       deck.playOn();
     }
   }, [lift, deck]);
+  /** The phone took the drag away, for a call or its own gesture. The video stays where it was left. */
+  const cutOff = useCallback(() => void lift('drag'), [lift]);
   const nudge = useCallback(
     (seconds: number) => {
       deck.nudge(seconds);
@@ -83,11 +90,15 @@ export function useStudy(
     [deck],
   );
 
+  /** Nothing while another finger drags, or the two would fight over the video. */
   const hold = useCallback(() => {
+    if (finger.current?.does === 'drag') {
+      return;
+    }
     press('hold');
     deck.setRate(lastSlow.current);
     deck.playOn();
-  }, [press, deck]);
+  }, [finger, press, deck]);
   /** Also called for a finger that never held, and then it does nothing. */
   const letGo = useCallback(() => {
     const was = lift('hold');
@@ -100,5 +111,5 @@ export function useStudy(
     deck.setRate(was.rate);
   }, [lift, deck]);
 
-  return { isStudying: rate < 1 || hasMoved, grab, release, nudge, setRate, hold, letGo };
+  return { isStudying: rate < 1 || hasMoved, grab, release, cutOff, nudge, setRate, hold, letGo };
 }

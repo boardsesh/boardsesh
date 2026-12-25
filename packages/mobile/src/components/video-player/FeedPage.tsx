@@ -83,7 +83,7 @@ export function FeedPage({
   const { room, video, bar } = layout;
 
   const { deck, timeline, view, ready, playhead } = playback;
-  const { isStudying, grab, release, nudge, setRate, hold, letGo } = useStudy(playback, finger);
+  const { isStudying, grab, release, cutOff, nudge, setRate, hold, letGo } = useStudy(playback, finger);
   // At the very end it is about to start over, which is no reason to change the buttons.
   const isPaused = ready && view.phase === 'paused';
   const { flash, mark } = useTapFlash();
@@ -102,6 +102,7 @@ export function FeedPage({
     onGrab: grab,
     onSeek: deck.seek,
     onRelease: release,
+    onCutOff: cutOff,
   });
 
   // With something to say there is no footage to look at. And a screen reader can only find what is on the
@@ -184,6 +185,7 @@ export function FeedPage({
               onGrab={grab}
               onSeek={deck.seek}
               onRelease={release}
+              onCutOff={cutOff}
               accessibilityLabel={t('compare.position')}
             />
           </View>
