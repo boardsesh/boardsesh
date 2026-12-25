@@ -81,6 +81,50 @@ describe('a turn', () => {
   });
 });
 
+describe('a video that would not play', () => {
+  const saysSo = (index: number) => on(index).queryByRole('button', { name: 'Try again' }) !== null;
+
+  it.each([
+    ['a swipe on and back', [1, 0]],
+    ['a swipe further on and back', [1, 2, 1, 0]],
+  ])('starts over after %s, also when it was the first one', async (_what, swipes) => {
+    await open(theirs(4));
+    becomes(stream(0), 'error');
+    await settled();
+    expect(saysSo(0)).toBe(true);
+    for (const index of swipes) {
+      await list.dragsTo(index);
+    }
+    expect(saysSo(0)).toBe(false);
+    await starts(0);
+    expect(newest(stream(0)).playing).toBe(true);
+  });
+
+  it('starts over as well when it was the links that did not come', async () => {
+    const { links } = app;
+    app.links = async () => Promise.reject(new TypeError('Network request failed'));
+    await open(theirs(2));
+    expect(saysSo(0)).toBe(true);
+    await list.dragsTo(1);
+    app.links = links;
+    await list.dragsTo(0);
+    expect(saysSo(0)).toBe(false);
+    await starts(0);
+    expect(newest(stream(0)).playing).toBe(true);
+  });
+
+  it('starts over when they come back to it from the one before', async () => {
+    await open(theirs(3));
+    await list.dragsTo(1);
+    becomes(stream(1), 'error');
+    await settled();
+    expect(saysSo(1)).toBe(true);
+    await list.dragsTo(0);
+    await list.dragsTo(1);
+    expect(saysSo(1)).toBe(false);
+  });
+});
+
 describe('two players at most', () => {
   const twoSeen = async () => {
     await open(theirs(4));

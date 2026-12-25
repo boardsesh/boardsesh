@@ -175,6 +175,14 @@ describe('nothing is said about', () => {
     expect(looks()).toEqual([]);
   });
 
+  it('a video an admin opens to check a comment on it', async () => {
+    const { unmount } = await open(videos.slice(0, 1), { list: undefined, isForWork: true });
+    await starts(0);
+    runs(0, 3);
+    unmount();
+    expect(looks()).toEqual([]);
+  });
+
   it('how they watched, when they turned analytics off halfway', async () => {
     const { unmount } = await open();
     await starts(0);

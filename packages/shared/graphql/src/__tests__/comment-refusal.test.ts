@@ -13,9 +13,17 @@ describe('why a comment was refused', () => {
     expect(readCommentRefusal(answer(code))).toBe(refusal);
   });
 
-  // The server has no code for these. They stand like this in `social/comments.ts` and `comment-target.ts`.
+  // The server has no code for these. They stand like this in `social/comments.ts`, `comment-target.ts` and
+  // `entity-validation.ts`.
   it.each([
     ['Content not available', 'gone'],
+    ['Tick not found', 'gone'],
+    ['Session not found', 'gone'],
+    ['Playlist not found', 'gone'],
+    ['Climb not found in playlist', 'gone'],
+    ['Climb not found', 'gone'],
+    ['Board not found', 'gone'],
+    ['Gym not found', 'gone'],
     ['Parent comment not found', 'parentGone'],
     ['Cannot reply to a deleted comment', 'parentGone'],
   ])('%s', (message, refusal) => {

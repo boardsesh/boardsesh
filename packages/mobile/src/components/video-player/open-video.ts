@@ -40,6 +40,8 @@ export type VideoToWatch = {
   commentsAt?: CommentsAt;
   /** For an admin who checks reports: where the links come from, and nothing to do with it but watch. */
   review?: { askForLinks: AskForLinks };
+  /** For an admin who checks a comment on it: the player as it always is, and nothing in their watch history. */
+  isForWork?: boolean;
 };
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.

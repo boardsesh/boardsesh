@@ -193,8 +193,9 @@ still a button **Add 0:07** puts that time in the comment.
 
 The text stays in the field, and a line above it says why: the words, comments that are off, an account that was
 stopped, too many at once, no signal, a video or a comment that is gone. For those last two the server has no code, so
-`readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts` and `comment-target.ts`; a test in
-`climb-video-comments.test.ts` fails when they don't. For
+`readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts`, `comment-target.ts` and
+`entity-validation.ts`, which has them for a log, a session, a playlist, a climb, a board and a gym. Tests in
+`climb-video-comments.test.ts` and `comment-refusal-words.test.ts` fail when they don't. For
 `CLIMB_VIDEO_RULES` the rules open as **Before you comment**, and after **Agree** the same comment is sent. www says the same things, without the rules: a video has no comments there.
 
 **An answer that gets lost** looks like a failure, while the comment may be up. So the app reads the newest 20 and looks
@@ -234,7 +235,8 @@ at that comment, on another background. For a reply its thread is open.
   opens only for the climber who posted that video. A reply opens only when its notice is among the newest 50 of whoever is
   signed in. Otherwise it says "We can't open this".
 - **A push can come over anything.** Sheets that are up are closed first, because the player would open under them. Over the
-  climb's player it opens on top, and that one is closed when they go on to a climber's profile.
+  climb's player, another video, a comparison or the Post screen it opens on top. All of those are closed when they go on
+  to a climber's profile, with an edit on the Post screen that wasn't posted.
 - **A like** opens its video without the comments, or the climb.
 
 Stories: `video-comments--*`, `video-notices--rows` and `video-notice-settings--*` in the story index of a development

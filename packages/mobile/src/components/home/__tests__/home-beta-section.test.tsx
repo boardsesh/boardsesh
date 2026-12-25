@@ -39,8 +39,8 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  View: ({ children, testID, style }: { children?: ReactNode; testID?: string; style?: unknown }) =>
+    createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(style) }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   FlatList: ({
     data,
@@ -83,12 +83,19 @@ vi.mock('../../PressableSurface', () => ({
     onPress,
     disabled,
     accessibilityLabel,
+    style,
   }: {
     children?: ReactNode;
     onPress: () => void;
     disabled?: boolean;
     accessibilityLabel?: string;
-  }) => createElement('button', { onClick: onPress, disabled, 'aria-label': accessibilityLabel }, children),
+    style?: unknown;
+  }) =>
+    createElement(
+      'button',
+      { onClick: onPress, disabled, 'aria-label': accessibilityLabel, 'data-style': JSON.stringify(style) },
+      children,
+    ),
 }));
 vi.mock('../../play-drawer/BetaVideoCard', () => ({
   BETA_CARD_WIDTH: 108,
@@ -130,6 +137,7 @@ import { shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video
 import stories from '../HomeBeta.stories';
 import { HomeBetaSection } from '../HomeBetaSection';
 import { LINKS_WAIT_MS } from '../use-links-first';
+import { refreshFreshBeta } from '../../../lib/climb-videos/refresh-fresh-beta';
 
 const VIDEO: Video = {
   climbName: 'Slab Dog',
@@ -208,6 +216,21 @@ describe('HomeBetaSection', () => {
     render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: false }));
     expect(state.calls.at(-1)?.[3]).toBe(false);
     expect(screen.queryByTestId('beta-list')).toBeNull();
+  });
+
+  it('is as high as the cards that come, so nothing under it moves', () => {
+    const styleOf = (element: Element | null | undefined) => JSON.parse(element?.getAttribute('data-style') ?? '{}');
+    state.query.data = [VIDEO];
+    const { unmount } = render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: true }));
+    const name = screen.getByRole('button', { name: /openClimb/ });
+    const height = 192 + styleOf(name.parentElement).gap + styleOf(name).minHeight;
+    unmount();
+    state.query = { ...state.query, data: undefined, isPending: true };
+    render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: true }));
+    const [skeleton] = Array.from(document.querySelectorAll('[data-style]')).filter(
+      (element) => element.children.length === 3,
+    );
+    expect(styleOf(skeleton).height).toBe(height);
   });
 
   it('says there is no signal instead of a list, offline', () => {
@@ -328,6 +351,29 @@ describe('HomeBetaSection where there is a feed of videos posted here', () => {
       expect(screen.getByText(WATCH_ALL)).toBeTruthy();
       rerender(section(55));
       expect(cards()).toEqual(['watch one', 'video']);
+      // Also when they come back: those links went out of sight.
+      rerender(section());
+      expect(cards()).toEqual(['watch one', 'video']);
+    });
+
+    it('goes in front of them after a pull to refresh', async () => {
+      render(section());
+      wait(LINKS_WAIT_MS);
+      arrives();
+      redraws();
+      expect(cards()).toEqual(['video', 'watch one']);
+      await act(() => refreshFreshBeta({ invalidateQueries: async () => {} }));
+      expect(cards()).toEqual(['watch one', 'video']);
+    });
+
+    it('is waited for again after a pull, and not for longer than the first time', async () => {
+      render(section());
+      wait(LINKS_WAIT_MS);
+      await act(() => refreshFreshBeta({ invalidateQueries: async () => {} }));
+      wait(LINKS_WAIT_MS - 1);
+      expect(screen.queryByTestId('beta-list')).toBeNull();
+      wait(1);
+      expect(cards()).toEqual(['video']);
     });
 
     it('goes behind them as well after a first try that failed', () => {

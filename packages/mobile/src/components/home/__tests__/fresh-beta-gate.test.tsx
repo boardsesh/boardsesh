@@ -223,6 +223,16 @@ describe('the feed the shelf shows', () => {
     expect(onHome).toEqual({ isOpen: false, isKnown: true, feed: null, isWaiting: false });
   });
 
+  it('is not waited for after the first failure, though the retries go on and it may still come', async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 50 } } });
+    server.climbVideoFeed.mockRejectedValueOnce(new Error('no'));
+    await shelf();
+    expect(onHome).toEqual({ isOpen: false, isKnown: false, feed: null, isWaiting: false });
+    await act(async () => await vi.waitFor(() => expect(server.climbVideoFeed).toHaveBeenCalledTimes(2)));
+    await settled();
+    expect(onHome.feed?.videos).toMatchObject([{ id: 'video-1' }]);
+  });
+
   it('loses a video that goes off this phone, and is asked for again with a pull', async () => {
     await shelf();
     act(() => goneVideos.hide(['video-1']));
