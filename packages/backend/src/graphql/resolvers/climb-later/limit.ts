@@ -1,8 +1,9 @@
 import { and, count, eq, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { boardClimbAliases, userClimbLater } from '@boardsesh/db/schema';
-import { findCanonicalClimbUuid, resolvedAliasUuid } from '@boardsesh/db/queries';
+import { userClimbLater } from '@boardsesh/db/schema';
+import { findCanonicalClimbUuid } from '@boardsesh/db/queries';
+import { savedCanonicalClimbUuid } from './open-list';
 
 /**
  * The most saves a climber can hold, and the most `myClimbLater` returns: one
@@ -21,17 +22,10 @@ type SaveDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  */
 export async function savesOfClimb(database: SaveDb, userId: string, boardType: string, climbUuid: string) {
   const canonicalUuid = (await findCanonicalClimbUuid(database, boardType, climbUuid)) ?? climbUuid;
-  const savedCanonicalUuid = sql`COALESCE((
-    SELECT ${resolvedAliasUuid} FROM ${boardClimbAliases}
-    WHERE ${and(
-      eq(boardClimbAliases.boardType, userClimbLater.boardType),
-      eq(boardClimbAliases.aliasUuid, userClimbLater.climbUuid),
-    )}
-  ), ${userClimbLater.climbUuid})`;
   return and(
     eq(userClimbLater.userId, userId),
     eq(userClimbLater.boardType, boardType),
-    sql`${savedCanonicalUuid} = ${canonicalUuid}`,
+    sql`${savedCanonicalClimbUuid} = ${canonicalUuid}`,
   );
 }
 

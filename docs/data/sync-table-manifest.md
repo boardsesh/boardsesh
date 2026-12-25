@@ -215,9 +215,14 @@ the legacy tick fields and leave other sync tables running.
 - Scope: `user_id = $userId`. Seq: `id`. updated_at: set by trigger on every update.
 - Local PK: **`(board_type, climb_uuid)`**. Angle and mirror are not part of it.
 - Del: trigger emits `record_id = <board_type>:<climb_uuid>` (2 segs).
-- Columns: `board_type`, `climb_uuid`, `angle`, `is_mirror`, `saved_at`, `user_id`, `created_at`, `updated_at`.
+- Columns: `board_type`, `climb_uuid`, `angle`, `is_mirror`, `saved_at`, `user_id`, `created_at`, `updated_at`,
+  `canonical_climb_uuid`.
 - `climb_uuid` is the uuid the climber saved, which can be a duplicate's. Fold it on read, never in the row, or the
   tombstone misses it.
+- `canonical_climb_uuid` is not a column on the server. It is the climb the server's list shows for the save, when that
+  is another one, the uuid `syncTicks` sends for a tick on the same climb. Otherwise it is null. A duplicate linked
+  after the pull does not move `updated_at`, so the phone keeps the old value until the climb is saved again
+  ([climb-later.md](../product/climb-later.md#duplicates-of-a-climb)).
 - `saved_at` always has three decimals (`2026-03-03T10:00:00.120Z`), the form of `toISOString`, so a phone's own value
   and a pulled one compare as text.
 - Rows of climbs sent since the save are included. Whether a climb is still on the list is worked out on read
