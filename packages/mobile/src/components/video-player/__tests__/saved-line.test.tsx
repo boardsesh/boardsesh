@@ -23,7 +23,7 @@ vi.mock('../../video-compare/CompareText', () => ({
 }));
 
 import { styleOf } from '../../video-post/__tests__/fake-native';
-import { pageLayout, RAIL_WIDTH } from '../page-layout';
+import { pageLayout, RAIL_WIDTH, UNDER_NAMES } from '../page-layout';
 import type { SavedLineProps } from '../SavedLine';
 import { VideoNames } from '../VideoNames';
 import { VideoRail, type RailButton } from '../VideoRail';
@@ -90,6 +90,60 @@ describe('the line of a save', () => {
     cleanup();
     render(page(SAVED));
     expect(screen.queryByTestId('warning')).toBeNull();
+  });
+
+  describe('the plate of one that did not work', () => {
+    const wrong = { ...SAVED, words: 'The list is full.', isWrong: true };
+    const plate = () => screen.getByTestId('saved-line-plate');
+    const SE = pageLayout({ width: 375, height: 667 }, { top: 20, bottom: 0, left: 0, right: 0 }, null);
+
+    it('is there for a problem only', () => {
+      const { rerender } = render(page(SAVED));
+      expect(screen.queryByTestId('saved-line-plate')).toBeNull();
+      rerender(page({ ...wrong, action: null }));
+      expect(plate()).toBeTruthy();
+      rerender(page(wrong));
+      expect(plate()).toBeTruthy();
+    });
+
+    it('is behind the words, as wide as they are, and moves nothing', () => {
+      render(page(wrong));
+      expect(plate().compareDocumentPosition(screen.getByText('The list is full.'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(styleOf(plate())).toMatchObject({ position: 'absolute', pointerEvents: 'none' });
+      const { alignSelf, ...line } = styleOf(plate().parentElement);
+      expect(alignSelf).toBe('flex-start');
+      cleanup();
+      render(page(SAVED));
+      expect(line).toEqual(styleOf(screen.getByRole('button', { name: 'See list' }).parentElement));
+    });
+
+    it('stays off the climb above it, the rail and the scrubber', () => {
+      render(page(wrong));
+      const { top, bottom, left, right } = styleOf(plate()) as Record<string, number>;
+      const { paddingTop, paddingBottom } = styleOf(plate().parentElement) as Record<string, number>;
+      const { gap } = styleOf(document.querySelector('[data-style]')) as Record<string, number>;
+      const around = paddingTop - top;
+      expect([paddingBottom - bottom, -left, -right]).toEqual([around, around, around]);
+      expect(around).toBeGreaterThan(0);
+      expect(around).toBeLessThanOrEqual(gap);
+      expect(SE.names.left + SE.names.width + around).toBeLessThan(SE.rail.left);
+      // Under the names is what the scrubber leaves free.
+      expect(around).toBeLessThan(UNDER_NAMES);
+    });
+
+    it('makes white words readable on a white wall, at the top line of the longest text on a small phone', () => {
+      render(page(wrong));
+      const [, grey, , , alpha] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(
+        String(styleOf(plate()).backgroundColor),
+      ) as unknown as string[];
+      // Four lines of 18 in German, 53 above the end of a fade that is 219 high and 0.65 black there.
+      const wall = 255 * (1 - 0.65 * (1 - (53 + 4 * 18) / 219));
+      const behind = (Number(grey) * Number(alpha) + wall * (1 - Number(alpha))) / 255;
+      const luminance = ((behind + 0.055) / 1.055) ** 2.4;
+      expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(4.5);
+    });
   });
 
   it('comes under how their own video is doing, which stays', () => {

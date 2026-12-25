@@ -7,6 +7,6 @@ export const overVideo = StyleSheet.create({
     textShadowRadius: 4,
     textShadowOffset: { width: 0, height: 0 },
   },
-  /** Behind a glyph that is always there. */
+  /** Behind a glyph that is always there, or words that have to be read. */
   circle: { backgroundColor: 'rgba(20, 20, 20, 0.45)' },
 });
