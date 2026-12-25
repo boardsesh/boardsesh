@@ -2436,6 +2436,8 @@ export type ClimbVideo = {
   angle: Scalars['Int']['output'];
   /** Null unless the video is taken down. Also null when the wall's owner took it off. */
   appeal?: Maybe<ClimbVideoAppeal>;
+  /** Where it was filmed. Null when nobody said, or when this viewer may not know. */
+  board?: Maybe<ClimbVideoBoard>;
   boardName: Scalars['String']['output'];
   /** Null when the viewer can't open the climb, such as an own video on a wall that is private now. */
   climbName?: Maybe<Scalars['String']['output']>;
@@ -2491,6 +2493,33 @@ export type ClimbVideoAppeal =
   | 'DECLINED'
   /** They asked, and we haven't answered. Nothing is deleted until we have. */
   | 'WAITING';
+
+/** The board in a video, for a viewer who may know. */
+export type ClimbVideoBoard = {
+  __typename?: 'ClimbVideoBoard';
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Null unless isShown. */
+  gymUuid?: Maybe<Scalars['ID']['output']>;
+  /**
+   * Whether the climber's viewers get to see this name. Only ever false on their own
+   * videos and in climbVideoBoards. Then everybody else sees no more than the type of board.
+   */
+  isShown: Scalars['Boolean']['output'];
+  name: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+/** What a climber can pick from for a video of one climb. */
+export type ClimbVideoBoardChoices = {
+  __typename?: 'ClimbVideoBoardChoices';
+  /**
+   * Boards that fit the climb: their own and those they follow, the last used first.
+   * Also what they logged it on, and those of alsoBoardUuids that they may use.
+   */
+  boards: Array<ClimbVideoBoard>;
+  /** The one of their newest log of this climb in the past week. Null when that log has no board. */
+  loggedOnUuid?: Maybe<Scalars['ID']['output']>;
+};
 
 export type ClimbVideoClimber = {
   __typename?: 'ClimbVideoClimber';
@@ -8068,6 +8097,8 @@ export type Mutation = {
    */
   setAnonymousOnForeignBoards: PrivacySettings;
   setClimbFromLedPositions: ClimbMatchResult;
+  /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
+  setClimbVideoBoard: ClimbVideo;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
   setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
@@ -9433,6 +9464,12 @@ export type MutationSetClimbFromLedPositionsArgs = {
   frames?: InputMaybe<Scalars['String']['input']>;
   positions?: InputMaybe<Array<LedCommandInput>>;
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoBoardArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -10844,6 +10881,12 @@ export type PopularBoardConfigsInput = {
 export type PostClimbVideoInput = {
   angle: Scalars['Int']['input'];
   boardName: Scalars['String']['input'];
+  /**
+   * The board in the video. One that does not fit the climb, or that this climber may
+   * not use, is saved as none. It is not a part of which video this is: only the first
+   * request saves it, and setClimbVideoBoard changes it.
+   */
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
   /** Size of the file the phone will send. */
   bytes: Scalars['Int']['input'];
   climbUuid: Scalars['String']['input'];
@@ -11969,6 +12012,8 @@ export type Query = {
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
   climbVideoAccess: ClimbVideoAccess;
+  /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
+  climbVideoBoards: ClimbVideoBoardChoices;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
   /** For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100. */
@@ -13209,6 +13254,13 @@ export type QueryClimbUpdateReceiptArgs = {
   clientMutationId: Scalars['ID']['input'];
   climbUuid: Scalars['ID']['input'];
   sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoBoardsArgs = {
+  alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
 };
 
 /** Root query type for all read operations. */

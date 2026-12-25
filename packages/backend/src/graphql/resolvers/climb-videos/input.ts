@@ -21,6 +21,19 @@ export const isKnownAngle = ({ boardName, angle }: z.infer<typeof ClipSchema>) =
 // The phone makes the id. The Worker only knows ids in lower case.
 export const ClimbVideoIdSchema = z.uuid('Invalid video id').lowercase('Invalid video id');
 
+// Lenient on purpose: a board nobody can read is no board, not a refused video.
+const BoardUuid = z.string().max(100).nullish().catch(null);
+
+export const FittingBoardsSchema = ClimbTargetSchema.extend({
+  alsoBoardUuids: z
+    .array(z.string().max(100))
+    .max(5)
+    .nullish()
+    .transform((uuids) => uuids ?? []),
+});
+
+export const ClimbVideoBoardSchema = z.object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid });
+
 const Milliseconds = z.number().int().nonnegative();
 
 export const PostClimbVideoInputSchema = ClipSchema.extend({
@@ -29,6 +42,7 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
   trimEndMs: Milliseconds.nullish().transform((end) => end ?? null),
   muted: z.boolean(),
   coverAtMs: Milliseconds.nullish().transform((cover) => cover ?? null),
+  boardUuid: BoardUuid,
 })
   .refine(isKnownAngle, 'This board has no such angle')
   .refine(
@@ -61,4 +75,5 @@ export const AppealClimbVideoSchema = z
   .object({ id: ClimbVideoIdSchema, note: ReportNoteSchema })
   .refine(({ note }) => reportNoteProblem('appeal', note) === null, 'A note can have 500 characters');
 
-export type PostedClip = z.infer<typeof PostClimbVideoInputSchema>;
+/** What makes it the same video when the phone asks again. The board is none of that. */
+export type PostedClip = Omit<z.infer<typeof PostClimbVideoInputSchema>, 'boardUuid'>;

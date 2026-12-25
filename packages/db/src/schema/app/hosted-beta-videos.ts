@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { users } from '../auth/users';
+import { userBoards } from './boards';
 
 /** What can be wrong with a climb video. The first three hide it for everyone until an admin has looked. */
 export const CLIMB_VIDEO_REPORT_REASONS = [
@@ -39,6 +40,10 @@ export const hostedBetaVideos = pgTable(
     trimEndMs: integer('trim_end_ms'),
     muted: boolean('muted'),
     coverAtMs: integer('cover_at_ms'),
+
+    // Where it was filmed, if they said so. Who sees the name is decided on every read
+    // (climbVideoBoardVisibleCondition). A merge of two boards moves it to the one that stays.
+    boardId: bigint('board_id', { mode: 'number' }).references(() => userBoards.id, { onDelete: 'set null' }),
 
     // What the encoder made, or why it did not. The generation names the folder
     // with the files. An older backend can write a status without these.
@@ -91,6 +96,10 @@ export const hostedBetaVideos = pgTable(
     index('hosted_beta_videos_taken_down_idx')
       .on(table.takenDownAt)
       .where(sql`${table.takenDownAt} IS NOT NULL`),
+    // For merging or deleting a board. Most videos have none.
+    index('hosted_beta_videos_board_idx')
+      .on(table.boardId)
+      .where(sql`${table.boardId} IS NOT NULL`),
   ],
 );
 

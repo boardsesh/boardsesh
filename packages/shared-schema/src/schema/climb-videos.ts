@@ -57,6 +57,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     muted: Boolean!
     "The picture for the cover. Null lets the server choose."
     coverAtMs: Int
+    """
+    The board in the video. One that does not fit the climb, or that this climber may
+    not use, is saved as none. It is not a part of which video this is: only the first
+    request saves it, and setClimbVideoBoard changes it.
+    """
+    boardUuid: ID
   }
 
   "Where the parts go. The links work for a day and give access, so never save them."
@@ -77,6 +83,31 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     id: ID!
     displayName: String
     avatarUrl: String
+  }
+
+  "The board in a video, for a viewer who may know."
+  type ClimbVideoBoard {
+    uuid: ID!
+    name: String!
+    "Null unless isShown."
+    gymUuid: ID
+    gymName: String
+    """
+    Whether the climber's viewers get to see this name. Only ever false on their own
+    videos and in climbVideoBoards. Then everybody else sees no more than the type of board.
+    """
+    isShown: Boolean!
+  }
+
+  "What a climber can pick from for a video of one climb."
+  type ClimbVideoBoardChoices {
+    """
+    Boards that fit the climb: their own and those they follow, the last used first.
+    Also what they logged it on, and those of alsoBoardUuids that they may use.
+    """
+    boards: [ClimbVideoBoard!]!
+    "The one of their newest log of this climb in the past week. Null when that log has no board."
+    loggedOnUuid: ID
   }
 
   "A beta video on a climb. Only its own climber ever sees one that is not READY."
@@ -103,6 +134,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     hasAudio: Boolean
     "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
     posterUrl: String
+    "Where it was filmed. Null when nobody said, or when this viewer may not know."
+    board: ClimbVideoBoard
   }
 
   "Links to one video. They give access until they end, so never save or share them."
@@ -124,6 +157,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
     "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
     climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+    "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
+    climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }
 
   extend type Mutation {
@@ -142,5 +177,7 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     acceptClimbVideoRules(version: Int!): Boolean!
     "Delete your video for good. Also true when there is nothing to delete."
     deleteClimbVideo(id: ID!): Boolean!
+    "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
+    setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
   }
 `;

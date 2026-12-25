@@ -24,11 +24,33 @@ async function executeCount(commandDb: BoardMergeExecuteDb, query: SQLWrapper): 
   return Number(row?.count ?? 0);
 }
 
+/** Only for tables where any number of rows may name the same board. */
+function repointBoardId(
+  commandDb: BoardMergeExecuteDb,
+  table: 'board_sessions' | 'boardsesh_ticks' | 'board_beta_links' | 'hosted_beta_videos',
+  canonicalId: number,
+  loserIdList: SQLWrapper,
+): Promise<number> {
+  return executeCount(
+    commandDb,
+    sql`
+      WITH moved AS (
+        UPDATE ${sql.identifier(table)}
+           SET board_id = ${canonicalId}
+         WHERE board_id IN (${loserIdList})
+         RETURNING 1
+      )
+      SELECT count(*)::int AS count FROM moved
+    `,
+  );
+}
+
 export type BoardMergeCounts = {
   boardsWithMetadataBackfilled: number;
   climbEventsMoved: number;
   sequenceFloorsAdvanced: number;
   betaLinksMoved: number;
+  videosMoved: number;
   sessionsMoved: number;
   sessionBoardsInserted: number;
   sessionBoardsDeleted: number;
@@ -216,18 +238,7 @@ export async function mergeLockedBoards(
   );
 
   // 3. board_sessions.board_id — plain repoint (nullable FK, no uniqueness).
-  const sessionsMoved = await executeCount(
-    commandDb,
-    sql`
-      WITH moved AS (
-        UPDATE board_sessions
-           SET board_id = ${canonicalBoard.id}
-         WHERE board_id IN (${loserIdList})
-         RETURNING 1
-      )
-      SELECT count(*)::int AS count FROM moved
-    `,
-  );
+  const sessionsMoved = await repointBoardId(commandDb, 'board_sessions', canonicalBoard.id, loserIdList);
 
   // 4. session_boards — UNIQUE (session_id, board_id): fold loser rows onto the
   //    survivor. ON CONFLICT DO NOTHING keeps the survivor's existing row (and
@@ -261,35 +272,13 @@ export async function mergeLockedBoards(
   );
 
   // 5. boardsesh_ticks.board_id — plain repoint (nullable FK, no uniqueness).
-  const ticksMoved = await executeCount(
-    commandDb,
-    sql`
-      WITH moved AS (
-        UPDATE boardsesh_ticks
-           SET board_id = ${canonicalBoard.id}
-         WHERE board_id IN (${loserIdList})
-         RETURNING 1
-      )
-      SELECT count(*)::int AS count FROM moved
-    `,
-  );
+  const ticksMoved = await repointBoardId(commandDb, 'boardsesh_ticks', canonicalBoard.id, loserIdList);
 
-  // 6. board_beta_links.board_id — plain repoint (nullable FK to user_boards(id)
-  //    ON DELETE SET NULL, no uniqueness on board_id). Losers are soft-deleted,
-  //    not hard-deleted, so that FK never fires; repoint explicitly or the beta
-  //    links keep pointing at the merged-away loser.
-  const betaLinksMoved = await executeCount(
-    commandDb,
-    sql`
-      WITH moved AS (
-        UPDATE board_beta_links
-           SET board_id = ${canonicalBoard.id}
-         WHERE board_id IN (${loserIdList})
-         RETURNING 1
-      )
-      SELECT count(*)::int AS count FROM moved
-    `,
-  );
+  // 6. The same for the links and the videos of climbs. Losers are soft-deleted,
+  //    not hard-deleted, so the ON DELETE SET NULL of these FKs never fires; repoint
+  //    explicitly or they keep pointing at the merged-away loser.
+  const betaLinksMoved = await repointBoardId(commandDb, 'board_beta_links', canonicalBoard.id, loserIdList);
+  const videosMoved = await repointBoardId(commandDb, 'hosted_beta_videos', canonicalBoard.id, loserIdList);
 
   // 7. board_follows — UNIQUE (user_id, board_uuid): fold loser follows onto the
   //    survivor uuid. ON CONFLICT DO NOTHING keeps the survivor's existing
@@ -556,6 +545,7 @@ export async function mergeLockedBoards(
     climbEventsMoved,
     sequenceFloorsAdvanced,
     betaLinksMoved,
+    videosMoved,
     sessionsMoved,
     sessionBoardsInserted,
     sessionBoardsDeleted,

@@ -1,14 +1,15 @@
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { climbVideoListedCondition, climbVideoWatchableCondition, getGradeLabel } from '@boardsesh/db/queries';
 import { boardClimbs, boardClimbStats, hostedBetaVideos as videos, userProfiles, users } from '@boardsesh/db/schema';
-import type { ClimbVideo, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
+import type { ClimbVideo, ClimbVideoBoard, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { openableClimbCondition } from '../../../services/hosted-beta/admission';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { describeRemoval } from '../../../services/hosted-beta/take-down';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
+import { boardsOnVideos } from './boards';
 
-type Page = { limit: number; offset?: number };
+type Page = { limit: number; offset?: number; hasPosters?: boolean };
 
 /** What `describeClimber` wants of an account. Join `users` and, if they have one, `userProfiles`. */
 export const accountFields = {
@@ -66,6 +67,7 @@ export const describeClimber = ({ id, name, image, displayName, avatarUrl }: Nam
 export function describeVideo(
   { video, isWatchable, climbName, difficulty, climber }: VideoRow,
   viewerId: string | null,
+  board: ClimbVideoBoard | undefined,
 ): ClimbVideo {
   return {
     id: video.id,
@@ -85,22 +87,25 @@ export function describeVideo(
     height: video.height,
     hasAudio: video.hasAudio,
     posterUrl: isWatchable ? signPlayback(video).smallPosterUrl : null,
+    board: board ?? null,
     ...describeRemoval(video),
   };
 }
 
-/** The videos in `scope` that this viewer may know about, in one query and without the Worker. */
+/** The videos in `scope` that this viewer may know about, without the Worker. One query, and one more for the boards. */
 export async function listVideos(
   viewerId: string | null,
   scope: SQL | undefined,
-  { limit, offset = 0 }: Page,
+  { limit, offset = 0, hasPosters = true }: Page,
 ): Promise<ClimbVideo[]> {
-  const rows = await selectVideos(climbVideoWatchableCondition(viewerId), openableClimbCondition(viewerId))
+  const isWatchable = hasPosters ? climbVideoWatchableCondition(viewerId) : sql<boolean>`false`;
+  const rows = await selectVideos(isWatchable, openableClimbCondition(viewerId))
     .where(and(scope, climbVideoListedCondition(viewerId)))
     // Whatever is not ready is the viewer's own. The id makes the order total, so
     // pages neither repeat nor skip two videos posted in the same moment.
     .orderBy(sql`${videos.status} = 'READY'`, desc(videos.postedAt), desc(videos.id))
     .limit(limit)
     .offset(offset);
-  return rows.map((row) => describeVideo(row, viewerId));
+  const boards = await boardsOnVideos(rows, viewerId);
+  return rows.map((row) => describeVideo(row, viewerId, boards.get(row.video.id)));
 }

@@ -37,6 +37,7 @@ export * from './spray-walls/import-progress';
 export * from './privacy';
 export * from './beta-links';
 export * from './climb-videos';
+export * from './climb-video-boards';
 export * from './system-accounts';
 export * from './playlists/index';
 export * from './benchmark-marks/index';

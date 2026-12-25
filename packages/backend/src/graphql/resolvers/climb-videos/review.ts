@@ -29,6 +29,7 @@ import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
 import { refusal } from './access';
 import { ClimbVideoIdSchema, ReportReasonSchema } from './input';
+import { boardsOnVideos } from './boards';
 import { accountFields, describeClimber, describeVideo, selectVideos } from './list';
 
 const PAGE_SIZE = 20;
@@ -109,10 +110,11 @@ export const climbVideoReviewQueries = {
     const reportRows = await readReports(videoIds);
     const stopped = await db.select({ userId: stops.userId }).from(stops).where(inArray(stops.userId, climberIds));
 
+    const boards = await boardsOnVideos(page, ctx.userId ?? null);
     const items = page.map((row): ClimbVideoReviewItem => {
       const { video, isWatchable, climber } = row;
       const own = reportRows.filter(({ report }) => report.videoId === video.id);
-      const described = describeVideo(row, ctx.userId ?? null);
+      const described = describeVideo(row, ctx.userId ?? null, boards.get(video.id));
       let playback: ClimbVideoReviewItem['playback'] = null;
       if (isWatchable) {
         const { hlsUrl, mp4Url, posterUrl, expiresAt } = signPlayback(video);

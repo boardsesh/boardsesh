@@ -1,0 +1,144 @@
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { climbVideoBoardShownCondition, climbVideoBoardVisibleCondition } from '@boardsesh/db/queries';
+import {
+  boardClimbs,
+  boardseshTicks as ticks,
+  gyms,
+  hostedBetaVideos as videos,
+  userBoardActivity,
+  userBoards,
+  type HostedBetaRow,
+} from '@boardsesh/db/schema';
+import type { ClimbVideoBoard, ClimbVideoBoardChoices } from '@boardsesh/shared-schema/generated';
+import type { DbTransaction } from '../../../db/after-commit';
+import { db } from '../../../db/client';
+import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
+import { openableClimbCondition, type ClimbTarget } from '../../../services/hosted-beta/admission';
+import { resourceAccessCondition } from '../../../services/privacy';
+import { findReachableActiveBoardByUuid } from '../board-presence/shared';
+import { myBoardsMembershipCondition } from '../social/my-boards-membership';
+
+const MAX_BOARDS = 50;
+/** As long as the app offers Add video on a log. */
+const LOGGED_LATELY_MS = 7 * 24 * 60 * 60 * 1000;
+export const NO_BOARDS: ClimbVideoBoardChoices = { boards: [], loggedOnUuid: null };
+
+const boardFields = (climberId: SQL) => ({
+  uuid: userBoards.uuid,
+  name: userBoards.name,
+  gymUuid: gyms.uuid,
+  gymName: gyms.name,
+  isShown: climbVideoBoardShownCondition(climberId),
+});
+
+/** Nobody else gets the gym of a board like that, so its climber is not shown one either. */
+const describeBoard = ({ isShown, gymUuid, gymName, ...board }: ClimbVideoBoard): ClimbVideoBoard => ({
+  ...board,
+  gymUuid: isShown ? gymUuid : null,
+  gymName: isShown ? gymName : null,
+  isShown,
+});
+
+/** The boards that this viewer may know of, by the id of the video. One query for all of them, or none. */
+export async function boardsOnVideos(rows: { video: HostedBetaRow }[], viewerId: string | null) {
+  const videoIds = rows.filter(({ video }) => video.boardId !== null).map(({ video }) => video.id);
+  if (videoIds.length === 0) {
+    return new Map<string, ClimbVideoBoard>();
+  }
+  const found = await db
+    .select({ videoId: videos.id, ...boardFields(sql`${videos.userId}`) })
+    .from(videos)
+    .innerJoin(userBoards, eq(userBoards.id, videos.boardId))
+    .leftJoin(gyms, eq(gyms.id, userBoards.gymId))
+    .where(and(inArray(videos.id, videoIds), climbVideoBoardVisibleCondition(viewerId)));
+  return new Map(found.map(({ videoId, ...board }) => [videoId, describeBoard(board)]));
+}
+
+const layoutOf = ({ boardName, climbUuid }: ClimbTarget, condition?: SQL) =>
+  db
+    .select({ layoutId: boardClimbs.layoutId })
+    .from(boardClimbs)
+    .where(and(eq(boardClimbs.boardType, boardName), eq(boardClimbs.uuid, climbUuid), condition));
+
+/**
+ * The id of a board that a video of this climb can name, or null: it has the climb's
+ * type and layout, and this climber may use it. A board that was merged away counts as
+ * the one that stayed. Whatever is wrong with it, that is no reason to refuse a video.
+ */
+export async function findFittingBoard(
+  boardUuid: string | null | undefined,
+  climb: ClimbTarget,
+  userId: string,
+): Promise<number | null> {
+  if (!boardUuid) {
+    return null;
+  }
+  const [board, [onClimb]] = await Promise.all([findReachableActiveBoardByUuid(userId, boardUuid), layoutOf(climb)]);
+  const fits = board && onClimb && board.boardType === climb.boardName && board.layoutId === onClimb.layoutId;
+  return fits ? board.id : null;
+}
+
+/** Keeps the board as it is until the video names it. Null when it went away a moment ago. */
+export async function holdBoard(tx: DbTransaction, boardId: number | null): Promise<number | null> {
+  return boardId === null ? null : ((await lockActiveBoardForWrite(tx, { id: boardId }))?.id ?? null);
+}
+
+/** The board of the climber's newest log of the past week on this climb. */
+async function loggedLatelyOn({ boardName, climbUuid }: ClimbTarget, userId: string): Promise<number | null> {
+  const since = new Date(Date.now() - LOGGED_LATELY_MS).toISOString();
+  const [newest] = await db
+    .select({ boardId: ticks.boardId })
+    .from(ticks)
+    .where(
+      and(
+        eq(ticks.userId, userId),
+        eq(ticks.boardType, boardName),
+        eq(ticks.climbUuid, climbUuid),
+        gte(ticks.climbedAt, since),
+      ),
+    )
+    .orderBy(desc(ticks.climbedAt), desc(ticks.id))
+    .limit(1);
+  return newest?.boardId ?? null;
+}
+
+/** What the climber can pick from for a video of this climb. */
+export async function listFittingBoards(
+  climb: ClimbTarget,
+  alsoBoardUuids: string[],
+  userId: string,
+): Promise<ClimbVideoBoardChoices> {
+  const [onClimb] = await layoutOf(climb, openableClimbCondition(userId));
+  if (!onClimb) {
+    return NO_BOARDS;
+  }
+  const [isTheirs, loggedOn] = await Promise.all([myBoardsMembershipCondition(userId), loggedLatelyOn(climb, userId)]);
+  const isListed = or(
+    isTheirs,
+    inArray(userBoards.uuid, alsoBoardUuids),
+    loggedOn === null ? undefined : eq(userBoards.id, loggedOn),
+  );
+  const found = await db
+    .select({ id: userBoards.id, ...boardFields(sql`${userId}::text`) })
+    .from(userBoards)
+    .leftJoin(gyms, eq(gyms.id, userBoards.gymId))
+    .leftJoin(
+      userBoardActivity,
+      and(eq(userBoardActivity.boardUuid, userBoards.uuid), eq(userBoardActivity.userId, userId)),
+    )
+    .where(
+      and(
+        isListed,
+        isNull(userBoards.deletedAt),
+        eq(userBoards.boardType, climb.boardName),
+        eq(userBoards.layoutId, onClimb.layoutId),
+        resourceAccessCondition('board', userBoards.uuid, userId),
+      ),
+    )
+    .orderBy(sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST`, asc(userBoards.name), asc(userBoards.id))
+    .limit(MAX_BOARDS);
+  return {
+    boards: found.map(({ id: _id, ...board }) => describeBoard(board)),
+    loggedOnUuid: found.find(({ id }) => id === loggedOn)?.uuid ?? null,
+  };
+}
