@@ -425,6 +425,10 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   as with a small video. If it fails, the reason is where the percentage was.
 - **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice
   (`cut-again.ts`, which a cut for Instagram uses too).
+- **Memory, on Android.** Many phones give the whole app 192 MB. The preview stays open meanwhile, because the
+  climber can stop the copy and go on. It holds about 40 MiB of the video (`lib/video-read-ahead.ts`). The cutter
+  has a player of its own inside, from media3, which holds about 31 MiB of a file on the phone. expo-video has an
+  older copy of that class, without the lower limit for files, so its players need ours (#9171).
 - **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB. If not, the
   screen says to pick a shorter part, or that the phone is full.
 - **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and

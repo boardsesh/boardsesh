@@ -15,6 +15,8 @@ class FakePlayer {
   playbackRate = 1;
   muted = false;
   scrubbingModeOptions = { scrubbingModeEnabled: false };
+  /** What the app asked for. Null is what the player does by itself. */
+  bufferOptions: { maxBufferBytes?: number } | null = null;
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
   private at = 0;
   private chasing = 0;

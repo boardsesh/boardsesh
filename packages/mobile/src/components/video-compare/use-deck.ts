@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import type { VideoPlayer } from 'expo-video';
+import type { VideoPlayer, VideoSource } from 'expo-video';
 import { SIDES, type Side, type SideTimes, type Timeline } from '@boardsesh/video-compare';
+import { limitReadAhead } from '../../lib/video-read-ahead';
 import { CompareDeck, viewAt, type DeckView, type Opening } from './compare-deck';
 
 /** How often each player reports, which bounds how far one can run past a move. */
@@ -30,7 +31,9 @@ export type Playback = {
 
 export type DeckPlayers = Partial<Record<Side, VideoPlayer>>;
 
-export function preparePlayer(player: VideoPlayer) {
+/** `source` is what the player was made with. Another kind of source needs another player. */
+export function preparePlayer(player: VideoPlayer, source: VideoSource) {
+  limitReadAhead(player, source);
   player.muted = true;
   // Watching beta never stops the climber's music.
   player.audioMixingMode = 'mixWithOthers';
