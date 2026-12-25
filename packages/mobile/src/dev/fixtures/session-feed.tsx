@@ -1,8 +1,9 @@
 import { formatGrade } from '@boardsesh/play-view';
 import type { SessionFeedItem } from '@boardsesh/shared-schema';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { CardClimbWithBookmark } from '../../components/climb-later/ClimbLaterBookmarkView';
 import type { WorkoutHeadlineView } from '../../components/session/workout/types';
 import { AvatarGroup } from '../../components/you/AvatarGroup';
 import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
@@ -21,11 +22,13 @@ const formatStoryGrade = (grade: string | null | undefined, board?: string | nul
 export function SessionFeedStoryCard({
   session,
   workoutHeadline,
+  bookmark,
   onReady = noop,
   onError = noop,
 }: {
   session: SessionFeedItem;
   workoutHeadline?: WorkoutHeadlineView;
+  bookmark?: ReactNode;
   onReady?: StoryRenderControls['onReady'];
   onError?: StoryRenderControls['onError'];
 }) {
@@ -55,15 +58,17 @@ export function SessionFeedStoryCard({
       }
       hero={
         session.hardestSend ? (
-          <SessionFeedHeroView
-            tick={session.hardestSend}
-            displayGrade={formatStoryGrade(session.hardestSend.difficultyName, session.hardestSend.boardType)}
-            media={
-              <View style={{ width: 84, height: 104 }}>
-                <StoryBoard climb={STORY_CLIMBS[0]} onReady={onReady} onError={onError} />
-              </View>
-            }
-          />
+          <CardClimbWithBookmark bookmark={bookmark}>
+            <SessionFeedHeroView
+              tick={session.hardestSend}
+              displayGrade={formatStoryGrade(session.hardestSend.difficultyName, session.hardestSend.boardType)}
+              media={
+                <View style={{ width: 84, height: 104 }}>
+                  <StoryBoard climb={STORY_CLIMBS[0]} onReady={onReady} onError={onError} />
+                </View>
+              }
+            />
+          </CardClimbWithBookmark>
         ) : undefined
       }
       social={

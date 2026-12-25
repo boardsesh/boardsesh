@@ -9,6 +9,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { brandColors, withAlpha } from '../../theme/colors';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius, spacing } from '../../theme/tokens';
+import { RowWithBookmark, rowBodyBeforeBookmark } from '../climb-later/ClimbLaterBookmarkView';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { ListRow } from '../ListRow';
@@ -77,6 +78,8 @@ export function formatAttemptText(tick: SessionDetailTick, t: TFunc): string | n
 
 export type SessionTickRowViewProps = {
   climbContent?: ReactNode;
+  /** Climb later on someone else's climb, beside the row's press area. */
+  bookmark?: ReactNode;
   avatar?: ReactNode;
   wrapClimbRow: (
     children: ReactNode,
@@ -94,6 +97,7 @@ export type SessionTickRowViewProps = {
 
 export const SessionTickRowView = memo(function SessionTickRowView({
   climbContent,
+  bookmark,
   avatar,
   wrapClimbRow,
   gradeLabel,
@@ -120,31 +124,32 @@ export const SessionTickRowView = memo(function SessionTickRowView({
     ? `${climbLabel}, ${t('mobile.climbRow.frameCount', { ns: 'climbs', count: climb.framesCount })}`
     : climbLabel;
   if (climbContent) {
+    const body = wrapClimbRow(
+      <>
+        {isMultiUser ? (
+          avatar
+        ) : (
+          <View style={styles.statusSlot}>
+            <View style={[styles.statusIcon, { backgroundColor: withAlpha(tintedStatusColor, 0.15) }]}>
+              <Icon name={meta.icon} size={14} color={tintedStatusColor} />
+            </View>
+          </View>
+        )}
+        {climbContent}
+      </>,
+      rowAccessibilityLabel,
+      [styles.row, bookmark ? rowBodyBeforeBookmark : null, { backgroundColor: systemColors.secondaryBackground }],
+    );
     return (
       <View>
-        {wrapClimbRow(
-          <>
-            {isMultiUser ? (
-              avatar
-            ) : (
-              <View style={styles.statusSlot}>
-                <View style={[styles.statusIcon, { backgroundColor: withAlpha(tintedStatusColor, 0.15) }]}>
-                  <Icon name={meta.icon} size={14} color={tintedStatusColor} />
-                </View>
-              </View>
-            )}
-            {climbContent}
-          </>,
-          rowAccessibilityLabel,
-          [styles.row, { backgroundColor: systemColors.secondaryBackground }],
-        )}
+        {bookmark ? <RowWithBookmark bookmark={bookmark}>{body}</RowWithBookmark> : body}
 
         <View style={[styles.separator, { backgroundColor: systemColors.separator }]} />
       </View>
     );
   }
 
-  return (
+  const row = (
     <ListRow
       title={tick.climbName ?? t('detail.unknownClimb')}
       subtitle={fallbackSubtitle}
@@ -168,6 +173,13 @@ export const SessionTickRowView = memo(function SessionTickRowView({
         ) : undefined
       }
     />
+  );
+  return bookmark ? (
+    <RowWithBookmark bookmark={bookmark} isPlain>
+      {row}
+    </RowWithBookmark>
+  ) : (
+    row
   );
 });
 

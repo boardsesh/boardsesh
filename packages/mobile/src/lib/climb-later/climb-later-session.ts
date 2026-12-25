@@ -53,6 +53,11 @@ export type ClimbLaterSession = {
 /** A climb as it is on screen: the angle and mirror are kept with the save. */
 export type ClimbLaterTarget = ClimbLaterRef & { angle?: number | null; isMirror?: boolean | null };
 
+/** Whether this climber is the one whose list the store holds. False for a climber nobody knows. */
+export function isClimbLaterViewer(climberId: string | null | undefined): boolean {
+  return climberId != null && climberId === activeSession?.userId;
+}
+
 /**
  * Why a button went back after a tap.
  *

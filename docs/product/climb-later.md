@@ -121,6 +121,27 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 
 **Counting.** `source` is `player` from the player's ⋯ and `climb_menu` from every other menu.
 
+## On other climbers' climbs
+
+A quiet bookmark, one tap to save. It is an outline until the climb is on the list, then filled. Nobody gets one on their own climbs (`isClimbLaterViewer`). Hidden like the menu row: until the phone's list is read, when signed out, and on a server without Climb later.
+
+| Where | What it saves | `source` |
+| --- | --- | --- |
+| Session card on Home and in a profile's Sessions tab (`SessionFeedCard`) | The climb the card shows: the one in its video, else the hardest send | `feed` |
+| New-climb card (`NewClimbFeedCard`), on every page of it | That climb | `feed` |
+| A session's rows (`SessionTickRow`) | That climber's climb | `session` |
+| Someone else's logbook, by day or by session (`LogbookRow`, `LogbookSessionTickRow`) | That climber's climb | `logbook` |
+
+The angle and mirror are the ones that climber used. Workout sets and planned climbs have no bookmark, and neither have the Climbers card and a climb's logs, which are about the climb already on screen.
+
+**On a row** it stands beside the press area, never inside or over it (`RowWithBookmark`), because the row owns tap, hold and swipe. The name gives up the room, about 30 pt, and the grade keeps its width. In a session with several climbers, your own rows leave the space empty so the grades stay in one column.
+
+**What a tap says.** The first three saves on a phone show the menu's toast (`bookmark-toasts.ts`). After that the filled bookmark says it, with a tick in the hand and a line for screen readers. Taking a climb off shows no toast, unless the toast of its save is still up: then "Removed from Climb later" with Undo replaces it. A lost save always says why.
+
+**Screen readers** skip the bookmark on a row, because the row's menu has the same action. A row whose climb cannot be drawn has no menu, so there the bookmark is read out. On a card it is always a button of its own, "Climb later" and the climb's name.
+
+**Cost.** Each bookmark, and each row's menu, listens to its own climb in the store. In a list of 500, a save draws again only the rows of that climb.
+
 ## On the phone
 
 | Part | Where |
@@ -130,6 +151,7 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 | Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
 | What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
 | The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+| The bookmark on other climbers' climbs | `ClimbLaterBookmark.tsx` in `packages/mobile/src/components/climb-later` |
 | A tap that answers with a toast | `useClimbLaterTaps()` in `packages/mobile/src/hooks/use-climb-later-taps.ts` |
 | Counts for a tile or a menu row | `packages/mobile/src/hooks/use-climb-later-saves.ts` |
 | The list's screen | `app/(tabs)/discover/smart/[type].tsx`, with `useClimbLaterList` in `packages/mobile/src/components/climb-later` |

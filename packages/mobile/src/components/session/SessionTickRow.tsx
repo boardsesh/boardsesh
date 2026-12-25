@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { useBoardseshGradesActive } from '../../hooks/use-display-grade';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { clampDifficultyId, getBoulderGradeById, resolveCrowdDifficultyId } from '../../lib/boardsesh-grade-display';
+import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target';
 import { hapticSelection } from '../../lib/haptics';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
 import { sessionTickToClimb } from '../../lib/session-tick-mapping';
 import { tickToClimb } from '../../lib/tick-to-climb';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { ClimbActionsPressable } from '../climb-actions/ClimbActionsPressable';
+import { ClimbLaterRowBookmark } from '../climb-later/ClimbLaterBookmark';
 import { ClimbListItemContent } from '../ClimbListItemContent';
 import { PressableAvatar } from '../PressableAvatar';
 import { gradeBadgeColor } from '../you/profile-chart-colors';
@@ -58,6 +60,7 @@ export const SessionTickRow = memo(function SessionTickRow({
       : null;
   }, [tick, getClimbActions]);
 
+  const saveTarget = useMemo(() => climbLaterTargetOfTick(tick), [tick]);
   const climb = sessionTickToClimb(tick);
   // The layout-default fallback memoises internally (static board metadata), so
   // this per-row call is O(1) after the first lookup for the board.
@@ -87,6 +90,16 @@ export const SessionTickRow = memo(function SessionTickRow({
       onPress={handlePress}
       gradeLabel={gradeLabel}
       gradeColor={gradeColor}
+      bookmark={
+        <ClimbLaterRowBookmark
+          target={saveTarget}
+          source="session"
+          climberId={tick.userId}
+          // Your own climbs in a shared session keep the space, so the grades line up.
+          keepsPlace={isMultiUser}
+          spokenName={menuTarget ? undefined : (tick.climbName ?? t('detail.unknownClimb'))}
+        />
+      }
       avatar={
         <PressableAvatar
           userId={participant?.userId}

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { ActivityFeedItem } from '@boardsesh/shared-schema';
+import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 import { NewClimbFeedCard } from '../NewClimbFeedCard';
 
 const mocks = vi.hoisted(() => ({
@@ -45,6 +46,7 @@ vi.mock('react-native', () => ({
   ),
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
 }));
+vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 vi.mock('../../Card', () => ({ Card: ({ children }: { children?: ReactNode }) => <section>{children}</section> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
 vi.mock('../../Icon', () => ({ Icon: () => <i /> }));
@@ -294,5 +296,39 @@ describe('NewClimbFeedCard', () => {
       expect.anything(),
       { preview: true },
     );
+  });
+});
+
+describe('NewClimbFeedCard Climb later', () => {
+  it('has a bookmark on every climb of a batch, each for its own climb', () => {
+    const native = { ...second, angle: null, actorId: 'user-1' };
+    const { getAllByTestId } = render(<NewClimbFeedCard item={group([climb, native], 12)} />);
+    expect(getAllByTestId('bookmark').map(bookmarkProps)).toEqual([
+      {
+        target: { boardType: 'woods', climbUuid: 'new', angle: 40, isMirror: false },
+        source: 'feed',
+        climberId: null,
+        climbName: 'Fresh holds',
+      },
+      {
+        target: { boardType: 'woods', climbUuid: 'second', angle: null, isMirror: false },
+        source: 'feed',
+        climberId: 'user-1',
+        climbName: 'Long scoot',
+      },
+    ]);
+  });
+
+  it('has it beside the climb, so a tap on it opens nothing', () => {
+    const { getByTestId, getByRole } = render(<NewClimbFeedCard item={single()} />);
+    const bookmark = getByTestId('bookmark');
+    expect(getByRole('button', { name: /Fresh holds/ }).contains(bookmark)).toBe(false);
+    fireEvent.click(bookmark);
+    expect(mocks.open).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('has none on a climb with nothing to save', () => {
+    expect(render(<NewClimbFeedCard item={single({ climbUuid: null })} />).queryByTestId('bookmark')).toBeNull();
   });
 });

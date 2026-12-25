@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { mapBetaLink } from '../../lib/beta-video-url';
+import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { getSoleBoardType } from '../../lib/grade-label';
 import { hapticLight } from '../../lib/haptics';
@@ -23,6 +24,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ClimbActionsPressable } from '../climb-actions/ClimbActionsPressable';
+import { ClimbLaterCardBookmark } from '../climb-later/ClimbLaterBookmark';
+import { CardClimbWithBookmark } from '../climb-later/ClimbLaterBookmarkView';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
@@ -150,6 +153,10 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       : null;
   }, [hardestSend, getClimbActions]);
 
+  // The climb the hero shows, saved as that climber did it.
+  const heroTick = featuredBeta && betaLink ? featuredBeta.tick : hardestSend;
+  const saveTarget = useMemo(() => (heroTick ? climbLaterTargetOfTick(heroTick) : null), [heroTick]);
+
   const handleOpenBeta = useCallback(async () => {
     if (!betaUrl) {
       return;
@@ -210,7 +217,22 @@ export const SessionFeedCard = memo(function SessionFeedCard({
           boardName={getSoleBoardType(session.boardTypes)}
         />
       }
-      hero={resolveHero()}
+      hero={
+        <CardClimbWithBookmark
+          bookmark={
+            heroTick && saveTarget ? (
+              <ClimbLaterCardBookmark
+                target={saveTarget}
+                source="feed"
+                climberId={heroTick.userId}
+                climbName={heroTick.climbName ?? t('sessionFeedCard.unknownClimb')}
+              />
+            ) : null
+          }
+        >
+          {resolveHero()}
+        </CardClimbWithBookmark>
+      }
       social={
         <FeedSocialRow
           entityId={session.socialEntityId}

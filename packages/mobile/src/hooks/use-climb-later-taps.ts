@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { announceQueued } from '../lib/announce-queued';
+import { takeBookmarkToast } from '../lib/climb-later/bookmark-toasts';
 import {
   putOnClimbLater,
   takeOffClimbLater,
@@ -25,9 +26,29 @@ export type ClimbLaterTaps = {
    * the hand and a spoken line instead.
    */
   toggle: (target: ClimbLaterTarget, source: ClimbLaterTapSource, options?: { quiet?: boolean }) => void;
+  /**
+   * The small bookmark on someone's climb. Only the first saves on a phone get
+   * a toast; after that the filled bookmark says it. A removal says nothing
+   * more either, unless the toast of its save is still up.
+   */
+  tapBookmark: (target: ClimbLaterTarget, source: ClimbLaterTapSource) => void;
   /** Take the climb off, with Undo. Never saves it. */
   takeOff: (target: ClimbLaterTarget, source: ClimbLaterSource) => void;
 };
+
+/** As long as the app shows a toast with a button. */
+const SAVED_TOAST_MS = 5000;
+let savedToast: { target: ClimbLaterTarget; until: number } | null = null;
+
+/** Whether the screen still says this climb was saved, so taking it off must be said too. */
+function isSavedToastUp({ boardType, climbUuid }: ClimbLaterTarget): boolean {
+  return (
+    savedToast !== null &&
+    Date.now() < savedToast.until &&
+    savedToast.target.boardType === boardType &&
+    savedToast.target.climbUuid === climbUuid
+  );
+}
 
 /**
  * Climb later taps that say what happened in a toast: "See list" after a save,
@@ -48,6 +69,16 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       announceQueued(failureWords(reason));
     };
 
+    const showSaved = (source: ClimbLaterTapSource) =>
+      showToast(t('climbLater.savedTo'), 'success', undefined, {
+        label: t('climbLater.seeList'),
+        onPress: () => router.push(smartPlaylistHref('CLIMB_LATER', source), { withAnchor: true }),
+      });
+    const saySoftly = (action: 'added' | 'removed') => {
+      hapticSelection();
+      announceQueued(action === 'added' ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
+    };
+
     const takeOff: ClimbLaterTaps['takeOff'] = (target, source) => {
       const taken = takeOffClimbLater(target, source, onFailure);
       if (taken) {
@@ -62,8 +93,7 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       if (quiet) {
         const tap = toggleClimbLater(target, source, onQuietFailure);
         if (tap) {
-          hapticSelection();
-          announceQueued(tap.action === 'added' ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
+          saySoftly(tap.action);
         }
         return;
       }
@@ -72,12 +102,23 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       if (climbLaterStore.getSave(target)) {
         takeOff(target, source);
       } else if (toggleClimbLater(target, source, onFailure)) {
-        showToast(t('climbLater.savedTo'), 'success', undefined, {
-          label: t('climbLater.seeList'),
-          onPress: () => router.push(smartPlaylistHref('CLIMB_LATER', source), { withAnchor: true }),
-        });
+        showSaved(source);
       }
     };
-    return { toggle, takeOff };
+
+    const tapBookmark: ClimbLaterTaps['tapBookmark'] = (target, source) => {
+      if (climbLaterStore.getSave(target) && isSavedToastUp(target)) {
+        takeOff(target, source);
+        return;
+      }
+      const tap = toggleClimbLater(target, source, onFailure);
+      if (tap?.action === 'added' && takeBookmarkToast()) {
+        savedToast = { target, until: Date.now() + SAVED_TOAST_MS };
+        showSaved(source);
+      } else if (tap) {
+        saySoftly(tap.action);
+      }
+    };
+    return { toggle, tapBookmark, takeOff };
   }, [t, showToast, router]);
 }

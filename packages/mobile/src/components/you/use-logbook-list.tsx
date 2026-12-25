@@ -105,6 +105,7 @@ export function useLogbookList({
           onOpenActions={handleOpenActions}
           onEdit={viewerIsOwner ? handleEdit : undefined}
           onDeleteRequest={viewerIsOwner ? handleDeleteRequest : undefined}
+          canSaveForLater={!viewerIsOwner}
         />
       );
     },

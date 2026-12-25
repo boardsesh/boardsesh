@@ -13,7 +13,6 @@ import { useClimbLaterSave } from './use-climb-later-saves';
 // in PRs of their own: drop a key's line here once one of them reads it.
 // i18n-keep common.climbLater.rail
 // i18n-keep common.climbLater.saved
-// i18n-keep common.climbLater.hint
 
 export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };

@@ -113,6 +113,7 @@ export function useLogbookSessionList({
                 onOpenActions={onOpenActions}
                 onEdit={onEdit}
                 onDeleteRequest={onDeleteRequest}
+                canSaveForLater={!viewerIsOwner}
               />
             );
           }
@@ -126,6 +127,7 @@ export function useLogbookSessionList({
                 onOpenActions={onOpenActions}
                 onEdit={onEdit}
                 onDeleteRequest={onDeleteRequest}
+                canSaveForLater={!viewerIsOwner}
               />
             </LogbookSessionCardCell>
           );
