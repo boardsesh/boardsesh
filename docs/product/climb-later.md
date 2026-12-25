@@ -49,7 +49,11 @@ Phones have no table of duplicates, so `syncClimbLater` names the canonical clim
 - A save that has become a duplicate's shows under the uuid that was saved, and a send pulled from the server, which names the canonical climb, does not take it off.
 - A save whose duplicate moved to another climb is still matched to the old one. A send of the old climb after the save hides it there.
 
-No save is deleted by this, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
+The change itself deletes no save, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. A later remove can take off too much, though: when a duplicate has moved to another climb, a remove from a phone that still has the old link can also take off a save of the climb it moved to, if that save is no newer than the one removed.
+
+A duplicate's link can also be deleted upstream, as the Kilter sync does. If the duplicate has no climb row of its own, the save then drops off the server's list while its row stays, and a phone that pulled it earlier keeps the old link.
+
+Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
 
 ## The API
 
@@ -125,7 +129,7 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way.
 
-**Order.** All Climb later taps run one after another, whatever climb they are on: into SQLite (`runOrderedToggle`), and to the server where there is no outbox (`writeOverNetwork`). A remove takes duplicates off as well, so it can name another uuid than the save tapped right after it. In a line per uuid, a retry of the remove could run after that save and lose it.
+**Order.** All Climb later taps run one after another, whatever climb they are on: into SQLite (`runOrderedToggle`), and to the server where there is no outbox (`writeOverNetwork`). A remove takes duplicates off as well, so it can name another uuid than the save tapped right after it. In a line per uuid, a retry of the remove could run after that save and lose it. Clear list waits in the same lines, so a save tapped before it is not written after it.
 
 **A full list.** The server refuses a new climb past its limit with `CLIMB_LATER_FULL`. No retry can change that, so the phone drops the save instead of setting it aside: the queue entry and the row go, and the button goes back (`mutation-queue/dropped-write.ts`). `toggle(source, onFailure)` hears `full`, or `failed` when a write was lost. With the outbox, `full` arrives when the queue is sent, which can be hours after a save made with no signal. After a restart in between, the climb goes and nobody is told.
 
