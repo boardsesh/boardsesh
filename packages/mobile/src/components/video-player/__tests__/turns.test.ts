@@ -42,6 +42,14 @@ describe('who has the second player', () => {
     expect(second(after(early, [2, 'room'], [2, 'stalls']))).toBeNull();
   });
 
+  it('is still the page they went back from when it gets ready only then, and nobody when it fails', () => {
+    const early = turnTo(startAt(3), 2);
+    const ready = after(early, [3, 'loaded']);
+    expect([second(ready), ready.ahead, ready.before]).toEqual([3, 'loaded', null]);
+    expect(second(after(ready, [2, 'room'], [2, 'stalls']))).toBe(3);
+    expect(second(after(early, [3, 'failed'], [2, 'room']))).toBeNull();
+  });
+
   it('is nobody when the next one did not load, or was in the way before it had', () => {
     const loading = after(startAt(3), [3, 'room']);
     expect(second(after(loading, [4, 'failed']))).toBeNull();
@@ -66,6 +74,8 @@ describe('who has the second player', () => {
     expect(second(lost)).toBeNull();
     expect(second(after(lost, [3, 'room']))).toBe(4);
     expect(second(after(turnTo(startAt(3), 4), [4, 'lost']))).toBeNull();
+    // Going back from it, it is not one that has loaded.
+    expect(turnTo(after(startAt(3), [3, 'loaded'], [3, 'lost']), 2).ahead).toBe('not-yet');
   });
 });
 

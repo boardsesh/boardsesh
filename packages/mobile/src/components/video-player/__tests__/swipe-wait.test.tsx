@@ -124,6 +124,28 @@ describe('the first swipe', () => {
     expect(app.tracked).toEqual([timed({ outcome: 'left', wait_ms: 1000, preloaded: false, metered: false })]);
   });
 
+  it('says that the video was ready when it got so only after they took the swipe back', async () => {
+    await open();
+    await list.dragsTo(1);
+    await list.dragsTo(0);
+    await loads(1);
+    await loads(0, 12);
+    await list.dragsTo(1);
+    await pass(11);
+    plays(1);
+    expect(app.tracked).toEqual([timed({ outcome: 'played', wait_ms: 11, preloaded: true, metered: false })]);
+  });
+
+  it('has left when they go on to the one after it, however soon', async () => {
+    await open();
+    await list.dragsTo(1);
+    await pass(500);
+    await list.dragsTo(2);
+    await loads(2);
+    plays(2);
+    expect(app.tracked).toEqual([timed({ outcome: 'left', wait_ms: 500, preloaded: false, metered: false })]);
+  });
+
   it('is the only one, however many they watch and however often it stops', async () => {
     const { unmount } = await open();
     for (const index of [0, 1, 2]) {
