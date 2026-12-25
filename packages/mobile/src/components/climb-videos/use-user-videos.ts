@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
+import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
 import { mergeVideos, type VideoCardItem } from '../../lib/climb-videos/merge-videos';
 import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { userVideosKey, VIDEO_LIST_STALE_MS } from '../../lib/climb-videos/video-lists';
@@ -13,6 +14,19 @@ import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { NO_ROWS } from './use-hosted-on-climb';
 
 const linkKey = ({ betaLink }: RecentBetaVideo) => betaLinkIdentity(betaLink.link);
+
+/** Repeats go last: a video that was reported on one climb is still there for the other one it is on. */
+function shownLinks(known: readonly RecentBetaVideo[], gone: ReadonlySet<string>): RecentBetaVideo[] {
+  const seen = new Set<string>();
+  return known.filter((video) => {
+    const key = linkKey(video);
+    if (seen.has(key) || isLinkHidden(gone, video.betaLink)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
 
 export type UserVideoItem = VideoCardItem<RecentBetaVideo>;
 
@@ -38,7 +52,8 @@ export function useUserVideos(userId: string | null | undefined, pageSize?: numb
   const rows = useMemo(() => (canWatch ? data?.pages.flat() : undefined) ?? NO_ROWS, [canWatch, data]);
   const isWaitingForHosted = isAsking || (canWatch && hosted.isLoading && hosted.failureCount === 0);
   const hasMoreRows = canWatch && hasNextPage && !hosted.isError;
-  const { videos: links, loadMore: loadMoreLinks, refetch: refetchLinks } = linked;
+  const { videos: known, loadMore: loadMoreLinks, refetch: refetchLinks } = linked;
+  const links = useMemo(() => shownLinks(known, gone), [known, gone]);
   const items = useMemo(
     () => mergeVideos({ posts, rows, gone, links, linkKey, hasMoreRows: hasMoreRows || isWaitingForHosted }),
     [posts, rows, gone, links, hasMoreRows, isWaitingForHosted],

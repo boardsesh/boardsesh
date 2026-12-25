@@ -30,9 +30,9 @@ type ReportOptions<Reason extends string> = {
   /** `gone`: nobody can report it any more, which is as good as sent. */
   troubleOf: (error: unknown) => 'gone' | 'busy' | 'failed';
   /** Out of their view the moment they send it. Left out, with `show`, where a report hides nothing. */
-  hide?: () => void;
+  hide?: (reason: Reason) => void;
   /** Back again: it did not go through. */
-  show?: () => void;
+  show?: (reason: Reason) => void;
   /** It arrived, so the lists it was on are old. Before the block, which asks for nearly everything again. */
   refresh?: () => void;
   /** Who "Also block" is about. Null when we don't know, and then nobody is blocked. */
@@ -128,7 +128,7 @@ export function useReport<Reason extends string>({
       return;
     }
     const mine = start();
-    hide?.();
+    hide?.(reason);
     setState({ kind: 'sending' });
     let wasGone = false;
     try {
@@ -139,7 +139,10 @@ export function useReport<Reason extends string>({
         if (trouble === 'failed') {
           reportHandledError(error, { tags: { source, op: 'report' } });
         }
-        show?.();
+        // What the next account has hidden by now is theirs.
+        if (isAuthCredentialGenerationCurrent(generation)) {
+          show?.(reason);
+        }
         if (!end(mine)) {
           return;
         }
