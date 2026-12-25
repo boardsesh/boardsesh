@@ -29,7 +29,8 @@ dependencies {
 
   // JVM tests for the range, size, folder and error rules (VideoCutPlan.kt) and for the frame and
   // the layers (VideoLayerPlan.kt), and Robolectric for reading real files (VideoClipReader.kt),
-  // painting layers and refusing a view that cannot be drawn. Run via
+  // the limit on the file size (LimitedEncoders.kt), painting layers and refusing a view that
+  // cannot be drawn. Run via
   // :…:testDebugUnitTest in .github/workflows/android-pr-rn.yml.
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'org.robolectric:robolectric:4.14.1'

@@ -207,7 +207,8 @@
           "supporting": "Boulder, die du für später speicherst, warten hier, bis du sie toppst.",
           "sentTitle": "Du hast alle gespeicherten Boulder getoppt",
           "sentSupporting": "Löschst du eine Begehung, kommt ihr Boulder zurück.",
-          "notOnPhoneTitle": "Deine gespeicherten Boulder sind nicht auf diesem Handy"
+          "notOnPhoneTitle": "Deine gespeicherten Boulder sind nicht auf diesem Handy",
+          "unfinishedTitle": "Deine Liste ist vielleicht noch nicht leer"
         },
         "notOnPhone_one": "1 gespeicherter Boulder ist nicht auf diesem Handy. Lade sein Board herunter, dann siehst du ihn auch ohne Netz.",
         "notOnPhone_other": "{{count}} gespeicherte Boulder sind nicht auf diesem Handy. Lade ihre Boards herunter, dann siehst du sie auch ohne Netz.",
@@ -221,8 +222,10 @@
           "messageWithSent_one": "Dabei ist 1, den du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
           "messageWithSent_other": "Dabei sind {{count}}, die du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
           "done": "„Später klettern“ ist wieder leer",
-          "needsConnection": "Zum Leeren der Liste brauchst du Netz. Deine Boulder sind noch gespeichert.",
-          "failed": "Die Liste wurde nicht geleert. Deine Boulder sind noch gespeichert."
+          "needsConnection": "Zum Leeren der Liste brauchst du Netz.",
+          "failed": "Die Liste wurde nicht geleert.",
+          "running": "Liste wird geleert…",
+          "unfinished": "Boulder, die noch synchronisiert wurden, können zurückkommen. Leere die Liste noch einmal, um sie zu entfernen."
         }
       },
       "crowdFavorites": {

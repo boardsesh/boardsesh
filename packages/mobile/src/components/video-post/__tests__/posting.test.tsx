@@ -51,7 +51,10 @@ const playerWith = (read: () => Promise<unknown[]>) => {
   const generateThumbnailsAsync = vi.fn(read);
   return { player: { generateThumbnailsAsync } as unknown as VideoPlayer, generateThumbnailsAsync };
 };
-const open = () => renderHook(() => usePosting('draft', draft, 1));
+const open = (changes: Partial<VideoDraft> = {}) => {
+  const opened = { ...draft, ...changes };
+  return renderHook(() => usePosting('draft', opened, 1));
+};
 const settled = () => act(async () => {});
 
 beforeEach(() => {
@@ -132,5 +135,51 @@ describe('usePosting', () => {
     unmount();
     await settled();
     expect(phone.released).toEqual([['try.mov', 1, true]]);
+  });
+
+  describe('with a file that is lent to it', () => {
+    const lend = () => {
+      const onPosted = vi.fn();
+      return { ...open({ lender: { onPosted } }), onPosted };
+    };
+
+    it('leaves the file with its owner when nothing was posted, so another climb can be picked', async () => {
+      const { unmount, onPosted } = lend();
+      unmount();
+      await settled();
+      expect([phone.dropped, phone.released, onPosted.mock.calls]).toEqual([['draft'], [], []]);
+    });
+
+    it('leaves it there after a post that failed', async () => {
+      const { result, unmount, onPosted } = lend();
+      act(() => result.current.post(edit, playerWith(async () => []).player));
+      phone.refuse(new PostNotQueued('phone-full'));
+      await settled();
+      unmount();
+      await settled();
+      expect([phone.released, onPosted.mock.calls]).toEqual([[], []]);
+    });
+
+    it('says so once it is posted, and cleans the file up from then on', async () => {
+      const { result, unmount, onPosted } = lend();
+      act(() => result.current.post(edit, playerWith(async () => []).player));
+      expect(onPosted).not.toHaveBeenCalled();
+      phone.finish('one');
+      await settled();
+      expect(onPosted).toHaveBeenCalledOnce();
+      unmount();
+      await settled();
+      expect(phone.released).toEqual([['try.mov', 1, false]]);
+    });
+
+    it('still cleans up a post that lands after the screen has gone', async () => {
+      const { result, unmount, onPosted } = lend();
+      act(() => result.current.post(edit, playerWith(async () => []).player));
+      unmount();
+      phone.finish('one');
+      await settled();
+      expect(onPosted).toHaveBeenCalledOnce();
+      expect(phone.released).toEqual([['try.mov', 1, false]]);
+    });
   });
 });

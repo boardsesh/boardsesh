@@ -67,6 +67,9 @@ vi.mock('../../EmptyState', () => ({
 vi.mock('../../../lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => state.blocked }));
 vi.mock('../../user-blocks/BlockedProfile', () => ({ BlockedProfile: () => createElement('p', null, 'blocked') }));
 vi.mock('../../user-blocks/use-block-climber', () => ({ useBlockClimber: () => ({}) }));
+vi.mock('../../user-reports/use-report-climber', () => ({
+  useReportClimber: () => ({ open: () => {}, sheet: createElement('p', null, 'report sheet') }),
+}));
 vi.mock('../../AppMenu', () => ({ AppMenu: () => null }));
 vi.mock('../../../theme/top-bar', () => ({}));
 vi.mock('../../Button', () => ({ Button: () => null }));
@@ -136,6 +139,16 @@ describe('PublicProfileSummaryScreen', () => {
     const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
     expect(getByText('blocked')).toBeTruthy();
     expect([seen.headers, seen.screens]).toEqual([[], []]);
+  });
+
+  it('keeps the same report sheet up when the page turns into the one about the block', () => {
+    const { getByText, rerender } = render(<PublicProfileSummaryScreen userId="priya" />);
+    const sheet = getByText('report sheet');
+    state.blocked = true;
+    state.privacy = { canViewActivity: false, isPrivate: false };
+    rerender(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('blocked')).toBeTruthy();
+    expect(getByText('report sheet')).toBe(sheet);
   });
 
   it('does not call a profile private before it knows whether they blocked it', () => {

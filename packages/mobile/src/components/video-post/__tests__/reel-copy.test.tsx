@@ -188,7 +188,13 @@ describe('a video that this phone cut already, to post it', () => {
     const { share } = await open(TRIMMED, { kept: keptOf(TRIMMED) });
     happens();
     await share();
-    expect(lastCut().request).toEqual({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
+    expect(lastCut().request).toEqual({
+      sourceUri: 'picked.mov',
+      startSeconds: 15,
+      endSeconds: 60,
+      muted: false,
+      maxBytes: 45_000_000,
+    });
     await act(async () => lastCut().done());
     expect(phone.opened).toEqual(['cut-1.mp4']);
   });

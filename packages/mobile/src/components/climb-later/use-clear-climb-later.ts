@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { onlineManager } from '@tanstack/react-query';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import { isNetworkError } from '@boardsesh/offline-sync/error-classification';
 import { useTranslation } from 'react-i18next';
 import { clearClimbLater } from '../../lib/climb-later/climb-later-session';
@@ -7,12 +8,10 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useToast } from '../../providers/toast-provider';
 
 /**
- * Clear list, behind its confirm. `heldCount` is every save, the climbs sent
- * since included, or null when the phone cannot say; `shownCount` is what the
- * list shows. The confirm names the sent ones, or its number would not match
- * the page behind it.
+ * Clear list, behind its confirm. It counts climbs, those sent since included,
+ * and names the sent ones, or its number would not match the page behind it.
  */
-export function useClearClimbLater(heldCount: number | null, shownCount: number): () => void {
+export function useClearClimbLater(): () => void {
   const { t } = useTranslation('playlists');
   const confirm = useConfirm();
   const { showToast } = useToast();
@@ -25,8 +24,9 @@ export function useClearClimbLater(heldCount: number | null, shownCount: number)
         sayItNeedsConnection();
         return;
       }
-      const count = heldCount ?? shownCount;
-      const sentCount = count - shownCount;
+      // Null when this phone cannot say how many were sent: nothing to name then.
+      const sentCount = climbLaterStore.getSentCount() ?? 0;
+      const count = climbLaterStore.getCount() + sentCount;
       const confirmed = await confirm({
         title:
           count > 0
@@ -44,8 +44,12 @@ export function useClearClimbLater(heldCount: number | null, shownCount: number)
         return;
       }
       try {
-        await clearClimbLater();
-        showToast(t('library.smart.climbLater.clear.done'), 'success');
+        const outcome = await clearClimbLater();
+        if (outcome === 'cleared') {
+          showToast(t('library.smart.climbLater.clear.done'), 'success');
+        } else if (outcome === 'unfinished') {
+          showToast(t('library.smart.climbLater.clear.unfinished'), 'error');
+        }
       } catch (error) {
         if (isNetworkError(error)) {
           sayItNeedsConnection();
@@ -55,5 +59,5 @@ export function useClearClimbLater(heldCount: number | null, shownCount: number)
       }
     };
     void run();
-  }, [heldCount, shownCount, confirm, showToast, t]);
+  }, [confirm, showToast, t]);
 }

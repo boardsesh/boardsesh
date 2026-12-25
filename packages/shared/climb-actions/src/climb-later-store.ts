@@ -17,6 +17,9 @@ export type ClimbLaterSave = {
 
 export type ClimbLaterRef = Pick<ClimbLaterSave, 'boardType' | 'climbUuid'>;
 
+/** One held row, with the climb it is a duplicate of when it is one. */
+type HeldRef = ClimbLaterRef & Pick<ClimbLaterSave, 'canonicalUuid'>;
+
 /**
  * - `loading`: nothing has answered yet for this account.
  * - `ready`: the saves are known.
@@ -51,12 +54,21 @@ const climbKey = ({ boardType, climbUuid }: ClimbLaterRef) => `${boardType}:${cl
 
 const NOT_HELD: HeldSave = { save: undefined, isSent: false };
 
-/** Newest first. Times are `toISOString` text, so text order is time order. */
+/**
+ * Newest first. Times are `toISOString` text, so text order is time order. The
+ * climb breaks a tie, as in the server's `climbLaterOrder`.
+ */
 function byNewest(left: ClimbLaterSave, right: ClimbLaterSave): number {
-  if (left.savedAt === right.savedAt) {
+  if (left.savedAt !== right.savedAt) {
+    return left.savedAt < right.savedAt ? 1 : -1;
+  }
+  const leftClimb = [left.boardType, left.canonicalUuid ?? left.climbUuid];
+  const rightClimb = [right.boardType, right.canonicalUuid ?? right.climbUuid];
+  const differing = leftClimb.findIndex((part, index) => part !== rightClimb[index]);
+  if (differing === -1) {
     return 0;
   }
-  return left.savedAt < right.savedAt ? 1 : -1;
+  return leftClimb[differing] < rightClimb[differing] ? -1 : 1;
 }
 
 /**
@@ -149,7 +161,7 @@ export class ClimbLaterStore {
     return duplicates ? [canonicalKey, ...duplicates] : [canonicalKey];
   }
 
-  private learnDuplicate({ boardType, climbUuid, canonicalUuid }: ClimbLaterSave): void {
+  private learnDuplicate({ boardType, climbUuid, canonicalUuid }: HeldRef): void {
     if (canonicalUuid === undefined) {
       return;
     }
@@ -174,6 +186,20 @@ export class ClimbLaterStore {
    * when this phone cannot say, which is when the list came from `myClimbLater`.
    */
   getHeldCount = (): number | null => (this.sentKeys === null ? null : this.saves.size + this.sentKeys.size);
+
+  /**
+   * How many climbs were sent since they were saved and are not on the list.
+   * Climbs, not saves: `getHeldCount` counts every duplicate. Null when this
+   * phone cannot say.
+   */
+  getSentCount = (): number | null => {
+    if (this.sentKeys === null) {
+      return null;
+    }
+    const sentClimbs = new Set([...this.sentKeys].map((key) => this.canonicalKeys.get(key) ?? key));
+    this.getSaves().forEach((save) => sentClimbs.delete(this.keyOfClimb(save)));
+    return sentClimbs.size;
+  };
 
   private keyOfClimb = (save: ClimbLaterSave): string => {
     const key = climbKey(save);
@@ -216,7 +242,7 @@ export class ClimbLaterStore {
    * from before the tap. `sent` are the saves of climbs sent since, when known.
    * A read from before the last `reset` is of another session and is ignored.
    */
-  replaceAll(saves: readonly ClimbLaterSave[], startedAtStamp: number, sent?: readonly ClimbLaterRef[]): void {
+  replaceAll(saves: readonly ClimbLaterSave[], startedAtStamp: number, sent?: readonly HeldRef[]): void {
     if (startedAtStamp < this.resetStamp) {
       return;
     }
@@ -229,6 +255,7 @@ export class ClimbLaterStore {
       next.set(key, current && isSameSave(current, save) ? current : save);
       this.learnDuplicate(save);
     }
+    sent?.forEach((ref) => this.learnDuplicate(ref));
     for (const key of this.stamps.keys()) {
       if (!this.pending.has(key) && (this.stamps.get(key) ?? 0) <= startedAtStamp) {
         continue;

@@ -429,7 +429,7 @@ locale; hiding on the request alone could show an empty window. The placeholder 
 gate has resolved and auth is ready. The splash is a static image and cannot show text, so the
 earliest the copy can appear is the JS's first paint.
 
-The gate ends in one of six outcomes:
+The gate ends in one of seven outcomes:
 
 - `updated`: a newer update is pending, so the app reloads onto it.
 - `nothing_newer`: the launch check finished and found nothing to load.
@@ -443,12 +443,20 @@ The gate ends in one of six outcomes:
 - `skipped_failed_update`: the pending update is the one the gate already reloaded onto on an
   earlier launch (stored under `ota_launch_update_last_reload_target_v1`) and it is still pending,
   which means that update failed to launch. The gate does not reload onto it again.
+- `skipped_share`: another app's share started this launch, or a shared video is being copied right
+  now. JS asks for the share as soon as auth is ready, and native keeps nothing after that. So only
+  this runtime has it, and a reload would lose it. The gate releases at once, a download in progress
+  keeps going, and the update applies on the next launch. The copy itself is never waited for.
+  Android tells the gate through `hasShareIntent`, which has to be read before JS asks. An iPhone
+  goes by the address the share extension opened the app with (`://dataUrl=`). The gate looks again
+  at every decision and right before the reload. One gap is left: a link that comes in on Android
+  while the gate waits, after JS has asked, is not seen, and a reload loses it.
 
 Offline never waits because there is nothing to download, and a first launch with no signal must
-open the app, not sit behind a bar. The first-launch marker is not written on `offline`, so the
-next launch gets its full wait. Every other fresh-install outcome writes it, and so does every
-non-offline `binary_update` outcome, so the marker follows store updates and only its absence marks
-a fresh install.
+open the app, not sit behind a bar. The first-launch marker is not written on `offline` or
+`skipped_share`, so the next launch gets its full wait. Every other fresh-install and
+`binary_update` outcome writes it, so the marker follows store updates and only its absence marks a
+fresh install.
 
 **No reload before auth settles.** Refresh tokens are single-use, so a reload in the middle of a
 launch-time refresh would sign the climber out. The gate holds a reload until the root layout
@@ -2299,9 +2307,10 @@ mounted once near the root beside `AnalyticsScreenTracker`:
   applies on the same launch instead, so it has no downloaded-then-next-launch gap.
 - **`OTA Launch Update`** — fired once per gated cold start by the launch update gate, before the
   reload when it reloads and on release otherwise. Properties: `outcome` (`updated` / `timed_out` /
-  `failed` / `offline` / `nothing_newer` / `skipped_failed_update`), `phase_at_release` (`check`,
-  `download` or `none`: what expo-updates was doing when the gate ended, which tells a hung
-  manifest request from a slow download among the `timed_out` launches), `duration_ms`, `trigger`
+  `failed` / `offline` / `nothing_newer` / `skipped_failed_update` / `skipped_share`),
+  `phase_at_release` (`check`, `download` or `none`: what expo-updates was doing when the gate ended,
+  which tells a hung manifest request from a slow download among the `timed_out` launches),
+  `duration_ms`, `trigger`
   (`fresh_install` / `binary_update` / `cold_start`), `cap_ms` (always the profile's full cap,
   15000 or 5000, never the 4000 check cap; bundles from before #6613 send 10000, so split by
   `cap_ms` when comparing), `ota_runtime_version`, `ota_is_embedded`. Launches the

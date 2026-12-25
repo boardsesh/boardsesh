@@ -375,8 +375,8 @@ work and native QA before claiming that contract works on Android.
 | `presentation`         | Looks like                                           | Use when                                                                                                                                 | Examples                                                                                                       |
 | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | _(none — pushed)_      | Full-screen, slides in from the side, back-navigable | A deep destination, **or** a full-screen interactive board (pan/pinch) where a modal's pan would fight the gestures                      | session detail; `holds` / `zone` / `setters` filters                                                           |
-| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb** and **`post-video`** on a regular-width iPad and on Android (see the worked example) |
-| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb** and **`post-video`** on a phone (each with an opaque backing to read as full-screen) |
+| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb**, **`post-video`** and **`share-video`** on a regular-width iPad and on Android (see the worked example) |
+| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb**, **`post-video`** and **`share-video`** on a phone (each with an opaque backing to read as full-screen) |
 | **`fullScreenModal`**  | Opaque full-screen cover                             | An immersive full-screen flow that is **not** presented over the iOS 26 native tab bar                                                   | no tab-root editing flow; nothing on a phone (`onboarding` moved to `transparentModal` in #5654) |
 
 ### Play drawer section controls
@@ -1006,6 +1006,11 @@ focus. The context is fixed by where the screen is registered.
 
 A screen that can only ever be inside the picker (`addBoardRoute('gym_map')`) names the `boards`
 copy directly.
+
+The moderation pages are root modals without a stack of their own, so the queue of reported climbers
+opens a profile through `app/moderation/climber/[userId].tsx`: a root `modal` of its own around the
+same profile, with Close in front (`modalClose` in `ModerationHeader.tsx`). `/users/[userId]` pushed
+there would be a page sheet too, but with no button to leave it.
 
 Sign-in has no copy: from inside the picker `openSignIn(router, stack)`
 (`src/lib/routing/open-sign-in.ts`) calls `router.dismissTo('/auth/login')`, which pops the picker

@@ -4,7 +4,7 @@ import type { VideoPostTarget } from './video-post-target';
 
 /**
  * Who gets to see a video on this climb. `owner` is a climb that is a draft or was hidden. `unknown`
- * is an account we couldn't ask about: then nothing here says "everyone".
+ * is an account or a climb we couldn't ask about: then nothing here says "everyone".
  */
 export type Audience = 'everyone' | 'followers' | 'wall' | 'owner' | 'unknown';
 
@@ -24,5 +24,8 @@ export function audienceOf(
   if (account.enabled && account.isPrivate) {
     return 'followers';
   }
-  return isSprayBoard(climb.boardName) ? 'wall' : 'everyone';
+  if (isSprayBoard(climb.boardName)) {
+    return 'wall';
+  }
+  return isHidden === null ? 'unknown' : 'everyone';
 }

@@ -6,7 +6,12 @@ import { render, waitFor } from '@testing-library/react';
 
 // Controllable share-intent state. Mutate fields per test; the mocked hook reads
 // them at call time.
-const shareState: { hasShareIntent: boolean; shareIntent: { webUrl: string | null; text: string | null } } = {
+type SharedIntent = {
+  webUrl: string | null;
+  text: string | null;
+  files?: { path: string; mimeType: string; size: number }[] | null;
+};
+const shareState: { hasShareIntent: boolean; shareIntent: SharedIntent } = {
   hasShareIntent: false,
   shareIntent: { webUrl: null, text: null },
 };
@@ -57,6 +62,16 @@ vi.mock('../toast-provider', () => ({
   useToast: () => ({ showToast: showToastMock }),
 }));
 
+// The opener and the intake have tests of their own; here it is about which way a share goes.
+const receiveVideoMock = vi.fn();
+vi.mock('../../lib/share-video/receive-video', () => ({
+  receiveVideo: (...args: unknown[]) => receiveVideoMock(...args),
+}));
+const openSharedVideoMock = vi.fn();
+vi.mock('../../components/share-video/use-open-shared-video', () => ({
+  useOpenSharedVideo: () => openSharedVideoMock(),
+}));
+
 import { ShareTargetProvider, extractSharedLink } from '../share-target-provider';
 
 const INSTAGRAM_LINK = 'https://instagram.com/reel/abc123';
@@ -71,6 +86,8 @@ beforeEach(() => {
   setParamsMock.mockReset();
   resetShareIntentMock.mockReset();
   showToastMock.mockReset();
+  receiveVideoMock.mockReset();
+  openSharedVideoMock.mockReset();
   storage.clear();
   segmentsState.value = [];
   shareState.hasShareIntent = false;
@@ -301,6 +318,51 @@ describe('ShareTargetProvider', () => {
     });
     expect(navigateMock).not.toHaveBeenCalled();
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
+  });
+});
+
+describe('a video from another app', () => {
+  const clip = { path: 'content://media/7', mimeType: 'video/mp4', size: 42 };
+  const share = (files: SharedIntent['files']) => {
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: null, text: null, files };
+  };
+
+  it.each([
+    ['signed in', true],
+    ['signed out', false],
+  ])('is taken in at once, %s, and never read as a link', (_who, isAuthenticated) => {
+    authState.isAuthenticated = isAuthenticated;
+    share([clip]);
+
+    renderProvider();
+
+    expect(receiveVideoMock).toHaveBeenCalledExactlyOnceWith(
+      { kind: 'one', path: clip.path, bytes: 42, mimeType: 'video/mp4' },
+      isAuthenticated,
+    );
+    expect(resetShareIntentMock).toHaveBeenCalledOnce();
+    expect(showToastMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('says so when there are two of them, instead of taking the first', () => {
+    share([clip, clip]);
+    renderProvider();
+    expect(receiveVideoMock).toHaveBeenCalledExactlyOnceWith({ kind: 'several' }, true);
+  });
+
+  it('leaves a link alone, which carries no files', () => {
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: INSTAGRAM_LINK, text: INSTAGRAM_LINK, files: null };
+    renderProvider();
+    expect(receiveVideoMock).not.toHaveBeenCalled();
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link: INSTAGRAM_LINK } });
+  });
+
+  it('has something on screen to open it with', () => {
+    renderProvider();
+    expect(openSharedVideoMock).toHaveBeenCalled();
   });
 });
 

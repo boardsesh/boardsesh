@@ -112,7 +112,7 @@ describe('Android status bar icons', () => {
     rerender(createElement(RootNavigationStack, null, 'screen'));
     expect(route.statusBarStyle).toBe('dark');
   });
-  it.each(['/profile-recap', '/compare', '/video', '/post-video'])(
+  it.each(['/profile-recap', '/compare', '/video', '/post-video', '/share-video'])(
     'stays light over the always-dark %s, then follows the theme again',
     (page) => {
       render(createElement(RootNavigationStack, null, 'screen'));

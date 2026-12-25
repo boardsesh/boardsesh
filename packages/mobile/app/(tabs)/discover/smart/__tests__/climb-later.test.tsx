@@ -110,6 +110,7 @@ vi.mock('../../../../../src/providers/queue-provider', () => ({ useIsSharedSessi
 vi.mock('../../../../../src/providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../../../src/providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 vi.mock('../../../../../src/lib/graphql/hooks', () => ({ useProfile: () => ({ data: { id: 'viewer' } }) }));
+vi.mock('../../../../../src/hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'viewer' }) }));
 vi.mock('../../../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({
     data: { uuid: 'mine', boardType: 'kilter', layoutId: 8, sizeId: 17, setIds: '26,27', angle: 40 },
@@ -171,6 +172,7 @@ vi.mock('../../../../../src/components/playlist', () => ({
   },
 }));
 
+import { setClimbLaterClearState } from '../../../../../src/lib/climb-later/climb-later-clear-state';
 import SmartPlaylistDetail from '../[type]';
 
 const listView = () => mocks.view as PlaylistDetailViewProps;
@@ -210,7 +212,10 @@ beforeEach(() => {
   holdSaves([HOMEWALL_SAVE, TENSION_SAVE], []);
   listClimbs([HOMEWALL_CLIMB, TENSION_CLIMB]);
 });
-afterEach(() => climbLaterStore.reset());
+afterEach(() => {
+  climbLaterStore.reset();
+  setClimbLaterClearState('idle');
+});
 
 describe('Climb later', () => {
   it('opens under its own name, without saying whose it is', () => {
@@ -324,6 +329,28 @@ describe('an empty Climb later', () => {
     const { getByText } = render(<SmartPlaylistDetail />);
     expect(listView().emptyState?.title).toBe('library.smart.climbLater.empty.sentTitle');
     expect(getByText('list-menu')).toBeTruthy();
+  });
+
+  it('says a clear is running and offers no second one, then keeps Clear list when it did not finish', () => {
+    holdSaves([], []);
+    listClimbs([]);
+    const { queryByText } = render(<SmartPlaylistDetail />);
+    act(() => setClimbLaterClearState('running'));
+    expect(listView().emptyState?.title).toBe('library.smart.climbLater.clear.running');
+    act(() => setClimbLaterClearState('unfinished'));
+    expect(listView().emptyState).toMatchObject({
+      title: 'library.smart.climbLater.empty.unfinishedTitle',
+      supporting: 'library.smart.climbLater.clear.unfinished',
+    });
+    expect(queryByText('list-menu')).toBeTruthy();
+  });
+
+  it('says so above the rows too, which are about to go', () => {
+    const { queryByText } = render(<SmartPlaylistDetail />);
+    expect(queryByText('list-menu')).toBeTruthy();
+    act(() => setClimbLaterClearState('running'));
+    expect(queryByText('library.smart.climbLater.clear.running')).toBeTruthy();
+    expect(queryByText('list-menu')).toBeNull();
   });
 
   it('offers Clear list when this phone cannot say what is held', () => {

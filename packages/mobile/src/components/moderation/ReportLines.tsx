@@ -12,10 +12,22 @@ type ReportLinesProps = {
   reason: string;
   /** What an admin did about it. Null while it waits. */
   outcome: string | null;
+  /** What else there is to know about it, a line each. */
+  more?: readonly string[];
+  /** What an admin wrote down about their answer. */
+  adminNote?: string | null;
 };
 
+const NOTHING: readonly string[] = [];
+
 /** One report in a queue. Who reported is for admins only, and whoever it is about never hears it. */
-export function ReportLines({ report: { note, reporter, createdAt }, reason, outcome }: ReportLinesProps) {
+export function ReportLines({
+  report: { note, reporter, createdAt },
+  reason,
+  outcome,
+  more = NOTHING,
+  adminNote = null,
+}: ReportLinesProps) {
   const { t } = useTranslation('video');
   const { systemColors } = useTheme();
   const who = reporter ? reporter.displayName?.trim() || t('compare.climber') : t('review.deletedAccount');
@@ -24,9 +36,15 @@ export function ReportLines({ report: { note, reporter, createdAt }, reason, out
     <View style={styles.report} accessible>
       <Text variant="subheadline">{reason}</Text>
       {note ? <Text>{note}</Text> : null}
+      {more.map((line) => (
+        <Text key={line} variant="footnote">
+          {line}
+        </Text>
+      ))}
       <Text variant="caption1" color={systemColors.secondaryLabel}>
         {about.filter(Boolean).join(' · ')}
       </Text>
+      {adminNote ? <Text variant="footnote">{adminNote}</Text> : null}
     </View>
   );
 }

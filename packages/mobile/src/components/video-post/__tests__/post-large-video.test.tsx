@@ -57,6 +57,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
       phone.cuts.push({ signal, progress: onProgress, end });
     }),
 }));
+vi.mock('../use-is-hidden', () => ({ useIsHidden: ({ isHidden }: { isHidden: boolean | null }) => isHidden }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({
   useKeepAwakeWhile: (...asked: unknown[]) => phone.awake.push(asked),
 }));

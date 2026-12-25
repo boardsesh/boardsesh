@@ -8,10 +8,15 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { topBarFor } from '../../theme/top-bar';
 import { AppMenu } from '../AppMenu';
+import type { AppMenuAction } from '../AppMenu.types';
 import { ShareIconButton } from '../ShareIconButton';
 import { useBlockClimber, type ClimberToBlock } from '../user-blocks/use-block-climber';
+import { useClimberReportWords } from '../user-reports/use-climber-report-words';
+import { useReportClimber } from '../user-reports/use-report-climber';
 
 type ShareProfile = ComponentProps<typeof ShareIconButton>;
+type OnReport = ReturnType<typeof useReportClimber>['open'];
+type MenuEntry = { action: AppMenuAction; run: () => void };
 
 type ProfileHeaderOptions = {
   /** Undefined until this climber has answered. */
@@ -21,51 +26,67 @@ type ProfileHeaderOptions = {
   share: ReturnType<typeof useProfileShareOptions>;
 };
 
-/**
- * What a climber's page has at the end of its bar: Share for a public one, and ⋯ on anybody else's.
- * Undefined when there is nothing, so the bar draws no empty button.
- */
-export function useProfileHeaderActions({
-  profile,
-  viewerId,
-  share,
-}: ProfileHeaderOptions): (() => ReactNode) | undefined {
+type ProfileHeader = {
+  /** Undefined when there is nothing, so the bar draws no empty button. */
+  headerRight: (() => ReactNode) | undefined;
+  /** What the ⋯ opens. Render it beside the page, whatever the page shows. */
+  sheet: ReactNode;
+};
+
+/** What a climber's page has at the end of its bar: Share for a public one, and ⋯ on anybody else's. */
+export function useProfileHeaderActions({ profile, viewerId, share }: ProfileHeaderOptions): ProfileHeader {
   const { id, displayName = null, avatarUrl = null } = profile ?? {};
   const isTheirs = id !== undefined && viewerId !== undefined && id !== viewerId;
-  return useMemo(() => {
+  const { open: onReport, sheet } = useReportClimber();
+  const headerRight = useMemo(() => {
     const climber = isTheirs ? { id, displayName, avatarUrl } : null;
     const { url } = share;
     if (climber === null && !url) {
       return undefined;
     }
-    return () => <ProfileHeaderActions share={url ? { ...share, url } : null} climber={climber} />;
-  }, [id, displayName, avatarUrl, isTheirs, share]);
+    return () => <ProfileHeaderActions share={url ? { ...share, url } : null} climber={climber} onReport={onReport} />;
+  }, [id, displayName, avatarUrl, isTheirs, share, onReport]);
+  return { headerRight, sheet };
 }
 
-function ProfileHeaderActions({ share, climber }: { share: ShareProfile | null; climber: ClimberToBlock | null }) {
+type ProfileHeaderActionsProps = { share: ShareProfile | null; climber: ClimberToBlock | null; onReport: OnReport };
+
+function ProfileHeaderActions({ share, climber, onReport }: ProfileHeaderActionsProps) {
   return (
     <View style={styles.row}>
       {share ? <ShareIconButton {...share} appearance="nativeHeader" /> : null}
-      {climber ? <ProfileMenu climber={climber} /> : null}
+      {climber ? <ProfileMenu climber={climber} onReport={onReport} /> : null}
     </View>
   );
 }
 
 /** The page under it shows what became of a block, so nothing more is said about it here. */
-function ProfileMenu({ climber }: { climber: ClimberToBlock }) {
+function ProfileMenu({ climber, onReport }: { climber: ClimberToBlock; onReport: OnReport }) {
   const { t } = useTranslation('settings');
   const { t: you } = useTranslation('you');
   const { variant } = useTheme();
-  const isBlocked = useIsBlocked(climber.id);
+  const isBlocked = useIsBlocked(climber.id) === true;
   const { words, isWorking, askToBlock, unblock } = useBlockClimber(climber);
-  const actions = useMemo(
+  const { action: reportWords } = useClimberReportWords();
+  const entries = useMemo<MenuEntry[]>(
     () => [
+      {
+        action: { label: reportWords(climber.displayName), systemIcon: 'flag' },
+        run: () => onReport(climber, isBlocked),
+      },
       isBlocked
-        ? { label: words.unblock, systemIcon: 'person.crop.circle.badge.checkmark', disabled: isWorking }
-        : { label: words.block, systemIcon: 'nosign', destructive: true, disabled: isWorking },
+        ? {
+            action: { label: words.unblock, systemIcon: 'person.crop.circle.badge.checkmark', disabled: isWorking },
+            run: () => void unblock(),
+          }
+        : {
+            action: { label: words.block, systemIcon: 'nosign', destructive: true, disabled: isWorking },
+            run: () => void askToBlock(),
+          },
     ],
-    [isBlocked, words, isWorking],
+    [reportWords, climber, onReport, isBlocked, words, isWorking, askToBlock, unblock],
   );
+  const actions = useMemo(() => entries.map(({ action }) => action), [entries]);
   return (
     <AppMenu
       iconName="more"
@@ -73,7 +94,7 @@ function ProfileMenu({ climber }: { climber: ClimberToBlock }) {
       anchorSize={topBarFor(variant).nativeBarGlyphFrame}
       accessibilityLabel={t('block.more', { name: climber.displayName?.trim() || you('mobile.unknownName') })}
       actions={actions}
-      onSelectIndex={() => void (isBlocked ? unblock() : askToBlock())}
+      onSelectIndex={(index) => entries[index]?.run()}
     />
   );
 }

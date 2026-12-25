@@ -9,11 +9,12 @@ import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { EmptyState } from '../EmptyState';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
+import type { ReviewState } from '../moderation/use-queue-decisions';
 import { PeopleActionRow } from '../privacy/PeopleActionRow';
 import { PeopleCardEdge, PeopleCardRow, PeopleCardSeparator } from '../privacy/PeopleCard';
 import { readableColumnStyle } from '../ReadableColumn';
 import { Text } from '../Text';
-import { VideoReviewCard, type ReviewActions, type ReviewState } from './VideoReviewCard';
+import { VideoReviewCard, type ReviewActions } from './VideoReviewCard';
 
 export type ReviewRow = { item: ReviewItem; state: ReviewState };
 

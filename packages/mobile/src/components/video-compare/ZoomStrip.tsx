@@ -36,8 +36,8 @@ type ZoomStripProps = {
   at: number;
   /** Hears how to stop this strip when something else takes over from a drag. */
   onStrip: (stopAt: (at: number) => void) => () => void;
-  /** A finger is moving one of the videos. */
-  isHeld: boolean;
+  /** One of the videos is being moved or played. */
+  isBusy: boolean;
   /** The lined-up moves in this video, in order. */
   pins: readonly number[];
   /** Numbers of the ones the spot on screen can't be next to. */
@@ -56,7 +56,7 @@ export const ZoomStrip = memo(function ZoomStrip({
   flipped,
   at,
   onStrip,
-  isHeld,
+  isBusy,
   pins,
   clashes,
   onSeek,
@@ -137,7 +137,7 @@ export const ZoomStrip = memo(function ZoomStrip({
                     flipped={flipped}
                     width={width}
                     spot={spot}
-                    paused={isHeld}
+                    paused={isBusy}
                   />
                 ) : null}
               </Animated.View>
