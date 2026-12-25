@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { climbLaterStore, nameSavesAsTapped, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import { GET_MY_CLIMB_LATER, type GetMyClimbLaterQueryResponse } from '@boardsesh/graphql/operations';
-import { getDatabaseHandle } from '../db';
+import { getDatabaseHandle, isSchemaReady, subscribeSchemaReady } from '../db';
 import { readClimbLaterLocal, withPhoneClimbLaterWrites } from '../db/queries/get-climb-later-local';
 import { startClimbLaterSession } from '../lib/climb-later/climb-later-session';
 import { getHttpClient } from '../lib/graphql/client';
@@ -43,7 +43,7 @@ function isUnknownToServer(error: unknown): boolean {
 
 /**
  * Keeps `climbLaterStore` filled for the signed-in climber. Mounted once, by
- * `ClimbActionsDataWrapper`.
+ * `ClimbActionsDataWrapper`, in a component of its own that renders nothing.
  *
  * SQLite answers whenever it holds the whole table, online too: it has the taps
  * still in the outbox and every send on this phone. The network is asked only
@@ -64,7 +64,26 @@ export function useClimbLaterLoader(): void {
     if (!userId) {
       return undefined;
     }
-    return startClimbLaterSession({ userId, queryClient, offlineEnabled: () => offlineEnabledRef.current });
+    const endSession = startClimbLaterSession({
+      userId,
+      queryClient,
+      offlineEnabled: () => offlineEnabledRef.current,
+    });
+    // The same account can come back, after the keychain failed to answer for a
+    // moment. What was read before then is stale, and the store ignores it.
+    void queryClient.resetQueries({ queryKey: localClimbLaterQueryKey(userId) });
+    void queryClient.resetQueries({ queryKey: myClimbLaterQueryKey(userId) });
+    // The database can open after the first read has given up on it. With no
+    // signal nothing else would ask again.
+    const stopWaiting = subscribeSchemaReady(() => {
+      if (isSchemaReady()) {
+        void queryClient.invalidateQueries({ queryKey: localClimbLaterQueryKey(userId) });
+      }
+    });
+    return () => {
+      stopWaiting();
+      endSession();
+    };
   }, [userId, queryClient]);
 
   const local = useQuery({

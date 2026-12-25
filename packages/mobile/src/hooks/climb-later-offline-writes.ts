@@ -1,5 +1,5 @@
 import { getLocalUserId, type OfflineDatabase, type SqlExecutor } from '@boardsesh/offline-sync';
-import { sendableSavedAt, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { savedAtOfRemoval, sendableSavedAt, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import type { AddClimbLaterInput, RemoveClimbLaterInput } from '@boardsesh/shared-schema';
 import { cancelMeasuredMutations, enqueueMeasuredMutation as enqueue } from '../offline/offline-write-context';
 import { runLocalWrite, runOrderedToggle } from '../offline/interactive-write';
@@ -39,10 +39,18 @@ function cancelQueuedWrites(txn: SqlExecutor, climb: ClimbLaterRef): Promise<voi
   );
 }
 
-/** Save a climb on this phone and queue it for the server, in one transaction. */
-export async function addClimbLaterLocal(db: OfflineDatabase, userId: string, save: ClimbLaterSave): Promise<void> {
+/**
+ * Save a climb on this phone and queue it for the server, in one transaction.
+ * Returns the id of the queued write, which the drainer's answer names.
+ */
+export async function addClimbLaterLocal(
+  db: OfflineDatabase,
+  userId: string,
+  save: ClimbLaterSave,
+): Promise<number | undefined> {
   const { boardType, climbUuid, angle, isMirror, savedAt } = save;
   const enqueueOutcome = newEnqueueOutcome();
+  let mutationId: number | undefined;
   await runOrderedToggle(db, TABLE, climbTarget(save), 'create', async (txn) => {
     const ownerUserId = await assertOwnDatabase(txn, userId);
     // As the server does: saving again moves the angle, mirror and time along.
@@ -65,39 +73,78 @@ export async function addClimbLaterLocal(db: OfflineDatabase, userId: string, sa
     enqueueOutcome.result = await enqueue(txn, TABLE, 'create', input, climbLaterAddKey(save), {
       reviveDeadLetter: true,
     });
+    const queued = await txn.getFirstAsync<{ id: number }>(
+      'SELECT id FROM pending_mutations WHERE idempotency_key = ?',
+      [climbLaterAddKey(save)],
+    );
+    mutationId = queued?.id;
   });
   reportEnqueueOutcome(TABLE, 'create', enqueueOutcome);
   notifyOutboxChanged();
+  return mutationId;
+}
+
+/** The saves a remove takes off: those named, and every other save of the same climb in SQLite. */
+async function uuidsToRemove(
+  txn: SqlExecutor,
+  boardType: string,
+  named: readonly ClimbLaterSave[],
+  savedAt: string | undefined,
+): Promise<string[]> {
+  const uuids = named.flatMap(({ climbUuid, canonicalUuid }) => [climbUuid, canonicalUuid ?? climbUuid]);
+  const rows = await txn.getAllAsync<{ climb_uuid: string }>(
+    `WITH named AS (SELECT value AS uuid FROM json_each(?)),
+       climb AS (
+         SELECT uuid FROM named
+         UNION SELECT canonical_climb_uuid FROM user_climb_later
+           WHERE board_type = ? AND canonical_climb_uuid IS NOT NULL AND climb_uuid IN (SELECT uuid FROM named))
+     SELECT climb_uuid FROM user_climb_later
+     WHERE board_type = ? AND saved_at <= COALESCE(?, saved_at)
+       AND (climb_uuid IN (SELECT uuid FROM climb) OR canonical_climb_uuid IN (SELECT uuid FROM climb))`,
+    [JSON.stringify(uuids), boardType, boardType, savedAt ?? null],
+  );
+  return [...new Set([...named.map(({ climbUuid }) => climbUuid), ...rows.map((row) => row.climb_uuid)])];
 }
 
 /**
- * Take a climb off. `save` is the entry being removed, not just its climb: a
- * newer save this phone has pulled since stays, here and on the server.
+ * Take a climb off. `saves` are the entries being removed, not just their climb:
+ * more than one when duplicates of it were saved too. All go up to the time of
+ * the newest, as on the server. A newer save this phone has pulled since stays,
+ * here and there.
+ *
+ * Each uuid gets its own remove in the outbox, though the server needs only one:
+ * the pull and the readers match a waiting write to a row by its uuid.
  */
 export async function removeClimbLaterLocal(
   db: OfflineDatabase,
   userId: string,
-  save: ClimbLaterRef & Pick<ClimbLaterSave, 'savedAt'>,
+  saves: readonly [ClimbLaterSave, ...ClimbLaterSave[]],
 ): Promise<void> {
-  const { boardType, climbUuid, savedAt } = save;
-  const enqueueOutcome = newEnqueueOutcome();
-  await runOrderedToggle(db, TABLE, climbTarget(save), 'delete', async (txn) => {
+  const { boardType } = saves[0];
+  // Without a time the server takes the climb off whenever it was saved, and so does this.
+  const savedAt = savedAtOfRemoval(saves);
+  let enqueueOutcomes: ReturnType<typeof newEnqueueOutcome>[] = [];
+  await runOrderedToggle(db, TABLE, climbTarget(saves[0]), 'delete', async (txn) => {
+    enqueueOutcomes = [];
     await assertOwnDatabase(txn, userId);
-    // Without a time the server takes the climb off whenever it was saved, and so does this.
-    const sentSavedAt = sendableSavedAt(savedAt);
-    await txn.runAsync(
-      'DELETE FROM user_climb_later WHERE board_type = ? AND climb_uuid = ? AND saved_at <= COALESCE(?, saved_at)',
-      [boardType, climbUuid, sentSavedAt ?? null],
-    );
-    // The remove is always queued, even when it cancelled the save: that save may
-    // already be on its way, and removing nothing is harmless.
-    await cancelQueuedWrites(txn, save);
-    const input: RemoveClimbLaterInput = { boardType, climbUuid, savedAt: sentSavedAt };
-    enqueueOutcome.result = await enqueue(txn, TABLE, 'delete', input, climbLaterRemoveKey(save), {
-      reviveDeadLetter: true,
-    });
+    for (const climbUuid of await uuidsToRemove(txn, boardType, saves, savedAt)) {
+      const climb = { boardType, climbUuid };
+      await txn.runAsync(
+        'DELETE FROM user_climb_later WHERE board_type = ? AND climb_uuid = ? AND saved_at <= COALESCE(?, saved_at)',
+        [boardType, climbUuid, savedAt ?? null],
+      );
+      // The remove is always queued, even when it cancelled the save: that save may
+      // already be on its way, and removing nothing is harmless.
+      await cancelQueuedWrites(txn, climb);
+      const input: RemoveClimbLaterInput = { boardType, climbUuid, savedAt };
+      const enqueueOutcome = newEnqueueOutcome();
+      enqueueOutcome.result = await enqueue(txn, TABLE, 'delete', input, climbLaterRemoveKey(climb), {
+        reviveDeadLetter: true,
+      });
+      enqueueOutcomes.push(enqueueOutcome);
+    }
   });
-  reportEnqueueOutcome(TABLE, 'delete', enqueueOutcome);
+  enqueueOutcomes.forEach((enqueueOutcome) => reportEnqueueOutcome(TABLE, 'delete', enqueueOutcome));
   notifyOutboxChanged();
 }
 

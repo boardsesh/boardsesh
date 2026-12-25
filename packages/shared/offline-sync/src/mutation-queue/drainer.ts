@@ -298,6 +298,8 @@ export type MutationDeliveryEvent = {
   tableName: string;
   operation: string;
   idempotencyKey: string;
+  /** This one write. A key comes back when its first write was cancelled. */
+  mutationId?: number;
   /** Shared entity identity when several queued writes refer to one climb. */
   entityKey?: string;
   status: 'acknowledged' | 'dead_letter';
@@ -437,6 +439,16 @@ export type DrainOptions = {
    */
   onMutationDeadLettered?: MutationDeadLetterReporter;
 };
+
+function deliveryOf(mutation: PendingMutation): Omit<MutationDeliveryEvent, 'status'> {
+  return {
+    tableName: mutation.table_name,
+    operation: mutation.operation,
+    idempotencyKey: mutation.idempotency_key,
+    mutationId: mutation.id,
+    ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+  };
+}
 
 function notifyMutationStatus(options: DrainOptions, event: MutationDeliveryEvent): void {
   try {
@@ -675,10 +687,7 @@ export async function drainMutationQueue(
           }
           queueInvalidationForTable(invalidations, mutation.table_name);
           notifyMutationStatus(options, {
-            tableName: mutation.table_name,
-            operation: mutation.operation,
-            idempotencyKey: mutation.idempotency_key,
-            ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+            ...deliveryOf(mutation),
             status: 'acknowledged',
           });
         } catch (error: unknown) {
@@ -789,10 +798,7 @@ export async function drainMutationQueue(
             const outcome = await runLocalWriteWithRetry(() => settleDroppedWrite(db, mutation, error));
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
-              tableName: mutation.table_name,
-              operation: mutation.operation,
-              idempotencyKey: mutation.idempotency_key,
-              ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+              ...deliveryOf(mutation),
               status: 'acknowledged',
               ...outcome,
             });
@@ -809,10 +815,7 @@ export async function drainMutationQueue(
             queueInvalidationForTable(invalidations, mutation.table_name);
             if (status === 'dead_letter') {
               notifyMutationStatus(options, {
-                tableName: mutation.table_name,
-                operation: mutation.operation,
-                idempotencyKey: mutation.idempotency_key,
-                ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+                ...deliveryOf(mutation),
                 status,
               });
               notifyDeadLetter(options, {
@@ -836,10 +839,7 @@ export async function drainMutationQueue(
             }
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
-              tableName: mutation.table_name,
-              operation: mutation.operation,
-              idempotencyKey: mutation.idempotency_key,
-              ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+              ...deliveryOf(mutation),
               status: 'dead_letter',
             });
             notifyDeadLetter(options, {

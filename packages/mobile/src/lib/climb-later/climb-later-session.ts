@@ -1,6 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { climbLaterToggled, type ClimbLaterSource } from '@boardsesh/analytics';
-import { climbLaterStore, sendableSavedAt, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import {
+  climbLaterStore,
+  savedAtOfRemoval,
+  sendableSavedAt,
+  type ClimbLaterRef,
+  type ClimbLaterSave,
+} from '@boardsesh/climb-actions';
 import {
   ADD_CLIMB_LATER,
   REMOVE_CLIMB_LATER,
@@ -11,7 +17,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import { CLIMB_LATER_FULL, hasGraphqlErrorCode, TABLE_INVALIDATE_KEYS } from '@boardsesh/offline-sync';
 import { getDatabaseHandle } from '../../db';
-import { addClimbLaterLocal, climbLaterAddKey, removeClimbLaterLocal } from '../../hooks/climb-later-offline-writes';
+import { addClimbLaterLocal, removeClimbLaterLocal } from '../../hooks/climb-later-offline-writes';
 import { scheduleDrain } from '../../hooks/use-offline-mutations';
 import { subscribeMutationDelivery } from '../../offline/mutation-delivery-store';
 import { offlineWriteFetch } from '../../offline/offline-write-transport';
@@ -62,15 +68,23 @@ export type ClimbLaterTap = {
 
 let activeSession: ClimbLaterSession | null = null;
 
-/** Saves in the outbox that the server may still refuse, by their outbox key. */
-const queuedSaves = new Map<string, { save: ClimbLaterSave; onFailure?: OnClimbLaterFailure }>();
+/**
+ * Saves in the outbox that the server may still refuse, by the id of the queued
+ * write. Not by climb: the answer to a first save can arrive after a second one.
+ */
+const queuedSaves = new Map<number, { save: ClimbLaterSave; onFailure?: OnClimbLaterFailure }>();
 
-function onSaveDelivered(idempotencyKey: string, refusedWith: string | undefined): void {
-  const queued = queuedSaves.get(idempotencyKey);
-  queuedSaves.delete(idempotencyKey);
+function onSaveDelivered(mutationId: number, refusedWith: string | undefined): void {
+  const queued = queuedSaves.get(mutationId);
+  queuedSaves.delete(mutationId);
   // The list is read again after a drain, but that is a request where SQLite
-  // cannot answer yet. A climb sent meanwhile is off the list already.
-  if (queued && refusedWith === CLIMB_LATER_FULL && climbLaterStore.getSave(queued.save)) {
+  // cannot answer yet. A climb sent meanwhile is off the list already, and one
+  // saved again is another save.
+  if (
+    queued &&
+    refusedWith === CLIMB_LATER_FULL &&
+    climbLaterStore.getSave(queued.save)?.savedAt === queued.save.savedAt
+  ) {
     climbLaterStore.beginToggle(queued.save, undefined).settle(true);
     queued.onFailure?.('full');
   }
@@ -81,9 +95,9 @@ export function startClimbLaterSession(session: ClimbLaterSession): () => void {
   activeSession = session;
   queuedSaves.clear();
   climbLaterStore.reset();
-  const stopDeliveries = subscribeMutationDelivery(({ tableName, idempotencyKey, status, refusedWith }) => {
-    if (tableName === 'user_climb_later' && status === 'acknowledged') {
-      onSaveDelivered(idempotencyKey, refusedWith);
+  const stopDeliveries = subscribeMutationDelivery(({ tableName, mutationId, status, refusedWith }) => {
+    if (tableName === 'user_climb_later' && status === 'acknowledged' && mutationId !== undefined) {
+      onSaveDelivered(mutationId, refusedWith);
     }
   });
   return () => {
@@ -130,9 +144,11 @@ async function writeSave(
 ): Promise<void> {
   const db = getDatabaseHandle();
   if (session.offlineEnabled() && db) {
-    // First, because a drain already running can send the save as soon as it is queued.
-    queuedSaves.set(climbLaterAddKey(save), { save, onFailure });
-    await addClimbLaterLocal(db, session.userId, save);
+    const mutationId = await addClimbLaterLocal(db, session.userId, save);
+    // In time for a drain that is already running: it has a request to make first.
+    if (mutationId !== undefined && activeSession === session) {
+      queuedSaves.set(mutationId, { save, onFailure });
+    }
     scheduleDrain(db, session.queryClient, offlineWriteFetch);
     return;
   }
@@ -145,17 +161,21 @@ async function writeSave(
   refreshList(session);
 }
 
-async function writeRemoval(session: ClimbLaterSession, save: ClimbLaterSave): Promise<void> {
+async function writeRemoval(
+  session: ClimbLaterSession,
+  saves: readonly [ClimbLaterSave, ...ClimbLaterSave[]],
+): Promise<void> {
   const db = getDatabaseHandle();
   if (session.offlineEnabled() && db) {
-    await removeClimbLaterLocal(db, session.userId, save);
+    await removeClimbLaterLocal(db, session.userId, saves);
     scheduleDrain(db, session.queryClient, offlineWriteFetch);
     return;
   }
-  const { boardType, climbUuid, savedAt } = save;
-  await writeOverNetwork(session, save, () =>
+  // One is enough here: the server takes every duplicate of the climb off with it.
+  const { boardType, climbUuid } = saves[0];
+  await writeOverNetwork(session, saves[0], () =>
     getHttpClient().request<RemoveClimbLaterMutationResponse, RemoveClimbLaterMutationVariables>(REMOVE_CLIMB_LATER, {
-      input: { boardType, climbUuid, savedAt: sendableSavedAt(savedAt) },
+      input: { boardType, climbUuid, savedAt: savedAtOfRemoval(saves) },
     }),
   );
   refreshList(session);
@@ -188,8 +208,8 @@ export function toggleClimbLater(
     return null;
   }
   const { boardType, climbUuid, angle = null, isMirror } = target;
-  const current = climbLaterStore.getSave(target);
-  const next: ClimbLaterSave | undefined = current
+  const [newest, ...older] = climbLaterStore.getSavesOf(target);
+  const next: ClimbLaterSave | undefined = newest
     ? undefined
     : { boardType, climbUuid, angle, isMirror: isMirror ?? false, savedAt: new Date().toISOString() };
   const toggle = climbLaterStore.beginToggle(target, next);
@@ -214,5 +234,5 @@ export function toggleClimbLater(
   if (next) {
     return { action, saved: settle(writeSave(session, next, onFailure)) };
   }
-  return { action, saved: settle(writeRemoval(session, current as ClimbLaterSave)) };
+  return { action, saved: settle(writeRemoval(session, [newest, ...older])) };
 }

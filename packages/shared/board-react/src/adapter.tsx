@@ -25,6 +25,7 @@ export type OfflineMutationDelivery = {
   tableName: string;
   operation: string;
   idempotencyKey: string;
+  mutationId?: number;
   entityKey?: string;
   status: 'acknowledged' | 'dead_letter';
   refusedWith?: string;

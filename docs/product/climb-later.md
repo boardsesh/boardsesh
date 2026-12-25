@@ -100,9 +100,11 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 **A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).
 
+**Reads.** One component that renders nothing keeps the store filled (`ClimbLaterLoader`). It reads again when a session starts, when the database opens after a first read gave up on it, and when a tick changes. A read from before the session is ignored. Ticks are only read when something is held.
+
 **A send** takes a climb off without a request. The list is worked out again from SQLite whenever `['localTicks']` is refreshed, which every logged, edited, deleted or pulled tick does. `myClimbLater` is deliberately not refreshed by a tick. A tick that went straight to the server tells the store itself (`noteTick`).
 
-**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing either takes the climb off. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, read from `syncClimbLater`. The resolver does not send that column yet. Until it does, for a save of a duplicate read from SQLite:
+**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing the climb on any of its rows takes off every save of it, up to the time of the newest, in the store and in SQLite (`getSavesOf`, `removeClimbLaterLocal`). The outbox gets one remove for each uuid, because the pull and the readers match a waiting write to a row by its uuid. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, read from `syncClimbLater`. The resolver does not send that column yet. Until it does, for a save of a duplicate read from SQLite:
 
 - only the tapped row reads as saved, not the climb the server shows;
 - a send takes it off when it is logged, and it comes back once that tick is pulled, because pulled ticks name the climb the server shows.
