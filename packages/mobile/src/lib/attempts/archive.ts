@@ -7,6 +7,7 @@ import { PersonalSync } from './personal-sync';
 import { finishRemoval } from './cleanup';
 import { Catalog, parseRow } from './catalog';
 import { notifyArchive } from './changes';
+import { recoverLateTakes } from './late-take';
 import {
   discardReview,
   editReview,
@@ -44,6 +45,7 @@ export async function openArchive(current: () => boolean) {
     await catalog.initialize(key);
     const archive = new Archive(owner, key, root, catalog, current, () => database.closeAsync());
     await archive.recover();
+    void recoverLateTakes(archive);
     return archive;
   } catch {
     await database.closeAsync();
@@ -119,7 +121,16 @@ export class Archive {
         return null;
       }
       const file = this.movie(id);
-      return file.exists && file.size > 0 ? file.uri : null;
+      if (!file.exists) {
+        return null;
+      }
+      // A saved comparison can open directly, before any project or inbox list.
+      // Only two primary-key lookups, with no JSON decoding or directory walk.
+      const row = this.catalog.db.getFirstSync<{ bytes: number }>(
+        "SELECT bytes FROM clips WHERE id=? AND state='ready' UNION ALL SELECT bytes FROM review WHERE id=? AND state='ready'",
+        [id, id],
+      );
+      return row && row.bytes > 0 && file.size === row.bytes ? file.uri : null;
     } catch {
       return null;
     }
@@ -149,6 +160,9 @@ export class Archive {
           if (clip.local !== playable) {
             await this.catalog.setState(clip.id, playable ? 'ready' : 'missing');
             clip.local = playable;
+            if (playable) {
+              this.finishRepair(clip.id);
+            }
           }
         } catch {
           // The device may have locked. Retry on next access.
@@ -327,9 +341,44 @@ export class Archive {
     });
   }
 
+  /** Called on the archive queue, after validating the replacement against the synced digest. */
+  async installDownload(id: string, copy: File, digest: string) {
+    const row = await this.catalog.find(id);
+    this.assertCurrent();
+    if (row?.digest !== digest || !row.synced || !['remote', 'ready', 'missing'].includes(row.state)) {
+      throw new Error('Recording changed');
+    }
+    const { bytes } = parseRow(row);
+    const previous = this.movie(id);
+    if (previous.exists) {
+      // A prior install may already have completed its move before the app stopped.
+      if (previous.size >= bytes) {
+        throw new Error('Existing file');
+      }
+      // Keep the truncated bytes separate from camera and picker staging
+      // until the verified replacement and its SQLite state are durable.
+      const backup = new File(this.root, id + '.repair');
+      if (backup.exists) {
+        throw new Error('Existing recovery file');
+      }
+      await previous.move(backup);
+      this.assertCurrent();
+    }
+    await copy.move(this.movie(id));
+    await this.markDownloaded(id);
+  }
+
   async markDownloaded(id: string) {
     await this.catalog.setState(id, 'ready');
     this.damaged.delete(id);
+    this.finishRepair(id);
+  }
+
+  finishRepair(id: string) {
+    const backup = new File(this.root, id + '.repair');
+    if (backup.exists && this.uri(id)) {
+      backup.delete();
+    }
   }
 
   async download(id: string): Promise<string> {
@@ -371,6 +420,8 @@ export class Archive {
       for (const entry of new Directory(this.root).list()) {
         if (entry instanceof File && entry.name.startsWith('.transfer-') && validId(entry.name.slice(10))) {
           entry.delete();
+        } else if (entry instanceof File && entry.name.endsWith('.repair') && validId(entry.name.slice(0, -7))) {
+          this.finishRepair(entry.name.slice(0, -7));
         }
       }
     } catch {

@@ -37,6 +37,8 @@ export async function testCatalog() {
   const catalog = new Catalog({
     execAsync: async (sql) => db.exec(sql),
     runAsync: async (sql, binds) => db.prepare(sql).run(...binds),
+    getFirstSync: <Result>(sql: string, binds: (string | number | null)[]) =>
+      (db.prepare(sql).get(...binds) as Result) ?? null,
     getFirstAsync: async <Result>(sql: string, binds: (string | number | null)[]) =>
       (db.prepare(sql).get(...binds) as Result) ?? null,
     getAllAsync: async <Result>(sql: string, binds: (string | number | null)[]) =>

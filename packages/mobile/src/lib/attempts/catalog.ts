@@ -2,6 +2,7 @@ import { readClip, type Attempt, type AttemptQuery, type Clip, type ProjectKey, 
 
 type Bind = string | number | null;
 export type CatalogDb = {
+  getFirstSync<Result>(sql: string, params: Bind[]): Result | null;
   execAsync(sql: string): Promise<void>;
   runAsync(sql: string, params: Bind[]): Promise<unknown>;
   getFirstAsync<Result>(sql: string, params: Bind[]): Promise<Result | null>;

@@ -32,19 +32,23 @@ export async function importAttempts(archive: Destination, project: AttemptProje
   const picked = await pickVideos(10);
   // A camera-roll video can be years older than the active board session.
   const target = project.tickUuid ? project : { ...project, sessionId: null };
-  let saved = 0;
-  for (const { uri } of picked) {
-    if (!archive.current()) {
-      break;
+  try {
+    let saved = 0;
+    for (const { uri } of picked) {
+      if (!archive.current()) {
+        break;
+      }
+      try {
+        await saveTake(archive, target, uri);
+        saved += 1;
+      } catch {
+        // One unreadable file need not stop the next. The camera-roll originals stay in place.
+      }
     }
-    try {
-      await saveTake(archive, target, uri);
-      saved += 1;
-    } catch {
-      // One unreadable file need not stop the next. The camera-roll originals stay in place.
-    }
+    return { saved, total: picked.length };
+  } finally {
+    discardPickerCopies(picked);
   }
-  return { saved, total: picked.length };
 }
 
 /** Photos can return a mix of playable, blank and inaccessible assets. Probe only one at a time. */
@@ -81,13 +85,21 @@ export async function importForReview(
     }
     return { imported, total: picked.length };
   } finally {
-    // The picker materializes the full selection up front. Dispose only its cache
-    // copies, including those we never reached after a switch or interrupted read.
-    const cache = Paths.cache.uri.replace(/\/?$/, '/');
-    for (const { uri } of picked) {
-      if (uri.startsWith(cache) && !uri.includes('..')) {
-        discardVideo(uri);
-      }
-    }
+    discardPickerCopies(picked);
+  }
+}
+
+// Both pickers materialize a batch up front, including videos never reached after
+// a switch or interrupted read. A camera take is discarded only on confirmation.
+function discardPickerCopies(picked: readonly { uri: string }[]) {
+  for (const { uri } of picked) {
+    discardCachedVideo(uri);
+  }
+}
+
+export function discardCachedVideo(uri: string) {
+  const cache = Paths.cache.uri.replace(/\/?$/, '/');
+  if (uri.startsWith(cache) && !/\.\.|%2e/i.test(uri)) {
+    discardVideo(uri);
   }
 }

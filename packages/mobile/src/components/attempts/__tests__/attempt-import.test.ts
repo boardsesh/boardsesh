@@ -54,6 +54,27 @@ describe('Saving recordings and imports', () => {
     );
   });
 
+  it('discards failed and unprocessed project picker files only inside the app cache', async () => {
+    picker.pick.mockResolvedValue([
+      { uri: 'file:///cache/ImagePicker/broken' },
+      { uri: 'file:///cache/ImagePicker/pending' },
+      { uri: 'file:///library/original' },
+      { uri: 'file:///cache-backup/image' },
+      { uri: 'file:///cache/../library/original' },
+      { uri: 'file:///cache/%2E%2e/library/original' },
+    ]);
+    picker.inspect.mockImplementationOnce(() => {
+      archive.current.mockReturnValue(false);
+      throw new Error('Unreadable');
+    });
+    expect(await importAttempts(archive, project)).toEqual({ saved: 0, total: 6 });
+    expect(picker.inspect).toHaveBeenCalledOnce();
+    expect(picker.discard.mock.calls.flat()).toEqual([
+      'file:///cache/ImagePicker/broken',
+      'file:///cache/ImagePicker/pending',
+    ]);
+  });
+
   it('does not place a historical video in a live session or guess that it was a send', async () => {
     picker.pick.mockResolvedValue([{ uri: 'old' }]);
     await importAttempts(archive, project);

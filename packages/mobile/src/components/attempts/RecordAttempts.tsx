@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { AppState, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
+import { reserveLateTake } from '../../lib/attempts/late-take';
 import { loadBoardCodeCamera, type BoardCodeCamera } from '../../lib/board-code-scanner/camera-module';
 import { useRecheckOnForeground } from '../../lib/board-code-scanner/use-recheck-on-foreground';
 import { nowMs } from '../../lib/clock';
@@ -17,10 +18,10 @@ import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
 import type { MyAttemptsProps } from './MyAttempts';
-import { saveTake } from './attempt-import';
+import { discardCachedVideo, saveTake } from './attempt-import';
 
-type Take = { uri: string; started: number };
-type Stage = 'ready' | 'recording' | 'saving';
+type Take = { uri: string; started: number; preserve: (uri: string) => void };
+type Stage = 'ready' | 'recording' | 'stopping' | 'saving';
 
 export function RecordAttempts(props: MyAttemptsProps) {
   const camera = loadBoardCodeCamera();
@@ -43,7 +44,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
   const { t: common } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
   const focused = useIsFocused();
-  const [active, setActive] = useState(AppState.currentState !== 'background');
+  const [active, setActive] = useState(AppState.currentState === 'active');
   const cameraRef = useRef<ComponentRef<typeof CameraView>>(null);
   const [ready, setReady] = useState(false);
   const [stage, setStage] = useState<Stage>('ready');
@@ -53,30 +54,52 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
   const [pending, setPending] = useState<Take | null>(null);
   const [front, setFront] = useState(false);
   const busy = useRef(false);
+  const recording = useRef(false);
   const shooting = stage === 'recording';
   const canShow = active && focused && permission?.granted === true;
+  // Expo settles recordAsync in its native file-finalization callback. Unmounting
+  // the view at stopRecording rejects the promise before that callback on iOS.
+  const mounted = canShow || shooting || stage === 'stopping';
   useKeepAwakeWhile(canShow, 'attempt-camera');
-  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: !!pending, busy: stage !== 'ready', onClose });
+  const { requestClose } = useUnsavedSheetGuard({
+    visible: true,
+    dirty: !!pending,
+    busy: stage !== 'ready',
+    onClose,
+    onDiscard: () => {
+      if (pending && archive.current()) {
+        discardCachedVideo(pending.uri);
+      }
+    },
+  });
 
   const stop = useCallback(() => {
+    if (!recording.current) {
+      return;
+    }
+    recording.current = false;
+    setStage('stopping');
     cameraRef.current?.stopRecording();
-    setStage('saving');
   }, []);
   useEffect(() => {
     const observer = AppState.addEventListener('change', (state) => {
       if (state !== 'active') {
-        if (shooting) {
-          stop();
-        }
-        setReady(false);
+        stop();
       }
       setActive(state === 'active');
     });
     return () => observer.remove();
-  }, [shooting, stop]);
+  }, [stop]);
+  useEffect(() => {
+    if (!canShow) {
+      stop();
+    }
+    if (!mounted) {
+      setReady(false);
+    }
+  }, [canShow, mounted, stop]);
   useEffect(() => {
     if (!focused) {
-      setReady(false);
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -90,10 +113,28 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
     return () => back.remove();
   }, [focused, requestClose, shooting, stop]);
 
+  // A failed save remains retryable while this account is active. If the
+  // account retires instead, keep that finalized take with its original owner.
+  useEffect(
+    () => () => {
+      if (pending && !busy.current && !archive.current()) {
+        pending.preserve(pending.uri);
+      }
+    },
+    [archive, pending],
+  );
+
   const save = async (take: Take) => {
     setStage('saving');
     setPending(take);
-    await saveTake(archive, project, take.uri, take.started);
+    try {
+      await saveTake(archive, project, take.uri, take.started);
+    } catch (error) {
+      if (!archive.current()) {
+        take.preserve(take.uri);
+      }
+      throw error;
+    }
     setPending(null);
     setSaved((count) => count + 1);
   };
@@ -118,15 +159,22 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
       setDuration(0);
       setStage('recording');
       const started = nowMs();
+      const preserve = reserveLateTake(archive, project, started);
+      recording.current = true;
       const take = await cameraRef.current.recordAsync({ maxFileSize: free });
+      recording.current = false;
       if (!take || !archive.current()) {
+        if (take) {
+          preserve(take.uri);
+        }
         setFailed(true);
         return;
       }
-      await save({ uri: take.uri, started });
+      await save({ uri: take.uri, started, preserve });
     } catch {
       setFailed(true);
     } finally {
+      recording.current = false;
       setStage('ready');
       busy.current = false;
     }
@@ -157,7 +205,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
       <>
         <Button
           title={pending ? common('actions.retry') : record}
-          loading={stage === 'saving'}
+          loading={stage === 'saving' || stage === 'stopping'}
           disabled={stage !== 'ready' || (!pending && !ready)}
           onPress={() => void start()}
           size="large"
@@ -188,8 +236,8 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
         subtitle={t('compare.angle', { angle: project.angle })}
         leading={{ kind: 'back', onPress: requestClose, disabled: stage !== 'ready' }}
       />
-      {canShow ? (
-        <PostHogMaskView style={styles.fill}>
+      {mounted ? (
+        <PostHogMaskView style={[styles.fill, !canShow && styles.hidden]}>
           <CameraView
             key={String(front)}
             ref={cameraRef}
@@ -232,6 +280,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  hidden: { opacity: 0 },
   bounded: { flexGrow: 0, maxHeight: '48%' },
   controls: { padding: spacing[4], gap: spacing[2] },
 });

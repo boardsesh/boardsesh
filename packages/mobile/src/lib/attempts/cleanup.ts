@@ -81,9 +81,11 @@ export async function finishRemoval(archive: Archive, id: string) {
   if (movie.exists) {
     movie.delete();
   }
-  const partial = new File(archive.root, id + '.incoming');
-  if (partial.exists) {
-    partial.delete();
+  for (const extension of ['.incoming', '.repair']) {
+    const partial = new File(archive.root, id + extension);
+    if (partial.exists) {
+      partial.delete();
+    }
   }
   await archive.catalog.db.runAsync("DELETE FROM clips WHERE id=? AND state='removing'", [id]);
 }
