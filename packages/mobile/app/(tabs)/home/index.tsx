@@ -291,11 +291,7 @@ export default function HomeTab() {
       pageGateRef.current.release(pageSource);
     });
   }, [feedVisible, feed.hasNextPage, feed.isFetchingNextPage, feed.fetchNextPage, pageSource]);
-  const handleEndReached = useEndReachedWhileFocused(() => {
-    if (!requiresManualPage) {
-      loadNextPage();
-    }
-  });
+  const handleEndReached = useEndReachedWhileFocused(() => (requiresManualPage ? undefined : loadNextPage()));
 
   const sessionCardVisible = sectionLayout.visible.session;
   const playlistsVisible = sectionLayout.visible.playlists;
