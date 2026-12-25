@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { BoardAdapter } from '@boardsesh/board-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { OFFLINE_LOCAL_WRITE_BUDGET_MS, beginGlobalPurge, WriteQueueTimeoutError } from '@boardsesh/offline-sync';
+import { answered } from '../../lib/graphql/__tests__/helpers/failing-server';
 import {
   credential,
   drainMutationQueueMock,
@@ -239,6 +240,16 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
     // Nothing was queued, so there is nothing to drain or pull.
     expect(triggerSyncMock).not.toHaveBeenCalled();
     expect(drainMutationQueueMock).not.toHaveBeenCalled();
+  });
+
+  it('sends neither a request nor the words of the server to analytics', async () => {
+    // Longer than the text we send, so the request itself would be cut off.
+    writeTickLocalMock.mockRejectedValue(await answered([{ message: `Kim ${'said so '.repeat(40)}` }]));
+    await saveTick();
+    expect(trackMock).toHaveBeenCalledWith(
+      SHARED_EVENTS.OfflineTickLocalWriteFailed,
+      expect.objectContaining({ error: 'GraphQL ReportClimber failed: status 200' }),
+    );
   });
 
   it('reports fell_through when the degrade also fails', async () => {

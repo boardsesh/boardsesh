@@ -57,6 +57,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   isVideoCutAvailable: () => false,
   isVideoEditAvailable: () => false,
+  isVideoOpeningAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
@@ -99,6 +100,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: (post: unknown) => (post ? phone.ownStill : null) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {
     phone.opened = onOpened;

@@ -59,7 +59,10 @@ export async function drawClip({
     const standing = await waitForStickers(stopping.signal);
     check();
     const drawing = drawingOf(edit, aspect, standing);
-    for (const { id, width } of drawing.layers) {
+    // The one before the video fills the frame from side to side.
+    const { opening } = drawing;
+    const wanted = opening ? [...drawing.layers, { id: opening.id, width: 1 }] : drawing.layers;
+    for (const { id, width } of wanted) {
       const picture = await takePicture(standing[id].view, pictureWidth(width * drawing.frame.width, standing[id]));
       pictures[id] = picture.uri;
       check();

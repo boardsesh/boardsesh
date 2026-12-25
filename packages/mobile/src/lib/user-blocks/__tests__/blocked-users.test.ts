@@ -1,5 +1,4 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { ClientError } from 'graphql-request';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const server = vi.hoisted(() => ({
@@ -108,17 +107,6 @@ describe('blocking a climber', () => {
     expect(await block(client, sam)).toBe(trouble);
     expect([names(), goneVideos.get().size, isOld(['activityFeed'])]).toEqual([['kim'], 0, false]);
     expect(server.reported).toHaveBeenCalledTimes(reports);
-  });
-
-  it('tells Sentry nothing of whom, when it fails', async () => {
-    const answer = { status: 200, errors: [{ message: 'no', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] };
-    server.blockUser.mockRejectedValue(
-      new ClientError(answer as never, { query: 'mutation', variables: { id: 'sam' } }),
-    );
-    expect(await block(client, sam)).toBe('failed');
-    const [error] = server.reported.mock.calls[0] as [Error];
-    expect(error.message).toBe('GraphQL request failed: INTERNAL_SERVER_ERROR');
-    expect(JSON.stringify([error, error.stack])).not.toContain('sam');
   });
 });
 

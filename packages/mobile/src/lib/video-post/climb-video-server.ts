@@ -28,7 +28,7 @@ export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, uploa
 
 export const climbVideoServer: PostEngineIO['server'] = {
   async post(post) {
-    const { id, climb, edit, clipMs, bytes } = post;
+    const { id, climb, boardUuid, edit, clipMs, bytes } = post;
     const upload = await postClimbVideo({
       id,
       boardName: climb.boardName,
@@ -37,6 +37,7 @@ export const climbVideoServer: PostEngineIO['server'] = {
       isMirror: climb.isMirror,
       bytes,
       ...toPostInput(edit, clipMs),
+      ...(boardUuid === null ? null : { boardUuid }),
     });
     return readTicket(post, upload);
   },

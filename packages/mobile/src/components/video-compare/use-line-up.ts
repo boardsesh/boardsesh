@@ -69,6 +69,9 @@ export type LineUp = {
   /** Both videos are going through the match on screen, over and over. */
   isPlaying: boolean;
   togglePlay: () => void;
+  /** How fast it goes through the match. */
+  speed: number;
+  setSpeed: (rate: number) => void;
   /** One video on its own. */
   seek: Record<Side, (to: number) => void>;
   /** Both videos, to a moment on the course. */
@@ -105,7 +108,7 @@ export function useLineUp(
   const cameFrom = useRef({ timeline, playhead: 0 });
   // Read by drags that are still on their way when the step closes.
   const lining = useRef(false);
-  const { isPlaying, play, stop } = useMatchPreview({ deck, players, seconds });
+  const { isPlaying, play, stop, speed, setSpeed } = useMatchPreview({ deck, players, seconds });
   // Before a finger takes a video, both are back on the match.
   const { isHeld, onHold, letGo, onStrip, stopStrips } = useLineUpHolds(players, lining, stop);
 
@@ -356,6 +359,8 @@ export function useLineUp(
     onStrip,
     isPlaying,
     togglePlay,
+    speed,
+    setSpeed,
     seek,
     seekBoth,
     goToMove,

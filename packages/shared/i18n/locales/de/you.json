@@ -583,7 +583,8 @@
       },
       "edit": {
         "sections": "Bereiche bearbeiten",
-        "description": "Wähle, was dein Profil zeigt und in welcher Reihenfolge."
+        "description": "Wähle, was dein Profil zeigt und in welcher Reihenfolge.",
+        "footnote": "Wenn du einen Bereich ausblendest, ändert sich nur, was du siehst."
       },
       "detail": {
         "emptyTitle": "Noch nichts da",

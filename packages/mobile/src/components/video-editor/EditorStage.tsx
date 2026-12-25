@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 're
 import { PostHogMaskView } from 'posthog-react-native';
 import {
   ALL_OF_IT,
+  cardOf,
   DESIGN_FRAME,
   layoutOf,
   placeVideo,
@@ -19,6 +20,7 @@ import { fitInside, type Rect } from '../video-compare/stage-layout';
 import { useStageSize } from '../video-compare/use-stage-size';
 import type { StickerClimb } from './sticker-climb';
 import type { LaidSticker, StickerSizes } from './sticker-geometry';
+import { PlacedCard } from './PlacedCard';
 import { PlacedSticker, type StickerSightings, type StickerStage } from './PlacedSticker';
 import { StickerOutline } from './StickerOutline';
 import { useFocusGesture } from './use-focus-gesture';
@@ -82,7 +84,12 @@ function Stage({
   onStickerShown,
   onStickerFailed,
 }: EditorStageProps & { frame: Rect }) {
-  const stickers = useMemo(() => stickersOf(edit), [edit]);
+  const cardId = cardOf(edit)?.id ?? null;
+  const cardMs = cardOf(edit)?.ms ?? 0;
+  const { startMs } = edit.trim;
+  /** The ones on the video. The board before it has a place of its own. */
+  const stickers = useMemo(() => stickersOf(edit).filter(({ id }) => id !== cardId), [edit, cardId]);
+  const card = useMemo(() => (cardId === null ? null : { id: cardId, untilMs: startMs }), [cardId, startMs]);
   const layout = layoutOf(edit, aspect);
 
   // The fingers write these, and the edit follows once they are gone.
@@ -111,6 +118,8 @@ function Stage({
     laid,
     sizes,
     chosen: chosenNow,
+    playhead,
+    card,
     onGrab: grab,
     onPlace: place,
     onTap: tap,
@@ -150,6 +159,20 @@ function Stage({
                   onStickerFailed={onStickerFailed}
                 />
               ))}
+          {isPlain || !card ? null : (
+            <PlacedCard
+              id={card.id}
+              ms={cardMs}
+              climb={climb}
+              frame={frame}
+              playhead={playhead}
+              startMs={startMs}
+              isChosen={card.id === chosen}
+              onChoose={choose}
+              onStickerShown={onStickerShown}
+              onStickerFailed={onStickerFailed}
+            />
+          )}
         </PostHogMaskView>
         {picked ? <StickerOutline id={picked.id} place={picked.content.place} stage={stage} /> : null}
       </View>

@@ -33,6 +33,7 @@ private struct LayerRecord: Record {
 private struct ReservedCut {
     let job = VideoCutJob()
     var maxBytes: Int?
+    var opening: VideoOpening?
 }
 
 public class VideoCutModule: Module {
@@ -55,6 +56,11 @@ public class VideoCutModule: Module {
         // doesn't know the limit refuses the argument, while JS can see that this function is missing.
         Function("limitCut") { (id: String, maxBytes: Int) in
             self.locked { self.cuts[id]?.maxBytes = maxBytes }
+        }
+
+        // Before `edit`, and its own function for the same reason. JS never asks a build without it for one.
+        Function("openWith") { (id: String, imageUri: String, seconds: Double) in
+            self.locked { self.cuts[id]?.opening = VideoOpening(imageUri: imageUri, seconds: seconds) }
         }
 
         AsyncFunction("cut") {
@@ -115,7 +121,7 @@ public class VideoCutModule: Module {
                 sourceRoots: files.urls(for: .cachesDirectory, in: .userDomainMask)
                     + files.urls(for: .documentDirectory, in: .userDomainMask),
                 outputFolder: try Self.cacheFolder("video-cut"), maxBytes: reserved.maxBytes,
-                frame: frame, layers: layers
+                frame: frame, layers: layers, opening: reserved.opening
             )
             let result = try await reserved.job.run(request) { fraction in
                 self.sendEvent("onCutProgress", ["id": id, "fraction": fraction])

@@ -53,7 +53,7 @@ const playerWith = (read: () => Promise<unknown[]>) => {
 };
 const open = (changes: Partial<VideoDraft> = {}) => {
   const opened = { ...draft, ...changes };
-  return renderHook(() => usePosting('draft', opened, 1));
+  return renderHook(() => usePosting('draft', opened, 'board-1', 1));
 };
 const settled = () => act(async () => {});
 
@@ -74,7 +74,9 @@ describe('usePosting', () => {
       result.current.post(edit, player);
       result.current.post(edit, player);
     });
-    expect(phone.posts).toEqual([{ uri: 'try.mov', climb: { uuid: 'abc' }, edit, clipMs: 19_000, isCut: false }]);
+    expect(phone.posts).toEqual([
+      { uri: 'try.mov', climb: { uuid: 'abc' }, boardUuid: 'board-1', edit, clipMs: 19_000, isCut: false },
+    ]);
     expect([result.current.isPosting, result.current.sent]).toEqual([true, null]);
     phone.finish('one');
     await settled();

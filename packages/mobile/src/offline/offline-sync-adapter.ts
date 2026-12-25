@@ -62,7 +62,7 @@ import {
   type SyncProgressSink,
   type AbandonedDownloadInfo,
 } from '@boardsesh/offline-sync';
-import { SHARED_EVENTS, sanitizeErrorForAnalytics } from '@boardsesh/analytics';
+import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { startSyncWriteTelemetry } from './sync-write-telemetry';
 import { publishMutationDeliveryEvent } from './mutation-delivery-store';
 export { subscribeMutationDelivery } from './mutation-delivery-store';
@@ -85,6 +85,7 @@ import {
   recordDownloadStarted,
 } from './download-request-telemetry';
 import { track } from '../lib/analytics';
+import { errorTextForAnalytics } from '../lib/analytics-error-text';
 import { getDownloadActivityGeneration } from '../sync/download-activity-store';
 import {
   clearUserStartedDownload,
@@ -256,8 +257,7 @@ const reportMutationDeadLettered: MutationDeadLetterReporter = ({
     tags: { source: 'offline-sync', kind: 'mutation-dead-letter', reason },
     extra: { tableName, operation, idempotencyKey, reason, retryCount, maxRetries, status, queuedForMs, errorMessage },
   });
-  // idempotencyKey stays out of the analytics props on purpose: it is a raw
-  // uuid for ticks and a per-climb key for favorites, i.e. unbounded cardinality.
+  // No idempotencyKey: a raw uuid for ticks and a per-climb key for favorites, i.e. unbounded cardinality.
   track(SHARED_EVENTS.OfflineMutationDeadLettered, {
     tableName,
     operation,
@@ -265,7 +265,7 @@ const reportMutationDeadLettered: MutationDeadLetterReporter = ({
     retryCount,
     status,
     queuedForMs,
-    error: sanitizeErrorForAnalytics(error),
+    error: errorTextForAnalytics(error),
   });
 };
 

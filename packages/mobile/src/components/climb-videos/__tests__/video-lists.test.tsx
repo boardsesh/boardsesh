@@ -10,7 +10,7 @@ const { phone } = vi.hoisted(() => ({
     generation: 1,
     viewer: 'alex',
     posts: [] as unknown[],
-    links: { data: [] as { link: string }[] | undefined, isLoading: false, isError: false },
+    links: { data: [] as { climb_uuid: string; link: string }[] | undefined, isLoading: false, isError: false },
     loadedLinks: 0,
     refetchedLinks: 0,
   },
@@ -37,14 +37,17 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 }));
 
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
-import { goneVideos } from '../../../lib/climb-videos/gone-videos';
+import { goneVideos, linkId, linkVideoId } from '../../../lib/climb-videos/gone-videos';
 import { useBetaVideos } from '../use-beta-videos';
 import { useUserVideos } from '../use-user-videos';
 
 const NO_POSTS: readonly never[] = [];
 const loadMore = () => void (phone.loadedLinks += 1);
 const refetchLinks = () => void (phone.refetchedLinks += 1);
-const reel = (name: string) => ({ link: `https://www.instagram.com/reel/${name}/` });
+const reel = (name: string, climb = 'climb-1') => ({
+  climb_uuid: climb,
+  link: `https://www.instagram.com/reel/${name}/`,
+});
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -149,6 +152,24 @@ describe('the videos of a climb', () => {
     expect(keys(result.current.items)).toEqual([expect.stringContaining('aaa')]);
   });
 
+  it('lose a reported link at once, however its address is written, and have it back when the report failed', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    phone.links.data = [reel('aaa'), reel('bbb')];
+    const result = onClimb();
+    const reported = { climb_uuid: 'climb-1', link: 'https://instagram.com/p/aaa/?igsh=tracking' };
+    act(() => goneVideos.hide([linkId(reported)]));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('bbb')]);
+    act(() => goneVideos.show(linkId(reported)));
+    expect(result.current.items).toHaveLength(2);
+  });
+
+  it('keep a link that was reported on another climb', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    const result = onClimb();
+    act(() => goneVideos.hide([linkId(reel('aaa', 'climb-2'))]));
+    expect(result.current.items).toHaveLength(1);
+  });
+
   it('are asked for again by the next account, which may not see the same ones', async () => {
     const { result, rerender } = renderHook(() => useBetaVideos('kilter', 'climb-1'), { wrapper });
     await settled();
@@ -177,7 +198,7 @@ describe('the videos of a climb', () => {
 });
 
 describe('the videos of a climber', () => {
-  const linkOf = (name: string) => ({ betaLink: reel(name) }) as never;
+  const linkOf = (name: string, climb?: string) => ({ betaLink: reel(name, climb) }) as never;
   const page = (from: number, count: number) =>
     Array.from({ length: count }, (_, at) => row({ id: `video-${from + at}` }));
   const of = (userId: string) => renderHook(() => useUserVideos(userId, 2), { wrapper }).result;
@@ -240,5 +261,36 @@ describe('the videos of a climber', () => {
     expect([result.current.items.length, result.current.hasError]).toEqual([1, true]);
     act(() => result.current.loadMore());
     expect(phone.loadedLinks).toBe(1);
+  });
+
+  it('lose a reported link at once, on the climb it was reported on', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('bbb', 'climb-2')];
+    const result = of('kim');
+    act(() => goneVideos.hide([linkId(reel('aaa', 'climb-1')), linkId(reel('bbb', 'climb-1'))]));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('bbb')]);
+    act(() => goneVideos.show(linkId(reel('aaa', 'climb-1'))));
+    expect(result.current.items).toHaveLength(2);
+  });
+
+  it('lose a video that was reported for good, on whichever climb it is', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('bbb', 'climb-2')];
+    const result = of('kim');
+    act(() => goneVideos.hide([linkVideoId('https://instagram.com/p/bbb/?igsh=tracking')]));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('aaa')]);
+  });
+
+  it('have one on two climbs once, and still on the other when one of them was reported', () => {
+    phone.access = { canPost: false, canWatch: false, isAsking: false };
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('aaa', 'climb-2'), linkOf('bbb', 'climb-2')];
+    const result = of('kim');
+    const climbs = () =>
+      result.current.items.map((item) => (item.kind === 'link' ? item.link.betaLink.climb_uuid : item.key));
+    expect(climbs()).toEqual(['climb-1', 'climb-2']);
+    act(() => goneVideos.hide([linkId(reel('aaa', 'climb-1'))]));
+    expect(climbs()).toEqual(['climb-2', 'climb-2']);
+    act(() => goneVideos.hide([linkVideoId(reel('aaa').link)]));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('bbb')]);
   });
 });

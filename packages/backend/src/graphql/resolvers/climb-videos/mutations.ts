@@ -9,8 +9,10 @@ import { ONE_DAY, isOverdue, removeOwnVideo, settlePostedVideo } from '../../../
 import { acceptRules, acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
 import { PART_BYTES, beginEditedUpload, getStatus, partCount, removeVideo } from '../../../services/hosted-beta/worker';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { isPostingOpen, isPostingStopped, refusal } from './access';
-import { ClimbVideoIdSchema, PostClimbVideoInputSchema, type PostedClip } from './input';
+import { canWatch, isPostingOpen, isPostingStopped, refusal } from './access';
+import { findFittingBoard, holdBoard } from './boards';
+import { ClimbVideoBoardSchema, ClimbVideoIdSchema, PostClimbVideoInputSchema, type PostedClip } from './input';
+import { listVideos } from './list';
 
 const MAX_VIDEOS = 200;
 const MAX_STARTED_A_DAY = 20;
@@ -38,6 +40,7 @@ async function requireRoom(database: Pick<typeof db, 'select'>, userId: string) 
 /** The row for this id: the one that is there, or a new one. Undefined when the video was deleted. */
 async function reserveVideo(
   clip: PostedClip,
+  boardUuid: string | null | undefined,
   userId: string,
   ctx: ConnectionContext,
 ): Promise<HostedBetaRow | undefined> {
@@ -60,6 +63,7 @@ async function reserveVideo(
   await applyRateLimit(ctx, MAX_TRIES_A_DAY, 'climb-video-start', { windowMs: ONE_DAY }).catch(() => {
     throw refusal('CLIMB_VIDEO_LIMIT');
   });
+  const fittingBoard = await findFittingBoard(boardUuid, clip, userId);
   const reserved = await admitUpload(clip, userId, async (tx) => {
     // The same request can have been here a moment earlier.
     const earlier = await findVideo(tx, clip.id);
@@ -69,9 +73,10 @@ async function reserveVideo(
     await requireRoom(tx, userId);
     const postedAt = new Date();
     const cleanupAfter = new Date(postedAt.getTime() + ONE_DAY);
+    const boardId = await holdBoard(tx, fittingBoard);
     const [created] = await tx
       .insert(videos)
-      .values({ ...clip, userId, status: 'UPLOADING', postedAt, cleanupAfter })
+      .values({ ...clip, boardId, userId, status: 'UPLOADING', postedAt, cleanupAfter })
       .onConflictDoNothing()
       .returning();
     // Somebody else holds this id since a moment ago.
@@ -151,8 +156,10 @@ export const climbVideoMutations = {
     if (await isPostingStopped(ctx.userId)) {
       throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
     }
-    const clip = validateInput(PostClimbVideoInputSchema, input);
-    const video = await reserveVideo(clip, ctx.userId, ctx);
+    // Apart from the rest, which has to be the same every time. A video keeps the board
+    // it was first posted with, whatever a phone that resumes says.
+    const { boardUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
+    const video = await reserveVideo(clip, boardUuid, ctx.userId, ctx);
     if (!video?.userId) {
       return nothingToSend(clip);
     }
@@ -171,6 +178,33 @@ export const climbVideoMutations = {
     }
     await acceptRules(ctx.userId!, version);
     return true;
+  },
+
+  // Like deleting, this never depends on who may post: it can take a name off a video.
+  setClimbVideoBoard: async (_: unknown, args: unknown, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    const { id, boardUuid } = validateInput(ClimbVideoBoardSchema, args);
+    const { userId } = ctx;
+    if (!userId) {
+      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    }
+    await applyRateLimit(ctx, 60, 'climb-video-board');
+    const isOwn = and(eq(videos.id, id), eq(videos.userId, userId), isNotNull(videos.postedAt));
+    const [video] = await db.select().from(videos).where(isOwn);
+    if (!video) {
+      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    }
+    const fittingBoard = await findFittingBoard(boardUuid, video, userId);
+    await db.transaction(async (tx) => {
+      // The board before the video, as a merge of two boards takes them.
+      const boardId = await holdBoard(tx, fittingBoard);
+      await tx.update(videos).set({ boardId }).where(isOwn);
+    });
+    const [changed] = await listVideos(userId, isOwn, { limit: 1, hasPosters: await canWatch(ctx) });
+    if (!changed) {
+      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    }
+    return changed;
   },
 
   // Deleting never depends on who may post. The phone asks until it hears true.

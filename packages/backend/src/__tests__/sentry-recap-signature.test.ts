@@ -1,17 +1,12 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as Sentry from '@sentry/node';
-import { redactOriginProof } from '@boardsesh/consent/origin-proof';
 import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { redactRecapSignatures, redactRecapSignaturesFromEvent } from '../lib/redact-recap-signature';
+import { redactSentryPayload } from '../lib/redact-sentry-payload';
 
 // 43 base64url characters, the shape `profile-recap-link.ts` mints.
 const signature = 'Fixture_Recap_Signature-0123456789abcdefghi';
-
-/** The same composition `packages/backend/src/instrument.ts` passes to all three hooks. */
-function redactSentryPayload<TEvent>(event: TEvent): TEvent {
-  return redactRecapSignaturesFromEvent(redactOriginProof(event));
-}
 
 describe('redactRecapSignatures', () => {
   it('replaces a raw or encoded sig value and nothing else', () => {

@@ -8,6 +8,7 @@ const SELF_CONTAINED_SHARED_PACKAGES = [
   'gym-finder',
   'community-roles',
   'directory-moderation',
+  'contribution-points',
   'consent',
   'kiosk',
   'comp-scoring',

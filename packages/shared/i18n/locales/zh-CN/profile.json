@@ -112,7 +112,7 @@
       "column_other": "{{grade}}：完攀 {{count}} 条"
     },
     "flashVsRedpoint": "Flash 与红点完攀",
-    "vPoints": "V 积分",
+    "vPoints": "难度总量",
     "vPointsTotal": "合计 {{value}}",
     "weekAxisLabel": "周",
     "chartTooltipTotal": "合计",

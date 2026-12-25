@@ -2,6 +2,7 @@ import { trimLength } from '@boardsesh/video-edit';
 import type {
   ClimbVideo,
   ClimbVideoAppeal,
+  ClimbVideoBoard,
   ClimbVideoClimber,
   ClimbVideoRemovedReason,
 } from '../video-post/climb-video-requests';
@@ -45,6 +46,10 @@ export type ShownVideo = {
   isMine: boolean;
   /** Null until the server has answered about this one, and then it is always their own. */
   climber: ClimbVideoClimber | null;
+  /** Where it was filmed. Null when nobody said, and when this viewer may not know. */
+  board: ClimbVideoBoard | null;
+  /** It names a board that its climber can't open any more. Others may still see that name. */
+  namesLostBoard: boolean;
   seconds: number | null;
   size: { width: number; height: number } | null;
   hasAudio: boolean | null;
@@ -95,6 +100,8 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   stage: stageOf(post, row),
   isMine: post !== null || row?.isMine === true,
   climber: row?.climber ?? null,
+  board: row?.board ?? null,
+  namesLostBoard: row?.namesLostBoard ?? false,
   seconds: secondsOf(row?.durationMs) ?? (post && secondsOf(trimLength(post.edit))),
   size: row?.width && row.height ? { width: row.width, height: row.height } : null,
   hasAudio: row?.hasAudio ?? null,

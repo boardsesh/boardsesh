@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageLayout, RAIL_WIDTH } from '../page-layout';
+import { pageLayout, RAIL_WIDTH, UNDER_NAMES } from '../page-layout';
 
 const UPRIGHT = { width: 1080, height: 1920 };
 const IPHONE = [
@@ -60,6 +60,13 @@ describe('one page', () => {
   it('fills the width of a phone, under the clock', () => {
     const { room, video, namesOnVideo } = pageLayout(...IPHONE, UPRIGHT);
     expect([video.width, video.height, room.top, namesOnVideo]).toEqual([402, (402 * 16) / 9, 62, true]);
+  });
+
+  it('ends the last line of the names where the rail ends, on the video and beside it', () => {
+    for (const [size, insets] of [IPHONE, IPAD_WIDE]) {
+      const { names, rail } = pageLayout(size, insets, UPRIGHT);
+      expect(names.bottom + UNDER_NAMES).toBe(rail.bottom);
+    }
   });
 
   it('goes up behind the clock on a short phone before the video gets smaller', () => {

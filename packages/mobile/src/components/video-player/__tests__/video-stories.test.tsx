@@ -88,6 +88,11 @@ vi.mock(
   async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
 );
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
+vi.mock('../../RadioGroup', async () => (await import('./fake-sheets')).sheets.RadioGroup);
+vi.mock(
+  '../../InlineSheetError',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InlineSheetError,
+);
 vi.mock('../../TextAction', () => ({ TextAction: ({ label }: { label: string }) => <button>{label}</button> }));
 vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scrubber);
 vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
@@ -144,13 +149,21 @@ describe('the stories of the video cards', () => {
 describe('the stories of the player', () => {
   it.each([
     ['playing', '0:07 / 0:24'],
-    ['slow', '7 of 24go to 91×'],
+    ['slow', '7 of 24go to 92×1×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
     ['climb', 'Put on board'],
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
     ['paused', 'Report videoReport MorganBlock Morgan'],
+    ['at-gym', '40°Kilter Fullride · BlochausCompare'],
+    ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
+    ['yours-no-board', '40°Kilter BoardCompare'],
+    ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
+    ['unnamed', '40°Kilter BoardCompare'],
+    ['yours-with-crew', 'Training room · BlochausClimbers without access only see Kilter Board'],
+    ['yours-lost', 'Kilter BoardThis video names a board you can’t open anymore. Others may still see it.'],
+    ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],
     ['expired', '7 of 24'],
