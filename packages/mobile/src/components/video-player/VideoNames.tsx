@@ -11,17 +11,17 @@ import { storyColors } from '../story-player/story-palette';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
+import { UNDER_NAMES } from './page-layout';
 
 const GAP = spacing[1];
 /** Air above and below the line of the climb. */
 const CLIMB_AIR = 3;
 /**
  * The lines stand closer together than two fingers, so where the place is a button it takes a finger up to the
- * words of the climb, and the climb from there up. Below it there is only room over a note: under the names the
- * scrubber starts (`SCRUBBER_ABOVE`). All of it is inside the names, or Android would not hear it.
+ * words of the climb, and the climb from there up. Below it, it takes what the names have under them
+ * (`UNDER_NAMES`), and as much of a note. All of it is inside the names, or Android would not hear it.
  */
 const UP_TO_CLIMB = GAP + CLIMB_AIR;
-const OVER_NOTE = 19;
 
 export type VideoNamesProps = {
   /** How the page names them. "You" for the climber's own. */
@@ -146,7 +146,7 @@ export function VideoNames({
         <PressableSurface
           onPress={gymThere.onOpen}
           feedback="opacity"
-          hitSlop={{ top: UP_TO_CLIMB, bottom: note ? OVER_NOTE : 0 }}
+          hitSlop={{ top: UP_TO_CLIMB, bottom: UNDER_NAMES }}
           accessibilityRole="button"
           accessibilityLabel={t('player.openGym', { gym: gymThere.name })}
           accessibilityValue={{ text: where ?? '' }}
@@ -181,7 +181,7 @@ export function VideoNames({
 
 const styles = StyleSheet.create({
   // A finger between the buttons, or on plain words, is on the video.
-  names: { gap: GAP, pointerEvents: 'box-none' },
+  names: { gap: GAP, paddingBottom: UNDER_NAMES, pointerEvents: 'box-none' },
   climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'box-none' },
   who: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'none' },
   state: { gap: GAP },

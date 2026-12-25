@@ -25,7 +25,7 @@ import { WatchStage, type StageNotice, type WatchStill } from './WatchStage';
 
 const FADE_MS = 160;
 /** How far up the video the dark behind the names starts, at the usual text size. */
-const FADE_HEIGHT = 190;
+const FADE_HEIGHT = 219;
 const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.65)'] as const;
 
 /** What is on a page whether or not its video is there. */

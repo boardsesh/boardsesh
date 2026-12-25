@@ -106,7 +106,10 @@ describe('a finger on what stands over the video', () => {
       { top: 62, bottom: 34, left: 0, right: 0 },
     ];
     const page = pageLayout(size, insets, null);
-    let bottom = page.names.bottom - (size.height - page.bar.top);
+    // The box of the names is out of the scrubber's reach, with everything in it that takes a finger.
+    const box = page.names.bottom - (size.height - page.bar.top);
+    expect(box).toBeGreaterThanOrEqual(SCRUBBER_ABOVE);
+    let bottom = box + Number(styleOf(root).paddingBottom);
     const lines = [...root.children].reverse().map((line, up) => {
       const { marginVertical: air = 0, ...style } = styleOf(line) as { marginVertical?: number; minHeight?: number };
       const words = { from: bottom + air, to: bottom + air + height[height.length - 1 - up] };
@@ -115,6 +118,7 @@ describe('a finger on what stands over the video', () => {
       return { words, touch: { from: words.from - slop.bottom, to: words.to + slop.top }, minHeight: style.minHeight };
     });
     cleanup();
+    expect(Math.min(...lines.map(({ touch }) => touch.from))).toBeGreaterThanOrEqual(box);
     return lines;
   };
   const GYM = { name: 'Blochaus', onOpen: () => {} };
@@ -134,19 +138,13 @@ describe('a finger on what stands over the video', () => {
     });
   });
 
-  it('gives the gym all there is between the scrubber and the words of the climb, and the climb the rest', () => {
-    const [gym, climb] = linesUp({ gym: GYM });
-    expect(gym.touch.to).toBe(climb.words.from);
-    expect(climb.touch.from).toBe(climb.words.from);
-    expect(gym.touch.to - SCRUBBER_ABOVE).toBeGreaterThanOrEqual(23);
-    expect(climb.touch.to - climb.touch.from).toBeGreaterThanOrEqual(33);
-  });
-
-  it('gives it the height of a finger where a note stands under it, clear of the scrubber', () => {
-    const [, gym, climb] = linesUp({ gym: GYM, note: 'Only some see this' });
-    expect(gym.touch.to - gym.touch.from).toBe(44);
-    expect(gym.touch.to).toBe(climb.touch.from);
-    expect(gym.touch.from).toBeGreaterThanOrEqual(SCRUBBER_ABOVE);
+  it('gives the gym the height of a finger, with or without a note under it, and the climb what is above it', () => {
+    for (const note of [null, 'Only some see this']) {
+      const [gym, climb] = linesUp({ gym: GYM, note }).slice(note ? 1 : 0);
+      expect(gym.touch.to - gym.touch.from).toBe(44);
+      expect([gym.touch.to, climb.touch.from]).toEqual([climb.words.from, climb.words.from]);
+      expect(climb.touch.to - climb.touch.from).toBeGreaterThanOrEqual(33);
+    }
   });
 
   it('leaves the climb its reach where the place is only words', () => {
