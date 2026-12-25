@@ -28,15 +28,15 @@ function withoutPlainFragments(selections: readonly SelectionNode[], typeName: s
 
 /**
  * The document as graphql-js's `OverlappingFieldsCanBeMergedRule` needs it. The
- * rule asks which fields share a name and which arguments are equal. So that it
- * reads each field once:
+ * rule asks which fields share a name and which arguments are equal. This is a
+ * shorter document with the same fields:
  *
  * - each text value becomes a number,
  * - the fields of an inline fragment that changes no type stand where it stood,
  * - and a selection that is repeated word for word stays once.
  *
  * The same documents are valid. The list of conflicts in one that is not can be
- * shorter than graphql-js's own, and each points at fields in the client's text.
+ * different from graphql-js's own, and each points at fields in the client's text.
  */
 export function documentForMergeRule(document: DocumentNode): DocumentNode {
   const numbers = new Map<string, string>();
