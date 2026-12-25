@@ -28,7 +28,7 @@ A deleted account keeps only a keyed digest of each address it held (decision 1 
 
 A server-generated operation ID is captured once for the logical deletion request. The existing three-attempt retry remains limited to PostgreSQL deadlocks, whose transactions rolled back. A retry reuses the operation ID and re-reads generation. Unknown outcomes, configuration errors, permission failures and duplicate committed operation IDs must not become cached success or automatic retries. Every staged failure logs one fixed line carrying only its failure code: our own error code or a PostgreSQL SQLSTATE, never a driver message, SQL text or anything identifying the account.
 
-PostHog erasure still uses the existing queue savepoint. Kiosk tombstone publication and spray-photo purge remain after the deletion commits; an aborted transaction must never start those effects. No provider network request is added inside the transaction.
+PostHog erasure still uses the existing queue savepoint, and so does the removal of the profile picture ([user-media-storage.md](../operations/user-media-storage.md#when-an-account-is-deleted)). Kiosk tombstone publication and spray-photo purge remain after the deletion commits; an aborted transaction must never start those effects. No provider network request is added inside the transaction.
 
 ## Deletion during cutover
 

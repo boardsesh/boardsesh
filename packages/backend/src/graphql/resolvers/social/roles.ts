@@ -11,6 +11,7 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { GrantRoleInputSchema, RevokeRoleInputSchema } from '../../../validation/schemas';
+import { logger } from '../../../utils/logger';
 
 /**
  * Non-throwing check: does the user hold an admin role that is global or scoped
@@ -279,7 +280,22 @@ export const socialRoleMutations = {
           isNull(dbSchema.communityRoles.boardType),
         );
 
-    await db.delete(dbSchema.communityRoles).where(conditions);
+    const [revoked] = await db
+      .delete(dbSchema.communityRoles)
+      .where(conditions)
+      .returning({ id: dbSchema.communityRoles.id, grantedBy: dbSchema.communityRoles.grantedBy });
+    // The row is gone, and `granted_by` with it: this line is the only record of
+    // who took the role away. Ids only, and nothing when there was no such role.
+    if (revoked) {
+      logger.info('[CommunityRoles] Role revoked', {
+        roleId: revoked.id,
+        userId,
+        role,
+        boardType: boardType ?? null,
+        grantedBy: revoked.grantedBy,
+        revokedBy: ctx.userId,
+      });
+    }
     return true;
   },
 };

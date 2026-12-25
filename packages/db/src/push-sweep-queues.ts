@@ -1,8 +1,8 @@
 /**
- * The backend's product sweeps, plus the comp logbook writer at the end:
- * pg-boss queues the migrator creates (job-queue-schema.ts) and the backend
- * schedules and works. Each sweep is
- * `exclusive` (one job queued or running), so overlapping cron ticks collapse.
+ * The backend's product sweeps, and at the end the comp logbook writer and the
+ * removal of a deleted account's profile picture: pg-boss queues the migrator
+ * creates (job-queue-schema.ts) and the backend schedules and works. Each sweep
+ * is `exclusive` (one job queued or running), so overlapping cron ticks collapse.
  * The push sweeps keep their own once-only marks, so a retried run sends
  * nothing twice; the comp sweep reads what is due, so a retry ends nothing twice.
  */
@@ -75,8 +75,35 @@ export const COMP_LOGBOOK_QUEUE_OPTIONS = {
   retryBackoff: true,
 } as const;
 
+/**
+ * Deletes the profile picture of a deleted account (backend
+ * services/account-picture-removal.ts): one job per account, queued in the
+ * transaction that deletes it.
+ */
+export const ACCOUNT_PICTURE_REMOVAL_QUEUE = 'account-picture-removal';
+
+/**
+ * Once the account is gone this job is the only record of its picture, so it
+ * keeps trying for long: twenty retries, a minute apart at first, doubling with
+ * jitter up to a day, take about 11 days. That has to stay under
+ * `retentionSeconds`: pg-boss drops a waiting job that long after its start,
+ * retries included. A finished or failed job is kept 7 days, so an operator can
+ * retry a failed one.
+ */
+export const ACCOUNT_PICTURE_REMOVAL_QUEUE_OPTIONS = {
+  policy: 'standard',
+  retryLimit: 20,
+  retryDelay: 60,
+  retryBackoff: true,
+  retryDelayMax: 24 * 60 * 60,
+  expireInSeconds: 120,
+  retentionSeconds: 14 * 24 * 60 * 60,
+  deleteAfterSeconds: 7 * 24 * 60 * 60,
+} as const;
+
 /** Every queue here with the options the migrator creates it with. */
 export const PRODUCT_QUEUES = [
   ...PRODUCT_SWEEP_QUEUES.map((queue) => [queue, PUSH_SWEEP_QUEUE_OPTIONS] as const),
   [COMP_LOGBOOK_QUEUE, COMP_LOGBOOK_QUEUE_OPTIONS] as const,
+  [ACCOUNT_PICTURE_REMOVAL_QUEUE, ACCOUNT_PICTURE_REMOVAL_QUEUE_OPTIONS] as const,
 ];

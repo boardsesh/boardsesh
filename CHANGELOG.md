@@ -12,6 +12,14 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Your points live on your Profile now: tap the Points shelf to see your rung and history ([#9232](https://github.com/boardsesh/boardsesh/pull/9232))
+- Start your Instagram video with the board: tap the board sticker, then Before ([#9193](https://github.com/boardsesh/boardsesh/pull/9193))
+  Pick how long it shows, from 1 to 5 seconds
+- Watch beta at double speed. When you line up two tries, you can now switch to Ghost without leaving, and play the match at any speed from ¼ to 2×. ([#9189](https://github.com/boardsesh/boardsesh/pull/9189))
+- Invite your crew with a personal link and see how many climbers join and come back. ([#8934](https://github.com/boardsesh/boardsesh/pull/8934))
+  Get a reminder halfway to your next goal, at 80% and when you reach it.
+- Report an Instagram or TikTok link on a climb. It's gone for you at once, and we check it. ([#9202](https://github.com/boardsesh/boardsesh/pull/9202))
+- Report a climber from the ⋯ on their profile or their video. They won't know it was you. ([#9183](https://github.com/boardsesh/boardsesh/pull/9183))
 - Check your match when lining up two tries: play both videos around the move in slow motion, then pick up where you were. ([#9179](https://github.com/boardsesh/boardsesh/pull/9179))
 - Large videos go up faster, and they're a better fit for Instagram Reels. ([#9162](https://github.com/boardsesh/boardsesh/pull/9162))
 - Share a video from your photos to Boardsesh and pick its climb ([#9126](https://github.com/boardsesh/boardsesh/pull/9126))
@@ -22,6 +30,10 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- On iPhone, switching boards stops a connection retry to the previous wall. ([#9244](https://github.com/boardsesh/boardsesh/pull/9244))
+- Kilter or Tension logbook file that wouldn't import? If it listed one of your own climbs twice, it now comes in, with every log on that climb. ([#9235](https://github.com/boardsesh/boardsesh/pull/9235))
+- Pick a long video for a climb and the Post screen opens right away. It tells you your video is on its way, and you can cancel while you wait. ([#9191](https://github.com/boardsesh/boardsesh/pull/9191))
+- On iPhone and iPad, Put on board tries again automatically if the first connection times out. ([#9213](https://github.com/boardsesh/boardsesh/pull/9213))
 - Android: the app stays open when you post a large video, or compare two, on a phone with less memory. ([#9181](https://github.com/boardsesh/boardsesh/pull/9181))
 - Share a large video to Reels right after posting it, without waiting twice. ([#9152](https://github.com/boardsesh/boardsesh/pull/9152))
   When Boardsesh does have to make your video first, you see how far it is and can cancel.

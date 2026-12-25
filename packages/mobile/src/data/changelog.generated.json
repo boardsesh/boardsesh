@@ -1,6 +1,78 @@
 {
-  "generatedAt": "2026-12-25T04:35:10.665Z",
+  "generatedAt": "2026-12-25T13:16:33.784Z",
   "entries": [
+    {
+      "prNumber": 9244,
+      "category": "fixed",
+      "title": "On iPhone, switching boards stops a connection retry to the previous wall.",
+      "mergedAt": "2026-12-25T12:29:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9244"
+    },
+    {
+      "prNumber": 9235,
+      "category": "fixed",
+      "title": "Kilter or Tension logbook file that wouldn't import? If it listed one of your own climbs twice, it now comes in, with every log on that climb.",
+      "mergedAt": "2026-12-25T11:41:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9235"
+    },
+    {
+      "prNumber": 9232,
+      "category": "new",
+      "title": "Your points live on your Profile now: tap the Points shelf to see your rung and history",
+      "mergedAt": "2026-12-25T11:32:04Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9232"
+    },
+    {
+      "prNumber": 9191,
+      "category": "fixed",
+      "title": "Pick a long video for a climb and the Post screen opens right away. It tells you your video is on its way, and you can cancel while you wait.",
+      "mergedAt": "2026-12-25T11:17:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9191"
+    },
+    {
+      "prNumber": 9193,
+      "category": "new",
+      "title": "Start your Instagram video with the board: tap the board sticker, then Before",
+      "mergedAt": "2026-12-25T10:46:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9193",
+      "body": "Pick how long it shows, from 1 to 5 seconds"
+    },
+    {
+      "prNumber": 9189,
+      "category": "new",
+      "title": "Watch beta at double speed. When you line up two tries, you can now switch to Ghost without leaving, and play the match at any speed from ¼ to 2×.",
+      "mergedAt": "2026-12-25T09:16:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9189"
+    },
+    {
+      "prNumber": 8934,
+      "category": "new",
+      "title": "Invite your crew with a personal link and see how many climbers join and come back.",
+      "mergedAt": "2026-12-25T08:43:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8934",
+      "body": "Get a reminder halfway to your next goal, at 80% and when you reach it."
+    },
+    {
+      "prNumber": 9213,
+      "category": "fixed",
+      "title": "On iPhone and iPad, Put on board tries again automatically if the first connection times out.",
+      "mergedAt": "2026-12-25T08:18:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9213"
+    },
+    {
+      "prNumber": 9202,
+      "category": "new",
+      "title": "Report an Instagram or TikTok link on a climb. It's gone for you at once, and we check it.",
+      "mergedAt": "2026-12-25T07:47:01Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9202"
+    },
+    {
+      "prNumber": 9183,
+      "category": "new",
+      "title": "Report a climber from the ⋯ on their profile or their video. They won't know it was you.",
+      "mergedAt": "2026-12-25T04:42:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9183"
+    },
     {
       "prNumber": 9181,
       "category": "fixed",
@@ -12195,6 +12267,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T10:46:09Z",
+      "sha": "06067db1aef84b49532a3fcb05b4f24992af6b8f",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "107ee32e03c2bef4c5a82b720eecaadcb4b93499"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-25T03:26:48Z",

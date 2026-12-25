@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { AuroraBoardNameSchema } from './primitives';
+import { AuroraBoardNameSchema, MAX_AVATAR_URL_LENGTH } from './primitives';
 
 /**
  * Update profile input validation schema
  */
 export const UpdateProfileInputSchema = z.object({
   displayName: z.string().min(1).max(100).optional(),
-  avatarUrl: z.string().url().max(500).optional(),
+  avatarUrl: z.string().url().max(MAX_AVATAR_URL_LENGTH).optional(),
 });
 
 /**
