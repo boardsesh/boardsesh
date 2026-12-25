@@ -7,6 +7,7 @@ const PROBE_SUCCESS_MS = 60 * 60_000;
 const PROBE_FAILURE_MS = 60_000;
 
 type Credentials = { zoneId: string; token: string };
+type Selection = { tags: string[] } | { prefixes: string[] };
 
 function credentials(): Credentials | null {
   const { CLOUDFLARE_CLIMB_ZONE_ID: zoneId, CLOUDFLARE_CLIMB_PURGE_TOKEN: token } = process.env;
@@ -16,7 +17,7 @@ function credentials(): Credentials | null {
 // https://developers.cloudflare.com/api/cache/methods/purge/
 // Share one deadline across the request, response body and a single transient
 // retry. The backend caller gives the whole revalidation route five seconds.
-async function purgeTags({ zoneId, token }: Credentials, tags: string[]): Promise<boolean> {
+async function purgeZone({ zoneId, token }: Credentials, selection: Selection): Promise<boolean> {
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 2_800);
   try {
@@ -25,7 +26,7 @@ async function purgeTags({ zoneId, token }: Credentials, tags: string[]): Promis
         const response = await fetch(`https://api.cloudflare.com/client/v4/zones/${zoneId}/purge_cache`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tags }),
+          body: JSON.stringify(selection),
           cache: 'no-store',
           redirect: 'error',
           signal: controller.signal,
@@ -72,7 +73,7 @@ export function canPurgeEdgeCache(): Promise<boolean> {
   const current: Probe = {
     credentialKey: key,
     expiresAt: Infinity,
-    result: purgeTags(config, [PROBE_TAG]).then((success) => {
+    result: purgeZone(config, { tags: [PROBE_TAG] }).then((success) => {
       // Never retain a settled Promise with the first render's async context.
       current.result = success;
       current.expiresAt = Date.now() + (success ? PROBE_SUCCESS_MS : PROBE_FAILURE_MS);
@@ -90,7 +91,7 @@ export async function purgeEdgeTags(tags: string[]): Promise<boolean> {
   }
   // Stay below the per-call tag limit. Retry the whole idempotent batch on failure.
   for (let offset = 0; offset < tags.length; offset += 30) {
-    if (!(await purgeTags(config, tags.slice(offset, offset + 30)))) {
+    if (!(await purgeZone(config, { tags: tags.slice(offset, offset + 30) }))) {
       shared[probeKey] = {
         credentialKey: credentialKey(config),
         result: false,
@@ -100,4 +101,19 @@ export async function purgeEdgeTags(tags: string[]): Promise<boolean> {
     }
   }
   return true;
+}
+
+/**
+ * Purge every cached URL that starts with one of these `host/path` prefixes,
+ * whatever its query string. Other hosts of the zone count too.
+ *
+ * Unlike a tag purge, a failure says nothing about the climb cache, so it does
+ * not stop that cache from taking new pages.
+ */
+export async function purgeEdgePrefixes(prefixes: string[]): Promise<boolean> {
+  const config = credentials();
+  if (!config || !prefixes.length || prefixes.length > 100) {
+    return false;
+  }
+  return purgeZone(config, { prefixes });
 }
