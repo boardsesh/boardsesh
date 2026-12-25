@@ -99,7 +99,8 @@ Nobody gets two for one comment. When both are the same person, it is the reply.
 - **When it goes.** With the comment, however it was taken away, with its author's account, with a block, and while the
   video is hidden or taken down: there is no thread to open then. A like stays through that.
 - **The switch.** While comments are off for the receiver, nothing new is written or pushed. What they heard before
-  stays in the inbox without the words.
+  stays in the inbox without the words. Without a usable answer from PostHog they count as off, and that notice or push
+  isn't tried again.
 
 ### The push
 
@@ -114,10 +115,11 @@ number is the comments since the last push for that video that are still there a
 - The hour runs from when a push goes out. One that couldn't be sent within an hour of its notice is dropped, so after
   an outage they don't arrive together.
 - Several phones count as one. Without a phone to send to nothing is counted. A push that is queued stays counted,
-  also when the comment is removed before it goes out.
+  also when the comment is removed or read before it goes out.
 - The counts are rows in `climb_video_comment_pushes`, at most five for a climber. A lock on the climber in the
   database keeps the count right with several backends and comments at the same moment.
-- **Asked again right before each try to send it**: everything above, the settings and the switch.
+- **Asked again right before each try to send it**: everything above, the settings and the switch. A push whose notice
+  they have read by then isn't sent.
 
 `data` holds `type`, `notificationUuid`, `videoId`, `commentUuid` and `parentCommentUuid`. An app that doesn't know the
 type just opens.

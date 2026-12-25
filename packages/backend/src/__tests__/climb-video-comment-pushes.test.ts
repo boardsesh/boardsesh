@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import { SUPPORTED_LOCALES } from '@boardsesh/i18n';
 import type { SocialEvent } from '@boardsesh/shared-schema';
+import type { DbTransaction } from '../db/after-commit';
 import { db } from '../db/client';
 import { publishSocialEvent } from '../events';
 import { climbVideoMutations } from '../graphql/resolvers/climb-videos';
-import { COMMENT_PUSHES_PER_DAY } from '../services/hosted-beta/comment-push';
+import { COMMENT_PUSHES_PER_DAY, lockCommentPushes } from '../services/hosted-beta/comment-push';
 import { startJobQueue, stopJobQueue } from '../services/job-queue';
 import { deliverSprayNotification } from '../services/spray-detection-notifications';
 import { logger } from '../utils/logger';
 import { viewer } from './helpers/climb-video-world';
+import { untilWaiting } from './helpers/climber-report-world';
 import {
   commentEvent,
   startPushQueue,
@@ -21,6 +23,7 @@ import {
 import { writeComment } from './helpers/video-comments';
 
 const { climbVideoCommentPushes: pushes, comments, hostedBetaVideos: videos, notificationDeliveries } = schema;
+const { notifications } = schema;
 
 let world: VideoCommentNoticesWorld;
 let owner: string;
@@ -94,6 +97,9 @@ describe('what it says', () => {
     await world.say(id, follower, 'Four');
     await expect(world.deliver(owner)).resolves.toEqual([]);
     await db.delete(comments).where(eq(comments.uuid, removed.uuid));
+    await world.say(id, follower, 'Seen');
+    const seen = (await world.rowsFor(owner)).at(-1)!;
+    await db.update(notifications).set({ readAt: new Date() }).where(eq(notifications.id, seen.id));
     await world.letPass(owner, 61);
     await world.say(other, stranger);
     await world.say(id, follower, 'Five');
@@ -163,7 +169,7 @@ describe('the limits', () => {
       await db.delete(comments).where(eq(comments.uuid, uuid));
     }
     await db.delete(videos).where(eq(videos.id, on[0]));
-    await db.delete(schema.notifications).where(eq(schema.notifications.recipientId, owner));
+    await db.delete(notifications).where(eq(notifications.recipientId, owner));
     const [sixth, later] = on.slice(COMMENT_PUSHES_PER_DAY);
     await world.say(sixth, stranger);
     await expect(spent()).resolves.toHaveLength(5);
@@ -237,9 +243,31 @@ describe('the limits', () => {
       .set({ updatedAt: new Date(Date.now() - 16 * 60_000) })
       .where(eq(notificationDeliveries.id, sent.id));
     world.expo.mockResolvedValueOnce(Response.json({ data: { [sent.ticketId!]: { status: 'ok' } } }));
-    await db.update(schema.notifications).set({ createdAt: new Date() });
+    // Nor does it stop because they read it meanwhile.
+    await db.update(notifications).set({ createdAt: new Date(), readAt: new Date() });
     await deliverSprayNotification(await startJobQueue(), sent.id);
     await expect(spent()).resolves.toEqual([before]);
+    await expect(world.queuedFor(owner)).resolves.toMatchObject([{ status: 'done' }]);
+  });
+
+  it('is not sent when the hour ends while it waits for its turn', async () => {
+    await world.addPhone(owner);
+    await world.say(await world.addVideo(), stranger);
+    const { sent } = await db.transaction(async (tx) => {
+      await lockCommentPushes(tx as DbTransaction, owner);
+      const almost = sql`clock_timestamp() - interval '1 hour' + interval '1500 milliseconds'`;
+      await db.update(notifications).set({ createdAt: almost }).where(eq(notifications.recipientId, owner));
+      const waits = world.deliver(owner);
+      await untilWaiting(1);
+      const isOld = sql<boolean>`${notifications.createdAt} < clock_timestamp() - interval '1 hour'`;
+      await expect
+        .poll(() => db.select({ isOld }).from(notifications).where(eq(notifications.recipientId, owner)), {
+          timeout: 5_000,
+        })
+        .toEqual([{ isOld: true }]);
+      return { sent: waits };
+    });
+    await expect(sent).resolves.toEqual([]);
   });
 
   it('spends nothing without a phone, and keeps the notice when a push cannot be queued', async () => {
@@ -267,6 +295,10 @@ describe('what stops it between the notice and the phone', () => {
     [
       'its writer deleted it',
       (_id, uuid) => db.update(comments).set({ deletedAt: new Date() }).where(eq(comments.uuid, uuid)),
+    ],
+    [
+      'they read it',
+      () => db.update(notifications).set({ readAt: new Date() }).where(eq(notifications.recipientId, owner)),
     ],
     ['they block its writer', () => block(owner, stranger)],
     ['its writer blocks them', () => block(stranger, owner)],

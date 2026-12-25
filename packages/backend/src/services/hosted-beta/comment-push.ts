@@ -81,7 +81,7 @@ async function countNewComments(tx: DbTransaction, recipientId: string, videoId:
       and(
         eq(notifications.recipientId, recipientId),
         isNull(notifications.readAt),
-        sql`${notifications.createdAt} > now() - interval '1 day'`,
+        gt(notifications.createdAt, aDayAgo),
         eq(notifications.type, 'comment_on_climb_video'),
         eq(notifications.entityId, videoId),
         gt(notifications.id, previous?.noticeId ?? 0),
@@ -99,8 +99,8 @@ type Delivery = Pick<
 
 /**
  * What goes to the phone, asked again before each try to send it. Null once the
- * comment, the video or their wish for a push is gone, comments are switched off, or
- * the notice is over an hour old. Never the words of the comment.
+ * comment, the video or their wish for a push is gone, comments are switched off, they
+ * read the notice, or it is over an hour old. Never the words of the comment.
  */
 // i18n-keep notifications.push.videoCommentTitle
 // i18n-keep notifications.push.videoCommentBody
@@ -150,7 +150,10 @@ export async function videoCommentPushTarget(
         eq(notifications.recipientId, recipientId),
         inArray(notifications.type, ['comment_on_climb_video', 'comment_reply']),
         eq(notifications.entityType, 'climb_video'),
-        sql`${notifications.createdAt} > now() - interval '1 hour'`,
+        // The clock and not `now()`: this can have waited for the lock.
+        gt(notifications.createdAt, anHourAgo),
+        // The later look, for what became of a push that is out, goes on when they read it.
+        ticketId ? undefined : isNull(notifications.readAt),
         notificationPrivacyCondition(recipientId),
       ),
     )

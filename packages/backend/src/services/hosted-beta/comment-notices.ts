@@ -51,13 +51,14 @@ async function writeNotice(
   // One at a time for each of them. A second delivery of the same event then finds the
   // notice of the first, and two comments at once can't both take the last push.
   await lockCommentPushes(tx, recipientId);
-  if ((await lockAccounts(tx, [recipientId, actorId])).size < 2) {
-    return null;
-  }
+  // When one of them is gone, so are its comments, and its video belongs to nobody. Nothing
+  // is found below then.
+  await lockAccounts(tx, [recipientId, actorId]);
   if (!(await readVideoNotificationSettings(recipientId, tx)).comments) {
     return null;
   }
-  // Held, so that `deleteVideoSocialRows` can't miss a notice that is written meanwhile.
+  // Account, video, comment, notice: whoever hides or deletes one of them takes them in
+  // that order too. So that is over before this, or it finds the notice.
   const [video] = await likeableVideoQuery(tx, entityId, recipientId).for('share');
   const [comment] = await tx
     .select({ id: comments.id, body: comments.body, name: users.name, image: users.image })
