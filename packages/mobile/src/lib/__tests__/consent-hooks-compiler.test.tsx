@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { compileFunction } from 'node:vm';
 import * as React from 'react';
 import * as compilerRuntime from 'react/compiler-runtime';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
@@ -12,6 +10,7 @@ import { normalizeScreenPath } from '../analytics-screen-path';
 import { beginDiagnosticOperation } from '../mobile-diagnostics';
 import { trackScreen as trackProductScreen } from '../analytics';
 import { resetScreenSessionGate } from '../analytics-screen-session-gate';
+import { compileProductionModule } from '../../../test/compile-production-module';
 import { grantedConsent } from '../../../test/consent-fixture';
 
 const sdk = vi.hoisted(() => ({
@@ -34,61 +33,32 @@ const require = createRequire(import.meta.url);
 const { renderToString } = require('react-dom/server') as {
   renderToString: (element: React.ReactElement) => string;
 };
-const expoRequire = createRequire(require.resolve('@expo/cli/package.json'));
-const babel = expoRequire('@babel/core') as {
-  transformSync: (source: string, options: Record<string, unknown>) => { code?: string | null } | null;
-};
 let segments: string[] = ['(tabs)', 'home'];
 const trackScreen = vi.fn(trackProductScreen);
 
 // Vitest does not run Expo's production React Compiler. Execute the compiled
 // source too: the old hook passed all uncompiled tests but cached its initial
 // false result forever, dropping screens after consent/SDK initialization.
-function compileProductionModule(filename: string, imports: Record<string, unknown>): Record<string, unknown> {
-  const source = readFileSync(new URL(filename, import.meta.url), 'utf8');
-  const compiled = babel.transformSync(source, {
-    filename,
-    configFile: false,
-    babelrc: false,
-    plugins: [
-      [require('babel-plugin-react-compiler'), { target: '19' }],
-      expoRequire('@babel/plugin-transform-typescript'),
-      expoRequire('@babel/plugin-transform-modules-commonjs'),
-    ],
-  });
-  if (!compiled?.code) {
-    throw new Error(`Compiler produced no code for ${filename}`);
-  }
-  const compiledModule = { exports: {} as Record<string, unknown> };
-  compileFunction(compiled.code, ['require', 'module', 'exports'])(
-    (specifier: string) => {
-      if (!(specifier in imports)) {
-        throw new Error(`Unexpected compiled import: ${specifier}`);
-      }
-      return imports[specifier];
-    },
-    compiledModule,
-    compiledModule.exports,
-  );
-  return compiledModule.exports;
-}
-
-const compiledHooks = compileProductionModule('../consent-hooks.ts', {
+const compiledHooks = compileProductionModule('../consent-hooks.ts', import.meta.url, {
   react: React,
   'react/compiler-runtime': compilerRuntime,
   './consent-state': consentState,
   '@boardsesh/consent': consentModel,
 });
 const useCompiledAnalyticsConsent = compiledHooks.useAnalyticsConsent as () => boolean;
-const { AnalyticsScreenTracker } = compileProductionModule('../../components/analytics/AnalyticsScreenTracker.tsx', {
-  react: React,
-  'react/compiler-runtime': compilerRuntime,
-  'expo-router': { useSegments: () => segments },
-  '../../lib/analytics': { trackScreen },
-  '../../lib/analytics-screen-path': { normalizeScreenPath },
-  '../../lib/consent-hooks': compiledHooks,
-  '../../lib/mobile-diagnostics': { beginDiagnosticOperation },
-}) as { AnalyticsScreenTracker: () => null };
+const { AnalyticsScreenTracker } = compileProductionModule(
+  '../../components/analytics/AnalyticsScreenTracker.tsx',
+  import.meta.url,
+  {
+    react: React,
+    'react/compiler-runtime': compilerRuntime,
+    'expo-router': { useSegments: () => segments },
+    '../../lib/analytics': { trackScreen },
+    '../../lib/analytics-screen-path': { normalizeScreenPath },
+    '../../lib/consent-hooks': compiledHooks,
+    '../../lib/mobile-diagnostics': { beginDiagnosticOperation },
+  },
+) as { AnalyticsScreenTracker: () => null };
 
 function grantReadyAnalytics(): void {
   consentState.updateConsentState({

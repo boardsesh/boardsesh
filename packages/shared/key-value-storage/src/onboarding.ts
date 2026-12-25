@@ -66,7 +66,3 @@ export const ONBOARDING_LINK_EMPTY_DISMISSED_KEY = 'onboarding_link_empty_dismis
 // shape as the link card above: only the ✕ hides it, and the account boundary
 // clears it with the link card's dismissal.
 export const LOGBOOK_IMPORT_CARD_DISMISSED_KEY = 'logbook_import_card_dismissed';
-
-// The one-time "Favorites are now Climb later" sheet (#6002): whether this install
-// had the app before that change, and which accounts have seen the sheet.
-export const CLIMB_LATER_INTRO_KEY = 'climb_later_intro';

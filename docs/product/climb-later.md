@@ -361,28 +361,36 @@ The day is used up when half the shelf has been on screen with Climbs in front, 
 
 ## The introduction
 
-Favorites became Climb later, and the heart became a bookmark. Climbers who had the app before that are told once, on a sheet with "See your list" as its way forward.
+Favorites became Climb later, and the heart became a bookmark. Climbers who had favorites under that name are told once, on a sheet with "See your list" as its way forward.
 
 | Part | Where |
 | --- | --- |
-| Who is owed it, when it may open and what it can say, pure | `packages/mobile/src/lib/climb-later/climb-later-intro-rule.ts` |
-| Whether this phone had the app, and which accounts have seen it | `packages/mobile/src/lib/climb-later/climb-later-intro-install.ts` |
-| Waiting for a quiet moment | `packages/mobile/src/hooks/use-climb-later-intro-turn.ts` |
+| Who is told, when the sheet may open and what it can say, pure | `packages/mobile/src/lib/climb-later/climb-later-intro-rule.ts` |
+| Which accounts are done with it on this phone | `packages/mobile/src/lib/climb-later/climb-later-intro-state.ts` |
+| Whether this account is told, and waiting for a quiet moment | `use-climb-later-intro-owed.ts` and `use-climb-later-intro-turn.ts` in `packages/mobile/src/hooks` |
 | What this launch has already shown | `packages/mobile/src/lib/launch-prompts.ts` |
 | The sheet | `ClimbLaterIntroGate.tsx`, `ClimbLaterIntroPrompt.tsx` and `ClimbLaterIntroView.tsx` in `packages/mobile/src/components/climb-later` |
 
-**Who had the app.** The first run of a bundle with the introduction writes one record: whether the phone held a sign-in, a finished onboarding or a board at that moment, and when. No version number is read, so an install that jumps over several versions is still an old one. The record is kept in SecureStore and in AsyncStorage, because a reinstall can bring back either one: an iPhone's keychain outlives a deleted app, and Android can restore AsyncStorage from a backup. A reinstall that brings back nothing counts as new. If a store does not answer, nothing is written and the next launch tries again.
+**Who.** An account made before `CLIMB_LATER_INTRO_ACCOUNTS_BEFORE` is told, once on each phone. A later one never is. Both dates are the server's, so the phone's clock does not matter. The account's date comes with the profile. Without it, on a launch with no signal, the sheet waits. The date has to be the day the change reaches the stores: [release day moves it](../operations/mobile-store-release.md#climb-later-introduction-date).
 
 | Climber | Sees it |
 | --- | --- |
-| Signed in on an old install | Yes, once |
-| Signs in later on an old install, or is a second account there | Yes, if the account is older than the record |
-| New install, whatever the account's age | No |
-| Same account on a second phone that had the app | Yes, once there too |
+| Older account | Yes, once on each phone |
+| Older account that signs in later, or on a new phone | Yes, once there |
+| Older account after deleting the app and installing it again | Once more, unless the phone restored the app's data |
+| Newer account | No |
 | Browser app, screenshot mode, integration smoke | No |
 
-**When.** It waits for the launch, the flags, the privacy question, the last queue and the "bring your logbook" verdict. Then a tab's first page has to stay still for 2.5 seconds with no sheet, keyboard, live session or open player. The Record tab does not count as quiet. It leaves the launch alone when a link or a notification opened the app, or when another prompt came first. The other prompts do the same after this one. A new launch prompt has to join `launch-prompts.ts`.
+The phone keeps one entry per account: seen, or the date it was found too new by. When release day moves that date, a "too new" account is looked at again. An account that is done costs a launch one read of the phone's storage.
+
+**When.** It waits for the launch, the flags, the privacy question, the last queue and the "bring your logbook" verdict. Then a tab's first page has to stay still for 2.5 seconds with no sheet, dialog, keyboard, live session or open player. The Record tab does not count as quiet. It leaves the launch alone when a link or a notification opened the app or arrived since, or when another prompt came first. After it, most other prompts wait for the next launch. The testers' PR prompt comes up at every launch, so it stands down until the introduction has been seen. A new launch prompt has to join `launch-prompts.ts`.
 
 **What it says.** The number of climbs comes from the list on the phone. If that has not loaded after three quiet moments, the sheet opens without a number, and it never says zero. A climber with nothing on the list gets "The heart is now a bookmark", because the heart is gone for them too. One line says that Liked Climbs now shows the climbs they gave five stars. Its name in each language has to match the list's (`climb-later-intro-words.test.ts`). The line on who can see the list is only in the version without favorites, to keep the other one short.
 
-**Seen** is written when the sheet is on screen, or when it is closed on its way up. If the app closes before that, it comes back at the next launch. After an OTA rollback the record stays, so rolling forward does not show it again.
+**Seen** is written when the sheet is on screen, or when one of its buttons is tapped. If the app closes before that, it comes back at the next launch. A sheet that has not come up after 4 seconds is taken down, does not count, and is tried again.
+
+Known limits:
+
+- React Native does not say when an `Alert.alert` is open. `useConfirm` and `useChoose` are counted (`lib/open-dialogs.ts`), direct alerts are not. On iOS the phone refuses a sheet over an alert, and the introduction tries again. On Android it can open over one.
+- The Chinese translation dialog does not check whether the introduction came first. A climber who switches to Chinese right after it gets both in one launch.
+- The invitation sheet is only offered in an account's first 24 hours. An account made on the last day before the date can lose one launch of that to the introduction.

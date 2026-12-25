@@ -1,34 +1,21 @@
 // Who is told that favorites are now Climb later, and when (#6002). Pure: the
-// gate gathers the answers and `climb-later-intro-install.ts` keeps the record.
+// gate gathers the answers and `climb-later-intro-state.ts` keeps who is done.
 
 import type { ClimbLaterStatus } from '@boardsesh/climb-actions';
 import type { LogbookOfferLaunchVerdict } from '../logbook-import/logbook-offer-session';
-import type { ClimbLaterIntroInstall } from './climb-later-intro-install';
 
 /**
- * Whether this account is still owed the introduction. `undefined`: it takes the
- * account's age to say, and the profile has not loaded.
- *
- * The account that was signed in when the record was written had the app, and
- * needs no signal to be told so. Any other one had favorites only if it is older
- * than the record: somebody who signed in later, or a second climber on the phone.
+ * Accounts made before this had favorites under that name, and are told. Later
+ * ones never are. Compared with the account's own date, server time with server
+ * time. It has to be the day the change reaches the stores, so release day moves
+ * it: docs/operations/mobile-store-release.md, "Climb later introduction date".
  */
-export function isClimbLaterIntroOwed(
-  install: ClimbLaterIntroInstall,
-  userId: string,
-  accountCreatedAt: string | undefined,
-): boolean | undefined {
-  if (!install.hadApp || install.seenBy.includes(userId)) {
-    return false;
-  }
-  if (install.userId === userId) {
-    return true;
-  }
-  if (accountCreatedAt === undefined) {
-    return undefined;
-  }
-  // An unreadable date compares as false: not told, rather than told by mistake.
-  return Date.parse(accountCreatedAt) < install.at;
+export const CLIMB_LATER_INTRO_ACCOUNTS_BEFORE = '2026-12-27T00:00:00.000Z';
+
+/** `undefined`: the account's date is not known, so there is nothing to say yet. */
+export function isClimbLaterIntroAccount(accountCreatedAt: string | undefined): boolean | undefined {
+  const createdAt = Date.parse(accountCreatedAt ?? '');
+  return Number.isNaN(createdAt) ? undefined : createdAt < Date.parse(CLIMB_LATER_INTRO_ACCOUNTS_BEFORE);
 }
 
 export type ClimbLaterIntroTurnInput = {
@@ -36,7 +23,7 @@ export type ClimbLaterIntroTurnInput = {
   ready: boolean;
   /** A link or a notification opened the app; `undefined` while that is read. */
   openedForSomething: boolean | undefined;
-  /** This launch has brought another prompt, the first-board picker included. */
+  /** This launch has brought another prompt, the first-board picker included, or a link since it started. */
   otherPromptShown: boolean;
   /** "Bring your logbook" goes first. */
   logbookOffer: LogbookOfferLaunchVerdict;

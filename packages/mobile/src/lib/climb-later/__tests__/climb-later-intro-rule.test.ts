@@ -1,47 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import type { ClimbLaterIntroInstall } from '../climb-later-intro-install';
 import {
+  CLIMB_LATER_INTRO_ACCOUNTS_BEFORE,
   climbLaterIntroContent,
   decideClimbLaterIntroTurn,
-  isClimbLaterIntroOwed,
+  isClimbLaterIntroAccount,
   isQuietTab,
   type ClimbLaterIntroTurnInput,
 } from '../climb-later-intro-rule';
 
-const UPDATED_AT = Date.parse('2027-01-10T10:00:00Z');
-const OLD_ACCOUNT = '2025-03-01T08:00:00Z';
-const NEW_ACCOUNT = '2027-01-10T10:05:00Z';
-
-const install = (changes: Partial<ClimbLaterIntroInstall> = {}): ClimbLaterIntroInstall => ({
-  hadApp: true,
-  at: UPDATED_AT,
-  userId: 'ana',
-  seenBy: [],
-  ...changes,
-});
-
-describe('who is owed the introduction', () => {
-  it('is nobody on a new install, however old the account', () => {
-    expect(isClimbLaterIntroOwed(install({ hadApp: false, userId: null }), 'ana', OLD_ACCOUNT)).toBe(false);
-  });
-
-  it('is the account that was signed in, without asking its age', () => {
-    expect(isClimbLaterIntroOwed(install(), 'ana', undefined)).toBe(true);
-  });
-
-  it('is nobody twice, also after signing out and in', () => {
-    expect(isClimbLaterIntroOwed(install({ seenBy: ['ana'] }), 'ana', OLD_ACCOUNT)).toBe(false);
-  });
+describe('who is told', () => {
+  const CUT_OFF = Date.parse(CLIMB_LATER_INTRO_ACCOUNTS_BEFORE);
 
   it.each([
-    ['an older account that signs in later', OLD_ACCOUNT, true],
-    ['an account made since', NEW_ACCOUNT, false],
-    ['an account whose age is not known yet', undefined, undefined],
-    ['an account with an unreadable date', 'soon', false],
-  ])('for %s: %s', (_who, createdAt, owed) => {
-    expect(isClimbLaterIntroOwed(install({ userId: null }), 'ben', createdAt)).toBe(owed);
-    // A second climber on a phone whose first one has seen it.
-    expect(isClimbLaterIntroOwed(install({ seenBy: ['ana'] }), 'ben', createdAt)).toBe(owed);
+    ['an account made the moment before', new Date(CUT_OFF - 1).toISOString(), true],
+    ['an account made on the dot', new Date(CUT_OFF).toISOString(), false],
+    ['an old account', '2025-03-01T08:00:00.000Z', true],
+    ['an account whose date is not known yet', undefined, undefined],
+    ['an account with a date nobody can read', 'soon', undefined],
+  ])('%s: %s', (_who, createdAt, told) => {
+    expect(isClimbLaterIntroAccount(createdAt)).toBe(told);
+  });
+
+  it('goes by a date in UTC, whatever the phone is set to', () => {
+    expect(new Date(CUT_OFF).toISOString()).toBe(CLIMB_LATER_INTRO_ACCOUNTS_BEFORE);
   });
 });
 
@@ -74,7 +55,7 @@ describe('when it takes its turn', () => {
   });
 
   it.each<[string, Partial<ClimbLaterIntroTurnInput>]>([
-    ['another prompt came up', { otherPromptShown: true }],
+    ['another prompt or a link came up', { otherPromptShown: true }],
     ['"bring your logbook" came up', { logbookOffer: 'shown' }],
     ['a link or a notification opened the app', { openedForSomething: true }],
     ['the server has no Climb later', { listStatus: 'unsupported' }],

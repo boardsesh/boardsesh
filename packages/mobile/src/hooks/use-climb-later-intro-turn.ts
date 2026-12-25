@@ -15,6 +15,7 @@ import { useLogbookImportOnboardingEnabled } from '../lib/logbook-import/logbook
 import { logbookOfferVerdictFor, useLogbookOfferVerdict } from '../lib/logbook-import/logbook-offer-session';
 import { wasFirstBoardPickerShownThisLaunch } from '../lib/onboarding/first-board-picker-session';
 import { wasOpenedFromNotification } from '../lib/onboarding/launch-notification';
+import { isAnyDialogOpen } from '../lib/open-dialogs';
 import { isAnySheetVisible, useAnySheetVisible } from '../lib/sheet-visibility-store';
 import { useDrawerHost } from '../providers/drawer-host-provider';
 import { useFeatureFlagsResolved } from '../providers/feature-flags-provider';
@@ -88,7 +89,8 @@ export function useClimbLaterIntroTurn(userId: string, onTurn: (content: ClimbLa
         logbookOffer: logbookOfferVerdictFor(userId, offerEnabled),
         offline,
         // What has no hook, or can change between two renders.
-        quiet: AppState.currentState === 'active' && !Keyboard.isVisible() && !isAnySheetVisible(),
+        quiet:
+          AppState.currentState === 'active' && !Keyboard.isVisible() && !isAnySheetVisible() && !isAnyDialogOpen(),
         listStatus,
         waitedForList: listChecks.current >= CHECKS_FOR_THE_LIST,
       });

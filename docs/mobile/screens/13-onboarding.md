@@ -12,10 +12,10 @@ before. The Settings replay runs framing card, the same logbook page as a
 preview that records nothing, the board step, then Climbs. See
 [Bring your logbook](../../product/logbook-import-onboarding.md).
 
-Climbers who had the app before favorites became Climb later get one sheet about
-it: "Favorites are now Climb later". It is not part of the launch gate or the
-replay. It comes up on a quiet tab, after everything else a launch can bring, once
-per account and phone, and never on a new install. See
+Accounts made before favorites became Climb later get one sheet about it:
+"Favorites are now Climb later". It is not part of the launch gate or the replay.
+It comes up on a quiet tab, after everything else a launch can bring, once per
+account and phone, and never for an account made since. See
 [The introduction](../../product/climb-later.md#the-introduction).
 
 `packages/mobile/app/onboarding.tsx` hosts the replay flow opened from Settings:
