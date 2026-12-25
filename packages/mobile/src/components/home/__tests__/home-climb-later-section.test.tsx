@@ -45,9 +45,9 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: mocks.getDatabase }));
 vi.mock('../use-activity-ticks', () => ({
-  useActivityTicks: (enabled: boolean) => {
+  useActivityTicksRead: (enabled: boolean) => {
     mocks.tickReads.push(enabled);
-    return enabled ? mocks.ticks : undefined;
+    return { ticks: enabled ? mocks.ticks : undefined, isLoading: false };
   },
 }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
@@ -288,7 +288,7 @@ describe('the rows', () => {
 });
 
 describe('a climb this phone has no copy of', () => {
-  it('comes from the list’s own request, and See all opens on the same rows', async () => {
+  it('comes from the list’s own request', async () => {
     await onPhone(homewallClimb);
     serverLists([tensionClimb, homewallClimb]);
     hold(saveOf(tensionClimb, 2, 30, true), saveOf(homewallClimb, 1));
@@ -302,7 +302,6 @@ describe('a climb this phone has no copy of', () => {
       activeAngle: 40,
     });
     expect(mocks.request).toHaveBeenCalledOnce();
-    expect(client.getQueriesData({ queryKey: ['smartPlaylist', 'CLIMB_LATER', 'viewer'] })).toHaveLength(1);
   });
 
   it('is not asked for while Home is off screen', async () => {

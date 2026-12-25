@@ -57,7 +57,10 @@ The defaults are today's Home (Climbing now, then the feed), so nobody's Home ch
 - Climbs Back to your projects shows are left out, while that section is on Home.
 - The section ends in "See all", or "See all 12" when there are more than the rows show.
 - Nothing saved, signed out, or a server without the list: nothing is drawn, read or asked for.
-- Which climbs are saved comes from the store the save buttons read, so a send or a removal takes a row off at once. Names and holds come from this phone (`['localSavedClimbs']`). Only when one of the first three is not on it does Home send the list's own request, under the list's own cache key.
+- Which climbs are saved comes from the store the save buttons read, so a send or a removal takes a row off at once. Names and holds come from this phone (`['localSavedClimbs']`). Next come the list's cached pages, however old. Only when one of the first three is in neither does Home ask the server, for the first page alone, into the list's own cache entry (`useClimbLaterFirstPage`). It never refetches the pages the climber scrolled through.
+- When the climber's board or its angle changes, the rows on screen stay until the new answers are in, with no signal too. Another account never sees them.
+- While Back to your projects is on Home, the section waits for the logbook read, so no climb shows here and then moves up. It goes ahead when that read fails or the logbook on the phone is not complete.
+- A Home stored before this section existed gets it switched on, unless every stored section is off: that Home says it is empty, and would be blank with this on.
 - With no signal, a climb this phone has no copy of is left out and an older save takes the row. When it has none of them, the section is its title and See all: the list then says the climbs are not on this phone.
 
 ### New benchmarks

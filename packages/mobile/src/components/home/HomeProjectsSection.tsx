@@ -21,7 +21,7 @@ import { borderRadius } from '../../theme/tokens';
 import { HomeSectionFrame } from './HomeSectionFrame';
 import { HomeSeeAllRow } from './HomeSeeAllRow';
 import { projectKey, useProjectClimbs, type ProjectClimbView } from './use-project-climbs';
-import { useShownProjects } from './use-shown-projects';
+import { NO_PROJECTS, useShownProjects } from './use-shown-projects';
 
 /** Module-level so `ClimbListThumbnail`'s memo can bail. */
 const THUMBNAIL_SIZE = ART_SLOTS.large;
@@ -44,7 +44,7 @@ type Project = ClimbProject<ActivityTick>;
 export const HomeProjectsSection = memo(function HomeProjectsSection() {
   const router = useRouter();
   const { openPlayDrawer } = useDrawerHost();
-  const shown = useShownProjects(true);
+  const shown = useShownProjects(true) ?? NO_PROJECTS;
   const climbViews = useProjectClimbs(shown);
 
   const openProject = useCallback(

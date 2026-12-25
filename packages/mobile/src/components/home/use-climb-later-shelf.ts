@@ -1,11 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useSmartPlaylist } from '@boardsesh/playlists-react';
 import type { ClimbLaterSave } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/queue';
 import { getDatabaseHandle } from '../../db';
-import { getSavedClimbsLocal, type LocalClimbLaterListResponse } from '../../db/queries/get-climb-later-list-local';
+import { getSavedClimbsLocal } from '../../db/queries/get-climb-later-list-local';
 import { useClimbLaterSaves, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useIsAppBackgrounded } from '../../lib/app-visibility';
@@ -16,6 +15,7 @@ import { activeBoardListInput } from '../../lib/playlists/active-board-input';
 import { resolvePlaylistClimbRenderBoard } from '../../lib/playlists/playlist-climb-render-board';
 import { usePlaylistRenderBoard, type PlaylistRenderBoard } from '../../lib/playlists/use-playlist-render-board';
 import { useOfflineDownloadsEnabled } from '../../providers/feature-flags-provider';
+import { climbKey, useClimbLaterFirstPage } from './use-climb-later-first-page';
 import { useShownProjects } from './use-shown-projects';
 
 const SHELF_ROWS = 3;
@@ -43,7 +43,6 @@ export type ClimbLaterShelf = {
 
 const NO_SAVES: readonly ClimbLaterSave[] = [];
 
-const climbKey = (boardType: string, climbUuid: string) => `${boardType}\u0000${climbUuid}`;
 /** The climb the list shows for a save: a saved duplicate stands for the climb it duplicates. */
 const listedKey = (save: ClimbLaterSave) => climbKey(save.boardType, save.canonicalUuid ?? save.climbUuid);
 
@@ -62,9 +61,19 @@ function toShelfRow(
   }
   // On the climber's own board it opens at that board's angle, so a tick is
   // logged right. On any other, at the angle it was saved at.
-  const board = activeBoard && !resolved.incompatible ? activeBoard : { ...resolved.renderBoard, angle: saved.angle };
-  return { climb: saved, board, savedAngle: save.angle };
+  const isOnOwnBoard = activeBoard !== null && !resolved.incompatible;
+  const board = isOnOwnBoard ? activeBoard : { ...resolved.renderBoard, angle: saved.angle };
+  if (saved.angle === board.angle) {
+    return { climb: saved, board, savedAngle: save.angle };
+  }
+  // Read before the climber turned their board: the row says which angle its grade is from.
+  const statsAngle = saved.statsAngle === undefined ? saved.angle : saved.statsAngle;
+  return { climb: { ...saved, angle: board.angle, statsAngle }, board, savedAngle: save.angle };
 }
+
+/** The climbs last drawn, and whose they were. */
+type KeptClimbs = { viewerId: string; climbs: ReadonlyMap<string, Climb> };
+const NO_CLIMBS: ReadonlyMap<string, Climb> = new Map();
 
 /**
  * The three newest climbs on Climb later (#6002), for Home. Null when there is
@@ -73,9 +82,11 @@ function toShelfRow(
  *
  * Which climbs are saved comes from the store every save button reads, so a send
  * or a removal takes a row off at once. Their names and holds come from this
- * phone, and only when it does not know one of the first three from the server,
- * with the request and the cache entry of the list itself: See all then opens on
- * rows that are there already.
+ * phone and from the list's cached pages. Only when neither has one of the first
+ * three is the server asked, for the list's first page (`useClimbLaterFirstPage`).
+ *
+ * Both answers belong to the climber's board and its angle. When those change,
+ * the rows on screen stay until the new answers are in.
  */
 export function useClimbLaterShelf({ projectsShow }: { projectsShow: boolean }): ClimbLaterShelf | null {
   const saves = useClimbLaterSaves();
@@ -91,7 +102,8 @@ export function useClimbLaterShelf({ projectsShow }: { projectsShow: boolean }):
   const activeBoardInput = useMemo(() => activeBoardListInput(activeBoard.data), [activeBoard.data]);
 
   const candidates = useMemo(() => {
-    if (!wanted) {
+    // No climb shows here and then moves up into the projects once the logbook is read.
+    if (!wanted || !projects) {
       return NO_SAVES;
     }
     const inProjects = new Set(projects.map(({ latest }) => climbKey(latest.boardType, latest.climbUuid)));
@@ -123,43 +135,54 @@ export function useClimbLaterShelf({ projectsShow }: { projectsShow: boolean }):
   const localClimbs = local.data;
   const localAnswered = !localReads || local.isError || localClimbs !== undefined;
 
-  const localKeys = useMemo(
-    () => new Set((localClimbs ?? []).map((climb) => climbKey(climb.boardType ?? '', climb.uuid))),
+  const readClimbs = useMemo(
+    () => new Map((localClimbs ?? []).map((climb) => [climbKey(climb.boardType ?? '', climb.uuid), climb])),
     [localClimbs],
   );
-  const missesOne = candidates.slice(0, SHELF_ROWS).some((save) => !localKeys.has(listedKey(save)));
-  const { query: list, allClimbs: listedClimbs } = useSmartPlaylist({
-    smartPlaylistType: 'CLIMB_LATER',
-    userId: viewerId ?? '',
+  const missingLocally = useMemo(
+    () => candidates.slice(0, SHELF_ROWS).flatMap((save) => (readClimbs.has(listedKey(save)) ? [] : [listedKey(save)])),
+    [candidates, readClimbs],
+  );
+  const canAsk = canRead && localAnswered && !local.isPlaceholderData;
+  const { listedClimbs, missing, answer } = useClimbLaterFirstPage({
+    viewerId: viewerId ?? '',
     activeBoardInput,
-    // Holds the request back, nothing more: a list read earlier still answers.
-    tokenLoading: !(canRead && localAnswered && !local.isPlaceholderData && missesOne && onScreen),
+    wantedKeys: missingLocally,
+    enabled: canAsk && onScreen,
   });
-  const listedPage: LocalClimbLaterListResponse['smartPlaylist'] | undefined = list.data?.pages[0];
-  // With no signal the request waits, or this phone answers it and counts what it is missing.
-  const serverFailed = list.isError || list.fetchStatus === 'paused' || (listedPage?.notOnPhoneCount ?? 0) > 0;
-  const settled = localAnswered && (!missesOne || local.isPlaceholderData || listedPage !== undefined || serverFailed);
+  const settled = localAnswered && (missing.length === 0 || local.isPlaceholderData || answer !== null);
+  // The server listed the climbs and one of these was not among them.
+  const isGone = canAsk && answer === 'listed';
 
-  return useMemo(() => {
+  const keptRef = useRef<KeptClimbs | null>(null);
+  const { shelf, drawn } = useMemo((): { shelf: ClimbLaterShelf | null; drawn: ReadonlyMap<string, Climb> } => {
     if (!canRead) {
-      return null;
+      return { shelf: null, drawn: NO_CLIMBS };
     }
-    const climbs = new Map<string, Climb>();
-    for (const climb of [...listedClimbs, ...(localClimbs ?? [])]) {
-      climbs.set(climbKey(climb.boardType ?? '', climb.uuid), climb);
-    }
+    const kept = keptRef.current?.viewerId === viewerId && !isGone ? keptRef.current.climbs : NO_CLIMBS;
     const rows: ClimbLaterShelfRow[] = [];
-    // Until the server has answered, only the rows that will stay: a climb from
-    // further down would go again when a newer one is named.
-    for (const save of settled ? candidates : candidates.slice(0, SHELF_ROWS)) {
-      const row = rows.length < SHELF_ROWS ? toShelfRow(save, climbs.get(listedKey(save)), renderBoard) : null;
-      if (row) {
+    const climbs = new Map<string, Climb>();
+    for (const [index, save] of candidates.entries()) {
+      const key = listedKey(save);
+      // Until every answer is in, only the rows that will stay: a climb from
+      // further down would go again when a newer one is named.
+      if (rows.length === SHELF_ROWS || (!settled && index >= SHELF_ROWS && !kept.has(key))) {
+        continue;
+      }
+      const climb = readClimbs.get(key) ?? listedClimbs.get(key) ?? kept.get(key);
+      const row = toShelfRow(save, climb, renderBoard);
+      if (climb && row) {
         rows.push(row);
+        climbs.set(key, climb);
       }
     }
-    if (rows.length === 0 && !(settled && missesOne && serverFailed)) {
-      return null;
+    const isUnnamed = rows.length === 0 && !(settled && missing.length > 0 && answer === 'failed');
+    return { shelf: isUnnamed ? null : { rows, total: saves.length }, drawn: climbs };
+  }, [answer, canRead, candidates, isGone, listedClimbs, missing, readClimbs, renderBoard, saves, settled, viewerId]);
+  useEffect(() => {
+    if (viewerId && canRead && (settled || drawn.size > 0)) {
+      keptRef.current = { viewerId, climbs: drawn };
     }
-    return { rows, total: saves.length };
-  }, [canRead, candidates, listedClimbs, localClimbs, missesOne, renderBoard, saves, serverFailed, settled]);
+  }, [viewerId, canRead, settled, drawn]);
+  return shelf;
 }

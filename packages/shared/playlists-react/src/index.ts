@@ -57,7 +57,12 @@ export {
 } from './use-smart-playlist-counts';
 export type { UseSmartPlaylistCountsOptions } from './use-smart-playlist-counts';
 
-export { useSmartPlaylist, smartPlaylistQueryKey, smartPlaylistGeometryKey } from './use-smart-playlist';
+export {
+  useSmartPlaylist,
+  smartPlaylistPagesOptions,
+  smartPlaylistQueryKey,
+  smartPlaylistGeometryKey,
+} from './use-smart-playlist';
 export {
   emptySmartList,
   removeClimbFromSmartList,
@@ -70,6 +75,7 @@ export type {
   UseSmartPlaylistResult,
   SmartPlaylistActiveBoardInput,
   SmartPlaylistQueryKeyParts,
+  SmartPlaylistRequest,
 } from './use-smart-playlist';
 
 export {

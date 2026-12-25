@@ -212,6 +212,23 @@ describe('Home sections', () => {
     expect(visible).toMatchObject({ climbLater: true, projects: false, newBenchmarks: false, board: true });
   });
 
+  it.each([
+    ['every section off', false, []],
+    ['one section on', true, ['week', 'climbLater']],
+  ])('leaves Climb later off on a Home stored before it only with %s', async (_name, week, shown) => {
+    const order = ['week', 'session', 'climbingNow', 'projects', 'newBenchmarks', 'playlists', 'board', 'beta', 'feed'];
+    const visible = { ...Object.fromEntries(order.map((sectionId) => [sectionId, false])), week };
+    settings.values.set('homeSectionsV1', { version: 1, order, visible });
+    const { homeSectionsStore, visibleTopHomeSections } = await loadHomeSections();
+    expect(visibleTopHomeSections(homeSectionsStore.getLayout())).toEqual(shown);
+
+    // It can be switched on by itself, and stays on.
+    homeSectionsStore.setVisible('week', false);
+    homeSectionsStore.setVisible('climbLater', true);
+    const later = await loadHomeSections();
+    expect(later.visibleTopHomeSections(later.homeSectionsStore.getLayout())).toEqual(['climbLater']);
+  });
+
   it('still reads Focused as Focused when it was stored before Climb later existed', async () => {
     const { HOME_SECTIONS, focusedHomeLayout, homeLayoutPreset, homeSectionsStore } = await loadHomeSections();
     const { climbLater: _new, ...visible } = focusedHomeLayout(HOME_SECTIONS.defaults).visible;
