@@ -19,7 +19,7 @@ function isGraphqlErrorLike(error: unknown): error is GraphqlErrorLike {
   return error !== null && typeof error === 'object';
 }
 
-function getGraphqlErrors(error: unknown): GraphqlErrorLike[] {
+export function getGraphqlErrors(error: unknown): GraphqlErrorLike[] {
   if (!error || typeof error !== 'object') {
     return [];
   }

@@ -8,7 +8,6 @@ import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import type { ShownVideo, TakenDown } from '../../lib/climb-videos/shown-video';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { reportHandledError } from '../../lib/error-reporting';
-import { withoutRequest } from '../../lib/graphql/without-request';
 import { appealClimbVideo } from '../../lib/video-post/climb-video-report-requests';
 import { useLeavingSheet } from './use-leaving-sheet';
 
@@ -62,7 +61,7 @@ export function useTakenDown({ id, stage, isMine }: ShownVideo, generation: numb
       } catch (error) {
         const isClosed = hasGraphqlErrorCode(error, 'CLIMB_VIDEO_APPEAL_CLOSED');
         if (!isClosed) {
-          reportHandledError(withoutRequest(error), { tags: { source: 'climb-video', op: 'appeal' } });
+          reportHandledError(error, { tags: { source: 'climb-video', op: 'appeal' } });
         }
         setTrouble(isClosed ? 'closed' : 'failed');
         return false;
