@@ -118,6 +118,7 @@ jobs:
       deployments: read
       pull-requests: read
     outputs:
+      covered: ${{ steps.stack.outputs.covered }}
       commit: ${{ steps.receipt.outputs.commit }}
       receipt: ${{ steps.receipt.outputs.receipt }}
       ios_runtime: ${{ steps.receipt.outputs.ios_runtime }}
@@ -143,8 +144,19 @@ jobs:
         with:
           node-version: '22.x'
 
+      - name: Check whether this PR has its own preview
+        id: stack
+        if: github.event_name == 'pull_request' && !inputs.called
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { publisherLayers } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/lib/ota-preview-stacks.mjs`);
+            const layers = await publisherLayers(github, context.repo, context.payload.pull_request);
+            core.setOutput('covered', String(layers.length === 0));
+            if (!layers.length) core.info('No preview receipt expected for a lower stack layer.');
+
       - name: Wait for this PR head's frozen preview
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.stack.outputs.covered != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -153,6 +165,7 @@ jobs:
 
       - name: Find the receipt for the commit under test
         id: receipt
+        if: steps.stack.outputs.covered != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.ref }}
@@ -254,7 +267,7 @@ jobs:
 
   ios:
     needs: resolve
-    if: inputs.release_platform != 'android'
+    if: needs.resolve.outputs.covered != 'true' && inputs.release_platform != 'android'
     permissions:
       actions: read
       contents: read
@@ -418,7 +431,7 @@ jobs:
 
   android:
     needs: resolve
-    if: inputs.release_platform != 'ios' && needs.resolve.outputs.ios_only_release != 'true'
+    if: needs.resolve.outputs.covered != 'true' && inputs.release_platform != 'ios' && needs.resolve.outputs.ios_only_release != 'true'
     permissions:
       actions: read
       contents: read
@@ -551,7 +564,7 @@ jobs:
 
   verdict:
     needs: [resolve, ios, android]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || inputs.called || needs.resolve.result != 'success' || needs.resolve.outputs.covered != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

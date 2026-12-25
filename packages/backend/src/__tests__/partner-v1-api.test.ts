@@ -319,7 +319,7 @@ describe('the public /v1 API', () => {
       ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', null],
       ['ftp://files.example.test/alex.png', null],
       ['avatars/alex.webp', null],
-      // What updateProfile accepts and a partner's server must never fetch.
+      // What an older profile can hold and a partner's server must never fetch.
       ['http://boardsesh-backend.railway.internal/x', null],
       ['https://user:pass@evil.example/x.png', null],
       ['http://instance-data.ec2.internal/latest/meta-data/', null],

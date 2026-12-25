@@ -40,6 +40,7 @@ import { startPartnerConnectionNotices } from './services/partner-connection-not
 import { startAppWorkoutMaintenance, startSessionInactivityMaintenance } from './services/app-workout-maintenance';
 import { startPartnerWebhooks } from './services/partner-webhooks/worker';
 import { startPosthogPersonDeletion } from './services/analytics/posthog-person-deletion';
+import { startAccountPictureRemoval } from './services/account-picture-removal';
 import { assertNativeRevocationActivationConfiguration } from './auth/authority/native-revocation-configuration';
 import { qualifyIdentityMirrorAtStartup } from './auth/authority/mirror-activation';
 import { assertWebSessionWriterActivationConfiguration } from './auth/current-store/web-session-configuration';
@@ -187,6 +188,10 @@ async function main() {
   // next replica that registers the worker sends it.
   await startPosthogPersonDeletion(jobQueue).catch((error: unknown) => {
     logger.error('[PostHogErasure] Could not register the PostHog person deletion worker', { error });
+  });
+  // Not fatal, for the same reason: a queued removal waits up to 14 days too.
+  await startAccountPictureRemoval(jobQueue).catch((error: unknown) => {
+    logger.error('[AccountPicture] Could not register the picture removal worker', { error });
   });
 
   let shuttingDown = false;

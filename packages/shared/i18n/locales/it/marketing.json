@@ -395,7 +395,7 @@
   },
   "privacy": {
     "title": "Informativa sulla privacy",
-    "lastUpdated": "Ultimo aggiornamento: 24 dicembre 2026",
+    "lastUpdated": "Ultimo aggiornamento: 25 dicembre 2026",
     "intro1": "Boardsesh è un'app open source per controllare via Bluetooth i pannelli di allenamento in arrampicata (Kilter, Tension, MoonBoard). Questa informativa spiega quali dati raccogliamo, perché e cosa ne facciamo.",
     "intro2ProductAnalytics": "In breve: raccogliamo solo ciò che serve a far funzionare l'app. Non vendiamo i tuoi dati, in Boardsesh non ci sono pubblicità e non condividiamo dati con data broker. Pubblicizziamo Boardsesh su Reddit e Instagram e sul nostro sito l'analisi include la misurazione di quegli annunci con Meta e Reddit, come spiegato più sotto.",
     "collect": {
@@ -491,7 +491,7 @@
       "onWebBody": " Accedi su ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " e apri Impostazioni, poi Account, dal menu del tuo avatar per trovare lo stesso pulsante Elimina account.",
-      "permanent": "L'eliminazione è immediata e permanente. Una volta confermata, rimuoviamo dai nostri server il tuo indirizzo email, il tuo nome utente, le voci del diario, i dati della coda e lo storico delle sessioni. Non si può annullare."
+      "permanent": "L'eliminazione è immediata e permanente. Una volta confermata, rimuoviamo dai nostri server il tuo indirizzo email, il tuo nome utente, la foto profilo, le voci del diario, i dati della coda e lo storico delle sessioni. Non si può annullare."
     },
     "children": {
       "title": "Minori",

@@ -5,6 +5,8 @@
  * - Authentication and input validation are enforced.
  * - The happy path upserts only the fields the caller sent and returns the
  *   merged profile (displayName / avatarUrl / favoriteCount).
+ * - A new picture has to be one we store or Google's; one already saved stays
+ *   savable wherever it is.
  * - Empty input takes the no-write path (an empty `set` would be invalid SQL).
  * - A transient DB failure is caught: the client gets a generic
  *   PROFILE_UPDATE_FAILED GraphQLError with NO raw SQL, while the real
@@ -98,6 +100,8 @@ function wrapLikeDrizzle(driverError: Error): Error {
   );
 }
 
+const UPLOADED_AVATAR = 'https://ws.boardsesh.com/static/avatars/11111111-1111-4111-8111-111111111111.jpg?v=1';
+
 const SUCCESS_ROW = {
   id: 'user-1',
   email: 'user1@example.com',
@@ -105,7 +109,7 @@ const SUCCESS_ROW = {
   image: 'https://img/legacy.png',
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
   displayName: 'New Name',
-  avatarUrl: 'https://cdn/new.png',
+  avatarUrl: UPLOADED_AVATAR,
   favoriteCount: 7,
 };
 
@@ -138,7 +142,7 @@ describe('updateProfile mutation', () => {
   it('returns the merged profile on success', async () => {
     const result = await userMutations.updateProfile(
       {},
-      { input: { displayName: 'New Name', avatarUrl: 'https://cdn/new.png' } },
+      { input: { displayName: 'New Name', avatarUrl: UPLOADED_AVATAR } },
       makeAuthCtx(),
     );
 
@@ -146,7 +150,7 @@ describe('updateProfile mutation', () => {
       id: 'user-1',
       email: 'user1@example.com',
       displayName: 'New Name',
-      avatarUrl: 'https://cdn/new.png',
+      avatarUrl: UPLOADED_AVATAR,
       favoriteCount: 7,
     });
   });
@@ -167,6 +171,38 @@ describe('updateProfile mutation', () => {
     // that preserves the existing avatar instead of nulling it.
     expect(txState.upsertSet).toEqual({ displayName: 'Only Name', updatedAt: expect.any(Date) });
     expect(txState.upsertSet).not.toHaveProperty('avatarUrl');
+  });
+
+  it('refuses a new picture on another host, writes nothing and reports nothing', async () => {
+    await expect(
+      userMutations.updateProfile(
+        {},
+        { input: { displayName: 'New Name', avatarUrl: 'https://pictures.example.com/me.jpg' } },
+        makeAuthCtx(),
+      ),
+    ).rejects.toMatchObject({ extensions: { code: 'AVATAR_URL_NOT_ALLOWED' } });
+
+    expect(txState.insertCalled).toBe(false);
+    expect(sentryCaptureMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['their profile', { avatarUrl: 'https://pictures.example.com/me.jpg', image: null }],
+    ['their account', { avatarUrl: null, image: 'https://pictures.example.com/me.jpg' }],
+  ])('saves a name sent together with the picture already on %s, on another host', async (_place, saved) => {
+    txState.selectRow = { ...SUCCESS_ROW, ...saved };
+
+    await userMutations.updateProfile(
+      {},
+      { input: { displayName: 'New Name', avatarUrl: 'https://pictures.example.com/me.jpg' } },
+      makeAuthCtx(),
+    );
+
+    expect(txState.upsertSet).toEqual({
+      displayName: 'New Name',
+      avatarUrl: 'https://pictures.example.com/me.jpg',
+      updatedAt: expect.any(Date),
+    });
   });
 
   it('takes the no-write path when the input is empty', async () => {
@@ -218,7 +254,8 @@ describe('updateProfile mutation', () => {
       pgError,
       expect.objectContaining({
         tags: expect.objectContaining({ source: 'updateProfile', pgCode: '57014' }),
-        extra: expect.objectContaining({ userId: 'user-42', hasDisplayName: true, hasAvatarUrl: false }),
+        // Exact: an id or the name itself would be personal data in Sentry.
+        extra: { hasDisplayName: true, hasAvatarUrl: false },
       }),
     );
 
