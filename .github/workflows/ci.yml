@@ -1626,13 +1626,13 @@ jobs:
     # sharedDeps filter note in the `changes` job before narrowing that gate.
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
     runs-on: ubuntu-latest
-    # A complete 12,543-case backend run took 25m17s before its 2m12s
-    # serial pass. PRs run as ONE shard, so a PR touching @boardsesh/db or
-    # shared packages runs the whole suite there: 17,376 cases took 35m50s
-    # before the serial pass on 2026-12-15 (#8771) and hit the old 40-minute
-    # cap. Keep bounded runner/setup variance here; compatibility proofs
-    # have their own independent job below.
-    timeout-minutes: 55
+    # PRs run as ONE shard, so a PR touching the GraphQL server, @boardsesh/db
+    # or shared packages runs the whole suite there: 17,376 cases took 35m50s
+    # on 2026-12-15 (#8771). On 2026-12-25 about 20,900 took 54 minutes, and
+    # the next run of the same PR (#9255) hit the old 55-minute cap in its
+    # serial pass. Main uses two shards; do that for PRs too before raising
+    # this again. Compatibility proofs have their own independent job below.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}
