@@ -1,0 +1,236 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { climbLaterToggled, type ClimbLaterSource } from '@boardsesh/analytics';
+import {
+  climbLaterStore,
+  savedAtOfRemoval,
+  sendableSavedAt,
+  type ClimbLaterRef,
+  type ClimbLaterSave,
+} from '@boardsesh/climb-actions';
+import {
+  ADD_CLIMB_LATER,
+  REMOVE_CLIMB_LATER,
+  type AddClimbLaterMutationResponse,
+  type AddClimbLaterMutationVariables,
+  type RemoveClimbLaterMutationResponse,
+  type RemoveClimbLaterMutationVariables,
+} from '@boardsesh/graphql/operations';
+import { CLIMB_LATER_FULL, hasGraphqlErrorCode, TABLE_INVALIDATE_KEYS } from '@boardsesh/offline-sync';
+import { getDatabaseHandle } from '../../db';
+import { addClimbLaterLocal, removeClimbLaterLocal } from '../../hooks/climb-later-offline-writes';
+import { scheduleDrain } from '../../hooks/use-offline-mutations';
+import { subscribeMutationDelivery } from '../../offline/mutation-delivery-store';
+import { offlineWriteFetch } from '../../offline/offline-write-transport';
+import { track } from '../analytics';
+import { getHttpClient } from '../graphql/client';
+
+/**
+ * Whose list the store holds, and how to write to it. `useClimbLaterLoader`
+ * starts one per signed-in account, so a row's button needs no auth, flag or
+ * query client of its own: it reads the store and calls `toggleClimbLater`.
+ */
+export type ClimbLaterSession = {
+  userId: string;
+  queryClient: QueryClient;
+  /** Whether taps go through SQLite and the outbox. Off on Expo web. */
+  offlineEnabled: () => boolean;
+};
+
+/** A climb as it is on screen: the angle and mirror are kept with the save. */
+export type ClimbLaterTarget = ClimbLaterRef & { angle?: number | null; isMirror?: boolean | null };
+
+/**
+ * Why a button went back after a tap.
+ *
+ * - `full`: the list holds as many climbs as the server takes. Taking some off helps.
+ * - `failed`: the write was lost: no connection where there is no outbox, or a
+ *   phone that could not write to its own database.
+ */
+export type ClimbLaterFailure = 'full' | 'failed';
+
+/**
+ * Told at most once per tap, after the button has gone back. With the outbox,
+ * `full` comes when the queue is sent: seconds later, or hours later for a save
+ * made with no signal, when the screen may be long gone. Nobody is told when the
+ * app was restarted or the account changed in between.
+ */
+export type OnClimbLaterFailure = (reason: ClimbLaterFailure) => void;
+
+export type ClimbLaterTap = {
+  action: 'added' | 'removed';
+  /**
+   * Settles once the tap is safe: in the outbox, or on the server where there is
+   * none. False when the write failed and the button went back. Never rejects.
+   * A full list is not known yet when the outbox has the save: use `onFailure`.
+   */
+  saved: Promise<boolean>;
+};
+
+let activeSession: ClimbLaterSession | null = null;
+
+/**
+ * Saves in the outbox that the server may still refuse, by the id of the queued
+ * write. Not by climb: the answer to a first save can arrive after a second one.
+ */
+const queuedSaves = new Map<number, { save: ClimbLaterSave; onFailure?: OnClimbLaterFailure }>();
+
+function onSaveDelivered(mutationId: number, refusedWith: string | undefined): void {
+  const queued = queuedSaves.get(mutationId);
+  queuedSaves.delete(mutationId);
+  // The list is read again after a drain, but that is a request where SQLite
+  // cannot answer yet. A climb sent meanwhile is off the list already, and one
+  // saved again is another save.
+  if (
+    queued &&
+    refusedWith === CLIMB_LATER_FULL &&
+    climbLaterStore.getSave(queued.save)?.savedAt === queued.save.savedAt
+  ) {
+    climbLaterStore.beginToggle(queued.save, undefined).settle(true);
+    queued.onFailure?.('full');
+  }
+}
+
+/** Returns the way out, which leaves nothing of the account behind. */
+export function startClimbLaterSession(session: ClimbLaterSession): () => void {
+  activeSession = session;
+  queuedSaves.clear();
+  climbLaterStore.reset();
+  const stopDeliveries = subscribeMutationDelivery(({ tableName, mutationId, status, refusedWith }) => {
+    if (tableName === 'user_climb_later' && status === 'acknowledged' && mutationId !== undefined) {
+      onSaveDelivered(mutationId, refusedWith);
+    }
+  });
+  return () => {
+    stopDeliveries();
+    if (activeSession === session) {
+      activeSession = null;
+      queuedSaves.clear();
+      climbLaterStore.reset();
+    }
+  };
+}
+
+// Without the outbox nothing keeps two taps in order: a remove that overtook its
+// save would leave the climb saved with an empty button. One line for the whole
+// account, because a climb and its duplicates have different uuids and the remove
+// may name another one than the save after it.
+const networkWrites = new Map<string, Promise<void>>();
+
+function writeOverNetwork(session: ClimbLaterSession, request: () => Promise<unknown>): Promise<void> {
+  const key = session.userId;
+  const send = async () => {
+    if (activeSession !== session) {
+      throw new Error('Account changed before a Climb later write was sent');
+    }
+    await request();
+  };
+  const write = (networkWrites.get(key) ?? Promise.resolve()).then(send, send);
+  networkWrites.set(key, write);
+  const forget = () => {
+    if (networkWrites.get(key) === write) {
+      networkWrites.delete(key);
+    }
+  };
+  void write.then(forget, forget);
+  return write;
+}
+
+async function writeSave(
+  session: ClimbLaterSession,
+  save: ClimbLaterSave,
+  onFailure?: OnClimbLaterFailure,
+): Promise<void> {
+  const db = getDatabaseHandle();
+  if (session.offlineEnabled() && db) {
+    const mutationId = await addClimbLaterLocal(db, session.userId, save);
+    // In time for a drain that is already running: it has a request to make first.
+    if (mutationId !== undefined && activeSession === session) {
+      queuedSaves.set(mutationId, { save, onFailure });
+    }
+    scheduleDrain(db, session.queryClient, offlineWriteFetch);
+    return;
+  }
+  const { boardType, climbUuid, angle, isMirror, savedAt } = save;
+  await writeOverNetwork(session, () =>
+    getHttpClient().request<AddClimbLaterMutationResponse, AddClimbLaterMutationVariables>(ADD_CLIMB_LATER, {
+      input: { boardType, climbUuid, angle, isMirror, savedAt: sendableSavedAt(savedAt) },
+    }),
+  );
+  refreshList(session);
+}
+
+async function writeRemoval(
+  session: ClimbLaterSession,
+  saves: readonly [ClimbLaterSave, ...ClimbLaterSave[]],
+): Promise<void> {
+  const db = getDatabaseHandle();
+  if (session.offlineEnabled() && db) {
+    await removeClimbLaterLocal(db, session.userId, saves);
+    scheduleDrain(db, session.queryClient, offlineWriteFetch);
+    return;
+  }
+  // One is enough here: the server takes every duplicate of the climb off with it.
+  const { boardType, climbUuid } = saves[0];
+  await writeOverNetwork(session, () =>
+    getHttpClient().request<RemoveClimbLaterMutationResponse, RemoveClimbLaterMutationVariables>(REMOVE_CLIMB_LATER, {
+      input: { boardType, climbUuid, savedAt: savedAtOfRemoval(saves) },
+    }),
+  );
+  refreshList(session);
+}
+
+/** A queued write does this from the drainer, once the server has it. */
+function refreshList({ queryClient }: ClimbLaterSession): void {
+  for (const queryKey of TABLE_INVALIDATE_KEYS.user_climb_later) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/**
+ * Save this climb, or take it off when it is saved. The button flips before
+ * this returns and the write follows. Which of the two it is comes from the
+ * store at the moment of the tap, not from the last render, so a quick double
+ * tap saves and removes.
+ *
+ * Null when there is nothing to do: signed out, or the server has no Climb
+ * later. While the saves are still loading a tap saves, which is harmless on a
+ * climb that turns out to be saved already.
+ */
+export function toggleClimbLater(
+  target: ClimbLaterTarget,
+  source: ClimbLaterSource,
+  onFailure?: OnClimbLaterFailure,
+): ClimbLaterTap | null {
+  const session = activeSession;
+  if (!session || climbLaterStore.getStatus() === 'unsupported') {
+    return null;
+  }
+  const { boardType, climbUuid, angle = null, isMirror } = target;
+  const [newest, ...older] = climbLaterStore.getSavesOf(target);
+  const next: ClimbLaterSave | undefined = newest
+    ? undefined
+    : { boardType, climbUuid, angle, isMirror: isMirror ?? false, savedAt: new Date().toISOString() };
+  const toggle = climbLaterStore.beginToggle(target, next);
+  const action = next ? 'added' : 'removed';
+  const event = climbLaterToggled({ action, source });
+  track(event.name, event.properties);
+
+  const settle = async (write: Promise<void>): Promise<boolean> => {
+    try {
+      await write;
+      return toggle.settle(true);
+    } catch (error) {
+      // A lost local write has reported itself (interactive-write.ts), and a
+      // network one is a lost connection or a full list.
+      const isStillShown = toggle.settle(false);
+      if (!isStillShown && activeSession === session) {
+        onFailure?.(hasGraphqlErrorCode(error, CLIMB_LATER_FULL) ? 'full' : 'failed');
+      }
+      return isStillShown;
+    }
+  };
+  if (next) {
+    return { action, saved: settle(writeSave(session, next, onFailure)) };
+  }
+  return { action, saved: settle(writeRemoval(session, [newest, ...older])) };
+}

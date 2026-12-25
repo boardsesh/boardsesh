@@ -1,24 +1,12 @@
-import type { OfflineDatabase, SqlExecutor } from '../database';
-import { buildMultiRowInsertSql, runGuardedPullWrite } from './pull-write';
+import type { SqlExecutor } from '../database';
+import { buildMultiRowInsertSql } from './pull-write';
 import { TABLE_CONFIGS } from './table-config';
 
+// Written by the pull (`markTableCoverage`), or by a tick reply that shows the server switched votes off.
 const modeKey = 'checkpoint:climb-opinions-mode';
 // Absent until the first complete pull. Only an enabled, complete mirror
 // knows that the absence of a row is itself an answer.
 export const OPINION_MODE_SQL = `(SELECT value FROM sync_meta WHERE key = '${modeKey}')`;
-
-export async function markOpinionCoverage(db: OfflineDatabase, enabled: boolean, canWrite: () => boolean) {
-  const mode = enabled ? 'read' : 'off';
-  const current = await db.getFirstAsync<{ mode: string | null }>('SELECT value AS mode FROM sync_meta WHERE key = ?', [
-    modeKey,
-  ]);
-  if (current?.mode === mode) {
-    return false;
-  }
-  return runGuardedPullWrite(db, { site: 'opinion-coverage', canWrite }, async (transaction) => {
-    await transaction.runAsync('INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)', [modeKey, mode]);
-  });
-}
 
 type SyncedClimbOpinion = {
   boardType: string;

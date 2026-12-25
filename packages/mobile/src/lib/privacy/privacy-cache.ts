@@ -13,6 +13,7 @@ const OWN_CHANGE_UNAFFECTED_QUERY_ROOTS = new Set([
   'profile',
   'localPendingTicks',
   'localTicks',
+  'myClimbLater',
   'wsAuthToken',
   'authToken',
   // Board-type reference data: grade scales, angles and the popular-config rail.

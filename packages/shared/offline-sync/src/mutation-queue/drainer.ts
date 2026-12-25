@@ -8,6 +8,7 @@ import {
   observeOfflineWriteServerResponse,
 } from './delivery-journal';
 import { peekPending, markCompleted, recordFailure, type PendingMutation } from './queue';
+import { isDroppedWrite, settleDroppedWrite } from './dropped-write';
 import {
   isGraphQLEmptyResponseError,
   isRetryable,
@@ -15,7 +16,6 @@ import {
   isServerUnavailableError,
   isServerFailureSignal,
   getErrorStatus,
-  isClimbReferenceToDeletedClimb,
 } from './error-classification';
 import { isDatabaseLockedError } from '../db/lock-errors';
 import { runLocalWriteWithRetry } from '../db/write-retry';
@@ -298,9 +298,13 @@ export type MutationDeliveryEvent = {
   tableName: string;
   operation: string;
   idempotencyKey: string;
+  /** This one write. A key comes back when its first write was cancelled. */
+  mutationId?: number;
   /** Shared entity identity when several queued writes refer to one climb. */
   entityKey?: string;
   status: 'acknowledged' | 'dead_letter';
+  /** The error code, when `acknowledged` means refused and dropped (dropped-write.ts). */
+  refusedWith?: string;
 };
 
 export type MutationStatusListenerFailure = {
@@ -435,6 +439,16 @@ export type DrainOptions = {
    */
   onMutationDeadLettered?: MutationDeadLetterReporter;
 };
+
+function deliveryOf(mutation: PendingMutation): Omit<MutationDeliveryEvent, 'status'> {
+  return {
+    tableName: mutation.table_name,
+    operation: mutation.operation,
+    idempotencyKey: mutation.idempotency_key,
+    mutationId: mutation.id,
+    ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+  };
+}
 
 function notifyMutationStatus(options: DrainOptions, event: MutationDeliveryEvent): void {
   try {
@@ -673,10 +687,7 @@ export async function drainMutationQueue(
           }
           queueInvalidationForTable(invalidations, mutation.table_name);
           notifyMutationStatus(options, {
-            tableName: mutation.table_name,
-            operation: mutation.operation,
-            idempotencyKey: mutation.idempotency_key,
-            ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+            ...deliveryOf(mutation),
             status: 'acknowledged',
           });
         } catch (error: unknown) {
@@ -781,20 +792,15 @@ export async function drainMutationQueue(
             break;
           }
 
-          if (isClimbReferenceToDeletedClimb(mutation.table_name, mutation.operation, error)) {
-            // A favourite, playlist add or tick edit whose target was deleted.
-            // Nothing is left to write and no retry can change that, so
-            // clear the row as delivered: a dead letter would sit in the "needs
-            // retry" list with a Retry that can never work. The next pull drops
-            // the local copy through the climb's tombstone.
-            await runLocalWriteWithRetry(() => markCompleted(db, mutation.id));
+          if (isDroppedWrite(mutation, error)) {
+            // Nothing is left to write and no retry can change that, so clear the
+            // row as delivered.
+            const outcome = await runLocalWriteWithRetry(() => settleDroppedWrite(db, mutation, error));
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
-              tableName: mutation.table_name,
-              operation: mutation.operation,
-              idempotencyKey: mutation.idempotency_key,
-              ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+              ...deliveryOf(mutation),
               status: 'acknowledged',
+              ...outcome,
             });
             continue;
           }
@@ -809,10 +815,7 @@ export async function drainMutationQueue(
             queueInvalidationForTable(invalidations, mutation.table_name);
             if (status === 'dead_letter') {
               notifyMutationStatus(options, {
-                tableName: mutation.table_name,
-                operation: mutation.operation,
-                idempotencyKey: mutation.idempotency_key,
-                ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+                ...deliveryOf(mutation),
                 status,
               });
               notifyDeadLetter(options, {
@@ -836,10 +839,7 @@ export async function drainMutationQueue(
             }
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
-              tableName: mutation.table_name,
-              operation: mutation.operation,
-              idempotencyKey: mutation.idempotency_key,
-              ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
+              ...deliveryOf(mutation),
               status: 'dead_letter',
             });
             notifyDeadLetter(options, {

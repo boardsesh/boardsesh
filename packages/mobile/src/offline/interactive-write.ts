@@ -99,9 +99,35 @@ export function runLocalWrite(
 // Other items and ticks can still use the database during retry sleeps.
 const toggleWaiters = new WeakMap<OfflineDatabase, Map<string, Array<() => void>>>();
 
+type OrderedToggleTable =
+  | 'user_favorites'
+  | 'user_climb_later'
+  | 'user_follows'
+  | 'setter_follows'
+  | 'user_playlist_pins';
+
+/**
+ * Taps with the same key run in the order they were made. Two kinds of tap reach
+ * past the row they name, and only find out how far inside the transaction:
+ * unfollowing a setter also removes a linked user, and taking a climb off Climb
+ * later also takes off its duplicates. Each of those kinds shares one key, so a
+ * retry cannot undo a later tap on another row.
+ */
+function toggleOrderKey(table: OrderedToggleTable, identifier: string): string {
+  switch (table) {
+    case 'setter_follows':
+    case 'user_follows':
+      return 'authors';
+    case 'user_climb_later':
+      return table;
+    default:
+      return `${table}:${identifier}`;
+  }
+}
+
 export async function runOrderedToggle(
   db: OfflineDatabase,
-  table: 'user_favorites' | 'user_follows' | 'setter_follows' | 'user_playlist_pins',
+  table: OrderedToggleTable,
   identifier: string,
   operation: 'create' | 'delete',
   task: (txn: SqlExecutor) => Promise<void>,
@@ -114,11 +140,9 @@ export async function runOrderedToggle(
     reportLocalWriteFailure(table, operation, { error, elapsedMs: Date.now() - tappedAt });
     return error;
   };
-  // Unfollowing a setter also removes a linked user discovered inside the
-  // transaction. Order all follows together so a retry cannot undo a later follow.
-  // Each tap's nine-second budget starts at the tap. Waiting behind earlier
-  // authors can exhaust it before even an unrelated follow gets an attempt.
-  const key = table === 'setter_follows' || table === 'user_follows' ? 'authors' : `${table}:${identifier}`;
+  // Each tap's nine-second budget starts at the tap. Where taps share a key,
+  // waiting behind earlier ones can exhaust it before an unrelated tap gets an attempt.
+  const key = toggleOrderKey(table, identifier);
   let active = toggleWaiters.get(db);
   if (!active) {
     active = new Map();
