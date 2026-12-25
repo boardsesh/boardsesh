@@ -400,8 +400,8 @@ with a status; an import that breaks halfway ends its stream with
   index on climb names has a limit of its own, 2,704 bytes after compression, so a
   long name in Chinese, Japanese, Korean or Cyrillic can be refused below 2,000
   characters. The answer then says that a climb name is too long.
-- www prints `error` as it is. When the first request ends with one of the answers
-  above, it stands alone under "Import Failed". A stream that broke halfway can have
+- www prints `error` as it is. When the first request ends with an answer above
+  that has a code, it stands alone under "Import Failed". A stream that broke halfway can have
   saved rows by then; its sentence says to import the same file again, and that skips
   them. In every other case the dialog shows what came in, under its own translated
   "Import was interrupted", with `error` in it. It adds that importing the same file

@@ -74,7 +74,6 @@ beforeEach(() => {
   mocks.importMoonBoard.mockResolvedValue({ imported: 1 });
 });
 
-/** The answer of a refused file: the status, and the sentence www prints. */
 /** The status and the whole body, so nothing else gets into an answer unseen. */
 async function refusal(path: string, body: unknown) {
   const response = await server.post(path, body);

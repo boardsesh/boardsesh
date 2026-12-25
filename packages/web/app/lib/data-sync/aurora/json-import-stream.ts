@@ -120,7 +120,7 @@ async function sendChunk(
     }
     throw refusal?.error && refusal.code
       ? new RefusedImportError(refusal.error, refusal.code)
-      : new Error(refusal?.error ?? 'Import failed');
+      : new Error(refusal?.error || 'Import failed');
   }
 
   if (!response.body) {
