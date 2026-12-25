@@ -269,6 +269,74 @@ private func heardSound(_ url: URL) async throws -> (begins: Double, first: Doub
     return (begins ?? .infinity, first ?? .infinity, last ?? .infinity)
 }
 
+/// Cancel ends a cut without AVFoundation, and a running export stops and leaves nothing behind.
+func testCancel() async throws {
+    let folder = try scratchFolder("cancel")
+    let output = folder.appendingPathComponent("video-cut")
+    let card = try makeSticker(in: folder, name: "card.png")
+    let clip = try await makeClip(in: folder, sound: true)
+    // 420 frames of 1080 x 1920. No Mac makes those in the quarter of a second until the first progress.
+    let request = VideoCutRequest(
+        sourceUri: clip.absoluteString, start: 0, end: 4, muted: false, sourceRoots: [folder], outputFolder: output,
+        maxBytes: roomyLimit, frame: VideoFrame(width: 1080, height: 1920, fills: true, focus: .zero),
+        opening: VideoOpening(imageUri: card.absoluteString, seconds: 10))
+    func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: output.path) }
+    func cancel(at share: Double, _ exports: DispatchQueue) async {
+        let job = VideoCutJob(exports: exports)
+        let cancelled = Moment()
+        let got = await code {
+            _ = try await job.run(request) { done in
+                guard done >= share, cancelled.set() else { return }
+                job.cancel()
+            }
+        }
+        let wait = cancelled.elapsed
+        expect(got == "ERR_CANCELLED", "cancel at \(share) gave \(got)")
+        expect(wait < 5, "a cancelled cut ended after \(wait) seconds")
+    }
+
+    // An export that doesn't get to start. A cut that waits for it never ends, and `run` fails this test for that.
+    let stuck = DispatchQueue(label: "stuck")
+    stuck.suspend()
+    await cancel(at: 0, stuck)
+    stuck.resume()
+    stuck.sync {}
+    let early = try files()
+    expect(early.isEmpty, "a cut that was cancelled before its export started wrote \(early)")
+
+    for share in [0, 0.2] {
+        let exports = DispatchQueue(label: "exports")
+        await cancel(at: share, exports)
+        // The export stops, and deletes its file, just after the cut has ended.
+        exports.sync {}
+        let stopped = Date()
+        while !(try files().isEmpty), Date().timeIntervalSince(stopped) < 5 { try await Task.sleep(nanoseconds: 10_000_000) }
+        let left = try files()
+        expect(left.isEmpty, "a cancelled cut left \(left)")
+    }
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
+private final class Moment: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time: Date?
+
+    /// false when it was set before.
+    func set() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard time == nil else { return false }
+        time = Date()
+        return true
+    }
+
+    var elapsed: Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return time.map { Date().timeIntervalSince($0) } ?? .infinity
+    }
+}
+
 /// A picture before the clip. It adds its time in front, and the clip and its sound start behind it.
 func testOpening() async throws {
     let folder = try scratchFolder("opening")
@@ -337,6 +405,14 @@ func testOpening() async throws {
            "the opening does not fit the frame")
     expect(muted.colour(start, 0.5, 0.5).isNear(.clip(0)), "the clip opens on \(muted.colour(start, 0.5, 0.5))")
 
+    // Frame 60 comes up under the opening, 0.4 ms before that is over.
+    let (close, _) = try await cut(clip, 1, 2, behind: 1.0004)
+    guard let join = close.times.indices.first(where: { !close.colour($0, 0.375, 0.5).isNear(.violet) }) else {
+        return expect(false, "the opening never ends")
+    }
+    expect((30...31).contains(join), "the opening has \(join) frames")
+    expect(close.colour(join, 0.5, 0.5).isNear(.clip(30), within: 2), "right behind the opening is \(close.colour(join, 0.5, 0.5))")
+
     // Frame 29 stays up from 1 s to 3 s, and the cut ends on it.
     let still = try await makeClip(in: folder, sound: true, frames: Array(0..<30) + Array(90..<120))
     let (held, _) = try await cut(still, 0, 2.5, behind: 2)
@@ -352,13 +428,19 @@ func testOpening() async throws {
         AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
     ])
-    for start in [0, 3.25] {
-        let (bright, _) = try await cut(hdr, start, start + 0.5, behind: 1)
-        guard let first = bright.times.firstIndex(where: { $0 > 0.998 }) else { return expect(false, "no clip at all") }
+    // In the last cut a hidden frame comes up 0.4 ms before the clip, and that costs the clip its first frame. The
+    // clip starts halfway one: from the start of a frame, AVFoundation has the next one right by itself.
+    for (start, seconds) in [(0, 1), (3.25, 1), (1.25, 1.0004)] {
+        let (bright, _) = try await cut(hdr, start, start + 0.5, behind: seconds)
+        guard let first = bright.times.indices.first(where: { !bright.colour($0, 0.375, 0.5).isNear(.violet) }) else {
+            return expect(false, "no clip at all")
+        }
+        expect(abs(bright.times[first] - seconds) < 0.035, "the HDR clip starts at \(bright.times[first])")
         expectCard(bright, first - 1)
-        expect(bright.colour(first, 0.5, 0.05).isNear(bright.colour(first + 1, 0.5, 0.05), within: 3),
-               "an HDR clip opens on \(bright.colour(first, 0.5, 0.05)), then \(bright.colour(first + 1, 0.5, 0.05))")
-        expect(!bright.colour(first, 0.375, 0.5).isNear(.violet), "the opening is still up when the HDR clip starts")
+        for index in first..<(first + 3) {
+            let (now, next) = (bright.colour(index, 0.5, 0.05), bright.colour(index + 1, 0.5, 0.05))
+            expect(now.isNear(next, within: 3), "frame \(index - first) of an HDR clip is \(now), then \(next)")
+        }
     }
 
     let kept = try FileManager.default.contentsOfDirectory(atPath: output.path).count

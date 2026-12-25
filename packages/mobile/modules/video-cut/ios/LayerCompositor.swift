@@ -1,15 +1,18 @@
 import AVFoundation
 import CoreImage
 
-/// The first frame of an HDR clip, in BT.709. It comes up at the start, or behind the opening.
+/// The first two frames of an HDR clip, in BT.709. They come up at the start, or behind the opening.
 ///
 /// AVFoundation gives a compositor BT.709 from the second frame on, but the first one as it is stored,
 /// only labelled BT.709. Drawn like that it flashes. AVAssetReader converts the first frame too, and to
-/// the same colours as the rest.
-struct FirstFrame {
-    let picture: CVPixelBuffer
-    /// When the second frame comes up.
-    let until: CMTime
+/// the same colours as the rest. Two, because AVFoundation drops the clip's first frame when a hidden one
+/// comes up right before it, under the opening. Then it is the second that comes as it is stored.
+struct FirstFrames {
+    /// In order, each up to when the next one comes up.
+    private let frames: [(picture: CVPixelBuffer, until: CMTime)]
+
+    /// nil once they are over.
+    func picture(at time: CMTime) -> CVPixelBuffer? { frames.first { time + Self.clockSlack < $0.until }?.picture }
 
     /// Frame times are rounded to the file's own clock, so allow for less than half a frame.
     private static let clockSlack = CMTime(value: 1, timescale: 2_000)
@@ -17,7 +20,7 @@ struct FirstFrame {
     /// nil for a clip that is not HDR.
     static func read(
         _ track: AVCompositionTrack, of composition: AVComposition, at start: CMTime
-    ) async throws -> FirstFrame? {
+    ) async throws -> FirstFrames? {
         guard try await track.load(.mediaCharacteristics).contains(.containsHDRVideo) else { return nil }
         let reader = try AVAssetReader(asset: composition)
         reader.timeRange = CMTimeRange(start: start, end: composition.duration)
@@ -31,18 +34,21 @@ struct FirstFrame {
         reader.add(frames)
         reader.startReading()
         defer { reader.cancelReading() }
-        var first: CVPixelBuffer?
+        var found: [(picture: CVPixelBuffer, until: CMTime)] = []
+        var last: CVPixelBuffer?
         while let sample = frames.copyNextSampleBuffer() {
             guard let picture = CMSampleBufferGetImageBuffer(sample) else { continue }
             let time = CMSampleBufferGetPresentationTimeStamp(sample)
             // A reader may begin with what was on screen just before.
-            if let first, time > start + clockSlack { return FirstFrame(picture: first, until: time) }
-            first = picture
+            if let last, time > start + clockSlack { found.append((last, time)) }
+            if found.count == 2 { return FirstFrames(frames: found) }
+            last = picture
         }
-        guard let first else {
+        // A read that broke off would hold its last frame up to the end.
+        guard let last, reader.status != .failed else {
             throw reader.error ?? VideoCutError.cut("The first frame of the video could not be read")
         }
-        return FirstFrame(picture: first, until: .positiveInfinity)
+        return FirstFrames(frames: found + [(last, .positiveInfinity)])
     }
 }
 
@@ -61,12 +67,12 @@ final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
     fileprivate let toFrame: CGAffineTransform
     fileprivate let frame: CGSize
     fileprivate let painter: LayerPainter
-    fileprivate let first: FirstFrame?
+    fileprivate let first: FirstFrames?
 
     /// `toFrame` moves the clip, `clipSize` large as stored, to its place in the finished frame, both from the top left.
     init(
         timeRange: CMTimeRange, track: CMPersistentTrackID?, clipSize: CGSize, toFrame: CGAffineTransform,
-        frame: CGSize, painter: LayerPainter, first: FirstFrame?
+        frame: CGSize, painter: LayerPainter, first: FirstFrames?
     ) {
         self.timeRange = timeRange
         self.track = track
@@ -98,7 +104,7 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
         kCVPixelBufferMetalCompatibilityKey as String: true,
     ]
-    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `FirstFrame`.
+    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `FirstFrames`.
     let sourcePixelBufferAttributes: [String: any Sendable]? = sourceFormat
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
@@ -124,7 +130,10 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
         let video = try edit.track.map {
             try clip(from: $0, of: edit, for: request, in: bounds).composited(over: black)
         } ?? black
-        let layers = try edit.painter.picture(at: request.compositionTime.seconds)
+        // The painter takes the opening off half a millisecond early, and a frame of the clip under it can come
+        // up in that time. The opening never changes, so ask for how it starts.
+        let time = edit.track == nil ? edit.timeRange.start : request.compositionTime
+        let layers = try edit.painter.picture(at: time.seconds)
         let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
         context.render(image, to: output, bounds: bounds, colorSpace: nil)
         return output
@@ -135,8 +144,7 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
         from track: CMPersistentTrackID, of edit: LayerInstruction,
         for request: AVAsynchronousVideoCompositionRequest, in bounds: CGRect
     ) throws -> CIImage {
-        guard let source = edit.first.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
-            ?? request.sourceFrame(byTrackID: track)
+        guard let source = edit.first?.picture(at: request.compositionTime) ?? request.sourceFrame(byTrackID: track)
         else { throw VideoCutError.cut("A frame of the video could not be read") }
         // A clip can store more of the picture than players show. `clipSize` is only the part they show.
         let shown = CVImageBufferGetCleanRect(source)
