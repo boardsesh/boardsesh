@@ -28,23 +28,26 @@ export type ReportSheetControls<Reason extends string> = {
 type ReportSheetProps<Reason extends string> = ReportSheetControls<Reason> & {
   title: string;
   subject: string | null;
-  /** In the order they are shown. */
-  reasons: readonly { value: Reason; label: string }[];
-  /** They block the climber already, so there is no "Also block". */
+  /** In the order they are shown. A reason can have its own `sent`. */
+  reasons: readonly { value: Reason; label: string; sent?: string }[];
+  /** No "Also block": they block the climber already, or nobody can say whose it is. */
   isBlocked?: boolean;
+  /** Who gets to know what. Left out, it is that the climber doesn't. */
+  whoSees?: string;
   /** What it says once it arrived, and when there was nothing left to report. */
   sent: string;
   wasGone: string;
   testID: string;
 };
 
-/** "What's wrong?" about a video or a climber, with the block for that climber beside it. */
+/** "What's wrong?" about a video, a link or a climber, with the block for that climber beside it. */
 export function ReportSheet<Reason extends string>({
   title,
   subject,
   reasons,
   climberName,
   isBlocked = false,
+  whoSees,
   sent,
   wasGone,
   state,
@@ -89,7 +92,7 @@ export function ReportSheet<Reason extends string>({
         </InsetGroupedList>
       )}
       <Text variant="footnote" tone="secondary">
-        {climberName ? t('report.whoSees', { name: climberName }) : t('report.whoSeesUnknown')}
+        {whoSees ?? (climberName ? t('report.whoSees', { name: climberName }) : t('report.whoSeesUnknown'))}
       </Text>
     </View>
   );
@@ -115,7 +118,7 @@ export function ReportSheet<Reason extends string>({
     if (state.kind === 'writing' || state.kind === 'sending') {
       return { message: null, action: null };
     }
-    const thanks = state.wasGone ? wasGone : sent;
+    const thanks = state.wasGone ? wasGone : (reasons.find(({ value }) => value === reason)?.sent ?? sent);
     if (state.kind === 'blocking') {
       return { message: thanks, action: blockButton };
     }
@@ -145,7 +148,7 @@ export function ReportSheet<Reason extends string>({
       title={title}
       subject={subject}
       question={boards('report.question')}
-      reasons={reasons.map((each) => ({ ...each, disabled: isSending }))}
+      reasons={reasons.map(({ value, label }) => ({ value, label, disabled: isSending }))}
       reason={reason}
       onReasonChange={pickReason}
       detail={detail}

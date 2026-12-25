@@ -6,10 +6,18 @@ export type {
   BetaLinkReportReason,
   BetaLinkReviewItem,
   BetaLinkReviewPage,
+  ReportBetaLinkInput,
   ResolveBetaLinkReportsInput,
 } from '../generated/graphql';
 
 // Reports about an Instagram or TikTok link on a climb (docs/product/beta-link-reports.md).
+
+/** For any climber with an account. It leaves out the link on everything that they read from then on. */
+export const REPORT_BETA_LINK = gql`
+  mutation ReportBetaLink($input: ReportBetaLinkInput!) {
+    reportBetaLink(input: $input)
+  }
+`;
 
 /** For admins. */
 export const GET_BETA_LINK_REPORTS = gql`

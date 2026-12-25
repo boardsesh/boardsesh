@@ -130,6 +130,16 @@ describe('useUserBetaLinks', () => {
     expect(result.current.videos.map((video) => video.betaLink.link)).toEqual([IG_REEL_1, IG_REEL_2, TIKTOK_VIDEO]);
   });
 
+  it('keeps a video on each climb it is on, however its address is written', async () => {
+    const rows = [makeRow('c1', IG_REEL_1), makeRow('c2', IG_REEL_1), makeRow('c1', `${IG_REEL_1}?igsh=tracking`)];
+    requestMock.mockResolvedValueOnce({ userBetaLinks: rows });
+
+    const { result } = renderHook(() => useUserBetaLinks('user-1', 10));
+
+    await waitFor(() => expect(result.current.videos).toHaveLength(2));
+    expect(result.current.videos.map((video) => video.betaLink.climb_uuid)).toEqual(['c1', 'c2']);
+  });
+
   it('surfaces an error, then refetch clears it and reloads', async () => {
     requestMock.mockRejectedValueOnce(new Error('boom'));
 
