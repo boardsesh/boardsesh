@@ -44,13 +44,17 @@ describe('the ways to the queues', () => {
     expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Spraywall reports']);
   });
 
-  it('open the reported videos and the reported climbers for an admin', () => {
+  it('open the reported videos, links and climbers for an admin', () => {
     app.isAdmin = true;
     render(<ModerationQueueLinks />);
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map(({ textContent }) => textContent)).toEqual(['Reported videos', 'Reported climbers']);
+    expect(buttons.map(({ textContent }) => textContent)).toEqual([
+      'Reported videos',
+      'Reported links',
+      'Reported climbers',
+    ]);
     buttons.forEach((button) => fireEvent.click(button));
-    expect(app.pushed).toEqual(['/moderation/videos', '/moderation/climbers']);
+    expect(app.pushed).toEqual(['/moderation/videos', '/moderation/links', '/moderation/climbers']);
   });
 });
 

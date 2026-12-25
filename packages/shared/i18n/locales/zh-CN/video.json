@@ -467,6 +467,12 @@
     "busy": "举报太频繁，请稍后再试。",
     "failed": "举报未能发送，请重试。"
   },
+  "linkReport": {
+    "reason": {
+      "spam": "垃圾信息或广告"
+    },
+    "wasSpam": "这是垃圾信息或广告。"
+  },
   "rules": {
     "title": "发布之前",
     "agree": "同意",
@@ -552,6 +558,23 @@
     "changed": "有新的情况。请再看一次，然后决定。",
     "failed": "未能保存，请重试。",
     "gone": "发布者已删除这段视频。",
+    "tooLate": "这些举报已不在等待处理。",
+    "notSaved": "没有保存任何内容。",
+    "links": {
+      "title": "被举报的链接",
+      "empty": "没有等待审核的链接",
+      "addedBy": "由 {{name}} 添加",
+      "fromBoard": "来自训练板自带的列表或已删除的账号",
+      "notHere": "已不在这条线路上",
+      "open": "在 {{site}} 中打开",
+      "takeOff": "移除",
+      "leaveOn": "保留",
+      "tookOff": "已移除",
+      "leftOn": "已保留",
+      "why": "为什么移除？",
+      "everywhere": "会从所有线路上移除，之后不再出现。",
+      "thisClimb": "只从这条线路上移除。"
+    },
     "climbers": {
       "title": "被举报的岩友",
       "empty": "没有等待审核的岩友",
@@ -560,9 +583,7 @@
       "dealtWith": "已处理",
       "nothing": "无需处理",
       "what": "你做了什么？",
-      "whoReads": "只有管理员能看到。",
-      "tooLate": "这些举报已不在等待处理。",
-      "notSaved": "没有保存任何内容。"
+      "whoReads": "只有管理员能看到。"
     }
   }
 }

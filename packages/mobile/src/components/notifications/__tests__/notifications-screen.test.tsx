@@ -51,8 +51,7 @@ const list = vi.hoisted(() => ({
   onEndReached: null as null | (() => void),
 }));
 
-// Captures navigation.setOptions so the headerRight assertions can read back
-// what the native header was given.
+// Captures navigation.setOptions so the headerRight assertions can read back what the native header was given.
 const navMock = vi.hoisted(() => ({ setOptions: vi.fn() }));
 
 // The last props the CommentSheet was rendered with — `entityId` is null while
@@ -138,6 +137,7 @@ vi.mock('../../../lib/graphql/hooks/use-notifications', () => ({
 // The approved-board row binds the board; the bind's own graph is native.
 vi.mock('../../../lib/boards/use-activate-board', () => ({ useActivateBoard: () => vi.fn() }));
 vi.mock('../../../lib/graphql/hooks/fetch-board-by-uuid', () => ({ fetchBoardByUuid: vi.fn() }));
+vi.mock('../use-explain-link-off', () => ({ useExplainLinkOff: () => openPlayDrawer }));
 vi.mock('../use-open-video-notice', () => ({ useOpenVideoNotice: () => openPlayDrawer }));
 vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState: () => state.offline }));
 vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
