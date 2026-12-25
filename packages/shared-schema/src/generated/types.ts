@@ -2568,6 +2568,34 @@ export type ClimbVideoFailure =
   | 'TOO_LONG'
   | 'UNREADABLE';
 
+/** One page of videos on many climbs (docs/product/video-feed.md). */
+export type ClimbVideoFeed = {
+  __typename?: 'ClimbVideoFeed';
+  /** For the next page. Null on the last one. */
+  endCursor?: Maybe<Scalars['String']['output']>;
+  hasMore: Scalars['Boolean']['output'];
+  items: Array<ClimbVideoFeedItem>;
+  /** Enough is posted on this type of board for a place on Home. With false there are no items. */
+  openForHome: Scalars['Boolean']['output'];
+};
+
+export type ClimbVideoFeedItem = {
+  __typename?: 'ClimbVideoFeedItem';
+  reason: ClimbVideoFeedReason;
+  video: ClimbVideo;
+};
+
+/** Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it. */
+export type ClimbVideoFeedReason =
+  /** They follow the climber. */
+  | 'FOLLOWED'
+  /** They tried the climb and never sent it. */
+  | 'TRIED'
+  | 'YOUR_BOARD_TYPE'
+  | 'YOUR_LAYOUT'
+  /** On their layout, within 5 degrees of the angle asked for and around what they send. */
+  | 'YOUR_LEVEL';
+
 /** What a climb_video_* notification is about. The climb is in the notification itself. */
 export type ClimbVideoNotice = {
   __typename?: 'ClimbVideoNotice';
@@ -12216,6 +12244,13 @@ export type Query = {
   climbVideoAccess: ClimbVideoAccess;
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
+  /**
+   * Videos on climbs of one type of board, for this viewer: what they haven't watched
+   * first. The order is made with the first page and stays as it was then. At most 20 at a
+   * time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+   * layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+   */
+  climbVideoFeed: ClimbVideoFeed;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
   /**
@@ -13480,6 +13515,15 @@ export type QueryClimbVideoBoardsArgs = {
   alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoFeedArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  first?: InputMaybe<Scalars['Int']['input']>;
+  layoutId: Scalars['Int']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -19135,6 +19179,9 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoClimber: ResolverTypeWrapper<ClimbVideoClimber>;
   ClimbVideoDecision: ClimbVideoDecision;
   ClimbVideoFailure: ClimbVideoFailure;
+  ClimbVideoFeed: ResolverTypeWrapper<ClimbVideoFeed>;
+  ClimbVideoFeedItem: ResolverTypeWrapper<ClimbVideoFeedItem>;
+  ClimbVideoFeedReason: ClimbVideoFeedReason;
   ClimbVideoNotice: ResolverTypeWrapper<ClimbVideoNotice>;
   ClimbVideoPlayback: ResolverTypeWrapper<ClimbVideoPlayback>;
   ClimbVideoPlaybackItem: ResolverTypeWrapper<ClimbVideoPlaybackItem>;
@@ -20030,6 +20077,8 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoBoard: ClimbVideoBoard;
   ClimbVideoBoardChoices: ClimbVideoBoardChoices;
   ClimbVideoClimber: ClimbVideoClimber;
+  ClimbVideoFeed: ClimbVideoFeed;
+  ClimbVideoFeedItem: ClimbVideoFeedItem;
   ClimbVideoNotice: ClimbVideoNotice;
   ClimbVideoPlayback: ClimbVideoPlayback;
   ClimbVideoPlaybackItem: ClimbVideoPlaybackItem;
@@ -22117,6 +22166,26 @@ export type ClimbVideoClimberResolvers<
   avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoFeedResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoFeed'] = ResolversParentTypes['ClimbVideoFeed'],
+> = ResolversObject<{
+  endCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  items?: Resolver<Array<ResolversTypes['ClimbVideoFeedItem']>, ParentType, ContextType>;
+  openForHome?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoFeedItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoFeedItem'] = ResolversParentTypes['ClimbVideoFeedItem'],
+> = ResolversObject<{
+  reason?: Resolver<ResolversTypes['ClimbVideoFeedReason'], ParentType, ContextType>;
+  video?: Resolver<ResolversTypes['ClimbVideo'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -27809,6 +27878,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbVideoBoardsArgs, 'boardName' | 'climbUuid'>
   >;
+  climbVideoFeed?: Resolver<
+    ResolversTypes['ClimbVideoFeed'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoFeedArgs, 'angle' | 'boardName' | 'layoutId'>
+  >;
   climbVideoPlayback?: Resolver<
     ResolversTypes['ClimbVideoPlayback'],
     ParentType,
@@ -30864,6 +30939,8 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbVideoBoard?: ClimbVideoBoardResolvers<ContextType>;
   ClimbVideoBoardChoices?: ClimbVideoBoardChoicesResolvers<ContextType>;
   ClimbVideoClimber?: ClimbVideoClimberResolvers<ContextType>;
+  ClimbVideoFeed?: ClimbVideoFeedResolvers<ContextType>;
+  ClimbVideoFeedItem?: ClimbVideoFeedItemResolvers<ContextType>;
   ClimbVideoNotice?: ClimbVideoNoticeResolvers<ContextType>;
   ClimbVideoPlayback?: ClimbVideoPlaybackResolvers<ContextType>;
   ClimbVideoPlaybackItem?: ClimbVideoPlaybackItemResolvers<ContextType>;

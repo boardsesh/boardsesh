@@ -62,4 +62,5 @@ export const recentMigrationsSQL = `
   ${migration('0399_climb_video_watches')};
   DROP TABLE IF EXISTS comment_reports;
   ${migration('0400_comment_reports')};
+  ${migration('0401_climb_video_feed_index')};
 `;

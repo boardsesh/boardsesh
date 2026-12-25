@@ -33,6 +33,24 @@ export const PlaybackIdsSchema = z
 
 export const CommentUuidSchema = z.uuid('Invalid comment id');
 
+const PAGE_OF_FEED = 10;
+const MAX_PAGE_OF_FEED = 20;
+
+export const ClimbVideoFeedSchema = z.object({
+  boardName: BoardNameSchema,
+  layoutId: z.number().int(),
+  angle: z.number().int().min(-90).max(90),
+  first: z
+    .number()
+    .int()
+    .nullish()
+    .transform((first) => Math.min(Math.max(first ?? PAGE_OF_FEED, 1), MAX_PAGE_OF_FEED)),
+  after: z
+    .string()
+    .nullish()
+    .transform((after) => after ?? null),
+});
+
 // Lenient on purpose: a board nobody can read is no board, not a refused video.
 const BoardUuid = z.string().max(100).nullish().catch(null);
 

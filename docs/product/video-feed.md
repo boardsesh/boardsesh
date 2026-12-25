@@ -1,0 +1,87 @@
+# The video feed
+
+Videos from many climbs on one type of board, one after the other, in an order made for the climber who watches. Issue [#9148](https://github.com/boardsesh/boardsesh/issues/9148), part of [#9083](https://github.com/boardsesh/boardsesh/issues/9083). The videos themselves are in [hosted-beta.md](../operations/hosted-beta.md).
+
+The server half is here. No app screen asks for it yet.
+
+`climbVideoFeed(boardName, layoutId, angle, first, after)` gives `items`, `endCursor`, `hasMore` and `openForHome`. An item is a video and a `reason`, which the app puts in words itself. A page has 10 videos, or up to 20 when asked.
+
+## The bar
+
+A type of board has a feed once there are **30 videos** on it, from **8 climbers**, **5 of them posted in the last 14 days**. Until then `openForHome` is false and there are no items. Nothing says why, and no numbers are sent.
+
+- Only videos that anybody may watch count, signed out too. So the answer is the same for everyone, and a private account or a private wall never shows in it.
+- The answer is kept in Redis for five minutes, one yes or no per type of board. Without Redis it is worked out every time.
+- It looks at the newest 500 videos at most.
+- It is asked on every page. When a board falls under the bar, a feed somebody is in the middle of ends too.
+- The numbers are in `bar.ts`. Changing them needs no app update.
+
+## Who sees what
+
+`climbVideoWatchableCondition` decides, as for every other way to a video: blocks, reports, private accounts, private walls, hidden climbs and take-downs. The [table](../operations/hosted-beta.md#watching-videos-on-a-climb) says who that is. The feed also leaves out the climber's own videos and other types of board.
+
+There is one gate, `onlyWatchable` in `packages/backend/src/graphql/resolvers/climb-videos/feed.ts`. On every page the whole list goes through it, whether a ranker made it or a phone sent it back. What it stops isn't in the next cursor either.
+
+With `climb-video-watching` off for somebody there is no feed for them.
+
+## The order
+
+First everything they haven't watched, then the rest. Both halves have the same five groups, and the newest video comes first in each. A video is in the first group that fits.
+
+| Reason | Which videos |
+| --- | --- |
+| `TRIED` | On a climb they logged a try on and never a send, at any angle |
+| `FOLLOWED` | By a climber they follow |
+| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above (`resolveGradeBand`, also behind "At your level" on Discover) |
+| `YOUR_LAYOUT` | On their layout |
+| `YOUR_BOARD_TYPE` | All others |
+
+- **What they watched** comes from [`climb_video_watches`](../operations/hosted-beta.md#what-a-climber-watched), only that they did and never how. With their history switched off nothing counts as watched.
+- **Signed out** there are two groups: the layout, then the board type.
+- **Somebody without a graded send** has no level, so that group is empty for them.
+- It takes the newest 1,000 videos on the type of board and puts at most 200 in the feed. After those the feed ends.
+
+## Pages
+
+The order is made once, for the first page. The cursor holds what is left of it: the ids in order, each with its reason. So nothing comes twice and nothing is skipped when somebody posts, watches, logs, follows or clears their history in between, or when another ranker is switched on. A new video is there the next time the feed is opened.
+
+A position in the order ("after this video") would not do that. A phone sends what was watched later and by its own clock, logs can be edited and the grade of a climb moves, and any of those moves videos past the place where the climber is.
+
+- A cursor is 4,500 characters at most, and gets shorter with every page.
+- It belongs to the viewer, the board type, the layout and the angle. Anything else is `BAD_USER_INPUT` with "Invalid cursor": start again without one. The same goes for a cursor that was cut off or made up.
+- It isn't signed, because it opens nothing. Every page asks again who may watch what, and fills up from the rest when something fell out.
+- The format and its version are in `packages/backend/src/utils/climb-video-feed-cursor.ts`.
+
+## Adding a ranker
+
+A ranker is one file in `packages/backend/src/services/climb-video-feed/` that exports a `Ranker`: a name, and a function from the board and the viewer to at most 200 ids with a reason, best first. `five-groups.ts` is the first one.
+
+1. Write it. Use `isPostedOn`, `isByOthers` and `climbVideoWatchableCondition` in its query, or videos that the gate stops take up places in the 200. A mistake there costs places and never shows somebody a video they may not watch.
+2. Read each table of the viewer once, not per video, and stop somewhere on a busy board. Run it in `withSerialPlan`.
+3. A new reason goes at the end of `REASONS` in the cursor and into the schema. Installed apps don't know it and show no reason for it.
+4. Add it to the list in `rankers.ts`. Its flag is `climb-video-ranker-<name>`, a boolean one per account in PostHog, or that name in `FEATURE_FLAG_OVERRIDES`.
+5. Turn the flag on for testers. Everybody else, everybody who is signed out, and everybody while PostHog doesn't answer gets the five groups. The first one in the list whose flag is on wins.
+
+Turning a flag on or off is safe at any time: whoever is scrolling keeps the order they started with.
+
+## What it costs
+
+Measured on PostgreSQL 15 with the planner settings of production (`random_page_cost = 1.1`, no parallel workers, no JIT), everything in memory: 150,000 climbs, 300,000 logs, 5,000 climbers. The viewer has 10,000 logs without a grade of their own, follows 100 climbers, blocks 21 and watched 400 videos. That is a heavy climber.
+
+| Query | When | Of 5,000 videos | Of 50,000 videos |
+| --- | --- | --- | --- |
+| The bar | Every five minutes per board type | 4.6 ms, 4,701 buffers | 5.2 ms, 4,702 buffers |
+| Their level | First page | 23.3 ms, 25,214 buffers | 24.4 ms, 25,214 buffers |
+| The order | First page | 15.7 ms, 11,255 buffers | 17.3 ms, 11,192 buffers |
+| The gate | Every page | 3.1 ms, 3,281 buffers | 3.5 ms, 3,426 buffers |
+| The videos of the page | Every page | 0.7 ms, 406 buffers | 0.8 ms, 404 buffers |
+
+`hosted_beta_videos_feed_idx` serves the bar and the order, which is why ten times the videos cost the same. The check of who may watch is dearer than the sorting, so the query sorts first and checks from the top until it has 200.
+
+## Tests
+
+On a real database, in `packages/backend/src/__tests__/`:
+
+- `climb-video-feed.test.ts`: the groups, what counts as tried, watched and their level, and who gets to see what.
+- `climb-video-feed-bar.test.ts`: the three numbers, and that they say nothing about private videos.
+- `climb-video-feed-pages.test.ts`: pages while things change, cursors, the gate against a careless ranker, and rankers on trial.

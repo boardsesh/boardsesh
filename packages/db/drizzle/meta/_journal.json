@@ -2808,6 +2808,13 @@
       "when": 1798174120795,
       "tag": "0400_comment_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798174839440,
+      "tag": "0401_climb_video_feed_index",
+      "breakpoints": true
     }
   ]
 }

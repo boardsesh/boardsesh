@@ -100,6 +100,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Everyone's logs on a climb, climbers like you, reply counts on a log | Yes: the ranking of climbers like you is cached for 12 hours, and each read asks the rule again | Shared rule (`climb-log-query.ts`, `climb-logs.ts`) |
 | Beta links on a climb, on a profile, recent, on a session page, featured on a session card | Yes. On a card another clip stands in | Shared rule (`betaPrivacyCondition`) |
 | Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
+| The feed of videos across climbs | Yes, also for the pages that are still to come | Shared rule (`climbVideoWatchableCondition`) in `climb-videos/feed.ts` |
 | Liking a video | Yes: refused as on a private item | Shared rule (`climbVideoWatchableCondition`) in `services/hosted-beta/likes.ts` |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
 | Comment counts on logs, gyms, proposals and videos | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
@@ -146,6 +147,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | --- | --- |
 | `user-blocks.test.ts` | The mutations, the limit, what a block takes back, two people blocking at once, a follow at the same moment |
 | `user-blocks-people.test.ts` | Profiles, lists of people, search, setters, following |
+| `climb-video-feed.test.ts`, `climb-video-feed-pages.test.ts` | The feed of videos, from both sides, and a block while somebody scrolls |
 | `climb-video-viewers.test.ts` | Videos on a climb and on a private wall, on a profile and by their link, from both sides |
 | `climb-video-likes.test.ts`, `climb-video-like-notices.test.ts` | Liking a video, the count, and the notice from both writers and in the inbox |
 | `climb-video-comments.test.ts` | Comments and replies on a video, and their count, from both sides |
