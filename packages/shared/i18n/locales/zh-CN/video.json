@@ -422,6 +422,7 @@
   },
   "pager": {
     "next": "下一段视频",
+    "toEnd": "最后一页",
     "previous": "上一段视频",
     "position": "第 {{number}} 段视频，共 {{total}} 段",
     "number": "第 {{number}} 段视频",

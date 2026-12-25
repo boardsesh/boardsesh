@@ -8,10 +8,18 @@ import { nearestStop } from './nearest-stop';
 const STOP_REACH = 10;
 /** Pins hang from the top of a track. A tap below them means that moment, however close a pin is. */
 export const MARK_DEPTH = 24;
+/** Points sideways that make a drag. */
+const SLOP = 4;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
 export const SEEK_EVERY_MS = 60;
 
 type Scrub = {
+  isEnabled?: boolean;
+  /**
+   * For a track on pages that turn up and down. This far up or down first is a swipe, and not a drag any more.
+   * A drag takes as much sideways, or it would win from every swipe that is a bit slanted.
+   */
+  yieldsAt?: number;
   /** Room beside the track that takes a finger too, for a thumb at either end. */
   gutter?: number;
   /** Points wide, and the seconds that stands for. */
@@ -35,6 +43,8 @@ const NO_MARKS: readonly number[] = [];
 
 /** Drag or tap along a track to move through a video. */
 export function useScrub({
+  isEnabled = true,
+  yieldsAt,
   gutter = 0,
   width,
   total,
@@ -74,8 +84,10 @@ export function useScrub({
         runOnJS(onSeek)(to);
       }
     };
+    const slop = yieldsAt ?? SLOP;
     const drag = Gesture.Pan()
-      .activeOffsetX([-4, 4])
+      .enabled(isEnabled)
+      .activeOffsetX([-slop, slop])
       .onStart(({ x }) => {
         isHeld.value = true;
         if (onGrab) {
@@ -94,17 +106,24 @@ export function useScrub({
           runOnJS(done)();
         }
       });
-    const tap = Gesture.Tap().onEnd(({ x, y }) => {
-      const mark = y <= MARK_DEPTH ? nearestStop(markPlaces, x - gutter, STOP_REACH) : -1;
-      if (mark !== -1 && onMark) {
-        runOnJS(hapticSelection)();
-        runOnJS(onMark)(mark);
-      } else {
-        seekTo(x, true);
-      }
-    });
+    if (yieldsAt !== undefined) {
+      drag.failOffsetY([-yieldsAt, yieldsAt]);
+    }
+    const tap = Gesture.Tap()
+      .enabled(isEnabled)
+      .onEnd(({ x, y }) => {
+        const mark = y <= MARK_DEPTH ? nearestStop(markPlaces, x - gutter, STOP_REACH) : -1;
+        if (mark !== -1 && onMark) {
+          runOnJS(hapticSelection)();
+          runOnJS(onMark)(mark);
+        } else {
+          seekTo(x, true);
+        }
+      });
     return Gesture.Race(drag, tap);
   }, [
+    isEnabled,
+    yieldsAt,
     gutter,
     width,
     stops,

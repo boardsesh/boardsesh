@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isHidden } from '../../lib/climb-videos/gone-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { climbVideoPlayback } from '../../lib/video-post/climb-video-requests';
 import { FROM_THE_START } from '../video-compare/compare-deck';
 import type { VideoToWatch } from './open-video';
-import { PagedVideo } from './PagedVideo';
+import { PagedVideo, type SeenVideo } from './PagedVideo';
 import { PagerList, type PagerListHandle } from './PagerList';
-import type { LiveList } from './use-video-list';
-import type { ReadPlace } from './WatchPlayer';
+import { useMoreInTime, type LiveList } from './use-video-list';
 
 /** The last page, after the videos. */
 const END = 'end';
@@ -17,9 +18,6 @@ const keyOf = (page: Page) => (page === END ? END : page.id);
 type Turn = { active: number; before: number | null };
 /** No more than two players at any time. The page they came from keeps its own, so going back is at once. */
 const mayPlay = ({ active, before }: Turn, index: number) => index === active || index === before;
-
-/** The next page of the list is asked for with this many videos to go. */
-const NEAR_THE_END = 2;
 
 type EndTurns = { isActive: boolean; onPrevious: () => void; onClose: () => void };
 
@@ -35,10 +33,10 @@ type VideoPagerProps = {
 
 /**
  * One video under the other, and a last page. What outlives a page is in here: which one is in front, who has a
- * player, the sound, and where they are in every video they have seen.
+ * player, the sound, and what every video they have seen was like when they left it.
  */
 export function VideoPager({ opened, generation, list, renderEnd, onClose }: VideoPagerProps) {
-  const { videos, rest, loadMore } = list;
+  const { videos, rest } = list;
   const [turn, setTurn] = useState<Turn>(() => ({
     active: Math.max(
       0,
@@ -59,29 +57,32 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
   latest.current = active;
   const onTurn = useCallback((by: 1 | -1) => pager.current?.goTo(latest.current + by), []);
 
-  const isNearTheEnd = active >= videos.length - NEAR_THE_END;
-  // One page at a time: `loadMore` is null until that one is in, and the end is further away by then.
-  useEffect(() => {
-    if (isNearTheEnd) {
-      loadMore?.();
-    }
-  }, [isNearTheEnd, loadMore]);
+  useMoreInTime(list, active);
+  const gone = useGoneVideos();
 
   const [isSoundOn, setSoundOn] = useState(false);
   const sound = useMemo(() => ({ isOn: isSoundOn, onToggle: () => setSoundOn((isOn) => !isOn) }), [isSoundOn]);
   const [isBusy, setBusy] = useState(false);
-  const places = useRef(new Map<string, RefObject<ReadPlace>>());
-  const placeOf = useCallback((id: string) => {
-    const known = places.current.get(id);
-    const place = known ?? { current: () => ({ opening: FROM_THE_START, runs: true }) };
-    places.current.set(id, place);
-    return place;
+  const seen = useRef(new Map<string, SeenVideo>());
+  const seenOf = useCallback((video: ShownVideo) => {
+    const known = seen.current.get(video.id);
+    const now = known ?? {
+      place: { current: () => ({ opening: FROM_THE_START, runs: true }) },
+      video: { current: video },
+    };
+    seen.current.set(video.id, now);
+    return now;
   }, []);
   // The one place that knows where links come from, so asking for several at once starts here.
   const askForLinks = opened.review?.askForLinks ?? climbVideoPlayback;
 
   const total = rest === 'all' ? videos.length : null;
-  const last = pages.length - 1;
+  const nextOf = (index: number) => {
+    if (index < videos.length - 1) {
+      return 'video';
+    }
+    return hasEnd ? 'end' : null;
+  };
   const renderPage = (page: Page, index: number) =>
     page === END ? (
       renderEnd?.({ isActive: index === active, onPrevious: () => onTurn(-1), onClose })
@@ -95,11 +96,13 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
         isActive={index === active}
         mayPlay={mayPlay(turn, index)}
         hasTurned={hasTurned}
-        hasNext={index < last}
+        next={nextOf(index)}
         hasPrevious={index > 0}
         onTurn={onTurn}
         sound={sound}
-        place={placeOf(page.id)}
+        seen={seenOf(page)}
+        // An admin has to see what was reported, also by themselves.
+        isHidden={!opened.review && isHidden(gone, page)}
         askForLinks={askForLinks}
         onBusy={setBusy}
         onClose={onClose}

@@ -100,9 +100,13 @@ export const finger = {
   },
   /** Down over the page, and up again. `isWhole` is false when the phone took it away. */
   pullsDown: (translationY: number, velocityY = 0, isWhole = true) => {
-    run('swipe', 'onStart');
-    run('swipe', 'onEnd', { translationY, velocityY }, isWhole);
+    finger.goesUpOrDown();
+    finger.isUpAgain(translationY, velocityY, isWhole);
   },
+  /** The same in two halves. `translationY` is how far down it is from where it started. */
+  goesUpOrDown: () => run('swipe', 'onStart'),
+  isUpAgain: (translationY: number, velocityY = 0, isWhole = true) =>
+    run('swipe', 'onEnd', { translationY, velocityY }, isWhole),
   /** On how many videos a gesture is listening right now. */
   listening: (kind: Kind) => all(kind).filter(isOn).length,
   /** How it was set up. */

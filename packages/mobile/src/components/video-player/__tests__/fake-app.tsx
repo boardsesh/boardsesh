@@ -25,6 +25,8 @@ type TrustRequest =
 const untouched = () => ({
   account: 1,
   focused: true,
+  /** The videos whose pages were drawn, once for each time. */
+  drawn: [] as string[],
   /** This phone's queue, and the server's list for the climb. */
   posts: [] as PostView[],
   rows: [] as ClimbVideo[],
@@ -129,7 +131,10 @@ export const modules = {
     },
   },
   posts: {
-    useVideoPost: (id: string) => app.posts.find((post) => post.id === id) ?? null,
+    useVideoPost: (id: string) => {
+      app.drawn.push(id);
+      return app.posts.find((post) => post.id === id) ?? null;
+    },
     useVideoPosts: () => app.posts,
     videoPostActions: {
       discard: (id: string) => app.done.push(`discard ${id}`),
@@ -279,8 +284,16 @@ export const modules = {
   },
   scrubber: {
     SCRUBBER_ABOVE: 34,
-    PageScrubber: ({ elapsed, total, onGrab, onSeek, onRelease, onCutOff }: ComponentProps<typeof PageScrubber>) => (
-      <div data-testid="scrubber">
+    PageScrubber: ({
+      elapsed,
+      total,
+      disabled,
+      onGrab,
+      onSeek,
+      onRelease,
+      onCutOff,
+    }: ComponentProps<typeof PageScrubber>) => (
+      <div data-testid="scrubber" data-disabled={disabled}>
         {`${elapsed} of ${total}`}
         <button aria-label="grab the line" onClick={onGrab} />
         <button onClick={() => onSeek(9)}>go to 9</button>
@@ -291,6 +304,11 @@ export const modules = {
   },
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  },
+  textAction: {
+    TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
+      <button onClick={onPress}>{label}</button>
+    ),
   },
   compareText: {
     CompareText: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) => (

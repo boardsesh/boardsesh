@@ -8,6 +8,7 @@ import type { BetaLink } from '@boardsesh/shared-schema';
 import { announceQueued } from '../../lib/announce-queued';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { TextAction } from '../TextAction';
 import { BETA_CARD_WIDTH, BetaVideoCardView, detectPlatform } from '../play-drawer/BetaVideoCardView';
 import { storyColors } from '../story-player/story-palette';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
@@ -101,13 +102,7 @@ export function EndPageView({
           )}
         </View>
         {isFailed ? (
-          <Button
-            title={t('sent.tryAgain')}
-            variant="tonal"
-            over="content"
-            onPress={onTryAgain}
-            maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
-          />
+          <TextAction label={t('sent.tryAgain')} onPress={onTryAgain} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />
         ) : null}
         {add ? (
           <Button

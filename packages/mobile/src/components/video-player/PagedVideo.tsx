@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { router, useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { defaultEdit } from '@boardsesh/video-edit';
@@ -48,12 +48,13 @@ type ReelFile = Pick<ReelSource, 'pickedUri' | 'kept' | 'edit' | 'clipMs' | 'byt
   release: (handedOver: boolean) => void;
 };
 
-/** One commit late: the player that makes room for this one is gone by then. A phone can only do so many at once. */
-function useOnceThereIsRoom(mayPlay: boolean): boolean {
-  const [isRoom, setRoom] = useState(false);
-  useEffect(() => setRoom(mayPlay), [mayPlay]);
-  return mayPlay && isRoom;
-}
+/** What outlives the page of a video, which goes when they are a few videos further. The same object each time. */
+export type SeenVideo = {
+  /** Where they are in it. */
+  place: RefObject<ReadPlace>;
+  /** What it was by then. One of their own that went up again has another id, which the list doesn't know. */
+  video: RefObject<ShownVideo>;
+};
 
 export type PagedVideoProps = {
   /** This page's own. The rest of `opened` is as true for it as for the video they tapped. */
@@ -69,21 +70,26 @@ export type PagedVideoProps = {
   mayPlay: boolean;
   /** They swiped to get here, so a screen reader has not read the page yet. */
   hasTurned: boolean;
-  hasNext: boolean;
+  /** What the next page is. */
+  next: 'video' | 'end' | null;
   hasPrevious: boolean;
   onTurn: (by: 1 | -1) => void;
   /** Shared by all pages. */
   sound: TransportSound;
-  /** Where they are in it. It outlives the page. */
-  place: RefObject<ReadPlace>;
+  seen: SeenVideo;
+  /** Reported, or its climber blocked. It keeps its page, with nothing on it. */
+  isHidden: boolean;
   askForLinks: AskForLinks;
   /** Something other than the video has the page, and a swipe would lose it. */
   onBusy: (isBusy: boolean) => void;
   onClose: () => void;
 };
 
-/** One video posted here and everything that can be done with it, on its page in the pager. */
-export function PagedVideo({
+/**
+ * One video posted here and everything that can be done with it, on its page in the pager. `memo`, because the
+ * pager draws again with every turn, and only the pages whose turn it is or was have anything new to draw.
+ */
+export const PagedVideo = memo(function PagedVideo({
   shown,
   opened,
   generation,
@@ -92,26 +98,31 @@ export function PagedVideo({
   isActive,
   mayPlay,
   hasTurned,
-  hasNext,
+  next,
   hasPrevious,
   onTurn,
   sound: sharedSound,
-  place,
+  seen,
+  isHidden: isGone,
   askForLinks,
   onBusy,
   onClose,
 }: PagedVideoProps) {
   const { t } = useTranslation('video');
   const { formatGrade } = useGradeFormat();
-  const isWanted = useOnceThereIsRoom(mayPlay);
 
   const { climb: wholeClimb, board, leaveClimb, review } = opened;
   // Not again when they swipe back to it.
   const whyFirst = opened.whyFirst && !hasTurned && shown.id === opened.video.id;
-  const { video, follow } = useWatchedVideo(shown);
+  const { place } = seen;
+  const [lastSeen] = useState(() => seen.video.current);
+  const { video, follow } = useWatchedVideo(lastSeen);
+  useEffect(() => {
+    seen.video.current = video;
+  }, [seen, video]);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
-  const source = useWatchSource(video, isWanted, askForLinks);
+  const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
 
   const compare = useCompareVideo(video, generation, isActive);
   const { get, isGetting, cancel } = useGetVideo(generation);
@@ -277,8 +288,12 @@ export function PagedVideo({
     }
   }, [isActive, hasTurned]);
   const turns = useMemo(
-    () => ({ onNext: hasNext ? () => onTurn(1) : null, onPrevious: hasPrevious ? () => onTurn(-1) : null }),
-    [hasNext, hasPrevious, onTurn],
+    () => ({
+      onNext: next ? () => onTurn(1) : null,
+      isLast: next === 'end',
+      onPrevious: hasPrevious ? () => onTurn(-1) : null,
+    }),
+    [next, hasPrevious, onTurn],
   );
 
   const page = () => {
@@ -306,7 +321,7 @@ export function PagedVideo({
         case 'nothing':
           return { words: [own?.line, own?.note].filter(Boolean).join(' '), isReadOut: true };
         default:
-          return isCovered || !isWanted ? null : 'loading';
+          return isCovered || !mayPlay ? null : 'loading';
       }
     };
     const isSaidOnStage = source.kind === 'nothing';
@@ -355,18 +370,21 @@ export function PagedVideo({
         </VideoRail>
       ),
     };
-    const mayShow = isWanted && !isCovered && !trust.isHidden;
+    const isHidden = trust.isHidden || isGone;
+    const mayShow = mayPlay && !isCovered && !isHidden;
+    // Under the sheet they report it with there is nothing to say yet.
+    const noticeOfHidden = trust.isCovered ? null : { words: t('player.gone') };
     const nothing = { ...parts, still: null, menu: NO_MENU, names: null, rail: null };
     return (
       <VideoPage
-        page={trust.isHidden ? nothing : parts}
+        page={isHidden ? nothing : parts}
         watchable={source.kind === 'ready' && mayShow ? source.watchable : null}
         isActive={isActive}
         turns={turns}
-        notice={trust.isHidden ? null : notice()}
+        notice={isHidden ? noticeOfHidden : notice()}
         seconds={seconds ?? 0}
         place={place}
-        hasControls={canPlay && !trust.isHidden}
+        hasControls={canPlay && !isHidden}
       />
     );
   };
@@ -379,4 +397,4 @@ export function PagedVideo({
       {boardChange.sheet}
     </>
   );
-}
+});

@@ -134,7 +134,9 @@ export function PagerList<Page>({
         startedAtTop.value = offset.value <= 1;
       })
       .onEnd(({ translationY, velocityY }, isWhole) => {
-        if (isWhole && startedAtTop.value && (translationY > CLOSE_DISTANCE || velocityY > CLOSE_VELOCITY)) {
+        // A finger that went up and is flung back down only puts the page back.
+        const isPulled = startedAtTop.value && offset.value <= 1 && translationY > MOVED;
+        if (isWhole && isPulled && (translationY > CLOSE_DISTANCE || velocityY > CLOSE_VELOCITY)) {
           runOnJS(onPullDown)();
         }
       });

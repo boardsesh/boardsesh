@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BetaLink } from '@boardsesh/shared-schema';
 import { growList, startList } from '../../lib/climb-videos/grow-list';
 import { mergeVideos, videosOf } from '../../lib/climb-videos/merge-videos';
@@ -14,13 +14,25 @@ export type RestOfList = 'coming' | 'all' | 'failed';
 export type LiveList = {
   videos: readonly ShownVideo[];
   rest: RestOfList;
-  /** Asks for the next page. Null while there is nothing to ask for. */
+  /** Asks for the next page. Null while there is nothing to ask for, or no use in asking. */
   loadMore: (() => void) | null;
   tryAgain: () => void;
 };
 
+/** The next page of the list is asked for with this many videos to go. */
+const NEAR_THE_END = 2;
 const NO_LINKS: readonly BetaLink[] = [];
 const noKey = () => '';
+
+/** One page at a time: `loadMore` is null until that one is in, and the end is further away by then. */
+export function useMoreInTime({ videos, loadMore }: Pick<LiveList, 'videos' | 'loadMore'>, active: number): void {
+  const isNearTheEnd = active >= videos.length - NEAR_THE_END;
+  useEffect(() => {
+    if (isNearTheEnd) {
+      loadMore?.();
+    }
+  }, [isNearTheEnd, loadMore]);
+}
 
 function useGrowingList(opened: ShownVideo, { videos }: VideoList, live: readonly ShownVideo[]) {
   const [known, setKnown] = useState(() => startList(opened, videos));
@@ -70,5 +82,7 @@ export function useClimberVideoList(
     return isKnown && !hasMore ? 'all' : 'coming';
   };
   const tryAgain = useCallback(() => void refetch(), [refetch]);
-  return { videos, rest: rest(), loadMore: hasMore && !isLoadingMore ? loadMore : null, tryAgain };
+  // While the pages they have are asked for again, asking for the next one does nothing.
+  const canAsk = hasMore && !isLoadingMore && !isRefetching;
+  return { videos, rest: rest(), loadMore: canAsk ? loadMore : null, tryAgain };
 }

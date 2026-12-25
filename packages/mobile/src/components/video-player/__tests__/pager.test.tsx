@@ -5,7 +5,7 @@ import type { Climb } from '@boardsesh/shared-schema';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { list } from './fake-list';
-import { press, settled, startOver } from './watching';
+import { alive, mostWhile, press, settled, startOver } from './watching';
 
 import { post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
@@ -26,7 +26,8 @@ const close = vi.fn();
 async function open(index = 0, more: Partial<VideoToWatch> = {}, shown: readonly ShownVideo[] = videos) {
   const video = shown[index];
   openVideo({ video, list: { videos: shown, from }, climb, board, ...more });
-  const page = () => <VideoScreen id={video.id} onClose={close} />;
+  // Another way to close each time, or React would leave the pages as they are.
+  const page = () => <VideoScreen id={video.id} onClose={() => close()} />;
   const view = render(page());
   await settled();
   return { ...view, again: () => view.rerender(page()) };
@@ -40,8 +41,7 @@ const starts = async (index: number) => {
   await settled();
   isThere(index);
 };
-/** The videos that have a player right now, and of those the ones that run. */
-const alive = () => players.filter(({ released }) => !released);
+/** Of the videos that have a player right now, the ones that run. */
 const running = () => alive().flatMap(({ playing, source }) => (playing ? source : []));
 const on = (index: number) => within(screen.getByTestId(`page ${index}`));
 /** The page a screen reader finds. */
@@ -114,17 +114,11 @@ describe('a swipe', () => {
       .slice(0, 3)
       .map(({ id }) => shownPost(post({ id, uri: `file:///${id}.mp4`, status: { kind: 'queued' } }), undefined));
     app.posts = own.flatMap((video) => video.post ?? []);
-    let most = 0;
-    const made = players.push.bind(players);
-    const push = vi.spyOn(players, 'push').mockImplementation((...added) => {
-      const length = made(...added);
-      most = Math.max(most, alive().length);
-      return length;
+    const most = await mostWhile(async () => {
+      await open(0, {}, own);
+      await list.dragsTo(1);
+      await list.dragsTo(2);
     });
-    await open(0, {}, own);
-    await list.dragsTo(1);
-    await list.dragsTo(2);
-    push.mockRestore();
     expect([players.length, most]).toEqual([3, 2]);
   });
 
@@ -229,6 +223,16 @@ describe('pulling down', () => {
     await open();
     finger.pullsDown(far, fast, isWhole);
     expect(close).toHaveBeenCalledTimes(times);
+  });
+
+  it('is not what a finger does that went up first, and flings the page back', async () => {
+    await open();
+    finger.pullsDown(-200, 1200);
+    // Back over where it started, with the page still on its way down.
+    finger.goesUpOrDown();
+    list.reports(60);
+    finger.isUpAgain(30, 1200);
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('on any other video goes back one, and does not close', async () => {

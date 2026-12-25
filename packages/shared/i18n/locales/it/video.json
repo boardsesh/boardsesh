@@ -422,6 +422,7 @@
   },
   "pager": {
     "next": "Video successivo",
+    "toEnd": "Ultima pagina",
     "previous": "Video precedente",
     "position": "Video {{number}} di {{total}}",
     "number": "Video {{number}}",

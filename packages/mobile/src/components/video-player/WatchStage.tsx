@@ -25,7 +25,12 @@ export type StageNotice =
 export type WatchStill = Pick<ImageProps, 'source' | 'cachePolicy'>;
 
 /** What a screen reader has for a swipe. Null at the ends. */
-export type PageTurns = { onNext: (() => void) | null; onPrevious: (() => void) | null };
+export type PageTurns = {
+  onNext: (() => void) | null;
+  /** The next page has no video on it. */
+  isLast: boolean;
+  onPrevious: (() => void) | null;
+};
 
 type WatchStageProps = {
   /** What it is, for a screen reader: whose video. */
@@ -70,7 +75,7 @@ export function WatchStage({
   }, [news, isActive]);
   const actions = [
     { name: 'activate', run: tap?.run },
-    { name: 'next', label: t('pager.next'), run: turns?.onNext },
+    { name: 'next', label: turns?.isLast ? t('pager.toEnd') : t('pager.next'), run: turns?.onNext },
     { name: 'previous', label: t('pager.previous'), run: turns?.onPrevious },
   ].filter(({ run }) => run);
   const act = ({ nativeEvent }: AccessibilityActionEvent) =>

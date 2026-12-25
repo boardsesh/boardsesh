@@ -76,7 +76,7 @@ vi.mock('../../video-compare/ComparePage', async () => {
   return {
     CompareGetting: ({ words, ...bar }: { words: string } & Parameters<typeof CompareTopBar>[0]) => (
       <>
-        <CompareTopBar {...bar} />
+        <CompareTopBar {...bar} menu={[]} />
         {words}
       </>
     ),
@@ -170,10 +170,10 @@ export const button = (name: string) => screen.getByRole<HTMLButtonElement>('but
 
 export async function open(video: ShownVideo, from: Partial<VideoToWatch> = { climb, board }) {
   openVideo({ video, ...from });
-  // Another element each time, or React would leave the page as it is.
+  // Another way to close each time, or React would leave the page as it is.
   const page = () => (
     <QueryClientProvider client={client}>
-      <VideoScreen id="video-1" onClose={closed} />
+      <VideoScreen id="video-1" onClose={() => closed()} />
     </QueryClientProvider>
   );
   const view = render(page());

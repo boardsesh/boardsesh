@@ -166,6 +166,7 @@ export function FeedPage({
               elapsed={view.elapsed}
               loop={view.loop}
               isBig={isPaused || isStudying}
+              disabled={!isActive}
               onGrab={grab}
               onSeek={deck.seek}
               onRelease={release}
@@ -180,7 +181,7 @@ export function FeedPage({
               looping={view.loop !== null}
               elapsed={view.elapsed}
               total={timeline.total}
-              disabled={!ready}
+              disabled={!ready || !isActive}
               sound={sound}
               onToggle={deck.toggle}
               onNudge={nudge}

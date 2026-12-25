@@ -31,7 +31,7 @@ async function watch(changes: Partial<ClimbVideo> = {}, from: Partial<VideoToWat
   openVideo({ video: shownRow(row(changes)), ...from });
   const view = render(<VideoScreen id="video-1" onClose={closed} />);
   await settled();
-  return { ...view, again: () => view.rerender(<VideoScreen id="video-1" onClose={closed} />) };
+  return { ...view, again: () => view.rerender(<VideoScreen id="video-1" onClose={() => closed()} />) };
 }
 /** It loads, and its first frame is there. */
 async function plays() {

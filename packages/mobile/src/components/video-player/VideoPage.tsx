@@ -1,10 +1,25 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { FeedPage, type PageParts } from './FeedPage';
 import { useIdlePlayback } from './use-idle-playback';
 import type { UnderFinger } from './use-study';
 import type { Watchable } from './use-watch-source';
 import { WatchPlayer, type LiveVideo, type ReadPlace } from './WatchPlayer';
 import type { PageTurns, StageNotice } from './WatchStage';
+
+/**
+ * The player that may be there now. Another one is only made a commit after the last one went, and only on the
+ * page in front, so there are never more than the pager gives out: a phone can only do so many at once.
+ */
+function useOneAfterAnother(wanted: string | null, isActive: boolean): string | null {
+  const [current, setCurrent] = useState<string | null>(null);
+  const mayStart = wanted === null || isActive;
+  useLayoutEffect(() => {
+    if (mayStart) {
+      setCurrent(wanted);
+    }
+  }, [mayStart, wanted]);
+  return wanted === current ? current : null;
+}
 
 type VideoPageProps = {
   page: PageParts;
@@ -44,6 +59,7 @@ export function VideoPage({ page, watchable, isActive, turns, notice, seconds, p
   );
   const [visit, setVisit] = useState(0);
   const reopen = useCallback(() => setVisit((last) => last + 1), []);
+  const player = useOneAfterAnother(watchable && `${watchable.key}-${visit}`, isActive);
   const wait = live?.playback.ready && !live.isLoading ? null : 'loading';
   return (
     <FeedPage
@@ -56,9 +72,9 @@ export function VideoPage({ page, watchable, isActive, turns, notice, seconds, p
       isActive={isActive}
       turns={turns}
     >
-      {watchable ? (
+      {watchable && player !== null ? (
         <WatchPlayer
-          key={`${watchable.key}-${visit}`}
+          key={player}
           watchable={watchable}
           isActive={isActive}
           isSoundOn={page.sound?.isOn === true}

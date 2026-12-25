@@ -28,7 +28,7 @@ const close = vi.fn();
 async function open(from: VideosFrom, videos: readonly ShownVideo[], more: Partial<VideoToWatch> = {}) {
   const video = videos[videos.length - 1];
   openVideo({ video, list: { videos, from }, ...more });
-  const page = () => <VideoScreen id={video.id} onClose={close} />;
+  const page = () => <VideoScreen id={video.id} onClose={() => close()} />;
   const view = render(page());
   await settled();
   const again = async () => {
@@ -149,7 +149,7 @@ describe('after the last video of a climber', () => {
     const rows = (count: number) => Array.from({ length: count }, (_, index) => row({ id: `video-${index + 1}` }));
     Object.assign(app.climberList, { rows: rows(5), hasMore: true });
     openVideo({ video: shownRow(row()), list: { videos: rows(5).map(shownRow), from: BY_KIM } });
-    const page = () => <VideoScreen id="video-1" onClose={close} />;
+    const page = () => <VideoScreen id="video-1" onClose={() => close()} />;
     const { rerender } = render(page());
     await settled();
     const pages = async () => {

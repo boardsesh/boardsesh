@@ -86,6 +86,7 @@ vi.mock('../../Avatar', () => ({
   ),
 }));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);
+vi.mock('../../TextAction', async () => (await import('./fake-app')).modules.textAction);
 vi.mock('../../Icon', async () => (await import('../../video-post/__tests__/fake-native')).controls.Icon);
 vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children: ReactNode }) => children,

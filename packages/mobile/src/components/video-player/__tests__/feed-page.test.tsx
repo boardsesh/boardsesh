@@ -3,7 +3,21 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
-import { AWAY, has, player, plays, press, settled, SHOWN, startOver, STREAM, watch, words } from './watching';
+import {
+  alive,
+  AWAY,
+  has,
+  mostWhile,
+  player,
+  plays,
+  press,
+  settled,
+  SHOWN,
+  startOver,
+  STREAM,
+  watch,
+  words,
+} from './watching';
 
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
@@ -255,9 +269,9 @@ describe('one page with a player of its own', () => {
 
   it('waits until it is in front, and goes on where it was when it is again', async () => {
     const { rerender } = render(one(false));
-    await plays();
-    expect(player().playing).toBe(false);
+    expect(players).toEqual([]);
     rerender(one(true));
+    await plays();
     expect(player().playing).toBe(true);
     reports(STREAM, 6);
     rerender(one(false));
@@ -337,5 +351,38 @@ describe('one page with a player of its own', () => {
     expect(player().playbackRate).toBe(0.25);
     finger.letsGo();
     expect(player().playbackRate).toBe(1);
+  });
+
+  it('lets go of its player for a new link, and makes the next one after that', async () => {
+    const { rerender } = render(one(true));
+    await plays();
+    const most = await mostWhile(() => rerender(one(true, 'links-2')));
+    expect([players.length, most]).toEqual([2, 1]);
+  });
+
+  it('makes no player for a new link until it is in front again', async () => {
+    const { rerender } = render(one(true));
+    await plays();
+    reports(STREAM, 6);
+    rerender(one(false));
+    expect(alive()).toHaveLength(1);
+    rerender(one(false, 'links-2'));
+    expect(alive()).toEqual([]);
+    rerender(one(true, 'links-2'));
+    await plays();
+    expect([alive().length, player().currentTime]).toEqual([1, 6]);
+  });
+
+  it('has a bar and a line that do nothing while it is not in front', async () => {
+    const { rerender } = render(one(true));
+    await plays();
+    finger.taps();
+    const play = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Play' });
+    const line = () => screen.getByTestId('scrubber').dataset.disabled;
+    expect([play().disabled, line()]).toEqual([false, 'false']);
+    rerender(one(false));
+    expect([play().disabled, line()]).toEqual([true, 'true']);
+    press('Play');
+    expect(player().playing).toBe(false);
   });
 });

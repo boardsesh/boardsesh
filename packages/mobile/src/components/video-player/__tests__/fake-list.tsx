@@ -49,11 +49,13 @@ export function PageList(props: ListProps) {
       }
     },
   }));
+  // As the real one counts: what is on the screen, and this much above and below it.
   const reach = ((windowSize - 1) / 2) * height;
+  const isNear = (top: number) => top + height > offset - reach && top < offset + height + reach;
   return (
     <div data-testid="pages" data-offset={offset}>
       {data.map((item, index) =>
-        Math.abs(index * height - offset) <= reach ? (
+        isNear(index * height) ? (
           <section key={keyExtractor(item)} data-testid={`page ${index}`}>
             {renderItem({ item, index })}
           </section>
