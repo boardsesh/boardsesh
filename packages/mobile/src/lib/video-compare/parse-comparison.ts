@@ -1,6 +1,7 @@
 import { SIDES, usableMoves, type LinedUpMove, type Side } from '@boardsesh/video-compare';
 import { validId } from '../attempts/types';
 import type { ComparedClimb, ComparedVideo, ComparedWith, Comparison, VideoCrop } from './comparison';
+import { PLAYBACK_RATES } from './playback-rates';
 
 type Fields = Record<string, unknown>;
 
@@ -115,7 +116,7 @@ export function parseComparison(stored: unknown): Comparison | null {
     owner: saved.owner,
     other: parseOther(other),
     climb,
-    ...(saved.rate === 1 || saved.rate === 0.5 || saved.rate === 0.25 ? { rate: saved.rate } : {}),
+    ...(finite(saved.rate) && PLAYBACK_RATES.includes(saved.rate) ? { rate: saved.rate } : {}),
     mode: saved.mode === 'ghost' ? 'ghost' : 'split',
     videos: { a, b },
     moves: usableMoves({ seconds, moves }),

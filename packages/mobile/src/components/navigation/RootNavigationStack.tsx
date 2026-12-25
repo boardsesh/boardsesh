@@ -8,7 +8,14 @@ import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { useTheme } from '../../providers/theme-provider';
 
 /** These paint a fixed dark page whatever the app's theme. */
-const DARK_ROUTES: ReadonlySet<string> = new Set(['profile-recap', 'compare', 'video', 'post-video', 'share-video']);
+const DARK_ROUTES: ReadonlySet<string> = new Set([
+  'profile-recap',
+  'review-videos',
+  'compare',
+  'video',
+  'post-video',
+  'share-video',
+]);
 
 // Subscribe here, below SQLiteProvider's memo boundary. Android reapplies window
 // traits from attached underlying screens during transparent-modal rotation, so

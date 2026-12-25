@@ -32,6 +32,8 @@ const VIDEO_ROUTE = 'video';
 const POST_VIDEO_ROUTE = 'post-video';
 // Choosing the climb for a video that another app shared. The same, opened over whatever is there.
 const SHARE_VIDEO_ROUTE = 'share-video';
+// The private video reviewer covers the logbook or Settings while their tabs stay mounted.
+const REVIEW_VIDEOS_ROUTE = 'review-videos';
 
 /** True when the focused route lives inside the bottom-tab navigator. */
 export function isTabsRoute(segments: Segments): boolean {
@@ -85,10 +87,7 @@ export function isTabsChromeRoute(segments: Segments): boolean {
     segments[0] === WALL_DISPLAY_ROUTE ||
     segments[0] === PROFILE_RECAP_ROUTE ||
     segments[0] === GYM_MAP_ROUTE ||
-    segments[0] === COMPARE_ROUTE ||
-    segments[0] === VIDEO_ROUTE ||
-    segments[0] === POST_VIDEO_ROUTE ||
-    segments[0] === SHARE_VIDEO_ROUTE ||
+    isVideoRoute(segments) ||
     segments[0] === 'privacy-consent'
   );
 }
@@ -117,7 +116,13 @@ export function isPlayerRoute(segments: Segments): boolean {
   return segments[0] === PLAYER_ROUTE;
 }
 
-const VIDEO_ROUTES: ReadonlySet<string> = new Set([VIDEO_ROUTE, COMPARE_ROUTE, POST_VIDEO_ROUTE, SHARE_VIDEO_ROUTE]);
+const VIDEO_ROUTES: ReadonlySet<string> = new Set([
+  VIDEO_ROUTE,
+  COMPARE_ROUTE,
+  POST_VIDEO_ROUTE,
+  SHARE_VIDEO_ROUTE,
+  REVIEW_VIDEOS_ROUTE,
+]);
 
 /** True on the screens about videos, which cover the whole screen. */
 export function isVideoRoute(segments: Segments): boolean {

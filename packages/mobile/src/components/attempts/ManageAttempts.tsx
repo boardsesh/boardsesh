@@ -10,16 +10,23 @@ import { Button } from '../Button';
 type Props = {
   archive: Archive;
   selected: Attempt[];
+  displayed: readonly Attempt[];
   run: (work: () => Promise<void>, message: string) => Promise<void>;
   clear: () => void;
 };
 
-export function ManageAttempts({ archive, selected, run, clear }: Props) {
+export function ManageAttempts({ archive, selected, displayed, run, clear }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
   const one = selected.length === 1 ? selected[0] : null;
 
+  const chosen = new Set(selected.map((clip) => clip.id));
+  const canKeep =
+    displayed.some((clip) => chosen.has(clip.id) && clip.outcome === 'send' && clip.local) &&
+    displayed.some(
+      (clip) => !chosen.has(clip.id) && clip.outcome === 'try' && clip.local && !clip.cloud && !clip.transferPending,
+    );
   const sync = archive.sync;
   const canRemoveRemote = one?.local && sync?.enabled && (one.cloud || one.transferPending);
   const personal = (action: 'evict' | 'removeRemote' | 'download') =>
@@ -53,7 +60,7 @@ export function ManageAttempts({ archive, selected, run, clear }: Props) {
 
   const remove = (keep: boolean) =>
     void run(async () => {
-      const plan = await planRemoval(archive, selected, keep);
+      const plan = await planRemoval(archive, selected, keep, displayed);
       if (!archive.current()) {
         return;
       }
@@ -115,9 +122,7 @@ export function ManageAttempts({ archive, selected, run, clear }: Props) {
         </>
       ) : null}
       {one ? <Button title={t('storage.export')} onPress={exportOriginal} variant="text" /> : null}
-      {selected.some((clip) => clip.outcome === 'send') ? (
-        <Button title={t('storage.keepSelected')} onPress={() => remove(true)} variant="tonal" />
-      ) : null}
+      {canKeep ? <Button title={t('storage.keepSelected')} onPress={() => remove(true)} variant="tonal" /> : null}
       {selected.every((clip) => clip.local && !clip.cloud && !clip.transferPending) ? (
         <Button title={t('storage.remove')} onPress={() => remove(false)} role="destructive" variant="text" />
       ) : null}

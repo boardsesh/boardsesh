@@ -17,12 +17,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
-    key: 'attempt-archive',
-    label: 'My attempts',
-    description: 'Keep private videos on this phone with logbook entries. Requires the native attempt storage module.',
-    defaultEnabled: false,
-  },
-  {
     key: 'attempt-personal-storage',
     label: 'Personal video storage',
     description: 'Offer opt-in iCloud Drive or a user-selected Android folder for My attempts.',

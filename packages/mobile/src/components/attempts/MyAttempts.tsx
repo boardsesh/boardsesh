@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getDatabaseHandle } from '../../db';
+import { attachmentSession } from '../../lib/attempts/attachment-session';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera-module';
@@ -31,6 +33,7 @@ const key = (attempt: Attempt) => attempt.id;
 
 export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const { t } = useTranslation('video');
+  const { t: session } = useTranslation('session');
   const { t: common } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
@@ -93,7 +96,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const attach = useCallback(
     (tickUuid: string | null) => {
       void run(async () => {
-        const sessionId = tickUuid && tickUuid === project.tickUuid ? project.sessionId : null;
+        const sessionId = await attachmentSession(getDatabaseHandle(), archive.owner, project, selected, tickUuid);
         await archive.attach(
           selected.map((clip) => clip.id),
           tickUuid,
@@ -162,7 +165,14 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
           archive={archive}
           onClose={cancel}
           onSaved={(updated) => {
-            setSelected((before) => before.map((clip) => (clip.id === updated.id ? updated : clip)));
+            setSelected((before) =>
+              selectionAfterMark(
+                before.map((clip) => (clip.id === updated.id ? updated : clip)),
+                updated.id,
+                updated.outcome,
+                filters,
+              ),
+            );
             cancel();
           }}
         />
@@ -193,7 +203,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
           ListHeaderComponent={
             <View style={styles.stack}>
               <Text variant="title2" accessibilityRole="header">
-                {project.climbName}
+                {project.climbName || session('detail.unknownClimb')}
               </Text>
               <Text variant="subheadline" color={systemColors.secondaryLabel}>
                 {t('attempts.private')}
@@ -259,7 +269,13 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
               ) : null}
             </View>
             {!busy ? (
-              <ManageAttempts archive={archive} selected={selected} run={run} clear={() => setSelected([])} />
+              <ManageAttempts
+                archive={archive}
+                displayed={clips}
+                selected={selected}
+                run={run}
+                clear={() => setSelected([])}
+              />
             ) : null}
             {selected.length <= 2 && !busy ? <AttemptCompare selected={selected} /> : null}
             {one?.outcome === 'send' && !busy ? <AttemptPublish attempt={one} /> : null}

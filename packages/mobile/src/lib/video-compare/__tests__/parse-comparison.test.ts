@@ -12,6 +12,12 @@ describe('parseComparison', () => {
     }
   });
 
+  it.each([2, 1, 0.5, 0.25])('restores playback at %s× and ignores unknown speeds', (rate) => {
+    const saved = comparison({ rate });
+    expect(parseComparison(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+    expect(parseComparison(stored({ rate: 9 }))?.rate).toBeUndefined();
+  });
+
   it('takes a climber whose video came from somewhere else than a reel', () => {
     const { other } = parseComparison(stored({ other: { kind: 'climber', name: 7 } })) ?? {};
     expect(other).toEqual({ kind: 'climber', name: null, reel: null });

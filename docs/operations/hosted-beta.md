@@ -471,8 +471,8 @@ screen below adds to it.
 
 ## Posting a video from a climb
 
-The optional [private video library](../product/attempt-archive.md) also needs the archive flag,
-the hosted pilot, posting access and a build with on-device export. Only a selected send offers review.
+The [private video library](../product/attempt-archive.md) is available on capable native builds.
+Posting from it requires `attempt-publish`, the hosted pilot, posting access and a build with on-device export. Only a selected send offers review.
 Opening review checks for an existing post online. Replacement requires separately stopping or deleting that
 hosted copy in the player. The private recording stays. Only **Post** in the existing audience and edit
 screen starts an export, initially muted and trimmed to the selected interval (last 60 seconds at most).

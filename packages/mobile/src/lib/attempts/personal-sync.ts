@@ -1,9 +1,9 @@
-import { File, Paths } from 'expo-file-system';
-import { randomUUID } from 'expo-crypto';
+import { withTransferFile, withVerifiedMovie } from './personal-transfer';
 import type { AttemptStorage } from '../../../modules/attempt-storage/src';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
 import type { ClipRow } from './catalog';
+import { beginRemoteRemoval, confirmFolder, statusFor, type Status } from './personal-folder';
 import { readClip } from './types';
 import {
   latestManifests,
@@ -14,25 +14,6 @@ import {
   restoreManifest,
   type Manifest,
 } from './manifests';
-
-type Status = 'off' | 'active' | 'current' | 'pending' | 'permission' | 'space' | 'unavailable' | 'failed';
-
-function statusFor(error: unknown): Status {
-  const code = (error as { code?: string } | null)?.code;
-  if (code === 'ERR_PERMISSION') {
-    return 'permission';
-  }
-  if (code === 'ERR_NO_SPACE') {
-    return 'space';
-  }
-  if (code === 'ERR_UNAVAILABLE') {
-    return 'unavailable';
-  }
-  if (code === 'ERR_PENDING') {
-    return 'pending';
-  }
-  return 'failed';
-}
 
 const pause = () => {
   throw Object.assign(new Error('Transfer paused'), { code: 'ERR_PENDING' });
@@ -120,11 +101,17 @@ export class PersonalSync {
       }
       try {
         this.check(generation);
+        const names = await this.provider.list(this.key);
+        this.check(generation);
+        await confirmFolder(this.archive, new Set(names), {
+          verify: (id, row) => withVerifiedMovie(this.archive, this.provider, id, row, () => this.check(generation)),
+        });
+        this.check(generation);
         await this.saveConsent(true);
         this.check(generation);
-      } catch {
+      } catch (error) {
         await this.provider.disconnect(this.key);
-        throw new Error('Connection retired');
+        throw error;
       }
     });
     choosing = select.catch(() => {});
@@ -212,22 +199,8 @@ export class PersonalSync {
     }
   }
 
-  private async scratch<Result>(task: (file: File) => Promise<Result>) {
-    const file = new File(this.archive.root, '.transfer-' + randomUUID());
-    const original = file.uri;
-    try {
-      return await task(file);
-    } finally {
-      // File.move mutates file.uri. Never follow it to the final movie.
-      const leftover = new File(original);
-      if (leftover.exists) {
-        leftover.delete();
-      }
-    }
-  }
-
   private async readManifest(id: string, revision: number, generation: number) {
-    return this.scratch(async (file) => {
+    return withTransferFile(this.archive, async (file) => {
       this.ready(generation);
       await this.provider.get(this.key, manifestName(id, revision), file.uri);
       this.ready(generation);
@@ -238,20 +211,36 @@ export class PersonalSync {
     });
   }
 
+  private bindFolder(names: ReadonlySet<string>, generation: number) {
+    return confirmFolder(this.archive, names, {
+      create: (name) =>
+        withTransferFile(this.archive, async (file) => {
+          await file.write('{}');
+          this.ready(generation);
+          await this.provider.put(this.key, name, file.uri);
+          this.ready(generation);
+        }),
+    });
+  }
+
   private async reconcile(generation: number) {
     const { archive } = this;
     const listing = await this.provider.list(this.key);
     this.ready(generation);
     const names = new Set(listing);
+    await this.bindFolder(names, generation);
+    this.ready(generation);
     const remote = latestManifests(listing);
     const known = await archive.run(() =>
-      archive.catalog.db.getAllAsync<{ id: string; synced: number | null; excluded: number }>(
-        "SELECT id,synced,EXISTS(SELECT 1 FROM preferences WHERE key='exclude:'||clips.id) AS excluded FROM clips",
+      archive.catalog.db.getAllAsync<{ id: string; synced: number | null; excluded: number; reserved: number }>(
+        "SELECT id,synced,digest IS NOT NULL AS reserved,EXISTS(SELECT 1 FROM preferences WHERE key='exclude:'||clips.id) AS excluded FROM clips",
         [],
       ),
     );
     const local = new Map(known.map((row) => [row.id, row]));
-    let trouble: unknown;
+    // Excluded rows with a digest are removals awaiting explicit retry. Do not
+    // re-upload, auto-delete or report that the provider is up to date.
+    let trouble: unknown = known.some((row) => row.excluded && row.reserved) ? { code: 'ERR_UNAVAILABLE' } : null;
     for (const [id, revision] of remote) {
       this.ready(generation);
       const entry = local.get(id);
@@ -296,7 +285,9 @@ export class PersonalSync {
           continue;
         }
       }
-      await this.upload(clip.id, row, generation);
+      if ((await this.upload(clip.id, row, generation)) === 'changed') {
+        trouble = { code: 'ERR_UNAVAILABLE' };
+      }
     }
     if (trouble) {
       throw trouble;
@@ -314,6 +305,10 @@ export class PersonalSync {
       }
       digest = await provider.checksum(key, movie.uri);
       this.ready(generation);
+      // The reserved digest may already protect the only intact copy at the provider.
+      if (row.digest && digest !== row.digest) {
+        return 'changed';
+      }
       // Reserve the recording before a provider may hold it. A concurrent cleanup checks this marker.
       const reserved = digest;
       await archive.run(async () => {
@@ -335,7 +330,7 @@ export class PersonalSync {
     if (latest?.revision !== row.revision) {
       pause();
     }
-    await this.scratch(async (file) => {
+    await withTransferFile(this.archive, async (file) => {
       await file.write(JSON.stringify(manifest));
       this.ready(generation);
       await provider.put(key, manifestName(id, row.revision), file.uri);
@@ -344,52 +339,45 @@ export class PersonalSync {
     await archive.run(() =>
       archive.catalog.db.runAsync('UPDATE clips SET digest=?,synced=? WHERE id=?', [manifest.digest, row.revision, id]),
     );
-  }
-
-  private async checkedCopy(id: string, row: ClipRow, generation: number, consume: (file: File) => Promise<void>) {
-    const clip = readClip(JSON.parse(row.payload));
-    if (Paths.availableDiskSpace < clip.bytes + 1024 * 1024) {
-      throw Object.assign(new Error('Storage full'), { code: 'ERR_NO_SPACE' });
-    }
-    await this.scratch(async (file) => {
-      this.ready(generation);
-      await this.provider.get(this.key, movieName(id), file.uri);
-      if (
-        !file.exists ||
-        file.size !== clip.bytes ||
-        !row.digest ||
-        (await this.provider.checksum(this.key, file.uri)) !== row.digest
-      ) {
-        throw new Error('Invalid copy');
-      }
-      this.ready(generation);
-      await consume(file);
-    });
+    return 'uploaded';
   }
 
   download(id: string) {
     return this.serial(async (generation) => {
       const { archive } = this;
       const row = await archive.run(() => archive.catalog.find(id));
-      if (!row?.synced) {
+      if (!row?.synced || !row.digest) {
         throw new Error('No cloud copy');
       }
       const uri = archive.uri(id);
       if (uri) {
         return uri;
       }
-      await this.checkedCopy(id, row, generation, (file) =>
-        archive.run(async () => {
-          this.ready(generation);
-          const destination = archive.movie(id);
-          if (destination.exists) {
-            throw new Error('Existing file');
-          }
-          await file.move(destination);
-          await archive.markDownloaded(id);
-          notifyArchive();
-        }),
-      );
+      const { digest } = row;
+      const destination = archive.movie(id);
+      if (
+        destination.exists &&
+        destination.size === readClip(JSON.parse(row.payload)).bytes &&
+        (await this.provider.checksum(this.key, destination.uri)) === digest
+      ) {
+        this.ready(generation);
+        await archive.run(() => archive.markDownloaded(id));
+      } else {
+        await withVerifiedMovie(
+          archive,
+          this.provider,
+          id,
+          row,
+          () => this.ready(generation),
+          (file) =>
+            archive.run(async () => {
+              this.ready(generation);
+              await archive.installDownload(id, file, digest);
+            }),
+        );
+      }
+      this.ready(generation);
+      notifyArchive();
       return archive.movie(id).uri;
     });
   }
@@ -409,23 +397,30 @@ export class PersonalSync {
         throw new Error('Different copy');
       }
       // Re-read the actual movie before discarding the permanent local copy, even after reconnect.
-      await this.checkedCopy(id, row, generation, () =>
-        archive.run(async () => {
-          const latest = await archive.catalog.find(id);
-          this.ready(generation);
-          if (latest?.revision !== row.revision || latest.synced !== row.revision) {
-            throw new Error('Selection changed');
-          }
-          await archive.catalog.setState(id, 'evicting');
-          const movie = archive.movie(id);
-          try {
+      await withVerifiedMovie(
+        archive,
+        this.provider,
+        id,
+        row,
+        () => this.ready(generation),
+        () =>
+          archive.run(async () => {
+            const latest = await archive.catalog.find(id);
             this.ready(generation);
-            movie.delete();
-          } finally {
-            await archive.catalog.setState(id, movie.exists ? 'ready' : 'remote');
-            notifyArchive();
-          }
-        }),
+            if (latest?.revision !== row.revision || latest.synced !== row.revision) {
+              throw new Error('Selection changed');
+            }
+            archive.finishRepair(id);
+            await archive.catalog.setState(id, 'evicting');
+            const movie = archive.movie(id);
+            try {
+              this.ready(generation);
+              movie.delete();
+            } finally {
+              await archive.catalog.setState(id, movie.exists ? 'ready' : 'remote');
+              notifyArchive();
+            }
+          }),
       );
     });
   }
@@ -443,21 +438,43 @@ export class PersonalSync {
       }
       const names = await provider.list(key);
       this.ready(generation);
-      await archive.run(() =>
-        archive.catalog.db.runAsync("INSERT OR REPLACE INTO preferences VALUES(?,'yes')", ['exclude:' + id]),
-      );
-      // Include unlisted partials left by a cancelled first upload. Both providers
-      // accept removal of a missing document and retain the original on failure.
-      const manifests = new Set(names.filter((name) => name.startsWith(id + '.') && name.endsWith('.json')));
-      manifests.add(manifestName(id, row.revision));
-      for (const name of manifests) {
-        this.ready(generation);
-        await provider.remove(key, name);
+      await confirmFolder(archive, new Set(names), 'remove');
+      this.ready(generation);
+      // A second phone may already have removed these documents. A matching
+      // folder and verified local original make an explicit retry idempotent.
+      if (row.synced !== null && names.includes(manifestName(id, row.synced))) {
+        const saved = await this.readManifest(id, row.synced, generation);
+        if (saved.digest !== row.digest) {
+          throw new Error('Different copy');
+        }
       }
       this.ready(generation);
-      await provider.remove(key, movieName(id));
-      await archive.run(() => archive.catalog.db.runAsync('UPDATE clips SET synced=NULL,digest=NULL WHERE id=?', [id]));
-      notifyArchive();
+      await beginRemoteRemoval(archive, id, row.digest);
+      this.ready(generation);
+      this.change('active');
+      try {
+        // Include unlisted partials left by a cancelled first upload. Both providers
+        // accept removal of a missing document and retain the original on failure.
+        const manifests = new Set(names.filter((name) => name.startsWith(id + '.') && name.endsWith('.json')));
+        manifests.add(manifestName(id, row.revision));
+        for (const name of manifests) {
+          this.ready(generation);
+          await provider.remove(key, name);
+        }
+        this.ready(generation);
+        await provider.remove(key, movieName(id));
+        this.ready(generation);
+        await archive.run(() =>
+          archive.catalog.db.runAsync('UPDATE clips SET synced=NULL,digest=NULL WHERE id=?', [id]),
+        );
+        this.change('pending');
+        this.schedule();
+      } catch (error) {
+        if (generation === this.generation) {
+          this.change(statusFor(error));
+        }
+        throw error;
+      }
     });
   }
 }

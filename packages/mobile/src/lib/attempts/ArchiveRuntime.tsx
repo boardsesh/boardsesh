@@ -8,24 +8,24 @@ import {
   subscribeAuthCredentialGenerationChanges,
 } from '../auth-store';
 import { canCompareVideos } from '../video-compare/can-compare';
-import { publishArchive, type Archive } from './use-archive';
+import { notifyArchive } from './changes';
+import { publishArchive, useArchive, type Archive } from './use-archive';
 
 let closing = Promise.resolve();
 
-/** No file or provider access while disabled. Never surface a native error carrying a path. */
+/** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
-  const enabled = useFeatureFlag('attempt-archive') === true;
   const personal = useFeatureFlag('attempt-personal-storage') === true;
+  const archive = useArchive();
   const { isAuthenticated, isLoading } = useAuth();
   const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
   useEffect(() => {
-    if (!enabled || !isAuthenticated || isLoading || !canCompareVideos) {
+    if (!isAuthenticated || isLoading || !canCompareVideos) {
       return;
     }
     let cancelled = false;
     const current = () => !cancelled && isAuthCredentialGenerationCurrent(generation);
     let opened: Archive | null = null;
-    let stopWatching: (() => void) | undefined;
     const start = closing
       .then(async () => {
         const { openArchive } = await import('./archive');
@@ -34,19 +34,6 @@ export function ArchiveRuntime() {
         }
         opened = await openArchive(current);
         if (current()) {
-          if (personal && opened) {
-            opened.enablePersonalStorage();
-            const sync = opened.sync;
-            if (sync) {
-              sync.foreground(AppState.currentState === 'active');
-              const subscription = AppState.addEventListener('change', (state) => sync.foreground(state === 'active'));
-              stopWatching = () => {
-                subscription.remove();
-                sync.stop();
-              };
-              void sync.start().catch(() => {});
-            }
-          }
           publishArchive(opened);
         }
       })
@@ -60,7 +47,6 @@ export function ArchiveRuntime() {
         return;
       }
       cancelled = true;
-      stopWatching?.();
       publishArchive(null);
       closing = start.then(() => opened?.close()).catch(() => {});
     };
@@ -69,6 +55,33 @@ export function ArchiveRuntime() {
       stop();
       retire();
     };
-  }, [enabled, personal, generation, isAuthenticated, isLoading]);
+  }, [generation, isAuthenticated, isLoading]);
+
+  // A flag update can arrive during a recording. Only an account change should
+  // retire the local archive and dismiss its screens.
+  useEffect(() => {
+    if (!personal || !archive?.current()) {
+      return;
+    }
+    archive.enablePersonalStorage();
+    const sync = archive.sync;
+    if (!sync) {
+      return;
+    }
+    sync.foreground(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', (state) => sync.foreground(state === 'active'));
+    notifyArchive();
+    void sync.start().catch(() => {});
+    return () => {
+      subscription.remove();
+      sync.stop();
+      if (archive.sync === sync) {
+        archive.sync = null;
+        if (archive.current()) {
+          notifyArchive();
+        }
+      }
+    };
+  }, [archive, personal]);
   return null;
 }

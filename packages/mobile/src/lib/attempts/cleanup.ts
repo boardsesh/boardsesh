@@ -4,33 +4,73 @@ import { parseRow, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import type { Attempt } from './types';
 
-type Removal = { id: string; revision: number; bytes: number };
+type Recording = { id: string; revision: number; bytes: number };
+type Removal = Recording & { retainedSend?: Recording };
 
-/** Only ever plan exact IDs, scoped to the one project the climber can see. */
-export function planRemoval(archive: Archive, selected: readonly Attempt[], keepSelected: boolean) {
+function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
+  const movie = archive.movie(clip.id);
+  return movie.exists && movie.size === clip.bytes;
+}
+
+function sameView(shown: Attempt | undefined, clip: Attempt) {
+  return (
+    shown?.outcome === clip.outcome &&
+    shown.tickUuid === clip.tickUuid &&
+    shown.angle === clip.angle &&
+    shown.recordedAt === clip.recordedAt &&
+    shown.isMirror === clip.isMirror
+  );
+}
+
+const deviceOnly = (clip: Attempt) => clip.local && !clip.cloud && !clip.transferPending;
+
+/** Freeze the loaded page IDs. No other tick, filter result or later import can enter this plan. */
+export function planRemoval(
+  archive: Archive,
+  selected: readonly Attempt[],
+  keepSelected: boolean,
+  displayed: readonly Attempt[] = selected,
+) {
   return archive.run(async () => {
     const [first] = selected;
-    if (!first) {
+    const visible = new Map(displayed.map((clip) => [clip.id, clip]));
+    const ids = new Set(selected.map((clip) => clip.id));
+    if (!first || selected.some((clip) => !sameView(visible.get(clip.id), clip))) {
       return [];
     }
-    const ids = new Set(selected.map((clip) => clip.id));
     const rows = await archive.catalog.db.getAllAsync<ClipRow>(
-      "SELECT payload,state,revision,digest,synced FROM clips WHERE board=? AND climb=? AND state IN ('ready','missing','remote')",
-      [first.boardName, first.climbUuid],
+      `SELECT payload,state,revision,digest,synced FROM clips
+       WHERE board=? AND climb=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
+      [first.boardName, first.climbUuid, JSON.stringify(keepSelected ? [...visible.keys()] : [...ids])],
     );
     const clips = rows.map((row) => ({ ...parseRow(row), revision: row.revision }));
-    if (keepSelected && !clips.some((clip) => clip.outcome === 'send' && ids.has(clip.id))) {
+    const retainedSend = keepSelected
+      ? clips.find((clip) => {
+          const shown = visible.get(clip.id);
+          return (
+            ids.has(clip.id) &&
+            shown?.local &&
+            sameView(shown, clip) &&
+            clip.outcome === 'send' &&
+            intact(archive, clip)
+          );
+        })
+      : undefined;
+    if (keepSelected && !retainedSend) {
       return [];
     }
     return clips
-      .filter(
-        (clip) =>
-          clip.local &&
-          !clip.cloud &&
-          !clip.transferPending &&
-          (keepSelected ? clip.outcome === 'try' && !ids.has(clip.id) : ids.has(clip.id)),
-      )
-      .map(({ id, revision, bytes }) => ({ id, revision, bytes }));
+      .filter((clip) => {
+        const shown = visible.get(clip.id);
+        return (
+          shown &&
+          deviceOnly(shown) &&
+          deviceOnly(clip) &&
+          sameView(shown, clip) &&
+          (!keepSelected || (clip.outcome === 'try' && !ids.has(clip.id)))
+        );
+      })
+      .map(({ id, revision, bytes }) => ({ id, revision, bytes, retainedSend }));
   });
 }
 
@@ -41,31 +81,45 @@ export async function finishRemoval(archive: Archive, id: string) {
   if (movie.exists) {
     movie.delete();
   }
-  const partial = new File(archive.root, id + '.incoming');
-  if (partial.exists) {
-    partial.delete();
+  for (const extension of ['.incoming', '.repair']) {
+    const partial = new File(archive.root, id + extension);
+    if (partial.exists) {
+      partial.delete();
+    }
   }
   await archive.catalog.db.runAsync("DELETE FROM clips WHERE id=? AND state='removing'", [id]);
 }
 
 export async function removeConfirmed(archive: Archive, plan: readonly Removal[]) {
   try {
-    for (const { id, revision } of plan) {
-      await archive.run(async () => {
-        const latest = await archive.catalog.find(id);
+    await archive.run(async () => {
+      // A stale last row or a missing send invalidates the whole confirmation.
+      // Check them on the same serial queue before removing the first movie.
+      const retained = plan[0]?.retainedSend;
+      if (retained) {
+        const row = await archive.catalog.find(retained.id);
+        if (row?.state !== 'ready' || row.revision !== retained.revision || !intact(archive, retained)) {
+          throw new Error('Send changed');
+        }
+      }
+      for (const clip of plan) {
+        const latest = await archive.catalog.find(clip.id);
         if (
           latest?.state !== 'ready' ||
           latest.synced !== null ||
           latest.digest !== null ||
-          latest.revision !== revision
+          latest.revision !== clip.revision ||
+          !intact(archive, clip)
         ) {
           throw new Error('Selection changed');
         }
+      }
+      for (const { id } of plan) {
         archive.assertCurrent();
         await archive.catalog.setState(id, 'removing');
         await finishRemoval(archive, id);
-      });
-    }
+      }
+    });
   } finally {
     notifyArchive();
   }

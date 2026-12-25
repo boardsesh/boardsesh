@@ -1,0 +1,141 @@
+import { File } from 'expo-file-system';
+import type { Archive } from './archive';
+import type { CatalogDb } from './catalog';
+import { readClip, readMedia, readProject, validId, validTimestamp, type AttemptProject, type Attempt } from './types';
+
+export type ReviewClip = {
+  id: string;
+  filmedMs: number | null;
+  addedAt: number;
+  missing?: boolean;
+  durationMs: number;
+  width: number;
+  height: number;
+  bytes: number;
+  outcome: Attempt['outcome'] | null;
+  project: AttemptProject | null;
+};
+
+export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
+type ReviewRow = Omit<ReviewClip, 'project'> & { project: string | null };
+const columns = 'id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project';
+const visible = "state IN ('ready','missing')";
+
+function checked(clip: ReviewClip): ReviewClip {
+  const { id, filmedMs, addedAt, project, outcome } = clip;
+  if (!validId(id) || !validTimestamp(addedAt) || (filmedMs !== null && !validTimestamp(filmedMs))) {
+    throw new Error('Invalid inbox recording');
+  }
+  if (outcome !== null && outcome !== 'try' && outcome !== 'send') {
+    throw new Error('Invalid outcome');
+  }
+  return {
+    id,
+    filmedMs,
+    addedAt,
+    ...readMedia(clip),
+    project: project === null ? null : readProject(project),
+    outcome,
+  };
+}
+
+function decode(row: ReviewRow): ReviewClip {
+  return checked({ ...row, project: row.project === null ? null : JSON.parse(row.project) });
+}
+
+export async function stageReview(db: CatalogDb, clip: ReviewClip) {
+  const { id, filmedMs, addedAt, width, height, durationMs, bytes } = checked(clip);
+  await db.runAsync(`INSERT INTO review(${columns},state) VALUES (?,?,?,?,?,?,?,NULL,NULL,'importing')`, [
+    id,
+    filmedMs,
+    addedAt,
+    durationMs,
+    width,
+    height,
+    bytes,
+  ]);
+}
+
+export async function reviewClips(db: CatalogDb) {
+  const rows = await db.getAllAsync<ReviewRow>(
+    `SELECT ${columns} FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
+    [],
+  );
+  return rows.map(decode);
+}
+
+export async function reviewSummary(db: CatalogDb) {
+  return (
+    (await db.getFirstAsync<{ count: number; bytes: number }>(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN state='ready' THEN bytes ELSE 0 END),0) AS bytes
+     FROM review WHERE ${visible}`,
+      [],
+    )) ?? { count: 0, bytes: 0 }
+  );
+}
+
+async function find(db: CatalogDb, id: string) {
+  const row = await db.getFirstAsync<ReviewRow>(`SELECT ${columns} FROM review WHERE id=? AND ${visible}`, [id]);
+  if (!row) {
+    throw new Error('Recording no longer in inbox');
+  }
+  return decode(row);
+}
+
+export async function editReview(db: CatalogDb, id: string, patch: ReviewPatch) {
+  const clip = await find(db, id);
+  // A patch never changes a recording's ID, original time, or media attributes.
+  const { project, outcome } = checked({ ...clip, ...patch });
+  await db.runAsync('UPDATE review SET project=?,outcome=? WHERE id=?', [
+    project === null ? null : JSON.stringify(project),
+    outcome,
+    id,
+  ]);
+}
+
+/** Called inside the same transaction for every selected recording. The movie never moves. */
+export async function fileReview(archive: Archive, id: string) {
+  const { catalog } = archive;
+  const clip = await find(catalog.db, id);
+  const { project, outcome } = clip;
+  const file = archive.movie(id);
+  if (!project || !outcome || !file.exists || file.size !== clip.bytes) {
+    throw new Error('Recording incomplete');
+  }
+  const attempt = readClip({
+    ...project,
+    ...readMedia(clip),
+    id,
+    recordedAt: clip.filmedMs ?? clip.addedAt,
+    outcome,
+    attemptNumber: await catalog.nextNumber(project),
+    startMs: 0,
+    endMs: clip.durationMs,
+    coverMs: 0,
+    postId: null,
+  });
+  await catalog.db.runAsync('DELETE FROM review WHERE id=?', [id]);
+  await catalog.stage(attempt);
+  await catalog.setState(id, 'ready');
+}
+
+/** A committed discard intent is replayable even after the file itself was removed. */
+export async function discardReview(archive: Archive, id: string) {
+  const { catalog } = archive;
+  const row = await catalog.db.getFirstAsync<{ state: string }>('SELECT state FROM review WHERE id=?', [id]);
+  if (!row || row.state === 'importing' || (await catalog.find(id))) {
+    throw new Error('Recording no longer in inbox');
+  }
+  archive.assertCurrent();
+  await catalog.db.runAsync("UPDATE review SET state='removing' WHERE id=?", [id]);
+  archive.assertCurrent();
+  const movie = archive.movie(id);
+  const incoming = new File(archive.root, id + '.incoming');
+  const copy = new File(archive.root, id + '.copy');
+  for (const file of [movie, incoming, copy]) {
+    if (file.exists) {
+      file.delete();
+    }
+  }
+  await catalog.db.runAsync("DELETE FROM review WHERE id=? AND state='removing'", [id]);
+}

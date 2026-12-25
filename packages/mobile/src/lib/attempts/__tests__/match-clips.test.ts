@@ -1,0 +1,186 @@
+import { describe, it, expect } from 'vitest';
+import type { VideoTick } from '../../../db/queries/video-ticks-local';
+import { createReviewMatcher, type WallDisplay } from '../match-clips';
+import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from '../match-wall';
+import type { Archive } from '../archive';
+
+const now = Date.parse('2026-04-01T03:40:00.000Z');
+const board = { uuid: 'wall', boardId: 99, layoutId: 8, boardType: 'kilter', angle: 40 };
+const clip = { id: 'clip', filmedMs: now, durationMs: 40_000 };
+const tick: VideoTick = {
+  uuid: 'tick',
+  boardType: 'kilter',
+  climbName: 'Tall Order',
+  climbUuid: 'tall',
+  layoutId: 8,
+  angle: 40,
+  isMirror: false,
+  sessionId: 'session',
+  climbedAt: '2026-04-01 03:40:55',
+};
+const event = {
+  climbUuid: 'tall',
+  angle: 40,
+  name: 'Tall Order',
+  mirrored: false,
+  seq: 2,
+  sentAt: '2026-04-01T03:39:15Z',
+};
+const [display] = readWallDisplays(board, [event], now);
+const match = (ticks: VideoTick[], displays: WallDisplay[] = []) =>
+  createReviewMatcher(ticks, displays)([clip]).matches.get(clip.id)!;
+
+describe('suggestions from local timestamps', () => {
+  it('combines an earlier wall display with the owner’s later log, filling missing catalogue fields', () => {
+    const { suggested, candidates } = match([{ ...tick, layoutId: null, climbName: null }], [display]);
+    expect(candidates).toEqual([suggested]);
+    expect(suggested).toEqual({
+      project: { ...display.project, tickUuid: 'tick', sessionId: 'session' },
+      wallAt: now - 45_000,
+      tickAt: now + 55_000,
+    });
+  });
+
+  it('can suggest a single tick for each of ten physical attempts without inventing an outcome', () => {
+    const clips = Array.from({ length: 10 }, (_, index) => ({
+      id: String(index),
+      filmedMs: now - 25_000 * index,
+      durationMs: 20_000,
+    }));
+    const { matches } = createReviewMatcher([tick], [])(clips);
+    expect(matches.size).toBe(10);
+    for (const result of matches.values()) {
+      expect(result.suggested?.project.tickUuid).toBe('tick');
+      expect(result.suggested?.project).not.toHaveProperty('outcome');
+    }
+  });
+
+  it('never substitutes the import time and detaches unrelated tick and session IDs from recents', () => {
+    const { matches, recent } = createReviewMatcher([tick], [display])([{ ...clip, filmedMs: null }]);
+    expect(matches.get('clip')).toEqual({ suggested: null, candidates: [] });
+    expect(recent).toHaveLength(1);
+    expect(recent[0].project).toEqual({ ...display.project, sessionId: null, tickUuid: null });
+  });
+
+  it('leaves a choice when two nearby ticks could both explain a video', () => {
+    const other = { ...tick, uuid: 'other', climbUuid: 'slab', climbedAt: '2026-04-01T03:41:30Z' };
+    const result = match([other, tick]);
+    expect(result.suggested).toBeNull();
+    expect(result.candidates.map((choice) => choice.project.tickUuid)).toEqual(['tick', 'other']);
+    expect(match([{ ...other, climbedAt: '2026-04-01T03:44:30Z' }, tick]).suggested?.project.tickUuid).toBe('tick');
+  });
+
+  it.each([{ angle: 50 }, { isMirror: true }, { layoutId: 3 }, { boardType: 'tension' }])(
+    'keeps two choices when the same UUID has different settings %o',
+    (changes) => {
+      const result = match([{ ...tick, ...changes }], [display]);
+      expect(result.suggested).toBeNull();
+      expect(result.candidates).toHaveLength(2);
+    },
+  );
+
+  it('offers a less certain log only as an alternative, and skips distant or unusable rows', () => {
+    const result = match([
+      { ...tick, uuid: 'temp-42' },
+      { ...tick, climbedAt: 'bad' },
+      { ...tick, climbedAt: '2026-04-01 03:47:00' },
+      { ...tick, climbedAt: '2026-04-01 04:47:00' },
+    ]);
+    expect(result.suggested).toBeNull();
+    expect(result.candidates).toHaveLength(1);
+  });
+
+  it('matches old imports throughout a 5,000-row logbook without truncating older dates', () => {
+    const ticks = Array.from({ length: 5_000 }, (_, index) => ({
+      ...tick,
+      uuid: String(index),
+      climbedAt: new Date(now - index * 3_600_000).toISOString(),
+    }));
+    const clips = [0, 99, 999, 4999].map((index) => ({
+      ...clip,
+      id: String(index),
+      filmedMs: now - index * 3_600_000,
+    }));
+    const { matches } = createReviewMatcher(ticks, [])(clips);
+    for (const { id } of clips) {
+      expect(matches.get(id)?.suggested?.project.tickUuid).toBe(id);
+    }
+  });
+});
+
+describe('wall evidence', () => {
+  it('uses the last display before filming, never the next climb after the video', () => {
+    const other = { ...display, project: { ...display.project, climbUuid: 'other' } };
+    const prior = { ...other, wallAt: now - 60_000 };
+    const next = { ...other, wallAt: now + clip.durationMs + 1 };
+    expect(match([], [display, next, prior]).suggested?.project).toEqual(display.project);
+    expect(match([], [next, { ...display, wallAt: now - 301_000 }]).candidates).toEqual([]);
+  });
+
+  it('suppresses a preselection when the display changed during filming', () => {
+    const changed = { ...display, wallAt: now + 25_000, project: { ...display.project, climbUuid: 'next' } };
+    const result = match([], [display, changed]);
+    expect(result.suggested).toBeNull();
+    expect(result.candidates).toHaveLength(2);
+  });
+
+  it('uses a corroborating log for unknown orientation or angle, never the sender’s session', () => {
+    const displays = readWallDisplays(
+      { ...board, boardType: 'tension' },
+      [
+        {
+          ...event,
+          angle: null,
+          mirrored: null,
+          source: 'aurora',
+          sentByDisplayName: 'another climber',
+          sentByUserId: 'another-account',
+          frames: 'private',
+          sessionId: 'not-mine',
+        },
+      ],
+      now,
+    );
+    expect(JSON.stringify(displays)).not.toMatch(/another|private|not-mine/);
+    expect(match([], displays).suggested).toBeNull();
+    const { suggested } = match([{ ...tick, boardType: 'tension', angle: 45, isMirror: true }], displays);
+    expect(suggested).toMatchObject({
+      wallAt: display.wallAt,
+      project: { isMirror: true, angle: 45, sessionId: 'session' },
+    });
+  });
+
+  it('respects a redacted backfill even after another replay of the live wall', () => {
+    const snapshot = wallSnapshot({} as Archive);
+    const mirrored = { ...display, project: { ...display.project, isMirror: true } };
+    snapshot.add([mirrored], now);
+    snapshot.add([{ ...display, mirrorKnown: false, project: { ...display.project, climbName: '' } }], now);
+    snapshot.add([mirrored], now);
+    expect(snapshot.read()[0].project).toMatchObject({ climbName: '', isMirror: true });
+    expect(match([], snapshot.read().slice()).suggested).toBeNull();
+    expect(createReviewMatcher([], snapshot.read())([clip]).recent).toEqual([]);
+  });
+
+  it('can suggest wall-only history without orientation on a board that cannot mirror', () => {
+    const history = [{ ...event, mirrored: null }];
+    expect(match([], readWallDisplays(board, history, now)).suggested?.project.climbUuid).toBe('tall');
+    expect(match([], readWallDisplays({ ...board, boardType: 'tension' }, history, now)).suggested).toBeNull();
+  });
+
+  it('requires a matching active wall and keeps recent events isolated across archive lifetimes', () => {
+    expect(isBoundWall(board, { boardId: 99, boardUuid: board.uuid })).toBe(true);
+    expect(isBoundWall(board, { boardId: 98, boardUuid: board.uuid })).toBe(false);
+    expect(isBoundWall(board, { boardId: 99, boardUuid: 'other' })).toBe(false);
+    expect(isBoundWall({ ...board, boardId: null }, { boardId: 99 })).toBe(false);
+    const owner = {} as Archive;
+    const other = {} as Archive;
+    const first = wallSnapshot(owner);
+    first.add([display], now);
+    first.add([{ ...display, mirrorKnown: false }], now);
+    expect(wallSnapshot(owner).read()).toEqual([display]);
+    expect(wallSnapshot(other).read()).toEqual([]);
+    first.add([], now + wallRetentionMs);
+    expect(first.read()).toEqual([]);
+    expect(readWallDisplays(board, [event], now + wallRetentionMs)).toEqual([]);
+  });
+});
