@@ -7,6 +7,9 @@ import { usePushAfterPlayerDismiss } from '../play-drawer/use-push-after-player-
 import type { VideoToWatch } from './open-video';
 
 const LIST = smartPlaylistHref('CLIMB_LATER', 'video');
+/** How the list is called in Discover's stack. */
+const LIST_ROUTE = 'smart/[type]';
+type ShownRoute = { name: string; params?: { type?: unknown } } | undefined;
 /** With Discover's first page under it, for Back. */
 const OVER_DISCOVER = { withAnchor: true };
 
@@ -23,6 +26,11 @@ export function useOpenClimbLaterList(
   const leaveVideo = usePushAfterPlayerDismiss(dismiss, 'video-climb-later-list');
   return useCallback(() => {
     const open = () => {
+      const under = navigationRef.isReady() ? (navigationRef.getCurrentRoute() as ShownRoute) : undefined;
+      if (under?.name === LIST_ROUTE && under.params?.type === LIST.params.type) {
+        // The player was opened from that list.
+        return;
+      }
       const appStack = navigationRef.isReady() ? resolveAppStackState(navigationRef.getRootState()) : null;
       if (appStack?.routes[appStack.index]?.name === '(tabs)') {
         router.push(LIST, OVER_DISCOVER);

@@ -32,7 +32,7 @@ export type VideoNamesProps = {
   isWrong?: boolean;
   /** The one thing to do about that. */
   action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
-  /** News about the climb itself. For as long as it is there, it stands where the lines about the video do. */
+  /** News about the climb itself. For as long as it is there, it stands where `place` does, or under `line`. */
   saved?: SavedLineProps | null;
   /** Someone else to follow, in the same spot. */
   follow?: ReactNode;
@@ -53,6 +53,9 @@ export function VideoNames({
   saved,
   follow,
 }: VideoNamesProps) {
+  // How their own video is doing stays next to the news. Only what never changes makes room for it.
+  const more = line || !saved ? note : null;
+  const where = line || saved ? null : place;
   const spokenClimb = [climbName, climbLine].filter(Boolean).join(', ');
   const climb = (
     <>
@@ -118,28 +121,30 @@ export function VideoNames({
           {climb}
         </View>
       )}
+      {line || more || where ? (
+        <View style={[styles.state, styles.onlyWords]}>
+          {line ? (
+            <CompareText
+              variant="footnote"
+              color={isWrong ? storyColors.error : storyColors.progress}
+              style={overVideo.words}
+            >
+              {line}
+            </CompareText>
+          ) : null}
+          {more ? (
+            <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
+              {more}
+            </CompareText>
+          ) : null}
+          {where ? (
+            <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
+              {where}
+            </CompareText>
+          ) : null}
+        </View>
+      ) : null}
       {saved ? <SavedLine {...saved} /> : null}
-      <View style={[styles.state, styles.onlyWords]}>
-        {line && !saved ? (
-          <CompareText
-            variant="footnote"
-            color={isWrong ? storyColors.error : storyColors.progress}
-            style={overVideo.words}
-          >
-            {line}
-          </CompareText>
-        ) : null}
-        {note && !saved ? (
-          <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
-            {note}
-          </CompareText>
-        ) : null}
-        {place && !line && !saved ? (
-          <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
-            {place}
-          </CompareText>
-        ) : null}
-      </View>
     </View>
   );
 }

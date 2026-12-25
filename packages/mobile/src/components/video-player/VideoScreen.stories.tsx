@@ -184,6 +184,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
           place={PLACE}
           visible
           isAdded={sheet === 'added'}
+          later={null}
           onPutOnBoard={sheet === 'other-board' ? null : noop}
           onAddToQueue={noop}
           onOpenClimb={noop}

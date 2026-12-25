@@ -23,7 +23,7 @@ import ClimbSheet, { type ClimbSheetLater } from '../ClimbSheet';
 
 const { board, climbs } = STORY_BOARDS.kilter;
 const noop = () => {};
-const sheet = (later?: ClimbSheetLater | null) => {
+const sheet = (later: ClimbSheetLater | null) => {
   render(
     <ClimbSheet
       climb={climbs[0]}
@@ -61,8 +61,6 @@ it('has Climb later as its first row, by what a tap on it does', () => {
 
 it('has no such row where the climb can not be saved', () => {
   expect(sheet(null)).toEqual(['Add to queue', 'Open climb']);
-  cleanup();
-  expect(sheet()).toEqual(['Add to queue', 'Open climb']);
 });
 
 it('says why it did not save', () => {

@@ -41,6 +41,8 @@ const untouched = () => ({
   knowsClimb: true,
   /** What only has an OK. */
   told: [] as string[],
+  /** The words under those, in the same order. */
+  toldAbout: [] as (string | undefined)[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
   sent: [] as unknown[][],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
@@ -123,7 +125,10 @@ export const modules = {
       app.asked.push(question);
       return app.answers.shift() ?? false;
     },
-    useChoose: () => async (words: { title: string }) => void app.told.push(words.title),
+    useChoose: () => async (words: { title: string; message?: string }) => {
+      app.told.push(words.title);
+      app.toldAbout.push(words.message);
+    },
   },
   reportRequests: {
     reportClimbVideo: request('reportClimbVideo'),

@@ -110,6 +110,7 @@ function Page({ climb: shown = known as VideoClimb | null, isOverClimb = false }
     line: 'V3 · 40°',
     place: 'Kilter',
     isOverClimb,
+    later: null,
     dismiss: dismiss as Parameters<typeof useClimbSheet>[0]['dismiss'],
     onClose: closed,
   });

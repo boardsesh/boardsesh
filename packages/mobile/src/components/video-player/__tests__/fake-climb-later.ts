@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import type { ClimbLaterTarget, OnClimbLaterFailure, UseClimbLaterResult } from '../../../hooks/use-climb-later';
+import type { VideoToWatch } from '../open-video';
 
 type Tap = { climb: ClimbLaterTarget; source: string; action: 'added' | 'removed'; fail: OnClimbLaterFailure };
 
@@ -12,6 +13,8 @@ export const saves = {
   /** What the button was asked for last. Null where there is no climb to save. */
   asked: null as ClimbLaterTarget | null,
   listOpened: 0,
+  /** The way out of the climb's player that See list was given. */
+  leaveClimb: undefined as VideoToWatch['leaveClimb'],
 };
 const listeners = new Set<() => void>();
 const flip = (uuid: string) => {
@@ -21,12 +24,19 @@ const flip = (uuid: string) => {
   listeners.forEach((listener) => listener());
 };
 export function resetSaves() {
-  Object.assign(saves, { isReady: true, uuids: new Set(), taps: [], asked: null, listOpened: 0 });
+  Object.assign(saves, {
+    isReady: true,
+    uuids: new Set(),
+    taps: [],
+    asked: null,
+    listOpened: 0,
+    leaveClimb: undefined,
+  });
 }
-/** The newest tap turns out not to have been written, and the button goes back, as the real one does. */
-export const lose = (reason: 'full' | 'failed') =>
+/** A tap, the newest unless told, turns out not to have been written, and its button goes back, as the real one does. */
+export const lose = (reason: 'full' | 'failed', which = -1) =>
   act(() => {
-    const tap = saves.taps.at(-1);
+    const tap = saves.taps.at(which);
     if (tap) {
       flip(tap.climb.climbUuid);
       tap.fail(reason);
@@ -60,4 +70,9 @@ function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResult {
 
 export const climbLater = { useClimbLater };
 const openList = () => void (saves.listOpened += 1);
-export const list = { useOpenClimbLaterList: () => openList };
+export const list = {
+  useOpenClimbLaterList: (_dismiss: unknown, leaveClimb: VideoToWatch['leaveClimb']) => {
+    saves.leaveClimb = leaveClimb;
+    return openList;
+  },
+};

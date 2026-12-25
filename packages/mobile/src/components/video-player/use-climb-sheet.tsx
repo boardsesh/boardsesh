@@ -25,7 +25,8 @@ type ClimbSheetOptions = {
   place: string | null;
   /** The player lies on the climb's own page, so that is what is under it. */
   isOverClimb: boolean;
-  later?: ClimbSheetLater | null;
+  /** Null when this climb can't be saved. */
+  later: ClimbSheetLater | null;
   dismiss: ReturnType<typeof usePlayerDismissAndWait>;
   onClose: () => void;
 };

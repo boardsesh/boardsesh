@@ -93,6 +93,7 @@ it.each([
   ['just-saved', ['Saved', 'Saved to Climb later ·', 'See list', 'Compare'], ['Kilter']],
   ['saved', ['Saved', 'Kilter'], ['See list']],
   ['failed', ['Climb later', FAILED], ['See list', 'Kilter']],
+  ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', 'Kilter', FAILED]],
   ['full', ['Climb later', 'Your Climb later list is full.', 'See list'], ['Kilter']],
   ['not-saved-alone', ['Climb later'], ['Compare']],
   ['just-saved-alone', ['Saved', 'See list'], ['Compare']],
@@ -113,7 +114,7 @@ it.each([
 });
 
 it('has the board of the climb in every one of them', () => {
-  expect(registry).toHaveLength(12);
+  expect(registry).toHaveLength(13);
   for (const { story } of registry) {
     render(<>{story.render({ onReady: () => {}, onError: () => {} })}</>);
     expect(screen.getAllByTestId('board').length).toBeGreaterThan(0);

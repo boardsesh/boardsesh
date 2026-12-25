@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { useClimbLater, type ClimbLaterFailure } from '../../hooks/use-climb-later';
+import { useClimbLater, type ClimbLaterTap } from '../../hooks/use-climb-later';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
@@ -14,7 +14,20 @@ import type { RailButton } from './VideoRail';
 const LINE_MS = 5_000;
 
 /** What the last tap came to, for the line under the climb. A climb that was taken off needs no line. */
-export type ClimbLaterNews = 'saved' | ClimbLaterFailure;
+export type ClimbLaterNews = 'saved' | ClimbLaterProblem;
+/** Why the button went back. `notRemoved` is about a climb that is still on the list. */
+type ClimbLaterProblem = 'full' | 'notSaved' | 'notRemoved';
+
+function problemWords(t: TFunction<'common'>, problem: ClimbLaterProblem): string {
+  switch (problem) {
+    case 'full':
+      return t('climbLater.errors.full');
+    case 'notRemoved':
+      return t('climbLater.errors.notRemoved');
+    case 'notSaved':
+      return t('climbLater.errors.failed');
+  }
+}
 
 /** The button in the rail as it is drawn. Pure, so the stories show the same one. */
 export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPress: () => void): RailButton => ({
@@ -31,15 +44,11 @@ export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPre
 
 export function climbLaterLine(t: TFunction<'common'>, news: ClimbLaterNews, onSeeList: () => void): SavedLineProps {
   const seeList = { label: t('climbLater.seeList'), onPress: onSeeList };
-  switch (news) {
-    case 'saved':
-      return { words: t('climbLater.savedTo'), action: seeList };
-    case 'full':
-      // Taking some off is done on the list.
-      return { words: t('climbLater.errors.full'), isWrong: true, action: seeList };
-    case 'failed':
-      return { words: t('climbLater.errors.failed'), isWrong: true, action: null };
+  if (news === 'saved') {
+    return { words: t('climbLater.savedTo'), action: seeList };
   }
+  // Making room on a full list is done there.
+  return { words: problemWords(t, news), isWrong: true, action: news === 'full' ? seeList : null };
 }
 
 type ClimbLaterOnVideo = {
@@ -57,7 +66,18 @@ type ClimbLaterOnVideo = {
  */
 export function useClimbLaterOnVideo(
   { climb: { boardName, uuid, name, angle, isMirror }, isMine, stage }: ShownVideo,
-  { isWanted, isGone, onSeeList }: { isWanted: boolean; isGone: boolean; onSeeList: () => void },
+  {
+    isWanted,
+    isGone,
+    isCovered,
+    onSeeList,
+  }: {
+    isWanted: boolean;
+    isGone: boolean;
+    /** Something lies on the page, so nobody would see the line. */
+    isCovered: boolean;
+    onSeeList: () => void;
+  },
 ): ClimbLaterOnVideo {
   const { t } = useTranslation('common');
   const tell = useTell();
@@ -82,24 +102,28 @@ export function useClimbLaterOnVideo(
     return () => clearTimeout(timer);
   }, [last, isScreenReaderOn]);
 
-  const isHere = useRef(true);
+  /** The climb they are looking at. Null while the page is covered, and once it is gone. */
+  const inFront = useRef<string | null>(null);
   useEffect(() => {
-    isHere.current = true;
+    inFront.current = isCovered ? null : climbKey;
     return () => {
-      isHere.current = false;
+      inFront.current = null;
     };
-  }, []);
+  }, [isCovered, climbKey]);
   const press = useCallback(() => {
-    const tap = toggle('video', (reason) => {
-      const words = reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed');
-      if (!isHere.current) {
-        // They left while it was being saved, and the app's own messages can be under another player.
-        void tell(words, name ?? undefined);
+    const tap: ClimbLaterTap | null = toggle('video', (reason) => {
+      const notWritten = tap?.action === 'removed' ? 'notRemoved' : 'notSaved';
+      const problem = reason === 'full' ? 'full' : notWritten;
+      if (inFront.current !== climbKey) {
+        // They went on while it was being saved. A line there would be about another climb, or under what they
+        // look at now, as the app's own messages would be. So this names the climb.
+        setLast((was) => (was?.climbKey === climbKey ? null : was));
+        void tell(problemWords(t, problem), name ?? undefined);
         return;
       }
-      setLast({ climbKey, news: reason });
+      setLast({ climbKey, news: problem });
       hapticError();
-      announceQueued(words);
+      announceQueued(problemWords(t, problem));
     });
     if (!tap) {
       return;

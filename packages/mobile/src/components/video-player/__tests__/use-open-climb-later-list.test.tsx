@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const app = vi.hoisted(() => ({ went: [] as unknown[], under: ['(tabs)'], dismissed: 'dismissed' }));
+const app = vi.hoisted(() => ({ went: [] as unknown[], under: ['(tabs)'], dismissed: 'dismissed', page: {} }));
 
 vi.mock('expo-router', () => {
   const router = {
@@ -12,6 +12,7 @@ vi.mock('expo-router', () => {
   const routes = () => app.under.map((name) => ({ name }));
   const navigation = {
     isReady: () => true,
+    getCurrentRoute: () => app.page,
     getRootState: () => ({ key: 'app', index: app.under.length - 1, routes: routes() }),
   };
   return { useRouter: () => router, useNavigationContainerRef: () => navigation };
@@ -38,7 +39,7 @@ const see = async (leaveClimb?: (push: () => void) => void) => {
 };
 
 beforeEach(() => {
-  Object.assign(app, { went: [], under: ['(tabs)'], dismissed: 'dismissed' });
+  Object.assign(app, { went: [], under: ['(tabs)'], dismissed: 'dismissed', page: { name: 'index' } });
 });
 
 it('leaves the video first, and only once for a double tap', async () => {
@@ -58,6 +59,16 @@ it('goes back to the tabs from a page that lies over them, so there is never a s
   app.under = ['(tabs)', 'users/[userId]'];
   await see();
   expect(app.went).toEqual(['leave the video', ['back to the tabs', ...LIST]]);
+});
+
+it('is there already when the player was opened from that list, and not when it was another one', async () => {
+  const leaveClimb = (push: () => void) => push();
+  app.page = { name: 'smart/[type]', params: { type: 'CLIMB_LATER' } };
+  await see(leaveClimb);
+  expect(app.went).toEqual(['leave the video']);
+  app.page = { name: 'smart/[type]', params: { type: 'LIKED_CLIMBS' } };
+  await see(leaveClimb);
+  expect(app.went.at(-1)).toEqual(['push', ...LIST]);
 });
 
 it('goes nowhere when the video did not go away', async () => {

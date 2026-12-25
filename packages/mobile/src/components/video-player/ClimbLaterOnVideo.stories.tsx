@@ -116,7 +116,7 @@ function LaterStory({
           place={PLACE}
           visible
           isAdded={false}
-          later={{ isSaved, problem: news === 'failed' ? common('climbLater.errors.failed') : null, onPress: noop }}
+          later={{ isSaved, problem: news === 'notSaved' ? common('climbLater.errors.failed') : null, onPress: noop }}
           onPutOnBoard={noop}
           onAddToQueue={noop}
           onOpenClimb={noop}
@@ -152,7 +152,8 @@ const stories: StoryModule = {
     notSaved: later('Not saved, over a bright wall', {}),
     justSaved: later('Just saved, with See list', { isSaved: true, news: 'saved' }),
     saved: later('Saved, after five seconds', { isSaved: true }),
-    failed: later('Did not save', { news: 'failed' }),
+    failed: later('Did not save', { news: 'notSaved' }),
+    notRemoved: later('Did not come off', { isSaved: true, news: 'notRemoved' }),
     full: later('The list is full', { news: 'full' }),
     notSavedAlone: later('Not saved, without Compare', { hasCompare: false }),
     justSavedAlone: later('Just saved, without Compare', { hasCompare: false, isSaved: true, news: 'saved' }),
@@ -160,7 +161,7 @@ const stories: StoryModule = {
     savedViolet: later('Saved, over violet', { isViolet: true, isSaved: true }),
     sheet: later('The sheet of the climb, not saved', { isSheetOpen: true }),
     sheetSaved: later('The sheet of the climb, saved', { isSheetOpen: true, isSaved: true }),
-    sheetFailed: later('The sheet of the climb, did not save', { isSheetOpen: true, news: 'failed' }),
+    sheetFailed: later('The sheet of the climb, did not save', { isSheetOpen: true, news: 'notSaved' }),
   },
 };
 export default stories;

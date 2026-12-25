@@ -233,6 +233,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   const later = useClimbLaterOnVideo(video, {
     isWanted: !review,
     isGone: source.kind === 'gone',
+    isCovered,
     onSeeList: seeClimbLater,
   });
   const climbSheet = useClimbSheet({

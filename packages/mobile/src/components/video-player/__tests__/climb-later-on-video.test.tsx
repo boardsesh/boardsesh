@@ -12,11 +12,14 @@ import { shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video
 import { native, styleOf } from '../../video-post/__tests__/fake-native';
 import { storyColors } from '../../story-player/story-palette';
 import { useClimbLaterOnVideo } from '../use-climb-later-on-video';
+import { VideoScreen } from '../VideoScreen';
 
 const LATER = 'Climb later';
 const SAVED_TO = 'Saved to Climb later ·';
 const FAILED = "That didn't save. Try again.";
 const FULL = 'Your Climb later list is full. Take some climbs off, then try again.';
+const STILL_SAVED = 'The climb is still saved. Try again.';
+const page = { isWanted: true, isGone: false, isCovered: false, onSeeList: () => {} };
 const text = () => document.body.textContent ?? '';
 const button = () => screen.getByRole('button', { name: LATER });
 /** The word below, whether it is on, and the circle it is on. */
@@ -163,11 +166,57 @@ describe('the line after a tap', () => {
     unmount();
     lose('failed');
     await settled();
-    expect(app.told).toEqual([FAILED]);
+    expect([app.told, app.toldAbout]).toEqual([[FAILED], ['Floats Your Boat']]);
+  });
+
+  it('says that the climb is still saved when it did not come off', async () => {
+    saves.uuids.add('climb-1');
+    await watch();
+    press(LATER);
+    lose('failed');
+    expect(looks()).toEqual(['Saved', 'true', DARK]);
+    expect(text()).toContain(STILL_SAVED);
+    expect(native.said.at(-1)).toBe(STILL_SAVED);
+  });
+
+  it('is a dialog when something covers the page, and the line is gone when they are back', async () => {
+    app.screenReader = true;
+    const { rerender } = await watch();
+    press(LATER);
+    app.focused = false;
+    rerender(<VideoScreen id="video-1" onClose={() => {}} />);
+    const saidBefore = [...native.said];
+    lose('failed');
+    await settled();
+    expect([app.told, app.toldAbout, native.said]).toEqual([[FAILED], ['Floats Your Boat'], saidBefore]);
+    app.focused = true;
+    rerender(<VideoScreen id="video-1" onClose={() => {}} />);
+    expect(text()).not.toContain(SAVED_TO);
+    expect(looks()).toEqual([LATER, 'false', VIOLET]);
+  });
+
+  it('leaves the line of the next climb alone when the one before it did not save', async () => {
+    const next = { ...theirVideo().climb, uuid: 'climb-2', name: 'The Next One' };
+    const { result, rerender } = renderHook((video: ShownVideo) => useClimbLaterOnVideo(video, page), {
+      initialProps: theirVideo(),
+    });
+    act(() => result.current.button?.onPress());
+    rerender(theirVideo({ climb: next }));
+    act(() => result.current.button?.onPress());
+    const saidBefore = [...native.said];
+    lose('failed', 0);
+    await settled();
+    expect([result.current.line?.words, result.current.button?.selected]).toEqual([SAVED_TO.slice(0, -2), true]);
+    expect([app.told, app.toldAbout, native.said]).toEqual([[FAILED], [theirVideo().climb.name], saidBefore]);
+  });
+
+  it('gives See list the way out of the player of the climb', async () => {
+    const leaveClimb = () => {};
+    await watch(undefined, { leaveClimb });
+    expect(saves.leaveClimb).toBe(leaveClimb);
   });
 
   it('is about the climb that was saved, and not about the next one', () => {
-    const page = { isWanted: true, isGone: false, onSeeList: () => {} };
     const next = { ...theirVideo().climb, uuid: 'climb-2' };
     const { result, rerender } = renderHook((video: ShownVideo) => useClimbLaterOnVideo(video, page), {
       initialProps: theirVideo(),
@@ -181,10 +230,8 @@ describe('the line after a tap', () => {
 
 describe('where there is nothing to save', () => {
   /** On the rail, and in the sheet of the climb. */
-  const ways = (video: ShownVideo, page: { isWanted?: boolean; isGone?: boolean } = {}) => {
-    const { result, unmount } = renderHook(() =>
-      useClimbLaterOnVideo(video, { isWanted: true, isGone: false, onSeeList: () => {}, ...page }),
-    );
+  const ways = (video: ShownVideo, more: { isWanted?: boolean; isGone?: boolean } = {}) => {
+    const { result, unmount } = renderHook(() => useClimbLaterOnVideo(video, { ...page, ...more }));
     const { button: inRail, inSheet } = result.current;
     unmount();
     return [inRail !== null, inSheet !== null];
@@ -205,7 +252,7 @@ describe('where there is nothing to save', () => {
     ['for an admin who looks at a report', theirVideo(), { isWanted: false }],
     ['for a climb without an id', theirVideo({ climb: { ...climb, uuid: '' } }), {}],
     ['on a wall they can not see', theirVideo({ climb: { ...climb, name: null } }), {}],
-  ])('has neither %s', (_where, video, page) => expect(ways(video, page)).toEqual([false, false]));
+  ])('has neither %s', (_where, video, more) => expect(ways(video, more)).toEqual([false, false]));
 
   it('has neither when signed out, or on a server from before Climb later', async () => {
     saves.isReady = false;
@@ -237,9 +284,7 @@ describe('where there is nothing to save', () => {
 });
 
 it('says why in the sheet, where the line under it can not be seen', () => {
-  const { result } = renderHook(() =>
-    useClimbLaterOnVideo(ownVideo({ kind: 'live' }), { isWanted: true, isGone: false, onSeeList: () => {} }),
-  );
+  const { result } = renderHook(() => useClimbLaterOnVideo(ownVideo({ kind: 'live' }), page));
   act(() => result.current.inSheet?.onPress());
   expect(result.current.inSheet).toMatchObject({ isSaved: true, problem: null });
   lose('failed');

@@ -10,10 +10,13 @@ vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock(
-  '../../PressableSurface',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
-);
+vi.mock('../../PressableSurface', () => ({
+  PressableSurface: ({ accessibilityLabel, hitSlop, children }: Pressed) => (
+    <button aria-label={accessibilityLabel} data-slop={JSON.stringify(hitSlop)}>
+      {children}
+    </button>
+  ),
+}));
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
 
@@ -23,26 +26,28 @@ import type { SavedLineProps } from '../SavedLine';
 import { VideoNames } from '../VideoNames';
 import { VideoRail, type RailButton } from '../VideoRail';
 
-const names = (saved: SavedLineProps | null) =>
-  render(
-    <VideoNames
-      name="Morgan"
-      face={{ name: 'Morgan', avatarUrl: null }}
-      climbName="Left Hand First"
-      climbLine="V6 · 40°"
-      onOpenClimb={() => {}}
-      place="Kilter"
-      line="Posting"
-      note="Almost there"
-      saved={saved}
-    />,
-  );
+type Pressed = { accessibilityLabel?: string; hitSlop?: object; children?: ReactNode };
+const page = (saved: SavedLineProps | null, own: { line?: string; note?: string } = {}) => (
+  <VideoNames
+    name="Morgan"
+    face={{ name: 'Morgan', avatarUrl: null }}
+    climbName="Left Hand First"
+    climbLine="V6 · 40°"
+    onOpenClimb={() => {}}
+    place="Kilter"
+    {...own}
+    saved={saved}
+  />
+);
+const SAVED: SavedLineProps = { words: 'Saved', action: { label: 'See list', onPress: () => {} } };
+/** The boxes on the page under the names, from the top. */
+const rows = () => [...(document.querySelector('[data-style]')?.children ?? [])].map((each) => each.textContent);
 
 afterEach(cleanup);
 
 describe('the line of a save', () => {
   it('leaves the finger to the video everywhere but on its button', () => {
-    names({ words: 'Saved', action: { label: 'See list', onPress: () => {} } });
+    render(page(SAVED));
     const button = screen.getByRole('button', { name: 'See list' });
     expect(styleOf(button.parentElement).pointerEvents).toBe('box-none');
     expect(styleOf(screen.getByText('Saved ·').parentElement).pointerEvents).toBe('none');
@@ -52,12 +57,29 @@ describe('the line of a save', () => {
     }
   });
 
-  it('takes the place of everything else that is said there, and gives it back', () => {
-    const { rerender } = names({ words: 'Saved', action: null });
-    expect(document.body.textContent).toBe('MorganLeft Hand FirstV6 · 40°Saved');
-    rerender(<></>);
-    names(null);
-    expect(document.body.textContent).toBe('MorganLeft Hand FirstV6 · 40°PostingAlmost there');
+  it('gives See list the 44 points of a finger, inside the box it is in', () => {
+    render(page(SAVED));
+    const button = screen.getByRole('button', { name: 'See list' });
+    const { top, bottom } = JSON.parse(button.getAttribute('data-slop') ?? '{}');
+    const FOOTNOTE = 18;
+    expect(top + FOOTNOTE + bottom).toBeGreaterThanOrEqual(44);
+    // Android hears nothing outside of that box.
+    const { paddingTop, paddingBottom } = styleOf(button.parentElement);
+    expect([paddingTop, paddingBottom]).toEqual([top, bottom]);
+  });
+
+  it('takes the place of the board, and leaves nothing empty there that would move the names', () => {
+    const { rerender } = render(page(null));
+    const before = rows();
+    expect(before.slice(-1)).toEqual(['Kilter']);
+    rerender(page(SAVED));
+    expect(rows().slice(-1)).toEqual(['Saved ·See list']);
+    expect(rows()).toHaveLength(before.length);
+  });
+
+  it('comes under how their own video is doing, which stays', () => {
+    render(page(SAVED, { line: 'Posting', note: 'Almost there' }));
+    expect(rows().slice(-2)).toEqual(['PostingAlmost there', 'Saved ·See list']);
   });
 });
 

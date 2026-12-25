@@ -1474,6 +1474,7 @@
     "hint": "Tiene questo blocco nella tua lista",
     "errors": {
       "failed": "Non salvato. Riprova.",
+      "notRemoved": "Il blocco è ancora salvato. Riprova.",
       "full": "La tua lista “Scala più tardi” è piena. Togli qualche blocco e riprova."
     }
   }

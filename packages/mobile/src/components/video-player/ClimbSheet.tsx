@@ -26,8 +26,8 @@ type ClimbSheetProps = {
   place: string | null;
   visible: boolean;
   isAdded: boolean;
-  /** Null, or left out, when this climb can't be saved. */
-  later?: ClimbSheetLater | null;
+  /** Null when this climb can't be saved. */
+  later: ClimbSheetLater | null;
   /** Null when their board can't show this climb. */
   onPutOnBoard: (() => void) | null;
   onAddToQueue: () => void;
