@@ -82,7 +82,8 @@ export async function blankHiddenBetaBoards<T extends { boardId: number | null }
  * for the climbs. `board_beta_links_tick_uuid_unique` means at most one clip per
  * tick. Keeps the is_listed + KayaClimb gates, and `betaPrivacyCondition` like
  * every other list of beta: a session page the viewer may open doesn't open the
- * clips of an author, a log or a climb they may not see.
+ * clips of an author, a log or a climb they may not see. Nor does a log its private
+ * climber showed to everybody: the clip on it has an audience of its own.
  *
  * Returns a Map keyed by `tickUuid`, so each tick reads an O(1) entry. The
  * carousel attributes each clip to the participant who logged that tick.
@@ -147,8 +148,8 @@ export async function fetchBetaLinksByTick(
  *
  * `betaPrivacyCondition` asks about the log a clip is attached to. A guessed clip
  * has none, so the last line asks about the log it would be shown with. That is a
- * line of its own, not a part of the match above it: PostgreSQL then does the cheap
- * match first and asks about privacy only for the few clips that are left.
+ * line of its own, not a part of the match above it, so that the match stays cheap
+ * to test and PostgreSQL is free to do it before it asks about privacy.
  */
 export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
   return sql`

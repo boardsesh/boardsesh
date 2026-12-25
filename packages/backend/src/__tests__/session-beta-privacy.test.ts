@@ -30,6 +30,8 @@ const OTHER_LOG = 'session-beta-other-log';
 /** On the harder send, so it wins the card for whoever may see it. */
 const CLIP = 'https://www.instagram.com/p/session-beta-clip/';
 const STAND_IN = 'https://www.instagram.com/p/session-beta-stand-in/';
+/** What `betaPrivacyEntityId` makes of that clip. */
+const CLIP_ID = `kilter:${CLIMB}:${CLIP}`;
 
 const contextOf = (person: Person) =>
   ({ userId: person, isAuthenticated: person !== null, connectionId: person ?? 'nobody' }) as ConnectionContext;
@@ -68,9 +70,14 @@ const hideAuthor = () => db.insert(schema.userProfiles).values({ userId: AUTHOR,
 const hideLog = (audience: 'followers' | 'only_me') =>
   db.insert(contentPrivacy).values({ entityType: 'tick', entityId: LOG, ownerId: AUTHOR, audience });
 const hideClip = (audience: 'followers' | 'only_me') =>
+  db.insert(contentPrivacy).values({ entityType: 'beta', entityId: CLIP_ID, ownerId: AUTHOR, audience });
+/** The choice of a private climber to show one thing to everybody, made under their account as it is now. */
+const showToEverybody = (entityType: 'tick' | 'beta', entityId: string) =>
   db
     .insert(contentPrivacy)
-    .values({ entityType: 'beta', entityId: `kilter:${CLIMB}:${CLIP}`, ownerId: AUTHOR, audience });
+    .values({ entityType, entityId, ownerId: AUTHOR, audience: 'public', publicConsentRevision: 0 });
+const showLog = () => showToEverybody('tick', LOG);
+const showClip = () => showToEverybody('beta', CLIP_ID);
 const changeClimb = (climb: Partial<typeof boardClimbs.$inferInsert>) =>
   db.update(boardClimbs).set(climb).where(eq(boardClimbs.uuid, CLIMB));
 const changeClip = (clip: Partial<typeof boardBetaLinks.$inferInsert>) =>
@@ -140,6 +147,18 @@ describe('the clips of a session', () => {
   it.each(CASES)('%s', async (_name, { hide, seenBy }) => {
     await hide();
     await expectSight(SESSION, (person) => (seenBy.includes(person) ? BOTH : ONLY_THE_STAND_IN));
+  });
+
+  // Saving a log for everybody says nothing about the clip on it.
+  it.each([
+    ['the log', showLog, showClip],
+    ['the clip', showClip, showLog],
+  ])('of a private climber are for everybody once the log and the clip both are: %s first', async (_, one, other) => {
+    await hideAuthor();
+    await one();
+    await expectSight(SESSION, (person) => (person === FOLLOWER || person === AUTHOR ? BOTH : ONLY_THE_STAND_IN));
+    await other();
+    await expectSight(SESSION, () => BOTH);
   });
 
   it('follow the log when nobody is down as the author', async () => {
