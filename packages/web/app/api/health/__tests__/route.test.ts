@@ -82,7 +82,7 @@ describe('GET /api/health', () => {
     vi.stubEnv('BOARDSESH_WEB', '1');
     vi.stubEnv('PARTNER_OAUTH_MODE', mode);
     const response = await GET();
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Cache-Control')).toBe('no-store, no-transform');
     const body = (await response.json()) as HealthResponse;
     expect(body.marketing).toEqual({ enableExpoAuthBridge: true, developerHref, hasMonthlySupport: false });
     expect(JSON.stringify(body)).not.toContain('PARTNER_OAUTH_MODE');
@@ -115,6 +115,6 @@ describe('retained-file capability', () => {
     vi.stubEnv('NEXT_PUBLIC_RETAINED_NEXT_ASSETS', optIn);
     const response = await GET();
     expect(((await response.json()) as HealthResponse).staticAssets.retainedNextAssets).toBe(enabled);
-    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
   });
 });

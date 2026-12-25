@@ -40,7 +40,8 @@ export async function GET() {
 
   return NextResponse.json(response, {
     headers: {
-      'Cache-Control': 'no-store',
+      // `no-transform` tells Next to send this small answer without compressing it.
+      'Cache-Control': 'no-store, no-transform',
     },
   });
 }
