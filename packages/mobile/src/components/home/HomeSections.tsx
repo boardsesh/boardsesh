@@ -5,6 +5,7 @@ import type { HomeTopSectionId } from '../../lib/home-sections';
 import { FreshBetaGate } from './FreshBetaGate';
 import { HomeBetaSection } from './HomeBetaSection';
 import { HomeBoardSection } from './HomeBoardSection';
+import { HomeClimbLaterSection } from './HomeClimbLaterSection';
 import { HomeNewBenchmarksSection } from './HomeNewBenchmarksSection';
 import { HomePlaylistsSection } from './HomePlaylistsSection';
 import { HomeProjectsSection } from './HomeProjectsSection';
@@ -44,6 +45,8 @@ export const HomeSections = memo(function HomeSections({
 }: HomeSectionsProps) {
   // The Session card offers Start, so Climbing now doesn't offer it a second time.
   const sessionCardShows = sectionIds.includes('session');
+  // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
+  const projectsShow = sectionIds.includes('projects');
   const beta = {
     boardType: betaBoard?.boardType ?? null,
     layoutId: betaBoard?.layoutId ?? null,
@@ -60,6 +63,8 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
       case 'projects':
         return cardsReady ? <HomeProjectsSection key={sectionId} /> : null;
+      case 'climbLater':
+        return cardsReady ? <HomeClimbLaterSection key={sectionId} projectsShow={projectsShow} /> : null;
       case 'newBenchmarks':
         return cardsReady ? (
           <HomeNewBenchmarksSection key={sectionId} boardUuid={liveBoardUuid} enabled={liveEnabled} />

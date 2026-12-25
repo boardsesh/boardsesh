@@ -58,6 +58,7 @@ import {
   playlistViewKey,
   type PlaylistEmptyKind,
 } from '../../../../src/lib/playlists/playlist-view';
+import { activeBoardListInput } from '../../../../src/lib/playlists/active-board-input';
 import { listAddToQueueCount } from '../../../../src/lib/playlists/list-add-to-queue-count';
 import {
   smartListHiddenChips,
@@ -212,19 +213,7 @@ function SmartPlaylistBody({
     [activeBoard],
   );
   // The board a view's active-board filters read. Sent only with a view.
-  const activeBoardInput = useMemo<SmartPlaylistActiveBoardInput | undefined>(
-    () =>
-      activeBoard
-        ? {
-            activeBoardName: activeBoard.boardType,
-            activeAngle: activeBoard.angle,
-            activeLayoutId: activeBoard.layoutId,
-            activeSizeId: activeBoard.sizeId,
-            ...(activeBoard.setIds ? { activeSetIds: activeBoard.setIds } : {}),
-          }
-        : undefined,
-    [activeBoard],
-  );
+  const activeBoardInput = useMemo(() => activeBoardListInput(activeBoard), [activeBoard]);
 
   // The sort a climber picked on this list is remembered per list type (a
   // synchronous read, so the first request already carries it); filters start

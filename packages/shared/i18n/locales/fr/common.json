@@ -573,6 +573,7 @@
           "board": "Parcourir les blocs ou changer de board",
           "session": "Ton dernier entraînement, ou démarre une session",
           "projects": "Des blocs avec des essais dans ton carnet, que tu n'as pas encore enchaînés",
+          "climbLater": "Les blocs que tu as enregistrés et pas encore enchaînés",
           "newBenchmarks": "S’affiche quand tes boards reçoivent de nouveaux blocs benchmark.",
           "playlists": "Trouve des blocs qui ne sont pas encore dans ton carnet",
           "climbingNow": "Sessions en direct à rejoindre",

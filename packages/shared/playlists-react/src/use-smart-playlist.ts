@@ -74,7 +74,8 @@ export function smartPlaylistGeometryKey(activeBoardInput: SmartPlaylistActiveBo
   return [activeBoardName, activeAngle ?? '', activeLayoutId ?? '', activeSizeId ?? '', activeSetIds ?? ''].join('|');
 }
 
-export type UseSmartPlaylistOptions = {
+/** Which list, and which view of it, a smart list request reads. */
+export type SmartPlaylistRequest = {
   smartPlaylistType: SmartPlaylistType;
   userId: string;
   /** Stable query-key segment identifying the selected board (or 'all'). */
@@ -97,6 +98,9 @@ export type UseSmartPlaylistOptions = {
    * and always for Climb later: its rows are graded at the wall's angle.
    */
   activeBoardInput?: SmartPlaylistActiveBoardInput;
+};
+
+export type UseSmartPlaylistOptions = SmartPlaylistRequest & {
   /** True while the token is still resolving — disables the query until ready. */
   tokenLoading?: boolean;
   /** SSR-fetched first page so the hero + climbs paint without a spinner. */
@@ -118,6 +122,63 @@ export type UseSmartPlaylistResult = {
 };
 
 /**
+ * The active board rides along only with a view (or on Climb later), so only
+ * then is it in the key.
+ */
+const sendsActiveBoard = ({ view, smartPlaylistType }: Pick<SmartPlaylistRequest, 'view' | 'smartPlaylistType'>) =>
+  !!view || smartPlaylistType === 'CLIMB_LATER';
+
+/**
+ * One smart list as React Query reads it: `useSmartPlaylist`'s own key, request
+ * and paging. For a caller that fills the list's cache entry without mounting
+ * the list, such as a shelf that wants only the first page.
+ */
+export function smartPlaylistPagesOptions(request: SmartPlaylistRequest, executeGraphQL: ExecutePlaylistsGraphQL) {
+  const {
+    smartPlaylistType,
+    userId,
+    boardUuid,
+    boardName,
+    sizeId,
+    angle,
+    pageSize = 20,
+    view,
+    activeBoardInput,
+  } = request;
+  const geometry = sendsActiveBoard(request) ? smartPlaylistGeometryKey(activeBoardInput) : null;
+  return {
+    queryKey: smartPlaylistQueryKey({ smartPlaylistType, userId, boardUuid, sizeId, angle, geometry, view }),
+    queryFn: async ({ pageParam }: { pageParam: number }): Promise<SmartPlaylistResult> => {
+      const input: GetSmartPlaylistInput = {
+        type: smartPlaylistType,
+        userId,
+        page: pageParam,
+        pageSize,
+        ...(boardName !== undefined && { boardName }),
+        ...(sizeId !== undefined && { sizeId }),
+        ...(angle !== undefined && { angle }),
+        // Recommendations resolve the target from this specific owned board;
+        // logbook playlists ignore it.
+        ...(boardUuid ? { boardUuid } : {}),
+        // Nothing new without a view: the default request is the one sent
+        // before views existed, which an older backend still answers.
+        ...(sendsActiveBoard(request) ? activeBoardInput : {}),
+        ...(view ? { view } : {}),
+      };
+      const response = await executeGraphQL<GetSmartPlaylistQueryResponse, { input: GetSmartPlaylistInput }>(
+        GET_SMART_PLAYLIST,
+        { input },
+      );
+      return response.smartPlaylist;
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: SmartPlaylistResult, allPages: SmartPlaylistResult[]) =>
+      lastPage.hasMore ? allPages.length : undefined,
+    staleTime: 5 * 60 * 1000,
+  };
+}
+
+/**
  * Paginated smart-playlist climbs for a user. Flattens the infinite-query
  * pages into a single `allClimbs` list and surfaces the first page's `meta`.
  */
@@ -128,7 +189,7 @@ export function useSmartPlaylist({
   boardName,
   sizeId,
   angle,
-  pageSize = 20,
+  pageSize,
   view,
   activeBoardInput,
   tokenLoading = false,
@@ -140,14 +201,7 @@ export function useSmartPlaylist({
   const adapter = usePlaylistsAdapter();
   const executeGraphQL = executeGraphQLOverride ?? adapter.executeGraphQL;
 
-  // The active board rides along only with a view (or on Climb later), so only
-  // then is it in the key.
-  const sendsActiveBoard = !!view || smartPlaylistType === 'CLIMB_LATER';
-  const geometryKey = sendsActiveBoard ? smartPlaylistGeometryKey(activeBoardInput) : null;
-  const queryKey = useMemo(
-    () => smartPlaylistQueryKey({ smartPlaylistType, userId, boardUuid, sizeId, angle, geometry: geometryKey, view }),
-    [smartPlaylistType, userId, boardUuid, sizeId, angle, geometryKey, view],
-  );
+  const geometryKey = sendsActiveBoard({ view, smartPlaylistType }) ? smartPlaylistGeometryKey(activeBoardInput) : null;
   // While a new view loads, the rows of the same list and board under the
   // previous view stay up (the playlist rule, at the smart key's positions). A
   // new function whenever anything but the view changes, so a showing
@@ -168,34 +222,11 @@ export function useSmartPlaylist({
   }, [smartPlaylistType, userId, boardUuid, sizeId, angle, geometryKey]);
 
   const query = useInfiniteQuery({
-    queryKey,
-    queryFn: async ({ pageParam }) => {
-      const input: GetSmartPlaylistInput = {
-        type: smartPlaylistType,
-        userId,
-        page: pageParam,
-        pageSize,
-        ...(boardName !== undefined && { boardName }),
-        ...(sizeId !== undefined && { sizeId }),
-        ...(angle !== undefined && { angle }),
-        // Recommendations resolve the target from this specific owned board;
-        // logbook playlists ignore it.
-        ...(boardUuid ? { boardUuid } : {}),
-        // Nothing new without a view: the default request is the one sent
-        // before views existed, which an older backend still answers.
-        ...(sendsActiveBoard ? activeBoardInput : {}),
-        ...(view ? { view } : {}),
-      };
-      const response = await executeGraphQL<GetSmartPlaylistQueryResponse, { input: GetSmartPlaylistInput }>(
-        GET_SMART_PLAYLIST,
-        { input },
-      );
-      return response.smartPlaylist;
-    },
+    ...smartPlaylistPagesOptions(
+      { smartPlaylistType, userId, boardUuid, boardName, sizeId, angle, pageSize, view, activeBoardInput },
+      executeGraphQL,
+    ),
     enabled: !tokenLoading,
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => (lastPage.hasMore ? allPages.length : undefined),
-    staleTime: 5 * 60 * 1000,
     placeholderData,
     // Only seed when the current query key still matches the tuple the SSR
     // payload was fetched for. Beyond the obvious first-render case this also

@@ -58,6 +58,11 @@
           "seeAll": "See all",
           "unknownClimb": "Unknown climb"
         },
+        "climbLater": {
+          "seeAll": "See all",
+          "seeAllCount_one": "See all {{count}}",
+          "seeAllCount_other": "See all {{count}}"
+        },
         "newBenchmarks": {
           "titleVerified": "New Verified climbs",
           "titleBenchmarks": "New benchmarks",

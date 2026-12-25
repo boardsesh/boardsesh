@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { GetSmartPlaylistInput } from '@boardsesh/graphql/operations/playlists';
 import { markUserDataComplete, runMigrations, stampLocalUserId } from '@boardsesh/offline-sync';
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
-import { getClimbLaterListLocal, getClimbLaterSettersLocal } from '../get-climb-later-list-local';
+import { getClimbLaterListLocal, getClimbLaterSettersLocal, getSavedClimbsLocal } from '../get-climb-later-list-local';
 
 let db: TestSqliteDb;
 
@@ -129,6 +129,30 @@ it('shows a climb saved under two uuids once', async () => {
   await save('canonical-copy', 2);
   await db.runAsync("UPDATE user_climb_later SET canonical_climb_uuid = 'canonical'");
   expect(await uuids()).toEqual(['canonical']);
+});
+
+it('reads the climbs of the saves it is handed, as the list shows them, for this climber only', async () => {
+  const grades: [number, number][] = [
+    [20, 12],
+    [40, 24],
+  ];
+  await onPhone('ours', { grades });
+  await onPhone('theirs', { boardType: 'tension', grades });
+  const saves = ['theirs', 'elsewhere', 'copy'].map((climbUuid, index) => ({
+    boardType: climbUuid === 'theirs' ? 'tension' : 'kilter',
+    climbUuid,
+    ...(climbUuid === 'copy' ? { canonicalUuid: 'ours' } : {}),
+    angle: 20,
+    isMirror: false,
+    savedAt: savedAt(9 - index),
+  }));
+  const climbs = await getSavedClimbsLocal(db, saves, { ...ACTIVE_KILTER, activeAngle: 40 }, 'viewer');
+  expect(climbs?.map(({ uuid, angle }) => [uuid, angle])).toEqual([
+    ['theirs', 20],
+    ['ours', 40],
+  ]);
+  expect((await getSavedClimbsLocal(db, saves, undefined, 'viewer'))?.map(({ angle }) => angle)).toEqual([20, 20]);
+  expect(await getSavedClimbsLocal(db, saves, undefined, 'stranger')).toBeNull();
 });
 
 it('reads the setters for the filter sheet', async () => {
