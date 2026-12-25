@@ -4,14 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { AppState, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { hapticSelection } from '../../lib/haptics';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import type { Opening } from '../video-compare/compare-deck';
 import { CompareNotice } from '../video-compare/CompareNotice';
 import { CompareScrubber } from '../video-compare/CompareScrubber';
-import { CompareText } from '../video-compare/CompareText';
+import { SpeedButton } from '../video-compare/SpeedButton';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { Icon } from '../Icon';
 import { useOnePlayer } from '../video-compare/use-one-player';
@@ -27,7 +26,6 @@ type Props = {
 };
 
 const NO_MOVES = [] as const;
-const SPEEDS = [1, 0.5, 0.25] as const;
 
 /** A fresh decoder per recording. Review never asks a provider to fetch a missing file. */
 export function ReviewPlayer({ rail, ...props }: Props & { rail?: ReactNode }) {
@@ -151,7 +149,6 @@ function Recording({
   const ended = view.phase === 'ended';
   const playIcon = ended ? 'refresh' : 'play.fill';
   const playLabel = ended ? t('compare.playAgain') : t('compare.play');
-  const nextRate = SPEEDS[(SPEEDS.findIndex((rate) => rate === view.rate) + 1) % SPEEDS.length];
   return (
     <>
       <FilmFrame clip={clip} vertical={vertical}>
@@ -195,22 +192,7 @@ function Recording({
             />
           ) : null}
         </View>
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={t('compare.speed')}
-          accessibilityValue={{ text: t('compare.speedValue', { rate: view.rate }) }}
-          disabled={!available}
-          feedback="opacity"
-          style={styles.speed}
-          onPress={() => {
-            hapticSelection();
-            deck.setRate(nextRate);
-          }}
-        >
-          <CompareText variant="subheadline" numeric emphasized color={storyColors.label}>
-            {t('compare.speedValue', { rate: view.rate })}
-          </CompareText>
-        </PressableSurface>
+        <SpeedButton plain rate={view.rate} disabled={!available} onRate={deck.setRate} />
       </View>
     </>
   );
@@ -265,12 +247,4 @@ const styles = StyleSheet.create({
   video: { flex: 1, overflow: 'hidden', borderRadius: borderRadius.lg },
   controls: { minHeight: transportHeight, flexDirection: 'row', alignItems: 'center', paddingTop: spacing[2] },
   track: { flex: 1 },
-  speed: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: spacing[2],
-    borderRadius: borderRadius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

@@ -149,6 +149,16 @@ describe('review playback', () => {
     expect(player.heard).toBe(false);
   });
 
+  it('offers the same double-speed review as Compare tries', () => {
+    render(<ReviewPlayer {...props} />);
+    becomes('one.mp4', 'readyToPlay');
+    reports('one.mp4', 0);
+    for (const rate of [0.5, 0.25, 2, 1]) {
+      fireEvent.click(name('compare.speed'));
+      expect(newest('one.mp4').playbackRate).toBe(rate);
+    }
+  });
+
   it('respects manual play, pauses behind the climb picker and does not restart when it closes', () => {
     const { rerender } = render(<ReviewPlayer {...props} autoPlay={false} />);
     becomes('one.mp4', 'readyToPlay');
