@@ -55,6 +55,8 @@ export type PostEngineIO = {
 };
 
 export type NewPost = Pick<VideoPost, 'climb' | 'boardUuid' | 'edit' | 'clipMs' | 'isCut'> & {
+  /** Check before taking a copy. Never persisted or sent to the server. */
+  expectedOwner?: string;
   /** The picked video, wherever the picker put it, or the copy that was made of it. */
   uri: string;
 };

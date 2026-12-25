@@ -15,6 +15,7 @@ import { Button } from '../Button';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
+import { AttemptPublish } from '../video-post/AttemptPublish';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
 import { RecordAttempts } from './RecordAttempts';
 import { importAttempts } from './attempt-import';
@@ -261,6 +262,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
               <ManageAttempts archive={archive} selected={selected} run={run} clear={() => setSelected([])} />
             ) : null}
             {selected.length <= 2 && !busy ? <AttemptCompare selected={selected} /> : null}
+            {one?.outcome === 'send' && !busy ? <AttemptPublish attempt={one} /> : null}
           </ScrollView>
         ) : null}
       </>

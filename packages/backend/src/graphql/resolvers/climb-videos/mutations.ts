@@ -27,8 +27,20 @@ async function findVideo(database: Pick<typeof db, 'select'>, id: string): Promi
 }
 
 /** Failed uploads are not the climber's fault, so they take up no room. */
-async function requireRoom(database: Pick<typeof db, 'select'>, userId: string) {
+async function requireRoom(database: Pick<typeof db, 'select'>, userId: string, clip: PostedClip) {
   const counted = and(eq(videos.userId, userId), isNotNull(videos.postedAt), ne(videos.status, 'FAILED'));
+  // admitUpload holds the same account lock across devices. Never replace a live or pending video
+  // implicitly. A retry of the same upload id already exited before this point.
+  if (process.env.HOSTED_BETA_ONE_SEND_PER_CLIMB === 'true') {
+    const [taken] = await database
+      .select({ id: videos.id })
+      .from(videos)
+      .where(and(counted, eq(videos.boardName, clip.boardName), eq(videos.climbUuid, clip.climbUuid)))
+      .limit(1);
+    if (taken) {
+      throw refusal('CLIMB_VIDEO_SLOT_TAKEN');
+    }
+  }
   const startedToday = and(counted, gt(videos.postedAt, new Date(Date.now() - ONE_DAY)));
   const [all] = await database.select({ videos: count() }).from(videos).where(counted);
   const [today] = await database.select({ videos: count() }).from(videos).where(startedToday);
@@ -70,7 +82,7 @@ async function reserveVideo(
     if (earlier) {
       return { video: earlier, isNew: false };
     }
-    await requireRoom(tx, userId);
+    await requireRoom(tx, userId, clip);
     const postedAt = new Date();
     const cleanupAfter = new Date(postedAt.getTime() + ONE_DAY);
     const boardId = await holdBoard(tx, fittingBoard);

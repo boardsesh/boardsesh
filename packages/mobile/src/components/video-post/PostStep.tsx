@@ -106,6 +106,7 @@ export function PostStep({
     clipMs,
     useCallback((atMs, isDone) => show.current(atMs, isDone), []),
     first,
+    draft.archive?.edit,
   );
   const { read, forget } = editor;
   const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt, showCard } = usePostPreview(

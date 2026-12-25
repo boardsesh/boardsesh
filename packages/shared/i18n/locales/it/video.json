@@ -807,5 +807,12 @@
     "remove": "Elimina copia del gestore",
     "removeBody": "Eliminare il video e i collegamenti al diario presso il gestore? Questo dispositivo conserva una copia verificata e smette di sincronizzare il video. Altri dispositivi potrebbero perdere l’accesso. I video pubblicati restano online.",
     "clipFailed": "Controlla la sincronizzazione in Impostazioni → Video e riprova."
+  },
+  "archivePublish": {
+    "review": "Controlla il video prima di pubblicare la beta",
+    "existing": "Hai già un video qui",
+    "occupied": "Una chiusura per blocco. Per sostituirla, apri il video ed elimina la copia pubblicata o interrompi il caricamento. I tuoi tentativi privati restano nella libreria.",
+    "open": "Apri video",
+    "failed": "Impossibile aprire questo video. Controlla la connessione e riprova."
   }
 }

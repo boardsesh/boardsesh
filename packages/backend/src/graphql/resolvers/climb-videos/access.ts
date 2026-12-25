@@ -9,6 +9,7 @@ import { areCommentsOpenFor, isWatchingOpenFor, postingSwitch } from '../../../s
 const refusals = {
   /** Not for this climber, or not on this climb. */
   CLIMB_VIDEO_UNAVAILABLE: 'Video unavailable',
+  CLIMB_VIDEO_SLOT_TAKEN: 'A video already occupies this climb',
   CLIMB_VIDEO_LIMIT: 'Video limit reached',
   CLIMB_VIDEO_ID_REUSED: 'This id belongs to another video',
   /** The Worker did not answer. The same request can work in a moment. */

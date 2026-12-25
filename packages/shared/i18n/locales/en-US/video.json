@@ -807,5 +807,12 @@
     "remove": "Delete provider copy",
     "removeBody": "Delete the video and its logbook links from your provider? This device keeps a verified copy and stops syncing this video. Other devices may lose access. Posted videos stay online.",
     "clipFailed": "Check sync in Settings → Videos and try again."
+  },
+  "archivePublish": {
+    "review": "Review send for beta",
+    "existing": "You already have a video here",
+    "occupied": "One send per climb. To replace it, open the video and delete the posted copy or stop its upload. Your private attempts stay in your library.",
+    "open": "Open video",
+    "failed": "Couldn’t open this send. Check your connection and try again."
   }
 }

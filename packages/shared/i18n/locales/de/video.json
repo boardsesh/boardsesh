@@ -807,5 +807,12 @@
     "remove": "Kopie beim Anbieter löschen",
     "removeBody": "Video und Verknüpfungen zum Routenbuch beim Anbieter löschen? Dieses Gerät behält eine geprüfte Kopie und synchronisiert das Video nicht mehr. Andere Geräte können den Zugriff verlieren. Veröffentlichte Videos bleiben online.",
     "clipFailed": "Prüfe die Synchronisierung unter Einstellungen → Videos und versuche es erneut."
+  },
+  "archivePublish": {
+    "review": "Begehung als Beta prüfen",
+    "existing": "Du hast hier schon ein Video",
+    "occupied": "Eine Begehung pro Boulder. Zum Ersetzen öffne das Video und lösche die veröffentlichte Kopie oder stoppe den Upload. Deine privaten Versuche bleiben in deiner Mediathek.",
+    "open": "Video öffnen",
+    "failed": "Das Video lässt sich nicht öffnen. Prüfe deine Verbindung und versuche es erneut."
   }
 }

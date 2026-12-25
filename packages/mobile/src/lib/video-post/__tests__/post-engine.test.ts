@@ -9,6 +9,15 @@ afterEach(() => {
 });
 
 describe('posting a video', () => {
+  it('checks the archive owner before keeping even a cut copy', async () => {
+    const app = signedIn();
+    await expect(app.engine.post({ ...app.pick(), expectedOwner: 'previous-climber' })).rejects.toMatchObject({
+      name: 'PostNotQueued',
+      reason: 'signed-out',
+    });
+    expect(app.disk.kept.size).toBe(0);
+  });
+
   it('goes from picked to live', async () => {
     const app = signedIn();
     const video = app.pick();
