@@ -53,9 +53,11 @@ function runStep(step: WorkflowStep, environment: Record<string, string>) {
 describe('single-platform OTA release boot check', () => {
   it('defaults to normal coverage and honours the scope in both the gate and verdict', () => {
     expect(workflow.on.workflow_call.inputs.release_platform.default).toBe('');
-    expect(workflow.jobs.ios.if).toBe("inputs.release_platform != 'android'");
+    // `covered` is only ever set on a pull request (#9247), so a release run always passes that part.
+    const notCovered = "needs.resolve.outputs.covered != 'true'";
+    expect(workflow.jobs.ios.if).toBe(`${notCovered} && inputs.release_platform != 'android'`);
     expect(workflow.jobs.android.if).toBe(
-      "inputs.release_platform != 'ios' && needs.resolve.outputs.ios_only_release != 'true'",
+      `${notCovered} && inputs.release_platform != 'ios' && needs.resolve.outputs.ios_only_release != 'true'`,
     );
     for (const step of [resolver, verdict]) {
       expect(step.env.RELEASE_PLATFORM).toBe('${{ inputs.release_platform }}');
