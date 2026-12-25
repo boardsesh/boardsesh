@@ -70,8 +70,8 @@ The menu › Moderation › **Reported comments**. The button is there for globa
 answer. One card per comment:
 
 - Whose it is, with the way to their profile over the queue, and whether they were stopped posting.
-- **On a video**, on a log and so on opens what it was written on, over the queue. A video opens the player, a session, a
-  gym and a board their own page. For a climb, a log, a playlist and a proposal the queue has too little to open them:
+- **On a video**, on a log and so on opens what it was written on, over the queue. A video opens the player, and doesn't
+  count in the admin's own watch history. A session, a gym and a board open their own page. For a climb, a log, a playlist and a proposal the queue has too little to open them:
   a climb comes without its board, for one. There it opens the comments. A video that is hidden, deleted or behind a
   block can't be watched, and a dialog says so.
 - The words as they are now, with the words of the comment they answer. A report whose reporter read other words has

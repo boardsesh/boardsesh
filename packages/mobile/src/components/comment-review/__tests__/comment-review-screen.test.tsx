@@ -355,7 +355,8 @@ describe('what it is on', () => {
     expect(server.climbVideo).toHaveBeenCalledWith({ id: 'video' });
     expect(screen.getByRole('progressbar')).toBeDefined();
     await video.arrive({ id: 'video', state: 'READY' });
-    expect(app.opened).toMatchObject([{ video: { id: 'video', stage: { kind: 'live' } } }]);
+    // Not in the admin's own watch history.
+    expect(app.opened).toMatchObject([{ video: { id: 'video', stage: { kind: 'live' } }, isForWork: true }]);
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 

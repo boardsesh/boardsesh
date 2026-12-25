@@ -361,6 +361,13 @@ const COMMENT_REFUSALS: ReadonlyMap<unknown, CommentRefusal> = new Map([
 /** The server has no code for these, only words that are always the same. */
 const COMMENT_REFUSALS_IN_WORDS: ReadonlyMap<string | undefined, CommentRefusal> = new Map([
   ['Content not available', 'gone'],
+  ['Tick not found', 'gone'],
+  ['Session not found', 'gone'],
+  ['Playlist not found', 'gone'],
+  ['Climb not found in playlist', 'gone'],
+  ['Climb not found', 'gone'],
+  ['Board not found', 'gone'],
+  ['Gym not found', 'gone'],
   ['Parent comment not found', 'parentGone'],
   ['Cannot reply to a deleted comment', 'parentGone'],
 ]);

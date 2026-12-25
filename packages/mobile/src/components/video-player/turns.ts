@@ -23,6 +23,8 @@ export type Turn = {
   ahead: 'not-yet' | 'room' | 'loading' | 'loaded' | 'given-up';
   /** The video in front is waiting for the network, so nothing else may use it. */
   isStalled: boolean;
+  /** It would not play, and nothing has since. */
+  hasFailed: boolean;
 };
 
 export const startAt = (active: number): Turn => ({
@@ -31,11 +33,16 @@ export const startAt = (active: number): Turn => ({
   before: null,
   ahead: 'not-yet',
   isStalled: false,
+  hasFailed: false,
 });
 
 export function turnTo(last: Turn, active: number): Turn {
   if (last.active === active) {
     return last;
+  }
+  if (last.hasFailed) {
+    // Without a player it starts over when they come back to it, instead of still saying that it failed.
+    return startAt(active);
   }
   // Going back, the next video is the one they come from. One that never got to play waits for room like any other.
   return last.active === active + 1 && last.isReady
@@ -62,7 +69,9 @@ export function hear(turn: Turn, index: number, news: VideoNews): Turn {
   }
   switch (news) {
     case 'loaded':
-      return turn.isReady ? turn : { ...turn, isReady: true };
+      return turn.isReady && !turn.hasFailed ? turn : { ...turn, isReady: true, hasFailed: false };
+    case 'failed':
+      return turn.hasFailed ? turn : { ...turn, hasFailed: true };
     case 'room':
       return ahead === 'not-yet' ? { ...turn, ahead: 'room' } : turn;
     case 'stalls':
@@ -73,7 +82,7 @@ export function hear(turn: Turn, index: number, news: VideoNews): Turn {
     case 'lost': {
       // Under another screen both are gone, and the one in front comes back first.
       const isBare = secondPlayer(turn) === null && ahead === 'not-yet';
-      return isBare && !turn.isReady && !isStalled ? turn : startAt(active);
+      return isBare && !turn.isReady && !isStalled ? turn : { ...startAt(active), hasFailed: turn.hasFailed };
     }
     default:
       return turn;

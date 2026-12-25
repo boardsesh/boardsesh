@@ -61,6 +61,7 @@ It stands still, without a sound, and is not in the [watch history](#what-they-w
   second and speed. Until the next one loads, going back is at once. After they went back, the video they came from is
   the next one, and keeps its player.
 - **When the next one doesn't load** nothing is said. It starts over when they get there, with the phone to itself.
+- **When the one in front doesn't load** it says so, with **Try again**. After a swipe away and back it starts over.
 - **Under another screen** and in the background both players go. The one in front comes back first.
 - Only in the player. No list, card or cover ever loads a video.
 
@@ -200,7 +201,7 @@ for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber
   the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing.
 - **`watchedAt` is when the look ended**, by the phone's clock, and never changes. `sentAt` is that clock again, taken
   for every try.
-- **Not counted:** their own videos, one an admin opens from a report, one that is not there for everybody, and anybody
+- **Not counted:** their own videos, one an admin opens from a queue of reports, one that is not there for everybody, and anybody
   who is signed out.
 - **How they watched** goes along only under an Allow of their own to a text that named it: how far, how long, replays,
   slower than 1×, **Open climb** and **Put on board**. Without one that never gets into the phone's list, so it isn't

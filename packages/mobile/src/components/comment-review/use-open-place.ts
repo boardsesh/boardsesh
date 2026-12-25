@@ -38,7 +38,7 @@ export function useOpenPlace() {
               const video = await commentedVideo(entityId);
               return () =>
                 video
-                  ? openVideo({ video: shownRow(video) })
+                  ? openVideo({ video: shownRow(video), isForWork: true })
                   : say(t('review.comments.noVideo'), t('review.comments.noVideoBody'));
             },
             isSuperseded,

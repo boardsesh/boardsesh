@@ -19,7 +19,7 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { HomeBetaShelf, type HomeBetaClimb, type HomeBetaItem } from './HomeBetaShelf';
+import { HOME_BETA_ITEM_HEIGHT, HomeBetaShelf, type HomeBetaClimb, type HomeBetaItem } from './HomeBetaShelf';
 import { useLinksFirst } from './use-links-first';
 
 // One page, never more: the shelf is a glance, not a feed.
@@ -192,6 +192,8 @@ const styles = StyleSheet.create({
   },
   skeletonRow: {
     flexDirection: 'row',
+    // As high as the shelf, or everything under it moves down when the cards come.
+    height: HOME_BETA_ITEM_HEIGHT,
     gap: spacing[3],
     paddingHorizontal: spacing[4],
   },

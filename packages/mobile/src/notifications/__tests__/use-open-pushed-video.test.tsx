@@ -106,6 +106,7 @@ describe('a tap on a push about a comment', () => {
   it('opens only the last one they tapped', async () => {
     await tap(COMMENT, { ...COMMENT, videoId: 'video-2' });
     expect(app.opened.map(({ video }) => video.id)).toEqual(['video-2']);
+    expect(app.happened).toEqual(['sheets closed', 'video opened']);
   });
 });
 
@@ -136,6 +137,6 @@ describe('when somebody else is signed in', () => {
       return myRow();
     });
     await tap(COMMENT);
-    expect([app.opened, app.alerts]).toEqual([[], []]);
+    expect([app.opened, app.alerts, app.happened]).toEqual([[], [], []]);
   });
 });

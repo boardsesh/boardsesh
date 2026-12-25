@@ -5,8 +5,11 @@ import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } fr
 import { reportHandledError } from '../../lib/error-reporting';
 
 type Question = {
-  /** Asks the server, for the account that tapped. Resolves what to do with the answer. */
-  ask: (account: number) => Promise<() => void>;
+  /**
+   * Asks the server, for the account that tapped. Resolves what to do with the answer. What it does to the screen
+   * before that is only for as long as `isLate` says no.
+   */
+  ask: (account: number, isLate: () => boolean) => Promise<() => void>;
   /** True once they tapped another row. */
   isSuperseded: () => boolean;
   /** What to open when there is no answer, in place of the dialog that says so. */
@@ -36,7 +39,7 @@ export function useAskOnTap() {
       const account = captureAuthCredentialGeneration();
       const isLate = () => !isOpen.current || isSuperseded() || !isAuthCredentialGenerationCurrent(account);
       try {
-        const show = await ask(account);
+        const show = await ask(account, isLate);
         if (!isLate()) {
           show();
         }

@@ -8,7 +8,7 @@ import { useVideoPosting } from '../video-post/video-posting';
 import { EndPageView, type EndPageProps } from './EndPageView';
 import type { VideosFrom, VideoToWatch } from './open-video';
 
-type EndProps = Omit<EndPageProps, 'title' | 'add' | 'links' | 'onOpenLink'> & { opened: VideoToWatch };
+type EndProps = Omit<EndPageProps, 'title' | 'onAdd' | 'links' | 'onOpenLink'> & { opened: VideoToWatch };
 
 type ClimbEndProps = EndProps & { from: Extract<VideosFrom, { kind: 'climb' }>; links: readonly BetaLink[] };
 

@@ -48,7 +48,7 @@ export function useOpenVideoNotice(): (notice: OpenVideoNotice, isSuperseded: ()
 
   const open = (notice: OpenVideoNotice, isSuperseded: () => boolean) => {
     const { videoId, commentsAt, openInstead, isTheirs, onOpened } = notice;
-    const ask = async (account: number) => {
+    const ask = async (account: number, isLate: () => boolean) => {
       // Not through a query: without a signal that one waits for it, and opens the video whenever it is back.
       const row = await climbVideo(videoId);
       // Comments are only on a video that others can watch, also when it is their own.
@@ -68,8 +68,10 @@ export function useOpenVideoNotice(): (notice: OpenVideoNotice, isSuperseded: ()
       }
       const { boardName, climbUuid } = row;
       const rows = await listAround(row);
-      // The player would open under a sheet, where nobody sees it.
-      await dismissAllAndWait();
+      if (!isLate()) {
+        // The player would open under a sheet, where nobody sees it.
+        await dismissAllAndWait();
+      }
       return () => {
         if (rows) {
           client.setQueryData(climbVideosKey(account, boardName, climbUuid), rows);

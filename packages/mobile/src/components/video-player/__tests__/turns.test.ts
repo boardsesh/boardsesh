@@ -64,8 +64,26 @@ describe('who has the second player', () => {
   it('starts over with every turn', () => {
     const givenUp = after(startAt(3), [3, 'room'], [4, 'failed']);
     const turned = turnTo(givenUp, 4);
-    expect(turned).toEqual({ active: 4, isReady: false, before: 3, ahead: 'not-yet', isStalled: false });
+    expect(turned).toEqual({
+      active: 4,
+      isReady: false,
+      before: 3,
+      ahead: 'not-yet',
+      isStalled: false,
+      hasFailed: false,
+    });
     expect(second(after(turned, [4, 'room']))).toBe(5);
+  });
+
+  it('is not the page they came from when that would not play, so it starts over when they come back', () => {
+    // Its player goes as well, and says so.
+    const failed = after(startAt(3), [3, 'failed'], [3, 'lost']);
+    expect([second(turnTo(failed, 4)), second(turnTo(failed, 2))]).toEqual([null, null]);
+    const broke = after(startAt(3), [3, 'loaded'], [3, 'failed'], [3, 'lost']);
+    expect([second(turnTo(broke, 4)), second(turnTo(broke, 2))]).toEqual([null, null]);
+    // They tried again, and it plays.
+    expect(second(turnTo(after(failed, [3, 'loaded']), 4))).toBe(3);
+    expect(hear(failed, 3, 'failed')).toBe(failed);
   });
 
   it('is nobody after the one in front lost its player, until that one has room again', () => {
