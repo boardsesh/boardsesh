@@ -75,10 +75,10 @@ beforeEach(() => {
 });
 
 /** The answer of a refused file: the status, and the sentence www prints. */
+/** The status and the whole body, so nothing else gets into an answer unseen. */
 async function refusal(path: string, body: unknown) {
   const response = await server.post(path, body);
-  const answer = (await response.json()) as { error: string; code: string };
-  return { status: response.status, code: answer.code, error: answer.error };
+  return { status: response.status, ...((await response.json()) as { error: string; code: string }) };
 }
 
 describe.each(imports)('POST $path', ({ path, operation, file, fileWithRefusedValue, importer, limit }) => {

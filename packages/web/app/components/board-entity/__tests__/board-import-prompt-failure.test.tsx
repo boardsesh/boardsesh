@@ -61,7 +61,7 @@ async function importFile(ascentCount: number) {
 
 describe('an import the backend refuses', () => {
   it('says the import failed, and why, when nothing came in', async () => {
-    importAnswers.mockReturnValueOnce(Response.json({ error: FILE_PROBLEM }, { status: 400 }));
+    importAnswers.mockReturnValueOnce(Response.json({ error: FILE_PROBLEM, code: 'BAD_USER_INPUT' }, { status: 400 }));
     await importFile(1);
 
     expect(await screen.findByText(FILE_PROBLEM)).toBeTruthy();

@@ -165,34 +165,29 @@ describe('streamImport', () => {
       });
     });
 
-    // The backend didn't answer, so part of the request may be in: importing the same file again is the way on.
-    it.each<[string, () => Promise<Response>, string]>([
-      ['the connection drops', () => Promise.reject(new TypeError('Failed to fetch')), 'Failed to fetch'],
+    const signInCheckIsDown = { ok: false, status: 503, jsonBody: { error: 'Try later' } };
+    const progressOnly = JSON.stringify({ type: 'progress', step: 'resolving', message: 'working...' }) + '\n';
+    const noResult = 'Import was interrupted: server response ended without a result';
+
+    // Nobody said what to do next, and part of the request may be in: importing the same file again is the way on.
+    it.each<[string, Response | Error, string]>([
+      ['the connection drops', new TypeError('Failed to fetch'), 'Failed to fetch'],
       [
         'something in between answers with a page',
-        () => Promise.resolve(mockFetchResponse(null, { ok: false, status: 502 })),
+        mockFetchResponse(null, { ok: false, status: 502 }),
         'Import failed',
       ],
-      ['the response has no body', () => Promise.resolve(mockFetchResponse(null)), 'No response body'],
-      [
-        'the stream ends without a result',
-        () =>
-          Promise.resolve(
-            mockFetchResponse(
-              createMockReadableStream([
-                JSON.stringify({ type: 'progress', step: 'resolving', message: 'working...' }) + '\n',
-              ]),
-            ),
-          ),
-        'Import was interrupted: server response ended without a result',
-      ],
-      [
-        'the stream is empty',
-        () => Promise.resolve(mockFetchResponse(createMockReadableStream([]))),
-        'Import was interrupted: server response ended without a result',
-      ],
+      ['the server can’t check who they are', mockFetchResponse(null, signInCheckIsDown), 'Try later'],
+      ['the response has no body', mockFetchResponse(null), 'No response body'],
+      ['the stream has no result', mockFetchResponse(createMockReadableStream([progressOnly])), noResult],
+      ['the stream is empty', mockFetchResponse(createMockReadableStream([])), noResult],
     ])('ends the first request as a partial import when %s', async (_case, answer, partialError) => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+        if (answer instanceof Error) {
+          throw answer;
+        }
+        return answer;
+      });
 
       expect(await lastEventOfSmallImport()).toEqual({
         type: 'complete',

@@ -22,7 +22,11 @@ type StreamImportOptions = {
   authToken?: string | null;
 };
 
-/** The backend said why it stopped, in a sentence for the climber. Any other error is our own wording. */
+/**
+ * The backend stopped the import and said why, in a sentence for the climber. A refused
+ * request has a code then. The sign-in check and the server's catch-all answer with an
+ * `error` and no code, and that one is written for us.
+ */
 class RefusedImportError extends Error {
   constructor(
     message: string,
@@ -114,7 +118,9 @@ async function sendChunk(
     } catch {
       // Response body isn't valid JSON (e.g. HTML error page)
     }
-    throw refusal?.error ? new RefusedImportError(refusal.error, refusal.code) : new Error('Import failed');
+    throw refusal?.error && refusal.code
+      ? new RefusedImportError(refusal.error, refusal.code)
+      : new Error(refusal?.error ?? 'Import failed');
   }
 
   if (!response.body) {
@@ -312,8 +318,8 @@ export async function streamImport(
       });
       const refusal = error instanceof RefusedImportError ? error : null;
       if (i === 0 && refusal) {
-        // The backend refused the first chunk and said why, so this import failed. Without
-        // its answer (a dropped connection), some of the chunk may have been saved.
+        // The backend's sentence says what to do next, so it stands alone. Without one (a
+        // dropped connection) the summary says that the same file fills in the gaps.
         onEvent({ type: 'error', error: message, code: refusal.code });
         return;
       }
