@@ -344,6 +344,10 @@ file's redirect and immutable bytes. It repeats the platform read after the HTTP
 proof. A newer terminal failed deployment may coexist with the active release;
 an in-flight or ambiguous serving state fails the proof.
 
+A request of the HTTP proof that gets no answer (no connection, a timeout, or a
+502, 503 or 504 from a gateway) is sent again, up to six times in all. An answer
+that is wrong fails the proof at once.
+
 The job records the verified ID and release. Immediately before redeploy, the
 shared action requires its captured rollback target to match that ID and repeats
 the proof. Held builds also move aliases, so their guard reads the actual

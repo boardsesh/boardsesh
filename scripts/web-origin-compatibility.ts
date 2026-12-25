@@ -4,7 +4,12 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { normalizeRailwayWebOrigin } from './production-web-deploy-targets.mjs';
 import { readWebRollbackBaseline } from './railway-deployment-rollback.mjs';
-import { checkRetainedNextAssets, readBounded, type RetainedAssetFetch } from './retained-next-assets-smoke.ts';
+import {
+  checkRetainedNextAssets,
+  readBounded,
+  type LostRequestRetry,
+  type RetainedAssetFetch,
+} from './retained-next-assets-smoke.ts';
 
 type WebOriginOptions = {
   base: string;
@@ -14,9 +19,12 @@ type WebOriginOptions = {
   expectedRelease?: string;
   token: string;
   fetchImpl?: RetainedAssetFetch;
+  retry?: LostRequestRetry;
 };
 
 const RELEASE_SHA = /^[0-9a-f]{40}$/;
+// One lost request must not stop a release. The requests only read.
+const LOST_REQUEST_RETRY: LostRequestRetry = { attempts: 6, pauseMs: 3_000 };
 
 async function readPlatformJson(response: Response): Promise<unknown> {
   try {
@@ -35,6 +43,7 @@ export async function checkWebOriginCompatibility({
   expectedRelease,
   token,
   fetchImpl = fetch,
+  retry = LOST_REQUEST_RETRY,
 }: WebOriginOptions): Promise<{ deploymentId: string; release: string }> {
   const origin = normalizeRailwayWebOrigin(base);
   const options = { serviceId, expectedImage, token, fetchImpl, readJson: readPlatformJson };
@@ -48,7 +57,7 @@ export async function checkWebOriginCompatibility({
   }
   let verified;
   try {
-    verified = await checkRetainedNextAssets(origin, { deploymentId, release: expectedRelease }, fetchImpl);
+    verified = await checkRetainedNextAssets(origin, { deploymentId, release: expectedRelease }, fetchImpl, retry);
   } catch {
     // An invalid health body, redirect or header can contain private origin data.
     throw new Error('Serving web deployment failed its identity, capability or retained asset check');
