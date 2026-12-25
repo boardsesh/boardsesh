@@ -51,6 +51,7 @@ export const notificationsTypeDefs = /* GraphQL */ `
     logbook_import_arrived
     # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
     year_recap_ready
+    referral_milestone
   }
 
   """

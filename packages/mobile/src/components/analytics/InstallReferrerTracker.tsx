@@ -1,7 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { maybeFetchAndAttachInstallReferrer } from '../../lib/install-referrer';
-import { useAnalyticsConsent, useAnalyticsRegionDefault } from '../../lib/consent-hooks';
+import {
+  isAttributionAuthorityGranted,
+  isAttributionPublicationGranted,
+  subscribeConsent,
+} from '../../lib/consent-state';
 
 // Android-only: Play Install Referrer is a Play Store mechanism with no iOS
 // equivalent in this PR (see install-referrer.ts). Fire-and-forget after
@@ -12,14 +16,14 @@ import { useAnalyticsConsent, useAnalyticsRegionDefault } from '../../lib/consen
 // read. Outside the prompt regions analytics is already on by the region
 // default, so an explicit Allow there changes only `regionDefault`.
 export function InstallReferrerTracker(): null {
-  const granted = useAnalyticsConsent();
-  const regionDefault = useAnalyticsRegionDefault();
+  const allowed = useSyncExternalStore(subscribeConsent, isAttributionAuthorityGranted);
+  const publish = useSyncExternalStore(subscribeConsent, isAttributionPublicationGranted);
   useEffect(() => {
     if (Platform.OS !== 'android') {
       return;
     }
     void maybeFetchAndAttachInstallReferrer();
-  }, [granted, regionDefault]);
+  }, [allowed, publish]);
 
   return null;
 }

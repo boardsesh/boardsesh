@@ -10,6 +10,7 @@
     "manyOne": "{{first}} und 1 weitere Person"
   },
   "items": {
+    "referralMilestone": "Du hast mit deinen Einladungen ein Ziel erreicht.",
     "newFollower": "{{actor}} folgt dir jetzt",
     "followRequest": "{{actor}} möchte dir folgen",
     "commentReplyWithBody": "{{actor}} hat geantwortet: „{{body}}“",
@@ -173,7 +174,22 @@
     "videoCommentTitle": "Neues bei einem Video",
     "videoCommentBody": "{{name}} hat dein Video kommentiert",
     "videoCommentsBody": "{{count}} neue Kommentare zu deinem Video",
-    "videoReplyBody": "{{name}} hat dir geantwortet"
+    "videoReplyBody": "{{name}} hat dir geantwortet",
+    "referralTitle": "Deine Einladungen",
+    "referralHalf": "Die Hälfte ist geschafft",
+    "referralNear": "Fast geschafft!",
+    "referralSignup_one": "Noch {{count}} Anmeldung bis zu deinem nächsten Ziel.",
+    "referralSignup_other": "Noch {{count}} Anmeldungen bis zu deinem nächsten Ziel.",
+    "referralRemaining": "Noch {{count}} bis zu deinem nächsten Einladungsziel.",
+    "referralReached": "Du hast eine Auszeichnung für deine Einladungen freigeschaltet. Entdecke dein nächstes Ziel.",
+    "referralPending": "Du hast ein Ziel erreicht. Dein Bonus wird noch geprüft.",
+    "referralMultiplePending": "Du hast mehrere Ziele erreicht. Schau nach, welche Boni noch geprüft werden.",
+    "referralMultiple": "Du hast mit deinen Einladungen mehrere Ziele erreicht. Schau dir deinen Fortschritt an.",
+    "referralContributorsHalf": "Halbzeit bei Community-Aufbau",
+    "referralContributorsNear": "Fast geschafft: Community-Aufbau",
+    "referralContributors_one": "Noch {{count}} Einladung, die dir Punkte bringt, dann hast du Community-Aufbau.",
+    "referralContributors_other": "Noch {{count}} Einladungen, die dir Punkte bringen, dann hast du Community-Aufbau.",
+    "referralContributorsReached": "Du hast Community-Aufbau freigeschaltet. Deine Einladungen bringen dir Punkte."
   },
   "setupChange": {
     "now": "Jetzt {{setup}}",

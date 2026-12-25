@@ -264,6 +264,9 @@ importers:
       '@boardsesh/consent':
         specifier: workspace:*
         version: link:../shared/consent
+      '@boardsesh/contribution-points':
+        specifier: workspace:*
+        version: link:../shared/contribution-points
       '@boardsesh/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -339,6 +342,9 @@ importers:
       '@boardsesh/spray-wall-geometry':
         specifier: workspace:*
         version: link:../shared/spray-wall-geometry
+      '@boardsesh/store-links':
+        specifier: workspace:*
+        version: link:../shared/store-links
       '@boardsesh/text-redaction':
         specifier: workspace:*
         version: link:../shared/text-redaction
@@ -894,6 +900,9 @@ importers:
       '@boardsesh/consent':
         specifier: workspace:*
         version: link:../shared/consent
+      '@boardsesh/contribution-points':
+        specifier: workspace:*
+        version: link:../shared/contribution-points
       '@boardsesh/create-climb-react':
         specifier: workspace:*
         version: link:../shared/create-climb-react
@@ -1663,6 +1672,12 @@ importers:
       '@types/node':
         specifier: ^25.9.5
         version: 25.9.5
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
+  packages/shared/contribution-points:
+    devDependencies:
       typescript:
         specifier: ~7.0.2
         version: 7.0.2

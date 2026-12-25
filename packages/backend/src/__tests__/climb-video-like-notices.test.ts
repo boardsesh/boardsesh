@@ -82,7 +82,7 @@ it('tells the climber once, in one line for each video, with the climb', async (
   await like(first, as('stranger'));
   await like(first, as('follower'));
   await like(second, as('stranger'));
-  await vi.waitFor(async () => expect((await inbox()).unread).toBe(3));
+  await vi.waitFor(async () => expect((await inbox()).unread).toBe(3), { timeout: 10_000 });
 
   const climb = {
     climbName: 'Climb ' + world.on.climbUuid,

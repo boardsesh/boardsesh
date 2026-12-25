@@ -10,6 +10,7 @@
     "manyOne": "{{first}} e un altro"
   },
   "items": {
+    "referralMilestone": "Hai raggiunto un obiettivo con i tuoi inviti.",
     "newFollower": "{{actor}} ha iniziato a seguirti",
     "followRequest": "{{actor}} vuole seguirti",
     "commentReplyWithBody": "{{actor}} ha risposto: \"{{body}}\"",
@@ -173,7 +174,22 @@
     "videoCommentTitle": "Novità su un video",
     "videoCommentBody": "{{name}} ha commentato il tuo video",
     "videoCommentsBody": "{{count}} nuovi commenti al tuo video",
-    "videoReplyBody": "{{name}} ti ha risposto"
+    "videoReplyBody": "{{name}} ti ha risposto",
+    "referralTitle": "I tuoi inviti",
+    "referralHalf": "Sei a metà strada",
+    "referralNear": "Ci sei quasi!",
+    "referralSignup_one": "Manca solo {{count}} iscrizione per raggiungere il prossimo obiettivo.",
+    "referralSignup_other": "Mancano solo {{count}} iscrizioni per raggiungere il prossimo obiettivo.",
+    "referralRemaining": "Ne mancano {{count}} per raggiungere il prossimo obiettivo degli inviti.",
+    "referralReached": "Hai sbloccato un traguardo con i tuoi inviti. Scopri il prossimo.",
+    "referralPending": "Hai raggiunto un obiettivo. Il tuo bonus è in attesa di verifica.",
+    "referralMultiplePending": "Hai raggiunto più obiettivi. Controlla quali bonus sono in attesa di verifica.",
+    "referralMultiple": "Hai raggiunto più obiettivi con i tuoi inviti. Scopri i tuoi progressi.",
+    "referralContributorsHalf": "Sei a metà strada per Fai crescere la community",
+    "referralContributorsNear": "Ci sei quasi: Fai crescere la community",
+    "referralContributors_one": "Ti manca solo {{count}} invito che ti fa guadagnare punti per Fai crescere la community.",
+    "referralContributors_other": "Ti mancano solo {{count}} inviti che ti fanno guadagnare punti per Fai crescere la community.",
+    "referralContributorsReached": "Hai sbloccato Fai crescere la community. I tuoi inviti ti fanno guadagnare punti."
   },
   "setupChange": {
     "now": "Ora {{setup}}",

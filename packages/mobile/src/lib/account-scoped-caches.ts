@@ -7,6 +7,7 @@ import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 import { forgetKeptAccess } from './video-post/kept-access';
+import { clearPointsShelfMemory } from './profile-summary/points-shelf-memory';
 import { videoWatches } from './video-watches/video-watches';
 
 /**
@@ -34,6 +35,8 @@ export function clearAccountScopedCaches(): void {
   forgetKeptAccess();
   // Which videos this account deleted: the next one's lists are asked for anew.
   goneVideos.clear();
+  // Whether the Points shelf had a standing last time: the points flag is per account.
+  clearPointsShelfMemory();
   // Which videos this account watched and still had to send.
   videoWatches.forget();
   // Which videos this account liked.
