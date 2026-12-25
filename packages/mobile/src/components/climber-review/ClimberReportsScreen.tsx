@@ -1,17 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { useTell } from '../../hooks/use-tell';
 import { useClimberDecisions, useClimberReviewQueue } from '../../lib/climber-review/use-climber-review';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
-import { useIsAdmin } from '../../lib/graphql/hooks/use-is-admin';
 import { hapticLight } from '../../lib/haptics';
 import type { ClimberReportDecision, ClimberReviewItem } from '../../lib/user-reports/climber-report-requests';
-import { EmptyState } from '../EmptyState';
 import { useChangePosting } from '../moderation/use-change-posting';
 import { useQueueDecisions } from '../moderation/use-queue-decisions';
+import { useQueueGate } from '../moderation/use-queue-gate';
 import { useQueuePages } from '../moderation/use-queue-pages';
-import { QueueLoading } from '../moderation/use-queue-placard';
+import { useSayTooLate } from '../moderation/use-say-too-late';
 import { ClimberReportsView, type ClimberReviewRow } from './ClimberReportsView';
 import { DealtWithSheet } from './DealtWithSheet';
 
@@ -22,11 +19,9 @@ const openProfile = ({ climber }: ClimberReviewItem) => {
 
 /** Moderation › Reported climbers, for global admins. */
 export function ClimberReportsScreen() {
-  const { t } = useTranslation('video');
   const { effectiveOffline } = useConnectivity();
-  const tell = useTell();
-  // The server has the last word.
-  const { isAdmin: canReview, isLoading: isAsking } = useIsAdmin();
+  const sayTooLate = useSayTooLate();
+  const { canReview, closed } = useQueueGate();
   const queue = useClimberReviewQueue(canReview);
   const { items } = queue;
   const pages = useQueuePages(queue);
@@ -54,13 +49,11 @@ export function ClimberReportsScreen() {
           }
           // A failed one can be tried again from the sheet. What changed has to be read first.
           setDealingWith((open) => (open?.item.climber.id === id && trouble !== 'failed' ? null : open));
-          if (trouble === 'gone' || trouble === 'unsure') {
-            void tell(t('review.tooLate'), trouble === 'gone' ? t('review.notSaved') : undefined);
-          }
+          sayTooLate(trouble);
         },
       );
     },
-    [run, decide, tell, t],
+    [run, decide, sayTooLate],
   );
   const startDealingWith = useCallback(
     (item: ClimberReviewItem) => {
@@ -79,11 +72,8 @@ export function ClimberReportsScreen() {
     () => items.map((item) => ({ item, state: states.get(item.climber.id) ?? 'idle' })),
     [items, states],
   );
-  if (isAsking) {
-    return <QueueLoading />;
-  }
-  if (!canReview) {
-    return <EmptyState size="screen" icon="lock" title={t('review.adminsOnly')} />;
+  if (closed) {
+    return closed;
   }
   const state = dealingWith && states.get(dealingWith.item.climber.id);
   return (

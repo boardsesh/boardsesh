@@ -55,6 +55,8 @@ type Documents = {
   '\n  subscription ClimbStatsUpdated($boardType: String!, $layoutId: Int!) {\n    climbStatsUpdated(boardType: $boardType, layoutId: $layoutId) {\n      boardType\n      layoutId\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsUpdatedDocument;
   '\n  query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {\n    climbStatsForClimbs(boardName: $boardName, climbUuids: $climbUuids) {\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForClimbsDocument;
   '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n': typeof types.ClimbStatsHistoryDocument;
+  '\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n': typeof types.ClimbVideoNotificationSettingsDocument;
+  '\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n': typeof types.SetClimbVideoNotificationSettingsDocument;
   '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n': typeof types.ReportClimbVideoDocument;
   '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n': typeof types.AppealClimbVideoDocument;
   '\n  mutation RemoveClimbVideoFromWall($id: ID!) {\n    removeClimbVideoFromWall(id: $id)\n  }\n': typeof types.RemoveClimbVideoFromWallDocument;
@@ -62,21 +64,30 @@ type Documents = {
   '\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n': typeof types.ResolveClimbVideoReportsDocument;
   '\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n': typeof types.ClimbVideoPostingStopsDocument;
   '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n': typeof types.SetClimbVideoPostingDocument;
-  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n': typeof types.ClimbVideoAccessDocument;
-  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
+  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n': typeof types.SaveClimbVideoWatchesDocument;
+  '\n  query VideoWatchHistory {\n    videoWatchHistory\n    videoWatchDetail\n  }\n': typeof types.VideoWatchHistoryDocument;
+  '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n': typeof types.SetVideoWatchHistoryDocument;
+  '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': typeof types.ClearClimbVideoWatchesDocument;
+  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      commentsOpen\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n': typeof types.ClimbVideoAccessDocument;
+  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.ClimbVideosDocument;
   '\n  query UserVideos($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.UserVideosDocument;
   '\n  query ClimbVideo($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.ClimbVideoDocument;
+  '\n  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n': typeof types.ClimbVideoFeedDocument;
   '\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n': typeof types.ClimbVideoPlaybackDocument;
   '\n  query ClimbVideoPlaybacks($ids: [ID!]!) {\n    climbVideoPlaybacks(ids: $ids) {\n      id\n      playback {\n        hlsUrl\n        mp4Url\n        posterUrl\n        expiresAt\n      }\n    }\n  }\n': typeof types.ClimbVideoPlaybacksDocument;
   '\n  mutation PostClimbVideo($input: PostClimbVideoInput!) {\n    postClimbVideo(input: $input) {\n      id\n      state\n      failure\n      partSize\n      urls\n      uploadedParts\n    }\n  }\n': typeof types.PostClimbVideoDocument;
   '\n  mutation AcceptClimbVideoRules($version: Int!) {\n    acceptClimbVideoRules(version: $version)\n  }\n': typeof types.AcceptClimbVideoRulesDocument;
   '\n  mutation DeleteClimbVideo($id: ID!) {\n    deleteClimbVideo(id: $id)\n  }\n': typeof types.DeleteClimbVideoDocument;
+  '\n  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {\n    removeCommentFromClimbVideo(commentUuid: $commentUuid)\n  }\n': typeof types.RemoveCommentFromClimbVideoDocument;
   '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n': typeof types.ClimbVideoBoardsDocument;
   '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.SetClimbVideoBoardDocument;
   '\n  mutation ReportClimber($userId: ID!, $reason: ClimberReportReason!, $note: String) {\n    reportClimber(userId: $userId, reason: $reason, note: $note)\n  }\n': typeof types.ReportClimberDocument;
   '\n  query ClimberReports($limit: Int, $cursor: String) {\n    climberReports(limit: $limit, cursor: $cursor) {\n      items {\n        climber {\n          id\n          displayName\n          avatarUrl\n        }\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          nameThen\n          pictureChanged\n          createdAt\n          outcome\n          adminNote\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n': typeof types.ClimberReportsDocument;
   '\n  mutation ResolveClimberReports($climberId: ID!, $decision: ClimberReportDecision!, $upTo: ID!, $note: String) {\n    resolveClimberReports(climberId: $climberId, decision: $decision, upTo: $upTo, note: $note)\n  }\n': typeof types.ResolveClimberReportsDocument;
+  '\n  mutation ReportComment($commentUuid: ID!, $reason: CommentReportReason!, $note: String) {\n    reportComment(commentUuid: $commentUuid, reason: $reason, note: $note)\n  }\n': typeof types.ReportCommentDocument;
+  '\n  query CommentReports($limit: Int, $cursor: String) {\n    commentReports(limit: $limit, cursor: $cursor) {\n      items {\n        commentUuid\n        entityType\n        entityId\n        author {\n          id\n          displayName\n          avatarUrl\n        }\n        body\n        repliesTo\n        commentedAt\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          bodyThen\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n': typeof types.CommentReportsDocument;
+  '\n  mutation ResolveCommentReports($commentUuid: ID!, $decision: CommentReportDecision!, $upTo: ID!) {\n    resolveCommentReports(commentUuid: $commentUuid, decision: $decision, upTo: $upTo)\n  }\n': typeof types.ResolveCommentReportsDocument;
   '\n  query GetGlobalCommentFeed($input: GlobalCommentFeedInput) {\n    globalCommentFeed(input: $input) {\n      comments {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        entityType\n        entityId\n        parentCommentUuid\n        body\n        isDeleted\n        replyCount\n        upvotes\n        downvotes\n        voteScore\n        userVote\n        createdAt\n        updatedAt\n      }\n      totalCount\n      hasMore\n      cursor\n    }\n  }\n': typeof types.GetGlobalCommentFeedDocument;
   '\n  query GetComments($input: CommentsInput!) {\n    comments(input: $input) {\n      comments {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        entityType\n        entityId\n        parentCommentUuid\n        body\n        isDeleted\n        replyCount\n        upvotes\n        downvotes\n        voteScore\n        userVote\n        createdAt\n        updatedAt\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetCommentsDocument;
   '\n  query GetVoteSummary($entityType: SocialEntityType!, $entityId: String!) {\n    voteSummary(entityType: $entityType, entityId: $entityId) {\n      entityType\n      entityId\n      upvotes\n      downvotes\n      voteScore\n      userVote\n    }\n  }\n': typeof types.GetVoteSummaryDocument;
@@ -143,7 +154,7 @@ type Documents = {
   '\n  mutation DeleteDraftClimb($uuid: ID!, $boardType: String!) {\n    deleteDraftClimb(uuid: $uuid, boardType: $boardType)\n  }\n': typeof types.DeleteDraftClimbDocument;
   '\n  mutation DeleteClimb($uuid: ID!, $boardType: String!) {\n    deleteClimb(uuid: $uuid, boardType: $boardType)\n  }\n': typeof types.DeleteClimbDocument;
   '\n  query GetNotifications($unreadOnly: Boolean, $limit: Int, $offset: Int) {\n    notifications(unreadOnly: $unreadOnly, limit: $limit, offset: $offset) {\n      notifications {\n        uuid\n        type\n        actorId\n        actorDisplayName\n        actorAvatarUrl\n        entityType\n        entityId\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        proposalUuid\n        proposalType\n        proposalValue\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n': typeof types.GetNotificationsDocument;
-  '\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n': typeof types.GetGroupedNotificationsDocument;
+  '\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        commentUuid\n        parentCommentUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n': typeof types.GetGroupedNotificationsDocument;
   '\n  query GetUnreadNotificationCount {\n    unreadNotificationCount\n  }\n': typeof types.GetUnreadNotificationCountDocument;
   '\n  query GetNotificationActors($input: NotificationActorsInput!) {\n    notificationActors(input: $input) {\n      users {\n        id\n        displayName\n        avatarUrl\n        followerCount\n        followingCount\n        isFollowedByMe\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetNotificationActorsDocument;
   '\n  mutation MarkNotificationRead($notificationUuid: ID!) {\n    markNotificationRead(notificationUuid: $notificationUuid)\n  }\n': typeof types.MarkNotificationReadDocument;
@@ -367,6 +378,10 @@ const documents: Documents = {
     types.ClimbStatsForClimbsDocument,
   '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n':
     types.ClimbStatsHistoryDocument,
+  '\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n':
+    types.ClimbVideoNotificationSettingsDocument,
+  '\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n':
+    types.SetClimbVideoNotificationSettingsDocument,
   '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n':
     types.ReportClimbVideoDocument,
   '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n':
@@ -381,9 +396,15 @@ const documents: Documents = {
     types.ClimbVideoPostingStopsDocument,
   '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n':
     types.SetClimbVideoPostingDocument,
-  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n':
+  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n':
+    types.SaveClimbVideoWatchesDocument,
+  '\n  query VideoWatchHistory {\n    videoWatchHistory\n    videoWatchDetail\n  }\n': types.VideoWatchHistoryDocument,
+  '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n':
+    types.SetVideoWatchHistoryDocument,
+  '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': types.ClearClimbVideoWatchesDocument,
+  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      commentsOpen\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n':
     types.ClimbVideoAccessDocument,
-  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n  }\n':
+  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n':
     types.ClimbVideoFieldsFragmentDoc,
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.ClimbVideosDocument,
@@ -391,6 +412,8 @@ const documents: Documents = {
     types.UserVideosDocument,
   '\n  query ClimbVideo($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.ClimbVideoDocument,
+  '\n  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n':
+    types.ClimbVideoFeedDocument,
   '\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n':
     types.ClimbVideoPlaybackDocument,
   '\n  query ClimbVideoPlaybacks($ids: [ID!]!) {\n    climbVideoPlaybacks(ids: $ids) {\n      id\n      playback {\n        hlsUrl\n        mp4Url\n        posterUrl\n        expiresAt\n      }\n    }\n  }\n':
@@ -400,6 +423,8 @@ const documents: Documents = {
   '\n  mutation AcceptClimbVideoRules($version: Int!) {\n    acceptClimbVideoRules(version: $version)\n  }\n':
     types.AcceptClimbVideoRulesDocument,
   '\n  mutation DeleteClimbVideo($id: ID!) {\n    deleteClimbVideo(id: $id)\n  }\n': types.DeleteClimbVideoDocument,
+  '\n  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {\n    removeCommentFromClimbVideo(commentUuid: $commentUuid)\n  }\n':
+    types.RemoveCommentFromClimbVideoDocument,
   '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n':
     types.ClimbVideoBoardsDocument,
   '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
@@ -410,6 +435,12 @@ const documents: Documents = {
     types.ClimberReportsDocument,
   '\n  mutation ResolveClimberReports($climberId: ID!, $decision: ClimberReportDecision!, $upTo: ID!, $note: String) {\n    resolveClimberReports(climberId: $climberId, decision: $decision, upTo: $upTo, note: $note)\n  }\n':
     types.ResolveClimberReportsDocument,
+  '\n  mutation ReportComment($commentUuid: ID!, $reason: CommentReportReason!, $note: String) {\n    reportComment(commentUuid: $commentUuid, reason: $reason, note: $note)\n  }\n':
+    types.ReportCommentDocument,
+  '\n  query CommentReports($limit: Int, $cursor: String) {\n    commentReports(limit: $limit, cursor: $cursor) {\n      items {\n        commentUuid\n        entityType\n        entityId\n        author {\n          id\n          displayName\n          avatarUrl\n        }\n        body\n        repliesTo\n        commentedAt\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          bodyThen\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n':
+    types.CommentReportsDocument,
+  '\n  mutation ResolveCommentReports($commentUuid: ID!, $decision: CommentReportDecision!, $upTo: ID!) {\n    resolveCommentReports(commentUuid: $commentUuid, decision: $decision, upTo: $upTo)\n  }\n':
+    types.ResolveCommentReportsDocument,
   '\n  query GetGlobalCommentFeed($input: GlobalCommentFeedInput) {\n    globalCommentFeed(input: $input) {\n      comments {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        entityType\n        entityId\n        parentCommentUuid\n        body\n        isDeleted\n        replyCount\n        upvotes\n        downvotes\n        voteScore\n        userVote\n        createdAt\n        updatedAt\n      }\n      totalCount\n      hasMore\n      cursor\n    }\n  }\n':
     types.GetGlobalCommentFeedDocument,
   '\n  query GetComments($input: CommentsInput!) {\n    comments(input: $input) {\n      comments {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        entityType\n        entityId\n        parentCommentUuid\n        body\n        isDeleted\n        replyCount\n        upvotes\n        downvotes\n        voteScore\n        userVote\n        createdAt\n        updatedAt\n      }\n      totalCount\n      hasMore\n    }\n  }\n':
@@ -540,7 +571,7 @@ const documents: Documents = {
     types.DeleteClimbDocument,
   '\n  query GetNotifications($unreadOnly: Boolean, $limit: Int, $offset: Int) {\n    notifications(unreadOnly: $unreadOnly, limit: $limit, offset: $offset) {\n      notifications {\n        uuid\n        type\n        actorId\n        actorDisplayName\n        actorAvatarUrl\n        entityType\n        entityId\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        proposalUuid\n        proposalType\n        proposalValue\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n':
     types.GetNotificationsDocument,
-  '\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n':
+  '\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        commentUuid\n        parentCommentUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n':
     types.GetGroupedNotificationsDocument,
   '\n  query GetUnreadNotificationCount {\n    unreadNotificationCount\n  }\n':
     types.GetUnreadNotificationCountDocument,
@@ -1081,6 +1112,18 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: '\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n',
+): (typeof documents)['\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n',
 ): (typeof documents)['\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n'];
 /**
@@ -1123,14 +1166,38 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n',
-): (typeof documents)['\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n'];
+  source: '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n',
+): (typeof documents)['\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!, $sentAt: String!) {\n    saveClimbVideoWatches(watches: $watches, sentAt: $sentAt)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n  }\n',
-): (typeof documents)['\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n  }\n'];
+  source: '\n  query VideoWatchHistory {\n    videoWatchHistory\n    videoWatchDetail\n  }\n',
+): (typeof documents)['\n  query VideoWatchHistory {\n    videoWatchHistory\n    videoWatchDetail\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n',
+): (typeof documents)['\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n',
+): (typeof documents)['\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      commentsOpen\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      commentsOpen\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n',
+): (typeof documents)['\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1149,6 +1216,12 @@ export function graphql(
 export function graphql(
   source: '\n  query ClimbVideo($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n',
 ): (typeof documents)['\n  query ClimbVideo($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n',
+): (typeof documents)['\n  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1183,6 +1256,12 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: '\n  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {\n    removeCommentFromClimbVideo(commentUuid: $commentUuid)\n  }\n',
+): (typeof documents)['\n  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {\n    removeCommentFromClimbVideo(commentUuid: $commentUuid)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n',
 ): (typeof documents)['\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n'];
 /**
@@ -1209,6 +1288,24 @@ export function graphql(
 export function graphql(
   source: '\n  mutation ResolveClimberReports($climberId: ID!, $decision: ClimberReportDecision!, $upTo: ID!, $note: String) {\n    resolveClimberReports(climberId: $climberId, decision: $decision, upTo: $upTo, note: $note)\n  }\n',
 ): (typeof documents)['\n  mutation ResolveClimberReports($climberId: ID!, $decision: ClimberReportDecision!, $upTo: ID!, $note: String) {\n    resolveClimberReports(climberId: $climberId, decision: $decision, upTo: $upTo, note: $note)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ReportComment($commentUuid: ID!, $reason: CommentReportReason!, $note: String) {\n    reportComment(commentUuid: $commentUuid, reason: $reason, note: $note)\n  }\n',
+): (typeof documents)['\n  mutation ReportComment($commentUuid: ID!, $reason: CommentReportReason!, $note: String) {\n    reportComment(commentUuid: $commentUuid, reason: $reason, note: $note)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query CommentReports($limit: Int, $cursor: String) {\n    commentReports(limit: $limit, cursor: $cursor) {\n      items {\n        commentUuid\n        entityType\n        entityId\n        author {\n          id\n          displayName\n          avatarUrl\n        }\n        body\n        repliesTo\n        commentedAt\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          bodyThen\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n',
+): (typeof documents)['\n  query CommentReports($limit: Int, $cursor: String) {\n    commentReports(limit: $limit, cursor: $cursor) {\n      items {\n        commentUuid\n        entityType\n        entityId\n        author {\n          id\n          displayName\n          avatarUrl\n        }\n        body\n        repliesTo\n        commentedAt\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          bodyThen\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ResolveCommentReports($commentUuid: ID!, $decision: CommentReportDecision!, $upTo: ID!) {\n    resolveCommentReports(commentUuid: $commentUuid, decision: $decision, upTo: $upTo)\n  }\n',
+): (typeof documents)['\n  mutation ResolveCommentReports($commentUuid: ID!, $decision: CommentReportDecision!, $upTo: ID!) {\n    resolveCommentReports(commentUuid: $commentUuid, decision: $decision, upTo: $upTo)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1609,8 +1706,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n',
-): (typeof documents)['\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n'];
+  source: '\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        commentUuid\n        parentCommentUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n',
+): (typeof documents)['\n  query GetGroupedNotifications($limit: Int, $offset: Int) {\n    groupedNotifications(limit: $limit, offset: $offset) {\n      groups {\n        uuid\n        type\n        entityType\n        entityId\n        actorCount\n        actors {\n          id\n          displayName\n          avatarUrl\n        }\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        climbLayoutId\n        climbAngle\n        climbFrames\n        climbCompatibleSizeIds\n        climbCharacteristics\n        threadEntityType\n        threadEntityId\n        proposalUuid\n        proposalType\n        proposalValue\n        setterUsername\n        gymName\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        \n        \n        commentUuid\n        parentCommentUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

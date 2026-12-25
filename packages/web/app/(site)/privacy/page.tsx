@@ -42,6 +42,9 @@ export default async function PrivacyPolicyPage() {
           <strong>{t('privacy.collect.activityLabel')}</strong> {t('privacy.collect.activityBody')}
         </Prose>
         <Prose>
+          <strong>{t('privacy.collect.watchedLabel')}</strong> {t('privacy.collect.watchedBody')}
+        </Prose>
+        <Prose>
           <strong>{t('privacy.collect.locationLabel')}</strong> {t('privacy.collect.locationBody')}
         </Prose>
         <Prose>

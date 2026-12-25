@@ -21,6 +21,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'answers testers only, and the sweep has neither a tester nor a video. climb-video-viewers.test.ts runs every viewer of a private wall through it',
   'Query.userVideos':
     'the same as climbVideos. The climb name is the only thing it says about a wall, and climb-video-reads.test.ts checks that it goes with the access to the wall',
+  'Query.climbVideoFeed':
+    'the same as climbVideos. climb-video-feed.test.ts asks for the feed of a private wall as somebody it is shared with, a stranger and signed out',
   // --- public-by-design readers ----------------------------------------------
   'Query.integrationSessionPreview':
     'the Strava card and its activity text are posted publicly, so they name only climbs a signed-out reader could open; a private-wall climb is counted, never named, even to its owner (publicHardestClimb, selectNotableAscent)',

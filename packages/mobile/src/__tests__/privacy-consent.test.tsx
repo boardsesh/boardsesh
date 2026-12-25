@@ -58,6 +58,7 @@ vi.mock('../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../lib/posthog-client', () => ({ applyPosthogConsent: async () => {} }));
 
+import { CONSENT_COPY_VERSION } from '@boardsesh/consent';
 import PrivacyConsentScreen from '../../app/privacy-consent';
 import { getConsentSnapshot, updateConsentState } from '../lib/consent-state';
 
@@ -91,7 +92,7 @@ it('holds a direct launch, waits for local consent, then leaves immediately afte
   act(() => updateConsentState({ loaded: true }));
   expect((screen.getByRole('button', { name: 'deny' }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'deny' }));
-  expect(decisions.decide).toHaveBeenCalledWith('denied', 'ios');
+  expect(decisions.decide).toHaveBeenCalledWith('denied', 'ios', CONSENT_COPY_VERSION);
   expect(navigation.replace).toHaveBeenCalledWith('/');
   expect(getConsentSnapshot().settled).toBe(true);
   expect(preventRemoval).toHaveBeenLastCalledWith(false, expect.any(Function));

@@ -10,6 +10,7 @@ const recorded = vi.hoisted(() => ({
   crewFeedEnabled: [] as boolean[],
   sessionFeedEnabled: [] as boolean[],
   railProps: [] as Array<{ enabled: boolean; showStartPrompt?: boolean }>,
+  gateProps: [] as unknown[],
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
   newBenchmarksProps: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
   chrome: [] as Array<{ showScopeMenu: boolean; scopeTitle: string; scopeActions: unknown[] }>,
@@ -20,7 +21,7 @@ const recorded = vi.hoisted(() => ({
 }));
 const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
 const homeBoardState = vi.hoisted(() => ({
-  board: null as { uuid: string; boardType: string; layoutId: number; name: string; gymName: string | null } | null,
+  board: null as object | null,
   isResolving: false,
   boards: [] as unknown[],
 }));
@@ -123,6 +124,9 @@ vi.mock('../../../../src/components/Button', () => ({
     createElement('button', { onClick: onPress, 'data-testid': testID }, title),
 }));
 vi.mock('../../../../src/components/home/HomeNotices', () => ({ HomeNotices: () => null }));
+vi.mock('../../../../src/components/home/FreshBetaGate', () => ({
+  FreshBetaGate: (props: unknown) => void recorded.gateProps.push(props),
+}));
 vi.mock('../../../../src/components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../../src/components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
 vi.mock('../../../../src/components/you/CommentSheet', () => ({ CommentSheet: () => null }));
@@ -252,6 +256,15 @@ function sectionOrder(): string[] {
   return screen.queryAllByTestId(/^section-/).map((element) => element.getAttribute('data-testid') ?? '');
 }
 
+/** Only sections that have nothing to fetch, and `shown`. */
+function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visible>) {
+  const quiet = { playlists: false, newBenchmarks: false, climbingNow: false, feed: false };
+  homeSectionsStore.apply({
+    ...HOME_SECTIONS.defaults,
+    visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },
+  });
+}
+
 function lastChrome() {
   return recorded.chrome.at(-1);
 }
@@ -265,6 +278,7 @@ beforeEach(() => {
   recorded.crewFeedEnabled = [];
   recorded.sessionFeedEnabled = [];
   recorded.railProps = [];
+  recorded.gateProps = [];
   recorded.betaProps = [];
   recorded.newBenchmarksProps = [];
   recorded.chrome = [];
@@ -278,9 +292,7 @@ beforeEach(() => {
   refresh.invalidateQueries.mockImplementation(() => Promise.resolve());
 });
 
-afterEach(() => {
-  cleanup();
-});
+afterEach(cleanup);
 
 describe('Home sections', () => {
   it('exposes a rendered new-climb card to the smoke without requiring a session', () => {
@@ -451,17 +463,7 @@ describe('Home sections', () => {
           settle = resolve;
         }),
     );
-    homeSectionsStore.apply({
-      ...HOME_SECTIONS.defaults,
-      visible: {
-        ...HOME_SECTIONS.defaults.visible,
-        session: true,
-        playlists: false,
-        newBenchmarks: false,
-        climbingNow: false,
-        feed: false,
-      },
-    });
+    showWithoutRequests({ session: true });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());
     expect(refresh.refreshing).toBe(true);
@@ -472,18 +474,7 @@ describe('Home sections', () => {
   });
 
   it('shows no spinner when nothing on screen has anything to fetch', () => {
-    homeSectionsStore.apply({
-      ...HOME_SECTIONS.defaults,
-      visible: {
-        ...HOME_SECTIONS.defaults.visible,
-        board: true,
-        session: false,
-        playlists: false,
-        newBenchmarks: false,
-        climbingNow: false,
-        feed: false,
-      },
-    });
+    showWithoutRequests({ board: true, session: false });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries).not.toHaveBeenCalled();
@@ -517,6 +508,24 @@ describe('Home sections', () => {
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toContainEqual({
       queryKey: ['recentBetaLinks'],
     });
+  });
+
+  it('asks about the feed for the board and the angle Home is on, whether or not Fresh beta shows', () => {
+    const board = { uuid: 'board-1', boardType: 'kilter', layoutId: 8, angle: 40, name: 'Home wall', gymName: null };
+    homeBoardState.board = board;
+    focus.hasBeenFocused = false;
+    const { rerender } = render(createElement(HomeTab));
+    expect(recorded.gateProps).toEqual([]);
+    focus.hasBeenFocused = true;
+    rerender(createElement(HomeTab));
+    const asked = { boardType: 'kilter', layoutId: 8, angle: 40, enabled: true };
+    expect([recorded.gateProps.at(-1), recorded.betaProps]).toEqual([asked, []]);
+    homeBoardState.board = { ...board, angle: 55 };
+    rerender(createElement(HomeTab));
+    expect(recorded.gateProps.at(-1)).toEqual({ ...asked, angle: 55 });
+    homeBoardState.isResolving = true;
+    rerender(createElement(HomeTab));
+    expect(recorded.gateProps.at(-1)).toMatchObject({ enabled: false });
   });
 
   it('asks Fresh beta once, for the home board, on a cold start that opens on Home', () => {
@@ -564,17 +573,7 @@ describe('Home sections', () => {
           settles.push(resolve);
         }),
     );
-    homeSectionsStore.apply({
-      ...HOME_SECTIONS.defaults,
-      visible: {
-        ...HOME_SECTIONS.defaults.visible,
-        session: true,
-        playlists: false,
-        newBenchmarks: false,
-        climbingNow: false,
-        feed: false,
-      },
-    });
+    showWithoutRequests({ session: true });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());
     act(() => refresh.onRefresh?.());

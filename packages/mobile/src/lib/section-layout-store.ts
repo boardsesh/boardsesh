@@ -31,6 +31,12 @@ import {
 // Ids a later release stored are written back where they were, with their
 // switches, so an OTA rollback and one edit do not lose them; while any remain
 // the record is kept even when the rest matches the defaults.
+//
+// A section in `changingDefaults` has a default switch that can change while the
+// app runs (`setDefaultVisible`). A climber who never touched that switch follows
+// it, also when they changed something else: their record then has no switch for
+// it. Once they did, the record says so and is kept, even when it matches the
+// defaults of that moment.
 
 export type SectionLayoutStorage = {
   /** The stored record, read synchronously. */
@@ -65,6 +71,12 @@ export type SectionLayoutStore<Id extends string> = {
   /** Takes a whole layout at once, such as a preset. */
   apply: (layout: SectionLayout<Id>) => void;
   restoreDefaults: () => void;
+  /** What Restore defaults gives now. */
+  getDefaults: () => SectionLayout<Id>;
+  /** Only for one of `changingDefaults`. Never stored, so it lasts as long as the app runs. */
+  setDefaultVisible: (sectionId: Id, visible: boolean) => void;
+  /** Whether the climber set the switch of one of `changingDefaults` themselves. */
+  isChosen: (sectionId: Id) => boolean;
 };
 
 /**
@@ -79,12 +91,16 @@ export type SectionLayoutStore<Id extends string> = {
  */
 export function createSectionLayoutStore<Id extends string>({
   spec,
+  changingDefaults = [],
   read,
   write,
-}: { spec: SectionLayoutSpec<Id> } & SectionLayoutStorage): SectionLayoutStore<Id> {
+}: {
+  spec: SectionLayoutSpec<Id>;
+  changingDefaults?: readonly Id[];
+} & SectionLayoutStorage): SectionLayoutStore<Id> {
   const listeners = new Set<() => void>();
   // Cleaned once, so a spec with a stray or missing id cannot leak into a layout.
-  const defaults = sanitiseSectionLayout(spec, spec.defaults);
+  let defaults = sanitiseSectionLayout(spec, spec.defaults);
 
   type StoredRecord = { order?: unknown; visible?: unknown };
   function readStored(): { record: StoredRecord | null; serialized: string | null } {
@@ -100,11 +116,17 @@ export function createSectionLayoutStore<Id extends string>({
     return { record: stored as StoredRecord, serialized: JSON.stringify(stored) };
   }
   function layoutOf(record: StoredRecord | null): SectionLayout<Id> {
-    return record === null ? defaults : sanitiseSectionLayout(spec, record);
+    return record === null ? defaults : sanitiseSectionLayout({ ...spec, defaults }, record);
+  }
+  function choicesIn(record: StoredRecord | null): ReadonlySet<Id> {
+    const visible = record?.visible;
+    const switches = typeof visible === 'object' && visible !== null ? (visible as Record<string, unknown>) : {};
+    return new Set(changingDefaults.filter((sectionId) => typeof switches[sectionId] === 'boolean'));
   }
 
   const initial = readStored();
   let layout = layoutOf(initial.record);
+  let chosen = choicesIn(initial.record);
   // What storage held when this store last looked, kept apart from `layout`: a
   // write that did not stick leaves memory ahead of storage, and that is fine.
   let seenSerialized = initial.serialized;
@@ -133,6 +155,7 @@ export function createSectionLayoutStore<Id extends string>({
     }
     seenSerialized = serialized;
     seenRecord = record;
+    chosen = choicesIn(record);
     adopt(layoutOf(record));
   }
 
@@ -140,18 +163,29 @@ export function createSectionLayoutStore<Id extends string>({
     const order = withUnknownSectionsKept(spec, next.order, seenRecord?.order);
     const unknownVisible = unknownSectionVisibility(spec, seenRecord?.visible);
     const keepsUnknown = order.length > next.order.length || Object.keys(unknownVisible).length > 0;
-    if (!keepsUnknown && isSameSectionLayout(next, defaults)) {
+    if (!keepsUnknown && chosen.size === 0 && isSameSectionLayout(next, defaults)) {
       return null;
     }
-    return { version: 1, order, visible: { ...unknownVisible, ...next.visible } };
+    const visible: Record<string, boolean> = { ...unknownVisible, ...next.visible };
+    for (const sectionId of changingDefaults) {
+      if (!chosen.has(sectionId)) {
+        delete visible[sectionId];
+      }
+    }
+    return { version: 1, order, visible };
   }
 
-  function mutate(change: (current: SectionLayout<Id>) => SectionLayout<Id>): void {
+  /** `choose` gives the sections of `changingDefaults` whose switch is the climber's own after this change. */
+  function mutate(
+    change: (current: SectionLayout<Id>) => SectionLayout<Id>,
+    choose: (before: ReadonlySet<Id>) => Iterable<Id> = (before) => before,
+  ): void {
     syncWithStorage();
     const next = change(layout);
     if (isSameSectionLayout(next, layout)) {
       return;
     }
+    chosen = new Set(choose(chosen));
     adopt(next);
     try {
       // The settings store signals this write synchronously, and the
@@ -176,11 +210,35 @@ export function createSectionLayoutStore<Id extends string>({
         listeners.delete(listener);
       };
     },
-    setVisible: (sectionId, visible) => mutate((current) => withSectionVisible(current, sectionId, visible)),
-    setAllVisible: (visible, isIncluded) => mutate((current) => withAllSectionsVisible(current, visible, isIncluded)),
+    setVisible: (sectionId, visible) =>
+      mutate(
+        (current) => withSectionVisible(current, sectionId, visible),
+        (before) => (changingDefaults.includes(sectionId) ? [...before, sectionId] : before),
+      ),
+    setAllVisible: (visible, isIncluded = () => true) =>
+      mutate(
+        (current) => withAllSectionsVisible(current, visible, isIncluded),
+        (before) => [...before, ...changingDefaults.filter(isIncluded)],
+      ),
     move: (sectionId, direction) => mutate((current) => withSectionMoved(spec, current, sectionId, direction)),
-    apply: (preset) => mutate(() => sanitiseSectionLayout(spec, preset)),
-    restoreDefaults: () => mutate(() => defaults),
+    apply: (preset) =>
+      mutate(
+        () => sanitiseSectionLayout(spec, preset),
+        () => changingDefaults,
+      ),
+    restoreDefaults: () =>
+      mutate(
+        () => defaults,
+        () => [],
+      ),
+    getDefaults: () => defaults,
+    setDefaultVisible: (sectionId, visible) => {
+      defaults = withSectionVisible(defaults, sectionId, visible);
+      if (!chosen.has(sectionId)) {
+        adopt(withSectionVisible(layout, sectionId, visible));
+      }
+    },
+    isChosen: (sectionId) => chosen.has(sectionId),
   };
 }
 

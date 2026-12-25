@@ -9,6 +9,7 @@ import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
 import { hapticSelection } from '../../lib/haptics';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useQueueActions } from '../../providers/queue-provider';
+import type { WatchLook } from '../../lib/video-watches/watch-look';
 import type { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { useLeavingSheet } from './use-leaving-sheet';
 import type { ClimbSheetLater } from './ClimbSheet';
@@ -27,6 +28,8 @@ type ClimbSheetOptions = {
   isOverClimb: boolean;
   /** Null when this climb can't be saved. */
   later: ClimbSheetLater | null;
+  /** Hears what they did with the climb. */
+  look: Pick<WatchLook, 'did'>;
   dismiss: ReturnType<typeof usePlayerDismissAndWait>;
   onClose: () => void;
 };
@@ -36,7 +39,17 @@ type ClimbSheetOptions = {
  * the app's own action. A video never lights a wall by itself: Put on board opens the player on the climb
  * and presses the button there, as the MiniPlayer's bulb does. `sheet` has to be rendered by whoever calls this.
  */
-export function useClimbSheet({ known, name, line, place, isOverClimb, later, dismiss, onClose }: ClimbSheetOptions): {
+export function useClimbSheet({
+  known,
+  name,
+  line,
+  place,
+  isOverClimb,
+  later,
+  look,
+  dismiss,
+  onClose,
+}: ClimbSheetOptions): {
   open: (() => void) | null;
   sheet: ReactNode;
 } {
@@ -68,15 +81,18 @@ export function useClimbSheet({ known, name, line, place, isOverClimb, later, di
           then();
         }
       });
-    const putOnBoard = () =>
+    const putOnBoard = () => {
+      look.did('putOnBoard');
       leave(() =>
         openPlayDrawer(climb, {
           previewQueueItem: climbToQueueItem(climb),
           putOnBoard: true,
         }),
       );
-    const openClimb = () =>
-      isOverClimb
+    };
+    const openClimb = () => {
+      look.did('openedClimb');
+      return isOverClimb
         ? leaveFor(onClose)
         : leave(() =>
             openClimbInPlayDrawer(
@@ -85,6 +101,7 @@ export function useClimbSheet({ known, name, line, place, isOverClimb, later, di
               { preview: true },
             ),
           );
+    };
     const add = async (say: () => void) => {
       if ((await addToQueue(climbToQueueItem(climb))) === 'added') {
         hapticSelection();

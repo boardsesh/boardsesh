@@ -95,7 +95,8 @@
           "offline": "Kein Netz. Frische Beta taucht wieder auf, sobald du online bist.",
           "offlineMode": "Offline-Modus ist an. Frische Beta taucht wieder auf, sobald du ihn ausschaltest.",
           "unknownClimb": "Unbekannter Boulder",
-          "openClimb": "{{climb}} öffnen"
+          "openClimb": "{{climb}} öffnen",
+          "watchAll": "Alle ansehen"
         }
       }
     },

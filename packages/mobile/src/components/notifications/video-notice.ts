@@ -1,12 +1,13 @@
 // The notices about climb videos: a climber hears what happened to their own video, and somebody who
-// reported one hears what we did. No actor is ever named, on purpose: neither of them may learn who the
-// other one is from us.
+// reported one hears what we did. Those never name an actor, on purpose: neither of them may learn who the
+// other one is from us. The likes and comments, which do, are only opened from here.
 //
 // Pure, like notification-copy.ts and notification-icon.ts, which hand these types over.
 
 import type { GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
 import type { IconName } from '../icon-map';
 import type { CopyDescriptor } from './notification-copy';
+import type { OpenVideoNotice } from './use-open-video-notice';
 
 export const VIDEO_NOTICE_TYPES = [
   'climb_video_hidden',
@@ -25,6 +26,23 @@ type WithVideoNotice = Pick<GroupedNotification, 'climbName' | 'entityId' | 'cli
 
 export const videoIdOf = ({ climbVideoNotice, entityId }: WithVideoNotice): string | null =>
   climbVideoNotice?.videoId ?? entityId ?? null;
+
+/** What a tap on this row opens in the player. Null for a row that isn't about a video they can go to. */
+export function videoNoticeOf(notification: GroupedNotification, openClimb: () => void): OpenVideoNotice | null {
+  const { type, entityType, commentUuid = null, parentCommentUuid = null } = notification;
+  const videoId = videoIdOf(notification);
+  // What came of a report opens the climb: that video is never on their screens again.
+  if (videoId === null || type === 'climb_video_report_resolved') {
+    return null;
+  }
+  if (type === 'comment_on_climb_video' || (type === 'comment_reply' && entityType === 'climb_video')) {
+    return { videoId, commentsAt: { commentUuid, parentCommentUuid } };
+  }
+  if (type === 'vote_on_climb_video') {
+    return { videoId, openInstead: openClimb };
+  }
+  return isVideoNoticeType(type) ? { videoId } : null;
+}
 
 /** Without the notice, or the name of the climb, the row says what it still can. */
 export function videoNoticeCopy(type: VideoNoticeType, notification: WithVideoNotice): CopyDescriptor {

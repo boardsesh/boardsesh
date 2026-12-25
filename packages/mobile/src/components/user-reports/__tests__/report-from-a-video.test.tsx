@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { app } from '../../video-player/__tests__/fake-app';
+import { list } from '../../video-player/__tests__/fake-list';
 import {
   board,
   button,
@@ -172,6 +173,38 @@ describe('reporting and blocking the climber at once', () => {
     expect([isWatching(), menu().includes('Block Kim'), closed.mock.calls.length]).toEqual([false, false, 0]);
     await tap('Done');
     expect([goneVideos.get().has('kim'), closed.mock.calls.length]).toEqual([true, 1]);
+  });
+
+  it('keeps the page away behind the sheet by itself, whatever other screens know of the block', async () => {
+    await sendBoth();
+    act(() => goneVideos.clear());
+    expect([isWatching(), text().includes('Kim is blocked.')]).toEqual([false, true]);
+    await tap('Done');
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the player open when the block lands after they swiped on, and hides the others of theirs in the list', async () => {
+    const { wait, end } = held();
+    app.server.blockUser = wait;
+    const robin = { id: 'robin', displayName: 'Robin', avatarUrl: null };
+    const others = [row({ id: 'b', climber: robin }), row({ id: 'c' }), row({ id: 'd', climber: robin })];
+    const videos = [theirs(), ...others.map((each) => shownRow(each))];
+    await open(videos[0], {
+      list: { videos, from: { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: null } },
+    });
+    fireEvent.click(within(screen.getByTestId('page 0')).getByRole('button', { name: 'Report Kim' }));
+    await settled();
+    await tap('Bullying or threats', 'radio');
+    await tap('Also block Kim', 'switch');
+    await tap('Send');
+    await tap('another sheet opens');
+    await list.dragsTo(1);
+    await end();
+    expect([goneVideos.get().has('kim'), closed.mock.calls.length]).toEqual([true, 0]);
+    const isThere = (page: number) => within(screen.getByTestId(`page ${page}`)).queryByTestId('stage') !== null;
+    expect([0, 1, 2].map(isThere)).toEqual([false, true, false]);
+    await list.dragsTo(3);
+    expect(isThere(3)).toBe(true);
   });
 
   it('keeps the report and the video when only the block failed, and offers it again', async () => {

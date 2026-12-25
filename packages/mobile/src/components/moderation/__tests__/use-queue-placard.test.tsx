@@ -52,6 +52,14 @@ describe('in place of the cards of a queue', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it('the server doesn’t know the queue yet, which is no fault of the signal and nothing to try again', () => {
+    const errors = [{ extensions: { code: 'GRAPHQL_VALIDATION_FAILED' } }];
+    const error = Object.assign(new Error('Cannot query field'), { response: { errors } });
+    show({ status: 'error', fetchStatus: 'idle', error });
+    expect(text()).toBe('Our server can’t show this yet. Try again later.');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('there is nothing to say once the server has answered', () => {
     show({ status: 'success', fetchStatus: 'idle', data: { pages: [] } });
     expect(text()).toBe('');

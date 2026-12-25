@@ -26,6 +26,7 @@ vi.mock('react-native', async () => {
   const RefreshControl = ({ onRefresh }: { onRefresh: () => void }) => <button onClick={onRefresh}>pull</button>;
   return { ...reactNative, RefreshControl };
 });
+vi.mock('posthog-react-native', () => ({ PostHogMaskView: 'div' }));
 vi.mock('@shopify/flash-list', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.FlashList);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
@@ -332,7 +333,7 @@ describe('climbers who can’t post', () => {
     await open();
     await tap('Stop Morgan posting');
     expect(app.asked).toEqual([
-      expect.objectContaining({ title: 'Stop Morgan posting?', message: 'Videos that are up stay up.' }),
+      expect.objectContaining({ title: 'Stop Morgan posting?', message: 'Videos and comments that are up stay up.' }),
     ]);
     expect(server.setClimbVideoPosting).toHaveBeenCalledWith('morgan', false);
     expect(text()).toContain('Morgan can’t post videos');

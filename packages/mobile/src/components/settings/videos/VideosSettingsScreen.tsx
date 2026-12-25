@@ -15,9 +15,14 @@ import { MoreForm } from '../../MoreForm';
 import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
 import { useComparisons } from '../../video-compare/use-comparisons';
+import { buildNoticesSection } from './notices-section';
 import { useEditorSettings } from './use-editor-settings';
+import { useRailSettings } from './use-rail-settings';
+import { useVideoNotices } from './use-video-notices';
 import { useVideosPage, type VideosPage } from './use-videos-page';
+import { useWatching } from './use-watching';
 import { buildVideosModel } from './videos-model';
+import { buildWatchingSection } from './watching-section';
 
 /** Android draws a whole section at once, so a long history comes in pages. */
 const PAGE = 20;
@@ -31,8 +36,8 @@ export function VideosSettingsScreen() {
   return page ? <VideosSettings {...page} /> : null;
 }
 
-/** Settings › Videos. Everything listed here is on this phone only. */
-function VideosSettings({ compares, adds }: VideosPage) {
+/** Settings › Videos. What they watched is on their account, everything else listed here on this phone only. */
+function VideosSettings({ compares, adds, watches }: VideosPage) {
   const { t } = useTranslation('common');
   const { formatGrade } = useGradeFormat();
   const confirm = useConfirm();
@@ -45,6 +50,9 @@ function VideosSettings({ compares, adds }: VideosPage) {
   const [listed, setListed] = useState(PAGE);
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
   const editor = useEditorSettings();
+  const watching = useWatching(watches);
+  const notices = useVideoNotices(adds || watches);
+  const rail = useRailSettings();
 
   const onOfferChange = useCallback(
     (shown: boolean) => {
@@ -111,7 +119,7 @@ function VideosSettings({ compares, adds }: VideosPage) {
       withSettingTracking(
         buildVideosModel({
           t,
-          offer: { shown: offerShown, compares, adds, onChange: onOfferChange },
+          offer: compares || adds ? { shown: offerShown, compares, adds, onChange: onOfferChange } : null,
           // Someone who can only add videos has nothing to compare, so nothing about comparing either.
           pairs: compares ? pairs : null,
           listed,
@@ -126,9 +134,22 @@ function VideosSettings({ compares, adds }: VideosPage) {
     [t, offerShown, compares, adds, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
   );
   const whole = useMemo(() => {
-    const [offer, ...rest] = model.sections;
-    // The editor's rows report their own changes, so they stay out of what does that for the others.
-    return adds ? { ...model, sections: [offer, ...editor, ...rest] } : model;
-  }, [model, editor, adds]);
+    const logbook = model.sections.filter(({ key }) => key === 'offer');
+    const saved = model.sections.filter(({ key }) => key !== 'offer');
+    return {
+      ...model,
+      sections: [
+        // Whether somebody wants their watch history kept is nobody's business, so no `Setting Changed` for it.
+        ...(watches ? [buildWatchingSection(t, watching)] : []),
+        // Not reported either, and gone while the server says nothing about them.
+        ...(notices ? [buildNoticesSection(t, notices)] : []),
+        // These rows and the editor's report their own changes, so they stay out of what does that for the others.
+        ...(watches ? [rail] : []),
+        ...logbook,
+        ...(adds ? editor : []),
+        ...saved,
+      ],
+    };
+  }, [model, editor, adds, watches, watching, notices, rail, t]);
   return <MoreForm model={whole} />;
 }

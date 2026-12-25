@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 // The play drawer's outer scroll is a react-native-gesture-handler ScrollView, so
 // a nested horizontal shelf must also scroll with RNGH's — otherwise on Android
@@ -13,6 +13,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { TextAction } from '../TextAction';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { videosOf } from '../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
@@ -77,14 +78,19 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     hapticSelection();
     refetch();
   }, [refetch]);
-  const open = useCallback(
-    (video: ShownVideo) => openVideo({ video, climb, board, leaveClimb }),
-    [climb, board, leaveClimb],
+  // Not a dependency: every percent of an upload is another list, and every card would be drawn again for it.
+  const latestItems = useRef(items);
+  latestItems.current = items;
+  const watch = useCallback(
+    (video: ShownVideo, whyFirst: boolean) => {
+      const from = { kind: 'climb', boardName, uuid: climb.uuid, name: climb.name, isMirrored } as const;
+      const list = { videos: videosOf(latestItems.current), from };
+      openVideo({ video, list, climb, board, leaveClimb, whyFirst });
+    },
+    [climb, boardName, board, isMirrored, leaveClimb],
   );
-  const seeWhy = useCallback(
-    (video: ShownVideo) => openVideo({ video, climb, board, leaveClimb, whyFirst: true }),
-    [climb, board, leaveClimb],
-  );
+  const open = useCallback((video: ShownVideo) => watch(video, false), [watch]);
+  const seeWhy = useCallback((video: ShownVideo) => watch(video, true), [watch]);
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
 
   const renderCard = useCallback(

@@ -8,7 +8,6 @@ import type { SocialEntityType } from '@boardsesh/shared-schema';
 import { useSession } from 'next-auth/react';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { socketCredentialHandle } from '@/app/lib/auth/browser-access-token';
-import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import { getBackendWsUrl } from '@/app/lib/backend-url';
 import { acquireRealtimeClient, subscribe } from '@/app/lib/realtime/graphql-client';
@@ -22,6 +21,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import CommentForm from './comment-form';
 import CommentList from './comment-list';
+import { useCommentTrouble } from './use-comment-trouble';
 
 type CommentSectionProps = {
   entityType: SocialEntityType;
@@ -38,7 +38,7 @@ export default function CommentSection({ entityType, entityId, title, headingCom
   // The same while the viewer is, so a token refresh keeps the live socket (#7596 B3b).
   const socketToken = socketCredentialHandle(token);
   const currentUserId = session?.user?.id ?? null;
-  const { showMessage } = useSnackbar();
+  const sayTrouble = useCommentTrouble();
   const resolvedTitle = title ?? t('comment.discussionTitle');
 
   // Live comment updates, for the readers who can actually take part.
@@ -93,7 +93,8 @@ export default function CommentSection({ entityType, entityId, title, headingCom
   const handleAddComment = useCallback(
     async (body: string) => {
       if (!token) {
-        return;
+        sayTrouble(null, t('comment.errors.post'));
+        return false;
       }
       try {
         const client = createGraphQLHttpClient(token);
@@ -101,12 +102,13 @@ export default function CommentSection({ entityType, entityId, title, headingCom
           input: { entityType, entityId, body },
         });
         setRefreshKey((prev) => prev + 1);
-      } catch {
-        showMessage(t('comment.errors.post'), 'error');
-        throw new Error('Failed to post comment');
+        return true;
+      } catch (error) {
+        sayTrouble(error, t('comment.errors.post'));
+        return false;
       }
     },
-    [token, entityType, entityId, showMessage, t],
+    [token, entityType, entityId, sayTrouble, t],
   );
 
   return (

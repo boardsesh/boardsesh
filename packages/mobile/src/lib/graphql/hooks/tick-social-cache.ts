@@ -10,7 +10,7 @@ export type TickSocialPatch = {
   upvotes?: number;
   downvotes?: number;
   userVote?: number;
-  /** Added to the count on record, for a reply that just landed. */
+  /** Added to the count on record, for a reply that just landed. Less than 0 for replies that just went. */
   addedReplies?: number;
 };
 
@@ -80,13 +80,15 @@ function cachedCopies(queryClient: QueryClient, tickUuid: string): SocialCounts[
 export function patchTickSocial(queryClient: QueryClient, tickUuid: string, patch: TickSocialPatch): void {
   const { upvotes, downvotes, userVote, addedReplies } = patch;
   const replyCounts = addedReplies === undefined ? [] : cachedCopies(queryClient, tickUuid);
-  // A floor, not an addition: an answer on its way may count this reply already.
-  const repliesAtLeast = replyCounts.length
-    ? Math.max(...replyCounts.map((row) => row.commentCount ?? 0)) + (addedReplies ?? 0)
+  const change = addedReplies ?? 0;
+  const replies = replyCounts.length
+    ? Math.max(0, Math.max(...replyCounts.map((row) => row.commentCount ?? 0)) + change)
     : null;
+  // A floor, not an addition: an answer on its way may count this reply already. Or a ceiling, once one went.
+  const bound = change < 0 ? Math.min : Math.max;
   const shared: CountsPatch = (row) => ({
     ...(upvotes === undefined ? {} : { upvotes }),
-    ...(repliesAtLeast === null ? {} : { commentCount: Math.max(row.commentCount ?? 0, repliesAtLeast) }),
+    ...(replies === null ? {} : { commentCount: bound(row.commentCount ?? 0, replies) }),
   });
 
   patchQueries(queryClient, [CLIMB_LOGS_QUERY_KEY], (cached) =>

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useClimbLater, type ClimbLaterTap } from '../../hooks/use-climb-later';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
@@ -7,53 +6,12 @@ import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticError, hapticSelection } from '../../lib/haptics';
+import { climbLaterButton, climbLaterLine, problemWords, sheetWords, type ClimbLaterNews } from './climb-later-button';
 import type { ClimbSheetLater } from './ClimbSheet';
 import type { SavedLineProps } from './SavedLine';
 import type { RailButton } from './VideoRail';
 
 const LINE_MS = 5_000;
-
-/** What the last tap came to, for the line under the climb. A climb that was taken off needs no line. */
-export type ClimbLaterNews = 'saved' | ClimbLaterProblem;
-/** Why the button went back. `notRemoved` is about a climb that is still on the list. */
-type ClimbLaterProblem = 'full' | 'notSaved' | 'notRemoved';
-
-function problemWords(t: TFunction<'common'>, problem: ClimbLaterProblem): string {
-  switch (problem) {
-    case 'full':
-      return t('climbLater.errors.full');
-    case 'notRemoved':
-      return t('climbLater.errors.notRemoved');
-    case 'notSaved':
-      return t('climbLater.errors.failed');
-  }
-}
-
-/** The button in the rail as it is drawn. Pure, so the stories show the same one. */
-export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPress: () => void): RailButton => ({
-  key: 'climbLater',
-  icon: isSaved ? 'saved.fill' : 'save',
-  label: isSaved ? t('climbLater.saved') : t('climbLater.rail'),
-  // The word below changes and is a short one. What the button is stays the same, and `selected` says the rest.
-  spoken: t('climbLater.title'),
-  hint: isSaved ? undefined : t('climbLater.hint'),
-  onPress,
-  selected: isSaved,
-  prominent: true,
-});
-
-/** One line on a small phone, which the whole story of a full list is not. That one is read out, and on the page. */
-export const sheetWords = (t: TFunction<'common'>, problem: ClimbLaterProblem): string =>
-  problem === 'full' ? t('climbLater.errors.fullShort') : problemWords(t, problem);
-
-export function climbLaterLine(t: TFunction<'common'>, news: ClimbLaterNews, onSeeList: () => void): SavedLineProps {
-  const seeList = { label: t('climbLater.seeList'), onPress: onSeeList };
-  if (news === 'saved') {
-    return { words: t('climbLater.savedTo'), action: seeList };
-  }
-  // Making room on a full list is done there.
-  return { words: problemWords(t, news), isWrong: true, action: news === 'full' ? seeList : null };
-}
 
 type ClimbLaterOnVideo = {
   /** Null where the climb can't be saved, or on a video that is not somebody else's on a climb. */

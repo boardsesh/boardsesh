@@ -415,7 +415,9 @@
     "addToQueue": "Add to queue",
     "inQueue": "In your queue",
     "openClimb": "Open climb",
-    "openGym": "Open {{gym}}"
+    "openGym": "Open {{gym}}",
+    "like": "Like",
+    "likeOffline": "You’re offline. A like needs signal."
   },
   "place": {
     "which": "Which board?",
@@ -435,6 +437,30 @@
     "notSaved": "That didn’t save. Try again.",
     "change": "Change board"
   },
+  "pager": {
+    "next": "Next video",
+    "toEnd": "Last page",
+    "previous": "Previous video",
+    "position": "Video {{number}} of {{total}}",
+    "number": "Video {{number}}",
+    "endOfClimb": "That’s every video on {{climb}}",
+    "endOfClimber": "That’s all of {{name}}’s videos",
+    "endOfYours": "That’s all of your videos",
+    "endOfTheirs": "That’s all of their videos",
+    "moreOn_one": "{{count}} more on {{where}}",
+    "moreOn_other": "{{count}} more on {{where}}",
+    "both": "Instagram and TikTok",
+    "failed": "The rest of the videos didn’t load.",
+    "upToDate": "You’re up to date",
+    "why": {
+      "tried": "You tried this",
+      "followed": "You follow {{name}}",
+      "followedUnnamed": "You follow this climber",
+      "level": "Your level at {{angle}}°",
+      "layout": "On your layout",
+      "boardType": "On another {{board}}"
+    }
+  },
   "settings": {
     "title": "Videos",
     "offer": "Compare tries in the Logbook",
@@ -444,6 +470,9 @@
     "offerAddVideoFooter": "Shows for a week after you log a climb.",
     "editorTabs": "Tabs in the editor",
     "editorTabsFooter": "Hide the ones you never use. Changed your mind? Restore defaults brings them back.",
+    "rail": "Buttons beside a video",
+    "railClimb": "Picture of the climb",
+    "railFooter": "Hidden buttons move to ⋯. Two quick taps still like a video, and the climb’s name still opens the climb.",
     "firstSticker": "First sticker",
     "firstStickerFooter": "It’s on your video from the start. Only Instagram gets it.",
     "saved": "Your comparisons",
@@ -455,7 +484,33 @@
     "size": "Space used",
     "deleteAll": "Delete all comparisons",
     "deleteAllTitle": "Delete all comparisons?",
-    "deleteAllBody": "The moves you lined up go with them. The videos in your photos stay."
+    "deleteAllBody": "The moves you lined up go with them. The videos in your photos stay.",
+    "watching": "Watching",
+    "watched": "Remember what I watched",
+    "watchedWhy": "So we can show you videos you haven’t seen yet. Nobody else can see what you watched.",
+    "watchedKept": "We keep which videos you watched and when. We also keep how you watched: how far you got, for how long, replays and slow motion, and whether you opened the climb or put it on your board.",
+    "watchedKeptOnly": "We keep which videos you watched and when. We don’t keep how you watched them.",
+    "watchedOff": "While this is off, we don’t remember which videos you watch.",
+    "watchedOffline": "Connect to change this.",
+    "watchedFailed": "This didn’t load.",
+    "watchedNotSaved": "That didn’t save. Try again.",
+    "turnOff": "Turn off and clear",
+    "turnOffTitle": "Stop remembering what you watched?",
+    "turnOffBody": "This also clears what we remember now. You can turn it on again anytime.",
+    "clearWatched": "Clear what I watched",
+    "clearWatchedTitle": "Clear what you watched?",
+    "clearWatchedBody": "We forget every video you’ve watched up to now. You can’t undo this.",
+    "watchedCleared": "What you watched is cleared.",
+    "watchedNotCleared": "That didn’t clear. Try again.",
+    "notices": "Notifications",
+    "noticesLikes": "Likes on my videos",
+    "noticesComments": "Comments on my videos and replies to me",
+    "noticesPush": "Push for comments and replies",
+    "noticesWhy": "The first two are for the bell in the app. A push never quotes the comment, and likes never send one.",
+    "noticesCommentsFirst": "Turn on comments and replies first.",
+    "noticesPhoneOff": "Notifications are off for Boardsesh on this phone.",
+    "noticesAllow": "Allow notifications",
+    "noticesOpenSettings": "Open Settings"
   },
   "report": {
     "title": "Report video",
@@ -497,15 +552,18 @@
   "rules": {
     "title": "Before you post",
     "agree": "Agree",
-    "public": "Videos are public, unless your account or the Spraywall is private.",
+    "public": "Videos and comments are public, unless your account or the Spraywall is private.",
     "people": "Ask everyone you can recognise. For kids, ask a parent.",
-    "reports": "Climbers can report a video. We take down ones that break the rules.",
+    "reports": "Climbers can report a video or a comment. We take down ones that break the rules.",
     "read": "Read the rules",
     "see": "See the rules",
     "newer": "The rules changed just now. Read them, then agree.",
     "busy": "That was a lot at once. Try again in a minute.",
     "failed": "That didn’t save. Try again.",
-    "offline": "Connect to agree."
+    "offline": "Connect to agree.",
+    "commentTitle": "Before you comment",
+    "commentKind": "Be kind. No hate, threats or private details.",
+    "commentPeople": "Posting a video too? Ask everyone you can recognise. For kids, ask a parent."
   },
   "takenDown": {
     "title": "Taken down",
@@ -548,6 +606,7 @@
     "empty": "No videos waiting",
     "adminsOnly": "Only admins can see this.",
     "loadFailed": "The reports didn’t load.",
+    "notYet": "Our server can’t show this yet. Try again later.",
     "up": "On the climb now",
     "hidden": "Hidden while we check",
     "offWall": "The wall’s owner took it off",
@@ -555,7 +614,7 @@
     "count_one": "{{count}} report",
     "count_other": "{{count}} reports",
     "since": "Came in {{when}}",
-    "stopped": "{{name}} can’t post videos",
+    "stopped": "{{name}} can’t post videos or comment on them",
     "stops": "Can’t post videos",
     "appeal": "{{name}} asks for another look",
     "decide": "Decide",
@@ -566,7 +625,7 @@
     "close": "Close the reports",
     "stop": "Stop {{name}} posting",
     "stopTitle": "Stop {{name}} posting?",
-    "stopBody": "Videos that are up stay up.",
+    "stopBody": "Videos and comments that are up stay up.",
     "stopConfirm": "Stop posting",
     "allow": "Let {{name}} post",
     "allowShort": "Let them post",
@@ -605,6 +664,50 @@
       "nothing": "Nothing to do",
       "what": "What did you do?",
       "whoReads": "Only admins read this."
+    },
+    "comments": {
+      "title": "Reported comments",
+      "empty": "No comments waiting",
+      "on": {
+        "climb_video": "On a video",
+        "climb": "On a climb",
+        "tick": "On a log",
+        "session": "On a session",
+        "playlist_climb": "On a playlist",
+        "board": "On a board",
+        "gym": "On a gym",
+        "proposal": "On a proposal",
+        "comment": "On a comment",
+        "other": "On something else"
+      },
+      "opens": "Opens it",
+      "noVideo": "You can’t watch this video",
+      "noVideoBody": "It can be hidden, deleted or blocked.",
+      "repliesTo": "Reply to: {{words}}",
+      "gone": "Not there any more",
+      "saidThen": "Said then: {{words}}",
+      "counted": "In the first {{count}} reports",
+      "reason": {
+        "abuse": "Hate, threats or bullying",
+        "sexual": "Nudity or sex",
+        "childOrPrivate": "About a child, or private details",
+        "spam": "Spam",
+        "other": "Something else"
+      },
+      "remove": "Remove",
+      "keep": "Keep",
+      "removed": "Removed",
+      "kept": "Kept",
+      "removeTitle": "Remove this comment?",
+      "removeBody": "It goes for everyone, for good. Replies to it stay, and nobody is told."
     }
+  },
+  "comments": {
+    "title": "Comments",
+    "addTime": "Add {{time}}",
+    "goTo": "Go to {{time}}",
+    "height": "Height of the comments",
+    "half": "Half the screen",
+    "most": "Most of the screen"
   }
 }

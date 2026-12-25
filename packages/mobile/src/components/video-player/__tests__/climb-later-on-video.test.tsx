@@ -95,7 +95,8 @@ describe('Climb later on a video', () => {
     await plays();
     press('Half speed');
     expect(words()).toEqual(AWAY);
-    expect(screen.getByTestId('page-words').contains(button())).toBe(true);
+    const hidden = screen.getByRole('button', { name: LATER, hidden: true });
+    expect(screen.getByTestId('page-words').contains(hidden)).toBe(true);
   });
 });
 

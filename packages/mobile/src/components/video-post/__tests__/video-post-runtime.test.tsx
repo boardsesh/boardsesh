@@ -76,7 +76,11 @@ describe('VideoPostRuntime', () => {
     queueHas({ 'post-1': 'processing' });
     expect(asked).not.toHaveBeenCalled();
     queueHas({ 'post-1': 'live' });
-    expect(asked.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([['climbVideos'], ['userVideos']]);
+    expect(asked.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([
+      ['climbVideos'],
+      ['userVideos'],
+      ['climbVideoFeed'],
+    ]);
     view?.unmount();
     expect(queue.listeners.size).toBe(0);
   });

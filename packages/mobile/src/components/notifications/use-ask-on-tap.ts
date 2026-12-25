@@ -9,6 +9,8 @@ type Question = {
   ask: (account: number) => Promise<() => void>;
   /** True once they tapped another row. */
   isSuperseded: () => boolean;
+  /** What to open when there is no answer, in place of the dialog that says so. */
+  openInstead?: () => void;
   /** For the error report. */
   source: string;
   op: string;
@@ -16,7 +18,8 @@ type Question = {
 
 /**
  * For a notice whose tap has to ask the server first. The answer is dropped when it comes too late: they
- * left the page, tapped another row, or somebody else signed in. When there is none, a dialog says so.
+ * left the page, tapped another row, or somebody else signed in. When there is none, a dialog says so, or
+ * `openInstead` runs.
  */
 export function useAskOnTap() {
   const { t } = useTranslation('notifications');
@@ -29,7 +32,7 @@ export function useAskOnTap() {
   }, []);
   const say = useCallback((title: string, body?: string) => Alert.alert(title, body, [{ text: t('explain.ok') }]), [t]);
   const askOnTap = useCallback(
-    async ({ ask, isSuperseded, source, op }: Question) => {
+    async ({ ask, isSuperseded, openInstead, source, op }: Question) => {
       const account = captureAuthCredentialGeneration();
       const isLate = () => !isOpen.current || isSuperseded() || !isAuthCredentialGenerationCurrent(account);
       try {
@@ -39,7 +42,12 @@ export function useAskOnTap() {
         }
       } catch (error) {
         reportHandledError(error, { tags: { source, op } });
-        if (!isLate()) {
+        if (isLate()) {
+          return;
+        }
+        if (openInstead) {
+          openInstead();
+        } else {
           say(t('explain.videoFailedTitle'), t('explain.videoFailedBody'));
         }
       }

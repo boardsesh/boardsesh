@@ -1,11 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
+import { createConsentSyncCoordinator, mergeAccountConsent } from '../consent-sync';
 import {
-  createConsentSyncCoordinator,
-  mergeAccountConsent,
   parsePendingConsentDecision,
   type ConsentSyncInput,
   type PendingConsentDecision,
-} from '../consent-sync';
+} from '../pending-consent-decision';
 import { needsPrompt, type ConsentRecord, type DeviceConsentRecord } from '../consent-record';
 const grant: ConsentRecord = { analytics: 'granted', version: 1, source: 'web', decidedAt: '2026-10-08T10:00:00.123Z' };
 const denial: ConsentRecord = { ...grant, analytics: 'denied' };

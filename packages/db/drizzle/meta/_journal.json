@@ -2822,6 +2822,55 @@
       "when": 1798180709794,
       "tag": "0402_contribution_referral_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 403,
+      "version": "7",
+      "when": 1798188483660,
+      "tag": "0403_climb_video_likes",
+      "breakpoints": true
+    },
+    {
+      "idx": 404,
+      "version": "7",
+      "when": 1798188484660,
+      "tag": "0404_climb_video_watches",
+      "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1798188485660,
+      "tag": "0405_notification_comment_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1798188486660,
+      "tag": "0406_comment_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798188487660,
+      "tag": "0407_climb_video_feed_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1798188548604,
+      "tag": "0408_climb_video_comment_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1798189541214,
+      "tag": "0409_consent_copy_version",
+      "breakpoints": true
     }
   ]
 }

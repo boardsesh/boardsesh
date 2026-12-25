@@ -12,6 +12,7 @@ import { useFeatureFlag } from '../../providers/feature-flags-provider';
 const NO_ACCESS: ClimbVideoAccess = {
   canPost: false,
   canWatch: false,
+  commentsOpen: false,
   rulesAccepted: false,
   rulesVersion: 0,
   postingStopped: false,

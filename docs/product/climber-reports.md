@@ -5,8 +5,8 @@ somebody else. An admin looks, does what is needed, and answers. Both are in the
 [#9121](https://github.com/boardsesh/boardsesh/issues/9121).
 
 A report hides nobody. Whoever wants somebody out of their sight [blocks them](blocking.md), and the two go
-together well. Videos, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
-[Instagram and TikTok links](beta-link-reports.md), [climbs](climb-moderation.md),
+together well. Videos, comments, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
+[comments](comment-reports.md), [Instagram and TikTok links](beta-link-reports.md), [climbs](climb-moderation.md),
 [boards and gyms](directory-reports.md).
 
 ## The reasons
@@ -54,7 +54,8 @@ profile, next to Unblock.
   they block already. Only a profile knows that, so on a video the switch is always there, and blocking somebody twice
   changes nothing.
 - A report hides nothing, so the page stays as it is. A video stands where it was when the sheet came up, and goes on
-  with Play. With the block, the profile turns into the one about the block, and the player closes with the sheet.
+  with Play. With the block, the profile turns into the one about the block, and the player closes with the sheet,
+  unless they have swiped to another video by then.
 - One that didn't go through can be sent again, with what they wrote still there. When another sheet pushed this one
   away meanwhile, a dialog asks. When only the block failed, the report counts and the sheet offers the block again.
 - When the server says `NOT_FOUND` the sheet says "This climber isn't here any more." That covers somebody who blocks
@@ -88,8 +89,9 @@ What an admin can do about a climber today:
 - Stop them posting videos (`setClimbVideoPosting`). The item says when that is so already.
 - Take down [a video](video-moderation.md#for-admins) or hide [a climb](climb-moderation.md).
 - Take off [an Instagram or TikTok link](beta-link-reports.md), once somebody reported it.
+- Remove [a comment](comment-reports.md#for-admins) that somebody reported.
 
-There is no way yet to take away a name or a picture, to freeze an account or to delete somebody else's comment.
+There is no way yet to take away a name or a picture, or to freeze an account.
 
 ### In the app
 
@@ -155,7 +157,7 @@ nothing. The reports somebody made stay without their name, and so do the answer
 | Sending one in the app | `components/user-reports/` and `lib/user-reports/` in `packages/mobile/src` |
 | What it shares with the report on a video | `components/report-problem/ReportSheet.tsx` and `use-report.ts` in `packages/mobile/src` |
 | Queue in the app, `/moderation/climbers` | `components/climber-review/` and `lib/climber-review/` in `packages/mobile/src` |
-| What it shares with the queue for [links](beta-link-reports.md) | `lib/moderation/` and `components/moderation/` in `packages/mobile/src` |
+| What it shares with the queues for [links](beta-link-reports.md) and [comments](comment-reports.md) | `lib/moderation/` and `components/moderation/` in `packages/mobile/src` |
 | Requests of the app | `lib/user-reports/climber-report-requests.ts` in `packages/mobile/src` |
 | What the notice says in the app | `components/notifications/report-answer-notice.ts` in `packages/mobile/src` |
 

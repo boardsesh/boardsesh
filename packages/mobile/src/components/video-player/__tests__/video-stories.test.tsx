@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', async () => {
   const { reactNative } = await import('../../video-post/__tests__/fake-native');
   const Image = { getSize: (_uri: string, found: () => void) => found() };
-  return { ...reactNative, Image };
+  const { PageList: FlatList } = await import('./fake-list');
+  return { ...reactNative, Image, FlatList };
 });
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
@@ -101,11 +102,15 @@ vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-a
 import { FLAT_STILL, theirVideo } from '../../../dev/fixtures/videos';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import cards from '../../climb-videos/VideoCards.stories';
+import feed from '../VideoFeed.stories';
+import pager from '../VideoPager.stories';
 import player from '../VideoScreen.stories';
 
 const registry = buildStoryRegistry([
   { path: 'climb-videos/VideoCards.stories.tsx', module: cards },
   { path: 'video-player/VideoScreen.stories.tsx', module: player },
+  { path: 'video-player/VideoPager.stories.tsx', module: pager },
+  { path: 'video-player/VideoFeed.stories.tsx', module: feed },
 ]);
 const shown: string[] = [];
 
@@ -155,11 +160,11 @@ describe('the stories of the player', () => {
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
     ['paused', 'Report videoReport MorganBlock Morgan'],
-    ['at-gym', '40°Kilter Fullride · BlochausCompare'],
+    ['at-gym', '40°Kilter Fullride · BlochausLikeCommentsCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
-    ['yours-no-board', '40°Kilter BoardCompare'],
+    ['yours-no-board', '40°Kilter BoardLikeCommentsCompare'],
     ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
-    ['unnamed', '40°Kilter BoardCompare'],
+    ['unnamed', '40°Kilter BoardLikeCommentsCompare'],
     ['yours-with-crew', 'Training room · BlochausClimbers without access only see Kilter Board'],
     ['yours-lost', 'Kilter BoardThis video names a board you can’t open anymore. Others may still see it.'],
     ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],
@@ -174,6 +179,13 @@ describe('the stories of the player', () => {
     ['hidden', 'This video is hidden while we check a report.'],
     ['taken-down', 'This video was taken down.'],
     ['needs-rules', 'Read the rules for videos first.'],
+    ['liked', 'Blochaus13CommentsCompare'],
+    ['not-liked-with-count', 'Blochaus12CommentsCompare'],
+    ['big-count', 'Blochaus1.2kCommentsCompare'],
+    ['like-burst', 'Blochaus13CommentsCompare'],
+    ['rail-reordered', 'BlochausComments13Compare'],
+    ['rail-one-hidden', 'Blochaus13Comments'],
+    ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareClimb laterMaximiliana'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
   it('offer the one thing to do about their own, and Put on board only where it fits', () => {
@@ -206,7 +218,44 @@ describe('the stories of the player', () => {
   });
 });
 
-it('looks at every story in the two files', () => {
+describe('the stories of swiping', () => {
+  it.each([
+    ['halfway', ['Morgan', 'Kim']],
+    ['past-one-that-is-gone', ['This video isn’t available any more.', 'Kim']],
+    ['end-of-climb', ['That’s every video on Left Hand First', 'Add video']],
+    ['end-of-climb-with-links', ['Add video', '4 more on Instagram and TikTok', '@kimsends']],
+    ['end-of-climber', ['That’s all of Morgan’s videos']],
+    ['end-failed', ['The rest of the videos didn’t load.', 'Try again']],
+  ])('%s shows %j', (key, words) => {
+    const all = read(`video-pager--${key}`);
+    expect(words.filter((each) => !all.includes(each))).toEqual([]);
+  });
+
+  it('hold the pages where a finger would have them', () => {
+    read('video-pager--halfway');
+    expect(screen.getByTestId('pages').dataset.offset).toBe('400');
+  });
+});
+
+describe('the stories of the feed', () => {
+  it.each([
+    ['tried', ['Kilter Fullride · BlochausYou tried this']],
+    ['followed', ['You follow Morgan']],
+    ['level', ['Your level at 40°']],
+    ['layout', ['On your layout']],
+    ['board-type', ['Kilter BoardOn another Kilter Board']],
+    ['unknown-reason', ['Left Hand First', 'Kilter Fullride · BlochausLike']],
+    ['up-to-date', ['You’re up to date']],
+    ['more', ['Close']],
+    ['failed', ['The rest of the videos didn’t load.', 'Try again']],
+  ])('%s shows %j', (key, words) => {
+    const all = read(`video-feed--${key}`);
+    expect(words.filter((each) => !all.includes(each))).toEqual([]);
+    expect(all).not.toContain('Add video');
+  });
+});
+
+it('looks at every story in the four files', () => {
   expect([...new Set(shown)].sort()).toEqual(registry.map(({ id }) => id).sort());
 });
 

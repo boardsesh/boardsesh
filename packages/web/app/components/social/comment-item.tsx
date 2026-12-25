@@ -36,6 +36,7 @@ import { themeTokens } from '@/app/theme/theme-config';
 import { ConfirmPopover } from '@/app/components/ui/confirm-popover';
 import VoteButton from './vote-button';
 import CommentForm from './comment-form';
+import { useCommentTrouble } from './use-comment-trouble';
 
 dayjs.extend(relativeTime);
 
@@ -66,6 +67,7 @@ export default function CommentItem({
   const [repliesLoading, setRepliesLoading] = useState(false);
   const { token, isAuthenticated } = useWsAuthToken();
   const { showMessage } = useSnackbar();
+  const sayTrouble = useCommentTrouble();
 
   const isAuthor = isAuthenticated && !!currentUserId && comment.userId === currentUserId;
   const timeAgo = dayjs(comment.createdAt).fromNow();
@@ -74,7 +76,8 @@ export default function CommentItem({
   const handleEdit = useCallback(
     async (body: string) => {
       if (!token) {
-        return;
+        sayTrouble(null, t('comment.errors.update'));
+        return false;
       }
       try {
         const client = createGraphQLHttpClient(token);
@@ -84,11 +87,13 @@ export default function CommentItem({
         );
         onCommentUpdated(response.updateComment);
         setIsEditing(false);
-      } catch {
-        showMessage(t('comment.errors.update'), 'error');
+        return true;
+      } catch (error) {
+        sayTrouble(error, t('comment.errors.update'));
+        return false;
       }
     },
-    [token, comment.uuid, onCommentUpdated, showMessage, t],
+    [token, comment.uuid, onCommentUpdated, sayTrouble, t],
   );
 
   const handleDelete = useCallback(async () => {
@@ -109,7 +114,8 @@ export default function CommentItem({
   const handleReply = useCallback(
     async (body: string) => {
       if (!token) {
-        return;
+        sayTrouble(null, t('comment.errors.reply'));
+        return false;
       }
       try {
         const client = createGraphQLHttpClient(token);
@@ -124,11 +130,13 @@ export default function CommentItem({
         setReplies((prev) => [response.addComment, ...prev]);
         setShowReplyForm(false);
         setRepliesLoaded(true);
-      } catch {
-        showMessage(t('comment.errors.reply'), 'error');
+        return true;
+      } catch (error) {
+        sayTrouble(error, t('comment.errors.reply'));
+        return false;
       }
     },
-    [token, entityType, entityId, comment.uuid, showMessage, t],
+    [token, entityType, entityId, comment.uuid, sayTrouble, t],
   );
 
   const loadReplies = useCallback(async () => {

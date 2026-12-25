@@ -54,6 +54,10 @@ export function mergeVideos<Link>({
   ];
 }
 
+/** Only the ones posted here, which are the ones our own player has. */
+export const videosOf = <Link>(items: readonly VideoCardItem<Link>[]): ShownVideo[] =>
+  items.flatMap((item) => (item.kind === 'video' ? item.video : []));
+
 /** What the line is about when several of their own are on the climb: first what needs an answer, then what moves. */
 const LINE_ORDER: readonly VideoStage['kind'][] = [
   'mobile-data-question',
@@ -73,9 +77,7 @@ const LINE_ORDER: readonly VideoStage['kind'][] = [
  * the line counts the videos.
  */
 export function videoInTheLine<Link>(items: readonly VideoCardItem<Link>[]): ShownVideo | null {
-  const own = items.flatMap((item) =>
-    item.kind === 'video' && item.video.isMine && isUnfinished(item.video) ? item.video : [],
-  );
+  const own = videosOf(items).filter((video) => video.isMine && isUnfinished(video));
   const rank = ({ stage }: ShownVideo) => LINE_ORDER.indexOf(stage.kind);
   return own.reduce<ShownVideo | null>((first, video) => (first && rank(first) <= rank(video) ? first : video), null);
 }

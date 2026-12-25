@@ -327,7 +327,6 @@ describe('Post', () => {
     unmount();
     await settled();
     expect(phone.released).toEqual([['try.mov', 1, false]]);
-    // The draft is gone with it.
     openScreen();
     expect(onClose).toHaveBeenCalledOnce();
   });

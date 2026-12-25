@@ -1287,7 +1287,7 @@
     "signInPrompt": "Melde dich an, um zu kommentieren.",
     "discussionTitle": "Diskussion",
     "empty": "Noch keine Kommentare. Sag was.",
-    "deleted": "[gelöscht]",
+    "deleted": "Dieser Kommentar ist weg.",
     "edited": "(bearbeitet)",
     "userFallback": "Nutzer*in",
     "reply": "Antworten",
@@ -1314,6 +1314,51 @@
       "delete": "Kommentar konnte nicht gelöscht werden",
       "reply": "Antwort konnte nicht gepostet werden",
       "loadReplies": "Antworten konnten nicht geladen werden"
+    },
+    "refused": {
+      "words": "Das kann nicht gepostet werden. Ändere die Wörter und versuch es noch mal.",
+      "off": "Kommentare zu Videos sind gerade aus.",
+      "stopped": "Du kannst Videos gerade nicht kommentieren.",
+      "gone": "Du kannst das nicht mehr kommentieren.",
+      "parentGone": "Der Kommentar ist weg, du kannst nicht mehr darauf antworten."
+    },
+    "audienceNotChanged": "Dein Kommentar ist da, aber es sehen ihn noch dieselben Leute. Versuch es noch mal.",
+    "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
+    "offline": "Du bist offline. Poste es, wenn du Empfang hast.",
+    "options": "Optionen für den Kommentar",
+    "hideReplies": "Antworten ausblenden",
+    "showMore": "Mehr anzeigen",
+    "loadFailed": "Die Kommentare wurden nicht geladen.",
+    "replyingTo": "Antwort an {{name}}",
+    "replyingToUnknown": "Antwort auf einen Kommentar",
+    "stopReplying": "Nicht mehr antworten",
+    "deleteAsk": {
+      "title": "Diesen Kommentar löschen?",
+      "body": "Er verschwindet für alle.",
+      "bodyWithReplies": "Er verschwindet für alle. Die Antworten bleiben.",
+      "failed": "Das Löschen hat nicht geklappt. Versuch es noch mal."
+    },
+    "remove": {
+      "action": "Von deinem Video entfernen",
+      "title": "Diesen Kommentar entfernen?",
+      "body": "Er verschwindet für alle. {{name}} erfährt davon nichts.",
+      "bodyWithReplies": "Er verschwindet für alle. Die Antworten bleiben. {{name}} erfährt davon nichts.",
+      "bodyUnknown": "Er verschwindet für alle. Wer ihn geschrieben hat, erfährt davon nichts.",
+      "bodyUnknownWithReplies": "Er verschwindet für alle. Die Antworten bleiben. Wer ihn geschrieben hat, erfährt davon nichts.",
+      "confirm": "Entfernen",
+      "failed": "Das Entfernen hat nicht geklappt. Versuch es noch mal."
+    },
+    "report": {
+      "title": "Kommentar melden",
+      "reason": {
+        "abuse": "Hass, Drohungen oder Mobbing",
+        "sexual": "Nacktheit oder Sex",
+        "childOrPrivate": "Über ein Kind, oder private Daten",
+        "spam": "Spam",
+        "other": "Etwas anderes"
+      },
+      "sent": "Danke. Du siehst diesen Kommentar nicht mehr.",
+      "wasGone": "Dieser Kommentar ist schon weg."
     }
   },
   "vote": {

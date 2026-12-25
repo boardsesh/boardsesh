@@ -36,8 +36,7 @@ vi.mock('../../../lib/announce-queued', () => ({
   },
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
-vi.mock('../../../hooks/use-climb-later', () => ({}));
-vi.mock('../../../hooks/use-tell', () => ({}));
+vi.mock('../../../lib/video-post/use-video-posts', () => ({ videoPostActions: {} }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
   AlwaysDark: ({ children }: { children: ReactNode }) => children,
@@ -79,6 +78,7 @@ vi.mock(
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scrubber);
 vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
+vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-app')).modules.topBar);
 
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import stories from '../ClimbLaterOnVideo.stories';
@@ -96,8 +96,8 @@ it.each([
   ['failed', ['Climb later', PLACE, FAILED], ['See list']],
   ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', FAILED]],
   ['full', ['Climb later', PLACE, 'Your Climb later list is full.', 'See list'], []],
-  ['not-saved-alone', ['Climb later'], ['Compare']],
-  ['just-saved-alone', ['Saved', 'See list'], ['Compare']],
+  ['not-saved-alone', ['Climb later'], ['See list']],
+  ['just-saved-alone', ['Saved', 'See list'], []],
   ['not-saved-violet', ['Climb later'], ['See list']],
   ['saved-violet', ['Saved'], ['See list']],
   ['sheet', ['Save to Climb later'], [FAILED]],
@@ -113,6 +113,14 @@ it.each([
   const text = document.body.textContent ?? '';
   expect(there.filter((words) => !text.includes(words))).toEqual([]);
   expect(notThere.filter((words) => text.includes(words))).toEqual([]);
+});
+
+it('is on the rail by itself where the others are hidden', () => {
+  const alone = registry.find(({ id }) => id === 'climb-later-on-video--not-saved-alone');
+  render(<>{alone?.story.render({ onReady: () => {}, onError: () => {} })}</>);
+  // The others are in ⋯.
+  expect(document.body.textContent).toContain('Compare');
+  expect(screen.getByTestId('page-words').textContent).not.toMatch(/Compare|Comments|Like/);
 });
 
 it('has the board of the climb in every one of them', () => {

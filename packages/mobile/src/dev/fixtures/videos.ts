@@ -9,6 +9,7 @@ export const FLAT_STILL =
 const CLIMB = {
   boardName: 'kilter',
   uuid: 'story-climb',
+  layoutId: 1,
   name: 'Left Hand First',
   difficulty: '7a/V6',
   angle: 40,
@@ -62,6 +63,8 @@ export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   size: { width: 720, height: 1280 },
   hasAudio: true,
   posterUrl: FLAT_STILL,
+  like: { liked: false, count: 0 },
+  commentCount: 0,
   post: null,
   ...changes,
 });

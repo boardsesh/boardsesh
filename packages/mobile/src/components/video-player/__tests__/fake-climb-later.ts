@@ -69,6 +69,7 @@ function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResult {
 }
 
 export const climbLater = { useClimbLater };
+export const status = { useClimbLaterStatus: () => (saves.isReady ? 'ready' : 'loading') };
 const openList = () => void (saves.listOpened += 1);
 export const list = {
   useOpenClimbLaterList: (_dismiss: unknown, leaveClimb: VideoToWatch['leaveClimb']) => {

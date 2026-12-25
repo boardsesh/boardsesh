@@ -41,16 +41,19 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { Platform } from 'react-native';
 import { getOpeningInput } from '../lib/opening-input';
 import { beginDiagnosticOperation, type DiagnosticOperation } from '../lib/mobile-diagnostics';
-
-export type PresenterGroup = 'root' | (string & {});
-
-/** Result of an awaitable surface dismissal. `aborted` means the registered
- * host disappeared before its native dismiss settled; callers must stop the
- * handoff instead of presenting a replacement over an indeterminate teardown. */
-export type DismissAndWaitResult = { status: 'dismissed' } | { status: 'aborted' };
-/** Waiting never opens or closes a surface. A changed or cancelled presentation
- * request aborts its callers instead of letting them act on a stale parent. */
-export type WaitForPresentationResult = { status: 'presented' } | { status: 'aborted' };
+import type {
+  DismissAndWaitResult,
+  PresenterGroup,
+  Registration,
+  SheetCoordinator,
+  WaitForPresentationResult,
+} from './sheet-coordinator';
+export type {
+  DismissAndWaitResult,
+  PresenterGroup,
+  SheetCoordinator,
+  WaitForPresentationResult,
+} from './sheet-coordinator';
 
 const DISMISSED_RESULT: DismissAndWaitResult = { status: 'dismissed' };
 const ABORTED_RESULT: DismissAndWaitResult = { status: 'aborted' };
@@ -74,22 +77,6 @@ const ANDROID_SHEET_SETTLE_MS = 350;
 export const SHEET_SETTLE_MS = Platform.OS === 'ios' ? IOS_SHEET_SETTLE_MS : ANDROID_SHEET_SETTLE_MS;
 const SETTLE_MS = SHEET_SETTLE_MS;
 
-type Registration = {
-  group: PresenterGroup;
-  /** A native child presents from this settled sheet, in its own group. */
-  parentId?: string;
-  present: () => void;
-  dismiss: () => void;
-  onFullyDismissed?: () => void;
-  /** The coordinator displaced this sheet to present another one in the same
-   * group. A displaced sheet is CLOSED, not suspended: the parent must clear
-   * whatever state drove `open`, exactly as it does for a user pan-down.
-   * Without this, the parent's stale open-state left the sheet flagged as
-   * desired-open, and it re-presented "at random" when the displacing sheet
-   * closed (the phantom tick-sheet bug). */
-  onDisplaced?: () => void;
-};
-
 type InFlight = {
   diagnostic: DiagnosticOperation;
   op: 'present' | 'dismiss';
@@ -111,32 +98,6 @@ type GroupState = {
    * dismiss has settled since). Null = nothing up in this group. */
   presentedId: string | null;
   inFlight: InFlight | null;
-};
-
-export type SheetCoordinator = {
-  register: (reg: { id: string } & Registration) => () => void;
-  /** Declarative entry point: the desired open/closed state for a sheet. The
-   * scheduler reconciles it against what's physically presented. */
-  setDesiredOpen: (id: string, open: boolean) => void;
-  /** Close this sheet and resolve only after the coordinator's existing native
-   * settle signal / platform ceiling. Duplicate callers share the same settle;
-   * unregistering the host resolves every pending caller as `aborted`. */
-  dismissAndWait: (id: string) => Promise<DismissAndWaitResult>;
-  /** Await this sheet's already-requested presentation without dismissing its
-   * parent or changing sibling replacement. Closing, displacement, unregister
-   * or a newer request aborts callers before that presentation settles. */
-  waitForPresentation: (id: string) => Promise<WaitForPresentationResult>;
-  /** The native sheet finished its dismiss animation (patched `@expo/ui`
-   * `onDismiss`). Early-resolves the settle so the next transition can start. */
-  notifyFullyDismissed: (id: string) => void;
-  /** The native sheet started closing on its own (user pan-down / backdrop tap),
-   * i.e. NOT driven by the coordinator. Opens a settle window so nothing presents
-   * over the still-animating dismiss. */
-  notifyClosed: (id: string) => void;
-  isPresented: (id: string) => boolean;
-  /** A physically involved host has a pending close, so focus cannot reopen it. */
-  isClosing: (id: string) => boolean;
-  isBusy: (group?: PresenterGroup) => boolean;
 };
 
 const SheetPresentationContext = createContext<SheetCoordinator | null>(null);
@@ -487,7 +448,15 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
       }
     }
 
-    return {
+    const coordinator: SheetCoordinator = {
+      async dismissAllAndWait() {
+        const isUp = (id: string) => desired.current.get(id)?.open === true || nativeInvolved(id);
+        // A sheet inside another one closes with it.
+        const sheets = [...registrations.current].flatMap(([id, { parentId }]) => (isUp(id) && !parentId ? id : []));
+        await Promise.all(sheets.map((id) => coordinator.dismissAndWait(id)));
+        sheets.forEach(notifyDisplaced);
+      },
+
       register(reg) {
         registrations.current.set(reg.id, {
           group: reg.group,
@@ -689,6 +658,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         return groups.current.get(group)?.inFlight != null;
       },
     };
+    return coordinator;
   }, []);
 
   return <SheetPresentationContext.Provider value={coordinator}>{children}</SheetPresentationContext.Provider>;

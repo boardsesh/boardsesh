@@ -1,9 +1,15 @@
 import type { ComponentProps, ReactNode } from 'react';
+import type { BetaLink } from '@boardsesh/shared-schema';
+import { isVideoGone } from '../../../lib/climb-videos/is-video-gone';
+import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
+import { WatchLook, type Look } from '../../../lib/video-watches/watch-look';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
+import type { CommentsPanel } from '../../video-comments/CommentsPanel';
+import { VideoPostingContext, type VideoPosting } from '../../video-post/video-posting';
 import type { PageParts } from '../FeedPage';
 import type { PageScrubber } from '../PageScrubber';
 
@@ -22,12 +28,33 @@ type TrustRequest =
 const untouched = () => ({
   account: 1,
   focused: true,
+  /** The videos whose pages were drawn, once for each time. */
+  drawn: [] as string[],
   /** This phone's queue, and the server's list for the climb. */
   posts: [] as PostView[],
   rows: [] as ClimbVideo[],
   askedForRows: [] as boolean[],
-  links: async (): Promise<unknown> => null,
+  /** Where a video plays from. */
+  links: async (_id: string): Promise<unknown> => null,
   linksAsked: 0,
+  /** The ids of every request for several at once. A server that doesn't know the question throws. */
+  batches: [] as (readonly string[])[],
+  batch: null as ((ids: readonly string[]) => Promise<{ id: string; playback: unknown }[]>) | null,
+  /** How the server answers for a page of the feed, by where it goes on from. */
+  feed: async (_after: string | null): Promise<unknown> => null,
+  feedAsked: [] as unknown[],
+  /** On mobile data. */
+  isMetered: false,
+  /** The analytics events that went out. */
+  tracked: [] as { name: string; properties: unknown }[],
+  /** The climb's own list, and how it stands. */
+  climbList: { items: [] as VideoCardItem<BetaLink>[], isKnown: true, isError: false, isRefetching: false },
+  /** A climber's, a page at a time. */
+  climberList: { rows: [] as ClimbVideo[], isKnown: true, hasMore: false, isLoadingMore: false, isError: false },
+  /** Null for whoever can't post a video. */
+  posting: null as VideoPosting | null,
+  /** Whether a link opens over there. */
+  linkOpens: true,
   deleted: [] as string[],
   remove: async () => true as unknown,
   done: [] as string[],
@@ -50,6 +77,14 @@ const untouched = () => ({
   /** Whether this phone knows the climb, and the line and place its sheet was opened with. */
   knowsClimb: true,
   climbSheet: null as { line: string; place: string | null } | null,
+  isSignedIn: true,
+  /** The likes that were sent, true for one and false to take it back, and how the server answers. */
+  votes: [] as boolean[],
+  votedOn: null as object | null,
+  vote: async (wantVoted: boolean) => ({ userVote: wantVoted ? 1 : null, upvotes: wantVoted ? 1 : 0 }) as unknown,
+  haptics: 0,
+  /** The lists that were asked for again. */
+  refreshed: [] as string[],
   /** What only has an OK. */
   told: [] as string[],
   /** The words under those, in the same order. */
@@ -58,12 +93,40 @@ const untouched = () => ({
   sent: [] as unknown[][],
   toldSentry: [] as unknown[],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
+  /** Whether this climber can read and write comments at all. */
+  commentsOpen: false,
+  /** They reported the video, so it is out of their sight. */
+  isReported: false,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
+  /** What the watch history got, and for which account. */
+  watched: [] as { look: Look; account: number }[],
+  /** How often it was told to send that without waiting. */
+  flushes: 0,
+  clock: Date.parse('2026-12-25T18:00:00.000Z'),
+  /** The Allow under which how they watch may be kept. Null for none, undefined while nobody knows. */
+  detailAllow: 'first' as string | null | undefined,
 });
+
+const consent = new Set<() => void>();
+/** They turn analytics on or off, wherever they are, or this phone asks for their answer again. */
+export const allowAnalytics = (allow: string | null | undefined) => {
+  app.detailAllow = allow;
+  consent.forEach((listener) => listener());
+};
 
 /** What the player's tests read back from the app around it, and what they set in it. */
 export const app = untouched();
 export const resetApp = () => void Object.assign(app, untouched());
+
+const NOBODY: ReadonlySet<string> = new Set();
+/** The same function for the same list, as in the app. */
+const asksMore = new Map<string, () => void>();
+const moreOf = (userId: string, limit?: number) => {
+  const key = `${userId}, ${limit}`;
+  const ask = asksMore.get(key) ?? (() => void app.done.push(`more of ${key}`));
+  asksMore.set(key, ask);
+  return ask;
+};
 
 const request =
   (name: TrustRequest) =>
@@ -71,6 +134,12 @@ const request =
     app.sent.push([name, ...asked]);
     return (await app.server[name]?.()) ?? true;
   };
+
+const vote = ({ wantVoted, ...what }: { wantVoted: boolean }) => {
+  app.votes.push(wantVoted);
+  app.votedOn = what;
+  return app.vote(wantVoted);
+};
 
 /** A page with only its buttons and words. `stage` is there when it is somebody's page, and not an empty one. */
 const Page = ({ names, menu, onClose, words, plays }: PageParts & { words?: string; plays?: boolean }) => (
@@ -98,9 +167,31 @@ export const modules = {
     isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
   },
   requests: {
-    climbVideoPlayback: () => {
+    climbVideoPlayback: (id: string) => {
       app.linksAsked += 1;
-      return app.links();
+      return app.links(id);
+    },
+    climbVideoPlaybacks: async (ids: readonly string[]) => {
+      app.batches.push(ids);
+      if (app.batch) {
+        return app.batch(ids);
+      }
+      // One that may not be watched is left out. Whatever else goes wrong goes wrong for all of them.
+      const answers = ids.map(async (id) => {
+        try {
+          return [{ id, playback: await app.links(id) }];
+        } catch (error) {
+          if (isVideoGone(error)) {
+            return [];
+          }
+          throw error;
+        }
+      });
+      return (await Promise.all(answers)).flat();
+    },
+    climbVideoFeed: (_board: object, after: string | null, first?: number) => {
+      app.feedAsked.push(first === undefined ? after : { after, first });
+      return app.feed(after);
     },
     climbVideoBoards: request('climbVideoBoards'),
     setClimbVideoBoard: request('setClimbVideoBoard'),
@@ -110,7 +201,10 @@ export const modules = {
     },
   },
   posts: {
-    useVideoPost: (id: string) => app.posts.find((post) => post.id === id) ?? null,
+    useVideoPost: (id: string) => {
+      app.drawn.push(id);
+      return app.posts.find((post) => post.id === id) ?? null;
+    },
     useVideoPosts: () => app.posts,
     videoPostActions: {
       discard: (id: string) => app.done.push(`discard ${id}`),
@@ -126,6 +220,40 @@ export const modules = {
       app.askedForRows.push(enabled);
       return { rows: enabled ? app.rows : [] };
     },
+  },
+  betaVideos: {
+    useBetaVideos: (boardName: string, climb: string) => ({
+      ...app.climbList,
+      refetch: () => app.done.push(`the videos of ${boardName} ${climb} again`),
+    }),
+  },
+  hostedOfClimber: {
+    useHostedOfClimber: (userId: string, limit?: number) => ({
+      ...app.climberList,
+      posts: app.posts,
+      gone: NOBODY,
+      isRefetching: false,
+      loadMore: moreOf(userId, limit),
+      refetch: () => app.done.push(`the videos of ${userId} again`),
+    }),
+  },
+  postHost: {
+    VideoPostHost: ({ children }: { children: ReactNode }) => (
+      <VideoPostingContext value={app.posting}>{children}</VideoPostingContext>
+    ),
+  },
+  openLink: {
+    openBetaLink: async ({ link }: BetaLink) => {
+      app.done.push(`open ${link}`);
+      return app.linkOpens;
+    },
+  },
+  linkCard: {
+    BETA_CARD_WIDTH: 108,
+    detectPlatform: (link: string) => ({ name: link.includes('tiktok') ? 'tiktok' : 'instagram' }),
+    BetaVideoCardView: ({ link, onPress }: { link: BetaLink; onPress: () => void }) => (
+      <button onClick={onPress}>{`@${link.foreign_username}`}</button>
+    ),
   },
   getVideo: {
     useGetVideo: () => ({
@@ -156,9 +284,13 @@ export const modules = {
         ? { wallUuid: app.wall.uuid, whereabouts: { ownerId: app.wall.ownerId } }
         : undefined,
   },
-  boards: {
+  hooks: {
+    useVote: () => ({ mutateAsync: vote }),
     useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
   },
+  auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn }) },
+  connectivity: { getConnectivitySnapshot: () => ({ effectiveOffline: app.isOffline }) },
+  haptics: { hapticSelection: () => {}, hapticError: () => {}, hapticLight: () => void (app.haptics += 1) },
   /** So has Change board. */
   changeBoard: {
     useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({
@@ -177,10 +309,21 @@ export const modules = {
       seeWhy: () => app.done.push('see why'),
       seeRules: () => app.done.push('see the rules'),
       working: null,
-      isHidden: false,
+      isHidden: app.isReported,
       isCovered: false,
       sheets: null,
     }),
+  },
+  /** The comments on a video, with a row of buttons for what they do to the player. They have a test of their own. */
+  comments: {
+    CommentsPanel: ({ at, video, on, countBy, onOpenProfile, onClosed }: ComponentProps<typeof CommentsPanel>) => (
+      <section aria-label={`Comments on ${on.entityId}${video.isMine ? ', theirs' : ''}`} data-at={at?.commentUuid}>
+        <button onClick={() => countBy(1)}>one more comment</button>
+        <button onClick={() => countBy(1)(false)}>one that fails</button>
+        <button onClick={() => onOpenProfile('user-3')}>face in the comments</button>
+        <button onClick={onClosed}>close the comments</button>
+      </section>
+    ),
   },
   topBar: {
     CompareTopBar: ({ title, subtitle, menu, onClose }: CompareTopBarProps) => (
@@ -229,8 +372,16 @@ export const modules = {
   },
   scrubber: {
     SCRUBBER_ABOVE: 34,
-    PageScrubber: ({ elapsed, total, onGrab, onSeek, onRelease, onCutOff }: ComponentProps<typeof PageScrubber>) => (
-      <div data-testid="scrubber">
+    PageScrubber: ({
+      elapsed,
+      total,
+      disabled,
+      onGrab,
+      onSeek,
+      onRelease,
+      onCutOff,
+    }: ComponentProps<typeof PageScrubber>) => (
+      <div data-testid="scrubber" data-disabled={disabled}>
         {`${elapsed} of ${total}`}
         <button aria-label="grab the line" onClick={onGrab} />
         <button onClick={() => onSeek(9)}>go to 9</button>
@@ -241,6 +392,27 @@ export const modules = {
   },
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  },
+  metered: { useIsMetered: () => app.isMetered },
+  analytics: { track: (name: string, properties: unknown) => void app.tracked.push({ name, properties }) },
+  consent: { isAttributionAuthorityGranted: () => typeof app.detailAllow === 'string' },
+  watches: {
+    videoWatches: { flush: () => void (app.flushes += 1) },
+    createWatchLook: () =>
+      new WatchLook({
+        now: () => app.clock,
+        detailAllow: () => app.detailAllow,
+        onConsent: (listener) => {
+          consent.add(listener);
+          return () => consent.delete(listener);
+        },
+        keep: (look, account) => app.watched.push({ look, account }),
+      }),
+  },
+  textAction: {
+    TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
+      <button onClick={onPress}>{label}</button>
+    ),
   },
   compareText: {
     CompareText: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) => (

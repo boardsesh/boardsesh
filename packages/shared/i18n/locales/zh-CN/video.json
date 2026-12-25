@@ -415,7 +415,9 @@
     "addToQueue": "加入队列",
     "inQueue": "已在你的队列中",
     "openClimb": "打开线路",
-    "openGym": "打开{{gym}}"
+    "openGym": "打开{{gym}}",
+    "like": "点赞",
+    "likeOffline": "你已离线。点赞需要网络。"
   },
   "place": {
     "which": "哪块训练板？",
@@ -435,6 +437,30 @@
     "notSaved": "没有保存成功，请重试。",
     "change": "更换训练板"
   },
+  "pager": {
+    "next": "下一段视频",
+    "toEnd": "最后一页",
+    "previous": "上一段视频",
+    "position": "第 {{number}} 段视频，共 {{total}} 段",
+    "number": "第 {{number}} 段视频",
+    "endOfClimb": "{{climb}} 的视频都在这里了",
+    "endOfClimber": "{{name}} 的视频都在这里了",
+    "endOfYours": "你的视频都在这里了",
+    "endOfTheirs": "这位攀岩者的视频都在这里了",
+    "moreOn_one": "{{where}} 上还有 {{count}} 段",
+    "moreOn_other": "{{where}} 上还有 {{count}} 段",
+    "both": "Instagram 和 TikTok",
+    "failed": "其余视频没能加载。",
+    "upToDate": "最新视频都看完了",
+    "why": {
+      "tried": "你试过这条线路",
+      "followed": "你关注了 {{name}}",
+      "followedUnnamed": "你关注了这位岩友",
+      "level": "{{angle}}° 适合你的难度",
+      "layout": "和你的布局相同",
+      "boardType": "另一种 {{board}} 布局"
+    }
+  },
   "settings": {
     "title": "视频",
     "offer": "在攀爬日志中显示“对比尝试”",
@@ -444,6 +470,9 @@
     "offerAddVideoFooter": "记录线路后显示一周。",
     "editorTabs": "编辑器中的标签页",
     "editorTabsFooter": "隐藏从不使用的标签页。改变主意时，恢复默认值即可。",
+    "rail": "视频旁的按钮",
+    "railClimb": "线路图片",
+    "railFooter": "隐藏的按钮会移到 ⋯。快速点按两下仍可给视频点赞，点按线路名称仍可打开线路。",
     "firstSticker": "第一个贴纸",
     "firstStickerFooter": "它一开始就在视频上。只有 Instagram 会收到它。",
     "saved": "你的对比",
@@ -455,7 +484,33 @@
     "size": "占用空间",
     "deleteAll": "删除所有对比",
     "deleteAllTitle": "删除所有对比？",
-    "deleteAllBody": "你对齐过的动作也会一并删除。照片中的视频会保留。"
+    "deleteAllBody": "你对齐过的动作也会一并删除。照片中的视频会保留。",
+    "watching": "观看记录",
+    "watched": "记住我看过的视频",
+    "watchedWhy": "这样我们就能向你展示还没看过的视频。其他人看不到你看过什么。",
+    "watchedKept": "我们会保存你看过哪些视频以及观看时间，也会保存你的观看方式：看到哪里、看了多久、重播和慢放，以及是否打开了线路或在训练板上点亮了它。",
+    "watchedKeptOnly": "我们会保存你看过哪些视频以及观看时间，不会保存你的观看方式。",
+    "watchedOff": "关闭期间，我们不会记住你看了哪些视频。",
+    "watchedOffline": "请联网后更改。",
+    "watchedFailed": "没能加载。",
+    "watchedNotSaved": "没能保存，请重试。",
+    "turnOff": "关闭并清除",
+    "turnOffTitle": "不再记住你看过的视频？",
+    "turnOffBody": "这也会清除我们目前记住的内容。你可以随时重新开启。",
+    "clearWatched": "清除我看过的记录",
+    "clearWatchedTitle": "清除你看过的记录？",
+    "clearWatchedBody": "我们会忘记你到目前为止看过的所有视频。此操作无法撤销。",
+    "watchedCleared": "已清除你看过的记录。",
+    "watchedNotCleared": "没能清除，请重试。",
+    "notices": "通知",
+    "noticesLikes": "我的视频收到的点赞",
+    "noticesComments": "我的视频收到的评论和给我的回复",
+    "noticesPush": "评论和回复的推送",
+    "noticesWhy": "前两项对应应用内的铃铛。推送不会引用评论内容，点赞也不会触发推送。",
+    "noticesCommentsFirst": "请先开启评论和回复。",
+    "noticesPhoneOff": "这部手机已关闭 Boardsesh 的通知。",
+    "noticesAllow": "允许通知",
+    "noticesOpenSettings": "打开设置"
   },
   "report": {
     "title": "举报视频",
@@ -497,15 +552,18 @@
   "rules": {
     "title": "发布之前",
     "agree": "同意",
-    "public": "视频是公开的，除非你的账号或这面 Spraywall 设为私密。",
+    "public": "视频和评论是公开的，除非你的账号或这面 Spraywall 设为私密。",
     "people": "请征得所有能认出来的人同意。如果是孩子，请问家长。",
-    "reports": "岩友可以举报视频。违反规则的视频会被我们移除。",
+    "reports": "岩友可以举报视频或评论。违反规则的内容会被我们移除。",
     "read": "阅读规则",
     "see": "查看规则",
     "newer": "规则刚刚更新。请阅读后再同意。",
     "busy": "操作太频繁，请一分钟后再试。",
     "failed": "未能保存，请重试。",
-    "offline": "请联网后同意。"
+    "offline": "请联网后同意。",
+    "commentTitle": "评论之前",
+    "commentKind": "请友善。不要仇恨、威胁或泄露私人信息。",
+    "commentPeople": "也要发布视频？请征得所有能认出来的人同意。如果是孩子，请问家长。"
   },
   "takenDown": {
     "title": "已移除",
@@ -548,6 +606,7 @@
     "empty": "没有等待审核的视频",
     "adminsOnly": "只有管理员能看到这里。",
     "loadFailed": "举报未能加载。",
+    "notYet": "我们的服务器暂时还不能显示这里。请稍后再试。",
     "up": "目前在线路上可见",
     "hidden": "审核期间已隐藏",
     "offWall": "已被 Spraywall 的主人移除",
@@ -555,7 +614,7 @@
     "count_one": "{{count}} 条举报",
     "count_other": "{{count}} 条举报",
     "since": "{{when}}收到",
-    "stopped": "{{name}} 不能发布视频",
+    "stopped": "{{name}} 不能发布或评论视频",
     "stops": "不能发布视频的岩友",
     "appeal": "{{name}} 请求重新审核",
     "decide": "处理",
@@ -566,7 +625,7 @@
     "close": "关闭举报",
     "stop": "禁止 {{name}} 发布",
     "stopTitle": "禁止 {{name}} 发布？",
-    "stopBody": "已发布的视频会保留。",
+    "stopBody": "已发布的视频和评论会保留。",
     "stopConfirm": "禁止发布",
     "allow": "允许 {{name}} 发布",
     "allowShort": "允许发布",
@@ -605,6 +664,50 @@
       "nothing": "无需处理",
       "what": "你做了什么？",
       "whoReads": "只有管理员能看到。"
+    },
+    "comments": {
+      "title": "被举报的评论",
+      "empty": "没有等待审核的评论",
+      "on": {
+        "climb_video": "在视频下",
+        "climb": "在线路下",
+        "tick": "在攀爬记录下",
+        "session": "在攀爬活动下",
+        "playlist_climb": "在线路清单下",
+        "board": "在训练板下",
+        "gym": "在岩馆下",
+        "proposal": "在提议下",
+        "comment": "在评论下",
+        "other": "在其他地方"
+      },
+      "opens": "打开页面",
+      "noVideo": "你不能观看这个视频",
+      "noVideoBody": "它可能已隐藏、删除或被屏蔽。",
+      "repliesTo": "回复：{{words}}",
+      "gone": "已经不在了",
+      "saidThen": "当时写的是：{{words}}",
+      "counted": "前 {{count}} 条举报中",
+      "reason": {
+        "abuse": "仇恨、威胁或霸凌",
+        "sexual": "裸露或色情",
+        "childOrPrivate": "涉及儿童或私人信息",
+        "spam": "垃圾信息",
+        "other": "其他"
+      },
+      "remove": "移除",
+      "keep": "保留",
+      "removed": "已移除",
+      "kept": "已保留",
+      "removeTitle": "移除这条评论？",
+      "removeBody": "所有人都不会再看到它，也无法恢复。下面的回复会保留，我们不会通知任何人。"
     }
+  },
+  "comments": {
+    "title": "评论",
+    "addTime": "添加 {{time}}",
+    "goTo": "跳到 {{time}}",
+    "height": "评论区高度",
+    "half": "半屏",
+    "most": "接近全屏"
   }
 }

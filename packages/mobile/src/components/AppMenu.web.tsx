@@ -146,10 +146,9 @@ export function AppMenu(props: AppMenuProps) {
   const openingFocusRef = useRef<HTMLElement | null>(null);
   const openRequestRef = useRef(0);
   const resolved = useMemo(() => resolveMenuActions(actions), [actions]);
-  const longPressMenuKey = props.trigger === 'longPress' ? props.menuKey : undefined;
   const hasRows = resolved.length > 0;
-  const currentMenuRef = useRef({ key: longPressMenuKey, hasRows });
-  currentMenuRef.current = { key: longPressMenuKey, hasRows };
+  const currentMenuRef = useRef({ key: props.menuKey, hasRows });
+  currentMenuRef.current = { key: props.menuKey, hasRows };
   const openedMenuRef = useRef<{ key: string | undefined; anchor: WindowAnchorPoint } | null>(null);
   const openMenu = useCallback(
     (point?: WindowAnchorPoint) => {
@@ -225,7 +224,7 @@ export function AppMenu(props: AppMenuProps) {
     openedMenuRef.current = null;
     openingFocusRef.current = null;
     setVisible(false);
-  }, [longPressMenuKey]);
+  }, [props.menuKey]);
   useEffect(
     () => () => {
       openRequestRef.current++;

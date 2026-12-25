@@ -4,10 +4,12 @@ import { boardClimbs, boardClimbStats, hostedBetaVideos as videos, userProfiles,
 import type { ClimbVideo, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { openableClimbCondition } from '../../../services/hosted-beta/admission';
+import { videoLikeFields } from '../../../services/hosted-beta/likes';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { describeRemoval } from '../../../services/hosted-beta/take-down';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
+import { countVideoComments } from './comments';
 
 type Page = { limit: number; offset?: number; hasPosters?: boolean };
 
@@ -24,7 +26,7 @@ export const accountFields = {
  * Videos with everything that a ClimbVideo says. Add the WHERE. Without
  * `opensClimb` the name, the layout and the grade of the climb are always there.
  */
-export function selectVideos(isWatchable: SQL<boolean>, opensClimb?: SQL) {
+export function selectVideos(isWatchable: SQL<boolean>, viewerId: string | null, opensClimb?: SQL) {
   return (
     db
       .select({
@@ -34,6 +36,7 @@ export function selectVideos(isWatchable: SQL<boolean>, opensClimb?: SQL) {
         layoutId: boardClimbs.layoutId,
         difficulty: consensusDifficultyExpr,
         climber: accountFields,
+        ...videoLikeFields(viewerId),
       })
       .from(videos)
       .innerJoin(users, eq(users.id, videos.userId))
@@ -66,9 +69,10 @@ export const describeClimber = ({ id, name, image, displayName, avatarUrl }: Nam
 
 /** Also says why a video is hidden. Only its climber and the admins' queue ever get to a row like that. */
 export function describeVideo(
-  { video, isWatchable, climbName, layoutId, difficulty, climber }: VideoRow,
+  { video, isWatchable, climbName, layoutId, difficulty, climber, likeCount, viewerLiked }: VideoRow,
   viewerId: string | null,
   onBoard: BoardOnVideo | undefined,
+  commentCount = 0,
 ): ClimbVideo {
   return {
     id: video.id,
@@ -91,24 +95,33 @@ export function describeVideo(
     posterUrl: isWatchable ? signPlayback(video).smallPosterUrl : null,
     board: onBoard?.board ?? null,
     namesLostBoard: onBoard?.namesLostBoard ?? false,
+    likeCount,
+    viewerLiked,
+    commentCount,
     ...describeRemoval(video),
   };
 }
 
-/** The videos in `scope` that this viewer may know about, without the Worker. One query, and one more for the boards. */
+/**
+ * The videos in `scope` that this viewer may know about, without the Worker. One query,
+ * and one more for the boards and one for the comments.
+ */
 export async function listVideos(
   viewerId: string | null,
   scope: SQL | undefined,
   { limit, offset = 0, hasPosters = true }: Page,
 ): Promise<ClimbVideo[]> {
   const isWatchable = hasPosters ? climbVideoWatchableCondition(viewerId) : sql<boolean>`false`;
-  const rows = await selectVideos(isWatchable, openableClimbCondition(viewerId))
+  const rows = await selectVideos(isWatchable, viewerId, openableClimbCondition(viewerId))
     .where(and(scope, climbVideoListedCondition(viewerId)))
     // Whatever is not ready is the viewer's own. The id makes the order total, so
     // pages neither repeat nor skip two videos posted in the same moment.
     .orderBy(sql`${videos.status} = 'READY'`, desc(videos.postedAt), desc(videos.id))
     .limit(limit)
     .offset(offset);
-  const boards = await boardsOnVideos(rows, viewerId);
-  return rows.map((row) => describeVideo(row, viewerId, boards.get(row.video.id)));
+  const [boards, commentCounts] = await Promise.all([
+    boardsOnVideos(rows, viewerId),
+    countVideoComments(rows, viewerId),
+  ]);
+  return rows.map((row) => describeVideo(row, viewerId, boards.get(row.video.id), commentCounts.get(row.video.id)));
 }

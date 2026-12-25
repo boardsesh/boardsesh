@@ -7,13 +7,14 @@ import { myRow, post, row, UPLOADING } from './fixture';
 
 describe('a video as a card shows it', () => {
   it("is what the server says about someone else's", () => {
-    expect(shownRow(row())).toEqual({
+    expect(shownRow(row({ likeCount: 12, viewerLiked: true, commentCount: 3, layoutId: 8 }))).toEqual({
       id: 'video-1',
       board: null,
       namesLostBoard: false,
       climb: {
         boardName: 'kilter',
         uuid: 'climb-1',
+        layoutId: 8,
         name: 'Floats Your Boat',
         difficulty: '6a/V3',
         angle: 40,
@@ -26,6 +27,8 @@ describe('a video as a card shows it', () => {
       size: { width: 720, height: 1280 },
       hasAudio: true,
       posterUrl: 'https://videos/video-1.jpg?signed',
+      like: { liked: true, count: 12 },
+      commentCount: 3,
       post: null,
     });
   });
@@ -33,13 +36,14 @@ describe('a video as a card shows it', () => {
   it('is what the queue says about one the server has not answered about yet', () => {
     const queued = post({ edit: { ...defaultEdit(20_000), trim: { startMs: 2_000, endMs: 9_500 } } });
     expect(shownPost(queued)).toMatchObject({
-      climb: { name: 'Floats Your Boat', difficulty: null, angle: 40 },
+      climb: { name: 'Floats Your Boat', layoutId: null, difficulty: null, angle: 40 },
       stage: UPLOADING,
       isMine: true,
       climber: null,
       // The part they kept, not the whole clip.
       seconds: 7.5,
       posterUrl: null,
+      like: { liked: false, count: 0 },
       post: queued,
     });
   });

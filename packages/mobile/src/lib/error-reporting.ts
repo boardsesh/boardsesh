@@ -18,15 +18,35 @@ import {
 } from './graphql/extract-error-message';
 import { renamedWords, requestFingerprint, valueWithoutRequest, withoutRequest } from './graphql/without-request';
 
+/** The mutations in `@boardsesh/graphql/operations/climb-video-watches`, by the names in their documents. */
+const WATCH_MUTATIONS = ['SaveClimbVideoWatches', 'SetVideoWatchHistory', 'ClearClimbVideoWatches'];
+
 // Re-exported so the public reporting surface (`{ ErrorReportContext }` from
 // './error-reporting') is unchanged; the type itself lives in './sentry' to keep
 // the dependency one-directional.
 export type { ErrorReportContext };
 
 /**
+ * A request of graphql-request that fails carries all it sent, in its message too: here every video this
+ * climber just watched, or that they wanted it forgotten. None of that goes to error tracking.
+ */
+function tellsWhatTheyWatched(error: unknown): boolean {
+  const { cause } = (error ?? {}) as { cause?: unknown };
+  return [error, cause].some((each) => {
+    const { message, request } = (each ?? {}) as { message?: unknown; request?: { query?: unknown } };
+    return [each, message, request?.query].some(
+      (text) => typeof text === 'string' && WATCH_MUTATIONS.some((name) => text.includes(name)),
+    );
+  });
+}
+
+/**
  * Report an error to Sentry if it is active, and to xprem's Observe. No-op for
  * either destination that is inactive. The optional context lets callers attach
  * triage data such as source, board path, or HTTP status.
+ *
+ * Neither hears about a failed send of what a climber watched, nor about a failed switch or Clear of it, whoever
+ * reports it.
  *
  * Both destinations hang off this one funnel deliberately. Everything the
  * filters in `reportHandledError` already dropped (cancellations, expected auth
@@ -40,6 +60,9 @@ export type { ErrorReportContext };
  * code or status (`./graphql/without-request`). Those group by operation and code.
  */
 export function reportError(error: unknown, context?: ErrorReportContext): void {
+  if (tellsWhatTheyWatched(error)) {
+    return;
+  }
   // A call this bundle refused on a database a newer bundle migrated
   // (db/refused-database). The init chain reports that state once, under the kind
   // below; every later refusal is the same fact again, from whichever screen
@@ -211,6 +234,7 @@ const breadcrumbedDiscoveryThrottles = new WeakSet<object>();
  *   - calls refused because the offline database belongs to a newer bundle are
  *     dropped entirely, by `reportError` itself — the init chain reports that
  *     state once,
+ *   - a failed send of what a climber watched is dropped entirely, also by `reportError`,
  *   - expected auth-required GraphQL failures are dropped entirely,
  *   - expected beta-attach validation rejections are dropped entirely,
  *   - expected board-account credential rejections (wrong password, already
