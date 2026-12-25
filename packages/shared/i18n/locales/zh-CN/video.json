@@ -742,7 +742,22 @@
     "chooseLog": "为所选视频选择一条记录。这里只显示角度和方向一致的记录。",
     "noLogs": "没有匹配的记录。请先记录一次尝试，或选择角度和方向相同的视频。",
     "changeFailed": "部分更改未保存。请检查视频后重试。",
-    "unavailable": "无法打开视频。请检查文件、可用空间和云端连接。"
+    "unavailable": "无法打开视频。请检查文件、可用空间和云端连接。",
+    "record": "录制",
+    "import": "导入视频",
+    "stop": "停止并保存",
+    "again": "录制下一次尝试",
+    "cameraNotice": "允许使用相机，即可在这里录制你的尝试。",
+    "allowCamera": "允许使用相机",
+    "flip": "切换相机",
+    "filming": "录制中 · {{time}}",
+    "saved": "已保存 · {{number}}",
+    "cameraFailed": "未能保存这次录制。请检查相机权限和可用空间。",
+    "silent": "视频录制不含声音。录制时请保持此页面打开。",
+    "save": "保存更改",
+    "original": "剪辑会保留完整原视频。",
+    "importPartial": "已保存 {{saved}} 个，共 {{total}} 个。请检查其他视频和可用空间。",
+    "importFailed": "无法导入视频。请检查可用空间后重试。"
   },
   "archiveCompare": {
     "beta": "与 Beta 对比",

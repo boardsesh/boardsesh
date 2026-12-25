@@ -742,7 +742,22 @@
     "chooseLog": "Wähle einen Eintrag für die ausgewählten Videos. Winkel und Richtung müssen übereinstimmen.",
     "noLogs": "Kein passender Eintrag. Trag einen Versuch ein oder wähle Videos mit gleichem Winkel und gleicher Richtung.",
     "changeFailed": "Einige Änderungen wurden nicht gespeichert. Prüfe deine Videos und versuche es erneut.",
-    "unavailable": "Video lässt sich nicht öffnen. Prüfe die Datei, den freien Speicher und die Cloud-Verbindung."
+    "unavailable": "Video lässt sich nicht öffnen. Prüfe die Datei, den freien Speicher und die Cloud-Verbindung.",
+    "record": "Aufnehmen",
+    "import": "Videos importieren",
+    "stop": "Stoppen und speichern",
+    "again": "Nächsten Versuch aufnehmen",
+    "cameraNotice": "Erlaube den Kamerazugriff, um deine Versuche hier zu filmen.",
+    "allowCamera": "Kamerazugriff erlauben",
+    "flip": "Kamera wechseln",
+    "filming": "Aufnahme · {{time}}",
+    "saved": "Hier gespeichert · {{number}}",
+    "cameraFailed": "Aufnahme nicht gespeichert. Prüfe den Kamerazugriff und freien Speicher.",
+    "silent": "Die Kamera nimmt ohne Ton auf. Lass diesen Bildschirm beim Filmen geöffnet.",
+    "save": "Änderungen speichern",
+    "original": "Beim Kürzen bleibt dein Original erhalten.",
+    "importPartial": "{{saved}} von {{total}} gespeichert. Prüfe die übrigen Videos und den freien Speicher.",
+    "importFailed": "Import fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut."
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",

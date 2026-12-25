@@ -7,6 +7,7 @@ import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera-module';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -14,6 +15,8 @@ import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
+import { RecordAttempts } from './RecordAttempts';
+import { importAttempts } from './attempt-import';
 import { AttachAttempts } from './AttachAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
@@ -34,6 +37,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const [selected, setSelected] = useState<Attempt[]>([]);
   const [attaching, setAttaching] = useState(false);
   const [watching, setWatching] = useState<Viewing | null>(null);
+  const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const working = useRef(false);
@@ -58,6 +62,18 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     },
     [archive],
   );
+
+  const pick = () => {
+    void run(async () => {
+      const { saved, total } = await importAttempts(archive, project);
+      if (saved > 0) {
+        setFilters({ thisLog: project.tickUuid !== null });
+      }
+      if (saved < total) {
+        setProblem(t('attempts.importPartial', { saved, total }));
+      }
+    }, t('attempts.importFailed'));
+  };
 
   const watch = useCallback(
     (attempt: Attempt) => {
@@ -105,7 +121,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     }
   }, []);
   useEffect(() => {
-    if (!focused || !(watching || attaching || busy)) {
+    if (!focused || !(attaching || busy)) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -113,7 +129,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
       return true;
     });
     return () => back.remove();
-  }, [focused, watching, attaching, busy, cancel]);
+  }, [focused, attaching, busy, cancel]);
 
   const toggle = useCallback((attempt: Attempt) => {
     if (!working.current) {
@@ -131,8 +147,21 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
 
   const indicator = loading ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null;
   const content = () => {
+    if (camera) {
+      return <RecordAttempts project={project} archive={archive} onClose={() => setCamera(false)} />;
+    }
     if (watching) {
-      return <WatchAttempt {...watching} onClose={cancel} />;
+      return (
+        <WatchAttempt
+          {...watching}
+          archive={archive}
+          onClose={cancel}
+          onSaved={(updated) => {
+            setSelected((before) => before.map((clip) => (clip.id === updated.id ? updated : clip)));
+            cancel();
+          }}
+        />
+      );
     }
     if (attaching) {
       return <AttachAttempts project={project} clips={selected} onLink={attach} onCancel={cancel} busy={busy} />;
@@ -164,6 +193,30 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
               <Text variant="subheadline" color={systemColors.secondaryLabel}>
                 {t('attempts.private')}
               </Text>
+              <View style={styles.row}>
+                {isBoardCodeScannerAvailable() ? (
+                  <Button
+                    title={t('attempts.record')}
+                    icon="video"
+                    disabled={busy}
+                    testID="record-attempt"
+                    onPress={() => {
+                      if (!working.current) {
+                        setProblem(undefined);
+                        setFilters({ thisLog: project.tickUuid !== null });
+                        setCamera(true);
+                      }
+                    }}
+                  />
+                ) : null}
+                <Button
+                  title={t('attempts.import')}
+                  variant="tonal"
+                  onPress={pick}
+                  disabled={busy}
+                  testID="import-attempts"
+                />
+              </View>
               <Filters angles={angles} fromLog={project.tickUuid !== null} filters={filters} setFilters={setFilters} />
             </View>
           }

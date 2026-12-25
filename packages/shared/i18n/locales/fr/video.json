@@ -742,7 +742,22 @@
     "chooseLog": "Choisis une entrée pour les vidéos sélectionnées. Seuls les angles et les sens identiques s’affichent.",
     "noLogs": "Aucune entrée correspondante. Note un essai ou choisis des vidéos au même angle et dans le même sens.",
     "changeFailed": "Certains changements n’ont pas été enregistrés. Vérifie tes vidéos et réessaie.",
-    "unavailable": "Impossible d’ouvrir cette vidéo. Vérifie le fichier, l’espace libre et ta connexion au cloud."
+    "unavailable": "Impossible d’ouvrir cette vidéo. Vérifie le fichier, l’espace libre et ta connexion au cloud.",
+    "record": "Filmer",
+    "import": "Importer des vidéos",
+    "stop": "Arrêter et enregistrer",
+    "again": "Filmer l’essai suivant",
+    "cameraNotice": "Autorise l’accès à la caméra pour filmer tes essais ici.",
+    "allowCamera": "Autoriser la caméra",
+    "flip": "Changer de caméra",
+    "filming": "Enregistrement · {{time}}",
+    "saved": "Enregistrés ici · {{number}}",
+    "cameraFailed": "Prise non enregistrée. Vérifie l’accès à la caméra et l’espace libre.",
+    "silent": "Les vidéos sont filmées sans son. Garde cet écran ouvert pendant la prise.",
+    "save": "Enregistrer",
+    "original": "Le découpage conserve ta vidéo originale.",
+    "importPartial": "{{saved}} sur {{total}} enregistrés. Vérifie les autres vidéos et l’espace libre.",
+    "importFailed": "Impossible d’importer les vidéos. Vérifie l’espace libre et réessaie."
   },
   "archiveCompare": {
     "beta": "Comparer avec une beta",

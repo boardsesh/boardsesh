@@ -36,15 +36,21 @@ function withTrim(edit: VideoEdit, trim: VideoTrim): VideoEdit {
 
 /**
  * Drags one end of the trim. It stops three seconds short of the other end and at the ends of the clip.
- * Pulled more than 60 seconds away, it brings the other end along.
+ * Only hosted posts limit a cut to 60 seconds. Private edits may keep the whole clip.
  */
-export function moveTrim(edit: VideoEdit, clipMs: number, handle: TrimHandle, toMs: number): VideoEdit {
+export function moveTrim(
+  edit: VideoEdit,
+  clipMs: number,
+  handle: TrimHandle,
+  toMs: number,
+  maxDuration = LONGEST_MS,
+): VideoEdit {
   const { startMs, endMs } = edit.trim;
   const [lowest, highest] = reach(edit, clipMs, handle);
   const to = clamp(Math.round(toMs), lowest, highest);
   return handle === 'start'
-    ? withTrim(edit, { startMs: to, endMs: Math.min(endMs, to + LONGEST_MS) })
-    : withTrim(edit, { startMs: Math.max(startMs, to - LONGEST_MS), endMs: to });
+    ? withTrim(edit, { startMs: to, endMs: Math.min(endMs, to + maxDuration) })
+    : withTrim(edit, { startMs: Math.max(startMs, to - maxDuration), endMs: to });
 }
 
 /** Picks the cover: always a frame of what is kept. */
@@ -88,7 +94,13 @@ export function reach(edit: VideoEdit, clipMs: number, control: EditControl): [l
 }
 
 /** Moves a control by a step, for the nudge buttons and for a screen reader's swipe up and down. */
-export function nudge(edit: VideoEdit, clipMs: number, control: EditControl, byMs: number): VideoEdit {
+export function nudge(
+  edit: VideoEdit,
+  clipMs: number,
+  control: EditControl,
+  byMs: number,
+  maxDuration = LONGEST_MS,
+): VideoEdit {
   const to = controlTime(edit, control) + byMs;
-  return control === 'cover' ? moveCover(edit, to) : moveTrim(edit, clipMs, control, to);
+  return control === 'cover' ? moveCover(edit, to) : moveTrim(edit, clipMs, control, to, maxDuration);
 }

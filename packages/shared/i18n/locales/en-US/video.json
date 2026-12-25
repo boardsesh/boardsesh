@@ -742,7 +742,22 @@
     "chooseLog": "Pick one entry for the selected videos. Only matching angles and directions appear.",
     "noLogs": "No matching logs. Log a try first or select videos at the same angle and direction.",
     "changeFailed": "Couldn’t save every change. Check your videos and try again.",
-    "unavailable": "Can’t open this video. Check the file, available space and your cloud connection."
+    "unavailable": "Can’t open this video. Check the file, available space and your cloud connection.",
+    "record": "Record",
+    "import": "Import videos",
+    "stop": "Stop and save",
+    "again": "Record next try",
+    "cameraNotice": "Allow camera access to film your attempts here.",
+    "allowCamera": "Allow camera access",
+    "flip": "Switch camera",
+    "filming": "Recording · {{time}}",
+    "saved": "Saved here · {{number}}",
+    "cameraFailed": "Couldn’t save this take. Check camera access and free space.",
+    "silent": "Videos record without sound. Keep this screen open while recording.",
+    "save": "Save changes",
+    "original": "Trimming keeps your original video intact.",
+    "importPartial": "Saved {{saved}} of {{total}}. Check the other videos and your free space.",
+    "importFailed": "Couldn’t import videos. Check your free space and try again."
   },
   "archiveCompare": {
     "beta": "Compare with beta",

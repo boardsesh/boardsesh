@@ -52,7 +52,7 @@ export async function pickerIsFree(): Promise<void> {
   await appIsInFront();
 }
 
-async function launch(most: 1 | 2, isFullScreen: boolean) {
+async function launch(most: 1 | 2 | 10, isFullScreen: boolean) {
   const open = async () => {
     const { assets } = await launchImageLibraryAsync({
       mediaTypes: ['videos'],
@@ -75,13 +75,13 @@ async function launch(most: 1 | 2, isFullScreen: boolean) {
 }
 
 /**
- * The phone's own picker, for one or two videos. The files come back as copies in the app's cache.
+ * The phone's own picker, for one video, a pair or a batch of attempts. The files come back as copies in the app's cache.
  *
  * None come back when the climber went back, or when another app shared a video meanwhile. iOS closes the
  * picker for the screen of that one without telling anybody, so whoever asked would wait for ever. This pick
  * is over then: a video that it still brings later is deleted, and never opens on top of the shared one.
  */
-export async function pickVideos(most: 1 | 2, { isFullScreen = false, isWanted, onceOver }: PickOptions = {}) {
+export async function pickVideos(most: 1 | 2 | 10, { isFullScreen = false, isWanted, onceOver }: PickOptions = {}) {
   markVideosPicked();
   let isOver = false;
   const stops: (() => void)[] = [];

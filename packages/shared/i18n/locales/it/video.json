@@ -742,7 +742,22 @@
     "chooseLog": "Scegli una salita per i video selezionati. Vedi solo quelle con la stessa inclinazione e lo stesso verso.",
     "noLogs": "Nessuna salita corrispondente. Registra un tentativo o scegli video con la stessa inclinazione e lo stesso verso.",
     "changeFailed": "Alcune modifiche non sono state salvate. Controlla i video e riprova.",
-    "unavailable": "Impossibile aprire il video. Controlla il file, lo spazio libero e la connessione al cloud."
+    "unavailable": "Impossibile aprire il video. Controlla il file, lo spazio libero e la connessione al cloud.",
+    "record": "Registra",
+    "import": "Importa video",
+    "stop": "Ferma e salva",
+    "again": "Registra il prossimo tentativo",
+    "cameraNotice": "Consenti l’accesso alla fotocamera per filmare i tuoi tentativi qui.",
+    "allowCamera": "Consenti l’accesso alla fotocamera",
+    "flip": "Cambia fotocamera",
+    "filming": "Registrazione · {{time}}",
+    "saved": "Salvati qui · {{number}}",
+    "cameraFailed": "Registrazione non salvata. Controlla l’accesso alla fotocamera e lo spazio libero.",
+    "silent": "I video vengono registrati senza audio. Tieni aperta questa schermata mentre registri.",
+    "save": "Salva modifiche",
+    "original": "Il video originale resta intatto anche se lo tagli.",
+    "importPartial": "Salvati {{saved}} su {{total}}. Controlla gli altri video e lo spazio libero.",
+    "importFailed": "Importazione non riuscita. Controlla lo spazio libero e riprova."
   },
   "archiveCompare": {
     "beta": "Confronta con una beta",
