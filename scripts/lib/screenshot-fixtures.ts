@@ -1330,12 +1330,7 @@ export type PersonFieldGroup = {
   emailKeys: readonly string[];
 };
 
-/**
- * Ordered on purpose: the FIRST group whose id key is present claims a shared
- * field name. `userId` therefore beats `id` on an object carrying both (a
- * comment is `{ id, userId, displayName }` — the display name is the commenter's,
- * not the comment's).
- */
+// First matching ID claims shared fields, so a comment's userId beats its id.
 export const PSEUDONYMISED_PERSON_FIELDS: readonly PersonFieldGroup[] = [
   {
     idKey: 'userId',
@@ -1343,6 +1338,13 @@ export const PSEUDONYMISED_PERSON_FIELDS: readonly PersonFieldGroup[] = [
     handleKeys: ['username', 'handle', 'instagramHandle'],
     avatarKeys: ['avatarUrl', 'userAvatarUrl', 'userAvatar', 'profileImageUrl'],
     emailKeys: ['email', 'userEmail'],
+  },
+  {
+    idKey: 'actorId',
+    displayNameKeys: ['actorDisplayName'],
+    handleKeys: [],
+    avatarKeys: ['actorAvatarUrl'],
+    emailKeys: [],
   },
   {
     idKey: 'proposerId',
@@ -1406,10 +1408,7 @@ export const PSEUDONYMISED_PERSON_FIELDS: readonly PersonFieldGroup[] = [
  * Handles whose owner has NO id anywhere in the payload, so the handle itself
  * is the identity the pseudonym hashes from.
  *
- * Today that is one field: a beta link's `foreignUsername`, the Instagram
- * handle of whoever filmed the video. The link row carries `climbUuid`,
- * `tickUuid` and `boardId` — none of which is that person — so the id-group
- * rule above cannot reach it.
+ * A beta link's foreignUsername has no corresponding account ID.
  *
  * Hashing a value onto a value is only idempotent if an already-rewritten one
  * is recognised and skipped, which `PSEUDONYM_HANDLE_PATTERN` does.
@@ -2294,7 +2293,6 @@ export type GraphqlFixtureFile = {
   /** The document as recorded, kept so a drift can be diffed by eye. */
   query: string;
   variables: unknown;
-  /** The upstream's whole JSON body, `errors` and all. */
   response: unknown;
   status: number;
   recordedAt: string;

@@ -1,5 +1,6 @@
 /// <reference types="node" />
 
+import { assertFixturePrivacy } from './screenshot-fixture-privacy';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -29,6 +30,7 @@ export function createFixtureSnapshotArchive(directory: string) {
     const bytes = readFileSync(join(directory, entry.file));
     if (entry.file.startsWith('graphql/')) {
       const fixture = JSON.parse(bytes.toString('utf8')) as GraphqlFixtureFile;
+      assertFixturePrivacy(fixture, manifest);
       if (
         findSensitiveVariableKeys(fixture.variables).length ||
         findUnpseudonymisedPersonFields(fixture.response, {

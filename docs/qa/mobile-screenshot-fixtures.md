@@ -12,22 +12,31 @@ and logs is defined in the pure sibling `scripts/lib/screenshot-fixtures.ts`.
 
 ## Storage
 
-Full recorded snapshots live outside the repository. Sanitized, hash-pinned
-additions may be committed under `app-stores/screenshot-fixture-overlays/`; their
-manifest binds them to an exact base snapshot. Public development storage holds
-immutable compressed snapshots. `app-stores/apple/campaign-fixtures.json` pins the
-iOS store campaign; `app-stores/screenshot-fixtures.json` remains the shared pin
-for Android and other capture flows. Each reference records the URL, SHA-256,
-compressed byte count, and file count. A checkout always fetches the same snapshot,
-without S3 credentials or production access.
+**Recorded fixtures are private by default.** Use controlled test accounts.
+Keep real captures in access-logged private storage with an expiry date.
+Do not upload them to a release, public bucket or Git. Display-name rewriting
+alone leaves account references and activity intact. The publication hold
+supersedes historical promotion steps below, including campaign and CPP flows.
+
+The shared Android and smoke pin still downloads a legacy immutable base.
+After verifying its checksum, the loader projects that specific base into
+replay-only accounts, removes third-party sessions and comments, and rebuilds
+affected request hashes and avatar paths. The reviewed Git overlay uses the
+same aliases. Neither the original compressed cache nor earlier public copies
+are cleaned by that projection. Treat the cache as sensitive.
+
+Before retiring that base, prepare a controlled replacement, check that no
+non-approved activity remains, and replay both platforms. Inventory every
+historical pin, Git blob, release asset and bucket version. Obtain owner
+approval before withdrawal, then verify anonymously at each origin and CDN.
+Keep only counts and status codes in the incident record. A new pin alone
+does not withdraw earlier objects.
 
 Custom product pages have separate target references at
 `app-stores/apple/cpp-fixtures/{kilter,tension,moonboard,spray}.json`. Prepare,
 publish, and replay each target using the
 [CPP candidate instructions](../marketing/app-store-custom-product-pages.md#prepare-publish-and-verify-one-target).
-The default publisher writes `app-stores/screenshot-fixtures.json`; do not use
-its upload mode for CPPs. CPP archive export and target-reference installation
-leave both that shared pin and `app-stores/apple/campaign-fixtures.json` intact.
+Offline export leaves the shared and campaign references intact.
 
 CPP candidate preparation also records the native player's deferred detail reads.
 The screenshot flow stays above the fold, while a real scroll can mount Beta
@@ -240,13 +249,10 @@ as it did when recorded. A recording that already holds the field, a copy
 anywhere else or a second copy, and every other document change still fail the
 drift check.
 
-Recordings still go to ignored `packages/mobile/screenshot-fixtures/`, or an explicit
-`--fixtures-dir`. Downloads never touch that directory. Publish a sanitized merged
-recording with `vp run mobile:screenshot-fixtures-publish -- [recording-directory]`,
-then commit only the updated snapshot reference. Publishing uses the dedicated
-`DEV_*` S3 settings in ignored root `.env.local` and verifies the public download.
-It bundles only manifest-listed fixtures and rejects sensitive request variables
-or other climbers' unpseudonymised identity fields before upload.
+Recordings go to ignored `packages/mobile/screenshot-fixtures/` or an explicit
+`--fixtures-dir`. The publisher refuses direct uploads. Offline export checks
+sensitive variables, actor identity, account references and free text.
+Passing those checks does not authorize publication.
 
 ### Refresh only the Apple campaign's recorded PrivacySettings query
 
@@ -298,20 +304,14 @@ release assets, nor App Store resources are changed.
 
 ### Portable candidate validation
 
-The default publisher still uses the isolated dev bucket. When those `DEV_*`
-credentials are unavailable, export the identical sanitized archive without
-credentials, uploads, or a pin change:
+For private review only, export to an ignored directory without storage credentials.
 
 ```
-vp run mobile:screenshot-fixtures-publish -- --archive /tmp/candidate.json.gz /path/to/merged-recording
+vp run mobile:screenshot-fixtures-publish -- --archive .boardsesh/candidate.json.gz /path/to/merged-recording
 ```
 
-The command prints the archive's SHA-256, compressed byte count, and file count.
-Upload that immutable archive and a JSON reference with its public HTTPS URL to
-an explicitly designated dev prerelease; keep the original snapshot intact.
-A reference has the same `version`, `url`, `sha256`, `bytes`, and `files` shape as
-`app-stores/screenshot-fixtures.json`. Never reuse a filename for different bytes.
-This path publishes sanitized fixture data, not App Store or Play Store screenshots.
+The command prints the SHA-256, compressed byte count and file count.
+Treat this archive as private even when validation succeeds.
 
 Both screenshot workflows accept `fixture_snapshot`, a public HTTPS URL of that
 candidate reference. Use it only with `fixtures = replay`. The runner downloads
@@ -840,7 +840,7 @@ case-insensitively — see `findSensitiveVariableKeys`) is refused before the
 fixture is ever written, since a board-login mutation carries the climber's
 Aurora credentials as an ordinary variable, not a header (the exception is an
 ignored per-run path, already replaced by `<redacted:per-run>` — see Keying).
-Replay hands out a synthetic session instead, so a fixture set is safe to publish as a development snapshot.
+Replay hands out a synthetic session. Response bodies still need separate review.
 
 **The published snapshot includes `manifest.json`'s `accountEmail` in plain text.**
 Record fixtures only with the dedicated screenshots account
@@ -878,7 +878,7 @@ them, because in replay nothing but the fixture set answers a request.
 
 ## What is pseudonymised
 
-**Nobody but the recording account is identifiable in a published set.** The
+**Display pseudonyms are a recording precaution.** The
 store flow walks public surfaces — Discover, the "Everyone" session feed, recent
 beta — so a recording that just wrote down what PROD answered would publish real
 climbers' names, handles and avatar URLs to a public repo. So the recorder
@@ -935,11 +935,9 @@ Add an account only after explicit approval to display that test account's
 identity. Verify its ID against the actual account or public board-owner
 profile; a matching display name or email guess is insufficient. The recorder,
 publisher, drift check and rewrite command all use this same exact-ID allowlist.
-Other climbers, including nested people inside an approved user's response,
-remain pseudonymised. Wall-presence `sentByUserId` fields follow the same rule.
+Actor names and avatars use `actorId`. Other climbers remain pseudonymised. Wall-presence `sentByUserId` fields follow the same rule.
 Merging preserves one agreed allowlist alongside legacy shards and refuses
-conflicting nonempty allowlists rather than widening them. This metadata belongs
-in the CDN fixture manifest; no account-specific payload is committed to Git.
+conflicting nonempty allowlists rather than widening them. An overlay cannot widen the baseline approvals.
 
 **What is deliberately NOT rewritten**, because all three look like near misses:
 
@@ -951,8 +949,8 @@ in the CDN fixture manifest; no account-specific payload is committed to Git.
 - A beta link's `link` and `thumbnail`. A public Instagram post URL carries no
   handle, and the recorded thumbnail fixture is keyed on its shortcode —
   rewriting either would break the asset lookup for no privacy gain.
-- Bare user ids. They are opaque uuids, they are what the pseudonym hashes FROM,
-  and replay needs them to keep matching the ids the app reasons about.
+- Private recordings retain IDs for exact joins. The shared replay migration
+  replaces them across variables, responses, manifest and cache keys.
 
 **The escape hatch.** `--no-pseudonymise` (on both
 `vp run mobile:screenshots -- --fixtures record` and
@@ -1207,21 +1205,8 @@ Record through the capture workflows, or a local Android emulator, then merge th
    regardless — this is what keeps a shard's own recorded data from rendering
    as being from the future relative to the merged set's frozen "now".
 
-5. Publish the sanitized set and commit only its reference:
-
-   ```
-   vp run mobile:screenshot-fixtures-publish
-   ```
-
-   The command updates `app-stores/screenshot-fixtures.json` after verifying the
-   public upload. `packages/mobile/screenshot-fixtures/` stays ignored.
-
-Both workflows' `fixtures` input now defaults to `replay`, so an ordinary
-dispatch captures against the published set — CI never talks to PROD unless a
-dispatch explicitly asks it to. To refresh the set, dispatch again with
-`fixtures = record`, re-run steps 3-5 above, and commit the updated reference. `fixtures =
-live` is the old direct-to-PROD path (no fixtures at all), kept as an escape
-hatch for debugging against real data.
+5. Keep the merged set private. Replay it locally and review the aggregate
+   privacy counts before requesting a new controlled baseline.
 
 ### When to re-record
 
@@ -1472,96 +1457,27 @@ runtime wildcard for unrecorded session requests.
 
 ## Additive smoke recordings
 
-### Record and import missing native smoke reads
+### Shared smoke replay
 
-The Android screenshot workflow supports `flow=smoke-fixtures`. Its dedicated
-read-only job authenticates the pinned screenshot account and records exactly two
-queries through the existing recording backend. It does not boot an emulator,
-run navigation checks, generate screenshots, post a Discord preview or push changes.
-Store captures use view stories and do not produce these backend reads. The
-required native navigation smoke remains a separate replay check.
+The previous production smoke import and projects recording workflows are
+suspended for this pin. Their authenticated subject must match the baseline.
+The shared replay now uses synthetic subjects, so that check will fail.
+Never bypass it to append a live recording. Prepare new coverage against
+controlled accounts instead.
 
-For the required-QA additions introduced with Quantum:
-
-1. Dispatch `mobile-screenshots-android.yml` on the reviewed source branch with
-   `flow=smoke-fixtures`, `fixtures=record`, `share_preview=false`, and
-   `commit_to_main=false`. Keep the default board selection and drawing mode.
-2. Wait for a successful fixed recording, then run
-   `vp exec tsx scripts/import-mobile-smoke-qa-fixtures.ts <run-id> <output-directory>`
-   from a checkout containing the recording commit.
-3. Inspect `proof.json`, copy its hash-named archive into
-   `app-stores/screenshot-fixture-overlays/`, and install `shared.reference.json`
-   as `app-stores/screenshot-fixtures.json` in the same change.
-4. Run fixture drift checks and both native replay smokes against the new pin.
-
-The importer reads the successful dispatched Android workflow and its fixed
-recording step,
-downloads its fixed artifact itself, and verifies that its source is an ancestor
-of the checkout. It checks that the run has not changed before exporting. Only
-`BoardLayers` for the recorded Kilter wall (numeric ID 4 and its existing UUID)
-and `GetUserTicks` for the pinned account with `boardType: quantum` are imported.
-The baseline must prove the same Kilter wall. Source account, upstream, fixed-recording flow,
-request documents, variables, hashes, HTTP status and recording timestamps must
-match. The genuinely recorded responses must be null layers and no Quantum ticks;
-new history or another layer state requires separate preparation and review.
-
-Every previous recording and static asset stays byte-identical. The candidate
-clock advances using the new responses' actual timestamps. Missing coverage,
-changed request keys, unsafe additions and collisions stop the import; unrelated
-requests in the recording never expand its scope. The command exports only a
-candidate archive, proposed shared pin and hash proof. It does not publish or
-install them and does not replace the required native replay checks.
-
-The 2026-11-28 additions came from [recording run 46122012429](https://github.com/boardsesh/boardsesh/actions/runs/46122012429)
-at source `3ca65ab9a6c16209f2d8b2731736b92a47af877c`. The shared pin selects overlay
-`7c9f3b035e7d9051cd862953a8b9c455cff2c3cd0911ca79e7310e5775912d53`;
-its adjacent `.proof.json` preserves the source and request hashes. It adds two
-GraphQL files while preserving all 370 previous response and image files.
-
-### Record the Home projects attempts page
-
-The manual **Record mobile smoke projects fixture** workflow records only the
-current `GetUserAscentsFeed` query for the pinned screenshot account, with
-`statusMode: attempt`, `limit: 50`, and `offset: 0`. It authenticates through the
-existing recorder and makes no application mutation. Protected `main`, its exact
-checkout, the archived shared snapshot, any existing overlay, and the authenticated
-account must all match before it can export a candidate.
-
-After the workflow lands on `main`:
-
-1. Dispatch `gh workflow run mobile-smoke-projects-fixtures.yml --ref main`.
-2. Download `mobile-smoke-projects-candidate` from the successful run.
-3. Inspect `proof.json`; copy its hash-named archive into
-   `app-stores/screenshot-fixture-overlays/`, and install `shared.reference.json`
-   as `app-stores/screenshot-fixtures.json` in the same change.
-4. Remove `GetUserAscentsFeed` from `QUERIES_NO_CAPTURE_SENDS` and add the exact
-   attempts request to the native smoke coverage table.
-5. Run the drift tests and both native smokes against the new pin.
-
-The exported archive retains every previous recorded response and static asset
-verbatim. Its manifest advances `frozenNow` using the real response timestamp.
-The helper rejects existing request keys, malformed pages, undeclared response
-fields, unsafe data, and a replay miss. The artifact contains only the sanitized
-overlay, its proposed shared reference, and a hash-based proof; no pin or hosted
-asset is published automatically. Original response and pin hashes stay unchanged
-until that candidate is explicitly installed.
-
-`app-stores/screenshot-fixtures.json` can pin a small committed `overlay` in
-`app-stores/screenshot-fixture-overlays`. This is an append-only set of genuine,
-pseudonymized recordings bound to the archived baseline SHA and its own SHA/byte
-count. The loader verifies the same recording account, upstream and flow, keeps
-every archived response unchanged, checks the complete resulting manifest and
-uses a separate cache directory containing both hashes. A missing or altered
-overlay fails closed. It is never fetched from an unpinned URL.
+The loader binds the overlay to the projected base, checks provenance and
+the approved account list, and rejects unapproved people or free text in
+added GraphQL recordings. Tests check the sole committed overlay, request
+hashes and the combined activity responses.
 
 The November 15, 2026 overlay records the default Home crew feed through the
 official recording backend, plus its session/tick vote summaries and workout
 headlines. The four first-page requests cover omitted timezone, UTC,
-America/Los_Angeles and America/New_York. Each genuine response contains 20 feed
+America/Los_Angeles and America/New_York. Each filtered response contains 13 feed
 items; this does not provide arbitrary timezone, pagination or mutation coverage.
 The November 22 extension adds the exact Home projects attempts page from
 [recording run 45075291456](https://github.com/boardsesh/boardsesh/actions/runs/45075291456).
-It preserves all 369 previous response and asset files and adds one genuine
+It adds one
 `GetUserAscentsFeed` response for attempts, limit 50, offset 0. Other filters and
 pages still require their own recordings.
 View-story captures use no replay backend; actual native ActivityKit capture is
@@ -1581,4 +1497,4 @@ render responses agree on its public wall UUID, version 3 and 300 holds. Its sto
 photo and explicitly approved crop/cutout images and thumbnails are bundled;
 photo transport URLs are replaced with local asset references, and signed
 credentials are excluded. The base photo also serves its thumbnail transport,
-using the same original pixels. Archived baseline responses remain unchanged.
+using the same original pixels. The projected replay changes the account references.

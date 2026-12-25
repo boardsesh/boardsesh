@@ -256,6 +256,7 @@
     "screenshot-fixtures-publish.ts",
     "lib/screenshot-fixture-snapshot.ts",
     "__tests__/screenshot-fixture-snapshot.test.ts",
+    "__tests__/screenshot-fixture-privacy.test.ts",
     "screenshot-fixtures-pseudonymise.ts",
     "lib/screenshot-backend.ts",
     "lib/screenshot-fixtures.ts",

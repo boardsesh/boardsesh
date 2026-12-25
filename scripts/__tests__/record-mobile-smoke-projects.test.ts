@@ -52,7 +52,7 @@ const ATTEMPT = {
   isBenchmark: false,
   isNoMatch: false,
   characteristics: null,
-  comment: 'Still trying',
+  comment: null,
   climbedAt: '2026-11-16T08:00:00Z',
   frames: 'p1r12',
   hasBetaVideo: false,
