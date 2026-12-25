@@ -2556,28 +2556,15 @@ describe('private spray social references and anonymous aggregates', () => {
         body: '6037 cyclic prose',
       },
     ]);
+    const createdAt = new Date();
     await db
       .insert(dbSchema.voteCounts)
       .values([
-        { entityType: 'tick', entityId: privateTickUuid, upvotes: 3, downvotes: 1, score: 2, createdAt: new Date() },
-        { entityType: 'tick', entityId: publicTickUuid, upvotes: 2, downvotes: 0, score: 2, createdAt: new Date() },
-        {
-          entityType: 'comment',
-          entityId: privateCommentUuid,
-          upvotes: 4,
-          downvotes: 1,
-          score: 3,
-          createdAt: new Date(),
-        },
-        { entityType: 'climb', entityId: world.climbUuid, upvotes: 5, downvotes: 0, score: 5, createdAt: new Date() },
-        {
-          entityType: 'comment',
-          entityId: cycleCommentUuid,
-          upvotes: 6,
-          downvotes: 0,
-          score: 6,
-          createdAt: new Date(),
-        },
+        { entityType: 'tick', entityId: privateTickUuid, upvotes: 3, downvotes: 1, score: 2, createdAt },
+        { entityType: 'tick', entityId: publicTickUuid, upvotes: 2, downvotes: 0, score: 2, createdAt },
+        { entityType: 'comment', entityId: privateCommentUuid, upvotes: 4, downvotes: 1, score: 3, createdAt },
+        { entityType: 'climb', entityId: world.climbUuid, upvotes: 5, downvotes: 0, score: 5, createdAt },
+        { entityType: 'comment', entityId: cycleCommentUuid, upvotes: 6, downvotes: 0, score: 6, createdAt },
       ])
       .onConflictDoUpdate({
         target: [dbSchema.voteCounts.entityType, dbSchema.voteCounts.entityId],
@@ -2706,15 +2693,18 @@ describe('private spray social references and anonymous aggregates', () => {
   it('excludes deleted spray smart refs and retains the author’s live climb counts', async () => {
     const document =
       'query Privacy($input: GetSmartPlaylistInput!) { smartPlaylist(input: $input) { totalCount hasMore meta { climbCount } climbs { uuid } } }';
-    for (const type of ['FIVE_STARS', 'LIKED_CLIMBS']) {
+    const saves = [world.climbUuid, deletedSprayUuid].map((climbUuid) => ({ climbUuid, userId: OWNER }));
+    await db.insert(dbSchema.userClimbLater).values(saves.map((saved) => ({ ...saved, boardType: 'spray' })));
+    for (const type of ['FIVE_STARS', 'LIKED_CLIMBS', 'CLIMB_LATER']) {
+      const input = { type, userId: OWNER, boardName: 'spray' };
       for (const ctx of [ctxFor(null), ctxFor(STRANGER), { ...ctxFor(OWNER), isAuthenticated: false }]) {
-        expect(await ask6037(ctx, document, { input: { type, userId: OWNER, boardName: 'spray' } })).toMatchObject({
+        expect(await ask6037(ctx, document, { input })).toMatchObject({
           smartPlaylist: { totalCount: 0, hasMore: false, meta: { climbCount: 0 }, climbs: [] },
         });
       }
-      expect(
-        await ask6037(ctxFor(OWNER), document, { input: { type, userId: OWNER, boardName: 'spray' } }),
-      ).toMatchObject({ smartPlaylist: { totalCount: 1, meta: { climbCount: 1 } } });
+      expect(await ask6037(ctxFor(OWNER), document, { input })).toMatchObject({
+        smartPlaylist: { totalCount: 1, meta: { climbCount: 1 } },
+      });
     }
   });
 

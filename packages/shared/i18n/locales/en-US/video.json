@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Line up moves",
     "hint": "Slide each strip until both are on the same move.",
+    "hintZoom": "Slide each strip until both are on the same move. Pinch a video to zoom.",
     "hintGhost": "Stop both on the same move. Then drag the faded video until the holds meet.",
     "here": "Line up here",
     "linedUp": "Lined up",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} moves replaced",
     "closeHint": "The moves you lined up stay.",
     "bothVideos": "Moment in both videos",
+    "playMatch": "Play this moment in slow motion",
+    "stopMatch": "Stop playing",
     "beforeFirst": "before move 1",
     "afterMove": "after move {{number}}",
     "atStart": "Lined up at the start",

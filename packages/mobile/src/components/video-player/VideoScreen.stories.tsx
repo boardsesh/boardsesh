@@ -19,6 +19,7 @@ import { AlwaysDark } from '../../providers/theme-provider';
 import { FollowClimberButtonView } from '../play-drawer/climbers/FollowClimberButtonView';
 import VideoBoardSheet from '../climb-videos/VideoBoardSheet';
 import { useBlockWords } from '../user-blocks/use-block-words';
+import { useClimberReportWords } from '../user-reports/use-climber-report-words';
 import { climbLine } from '../video-compare/climb-line';
 import { CompareGetting } from '../video-compare/ComparePage';
 import ClimbSheet from './ClimbSheet';
@@ -99,6 +100,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
   const canPlay = moment !== 'gone';
   const isLive = stage.kind === 'live';
   const blockWords = useBlockWords(climberName);
+  const reportWords = useClimberReportWords();
   const menu = useVideoMenu({
     isMine,
     climberName,
@@ -108,6 +110,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
     changeBoard: isMine && isLive ? noop : null,
     openProfile: noop,
     report: noop,
+    reportClimber: { label: reportWords.action(climberName), run: noop },
     block: { label: blockWords.block, run: noop },
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
