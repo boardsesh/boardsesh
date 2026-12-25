@@ -120,7 +120,13 @@
     "climbVideoReportGone": "Das Video, das du bei {{climb}} gemeldet hast, ist weg",
     "climbVideoReportGoneGeneric": "Das Video, das du gemeldet hast, ist weg",
     "climbVideoReportGeneric": "Wir haben das Video geprüft, das du gemeldet hast",
-    "climberReportAnswered": "Wir haben uns deine Meldung zu einer Person angesehen. Danke für den Hinweis"
+    "climberReportAnswered": "Wir haben uns deine Meldung zu einer Person angesehen. Danke für den Hinweis",
+    "betaLinkTakenOff": "Wir haben deinen Video-Link bei {{climb}} entfernt",
+    "betaLinkTakenOffGeneric": "Wir haben einen deiner Video-Links bei einem Boulder entfernt",
+    "betaLinkReportTakenOff": "Wir haben den Link entfernt, den du bei {{climb}} gemeldet hast",
+    "betaLinkReportTakenOffGeneric": "Wir haben den Link entfernt, den du gemeldet hast",
+    "betaLinkReportLeftOn": "Wir haben den Link geprüft, den du bei {{climb}} gemeldet hast. Wir haben ihn nicht entfernt, aber du siehst ihn nicht mehr",
+    "betaLinkReportLeftOnGeneric": "Wir haben den Link geprüft, den du gemeldet hast. Wir haben ihn nicht entfernt, aber du siehst ihn nicht mehr"
   },
   "followRequest": {
     "approve": "Bestätigen",
@@ -188,6 +194,9 @@
     "videoNotNowTitle": "Wir können dieses Video gerade nicht zeigen",
     "videoNotNowBody": "Versuch es später noch mal.",
     "videoFailedTitle": "Das ging nicht auf",
-    "videoFailedBody": "Prüf deine Verbindung und versuch es noch mal."
+    "videoFailedBody": "Prüf deine Verbindung und versuch es noch mal.",
+    "linkOffTitle": "Warum wir deinen Video-Link entfernt haben",
+    "linkOffContact": "Stimmt das nicht? Schreib an legal@boardsesh.com.",
+    "linkBack": "Dein Link ist wieder beim Boulder"
   }
 }
