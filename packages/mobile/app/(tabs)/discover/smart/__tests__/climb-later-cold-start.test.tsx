@@ -195,7 +195,7 @@ describe('Climb later when the account changes', () => {
 });
 
 it('leaves every other smart list waiting for the profile', async () => {
-  mocks.params = { type: 'LIKED_CLIMBS' };
+  mocks.params = { type: 'FIVE_STARS' };
   const { rerender } = render(page());
   await act(() => vi.dynamicImportSettled());
   expect(mocks.readLocalUserId).not.toHaveBeenCalled();

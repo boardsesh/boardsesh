@@ -37,6 +37,7 @@ const EVERY_CLIMB: SearchTierRule = { flags: {}, adds: null };
 // showOnlyCompleted keeps the climbs with a flash or send tick at this angle.
 const SENT: SearchTierRule = { flags: { showOnlyCompleted: true }, adds: 'send' };
 // A heart belongs to the climb, not an angle: onlyFavorited matches at every angle.
+// The Climb later bias. Stored workouts call it `liked`.
 const LIKED: SearchTierRule = { flags: { onlyFavorited: true }, adds: null };
 const LIKED_UNSENT: SearchTierRule = { flags: { onlyFavorited: true, hideCompleted: true }, adds: null };
 const LIKED_UNTRIED: SearchTierRule = {
@@ -77,9 +78,9 @@ type BiasSearchTiers = Readonly<{
  * - Attempted and Any send the one search each always sent, floors and all; a
  *   skip switch swaps it for the search that hides what it skips. Tried but not
  *   sent is Attempted with Skip what I've sent, not a bias of its own.
- * - Sent and Liked are one search each too: the climbs you have sent at this
- *   angle, or hearted, with no floors. Neither skip switch fits Sent; both
- *   narrow Liked.
+ * - Sent and Climb later are one search each too: the climbs you have sent at this
+ *   angle, or saved, with no floors. Neither skip switch fits Sent; both
+ *   narrow Climb later.
  */
 export const SEARCH_TIERS_BY_BIAS: Readonly<Record<ClimbBias, BiasSearchTiers>> = {
   unfamiliar: {
@@ -105,7 +106,7 @@ export function biasCanSkipTried(climbBias: ClimbBias): boolean {
 }
 
 /**
- * Whether a climb bias leaves out min ascents and min rating: Sent and Liked, a
+ * Whether a climb bias leaves out min ascents and min rating: Sent and Climb later, a
  * list the climber made by sending or hearting. Signed out none does: the
  * search reads no logbook, so the bias falls back to Any (`fetchFilters`).
  */

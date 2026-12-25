@@ -223,8 +223,6 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
     onOpenViewOptions: handleOpenViewOptions,
     mirrorControl,
     onOpenAngle: hidden.angle ? handleOpenAngle : undefined,
-    // No heart here (#6002), so nothing to read one for.
-    resolveFavoriteOnAction: true,
     analyticsSource: 'mini_player_menu',
   });
 

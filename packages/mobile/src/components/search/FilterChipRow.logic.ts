@@ -82,7 +82,7 @@ export function isClimbType(value: string): value is ClimbTypeFilter {
 
 /**
  * Label for the "Collection" single-select: the chip shows "My drafts" /
- * "Liked" when active, and "Any" for the neutral value (the resting chip uses the
+ * "Climb later" when active, and "Any" for the neutral value (the resting chip uses the
  * group name "Collection" instead — see the call site).
  */
 export function collectionChipLabel(value: CollectionFilter, t: TFunction<'climbs'>, isSprayWall = false): string {
@@ -90,7 +90,7 @@ export function collectionChipLabel(value: CollectionFilter, t: TFunction<'climb
     case 'drafts':
       return isSprayWall ? t('mobile.filter.wallDrafts') : t('mobile.filter.drafts');
     case 'liked':
-      return t('mobile.filter.collection.liked');
+      return t('common:climbLater.title');
     case 'any':
       return t('mobile.filter.collection.any');
   }

@@ -754,18 +754,19 @@ readiness while the update downloads. Native app only. The name lives in
 
 ## Appendix D — 2026-10-06 Liked climbs on Climbs (#6002)
 
-Hearts already store "climbs I want next time". The way back is Climbs → Collection → Liked, which
-filters the climb list to the climber's hearts on the active board. These rows measure it.
+Hearts became Climb later: one list, one bookmark. Climbs → Collection → Climb later (called Liked
+before) filters the climb list to it on the active board. `LIKED_CLIMBS` in older rows is the same list.
 
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
-| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
-| `Favorite Toggle` (changed) | adds `connected` on mobile (`mobile_climb_actions`). The player and the MiniPlayer stopped sending it when Climb later took their heart's place (#6002); see `Climb Later Toggled` | `use-climb-actions.ts` | Unchanged |
+| `Smart Playlist Opened` | `type` (`CLIMB_LATER`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
 
 Reading it:
 
-- **The Liked Climbs list**: people with `Smart Playlist Opened` where `type = 'LIKED_CLIMBS'`, per
-  week. Before this event, `$screen` `/discover/smart/[type]` covered every smart list at once.
+- **The Liked Climbs list, in app versions that had it**: people with `Smart Playlist Opened` where
+  `type = 'LIKED_CLIMBS'`, per week. Its link opens Climb later now and reports `CLIMB_LATER`.
+  The list called Liked Climbs since then is `FIVE_STARS`. Before this event, `$screen`
+  `/discover/smart/[type]` covered every smart list at once.
 - **Saved away from the wall**: `Favorite Toggle` with `action = 'added'` and `connected = false`.
   Always filter on `action = 'added'`; a removal is the same event.
 

@@ -370,7 +370,7 @@
       },
       "logbookImport": {
         "title": "Porta qui diario, preferiti e liste di MoonBoard",
-        "intro": "Le tue ripetizioni, i gradi e le note arrivano nel tuo diario Boardsesh. I preferiti restano preferiti e le liste diventano playlist.",
+        "intro": "Le tue ripetizioni, i gradi e le note arrivano nel tuo diario Boardsesh. I preferiti finiscono in “Scala più tardi” e le liste diventano playlist.",
         "points": {
           "login": "Conserviamo le tue credenziali cifrate, non le usiamo per nient'altro e cancelliamo la password appena è tutto copiato.",
           "once": "Copiamo una volta sola. Può volerci qualche ora, e tutto compare da solo quando abbiamo finito.",
@@ -405,18 +405,17 @@
           "queued": "In attesa del suo turno",
           "copying": "Copia in corso",
           "retrying": "C'è stato un intoppo, nuovo tentativo in corso",
-          "body": "Può volerci un po'. Diario, preferiti e playlist si riempiono quando abbiamo finito, e puoi chiudere questa schermata."
+          "body": "Può volerci un po'. Diario, “Scala più tardi” e playlist si riempiono quando abbiamo finito, e puoi chiudere questa schermata."
         },
         "done": {
           "title": "I tuoi blocchi MoonBoard sono arrivati",
-          "body": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
-          "loginDeleted": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Abbiamo cancellato la tua password MoonBoard.",
+          "body": "Il tuo diario è in Boardsesh, i preferiti sono in “Scala più tardi” e le liste ora sono playlist. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
+          "loginDeleted": "Il tuo diario è in Boardsesh, i preferiti sono in “Scala più tardi” e le liste ora sono playlist. Abbiamo cancellato la tua password MoonBoard.",
           "close": "Fine",
           "copied": {
             "logbook": "Diario",
             "logbookDetail": "Le tue ripetizioni, i gradi e le note",
-            "favorites": "Preferiti",
-            "favoritesDetail": "Restano preferiti",
+            "climbLaterDetail": "I tuoi preferiti MoonBoard",
             "lists": "Liste",
             "listsDetail": "Ora sono playlist"
           }

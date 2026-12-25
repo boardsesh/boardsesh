@@ -842,7 +842,7 @@
         "pickIf": {
           "p1": "Your crew wants to queue MoonBoard problems from separate phones.",
           "p2": "You want your MoonBoard and Kilter sends in one logbook.",
-          "p3": "You want favourites that survive a reinstall; Moon's didn't (July 2026).",
+          "p3": "You want saved climbs that survive a reinstall; Moon's favourites didn't (July 2026).",
           "p4": "You want to export your logbook yourself, any time.",
           "p5": "You'd rather not share age, gender and height (Moon asks, Sept 2026)."
         },
@@ -896,7 +896,7 @@
           },
           "logbook": {
             "feature": "Bring your logbook",
-            "boardsesh": "Imports Moon's CSV; favourites live in your account and export as JSON.",
+            "boardsesh": "Imports Moon's CSV; saved climbs live in your account and export as JSON.",
             "official": "As of July 2026, logbook and lists sync to Moon; phone-saved favourites go on reinstall."
           },
           "export": {
@@ -983,7 +983,7 @@
           },
           "favourites": {
             "q": "Do I lose my MoonBoard favourites if I reinstall the app?",
-            "a": "Moon's July 2026 notice says favourites saved on the phone are not there after a reinstall, while the logbook and lists return from its servers. Boardsesh keeps favourites in your account."
+            "a": "Moon's July 2026 notice says favourites saved on the phone are not there after a reinstall, while the logbook and lists return from its servers. Boardsesh keeps your saved climbs in your account."
           },
           "csv": {
             "q": "Can I import my MoonBoard logbook into Boardsesh?",

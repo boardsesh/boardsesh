@@ -155,7 +155,7 @@ describe('accuracyChipLabel / isAccuracyTag', () => {
 describe('collectionChipLabel', () => {
   it('labels each collection value', () => {
     expect(collectionChipLabel('drafts', mockT)).toBe('mobile.filter.drafts');
-    expect(collectionChipLabel('liked', mockT)).toBe('mobile.filter.collection.liked');
+    expect(collectionChipLabel('liked', mockT)).toBe('common:climbLater.title');
     expect(collectionChipLabel('any', mockT)).toBe('mobile.filter.collection.any');
   });
 });

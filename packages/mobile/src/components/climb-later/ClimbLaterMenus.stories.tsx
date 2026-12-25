@@ -53,7 +53,6 @@ function useStoryMenu(place: MenuPlace, isSavedForLater: SavedState): ClimbListR
         activeClimbUuid: null,
         wallArchived: false,
         moderationEnabled: true,
-        isFavorited: false,
         isSavedForLater,
         canReplay: false,
       },
@@ -148,7 +147,7 @@ function ToastStory({ scene, ...controls }: StoryRenderControls & { scene: Toast
   return <ClimbRowsStory {...controls} toast={toasts[scene]} />;
 }
 
-const NEW_ACCOUNT_BEFORE: readonly SmartPlaylistType[] = ['LIKED_CLIMBS', 'FIVE_STARS', 'CREATED_CLIMBS', 'PROJECTS'];
+const NEW_ACCOUNT_BEFORE: readonly SmartPlaylistType[] = ['FIVE_STARS', 'CREATED_CLIMBS', 'PROJECTS', 'MOST_REPEATED'];
 const NEW_ACCOUNT_AFTER: readonly SmartPlaylistType[] = ['CLIMB_LATER', ...NEW_ACCOUNT_BEFORE.slice(0, 3)];
 
 function DiscoverTilesStory() {

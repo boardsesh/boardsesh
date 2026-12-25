@@ -222,7 +222,7 @@ export function chipKindToTokenKeys(kind: FilterChipKind): readonly string[] {
     case 'progress':
       return ['progress'];
     case 'collection':
-      // The Liked token. The Collection chip also owns My drafts
+      // The Climb later token. The Collection chip also owns My drafts
       // (status='drafts'), whose token key `status` is shared with the
       // Popularity group's "Unrepeated" (status='projects'), so it's left
       // unclaimed here — a drafts token can still show alongside a pinned

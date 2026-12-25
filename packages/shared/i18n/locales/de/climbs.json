@@ -461,8 +461,7 @@
       "popularity": "Beliebtheit",
       "collection": {
         "label": "Sammlung",
-        "any": "Beliebig",
-        "liked": "Gelikt"
+        "any": "Beliebig"
       },
       "pinChip": "{{name}} oben in der Leiste anpinnen",
       "unpinChip": "{{name}} aus der oberen Leiste entfernen",
@@ -490,7 +489,6 @@
         "name": "Name",
         "popular": "Beliebt",
         "creation": "Neueste",
-        "recentlyLiked": "Zuletzt gelikt",
         "recentlySaved": "Zuletzt gespeichert",
         "recentlyClimbed": "Zuletzt geklettert",
         "mostTries": "Meiste Versuche",
@@ -636,8 +634,6 @@
       "rangeHoldHint": "Gedrückt halten, um mit dem gewählten Winkel einen Bereich zu bilden"
     },
     "climbRow": {
-      "toggleFavorite": "Favorit umschalten",
-      "favorited": "Favorit",
       "share": "Boulder teilen",
       "moreActions": "Mehr Aktionen",
       "projectFallback": "Projekt",

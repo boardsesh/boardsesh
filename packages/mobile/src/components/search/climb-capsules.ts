@@ -201,7 +201,7 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           },
         };
 
-      // Collection ▾: Any / My drafts / Liked (personal collections auth-gated).
+      // Collection ▾: Any / My drafts / Climb later (personal collections auth-gated).
       case 'collection':
         return {
           kind: 'menu',

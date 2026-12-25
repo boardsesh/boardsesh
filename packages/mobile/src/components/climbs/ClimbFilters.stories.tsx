@@ -132,7 +132,7 @@ function FiltersStory({ onReady, onError }: { onReady: () => void; onError: (err
       options: [
         { key: 'any', label: t('mobile.filter.collection.any') },
         { key: 'drafts', label: t('mobile.filter.drafts') },
-        { key: 'liked', label: t('mobile.filter.collection.liked') },
+        { key: 'liked', label: t('common:climbLater.title') },
       ],
       selected: getCollectionFilter(filters),
       onSelect: (key) => setFiltersPatch(collectionPatch(key, filters).filters),

@@ -588,7 +588,7 @@ describe('SmartPlaylistDetail sort and filters (#6651)', () => {
     expect(detailViewProps.current?.hero?.climbCount).toBe(40);
   });
 
-  it('words a list filtered to nothing for the filter, over the Liked heart prompt', () => {
+  it('words a list filtered to nothing for the filter, over its own prompt', () => {
     filterSession.initialSelection = selectionWith({ name: 'crimp' });
     smartMocks.pageFor = () => ({ climbs: [], totalCount: 0, unfilteredCount: 40, climbCount: 40 });
     render(<SmartPlaylistDetail />);
@@ -599,10 +599,10 @@ describe('SmartPlaylistDetail sort and filters (#6651)', () => {
     expect(filterSession.clearFilters).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the heart prompt for a Liked list with no likes at all', () => {
+  it('leaves a list with no climbs at all to the page, with no filter bar', () => {
     smartMocks.pageFor = () => ({ climbs: [], totalCount: 0, unfilteredCount: null });
     render(<SmartPlaylistDetail />);
-    expect(detailViewProps.current?.emptyState?.icon).toBe('favorite');
+    expect(detailViewProps.current?.emptyState).toBeUndefined();
     expect(detailViewProps.current?.filterBar).toBeNull();
   });
 

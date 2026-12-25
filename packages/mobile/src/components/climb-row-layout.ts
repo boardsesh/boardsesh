@@ -92,7 +92,7 @@ export function climbRowSeparatorInset(
  * climber's switch: a host that already leaves an element out keeps leaving it
  * out whatever the switches say.
  *
- * The favourite heart and the ⋮ button are not here: neither adds a line or
+ * The Climb later bookmark and the ⋮ button are not here: neither adds a line or
  * changes the row's height, so no answer below depends on them.
  */
 export type ClimbRowSurface = {

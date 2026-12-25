@@ -180,8 +180,12 @@
     },
     "smart": {
       "fiveStars": {
-        "title": "Cinq étoiles",
-        "description": "Les voies auxquelles vous avez attribué cinq étoiles."
+        "title": "Voies aimées",
+        "description": "Les voies auxquelles vous avez donné cinq étoiles.",
+        "empty": {
+          "title": "Aucune voie aimée pour l'instant",
+          "supporting": "Donnez cinq étoiles à une voie quand vous l'enregistrez dans le carnet : elle apparaît ici."
+        }
       },
       "mostRepeated": {
         "title": "Les plus répétées",
@@ -190,14 +194,6 @@
       "projects": {
         "title": "Vos projets",
         "description": "Des blocs avec des essais dans votre carnet, que vous n'avez pas encore enchaînés."
-      },
-      "likedClimbs": {
-        "title": "Voies aimées",
-        "description": "Toutes les voies que vous avez aimées.",
-        "empty": {
-          "title": "Aucune voie aimée",
-          "supporting": "Touchez le cœur d'une voie pour la garder ici."
-        }
       },
       "climbLater": {
         "title": "À grimper plus tard",

@@ -116,7 +116,7 @@ Aurora Circuit 5 list with Up next already filled and the playlist-loading
 switch verified on. Its header **Play** uses the same first-climb activation
 callback as a row tap, opens the three-way prompt, and **Cancel** opens the
 preview. Repeated coordinate row taps did not activate on this cached client;
-the native header worked. Five Stars can select a MoonBoard list while
+the native header worked. Liked Climbs (`FIVE_STARS`) can select a MoonBoard list while
 Tension is active, so use a list compatible with the active board. The setup
 flow targets the native switch itself: matching its text label had left it off.
 

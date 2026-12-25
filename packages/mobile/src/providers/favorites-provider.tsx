@@ -5,12 +5,11 @@
 // React Context "all consumers re-render" cascade.
 //
 // On mobile the store is filled incrementally rather than in one shot:
-// `useClimbListFavorites` fetches the visible climb list's UUIDs and
 // `useToggleFavorite` writes each toggle straight in. So the `favorites`
 // prop is OPTIONAL here and, when omitted, this provider never writes the
-// set at all — handing it an empty Set each render would wipe whatever the
-// list just fetched. Web still passes a full set and keeps the old
-// bulk-replace behaviour.
+// set at all — handing it an empty Set each render would wipe those writes.
+// Web still passes a full set and keeps the old bulk-replace behaviour.
+// Climb rows show the Climb later bookmark and do not read this store (#6002).
 
 import { createContext, useContext, useCallback, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { favoritesStore } from '@boardsesh/climb-actions';

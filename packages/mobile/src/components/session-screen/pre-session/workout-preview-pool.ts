@@ -105,8 +105,8 @@ export type PreviewSlot = PlannedClimbSlot & {
  * `any` and `skipSent` and `skipTried` dropped. Signed in, a skip switch the
  * bias rules out is dropped: Skip what I've tried under Attempted or Sent
  * (`biasCanSkipTried`), Skip what I've sent under Sent (`biasCanSkipSent`).
- * Under Sent and Liked (`biasDropsFloors`) min ascents and min rating are set
- * to 0, which the search reads as no floor: a climb you have sent or liked is in
+ * Under Sent and Climb later (`biasDropsFloors`) min ascents and min rating are set
+ * to 0, which the search reads as no floor: a climb you have sent or saved is in
  * the block whatever the crowd made of it. Attempted keeps the block's floors,
  * so its request is the one it always sent. Two blocks that differ only in what
  * got dropped then share one pool instead of fetching the same climbs twice.

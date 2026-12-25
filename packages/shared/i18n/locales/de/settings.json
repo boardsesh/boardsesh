@@ -370,7 +370,7 @@
       },
       "logbookImport": {
         "title": "Hol dein MoonBoard-Routenbuch, deine Favoriten und Listen rüber",
-        "intro": "Deine Begehungen, Grade und Notizen landen in deinem Boardsesh-Routenbuch. Favoriten bleiben Favoriten, und Listen werden zu Playlists.",
+        "intro": "Deine Begehungen, Grade und Notizen landen in deinem Boardsesh-Routenbuch. Favoriten landen in „Später klettern“, und Listen werden zu Playlists.",
         "points": {
           "login": "Wir speichern deinen Login verschlüsselt, nutzen ihn für nichts anderes und löschen das Passwort, sobald alles kopiert ist.",
           "once": "Wir kopieren einmal. Das kann ein paar Stunden dauern, und alles taucht von selbst auf, sobald es fertig ist.",
@@ -405,18 +405,17 @@
           "queued": "Wartet, bis es dran ist",
           "copying": "Wird gerade kopiert",
           "retrying": "Kleiner Hänger, neuer Versuch läuft",
-          "body": "Das kann dauern. Dein Routenbuch, deine Favoriten und Playlists füllen sich, sobald es fertig ist, und du kannst diesen Bildschirm schließen."
+          "body": "Das kann dauern. Dein Routenbuch, „Später klettern“ und deine Playlists füllen sich, sobald es fertig ist, und du kannst diesen Bildschirm schließen."
         },
         "done": {
           "title": "Deine MoonBoard-Boulder sind da",
-          "body": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Deinen MoonBoard-Login brauchen wir nicht mehr, du kannst die Verbindung also trennen.",
-          "loginDeleted": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Dein MoonBoard-Passwort haben wir gelöscht.",
+          "body": "Dein Routenbuch ist in Boardsesh, deine Favoriten sind in „Später klettern“, und deine Listen sind jetzt Playlists. Deinen MoonBoard-Login brauchen wir nicht mehr, du kannst die Verbindung also trennen.",
+          "loginDeleted": "Dein Routenbuch ist in Boardsesh, deine Favoriten sind in „Später klettern“, und deine Listen sind jetzt Playlists. Dein MoonBoard-Passwort haben wir gelöscht.",
           "close": "Fertig",
           "copied": {
             "logbook": "Routenbuch",
             "logbookDetail": "Deine Begehungen, Grade und Notizen",
-            "favorites": "Favoriten",
-            "favoritesDetail": "Weiterhin Favoriten",
+            "climbLaterDetail": "Deine MoonBoard-Favoriten",
             "lists": "Listen",
             "listsDetail": "Jetzt Playlists"
           }

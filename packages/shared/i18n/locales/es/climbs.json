@@ -461,8 +461,7 @@
       "popularity": "Popularidad",
       "collection": {
         "label": "Colección",
-        "any": "Cualquiera",
-        "liked": "Favoritos"
+        "any": "Cualquiera"
       },
       "pinChip": "Fijar {{name}} en la fila superior",
       "unpinChip": "Quitar {{name}} de la fila superior",
@@ -490,7 +489,6 @@
         "name": "Nombre",
         "popular": "Populares",
         "creation": "Más recientes",
-        "recentlyLiked": "Favoritos recientes",
         "recentlySaved": "Guardados recientemente",
         "recentlyClimbed": "Escalados recientemente",
         "mostTries": "Más intentos",
@@ -636,8 +634,6 @@
       "rangeHoldHint": "Mantén pulsado para crear un rango con el ángulo seleccionado"
     },
     "climbRow": {
-      "toggleFavorite": "Alternar favorito",
-      "favorited": "Favorito",
       "share": "Compartir bloque",
       "moreActions": "Más acciones",
       "projectFallback": "Proyecto",

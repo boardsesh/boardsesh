@@ -221,7 +221,7 @@ function actionRows(run: (id: string) => void = vi.fn()): PlayDrawerMenuRow[] {
   return [
     { id: 'playNext', label: 'Play next', run: () => run('playNext') },
     { id: 'share', label: 'Share', run: () => run('share'), dividerBefore: true },
-    { id: 'favorite', label: 'Favorite', run: () => run('favorite'), disabled: true },
+    { id: 'tick', label: 'Log a tick', run: () => run('tick'), disabled: true },
   ];
 }
 
@@ -417,7 +417,7 @@ describe('lifted climb list row menu', () => {
     render(<Harness rows={actionRows(run)} />);
     fireEvent.click(screen.getByRole('button', { name: 'More Rocky' }));
     measureNext();
-    const disabledAction = screen.getByTestId('climb-row-menu-action-favorite');
+    const disabledAction = screen.getByTestId('climb-row-menu-action-tick');
     expect(disabledAction.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(disabledAction);
     completeAnimations();
