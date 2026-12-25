@@ -27,6 +27,7 @@ const { phone } = vi.hoisted(() => ({
     cleanups: 0,
   },
 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' },
