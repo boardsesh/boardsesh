@@ -135,8 +135,8 @@ them out on two expo-video players. Things that are easy to break:
 - After a seek, iOS reports the old position once before the new one.
 - A new timeline stops both videos. Flipping one changes only the ghost's place, so the timeline is
   rebuilt only when a moment changes.
-- Up to 2× the players report no more often, so a video gets further between two reports. The slack around a move
-  grows with the speed (`stretch`). Without that, a climber who waits would jump back at every move.
+- A late report is twice as far past a move at 2×, so the slack around a move grows with the speed (`stretch`).
+  Without that, a climber who waits would jump back there. How far apart the two may get between moves stays the same.
 - The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
 - An Android player holds what it has read ahead in the app's Java memory: up to 138 MiB each when nobody says
   otherwise, where many phones give the whole app 192. `limitReadAhead` (`lib/video-read-ahead.ts`) gives a video
