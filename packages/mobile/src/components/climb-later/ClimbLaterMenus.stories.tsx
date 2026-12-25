@@ -20,9 +20,10 @@ const noop = () => {};
 const BOARD: StoryBoardPresentation = { ...STORY_BOARDS['kilter-homewall-7x10'], label: 'Kilter Homewall 7x10' };
 const CLIMBS = BOARD.climbs.slice(0, 5);
 const ART_KEYS = CLIMBS.map((climb) => climb.uuid);
-/** The player with every button in its bar, as it is until a climber moves one. */
+/** The player with every button in its bar but Climb later, which is off until a climber turns it on. */
 const ALL_BUTTONS_IN_BAR = {
   tick: false,
+  climbLater: true,
   favorite: false,
   share: false,
   queue: false,

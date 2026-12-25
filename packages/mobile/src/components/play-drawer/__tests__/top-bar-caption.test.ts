@@ -14,7 +14,11 @@ const NONE = {
 
 describe('resolveTopBarCaption', () => {
   it('says nothing with nothing to say', () => {
-    expect(resolveTopBarCaption(NONE)).toEqual({ topBarCaption: null, previewNoteOnLine: null });
+    expect(resolveTopBarCaption(NONE)).toEqual({
+      topBarCaption: null,
+      previewNoteOnLine: null,
+      outranksClimbLater: false,
+    });
   });
 
   it('shows the first of the inputs that is up', () => {

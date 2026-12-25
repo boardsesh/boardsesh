@@ -106,7 +106,8 @@ import { useThenSignposts } from './use-then-signposts';
 import { resolveTopBarCaption } from './top-bar-caption';
 import { usePlayerOutageCaption } from './use-player-outage-caption';
 import { usePublishPlayerOverlayAnchor } from './use-publish-player-overlay-anchor';
-import { PlayListContext } from './PlayListContext';
+import { PlayerTopCaption } from './PlayerTopCaption';
+import { usePlayerClimbLater } from './use-player-climb-later';
 import { resolveTopListContextFrame } from './top-list-context-frame';
 import { TrackEndCard } from './TrackEndCard';
 import { ACTION_BAR_SECONDARY_ROW_HEIGHT, PlayDrawerActionBar } from './PlayDrawerActionBar';
@@ -1811,9 +1812,21 @@ export function PlayCore({
   // layout's key (a second row that comes or goes moves the board).
   const hasBluetooth = bluetooth !== null;
   const angleAvailable = resolvePlayerAngle({ isAngleAdjustable, angle: activeAngle }) !== null;
-  // A wall with lights to put a climb on (LEDs, or a wall device); without one
-  // the wall button's row folds.
+  // A wall with lights to put a climb on (LEDs, or a wall device). Without one the wall button's row folds.
   const playerHasWall = hasBluetooth && playerBoardHasLights;
+  const { climbLater, climbLaterLine } = usePlayerClimbLater({
+    climb: displayedClimb,
+    boardConfig: renderBoardConfig,
+    isMirrored,
+    isPane,
+    isSignedIn: isAuthenticated && !isAnonymous,
+    isBoardConnected: phoneLinked,
+    isConnecting: lightbulbPending,
+    wallState: wallControl.state,
+    hasBoard: activeBoardForNavigation != null,
+    hasBluetooth,
+    boardHasLights: playerBoardHasLights,
+  });
   const actionBarLayout = useMemo(
     () =>
       resolveActionBarLayout({
@@ -1831,6 +1844,7 @@ export function PlayCore({
         // Switch to {board} keeps the wall button's place, wall or no wall here.
         boardSwitch: wallControl.state === 'switch_board',
         miniPlayerMirrors,
+        climbLater: climbLater.offer,
       }),
     [
       supportsMirroring,
@@ -1846,6 +1860,7 @@ export function PlayCore({
       playerButtons.previousNext,
       playerButtons.boardControl,
       miniPlayerMirrors,
+      climbLater.offer,
     ],
   );
 
@@ -2618,7 +2633,7 @@ export function PlayCore({
   // The note spends its caps (once per open, three per run) only while it is on
   // line 2. TalkBack reads it as the board's value after the adjust action that
   // earned it; on iOS VoiceOver hears the landing announcement instead.
-  const { topBarCaption, previewNoteOnLine } = resolveTopBarCaption({
+  const topBarCaption = resolveTopBarCaption({
     busyWallCaption: busyWall.model ? formatBusyWallCaption(busyWall.model, t) : null,
     letsGoCaption,
     crewPutUpCaption,
@@ -2628,6 +2643,7 @@ export function PlayCore({
     browseCaption,
     upNextFirstCaption: thenSignposts.upNextFirstCaption,
   });
+  const { previewNoteOnLine } = topBarCaption;
   const { markPreviewNoteShown } = thenSignposts;
   useEffect(() => {
     if (previewNoteOnLine !== null) {
@@ -3440,6 +3456,7 @@ export function PlayCore({
       supportsMirroring={supportsMirroring}
       mirrorBadgeTarget={mirrorBadgeTarget}
       isFavorited={isFavorited}
+      climbLater={climbLater}
       remainingQueueCount={navigationState.remainingCount}
       upNextBadgeCount={listWalkUpNextCount}
       // The board control's one model and one handler, whichever view draws it.
@@ -3601,25 +3618,14 @@ export function PlayCore({
                             chromeButtonSize={chromeButtonSize}
                             onTrailingLayout={handleTopTrailingLayout}
                             caption={
-                              topBarParts || topBarCaption ? (
-                                <View
-                                  style={[
-                                    styles.topListContext,
-                                    {
-                                      height: chromeButtonSize,
-                                      left: topListContextFrame.left,
-                                      right: topListContextFrame.right,
-                                    },
-                                    topListContextFrame.measured ? null : styles.topListContextUnmeasured,
-                                  ]}
-                                >
-                                  <PlayListContext
-                                    parts={topBarParts}
-                                    caption={topBarCaption}
-                                    testID="play-drawer-track-label"
-                                  />
-                                </View>
-                              ) : null
+                              <PlayerTopCaption
+                                parts={topBarParts}
+                                caption={topBarCaption}
+                                frame={topListContextFrame}
+                                height={chromeButtonSize}
+                                {...climbLaterLine}
+                                dismissPlayerAndWait={dismissPlayerAndWait}
+                              />
                             }
                             trailing={
                               <>
@@ -3643,6 +3649,7 @@ export function PlayCore({
                                         isFavorited={isFavorited}
                                         isMirrored={isMirrored}
                                         onToggleFavorite={handleToggleFavoriteFromMenu}
+                                        onToggleClimbLater={climbLater.toggle}
                                         onToggleMirror={handleMirror}
                                         onOpenAngle={isAngleAdjustable ? handleOpenAngleSelector : undefined}
                                         onTick={handleOpenTickForClimb}
@@ -3992,16 +3999,6 @@ const styles = StyleSheet.create({
   previewFirstTipSlot: {
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
-  },
-  // Spans the room ⌄ and the timer + ⋯ cluster leave (insets set inline), and
-  // centres the label on the buttons' centre line.
-  topListContext: {
-    position: 'absolute',
-    top: 0,
-    justifyContent: 'center',
-  },
-  topListContextUnmeasured: {
-    opacity: 0,
   },
   // Collapses to nothing while no timer is armed, so ⋯ keeps the chevron's inset.
   restTimerSlot: {

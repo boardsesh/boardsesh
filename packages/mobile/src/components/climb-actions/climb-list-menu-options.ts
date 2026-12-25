@@ -8,6 +8,7 @@ export const LIST_GROUPS: ClimbMenuGroups = [
 export const ALL_BUTTONS_HIDDEN = {
   playNext: true,
   tick: true,
+  climbLater: true,
   favorite: true,
   share: true,
   queue: true,

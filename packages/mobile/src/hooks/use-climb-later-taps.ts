@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useNavigationContainerRef } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { announceQueued } from '../lib/announce-queued';
@@ -7,17 +6,15 @@ import {
   putOnClimbLater,
   takeOffClimbLater,
   toggleClimbLater,
-  type ClimbLaterFailure,
   type ClimbLaterTarget,
 } from '../lib/climb-later/climb-later-session';
 import { hapticSelection } from '../lib/haptics';
 import type { SmartPlaylistOpenSource } from '../lib/smart-playlists';
-import { isToastInSight } from '../lib/toast-in-sight';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
 import { useToast } from '../providers/toast-provider';
 import type { ClimbLaterSource } from './use-climb-later';
+import { useClimbLaterLoss } from './use-climb-later-loss';
 import { useGoToClimbLaterList } from './use-go-to-climb-later-list';
-import { useTell } from './use-tell';
 
 /** Where a save can lead straight to the list: "See list" opens it with the same source. */
 export type ClimbLaterTapSource = Extract<ClimbLaterSource, SmartPlaylistOpenSource>;
@@ -48,21 +45,10 @@ export type ClimbLaterTaps = {
 export function useClimbLaterTaps(): ClimbLaterTaps {
   const { t } = useTranslation('common');
   const { showToast } = useToast();
-  const tell = useTell();
+  const sayWhy = useClimbLaterLoss();
   const goToList = useGoToClimbLaterList();
-  const navigationRef = useNavigationContainerRef();
 
   return useMemo(() => {
-    // What covers a toast is asked when the reason arrives, not at the tap.
-    const sayWhy = (climbName: string | undefined) => (reason: ClimbLaterFailure) => {
-      const words = reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed');
-      if (navigationRef.isReady() && isToastInSight(navigationRef.getRootState())) {
-        showToast(words, 'error');
-      } else {
-        void tell(words, climbName);
-      }
-    };
-
     const takeOff: ClimbLaterTaps['takeOff'] = (target, source, climbName) => {
       const onFailure = sayWhy(climbName);
       const taken = takeOffClimbLater(target, source, onFailure);
@@ -96,5 +82,5 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       }
     };
     return { toggle, takeOff };
-  }, [t, showToast, tell, goToList, navigationRef]);
+  }, [t, showToast, sayWhy, goToList]);
 }

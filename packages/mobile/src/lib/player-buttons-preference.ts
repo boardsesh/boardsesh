@@ -36,7 +36,7 @@ import {
 // are imported once before the first snapshot; older records are kept for rollback.
 
 // Frozen layouts prevent a new button from changing an existing custom bar.
-type LegacyPlayerButtonId = Exclude<PlayerButtonId, 'playNext'>;
+type LegacyPlayerButtonId = Exclude<PlayerButtonId, 'playNext' | 'climbLater'>;
 const V2_PLAYER_BUTTONS: SectionLayoutSpec<LegacyPlayerButtonId> = {
   ids: ['mirror', 'favorite', 'queue', 'share', 'angle'],
   defaults: {

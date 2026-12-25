@@ -30,6 +30,26 @@ export type ClimbListEntryActions = {
   onRemoveFromClimbLater?: () => void;
 };
 
+/** What only the player's ⋯ is given. */
+export type ClimbPlayerActions = {
+  /**
+   * The player's own Climb later tap, for its ⋯ row. A save anywhere else speaks
+   * in a toast, which iOS draws behind the player.
+   */
+  onToggleClimbLater?: () => void;
+  /**
+   * When provided, adds the player-only Mirror row. The play drawer passes it
+   * while its bar has no mirror button showing; nothing else mirrors a climb.
+   */
+  mirrorControl?: ClimbActionsMirrorControl;
+  /**
+   * When provided, adds the player-only "Change angle" row, which runs this. The
+   * play drawer passes its own angle-sheet opener while its bar has no angle pill
+   * showing, so the sheet presents above `/play`.
+   */
+  onOpenAngle?: () => void;
+};
+
 export type ClimbActionItem = {
   id: ClimbActionId;
   /** Already-translated label. */

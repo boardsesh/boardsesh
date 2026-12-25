@@ -9,11 +9,9 @@ import {
 } from '../lib/climb-later/climb-later-session';
 import { useClimbLaterSave } from './use-climb-later-saves';
 
-// The words every Climb later button shares, in `common` (#6002). The buttons come
-// in PRs of their own: drop a key's line here once one of them reads it.
+// Common words of Climb later (#6002) whose surface comes in a PR of its own: drop
+// a key's line here once something reads it.
 // i18n-keep common.climbLater.rail
-// i18n-keep common.climbLater.saved
-// i18n-keep common.climbLater.hint
 
 export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
