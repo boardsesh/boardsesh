@@ -2,13 +2,19 @@ import { and, eq } from 'drizzle-orm';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
-import type { ClimbVideo, ClimbVideoAccess, ClimbVideoPlayback } from '@boardsesh/shared-schema/generated';
+import type {
+  ClimbVideo,
+  ClimbVideoBoardChoices,
+  ClimbVideoAccess,
+  ClimbVideoPlayback,
+} from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
-import { ClimbTargetSchema, ClimbVideoIdSchema } from './input';
+import { listFittingBoards, NO_BOARDS } from './boards';
+import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema } from './input';
 import { listVideos } from './list';
 
 const PAGE_SIZE = 50;
@@ -61,6 +67,17 @@ export const climbVideoQueries = {
       limit: Math.min(Math.max(limit ?? PAGE_SIZE, 1), MAX_PAGE_SIZE),
       offset: Math.max(offset ?? 0, 0),
     });
+  },
+
+  // No switch, like changing the board of a video: taking one off has to stay possible.
+  climbVideoBoards: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideoBoardChoices> => {
+    const viewerId = viewerOf(ctx);
+    if (viewerId === null) {
+      return NO_BOARDS;
+    }
+    await applyRateLimit(ctx, 60, 'climb-video-boards');
+    const { alsoBoardUuids, ...climb } = validateInput(FittingBoardsSchema, args);
+    return listFittingBoards(climb, alsoBoardUuids, viewerId);
   },
 
   // One answer for every video this viewer can't watch, also one that never was.

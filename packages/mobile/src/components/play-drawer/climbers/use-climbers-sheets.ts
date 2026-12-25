@@ -15,6 +15,8 @@ export type ClimbersCardActions = {
   onOpenThread: (log: ClimberLog, surface: ClimbLogThreadSurface, drawnClimbUuid: string) => void;
   onOpenProfile: (userId: string) => void;
   onSignIn: () => void;
+  /** Closes the player, and then goes somewhere else. For the videos below the card. */
+  leaveClimb: (push: () => void) => void;
 };
 
 export type LogThreadTarget = {
@@ -42,12 +44,14 @@ export function useClimbersSheets({
   boardConfig,
   onOpenProfile,
   onSignIn,
+  leaveClimb,
 }: {
   displayedClimb: Climb | null | undefined;
   /** The board and angle the climb is drawn at. */
   boardConfig: { boardName: string; angle: number };
   onOpenProfile: (userId: string) => void;
   onSignIn: () => void;
+  leaveClimb: (push: () => void) => void;
 }) {
   const { boardName, angle } = boardConfig;
   const displayedClimbUuid = displayedClimb?.uuid ?? null;
@@ -80,8 +84,8 @@ export function useClimbersSheets({
   );
   const closeThread = useCallback(() => setThread(null), [setThread]);
   const cardActions = useMemo<ClimbersCardActions>(
-    () => ({ onSeeAll, onOpenThread, onOpenProfile, onSignIn }),
-    [onSeeAll, onOpenThread, onOpenProfile, onSignIn],
+    () => ({ onSeeAll, onOpenThread, onOpenProfile, onSignIn, leaveClimb }),
+    [onSeeAll, onOpenThread, onOpenProfile, onSignIn, leaveClimb],
   );
   const openThread = thread?.climb.uuid === displayedClimbUuid ? thread : null;
   const everyoneOpen = everyoneClimbUuid !== null && everyoneClimbUuid === displayedClimbUuid;

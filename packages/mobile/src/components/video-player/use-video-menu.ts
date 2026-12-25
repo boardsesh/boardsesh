@@ -9,6 +9,7 @@ type VideoActions = {
   shareToReels: (() => void) | null;
   save: (() => void) | null;
   shareLink: (() => void) | null;
+  changeBoard: (() => void) | null;
   openProfile: (() => void) | null;
   report: (() => void) | null;
   reportClimber: { label: string; run: () => void } | null;
@@ -25,6 +26,7 @@ export function useVideoMenu({
   shareToReels,
   save,
   shareLink,
+  changeBoard,
   openProfile,
   report,
   reportClimber,
@@ -45,6 +47,7 @@ export function useVideoMenu({
         ...row(t('sent.share'), 'camera', shareToReels),
         ...row(t('player.save'), 'square.and.arrow.down', save),
         ...row(t('player.shareLink'), 'link', shareLink),
+        ...row(t('place.change'), 'building.2', changeBoard),
         { label: removeLabel, systemIcon: 'trash', destructive: true, dividerBefore: true, onSelect: remove },
       ];
     }
@@ -66,6 +69,7 @@ export function useVideoMenu({
     shareToReels,
     save,
     shareLink,
+    changeBoard,
     openProfile,
     report,
     reportClimberLabel,

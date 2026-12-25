@@ -10,8 +10,11 @@ export type VideoToWatch = {
   /** Only from a climb. A profile knows the climb's name and no more. */
   climb?: Climb;
   board?: BoardConfig;
-  /** Takes them to the climber's profile, past whatever is under the player. Left out on that profile itself. */
-  onOpenClimberProfile?: (userId: string) => void;
+  /**
+   * Closes the climb's own player, which is under this one, and only then goes somewhere else: a page pushed
+   * over it would be a modal on that player. Left out where nothing is in the way, as on a climber's profile.
+   */
+  leaveClimb?: (push: () => void) => void;
   /** Straight to why it was taken down, with the video under it. */
   whyFirst?: boolean;
   /** For an admin who checks reports: where the links come from, and nothing to do with it but watch. */

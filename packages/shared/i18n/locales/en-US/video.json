@@ -402,7 +402,26 @@
     "speedQuarter": "Quarter speed",
     "addToQueue": "Add to queue",
     "inQueue": "In your queue",
-    "openClimb": "Open climb"
+    "openClimb": "Open climb",
+    "openGym": "Open {{gym}}"
+  },
+  "place": {
+    "which": "Which board?",
+    "optional": "Optional",
+    "shown": "Shows on your video",
+    "onlyType": "Climbers only see {{type}}",
+    "withoutAccess": "Climbers without access only see {{type}}",
+    "unsure": "Shows on your video if its gym is public",
+    "none": "Don’t show a board",
+    "spraywall": "Spraywall",
+    "whatShows": "Climbers see the board and its gym if both are public.",
+    "lost": "This video names a board you can’t open anymore. Others may still see it.",
+    "noneFit": "None of your boards have this climb.",
+    "loading": "Getting your boards",
+    "failed": "Your other boards didn’t load. Check your signal.",
+    "saving": "Saving the board",
+    "notSaved": "That didn’t save. Try again.",
+    "change": "Change board"
   },
   "settings": {
     "title": "Videos",

@@ -402,7 +402,26 @@
     "speedQuarter": "Ein Viertel des Tempos",
     "addToQueue": "Zur Warteschlange",
     "inQueue": "In deiner Warteschlange",
-    "openClimb": "Boulder öffnen"
+    "openClimb": "Boulder öffnen",
+    "openGym": "{{gym}} öffnen"
+  },
+  "place": {
+    "which": "Welches Board?",
+    "optional": "Optional",
+    "shown": "Steht bei deinem Video",
+    "onlyType": "Andere sehen nur {{type}}",
+    "withoutAccess": "Wer keinen Zugriff hat, sieht nur {{type}}",
+    "unsure": "Steht bei deinem Video, wenn die Halle öffentlich ist",
+    "none": "Kein Board anzeigen",
+    "spraywall": "Spraywall",
+    "whatShows": "Andere sehen das Board und die Halle, wenn beide öffentlich sind.",
+    "lost": "Dieses Video nennt ein Board, das du nicht mehr öffnen kannst. Andere sehen es vielleicht noch.",
+    "noneFit": "Keins deiner Boards hat diesen Boulder.",
+    "loading": "Deine Boards werden geladen",
+    "failed": "Deine anderen Boards wurden nicht geladen. Prüf deinen Empfang.",
+    "saving": "Board wird gespeichert",
+    "notSaved": "Das wurde nicht gespeichert. Versuch’s noch mal.",
+    "change": "Board ändern"
   },
   "settings": {
     "title": "Videos",

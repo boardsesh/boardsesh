@@ -402,7 +402,26 @@
     "speedQuarter": "Un cuarto de velocidad",
     "addToQueue": "Añadir a la cola",
     "inQueue": "En tu cola",
-    "openClimb": "Abrir el bloque"
+    "openClimb": "Abrir el bloque",
+    "openGym": "Abrir {{gym}}"
+  },
+  "place": {
+    "which": "¿Qué plafón?",
+    "optional": "Opcional",
+    "shown": "Se ve en tu vídeo",
+    "onlyType": "Los demás solo ven {{type}}",
+    "withoutAccess": "Quien no tiene acceso solo ve {{type}}",
+    "unsure": "Se ve en tu vídeo si su rocódromo es público",
+    "none": "No mostrar ningún plafón",
+    "spraywall": "Spraywall",
+    "whatShows": "Los demás ven el plafón y su rocódromo si ambos son públicos.",
+    "lost": "Este vídeo nombra un plafón que ya no puedes abrir. Puede que otros aún lo vean.",
+    "noneFit": "Ninguno de tus plafones tiene este bloque.",
+    "loading": "Cargando tus plafones",
+    "failed": "Tus otros plafones no se han cargado. Comprueba la cobertura.",
+    "saving": "Guardando el plafón",
+    "notSaved": "No se ha guardado. Inténtalo de nuevo.",
+    "change": "Cambiar de plafón"
   },
   "settings": {
     "title": "Vídeos",
