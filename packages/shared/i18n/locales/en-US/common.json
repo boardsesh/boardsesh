@@ -573,6 +573,7 @@
           "board": "Browse climbs or change board",
           "session": "Your last workout, or start a session",
           "projects": "Climbs you've logged attempts on but haven't sent",
+          "climbLater": "Climbs you saved and haven't sent yet",
           "newBenchmarks": "Shows when your boards get new benchmarks.",
           "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",

@@ -573,6 +573,7 @@
           "board": "Boulder durchsuchen oder Board wechseln",
           "session": "Dein letztes Workout, oder starte eine Session",
           "projects": "Boulder mit geloggten Versuchen, die du noch nicht getoppt hast",
+          "climbLater": "Boulder, die du gespeichert und noch nicht getoppt hast",
           "newBenchmarks": "Erscheint, wenn deine Boards neue Benchmark-Boulder bekommen.",
           "playlists": "Finde Boulder, die du noch nicht geloggt hast",
           "climbingNow": "Live-Sessions zum Mitmachen",

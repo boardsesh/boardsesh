@@ -51,6 +51,7 @@ export function useHomeSectionControls() {
   const boardLabel = t('mobile.settings.homeSections.sections.board');
   const sessionLabel = t('mobile.settings.homeSections.sections.session');
   const projectsLabel = t('mobile.settings.homeSections.sections.projects');
+  const climbLaterLabel = t('climbLater.title');
   const newBenchmarksLabel = t('mobile.settings.homeSections.sections.newBenchmarks');
   const playlistsLabel = t('mobile.settings.homeSections.sections.playlists');
   const climbingNowLabel = t('mobile.settings.homeSections.sections.climbingNow');
@@ -60,6 +61,7 @@ export function useHomeSectionControls() {
   const boardDescription = t('mobile.settings.homeSections.descriptions.board');
   const sessionDescription = t('mobile.settings.homeSections.descriptions.session');
   const projectsDescription = t('mobile.settings.homeSections.descriptions.projects');
+  const climbLaterDescription = t('mobile.settings.homeSections.descriptions.climbLater');
   const newBenchmarksDescription = t('mobile.settings.homeSections.descriptions.newBenchmarks');
   const playlistsDescription = t('mobile.settings.homeSections.descriptions.playlists');
   const climbingNowDescription = t('mobile.settings.homeSections.descriptions.climbingNow');
@@ -72,6 +74,7 @@ export function useHomeSectionControls() {
       board: boardLabel,
       session: sessionLabel,
       projects: projectsLabel,
+      climbLater: climbLaterLabel,
       newBenchmarks: newBenchmarksLabel,
       playlists: playlistsLabel,
       climbingNow: climbingNowLabel,
@@ -83,6 +86,7 @@ export function useHomeSectionControls() {
       board: boardDescription,
       session: sessionDescription,
       projects: projectsDescription,
+      climbLater: climbLaterDescription,
       newBenchmarks: newBenchmarksDescription,
       playlists: playlistsDescription,
       climbingNow: climbingNowDescription,
@@ -132,6 +136,7 @@ export function useHomeSectionControls() {
     boardLabel,
     sessionLabel,
     projectsLabel,
+    climbLaterLabel,
     newBenchmarksLabel,
     playlistsLabel,
     climbingNowLabel,
@@ -141,6 +146,7 @@ export function useHomeSectionControls() {
     boardDescription,
     sessionDescription,
     projectsDescription,
+    climbLaterDescription,
     newBenchmarksDescription,
     playlistsDescription,
     climbingNowDescription,

@@ -33,13 +33,14 @@ The crew feed lives in Home; there is no standalone Feed tab. `packages/mobile/s
 
 ### Sections
 
-Six sections. The climber shows or hides each one and orders the first five. The feed stays last because it scrolls forever.
+The climber shows or hides each section and orders all but the feed, which stays last because it scrolls forever.
 
 | Id            | Name          | What it shows                                                                                   | Default |
 | ------------- | ------------- | ----------------------------------------------------------------------------------------------- | ------- |
 | `board`       | Your board    | `BoardSummaryCard` (moved from Session): Browse climbs, Change board                            | hidden  |
 | `session`     | Session       | Start a session, or the running session's timer and Open session. Both open the Session tab     | hidden  |
 | `playlists`   | Playlists     | Liked climbs and Projects (smart playlists, with counts), then All playlists on Discover        | hidden  |
+| `climbLater`  | Climb later   | The three climbs saved last that the climber has not sent (`HomeClimbLaterSection`); see below   | shown   |
 | `newBenchmarks` | New benchmarks | New benchmarks that fit the climber's boards, their grade first (`HomeNewBenchmarksSection`); see below | shown |
 | `climbingNow` | Climbing now  | `LiveSessionsRail`, unchanged                                                                   | shown   |
 | `beta`        | Fresh beta    | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below             | hidden  |
@@ -47,9 +48,24 @@ Six sections. The climber shows or hides each one and orders the first five. The
 
 The defaults are today's Home (Climbing now, then the feed), so nobody's Home changes on an update. **Focused** shows Your board, Session and Playlists and hides Climbing now, Fresh beta and the feed, which is the Boardz Home (#6289). Focused keeps the climber's order; **Restore defaults** resets order and switches.
 
+### Climb later
+
+`HomeClimbLaterSection` (#6002), on by default right after Back to your projects: the three climbs saved last, on any board. What the list holds and when a climb leaves it is in [Climb later](../../product/climb-later.md).
+
+- Each row is drawn on the climber's own board when the climb goes on it, else on the climb's. The subtitle is grade · board, with "Saved at 30°" on a line of its own. A climb saved mirrored is drawn and opened mirrored.
+- A tap opens the climb itself in the play drawer: at the board's angle on the climber's own board, at the saved angle on any other. That is the angle the list opens it at too.
+- Climbs Back to your projects shows are left out, while that section is on Home.
+- The section ends in "See all", or "See all 12" when there are more than the rows show.
+- Nothing saved, signed out, or a server without the list: nothing is drawn, read or asked for.
+- Which climbs are saved comes from the store the save buttons read, so a send or a removal takes a row off at once. Names and holds come from this phone (`['localSavedClimbs']`). Next come the list's cached pages, however old. Only when one of the first three is in neither does Home ask the server, for the first page alone, into the list's own cache entry (`useClimbLaterFirstPage`). It never refetches the pages the climber scrolled through.
+- When the climber's board or its angle changes, the rows on screen stay until the new answers are in, with no signal too. Another account never sees them.
+- While Back to your projects is on Home, the section waits for the logbook read, so no climb shows here and then moves up. It goes ahead when that read fails or the logbook on the phone is not complete.
+- A Home stored before this section existed gets it switched on, unless every stored section is off: that Home says it is empty, and would be blank with this on.
+- With no signal, a climb this phone has no copy of is left out and an older save takes the row. When it has none of them, the section is its title and See all: the list then says the climbs are not on this phone.
+
 ### New benchmarks
 
-`HomeNewBenchmarksSection`, on by default right after Back to your projects. It reads `newBenchmarksForMe` (docs/data/new-benchmarks.md): climbs that became benchmarks in the last 30 days, fit the board's size and sets, and the climber has not sent, their grade range first. Gym scope asks for the selected board; My crew asks for every board they own or follow, and boards that fit the same way share one shelf.
+`HomeNewBenchmarksSection`, on by default after Climb later. It reads `newBenchmarksForMe` (docs/data/new-benchmarks.md): climbs that became benchmarks in the last 30 days, fit the board's size and sets, and the climber has not sent, their grade range first. Gym scope asks for the selected board; My crew asks for every board they own or follow, and boards that fit the same way share one shelf.
 
 - Three large-art rows, the title in the board's own word: "New Verified climbs" on Kilter, "New benchmarks" elsewhere, "New on your boards" across a mix. Each row's eyebrow carries the word and the date it was marked; the subtitle is grade · angle · setter. Nothing is drawn over the climb.
 - A row opens the climb in the play drawer at its marked angle, on the board's size and sets.
@@ -64,12 +80,12 @@ Rules that hold in every layout:
 - While the Session card shows, Climbing now never offers Start (`showStartPrompt={false}` → `planLiveRail`), so Start is offered once.
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed or Climbing now does. Without either, the chrome shows a plain "Home" title. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Every section switched off: "Your Home is empty" with a Customize Home button. The header Customize button hides then, so it is not offered twice.
-- Pull to refresh refetches only the visible sections: Climbing now and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` for Fresh beta. Your board reads the phone and has nothing to fetch. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
+- Pull to refresh refetches only the visible sections: Climbing now and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` for Fresh beta. Your board reads the phone and has nothing to fetch. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 ### Customize Home
 
-The **Customize Home** button opens a `ModalSheet` (`HomeCustomizeSheet`), like the climb's View options: a switch per section, ↑/↓ arrows for the five above the feed (`SectionLayoutList` in a `BottomSheetFlatList`), Show all and Focused at the head of the list (they scroll with it, so the switches stay reachable at the largest text), Restore defaults under the list. Choices apply at once and Home redraws behind the sheet. The feed row has a switch and no arrows, in its own group.
+The **Customize Home** button opens a `ModalSheet` (`HomeCustomizeSheet`), like the climb's View options: a switch per section, ↑/↓ arrows for those above the feed (`SectionLayoutList` in a `BottomSheetFlatList`), Show all and Focused at the head of the list (they scroll with it, so the switches stay reachable at the largest text), Restore defaults under the list. Choices apply at once and Home redraws behind the sheet. The feed row has a switch and no arrows, in its own group.
 
 Two notice rows come first, with a switch and no arrows, in the order they win the notice slot: **Your logbook import** (`homeLogbookImportCardShown`, only while `logbook-import-onboarding` is on) and **Your year recap** (`homeYearRecapCardShown`, only while `profile-summary` is on). Both are on by default, so a hidden one turns on again with Show all or Restore defaults. Switching the year recap off hides Home's copy only; the Profile's card and its ✕ are unchanged.
 
@@ -95,6 +111,7 @@ The pure rules (order, visibility, `lockedLast`, unknown ids) live in `src/lib/s
 | ------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | Your board   | `activeBoard` (AsyncStorage)                     | Works. Browse opens Climbs (a downloaded board, or its placard); Change board lists offline boards |
 | Session      | queue session id (local); `sessionSummary`       | The card shows; the timer stays hidden until the start time loads                        |
+| Climb later  | The phone's saves, `['localSavedClimbs']`        | Climbs on this phone; with none of them, See all only                                    |
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
 | Climbing now | `followedLiveSessions`                           | The rail's existing offline row                                                          |
 | Fresh beta   | `recentBetaLinks` (network)                      | A "No signal" or "Offline mode is on" row, no request; server trouble shows Retry        |

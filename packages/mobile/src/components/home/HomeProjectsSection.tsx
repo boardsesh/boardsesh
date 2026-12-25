@@ -1,14 +1,11 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, type ComponentProps, type ComponentType } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { deriveProjects, type ClimbProject } from '@boardsesh/profile-stats';
+import type { ClimbProject } from '@boardsesh/profile-stats';
 import { ArtRow } from '../ArtRow';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
-import { Icon } from '../Icon';
-import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
-import { PressableSurface } from '../PressableSurface';
-import { Text } from '../Text';
+import { InsetGroupedList } from '../InsetGroupedList';
 import { ART_SLOTS } from '../art-slot';
 import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -22,11 +19,10 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
 import { HomeSectionFrame } from './HomeSectionFrame';
-import { useActivityTicks } from './use-activity-ticks';
+import { HomeSeeAllRow } from './HomeSeeAllRow';
 import { projectKey, useProjectClimbs, type ProjectClimbView } from './use-project-climbs';
+import { NO_PROJECTS, useShownProjects } from './use-shown-projects';
 
-/** Three rows, then See all: the shelf is a way back to the wall, not the whole list. */
-const SHELF_ROWS = 3;
 /** Module-level so `ClimbListThumbnail`'s memo can bail. */
 const THUMBNAIL_SIZE = ART_SLOTS.large;
 
@@ -46,12 +42,9 @@ type Project = ClimbProject<ActivityTick>;
  * empty box.
  */
 export const HomeProjectsSection = memo(function HomeProjectsSection() {
-  const { t } = useTranslation('feed');
-  const { systemColors } = useTheme();
   const router = useRouter();
   const { openPlayDrawer } = useDrawerHost();
-  const ticks = useActivityTicks(true);
-  const shown = useMemo(() => (ticks ? deriveProjects(ticks).slice(0, SHELF_ROWS) : []), [ticks]);
+  const shown = useShownProjects(true) ?? NO_PROJECTS;
   const climbViews = useProjectClimbs(shown);
 
   const openProject = useCallback(
@@ -82,34 +75,48 @@ export const HomeProjectsSection = memo(function HomeProjectsSection() {
     router.push(smartPlaylistHref('PROJECTS', 'home'), { withAnchor: true });
   }, [router]);
 
-  if (shown.length === 0) {
-    return null;
-  }
-  const seeAllLabel = t('mobile.home.sections.projects.seeAll');
+  return shown.length > 0 ? (
+    <HomeProjectsSectionView projects={shown} climbViews={climbViews} onOpenProject={openProject} onOpenAll={openAll} />
+  ) : null;
+});
+
+type ThumbnailComponent = ComponentType<ComponentProps<typeof ClimbListThumbnail>>;
+
+export const HomeProjectsSectionView = memo(function HomeProjectsSectionView({
+  projects,
+  climbViews,
+  onOpenProject,
+  onOpenAll,
+  Thumbnail = ClimbListThumbnail,
+}: {
+  projects: readonly Project[];
+  climbViews: ReadonlyMap<string, ProjectClimbView>;
+  onOpenProject: (project: Project, boardConfig: PlaylistBoardConfig) => void;
+  onOpenAll: () => void;
+  /** The stories' own, which reports when its art has painted. */
+  Thumbnail?: ThumbnailComponent;
+}) {
+  const { t } = useTranslation('feed');
   return (
     <HomeSectionFrame title={t('mobile.home.sections.projects.title')} testID="home-section-projects">
       <InsetGroupedList separatorInset="large">
-        {shown.map((project) => {
+        {projects.map((project) => {
           const key = projectKey(project.latest.boardType, project.latest.climbUuid);
-          return <ProjectRow key={key} project={project} view={climbViews.get(key) ?? null} onOpen={openProject} />;
+          return (
+            <ProjectRow
+              key={key}
+              project={project}
+              view={climbViews.get(key) ?? null}
+              onOpen={onOpenProject}
+              Thumbnail={Thumbnail}
+            />
+          );
         })}
-        <PressableSurface
-          onPress={openAll}
-          feedback="opacity"
-          rippleColor={systemColors.label as string}
-          accessibilityRole="button"
-          accessibilityLabel={seeAllLabel}
-          style={insetGroupedRowStyles.row}
+        <HomeSeeAllRow
+          label={t('mobile.home.sections.projects.seeAll')}
+          onPress={onOpenAll}
           testID="home-projects-all"
-        >
-          <View style={styles.seeAllLeading}>
-            <Icon name="queue" size={20} color={systemColors.secondaryLabel} />
-          </View>
-          <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
-            {seeAllLabel}
-          </Text>
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
-        </PressableSurface>
+        />
       </InsetGroupedList>
     </HomeSectionFrame>
   );
@@ -119,10 +126,12 @@ const ProjectRow = memo(function ProjectRow({
   project,
   view,
   onOpen,
+  Thumbnail,
 }: {
   project: Project;
   view: ProjectClimbView | null;
   onOpen: (project: Project, boardConfig: PlaylistBoardConfig) => void;
+  Thumbnail: ThumbnailComponent;
 }) {
   const { t } = useTranslation('feed');
   const { systemColors } = useTheme();
@@ -142,7 +151,7 @@ const ProjectRow = memo(function ProjectRow({
   const thumbnail = useMemo(
     () =>
       frames && boardConfig ? (
-        <ClimbListThumbnail
+        <Thumbnail
           climbUuid={latest.climbUuid}
           frames={frames}
           boardName={boardConfig.boardName}
@@ -154,7 +163,7 @@ const ProjectRow = memo(function ProjectRow({
       ) : (
         <View style={placeholderStyle} />
       ),
-    [frames, boardConfig, latest.climbUuid, placeholderStyle],
+    [Thumbnail, frames, boardConfig, latest.climbUuid, placeholderStyle],
   );
 
   const name = view?.name ?? t('mobile.home.sections.projects.unknownClimb');
@@ -186,10 +195,5 @@ const styles = StyleSheet.create({
     width: ART_SLOTS.large.width,
     height: ART_SLOTS.large.height,
     borderRadius: borderRadius.sm,
-  },
-  seeAllLeading: {
-    width: ART_SLOTS.large.width,
-    flexShrink: 0,
-    alignItems: 'center',
   },
 });

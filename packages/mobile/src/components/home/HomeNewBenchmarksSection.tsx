@@ -1,15 +1,10 @@
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { toBoardName } from '@boardsesh/board-config';
 import { getProductSize } from '@boardsesh/board-constants';
-import { Icon } from '../Icon';
-import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
-import { PressableSurface } from '../PressableSurface';
-import { Text } from '../Text';
+import { InsetGroupedList } from '../InsetGroupedList';
 import { TextAction } from '../TextAction';
-import { ART_SLOTS } from '../art-slot';
 import { track } from '../../lib/analytics';
 import { hapticLight } from '../../lib/haptics';
 import {
@@ -18,8 +13,8 @@ import {
   useNewBenchmarksSeenVersion,
 } from '../../lib/new-benchmarks-seen';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
-import { useTheme } from '../../providers/theme-provider';
 import { HomeSectionFrame } from './HomeSectionFrame';
+import { HomeSeeAllRow } from './HomeSeeAllRow';
 import { NewBenchmarkClimbRow, useOpenNewBenchmark } from './NewBenchmarkClimbRow';
 import { buildNewBenchmarksShelf, NEW_BENCHMARKS_SHELF_ROWS } from './new-benchmarks-shelf';
 import { newBenchmarksListHref } from './new-benchmarks-route';
@@ -51,7 +46,6 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
   enabled,
 }: HomeNewBenchmarksSectionProps) {
   const { t } = useTranslation('feed');
-  const { systemColors } = useTheme();
   const router = useRouter();
   const { shelves, viewerId } = useNewBenchmarkShelves(boardUuid, enabled, NEW_BENCHMARKS_SHELF_ROWS);
   const seenVersion = useNewBenchmarksSeenVersion();
@@ -93,7 +87,6 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
   const caption = sizeName
     ? t('mobile.home.sections.newBenchmarks.caption', { count: model.totalNew, size: sizeName })
     : t('mobile.home.sections.newBenchmarks.captionBoards', { count: model.totalNew });
-  const seeAllLabel = t('mobile.home.sections.newBenchmarks.seeAll', { count: model.totalNew });
   const resolveTitle = () => {
     if (model.titleKind === 'verified') {
       return t('mobile.home.sections.newBenchmarks.titleVerified');
@@ -133,33 +126,13 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
           />
         ))}
         {model.showSeeAll ? (
-          <PressableSurface
+          <HomeSeeAllRow
+            label={t('mobile.home.sections.newBenchmarks.seeAll', { count: model.totalNew })}
             onPress={openAll}
-            feedback="opacity"
-            rippleColor={systemColors.label as string}
-            accessibilityRole="button"
-            accessibilityLabel={seeAllLabel}
-            style={insetGroupedRowStyles.row}
             testID="home-new-benchmarks-all"
-          >
-            <View style={styles.seeAllLeading}>
-              <Icon name="queue" size={20} color={systemColors.secondaryLabel} />
-            </View>
-            <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
-              {seeAllLabel}
-            </Text>
-            <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
-          </PressableSurface>
+          />
         ) : null}
       </InsetGroupedList>
     </HomeSectionFrame>
   );
-});
-
-const styles = StyleSheet.create({
-  seeAllLeading: {
-    width: ART_SLOTS.large.width,
-    flexShrink: 0,
-    alignItems: 'center',
-  },
 });
