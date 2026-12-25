@@ -161,7 +161,11 @@
     "yearRecapSends_one": "{{count}} send",
     "yearRecapSends_other": "{{count}} sends",
     "yearRecapDays_one": "{{count}} day",
-    "yearRecapDays_other": "{{count}} days"
+    "yearRecapDays_other": "{{count}} days",
+    "videoCommentTitle": "New on a climb video",
+    "videoCommentBody": "{{name}} commented on your video",
+    "videoCommentsBody": "{{count}} new comments on your video",
+    "videoReplyBody": "{{name}} replied to you"
   },
   "setupChange": {
     "now": "Now {{setup}}",

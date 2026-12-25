@@ -2604,6 +2604,24 @@ export type ClimbVideoNotice = {
   videoId: Scalars['ID']['output'];
 };
 
+/** All on until the climber switches one off. Saved with the account, for all their phones. */
+export type ClimbVideoNotificationSettings = {
+  __typename?: 'ClimbVideoNotificationSettings';
+  /** A push for the same. The value stays while comments is off, and does nothing then. */
+  commentPushes: Scalars['Boolean']['output'];
+  /** Comments on their videos and replies to their comments on any video, in the inbox. Off means no push either. */
+  comments: Scalars['Boolean']['output'];
+  /** Likes on their videos, in the inbox. Never a push. */
+  likes: Scalars['Boolean']['output'];
+};
+
+/** Only what changes. What is left out or null stays as it is. */
+export type ClimbVideoNotificationSettingsInput = {
+  commentPushes?: InputMaybe<Scalars['Boolean']['input']>;
+  comments?: InputMaybe<Scalars['Boolean']['input']>;
+  likes?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 /** Links to one video. They give access until they end, so never save or share them. */
 export type ClimbVideoPlayback = {
   __typename?: 'ClimbVideoPlayback';
@@ -5697,6 +5715,11 @@ export type GroupedNotification = {
   climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The newest comment in the group, so an app can open the thread at it. Only for
+   * comments and replies on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the most recent notification was created */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -5708,6 +5731,8 @@ export type GroupedNotification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether all notifications in the group are read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for deep-linking to a specific proposal) */
@@ -8287,6 +8312,8 @@ export type Mutation = {
   setClimbFromLedPositions: ClimbMatchResult;
   /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
   setClimbVideoBoard: ClimbVideo;
+  /** Gives back all three as they are now. What is in the inbox already stays. */
+  setClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
   setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
@@ -9688,6 +9715,11 @@ export type MutationSetClimbVideoBoardArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSetClimbVideoNotificationSettingsArgs = {
+  input: ClimbVideoNotificationSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSetClimbVideoPostingArgs = {
   allowed: Scalars['Boolean']['input'];
   userId: Scalars['ID']['input'];
@@ -10265,6 +10297,11 @@ export type Notification = {
   climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body (for comment notifications) */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The comment this is about, so an app can open the thread at it. Only for a comment
+   * or a reply on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the notification was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -10276,6 +10313,8 @@ export type Notification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether the notification has been read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for proposal notifications, to deep-link to the specific proposal) */
@@ -10362,6 +10401,12 @@ export type NotificationType =
   | 'climber_report_answered'
   | 'comment_on_board'
   | 'comment_on_climb'
+  /**
+   * To the climber who posted a video: somebody commented on it, or replied to a comment
+   * there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+   * in the notification, and commentUuid says which comment.
+   */
+  | 'comment_on_climb_video'
   | 'comment_on_gym'
   | 'comment_on_playlist'
   | 'comment_on_session'
@@ -12248,6 +12293,7 @@ export type Query = {
    * layout and the angle it came from, and is BAD_USER_INPUT with anything else.
    */
   climbVideoFeed: ClimbVideoFeed;
+  climbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
   /**
@@ -20009,6 +20055,32 @@ export type ClimbStatsHistoryQuery = {
     displayDifficulty?: number | null;
     createdAt: string;
   }>;
+};
+
+export type ClimbVideoNotificationSettingsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type ClimbVideoNotificationSettingsQuery = {
+  __typename?: 'Query';
+  climbVideoNotificationSettings: {
+    __typename?: 'ClimbVideoNotificationSettings';
+    likes: boolean;
+    comments: boolean;
+    commentPushes: boolean;
+  };
+};
+
+export type SetClimbVideoNotificationSettingsMutationVariables = Exact<{
+  input: ClimbVideoNotificationSettingsInput;
+}>;
+
+export type SetClimbVideoNotificationSettingsMutation = {
+  __typename?: 'Mutation';
+  setClimbVideoNotificationSettings: {
+    __typename?: 'ClimbVideoNotificationSettings';
+    likes: boolean;
+    comments: boolean;
+    commentPushes: boolean;
+  };
 };
 
 export type ReportClimbVideoMutationVariables = Exact<{
@@ -28331,6 +28403,80 @@ export const ClimbStatsHistoryDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbStatsHistoryQuery, ClimbStatsHistoryQueryVariables>;
+export const ClimbVideoNotificationSettingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoNotificationSettings' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoNotificationSettings' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'likes' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'comments' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentPushes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoNotificationSettingsQuery, ClimbVideoNotificationSettingsQueryVariables>;
+export const SetClimbVideoNotificationSettingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoNotificationSettings' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoNotificationSettingsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoNotificationSettings' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'likes' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'comments' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentPushes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  SetClimbVideoNotificationSettingsMutation,
+  SetClimbVideoNotificationSettingsMutationVariables
+>;
 export const ReportClimbVideoDocument = {
   kind: 'Document',
   definitions: [

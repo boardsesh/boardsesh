@@ -17,11 +17,13 @@ import {
   resolveCommentRecipients,
   resolveVoteRecipients,
 } from './recipient-resolution';
-import { isHideProposalEvent, notifiesWithoutActor, resolveNotificationActor } from './notification-worker';
+import { notifiesWithoutActor, resolveNotificationActor } from './notification-actor';
+import { isHideProposalEvent } from './notification-worker';
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import { logger } from '../utils/logger';
 import { userIdsNotBlockedWith } from '../services/block-checks';
-import { enrichVideoLikesAndReplies } from '../services/hosted-beta/likes';
+import { tellAboutVideoComment } from '../services/hosted-beta/comment-notices';
+import { enrichVideoSocialNotices } from '../services/hosted-beta/likes';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
 
@@ -121,6 +123,10 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
           event.type === 'comment.reply' ? event.metadata.parentCommentId : undefined,
         );
         for (const recipient of commentRecipients) {
+          if (event.entityType === 'climb_video') {
+            await tellAboutVideoComment(recipient, event);
+            continue;
+          }
           await writeInlineNotification(event, recipient.recipientId, recipient.notificationType, commentUuid);
         }
         return;
@@ -429,7 +435,7 @@ async function writeInlineNotification(
     isRead: false,
     createdAt: new Date().toISOString(),
   };
-  await enrichVideoLikesAndReplies([notification], recipientId);
+  await enrichVideoSocialNotices([notification], recipientId);
   pubsub.publishNotificationEvent(recipientId, { notification });
 }
 

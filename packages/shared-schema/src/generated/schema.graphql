@@ -6676,6 +6676,13 @@ type Notification {
   entityId: String
   "Preview of comment body (for comment notifications)"
   commentBody: String
+  """
+  The comment this is about, so an app can open the thread at it. Only for a comment
+  or a reply on a climb_video. entityId is the video.
+  """
+  commentUuid: ID
+  "The comment that a reply answers. Null for a comment that is no reply."
+  parentCommentUuid: ID
   "Name of the climb (for climb-related notifications)"
   climbName: String
   "UUID of the climb (for navigation)"
@@ -6745,6 +6752,13 @@ type GroupedNotification {
   actors: [GroupedNotificationActor!]!
   "Preview of comment body"
   commentBody: String
+  """
+  The newest comment in the group, so an app can open the thread at it. Only for
+  comments and replies on a climb_video. entityId is the video.
+  """
+  commentUuid: ID
+  "The comment that a reply answers. Null for a comment that is no reply."
+  parentCommentUuid: ID
   "Climb name"
   climbName: String
   "Climb UUID"
@@ -8363,11 +8377,17 @@ extend enum SocialEntityType {
   climb_video
 }
 
-# Not in the main list, because the app has no words for it yet and its test wants
-# them for every type there. Move it with those words (#9145).
+# Not in the main list, because the app has no words for them yet and its test wants
+# them for every type there. Move them with those words (#9145, #9147).
 extend enum NotificationType {
   "To the climber who posted a video: somebody liked it. The climb is in the notification."
   vote_on_climb_video
+  """
+  To the climber who posted a video: somebody commented on it, or replied to a comment
+  there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+  in the notification, and commentUuid says which comment.
+  """
+  comment_on_climb_video
 }
 
 extend type Query {
@@ -8663,6 +8683,32 @@ extend type Mutation {
   setVideoWatchHistory(enabled: Boolean!): Boolean!
   "Forget every video you watched. The history stays on or off, as it was."
   clearClimbVideoWatches: Boolean!
+}
+
+"All on until the climber switches one off. Saved with the account, for all their phones."
+type ClimbVideoNotificationSettings {
+  "Likes on their videos, in the inbox. Never a push."
+  likes: Boolean!
+  "Comments on their videos and replies to their comments on any video, in the inbox. Off means no push either."
+  comments: Boolean!
+  "A push for the same. The value stays while comments is off, and does nothing then."
+  commentPushes: Boolean!
+}
+
+"Only what changes. What is left out or null stays as it is."
+input ClimbVideoNotificationSettingsInput {
+  likes: Boolean
+  comments: Boolean
+  commentPushes: Boolean
+}
+
+extend type Query {
+  climbVideoNotificationSettings: ClimbVideoNotificationSettings!
+}
+
+extend type Mutation {
+  "Gives back all three as they are now. What is in the inbox already stays."
+  setClimbVideoNotificationSettings(input: ClimbVideoNotificationSettingsInput!): ClimbVideoNotificationSettings!
 }
 
 "What is wrong with a climber, the gravest first."

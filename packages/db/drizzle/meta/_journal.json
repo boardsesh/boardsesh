@@ -2815,6 +2815,13 @@
       "when": 1798174839440,
       "tag": "0401_climb_video_feed_index",
       "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798175427547,
+      "tag": "0402_climb_video_comment_notices",
+      "breakpoints": true
     }
   ]
 }

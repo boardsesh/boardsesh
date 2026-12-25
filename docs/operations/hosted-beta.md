@@ -193,7 +193,7 @@ somebody turns it on, and off again when there is no answer.
 | `HOSTED_BETA_ENABLED` | All of them, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
 | `climb-video-posting` | Who can post. Asked on every `postClimbVideo`, also for a video that is halfway |
 | `climb-video-watching` | Who can watch. Asked on every list, for every playback link and for every like |
-| `climb-video-comments` | Who can read and write [comments](../product/video-comments.md). Watching has to be on for them too |
+| `climb-video-comments` | Who can read and write [comments](../product/video-comments.md), and who gets notices and pushes about them. Watching has to be on for them too |
 
 The backend asks two questions (`packages/backend/src/services/hosted-beta/switches.ts`):
 
@@ -346,7 +346,8 @@ The app sends it with the same `vote` mutation as a like on a log: once to like,
   everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
   push. The inbox groups it per video, and it carries the climb and the board type, so an app without words for it
-  shows its general line and opens the climb. Nobody hears about their own like, or across a block.
+  shows its general line and opens the climb. Nobody hears about their own like, or across a block, and a climber can
+  [switch these off](../product/video-comments.md#what-a-climber-can-switch-off).
 - **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again, however
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
@@ -1135,7 +1136,8 @@ key may have leaked. For one video, delete it.
 
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
 the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
-the app update back first and the backend after it.
+the app update back first and the backend after it. Below the version that added a type of notice, as
+`comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Switch comments off and fix it forward.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder

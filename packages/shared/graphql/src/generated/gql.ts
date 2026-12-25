@@ -47,6 +47,8 @@ type Documents = {
   '\n  subscription ClimbStatsUpdated($boardType: String!, $layoutId: Int!) {\n    climbStatsUpdated(boardType: $boardType, layoutId: $layoutId) {\n      boardType\n      layoutId\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsUpdatedDocument;
   '\n  query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {\n    climbStatsForClimbs(boardName: $boardName, climbUuids: $climbUuids) {\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForClimbsDocument;
   '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n': typeof types.ClimbStatsHistoryDocument;
+  '\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n': typeof types.ClimbVideoNotificationSettingsDocument;
+  '\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n': typeof types.SetClimbVideoNotificationSettingsDocument;
   '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n': typeof types.ReportClimbVideoDocument;
   '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n': typeof types.AppealClimbVideoDocument;
   '\n  mutation RemoveClimbVideoFromWall($id: ID!) {\n    removeClimbVideoFromWall(id: $id)\n  }\n': typeof types.RemoveClimbVideoFromWallDocument;
@@ -349,6 +351,10 @@ const documents: Documents = {
     types.ClimbStatsForClimbsDocument,
   '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n':
     types.ClimbStatsHistoryDocument,
+  '\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n':
+    types.ClimbVideoNotificationSettingsDocument,
+  '\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n':
+    types.SetClimbVideoNotificationSettingsDocument,
   '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n':
     types.ReportClimbVideoDocument,
   '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n':
@@ -1021,6 +1027,18 @@ export function graphql(
 export function graphql(
   source: '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n',
 ): (typeof documents)['\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbVideoNotificationSettings {\n    climbVideoNotificationSettings {\n      likes\n      comments\n      commentPushes\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n',
+): (typeof documents)['\n  mutation SetClimbVideoNotificationSettings($input: ClimbVideoNotificationSettingsInput!) {\n    setClimbVideoNotificationSettings(input: $input) {\n      likes\n      comments\n      commentPushes\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

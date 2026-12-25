@@ -33,6 +33,15 @@ export const PlaybackIdsSchema = z
 
 export const CommentUuidSchema = z.uuid('Invalid comment id');
 
+/** Only what was given and isn't null. The rest stays as it is. */
+export const VideoNotificationSettingsSchema = z
+  .object({ likes: z.boolean().nullish(), comments: z.boolean().nullish(), commentPushes: z.boolean().nullish() })
+  .transform(({ likes, comments, commentPushes }) => ({
+    ...(likes == null ? {} : { likes }),
+    ...(comments == null ? {} : { comments }),
+    ...(commentPushes == null ? {} : { commentPushes }),
+  }));
+
 const PAGE_OF_FEED = 10;
 const MAX_PAGE_OF_FEED = 20;
 

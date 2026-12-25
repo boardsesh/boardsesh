@@ -68,6 +68,8 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'beta_link_report_left_on',
   // To the climber who posted a video on a climb: somebody liked it. In the app only.
   'vote_on_climb_video',
+  // To the same climber: somebody commented on it. Also a push (docs/product/video-comments.md).
+  'comment_on_climb_video',
 ]);
 
 export const notifications = pgTable(
@@ -148,4 +150,5 @@ export type NotificationType =
   | 'beta_link_taken_off'
   | 'beta_link_report_taken_off'
   | 'beta_link_report_left_on'
-  | 'vote_on_climb_video';
+  | 'vote_on_climb_video'
+  | 'comment_on_climb_video';

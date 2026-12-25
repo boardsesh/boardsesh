@@ -218,11 +218,17 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     climb_video
   }
 
-  # Not in the main list, because the app has no words for it yet and its test wants
-  # them for every type there. Move it with those words (#9145).
+  # Not in the main list, because the app has no words for them yet and its test wants
+  # them for every type there. Move them with those words (#9145, #9147).
   extend enum NotificationType {
     "To the climber who posted a video: somebody liked it. The climb is in the notification."
     vote_on_climb_video
+    """
+    To the climber who posted a video: somebody commented on it, or replied to a comment
+    there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+    in the notification, and commentUuid says which comment.
+    """
+    comment_on_climb_video
   }
 
   extend type Query {

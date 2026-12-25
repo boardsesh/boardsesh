@@ -161,7 +161,11 @@
     "yearRecapSends_one": "{{count}} Begehung",
     "yearRecapSends_other": "{{count}} Begehungen",
     "yearRecapDays_one": "{{count}} Klettertag",
-    "yearRecapDays_other": "{{count}} Klettertage"
+    "yearRecapDays_other": "{{count}} Klettertage",
+    "videoCommentTitle": "Neues bei einem Video",
+    "videoCommentBody": "{{name}} hat dein Video kommentiert",
+    "videoCommentsBody": "{{count}} neue Kommentare zu deinem Video",
+    "videoReplyBody": "{{name}} hat dir geantwortet"
   },
   "setupChange": {
     "now": "Jetzt {{setup}}",

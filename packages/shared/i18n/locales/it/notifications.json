@@ -161,7 +161,11 @@
     "yearRecapSends_one": "{{count}} ripetizione",
     "yearRecapSends_other": "{{count}} ripetizioni",
     "yearRecapDays_one": "{{count}} giorno",
-    "yearRecapDays_other": "{{count}} giorni"
+    "yearRecapDays_other": "{{count}} giorni",
+    "videoCommentTitle": "Novità su un video",
+    "videoCommentBody": "{{name}} ha commentato il tuo video",
+    "videoCommentsBody": "{{count}} nuovi commenti al tuo video",
+    "videoReplyBody": "{{name}} ti ha risposto"
   },
   "setupChange": {
     "now": "Ora {{setup}}",
