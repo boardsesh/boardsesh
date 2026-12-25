@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
-import { StyleSheet, View, type ColorValue } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { Climb } from '@boardsesh/queue';
@@ -16,14 +16,17 @@ import { useCurrentClimbSurface } from '../../hooks/use-current-climb-surface';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
-import { opacity } from '../../theme/tokens';
-import { Icon } from '../Icon';
-import type { IconName } from '../icon-map';
-import { PressableSurface } from '../PressableSurface';
 import { AnglePill } from '../play-drawer/AnglePill';
 import { useRouter, useSegments } from 'expo-router';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
 import { isPlayerRoute } from '../../lib/route-segments';
+import { MiniPlayerClimbLaterButton } from './MiniPlayerClimbLaterButton';
+import {
+  MiniPlayerIconButton,
+  PHONE_GLYPH_SIZE,
+  WIDE_SECONDARY_GLYPH_SIZE,
+  WIDE_TRANSPORT_GLYPH_SIZE,
+} from './MiniPlayerIconButton';
 import { MiniPlayerTrackPager, useMiniPlayerNavigation } from './use-mini-player-navigation';
 import { describeMiniPlayerStep } from './mini-player-step-label';
 import { useQueueActions } from '../../providers/queue-provider';
@@ -33,74 +36,6 @@ import type { MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
 import { MirrorBadgeStatus } from '../MirrorBadgeStatus';
 import { usePlayerMirrorBadge } from '../../lib/player-buttons-preference';
 import { ToggleStatusBadge, mirrorToggleLabel } from '../ToggleStatusBadge';
-
-type MiniPlayerIconButtonProps = {
-  iconName: IconName;
-  accessibilityLabel: string;
-  onPress: () => void;
-  disabled?: boolean;
-  /** A toggle that is on (Mirror): VoiceOver says "selected". */
-  selected?: boolean;
-  size: number;
-  iconColor?: ColorValue;
-  /** The glyph's point size. The iPhone bar draws every control at 22pt. */
-  iconSize?: number;
-  /** Drawn on the button's corner, inside its box. Visual only: say it in the label. */
-  badge?: ReactNode;
-};
-
-/**
- * The glyphs on a wide bar (Music's iPad layout): ⏮ ⏭ filled and a size up,
- * the climber's other buttons a size down in the secondary label colour, so
- * the transport and ✓ carry the bar.
- */
-export const WIDE_TRANSPORT_GLYPH_SIZE = 24;
-export const WIDE_SECONDARY_GLYPH_SIZE = 19;
-const PHONE_GLYPH_SIZE = 22;
-/** How far past the glyph's box a corner badge's anchor reaches. */
-const BADGE_ANCHOR_OUTSET = 6;
-
-/** A borderless platter control, drawn like the tick beside it: UIKit supplies the glass. */
-function MiniPlayerIconButton({
-  iconName,
-  accessibilityLabel,
-  onPress,
-  disabled = false,
-  selected,
-  size,
-  iconColor,
-  iconSize = PHONE_GLYPH_SIZE,
-  badge,
-}: MiniPlayerIconButtonProps) {
-  const { systemColors } = useTheme();
-  return (
-    <PressableSurface
-      onPress={onPress}
-      disabled={disabled}
-      feedback="opacity"
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
-      style={[styles.action, { width: size, height: size }, disabled ? styles.disabled : null]}
-    >
-      <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor ?? systemColors.label} />
-      {badge ? (
-        // Centred over the glyph and a touch larger, so the mark sits on the
-        // glyph's corner rather than the far corner of a wide slot.
-        <View
-          pointerEvents="none"
-          style={[
-            styles.badgeAnchor,
-            { width: iconSize + BADGE_ANCHOR_OUTSET, height: iconSize + BADGE_ANCHOR_OUTSET },
-          ]}
-        >
-          {badge}
-        </View>
-      ) : null}
-    </PressableSurface>
-  );
-}
 
 type ClimbButtonProps = {
   climb: Climb;
@@ -515,6 +450,10 @@ export const MiniPlayerLeadingButtons = memo(function MiniPlayerLeadingButtons({
             bluetoothConnected={bluetoothConnected}
           />
         ) : null;
+      case 'climbLater':
+        return climbBoard ? (
+          <MiniPlayerClimbLaterButton climb={climb} climbBoard={climbBoard} size={slotWidth} wideLayout={wideLayout} />
+        ) : null;
       case 'share':
         return climbBoard ? (
           <MiniPlayerShareButton climb={climb} climbBoard={climbBoard} size={slotWidth} wideLayout={wideLayout} />
@@ -563,15 +502,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  action: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: {
-    opacity: opacity.disabled,
-  },
-  badgeAnchor: {
-    position: 'absolute',
   },
 });

@@ -55,7 +55,7 @@ describe('player buttons preference', () => {
   // Synchronous, so the very first frame of the player already has the bar the
   // climber set up: no jump from the default bar to theirs.
   it('has the stored buttons, switch and position on the first read', async () => {
-    const { usePlayerButtonsPreference } = await launchWith({
+    const { usePlayerButtonsPreference, DEFAULT_PLAYER_BUTTONS } = await launchWith({
       playerButtonsV4: {
         version: 1,
         order: ['queue', 'mirror', 'favorite', 'angle', 'share'],
@@ -65,15 +65,8 @@ describe('player buttons preference', () => {
       playerButtonsPosition: 'above',
     });
     const { result } = renderHook(() => usePlayerButtonsPreference());
-    expect(result.current.buttons.order).toEqual(['queue', 'mirror', 'favorite', 'angle', 'playNext', 'share']);
-    expect(result.current.buttons.visible).toEqual({
-      mirror: true,
-      favorite: false,
-      angle: true,
-      playNext: true,
-      share: true,
-      queue: true,
-    });
+    expect(result.current.buttons.order.join(' ')).toBe('queue mirror favorite angle playNext climbLater share');
+    expect(result.current.buttons.visible).toEqual({ ...DEFAULT_PLAYER_BUTTONS.visible, favorite: false });
     expect(result.current.previousNext).toBe(false);
     expect(result.current.position).toBe('above');
   });
@@ -258,11 +251,11 @@ describe('player buttons preference', () => {
       };
       const { usePlayerButtonsEditor } = await launchWith({ playerButtonsV3: legacy });
       const { result } = renderHook(() => usePlayerButtonsEditor());
-      expect(result.current.buttons.order).toEqual(['queue', 'mirror', 'angle', 'playNext', 'share', 'favorite']);
+      expect(result.current.buttons.order.join(' ')).toBe('queue mirror angle playNext climbLater share favorite');
       expect(result.current.buttons.visible.playNext).toBe(false);
       act(() => result.current.setVisible('playNext', true));
       expect(stored('playerButtonsV4')).toMatchObject({
-        order: ['queue', 'futureAction', 'mirror', 'angle', 'playNext', 'share', 'favorite'],
+        order: ['queue', 'futureAction', 'mirror', 'angle', 'playNext', 'climbLater', 'share', 'favorite'],
         visible: { playNext: true, futureAction: true, share: false },
         boardControl: 'lightbulb',
       });
@@ -312,10 +305,10 @@ describe('player buttons preference', () => {
       const legacy = { version: 1, order: ['queue', 'mirror', 'favorite', 'share', 'angle'], visible: {} };
       const { usePlayerButtonsPreference } = await launchWith({ playerButtonsV2: legacy });
       const preference = renderHook(() => usePlayerButtonsPreference()).result.current;
-      expect(preference.buttons.order).toEqual([...legacy.order, 'playNext']);
-      expect(preference.buttons.visible).toEqual({ ...legacyDefaults.visible, playNext: false });
+      expect(preference.buttons.order).toEqual([...legacy.order, 'playNext', 'climbLater']);
+      expect(preference.buttons.visible).toEqual({ ...legacyDefaults.visible, playNext: false, climbLater: false });
       expect(stored('playerButtonsV4')).toMatchObject({
-        order: [...legacy.order, 'playNext'],
+        order: [...legacy.order, 'playNext', 'climbLater'],
         visible: { ...legacyDefaults.visible, playNext: false },
       });
       expect(stored('playerButtonsV2')).toEqual(legacy);
@@ -329,12 +322,12 @@ describe('player buttons preference', () => {
       };
       const { playerButtonsStore } = await launchWith({ playerButtonsV2: legacy });
       expect(stored('playerButtonsV4')).toMatchObject({
-        order: [...legacy.order, 'playNext'],
+        order: [...legacy.order, 'playNext', 'climbLater'],
         visible: legacy.visible,
       });
       playerButtonsStore.setVisible('favorite', false);
       expect(stored('playerButtonsV4')).toMatchObject({
-        order: [...legacy.order, 'playNext'],
+        order: [...legacy.order, 'playNext', 'climbLater'],
         visible: { futureButton: false, futureToggle: true, favorite: false },
       });
       expect(stored('playerButtonsV2')).toEqual(legacy);
@@ -414,7 +407,7 @@ describe('player buttons preference', () => {
     act(() => result.current.setPosition('above'));
     expect(stored('playerButtonsV4')).toMatchObject({
       version: 1,
-      order: ['mirror', 'angle', 'playNext', 'favorite', 'queue', 'share'],
+      order: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'queue', 'share'],
       visible: { share: false },
     });
     expect(result.current.position).toBe('above');
@@ -513,7 +506,7 @@ describe('player buttons preference', () => {
 
       act(() => result.current.move('queue', -1));
       expect(stored('playerButtonsV4')).toMatchObject({
-        order: ['mirror', 'angle', 'playNext', 'favorite', 'queue', 'share'],
+        order: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'queue', 'share'],
         boardControl: 'lightbulb',
       });
       act(() => result.current.move('queue', 1));
@@ -534,7 +527,7 @@ describe('player buttons preference', () => {
       act(() => result.current.setBoardControl('wallButton'));
       expect(stored('playerButtonsV4')).toEqual({
         version: 1,
-        order: ['mirror', 'angle', 'playNext', 'favorite', 'share', 'queue'],
+        order: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue'],
         visible: expect.objectContaining({ share: false }),
       });
       expect(result.current.buttons.visible.share).toBe(false);
@@ -554,7 +547,7 @@ describe('player buttons preference', () => {
       const { usePlayerButtonsEditor } = await launchWith({
         playerButtonsV4: {
           version: 1,
-          order: ['mirror', 'angle', 'playNext', 'favorite', 'share', 'queue'],
+          order: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue'],
           visible: { mirror: true, angle: true, favorite: true, share: true, queue: true, futureButton: false },
           boardControl: 'lightbulb',
         },

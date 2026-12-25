@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { resolveActionBarLayout, type ActionBarLayoutInput } from '../action-bar-layout';
-import { DEFAULT_PLAYER_BUTTONS, type PlayerButtonId, type PlayerButtonsLayout } from '../../../lib/player-buttons';
+import {
+  DEFAULT_PLAYER_BUTTONS,
+  PLAYER_BUTTON_IDS,
+  type PlayerButtonId,
+  type PlayerButtonsLayout,
+} from '../../../lib/player-buttons';
 
 // A saved V2 layout remains usable with explicit navigation enabled.
 const LEGACY_BUTTONS: PlayerButtonsLayout = {
   order: ['mirror', 'favorite', 'queue', 'share', 'angle'],
-  visible: { playNext: false, mirror: true, favorite: true, queue: true, share: false, angle: false },
+  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, mirror: true, favorite: true, queue: true, share: false, angle: false },
 };
 
 const MEMBER: ActionBarLayoutInput = {
@@ -23,6 +28,7 @@ const MIRROR: ActionBarLayoutInput = { ...MEMBER, supportsMirroring: true };
 const NOTHING_HIDDEN = {
   playNext: true,
   tick: false,
+  climbLater: true,
   favorite: false,
   share: false,
   queue: false,
@@ -119,15 +125,8 @@ describe('resolveActionBarLayout: four actions around Log', () => {
   it('clears all four action positions when the workout owns the top row', () => {
     const resolved = resolveActionBarLayout({ ...CURRENT, supportsMirroring: true, workoutOutcome: true });
     expect(sideSlots(resolved)).toEqual([null, null, null, null]);
-    expect(resolved.hidden).toEqual({
-      tick: true,
-      playNext: true,
-      mirror: true,
-      angle: true,
-      favorite: true,
-      share: true,
-      queue: true,
-    });
+    // ⋯ has a row for every button, Log's too.
+    expect(Object.values(resolved.hidden)).toEqual([...PLAYER_BUTTON_IDS, 'tick'].map(() => true));
   });
 });
 
@@ -153,6 +152,7 @@ describe('resolveActionBarLayout: the bars', () => {
       trailingSlot: 'queue',
       showPreviousNext: true,
       secondaryRow: ['wallControl'],
+      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, share: true, angle: true },
     });
   });
@@ -167,6 +167,7 @@ describe('resolveActionBarLayout: the bars', () => {
       trailingSlot: 'queue',
       showPreviousNext: true,
       secondaryRow: ['wallControl'],
+      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, favorite: true, share: true, angle: true },
     });
   });
@@ -227,7 +228,7 @@ const PLAYER_ORDER = ['mirror', 'favorite', 'queue', 'share', 'angle'] as const;
 
 /** A layout in the given order, with the listed buttons switched on and the rest off. */
 function layout(order: readonly PlayerButtonId[], on: readonly PlayerButtonId[]): PlayerButtonsLayout {
-  const visible = { playNext: false, mirror: false, favorite: false, queue: false, share: false, angle: false };
+  const visible = Object.fromEntries(PLAYER_BUTTON_IDS.map((id) => [id, false])) as Record<PlayerButtonId, boolean>;
   for (const buttonId of on) {
     visible[buttonId] = true;
   }
@@ -336,16 +337,10 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
     expect(draft.hidden.share).toBe(false);
   });
 
-  it('enables the six actions in fallback-first priority order', () => {
-    expect(DEFAULT_PLAYER_BUTTONS.order).toEqual(['mirror', 'angle', 'playNext', 'favorite', 'share', 'queue']);
-    expect(DEFAULT_PLAYER_BUTTONS.visible).toEqual({
-      playNext: true,
-      mirror: true,
-      favorite: true,
-      queue: true,
-      share: true,
-      angle: true,
-    });
+  it('enables all but Climb later, in fallback-first priority order', () => {
+    expect(DEFAULT_PLAYER_BUTTONS.order).toEqual([...PLAYER_BUTTON_IDS]);
+    expect(PLAYER_BUTTON_IDS).toEqual(['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue']);
+    expect(PLAYER_BUTTON_IDS.filter((id) => !DEFAULT_PLAYER_BUTTONS.visible[id])).toEqual(['climbLater']);
   });
 });
 
@@ -617,7 +612,8 @@ describe('resolveActionBarLayout: the signed-out reader', () => {
       trailingSlot: null,
       showPreviousNext: true,
       secondaryRow: ['angle', 'spacer', 'share'],
-      hidden: { ...NOTHING_HIDDEN, playNext: false },
+      climbLaterBesideWall: false,
+      hidden: { ...NOTHING_HIDDEN, playNext: false, climbLater: false },
     });
     expect(resolveActionBarLayout({ ...MIRROR, isAnonymous: true }).leadingSlot).toBe('mirror');
   });

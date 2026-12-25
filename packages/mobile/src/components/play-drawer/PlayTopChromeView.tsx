@@ -38,7 +38,7 @@ export function PlayTopChromeView({
         </>
       ) : null}
       {/* The workout stage or the list the player walks, under the grabber. Takes no
-                          touches of its own, but keeps them (no pointerEvents="none"),
+                          touches but See list's (#6002), and keeps them (no pointerEvents="none"),
                           which on Android would hide it from TalkBack's explore by touch. */}
       {caption}
       {/* Mirrored across the grabber from the close chevron: the rest

@@ -24,6 +24,7 @@ export type PlayDrawerHiddenButtons = {
   /** Log: only in a timed block with the wall button in the top row, where Fell / Sent log each go. */
   tick: boolean;
   favorite: boolean;
+  climbLater: boolean;
   share: boolean;
   queue: boolean;
   playNext: boolean;
@@ -72,6 +73,8 @@ function isOffered(id: PlayDrawerMenuRowId, { hidden, isActiveClimb }: PlayDrawe
       return hidden.queue;
     case 'tick':
       return hidden.tick;
+    case 'climbLater':
+      return hidden.climbLater;
     case 'favorite':
       return hidden.favorite;
     case 'share':

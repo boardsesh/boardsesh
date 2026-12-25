@@ -8,17 +8,16 @@ import {
   putOnClimbLater,
   takeOffClimbLater,
   toggleClimbLater,
-  type ClimbLaterFailure,
   type ClimbLaterTarget,
 } from '../lib/climb-later/climb-later-session';
 import { hapticSelection } from '../lib/haptics';
 import type { SmartPlaylistOpenSource } from '../lib/smart-playlists';
-import { isSessionSummaryOpen, isToastInSight } from '../lib/toast-in-sight';
+import { isSessionSummaryOpen } from '../lib/toast-in-sight';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
 import { useToast } from '../providers/toast-provider';
 import type { ClimbLaterSource } from './use-climb-later';
+import { useClimbLaterLoss } from './use-climb-later-loss';
 import { useGoToClimbLaterList } from './use-go-to-climb-later-list';
-import { useTell } from './use-tell';
 
 /** Where a save can lead straight to the list: "See list" opens it with the same source. */
 export type ClimbLaterTapSource = Extract<ClimbLaterSource, SmartPlaylistOpenSource>;
@@ -71,24 +70,13 @@ function isSavedToastUp({ boardType, climbUuid }: ClimbLaterTarget): boolean {
 export function useClimbLaterTaps(): ClimbLaterTaps {
   const { t } = useTranslation('common');
   const { showToast } = useToast();
-  const tell = useTell();
+  const sayWhy = useClimbLaterLoss();
   const goToList = useGoToClimbLaterList();
   const navigationRef = useNavigationContainerRef();
 
   return useMemo(() => {
     const isUnderCover = () =>
       isWallDisplayOpen() || (navigationRef.isReady() && isSessionSummaryOpen(navigationRef.getRootState()));
-
-    // What covers a toast is asked when the reason arrives, not at the tap.
-    const sayWhy = (lost: 'save' | 'removal', climbName: string | undefined) => (reason: ClimbLaterFailure) => {
-      const notDone = lost === 'removal' ? t('climbLater.errors.notRemoved') : t('climbLater.errors.failed');
-      const words = reason === 'full' ? t('climbLater.errors.full') : notDone;
-      if (navigationRef.isReady() && isToastInSight(navigationRef.getRootState())) {
-        showToast(words, 'error');
-      } else {
-        void tell(words, climbName);
-      }
-    };
 
     const showSaved = (target: ClimbLaterTarget, source: ClimbLaterTapSource) => {
       savedToast = { target, until: Date.now() + SAVED_TOAST_MS };
@@ -160,5 +148,5 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       }
     };
     return { toggle, tapBookmark, takeOff };
-  }, [t, showToast, tell, goToList, navigationRef]);
+  }, [t, showToast, sayWhy, goToList, navigationRef]);
 }

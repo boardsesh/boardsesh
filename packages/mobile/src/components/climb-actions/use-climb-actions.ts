@@ -49,6 +49,7 @@ import type {
   ClimbActionsFavoriteControl,
   ClimbActionsMirrorControl,
   ClimbListEntryActions,
+  ClimbPlayerActions,
 } from './climb-action-types';
 import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
 
@@ -60,98 +61,88 @@ export type {
   ClimbActionsMirrorControl,
 };
 
-export type UseClimbActionsArgs = ClimbListEntryActions & {
-  climb: Climb | null;
-  boardConfig: BoardConfig | null;
-  /**
-   * The exact queue slot this menu was opened for, when the source is a queue
-   * row. Absent everywhere else (climb list, search, playlist, board sheet),
-   * which only knows the climb — "Play next" then resolves the slot itself.
-   */
-  queueItemUuid?: string;
-  /** Signed-in user id — gates the owner-only Edit action. */
-  currentUserId?: string | null;
-  /** Gates the "Add beta video" action. */
-  isAuthenticated: boolean;
-  /** Run after any action fires. The sheet passes its `onClose`; the native menu omits it. */
-  onAfterAction?: () => void;
-  /** Required sheet opener owned by the current surface, above any player route. */
-  onSelectPlaylist: () => void;
-  /**
-   * When provided, the "Add beta video" action runs this INSTEAD of opening the
-   * root `AddBetaVideoSheet`. The play drawer passes its own in-tree sheet opener
-   * so the beta sheet stacks above the `/play` fullScreenModal (a root-tree sheet
-   * can't present over it — see #3505). Receives the same `climb`/`boardConfig`
-   * snapshot the fallback path uses, so a party-session queue/angle change while
-   * the menu is open can't retarget it. Omit it and beta opens the root sheet.
-   */
-  onAddBetaVideo?: (climb: Climb, boardConfig: BoardConfig) => void;
-  /**
-   * In-tree opener for the "Tick" action. The play drawer passes its own opener
-   * so the tick sheet stacks above the `/play` transparentModal. The root
-   * `openLogAscent` sheet mounts BEHIND `/play`; presenting it forces UIKit to
-   * dismiss `/play`, dragging the tick sheet down with it — the "tick sheet
-   * closes immediately" bug. Same fix shape as `onAddBetaVideo` (#3505). Receives
-   * the same `climb`/`boardConfig` snapshot the fallback path uses. Omit it and
-   * ticking opens the root sheet (correct off `/play`, where nothing conflicts).
-   */
-  onTick?: (climb: Climb, boardConfig: BoardConfig) => void;
-  /**
-   * When provided, the "Report climb" action runs this INSTEAD of opening the
-   * root `ReportClimbSheet`. The play drawer passes its own in-tree sheet opener
-   * so the report sheet stacks above the `/play` modal (a root-tree sheet can't
-   * present over it — see #3505). Receives the same `climb`/`boardConfig`
-   * snapshot the fallback path uses, so a party-session queue/angle change while
-   * the menu is open can't retarget it. Omit it and reporting opens the root sheet.
-   */
-  onReportClimb?: (climb: Climb, boardConfig: BoardConfig) => void;
-  /**
-   * When provided, adds "Open the queue", which runs this once the menu has
-   * started closing. The play drawer passes its own queue opener while the
-   * connect-step pill (#5654) has taken the queue button's place in its second
-   * row; everywhere else the queue has its own button and this is omitted.
-   */
-  onOpenQueue?: () => void;
-  /**
-   * When provided, adds "View options", which runs this once the menu has
-   * started closing. Only the play drawer passes it, with its own sections-sheet
-   * opener, so the sheet presents above `/play`.
-   */
-  onOpenViewOptions?: () => void;
-  /**
-   * When provided, adds the player-only Mirror row. The play drawer passes it
-   * while its bar has no mirror button showing; nothing else mirrors a climb.
-   */
-  mirrorControl?: ClimbActionsMirrorControl;
-  /**
-   * When provided, adds the player-only "Change angle" row, which runs this. The
-   * play drawer passes its own angle-sheet opener while its bar has no angle pill
-   * showing, so the sheet presents above `/play`.
-   */
-  onOpenAngle?: () => void;
-  /** Native BoardSheet / QueueSheet underneath the custom overlay, if any. */
-  dismissSourceSheet?: DismissSurfaceAndWait;
-  /** `/play`-owned native-stack close waiter; absent for every inline surface. */
-  dismissPlayerAndWait?: DismissSurfaceAndWait;
-  /** The menu sits in a modal route of its own (`OpenClimbActionsOptions`). A toast would draw behind it. */
-  openPlaylistInRoute?: unknown;
-  /** See {@link ClimbActionsAnalyticsSource}. */
-  analyticsSource?: ClimbActionsAnalyticsSource;
-  analyticsContext?: AnalyticsEventProperties;
-  /**
-   * When provided, the favourite row reads and toggles the caller's state (see
-   * {@link ClimbActionsFavoriteControl}), and the hook skips its own favourite read.
-   */
-  favoriteControl?: ClimbActionsFavoriteControl;
-  /** Row-menu commands resolve exact favorite state only after selection. */
-  resolveFavoriteOnAction?: boolean;
-  /**
-   * The delete flow from a host that outlives this hook. Delete closes the menu
-   * before it confirms, and the row menu's command host unmounts on close,
-   * taking its own copy of the flow with it. Omit it and the hook's own runs.
-   */
-  requestDeleteClimb?: RequestDeleteClimb;
-};
+export type UseClimbActionsArgs = ClimbListEntryActions &
+  ClimbPlayerActions & {
+    climb: Climb | null;
+    boardConfig: BoardConfig | null;
+    /**
+     * The exact queue slot this menu was opened for, when the source is a queue
+     * row. Absent everywhere else (climb list, search, playlist, board sheet),
+     * which only knows the climb — "Play next" then resolves the slot itself.
+     */
+    queueItemUuid?: string;
+    /** Signed-in user id — gates the owner-only Edit action. */
+    currentUserId?: string | null;
+    /** Gates the "Add beta video" action. */
+    isAuthenticated: boolean;
+    /** Run after any action fires. The sheet passes its `onClose`; the native menu omits it. */
+    onAfterAction?: () => void;
+    /** Required sheet opener owned by the current surface, above any player route. */
+    onSelectPlaylist: () => void;
+    /**
+     * When provided, the "Add beta video" action runs this INSTEAD of opening the
+     * root `AddBetaVideoSheet`. The play drawer passes its own in-tree sheet opener
+     * so the beta sheet stacks above the `/play` fullScreenModal (a root-tree sheet
+     * can't present over it — see #3505). Receives the same `climb`/`boardConfig`
+     * snapshot the fallback path uses, so a party-session queue/angle change while
+     * the menu is open can't retarget it. Omit it and beta opens the root sheet.
+     */
+    onAddBetaVideo?: (climb: Climb, boardConfig: BoardConfig) => void;
+    /**
+     * In-tree opener for the "Tick" action. The play drawer passes its own opener
+     * so the tick sheet stacks above the `/play` transparentModal. The root
+     * `openLogAscent` sheet mounts BEHIND `/play`; presenting it forces UIKit to
+     * dismiss `/play`, dragging the tick sheet down with it — the "tick sheet
+     * closes immediately" bug. Same fix shape as `onAddBetaVideo` (#3505). Receives
+     * the same `climb`/`boardConfig` snapshot the fallback path uses. Omit it and
+     * ticking opens the root sheet (correct off `/play`, where nothing conflicts).
+     */
+    onTick?: (climb: Climb, boardConfig: BoardConfig) => void;
+    /**
+     * When provided, the "Report climb" action runs this INSTEAD of opening the
+     * root `ReportClimbSheet`. The play drawer passes its own in-tree sheet opener
+     * so the report sheet stacks above the `/play` modal (a root-tree sheet can't
+     * present over it — see #3505). Receives the same `climb`/`boardConfig`
+     * snapshot the fallback path uses, so a party-session queue/angle change while
+     * the menu is open can't retarget it. Omit it and reporting opens the root sheet.
+     */
+    onReportClimb?: (climb: Climb, boardConfig: BoardConfig) => void;
+    /**
+     * When provided, adds "Open the queue", which runs this once the menu has
+     * started closing. The play drawer passes its own queue opener while the
+     * connect-step pill (#5654) has taken the queue button's place in its second
+     * row; everywhere else the queue has its own button and this is omitted.
+     */
+    onOpenQueue?: () => void;
+    /**
+     * When provided, adds "View options", which runs this once the menu has
+     * started closing. Only the play drawer passes it, with its own sections-sheet
+     * opener, so the sheet presents above `/play`.
+     */
+    onOpenViewOptions?: () => void;
+    /** Native BoardSheet / QueueSheet underneath the custom overlay, if any. */
+    dismissSourceSheet?: DismissSurfaceAndWait;
+    /** `/play`-owned native-stack close waiter; absent for every inline surface. */
+    dismissPlayerAndWait?: DismissSurfaceAndWait;
+    /** The menu sits in a modal route of its own (`OpenClimbActionsOptions`). A toast would draw behind it. */
+    openPlaylistInRoute?: unknown;
+    /** See {@link ClimbActionsAnalyticsSource}. */
+    analyticsSource?: ClimbActionsAnalyticsSource;
+    analyticsContext?: AnalyticsEventProperties;
+    /**
+     * When provided, the favourite row reads and toggles the caller's state (see
+     * {@link ClimbActionsFavoriteControl}), and the hook skips its own favourite read.
+     */
+    favoriteControl?: ClimbActionsFavoriteControl;
+    /** Row-menu commands resolve exact favorite state only after selection. */
+    resolveFavoriteOnAction?: boolean;
+    /**
+     * The delete flow from a host that outlives this hook. Delete closes the menu
+     * before it confirms, and the row menu's command host unmounts on close,
+     * taking its own copy of the flow with it. Omit it and the hook's own runs.
+     */
+    requestDeleteClimb?: RequestDeleteClimb;
+  };
 
 export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
   const {
