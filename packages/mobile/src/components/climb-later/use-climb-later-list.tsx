@@ -1,12 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/queue';
-import {
-  useClimbLaterCount,
-  useClimbLaterHeldCount,
-  useClimbLaterSaves,
-  useClimbLaterStatus,
-} from '../../hooks/use-climb-later-saves';
+import { useClimbLaterHeldCount, useClimbLaterSaves, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useClimbLaterTaps } from '../../hooks/use-climb-later-taps';
 import { formatRenderBoardLabel } from '../../lib/boards/climb-render-board';
 import { asSavedClimb, saveOfListedClimb } from '../../lib/climb-later/saved-climb-view';
@@ -50,7 +45,7 @@ export function useClimbLaterList({
   const status = useClimbLaterStatus();
   const saves = useClimbLaterSaves();
   const heldCount = useClimbLaterHeldCount();
-  const onClear = useClearClimbLater(heldCount, useClimbLaterCount());
+  const onClear = useClearClimbLater();
 
   const asSaved = useCallback(
     // `saves` is what the store read depends on.

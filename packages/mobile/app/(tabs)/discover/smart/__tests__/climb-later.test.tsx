@@ -119,6 +119,7 @@ vi.mock('../../../../../src/providers/theme-provider', () => ({ useTheme: () => 
 vi.mock('../../../../../src/hooks/use-tell', () => ({ useTell: () => vi.fn() }));
 vi.mock('../../../../../src/providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
 vi.mock('../../../../../src/lib/graphql/hooks', () => ({ useProfile: () => ({ data: { id: 'viewer' } }) }));
+vi.mock('../../../../../src/hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'viewer' }) }));
 vi.mock('../../../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({
     data: { uuid: 'mine', boardType: 'kilter', layoutId: 8, sizeId: 17, setIds: '26,27', angle: 40 },

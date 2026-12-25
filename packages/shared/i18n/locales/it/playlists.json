@@ -221,8 +221,8 @@
           "messageWithSent_one": "Ce n’è 1 che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
           "messageWithSent_other": "Ce ne sono {{count}} che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
           "done": "“Scala più tardi” è di nuovo vuota",
-          "needsConnection": "Per svuotare la lista serve la connessione. I tuoi blocchi sono ancora salvati.",
-          "failed": "La lista non è stata svuotata. I tuoi blocchi sono ancora salvati."
+          "needsConnection": "Per svuotare la lista serve la connessione.",
+          "failed": "La lista non è stata svuotata."
         }
       },
       "crowdFavorites": {

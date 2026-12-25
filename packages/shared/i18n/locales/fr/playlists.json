@@ -209,7 +209,7 @@
           "sentSupporting": "Supprime une croix et son bloc revient ici.",
           "notOnPhoneTitle": "Tes blocs gardés ne sont pas sur ce téléphone"
         },
-        "notOnPhone_one": "1 bloc gardé n'est pas sur ce téléphone. Télécharge son board pour le voir hors ligne.",
+        "notOnPhone_one": "1 bloc gardé n'est pas sur ce téléphone. Télécharge sa board pour le voir hors ligne.",
         "notOnPhone_other": "{{count}} blocs gardés ne sont pas sur ce téléphone. Télécharge leurs boards pour les voir hors ligne.",
         "savedAt": "Gardé à {{angle}}°",
         "clear": {
@@ -221,8 +221,8 @@
           "messageWithSent_one": "Dont 1 que tu as enchaîné depuis. Tes j'aime et ton carnet restent.",
           "messageWithSent_other": "Dont {{count}} que tu as enchaînés depuis. Tes j'aime et ton carnet restent.",
           "done": "« À grimper plus tard » est de nouveau vide",
-          "needsConnection": "Il faut une connexion pour vider la liste. Tes blocs sont toujours gardés.",
-          "failed": "La liste n'a pas été vidée. Tes blocs sont toujours gardés."
+          "needsConnection": "Il faut une connexion pour vider la liste.",
+          "failed": "La liste n'a pas été vidée."
         }
       },
       "crowdFavorites": {
