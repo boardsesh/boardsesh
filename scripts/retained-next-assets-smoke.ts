@@ -33,16 +33,31 @@ export async function readBounded(response: Response, limit: number): Promise<Bu
 }
 
 type ExpectedDeployment = { deploymentId?: string; release?: string };
+/** How often one request may be sent, and the pause before it is sent again. */
+export type LostRequestRetry = { attempts: number; pauseMs: number };
 export type RetainedAssetFetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 function isRecord(input: unknown): input is Record<string, unknown> {
   return typeof input === 'object' && input !== null && !Array.isArray(input);
 }
 
+/** Statuses a gateway sends when it has no answer from the website. */
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+/** True when a request got no whole answer: no connection, a broken one, or the time limit. */
+function isLostRequest(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError');
+}
+
+/**
+ * Only a request without an answer is sent again. An answer that is wrong (another
+ * deployment, a missing capability, other bytes) fails the check at once.
+ */
 export async function checkRetainedNextAssets(
   base: string,
   expected: ExpectedDeployment = {},
   fetchImpl: RetainedAssetFetch = fetch,
+  { attempts, pauseMs }: LostRequestRetry = { attempts: 1, pauseMs: 0 },
 ): Promise<{ deploymentId: string; release: string }> {
   const origin = new URL(base);
   assert(
@@ -55,7 +70,7 @@ export async function checkRetainedNextAssets(
     'Expected a web origin',
   );
 
-  async function get<T>(url: URL | string, inspect: (response: Response) => Promise<T>): Promise<T> {
+  async function getOnce<T>(url: URL | string, inspect: (response: Response) => Promise<T>): Promise<T> {
     const response = await fetchImpl(url, {
       method: 'GET',
       redirect: 'manual',
@@ -64,9 +79,25 @@ export async function checkRetainedNextAssets(
       signal: AbortSignal.timeout(30_000),
     });
     try {
+      if (GATEWAY_STATUSES.has(response.status)) {
+        throw new TypeError('No answer from the website: status ' + response.status);
+      }
       return await inspect(response);
     } finally {
       await response.body?.cancel();
+    }
+  }
+
+  async function get<T>(url: URL | string, inspect: (response: Response) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await getOnce(url, inspect);
+      } catch (error) {
+        if (attempt >= attempts || !isLostRequest(error)) {
+          throw error;
+        }
+        await sleep(pauseMs);
+      }
     }
   }
 
