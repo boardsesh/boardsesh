@@ -14,9 +14,14 @@
  *    so no planner counts a send that is gone;
  * 2. revokes any row they still cause as actor;
  * 3. anonymises every row they caused, live or revoked: no actor, no tick and
- *    a `source_id` of the row's own id. The earner keeps a "Send removed" row.
+ *    a `source_id` of `closed:` and an id. All of one closed actor's rows on
+ *    one climb for one earner share the lowest of their ids, so a sender
+ *    whose setting rows there were taken back more than once (an early row
+ *    made private, then a later one) still counts as one sender in the
+ *    history, as it did while the account was live. The earner keeps a
+ *    "Send removed" row.
  */
-import { and, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { contributionPoints, contributionTickFacts, users } from '@boardsesh/db/schema';
 import { enqueueContributionDirty } from '@boardsesh/db/queries';
 import { isContributionKind, kindFamilyOf, type ContributionFactChange } from '@boardsesh/contribution-points';
@@ -103,10 +108,25 @@ export async function anonymiseClosedAccounts(transaction: FeedTransaction, user
       reason: isContributionKind(kind) && kindFamilyOf(kind) === 'referral' ? 'invite_removed' : 'send_removed',
     })),
   });
+  // Every row is revoked by now and the unique index covers live rows only,
+  // so a shared source cannot collide; no planner names a `closed:` source,
+  // so none of these rows is ever restored.
+  const closedRows = transaction
+    .select({
+      id: ledger.id,
+      sharedId:
+        sql<number>`min(${ledger.id}) OVER (PARTITION BY ${ledger.userId}, ${ledger.actorId}, ${ledger.boardType}, ${ledger.climbUuid})`.as(
+          'shared_id',
+        ),
+    })
+    .from(ledger)
+    .where(inArray(ledger.actorId, [...userIds]))
+    .as('closed_rows');
   const anonymised = await transaction
     .update(ledger)
-    .set({ actorId: null, tickUuid: null, sourceId: sql`'closed:' || ${ledger.id}` })
-    .where(inArray(ledger.actorId, [...userIds]))
+    .set({ actorId: null, tickUuid: null, sourceId: sql`'closed:' || ${closedRows.sharedId}` })
+    .from(closedRows)
+    .where(eq(ledger.id, closedRows.id))
     .returning({ id: ledger.id });
   return { revoked, anonymised: anonymised.length };
 }

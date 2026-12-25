@@ -38,6 +38,7 @@ import { userMutations } from './users/mutations';
 import { userDataExportQueries, userDataExportMutations } from './users/data-export';
 import { analyticsConsentQueries, analyticsConsentMutations } from './users/analytics-consent';
 import { logbookImportQueries, logbookImportMutations } from './users/logbook-import';
+import { contributionQueries } from './contributions/queries';
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
@@ -183,6 +184,7 @@ export const resolvers = {
     ...userDataExportQueries,
     ...analyticsConsentQueries,
     ...logbookImportQueries,
+    ...contributionQueries,
     ...favoriteQueries,
     ...favoriteClimbsQuery,
     ...climbLaterQueries,

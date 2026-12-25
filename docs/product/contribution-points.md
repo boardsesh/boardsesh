@@ -167,7 +167,55 @@ than the change feed's 90-day retention. After a longer pause the worker
 starts a full rebuild by itself (next section).
 
 The switch stops writes only. Reads are gated separately by the
-`contribution-points` server flag.
+`contribution-points` server flag (next section).
+
+## Reading points
+
+Two GraphQL queries serve the signed-in climber, and only them: neither takes a
+user argument (`packages/backend/src/graphql/resolvers/contributions/`). Both
+answer null when signed out or while the `contribution-points` server flag is
+off ([feature-flags.md](../operations/feature-flags.md)).
+
+- `myContributionStanding` reads `contribution_totals` (climbing, setting,
+  help and community points; help is karma), sums this UTC month's live rows,
+  and places the total on the rung ladder (`rungFor`). "This month" files a
+  row by its history period, so an active week counts in the month of its ISO
+  Monday: a week that began on Monday 30 November counts in November even when
+  its row was earned on 1 December. `pointsThisMonth` therefore always equals
+  the live points of the month's history groups. There is no age gate, so
+  there is no "points start on" date.
+- `myContributionHistory(first, after)` groups the climber's rows in SQL by the
+  same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
+  the ISO week's Monday for active weeks; the month for referrals), climb,
+  kind group, live or taken back, and the shown reason. Each group says its
+  `periodKind` (`day`, `week`, `month`). First sends, strength and ratings of
+  one period share a group across climbs; setting and beta group per climb.
+  `superseded` rows are left out. A test feeds the same rows, one of every
+  live kind, to both and compares them in page order. The reader imports
+  `HISTORY_KIND_GROUPS` and `HISTORY_KIND_GROUP_ORDER` from the package, and
+  both sort a kind's per-climb groups by the byte order of `board:climb`, the
+  unreadable group keyed `unreadable`. Pages are keyset: `cursor` is opaque
+  and `first` is clamped to 1..50. A page reads one UTC month of periods at a
+  time, newest first, and finds the next month with rows by two index probes,
+  so it never groups the whole ledger. An active week whose Monday falls in
+  the previous month is filed under that month, so a month's read reaches a
+  week past its end on `earned_at`. A cursor the server did not write is
+  refused as `BAD_USER_INPUT`.
+
+What the history never shows: `actor_id`, `tick_uuid` or `source_id`; the
+stored revoke reason (another climber's choice always reads `sendRemoved`;
+your own climbing, ratings and beta show their own reasons); a climb the
+climber can no longer read (`climbReferenceReadableCondition`, spray never),
+which comes back as `climb: null, unreadableClimb: true`.
+
+The referral display floor (`displayedTotals`, science-alignment 4.4) applies
+to both reads: below 5 counted signups the standing leaves community points
+out of the total, the split, the month and the rung, and the history leaves
+referral groups out. From 5 they show, by month only. Nothing is revoked, so
+the points appear the day the inviter reaches 5. Until the referrals table
+ships (#8934) nobody has a counted signup, so `referral-floor.ts` answers 0;
+the referral ledger step replaces it with the referral dashboard's
+`getCounts`.
 
 ## The cursor and `rebuild_cursor`
 
@@ -450,7 +498,10 @@ key whose account is gone, the worker:
    climb-angles, raters and posters those facts fed;
 2. revokes any row the account still causes as actor (`send_removed`);
 3. anonymises every row the account caused, live or revoked:
-   `actor_id = NULL`, `tick_uuid = NULL`, `source_id = 'closed:' || id`.
+   `actor_id = NULL`, `tick_uuid = NULL`, `source_id = 'closed:' || id`,
+   where `id` is the lowest row id of that actor on that climb for that
+   earner. A sender's setting rows on one climb keep one shared source, so
+   the history still counts them as one sender.
 
 The earner keeps a "Send removed" row that names nobody. The deleted
 account's own rows and totals cascade with `user_id`. A key naming an account
