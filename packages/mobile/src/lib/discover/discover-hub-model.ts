@@ -48,7 +48,8 @@ export function quickGridTileKey<Playlist extends QuickGridPlaylist>(tile: Quick
 
 /**
  * The quick grid: Climb later while it holds climbs, ahead of everything, since
- * six saved playlists would push it off. Then saved playlists, then the climber's
+ * six saved playlists would push it off. Empty, it is the first of the empty
+ * smart lists. Then saved playlists, then the climber's
  * own (a playlist they saved is not repeated, and one of their own with no climbs
  * yet is left for the library), then their smart lists. Smart lists with climbs
  * fill any room left; empty ones only fill up to two rows, so a climber with
@@ -61,7 +62,7 @@ export function buildQuickGridTiles<Playlist extends QuickGridPlaylist>({
   smart,
   limit = QUICK_GRID_LIMIT,
 }: {
-  /** Climbs on the Climb later list; no tile at zero. */
+  /** Climbs on the Climb later list. At zero its tile, if any, comes from `smart`. */
   climbLaterCount?: number;
   saved: readonly Playlist[];
   own: readonly Playlist[];

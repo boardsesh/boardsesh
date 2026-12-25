@@ -18,6 +18,7 @@ function menu(args: Partial<ClimbMenuArgs> = {}, state: Partial<ClimbMenuState> 
       activeClimbUuid: null,
       wallArchived: false,
       moderationEnabled: true,
+      isSavedForLater: null,
       canReplay: false,
       ...state,
     },
@@ -50,12 +51,17 @@ describe('buildClimbMenuItems', () => {
     expect(withCallers).toEqual(expect.arrayContaining(['editEntry', 'openQueue', 'viewOptions', 'angle', 'mirror']));
   });
 
-  it('offers to take a climb off Climb later only from that list', () => {
-    expect(ids({ isAuthenticated: true })).not.toContain('climbLater');
-    expect(menu({ onRemoveFromClimbLater: vi.fn() }).find((item) => item.id === 'climbLater')).toMatchObject({
-      title: 'common:climbLater.remove',
-      icon: 'saved.fill',
-    });
+  it('offers Climb later right before the playlists, worded by the way it goes', () => {
+    const rowOf = (args: Partial<ClimbMenuArgs>, isSavedForLater: boolean | null) =>
+      menu(args, { isSavedForLater }).find((item) => item.id === 'climbLater');
+    expect(rowOf({}, false)).toMatchObject({ title: 'common:climbLater.save', icon: 'save' });
+    expect(rowOf({}, true)).toMatchObject({ title: 'common:climbLater.remove', icon: 'saved.fill' });
+    const order = ids({}, { isSavedForLater: false });
+    expect(order[order.indexOf('climbLater') + 1]).toBe('playlist');
+    // Signed out, still loading, or a server without Climb later.
+    expect(rowOf({ isAuthenticated: true }, null)).toBeUndefined();
+    // On that list a row is saved whatever the store has heard so far.
+    expect(rowOf({ onRemoveFromClimbLater: vi.fn() }, false)).toMatchObject({ title: 'common:climbLater.remove' });
   });
 
   it('gates the signed-in and board rows', () => {

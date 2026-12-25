@@ -52,7 +52,7 @@ describe('buildQuickGridTiles', () => {
     expect(tiles.map(quickGridTileKey)).toEqual(['saved:a', 'saved:b', 'saved:c', 'own:d', 'own:e', 'own:f']);
   });
 
-  it('puts Climb later ahead of saved playlists while it holds climbs, and nowhere at zero', () => {
+  it('puts Climb later ahead of saved playlists while it holds climbs, and not at zero', () => {
     const saved = ['a', 'b', 'c', 'd', 'e', 'f'].map(playlist);
     const grid = (climbLaterCount: number) =>
       buildQuickGridTiles({ climbLaterCount, saved, own: [], smart: SMART_WITH_CLIMBS }).map(quickGridTileKey);

@@ -190,7 +190,7 @@ vi.mock('../../../../../src/lib/graphql/hooks/search-grade-source', () => ({
   useSearchGradeSourceActive: () => false,
 }));
 vi.mock('../../../../../src/providers/auth-provider', () => ({ useAuth: () => authMock }));
-
+vi.mock('../../../../../src/hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'stored' }) }));
 vi.mock('@boardsesh/graphql/operations/playlists', () => ({ GET_SMART_PLAYLIST: 'GET_SMART_PLAYLIST' }));
 
 vi.mock('react-native', () => ({

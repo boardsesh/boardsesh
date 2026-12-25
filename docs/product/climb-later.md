@@ -42,6 +42,19 @@ A row keeps the uuid the client sent, even a duplicate's. The phone's copy, the 
 
 A remove deletes every duplicate of the climb the climber has saved. Each leaves its own tombstone.
 
+Phones have no table of duplicates, so `syncClimbLater` names the canonical climb in `canonical_climb_uuid`. It is null when the save is not a duplicate's, and when a MoonBoard chain of duplicates never ends. Pulled ticks carry the same canonical uuid, which is how a phone matches a send to the save. An app that does not know the field drops it and pulls the rest.
+
+**A duplicate linked later does not send the row again.** The save itself has not changed, so its `updated_at` and the phones' cursors stay where they are. The server's own list is right at once. A phone that already has the row learns the new link when the climb is saved again, or when it downloads the climber's data afresh. Until then, on its offline copy:
+
+- A save that has become a duplicate's shows under the uuid that was saved, and a send pulled from the server, which names the canonical climb, does not take it off.
+- A save whose duplicate moved to another climb is still matched to the old one. A send of the old climb after the save hides it there.
+
+The change itself deletes no save, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. A later remove can take off too much, though: when a duplicate has moved to another climb, a remove from a phone that still has the old link can also take off a save of the climb it moved to, if that save is no newer than the one removed.
+
+A duplicate's link can also be deleted upstream, as the Kilter sync does. If the duplicate has no climb row of its own, the save then drops off the server's list while its row stays, and a phone that pulled it earlier keeps the old link.
+
+Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
+
 ## The API
 
 Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a signed-in climber and acts on their own list.
@@ -78,7 +91,7 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 ## The list in the app
 
-Climb later is a smart list, on the same screen as Liked Climbs. Three ways in: the first tile on Discover, ahead of saved playlists, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list and are hidden while it is empty. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
+Climb later is a smart list, on the same screen as Liked Climbs. Three ways in: a tile on Discover, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list, and all are hidden when signed out and on a server without Climb later. With climbs in it, the tile comes first, ahead of saved playlists. With nothing saved, Home shows nothing, the ⋯ row loses its number, and the tile is the first of the empty smart lists, which only fill the first four places. When the server's counts were drawn before the phone knew its saves, the empty tile stays away until the grid is drawn again: coming in first would push Projects out. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
 
 A link opens the reader's own list, whoever sent it. Signed out it asks to sign in, and on a server without Climb later it says there is no such list.
 
@@ -88,15 +101,35 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Tapping and swiping.** Rows of other boards are live here, not dimmed. A climb on another board plays with the saved climbs of that board type.
 
-**Remove and Undo.** "Remove from Climb later" is in the row's ⋯ and its long press. A climb the phone cannot draw has a minus button instead. Undo saves the entry that was taken off, with its old time, so it goes back to its place.
+**Remove and Undo.** "Remove from Climb later" is in the row's ⋯ and its long press. A climb the phone cannot draw has a minus button instead. Undo saves the entry that was taken off, with its old time, so it goes back to its place. It changes nothing when the climb was saved again in the meantime, or when another climber has signed in: `putOnClimbLater` checks both, so callers pass it the very `removed` entry `takeOffClimbLater` returned and not a copy.
 
-**Clear list** is in the header's ⋯ whenever saves are held, also when the list looks empty because every climb was sent, and when the phone cannot say how many there are. Its confirm counts the held saves and names the ones sent since. It needs a connection: hours later, a queued clear would take off climbs saved in between. The server clears first, and only then the phone drops its rows and its waiting saves.
+**Clear list** is in the header's ⋯ whenever saves are held, also when the list looks empty because every climb was sent, and when the phone cannot say how many there are. Its confirm counts the held saves and names the ones sent since. It needs a connection: hours later, a queued clear would take off climbs saved in between. The server clears first, and only then the phone drops its rows and its waiting saves. When the outbox sent a save meanwhile, or was busy sending, the server clears once more, up to the same time.
 
-**Keeping up.** `keepClimbLaterListInStep` edits the cached pages whenever the store changes: a remove, an Undo, a send, or a deleted send. No request is needed. A climb the pages never held makes them read again.
+**Keeping up.** `keepClimbLaterListInStep` edits the cached pages whenever the store changes: a remove, an Undo, a send, or a deleted send. No request is needed. A climb the pages never held makes them read again. With no signal, a save or a remove also makes the pages read SQLite again once it is written. Online they wait until the outbox has sent it, because the server would answer without it.
+
+**Whose list it is** comes from the profile, or from the id stored on the phone until the profile answers, which with no signal is never (`useStoredUserId`). The screen keeps loading while neither is known.
 
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.
 
-**Empty states.** Nothing saved, every climb sent, and nothing on this phone are three different texts. None names a button to save with yet: the PRs that add those buttons add the words.
+**Empty states.** Nothing saved, every climb sent, and nothing on this phone are three different texts. "Nothing saved" says what to save: someone's send.
+
+## Saving from a menu
+
+Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. It is the only way in on the player for spray walls and boards without lights.
+
+**What is saved.** The climb on the board the menu was opened on, at that board's angle. The mirror is the player's own when the menu is the player's, otherwise the climb's (`climb-later-target.ts`).
+
+**What the climber sees.** `useClimbLaterTaps` answers with a toast: "Saved to Climb later" with See list, "Removed from Climb later" with Undo, or why a save was lost. Whether a tap saves or removes is read from the store at the tap, so a quick double tap saves and takes off again.
+
+**No toast over the player, a sheet, a modal screen or the Wall display.** iOS draws toasts behind those. There the tap gives a tick in the hand and a line for screen readers, and the row says the other thing the next time the menu opens. The menu's caller says when it is on the first three (`use-climb-later-action.ts`). `useClimbLaterTaps` knows the Wall display by itself, for every page on it. See list is part of the toast, so it is not offered there.
+
+**A save that is lost.** A full list is known once the save is sent. With no signal that can be hours after the tap, on any screen. So the reason looks at what is on screen when it arrives: a toast where one can be seen (`isToastInSight`), otherwise a dialog that names the climb. `isToastInSight` knows the plain pages. Any other page counts as covering, because a dialog is seen everywhere.
+
+**See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
+
+**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it follows Share, because the first three rows there draw as icons side by side.
+
+**Counting.** `source` is `player` from the player's ⋯ and `climb_menu` from every other menu.
 
 ## On the phone
 
@@ -107,6 +140,9 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 | Reading the open list from SQLite | `packages/mobile/src/db/queries/get-climb-later-local.ts` |
 | What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
 | The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
+| A tap that answers with a toast | `useClimbLaterTaps()` in `packages/mobile/src/hooks/use-climb-later-taps.ts` |
+| See list, from any screen | `useGoToClimbLaterList()` in `packages/mobile/src/hooks/use-go-to-climb-later-list.ts` |
+| Whether a toast can be seen now | `isToastInSight()` in `packages/mobile/src/lib/toast-in-sight.ts` |
 | Counts for a tile or a menu row | `packages/mobile/src/hooks/use-climb-later-saves.ts` |
 | The list's screen | `app/(tabs)/discover/smart/[type].tsx`, with `useClimbLaterList` in `packages/mobile/src/components/climb-later` |
 
@@ -116,27 +152,29 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way.
 
+**Order.** All Climb later taps run one after another, whatever climb they are on: into SQLite (`runOrderedToggle`), and to the server where there is no outbox (`writeOverNetwork`). A remove takes duplicates off as well, so it can name another uuid than the save tapped right after it. In a line per uuid, a retry of the remove could run after that save and lose it. Clear list waits in the same lines, so a save tapped before it is not written after it.
+
 **A full list.** The server refuses a new climb past its limit with `CLIMB_LATER_FULL`. No retry can change that, so the phone drops the save instead of setting it aside: the queue entry and the row go, and the button goes back (`mutation-queue/dropped-write.ts`). `toggle(source, onFailure)` hears `full`, or `failed` when a write was lost. With the outbox, `full` arrives when the queue is sent, which can be hours after a save made with no signal. After a restart in between, the climb goes and nobody is told.
 
 **How many are held.** The limit counts climbs sent since, which the list leaves out. `useClimbLaterHeldCount()` gives that number, so the list screen can offer Clear list when the list looks empty. It is worked out from SQLite. When the list came from `myClimbLater`, which leaves those saves out, it is null, and that is not zero.
 
 **A clock years behind.** The server refuses a `savedAt` before 2016. The phone leaves such a time out (`sendableSavedAt`) and the server uses its own. Until that is pulled back, the save stays whatever has been sent, and a pulled row does not replace a waiting tap.
 
-**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).
+**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`). A row for a duplicate is held against a waiting remove of the climb it stands for too, since this phone may never have pulled that duplicate.
 
 **Reads.** One component that renders nothing keeps the store filled (`ClimbLaterLoader`). It reads again when a session starts, when the database opens after a first read gave up on it, and when a tick changes. A read from before the session is ignored. Ticks are only read when something is held.
 
 **A send** takes a climb off without a request. The list is worked out again from SQLite whenever `['localTicks']` is refreshed, which every logged, edited, deleted or pulled tick does. `myClimbLater` is deliberately not refreshed by a tick. A tick that went straight to the server tells the store itself (`noteTick`).
 
-**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing the climb on any of its rows takes off every save of it, up to the time of the newest, in the store and in SQLite (`getSavesOf`, `removeClimbLaterLocal`). The outbox gets one remove for each uuid, because the pull and the readers match a waiting write to a row by its uuid. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, read from `syncClimbLater`. The resolver does not send that column yet. Until it does, for a save of a duplicate read from SQLite:
-
-- only the tapped row reads as saved, not the climb the server shows;
-- a send takes it off when it is logged, and it comes back once that tick is pulled, because pulled ticks name the climb the server shows.
+**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing the climb on any of its rows takes off every save of it, up to the time of the newest, in the store and in SQLite (`getSavesOf`, `removeClimbLaterLocal`). The outbox gets one remove for each uuid, because the pull and the readers match a waiting write to a row by its uuid. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, pulled from `syncClimbLater` ([what it says, and when it is out of date](#duplicates-of-a-climb)). A save made here has no link until it has been sent and pulled back. Until then only the tapped row reads as saved, not the climb the server shows.
 
 Known limits:
 
 - With no local database, a save of a duplicate reads as unsaved on its own row after a restart. The climb the server shows still reads as saved.
-- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list.
+- A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list. If it is the only save, the tile says 1 and the list says nothing is saved. Clear list takes it off, and it returns if the wall opens again.
+- If the app is killed between the server's clear and the phone's, the saves that were still waiting in the outbox are sent later and come back. Clearing again takes them off.
+- A save that was already on its way can still reach the server after the second clear. It shows on the list again and can be taken off by hand.
+- Online, a refresh that was already asked for when Undo is tapped can hide the row again until the outbox has sent the save.
 - When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
 - A climb deleted on the server can stay on Home while the app runs: Home asks for nothing as long as this phone or the list's cached pages have it. Opening the list, or the next sync of a downloaded board, takes it off.
 

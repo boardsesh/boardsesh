@@ -204,7 +204,7 @@
         "description": "I blocchi che hai salvato per tornarci.",
         "empty": {
           "title": "Niente salvato per dopo",
-          "supporting": "I blocchi che salvi per dopo ti aspettano qui finché non li chiudi.",
+          "supporting": "Salva per dopo un blocco che qualcuno ha chiuso. Resta qui finché non lo chiudi tu.",
           "sentTitle": "Hai chiuso tutti i blocchi che avevi salvato",
           "sentSupporting": "Se elimini una ripetizione, il suo blocco torna qui.",
           "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono"
@@ -221,8 +221,8 @@
           "messageWithSent_one": "Ce n’è 1 che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
           "messageWithSent_other": "Ce ne sono {{count}} che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
           "done": "“Scala più tardi” è di nuovo vuota",
-          "needsConnection": "Per svuotare la lista serve la connessione. I tuoi blocchi sono ancora salvati.",
-          "failed": "La lista non è stata svuotata. I tuoi blocchi sono ancora salvati."
+          "needsConnection": "Per svuotare la lista serve la connessione.",
+          "failed": "La lista non è stata svuotata."
         }
       },
       "crowdFavorites": {

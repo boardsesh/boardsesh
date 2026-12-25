@@ -36,6 +36,7 @@ import {
   SmartListSignInState,
 } from '../../../../src/components/smart-list/SmartListStates';
 import { useSmartListEmptyState } from '../../../../src/components/smart-list/use-smart-list-empty-state';
+import { useSmartListReader } from '../../../../src/components/smart-list/use-smart-list-reader';
 import { ClimbFilterSheet, type ClimbFilterSheetPickers } from '../../../../src/components/ClimbFilterSheet';
 import { useClimbFilterSession } from '../../../../src/hooks/use-climb-filter-session';
 import { usePersonalGradesActive } from '../../../../src/hooks/use-personal-grades';
@@ -79,7 +80,6 @@ import {
   type SmartPlaylistPresentation,
 } from '../../../../src/lib/smart-playlists';
 import { track } from '../../../../src/lib/analytics';
-import { useProfile } from '../../../../src/lib/graphql/hooks';
 import { useActiveBoard } from '../../../../src/lib/graphql/use-active-board';
 import { useAuthToken } from '../../../../src/lib/graphql/use-auth-token';
 import { useAuth } from '../../../../src/providers/auth-provider';
@@ -155,7 +155,6 @@ function SmartPlaylistBody({
   draftOpenSource: DraftOpenSource;
 }) {
   const { t } = useTranslation('playlists');
-  const { data: profile } = useProfile();
   const { data: token = null, isLoading: tokenLoading } = useAuthToken();
   const { isAuthenticated } = useAuth();
   const { data: activeBoard } = useActiveBoard();
@@ -163,7 +162,7 @@ function SmartPlaylistBody({
   // session-stats push doesn't re-render this screen's list.
   const isSharedSession = useIsSharedSession();
 
-  const userId = profile?.id ?? '';
+  const { userId, isReaderUnknown } = useSmartListReader(smartType, isAuthenticated);
 
   // My climbs: Published | Drafts, from every board. The counts are Discover's
   // own query, so a visit there has usually warmed them.
@@ -553,7 +552,7 @@ function SmartPlaylistBody({
 
   // My climbs keeps its hero and segment up while either side loads: the list
   // shows its own placeholder rows, so switching sides never blanks the page.
-  if (!isMyClimbs && query.isLoading && allClimbs.length === 0) {
+  if (isReaderUnknown || (!isMyClimbs && query.isLoading && allClimbs.length === 0)) {
     return <SmartListLoadingState />;
   }
 

@@ -204,7 +204,7 @@
         "description": "你保存下来、以后再来爬的线路。",
         "empty": {
           "title": "还没有留待稍后的线路",
-          "supporting": "你保存的线路会留在这里，直到你完攀。",
+          "supporting": "把别人完攀的线路留到稍后。它会一直在这里，直到你完攀。",
           "sentTitle": "你保存的线路都已完攀",
           "sentSupporting": "删除完攀记录后，对应线路会回到这里。",
           "notOnPhoneTitle": "你保存的线路不在这部手机上"
@@ -221,8 +221,8 @@
           "messageWithSent_one": "其中 1 条你已完攀。你的点赞和攀爬记录不受影响。",
           "messageWithSent_other": "其中 {{count}} 条你已完攀。你的点赞和攀爬记录不受影响。",
           "done": "“稍后攀爬”已清空",
-          "needsConnection": "清空清单需要联网。你的线路仍然保存着。",
-          "failed": "清单未能清空。你的线路仍然保存着。"
+          "needsConnection": "清空清单需要联网。",
+          "failed": "清单未能清空。"
         }
       },
       "crowdFavorites": {

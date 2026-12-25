@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { db, DISK_MESSAGE, notifyOutboxChangedMock, withFailingTransactions } from './offline-mutation-fixture';
+import {
+  db,
+  DISK_MESSAGE,
+  LOCK_MESSAGE,
+  notifyOutboxChangedMock,
+  withFailingTransactions,
+} from './offline-mutation-fixture';
 import { enqueue, stampLocalUserId } from '@boardsesh/offline-sync';
 import type { ClimbLaterSave } from '@boardsesh/climb-actions';
 import {
@@ -144,6 +150,47 @@ describe('taking off a climb whose duplicate was saved too', () => {
   });
 });
 
+describe('quick taps on two rows of one climb, the first finding the database locked', () => {
+  const climb = save('one', T1);
+  const duplicate = save('one-old', T2);
+  const operations = async () =>
+    (await queued()).map((write) => [write.operation, (write as unknown as ClimbLaterSave).climbUuid]);
+
+  it.each([
+    ['one', [duplicate, climb]],
+    ['one-old', [climb, duplicate]],
+  ] as const)('keeps a save of %s made after the remove', async (climbUuid, removed) => {
+    await addClimbLaterLocal(db, 'viewer', climb);
+    await addClimbLaterLocal(db, 'viewer', duplicate);
+    await db.runAsync("UPDATE user_climb_later SET canonical_climb_uuid = 'one' WHERE climb_uuid = 'one-old'");
+    const locked = withFailingTransactions(db, 1, LOCK_MESSAGE);
+    await Promise.all([
+      removeClimbLaterLocal(locked, 'viewer', [...removed]),
+      addClimbLaterLocal(locked, 'viewer', save(climbUuid, T3)),
+    ]);
+    expect(await saved()).toEqual([{ climb_uuid: climbUuid, angle: 40, saved_at: T3 }]);
+    // The remove of the other row waits first, so the server ends with the save.
+    const other = climbUuid === 'one' ? 'one-old' : 'one';
+    expect(await operations()).toEqual([
+      ['delete', other],
+      ['create', climbUuid],
+    ]);
+  });
+
+  it('leaves nothing saved when the remove came last', async () => {
+    const locked = withFailingTransactions(db, 1, LOCK_MESSAGE);
+    await Promise.all([
+      addClimbLaterLocal(locked, 'viewer', climb),
+      removeClimbLaterLocal(locked, 'viewer', [duplicate, climb]),
+    ]);
+    expect(await saved()).toEqual([]);
+    expect(await operations()).toEqual([
+      ['delete', 'one-old'],
+      ['delete', 'one'],
+    ]);
+  });
+});
+
 describe('another account’s database', () => {
   it('is never written to', async () => {
     await stampLocalUserId(db, 'someone-else');
@@ -172,6 +219,17 @@ describe('clearing the list', () => {
       ['delete', 'taken-off'],
       ['create', 'one'],
     ]);
+  });
+
+  it('waits for the saves tapped before it while the database is locked, and spares one tapped after', async () => {
+    const locked = withFailingTransactions(db, 1, LOCK_MESSAGE);
+    await Promise.all([
+      ...['one', 'two', 'three'].map((climbUuid) => addClimbLaterLocal(locked, 'viewer', save(climbUuid))),
+      clearClimbLaterLocal(locked, 'viewer', T2),
+      addClimbLaterLocal(locked, 'viewer', save('since', T3)),
+    ]);
+    expect(await saved()).toEqual([{ climb_uuid: 'since', angle: 40, saved_at: T3 }]);
+    expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...save('since', T3) }]);
   });
 });
 

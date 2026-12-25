@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { climbLaterStore, nameSavesAsTapped, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { climbLaterStore, nameSavesAsTapped, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import { GET_MY_CLIMB_LATER, type GetMyClimbLaterQueryResponse } from '@boardsesh/graphql/operations';
 import { getDatabaseHandle, isSchemaReady, subscribeSchemaReady } from '../db';
 import { readClimbLaterLocal, withPhoneClimbLaterWrites } from '../db/queries/get-climb-later-local';
@@ -14,7 +14,7 @@ import { useStoredUserId } from './use-current-user-id';
 type ClimbLaterRead = {
   saves: ClimbLaterSave[] | null;
   /** Saves of climbs sent since. `myClimbLater` leaves them out and does not say how many. */
-  sent?: ClimbLaterRef[];
+  sent?: ClimbLaterSave[];
   /** The store's write clock when the read began, so it cannot undo a later tap. */
   startedAt: number;
 };

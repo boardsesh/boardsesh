@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
+import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -21,8 +22,21 @@ import { useClearClimbLater } from '../use-clear-climb-later';
 
 const WORDS = 'library.smart.climbLater.clear';
 
-async function pressClear(heldCount: number | null, shownCount: number) {
-  const { result } = renderHook(() => useClearClimbLater(heldCount, shownCount));
+const save = (climbUuid: string, canonicalUuid?: string): ClimbLaterSave => ({
+  boardType: 'kilter',
+  climbUuid,
+  angle: 40,
+  isMirror: false,
+  savedAt: '2026-12-01T10:00:00.000Z',
+  canonicalUuid,
+});
+
+const OPEN = [save('one'), save('two'), save('three')];
+
+/** `sent` is null when this phone cannot say. */
+async function pressClear(open: ClimbLaterSave[], sent: ClimbLaterSave[] | null) {
+  climbLaterStore.replaceAll(open, climbLaterStore.getWriteStamp(), sent ?? undefined);
+  const { result } = renderHook(() => useClearClimbLater());
   await act(async () => result.current());
 }
 
@@ -32,11 +46,14 @@ beforeEach(() => {
   mocks.clear.mockReset().mockResolvedValue(undefined);
   onlineManager.setOnline(true);
 });
-afterEach(() => onlineManager.setOnline(true));
+afterEach(() => {
+  climbLaterStore.reset();
+  onlineManager.setOnline(true);
+});
 
 describe('Clear list', () => {
   it('asks with the number of climbs, then clears and says so', async () => {
-    await pressClear(3, 3);
+    await pressClear(OPEN, []);
     expect(mocks.confirm).toHaveBeenCalledWith(
       expect.objectContaining({ title: `${WORDS}.title(3)`, message: `${WORDS}.message`, destructive: true }),
     );
@@ -45,31 +62,42 @@ describe('Clear list', () => {
   });
 
   it('names the climbs sent since, so its number adds up on a list that looks empty', async () => {
-    await pressClear(4, 0);
+    await pressClear([], [save('one'), save('two'), save('three'), save('four')]);
     expect(mocks.confirm).toHaveBeenCalledWith(
       expect.objectContaining({ title: `${WORDS}.title(4)`, message: `${WORDS}.messageWithSent(4)` }),
     );
   });
 
+  it('counts a climb once when it is saved under two ids, and calls none of them sent', async () => {
+    await pressClear([save('one'), save('one-old', 'one')], []);
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: `${WORDS}.title(1)`, message: `${WORDS}.message` }),
+    );
+    await pressClear([save('two')], [save('one'), save('one-old', 'one')]);
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: `${WORDS}.title(2)`, message: `${WORDS}.messageWithSent(1)` }),
+    );
+  });
+
   it('counts what the list shows when the phone cannot say, and names no number at none', async () => {
-    await pressClear(null, 2);
+    await pressClear([save('one'), save('two')], null);
     expect(mocks.confirm).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: `${WORDS}.title(2)`, message: `${WORDS}.message` }),
     );
-    await pressClear(null, 0);
+    await pressClear([], null);
     expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: `${WORDS}.titleUnknown` }));
   });
 
   it('does nothing when the climber backs out', async () => {
     mocks.confirm.mockResolvedValue(false);
-    await pressClear(3, 3);
+    await pressClear(OPEN, []);
     expect(mocks.clear).not.toHaveBeenCalled();
     expect(mocks.showToast).not.toHaveBeenCalled();
   });
 
   it('says it needs a connection before asking, with no signal', async () => {
     onlineManager.setOnline(false);
-    await pressClear(3, 3);
+    await pressClear(OPEN, []);
     expect(mocks.confirm).not.toHaveBeenCalled();
     expect(mocks.clear).not.toHaveBeenCalled();
     expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${WORDS}.needsConnection`, 'error');
@@ -77,10 +105,10 @@ describe('Clear list', () => {
 
   it('says the same when the signal goes while clearing, and something else when the server says no', async () => {
     mocks.clear.mockRejectedValue(new TypeError('Network request failed'));
-    await pressClear(3, 3);
+    await pressClear(OPEN, []);
     expect(mocks.showToast).toHaveBeenLastCalledWith(`${WORDS}.needsConnection`, 'error');
     mocks.clear.mockRejectedValue(new Error('Internal server error'));
-    await pressClear(3, 3);
+    await pressClear(OPEN, []);
     expect(mocks.showToast).toHaveBeenLastCalledWith(`${WORDS}.failed`, 'error');
   });
 });

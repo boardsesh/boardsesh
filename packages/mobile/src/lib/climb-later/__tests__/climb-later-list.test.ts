@@ -1,18 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient, type InfiniteData } from '@tanstack/react-query';
+import { onlineManager, QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
-import { CLEAR_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
+import { ADD_CLIMB_LATER, CLEAR_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
 import type { SmartPlaylistResult } from '@boardsesh/graphql/operations/playlists';
 
 const mocks = vi.hoisted(() => ({
   database: null as object | null,
   request: vi.fn(),
+  addLocal: vi.fn(async () => undefined),
   removeLocal: vi.fn(),
   clearLocal: vi.fn(),
+  isDraining: vi.fn(() => false),
+}));
+vi.mock('@boardsesh/offline-sync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/offline-sync')>()),
+  isDraining: mocks.isDraining,
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => mocks.database }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({
-  addClimbLaterLocal: vi.fn(async () => undefined),
+  addClimbLaterLocal: mocks.addLocal,
   climbLaterAddKey: ({ climbUuid }: { climbUuid: string }) => `add:${climbUuid}`,
   removeClimbLaterLocal: mocks.removeLocal,
   clearClimbLaterLocal: mocks.clearLocal,
@@ -22,7 +28,14 @@ vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: 
 vi.mock('../../analytics', () => ({ track: vi.fn() }));
 vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 
-import { clearClimbLater, putOnClimbLater, startClimbLaterSession, takeOffClimbLater } from '../climb-later-session';
+import { publishMutationDeliveryEvent } from '../../../offline/mutation-delivery-store';
+import {
+  clearClimbLater,
+  putOnClimbLater,
+  startClimbLaterSession,
+  takeOffClimbLater,
+  toggleClimbLater,
+} from '../climb-later-session';
 
 const LIST_KEY = ['smartPlaylist', 'CLIMB_LATER', 'viewer'];
 const saveOf = (climbUuid: string, hour: number): ClimbLaterSave => ({
@@ -60,6 +73,7 @@ const replaceSaves = (saves: ClimbLaterSave[]) => climbLaterStore.replaceAll(sav
 beforeEach(() => {
   mocks.database = {};
   mocks.request.mockReset().mockResolvedValue({ clearClimbLater: true });
+  mocks.addLocal.mockClear();
   mocks.removeLocal.mockReset().mockResolvedValue(undefined);
   mocks.clearLocal.mockReset().mockResolvedValue(undefined);
   queryClient = new QueryClient();
@@ -67,7 +81,10 @@ beforeEach(() => {
   replaceSaves(SAVES);
   cacheList(['one', 'two', 'three']);
 });
-afterEach(() => end());
+afterEach(() => {
+  end();
+  onlineManager.setOnline(true);
+});
 
 describe('Remove and Undo', () => {
   it('drops the row at once, and Undo puts the same save back in the same place', async () => {
@@ -111,6 +128,72 @@ describe('Remove and Undo', () => {
     await takeOffClimbLater({ boardType: 'kilter', climbUuid: 'from-server' }, 'list')?.tap.saved;
     await Promise.resolve();
     expect(listed()).toEqual(['one', 'from-server']);
+  });
+});
+
+describe('an Undo that comes too late', () => {
+  const saveAgain = { ...rowOf(SAVES[1]), angle: 25, isMirror: true };
+
+  it('leaves a climb alone that was saved again since', async () => {
+    const taken = takeOffClimbLater(rowOf(SAVES[1]), 'list');
+    await taken?.tap.saved;
+    await toggleClimbLater(saveAgain, 'list')?.saved;
+    const newer = climbLaterStore.getSave(SAVES[1]);
+    mocks.addLocal.mockClear();
+    expect(putOnClimbLater(taken!.removed, 'list')).toBeNull();
+    expect(climbLaterStore.getSave(SAVES[1])).toBe(newer);
+    expect(newer).toMatchObject({ angle: 25, isMirror: true });
+    expect(mocks.addLocal).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['in SQLite', {}],
+    ['on the server', null],
+  ])("never saves one account's climb for the next, %s", async (_where, database) => {
+    mocks.database = database;
+    const taken = takeOffClimbLater(rowOf(SAVES[1]), 'list');
+    await taken?.tap.saved;
+    mocks.request.mockClear();
+    end();
+    end = startClimbLaterSession({ userId: 'next', queryClient, offlineEnabled: () => mocks.database !== null });
+    replaceSaves([]);
+    expect(putOnClimbLater(taken!.removed, 'list')).toBeNull();
+    expect(climbLaterStore.getCount()).toBe(0);
+    expect(mocks.addLocal).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it('still works when the same climber was signed in again meanwhile', () => {
+    const taken = takeOffClimbLater(rowOf(SAVES[1]), 'list');
+    end();
+    end = startClimbLaterSession({ userId: 'viewer', queryClient, offlineEnabled: () => true });
+    replaceSaves([]);
+    expect(putOnClimbLater(taken!.removed, 'list')?.action).toBe('added');
+  });
+});
+
+describe('reading the list again after a tap', () => {
+  const listReads = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter(([filters]) => (filters as { queryKey: string[] }).queryKey[1] === 'CLIMB_LATER').length;
+
+  it('happens with no signal once the tap is in SQLite, so the next page skips no climb', async () => {
+    onlineManager.setOnline(false);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.removeLocal.mockImplementation(async () => expect(listReads(invalidate)).toBe(0));
+    const taken = takeOffClimbLater(rowOf(SAVES[1]), 'list');
+    expect(await taken?.tap.saved).toBe(true);
+    expect(listReads(invalidate)).toBe(1);
+    await putOnClimbLater(taken!.removed, 'list')?.saved;
+    expect(listReads(invalidate)).toBe(2);
+  });
+
+  it('waits online until the server has heard of it, so an Undone row does not go and come back', async () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const taken = takeOffClimbLater(rowOf(SAVES[1]), 'list');
+    await taken?.tap.saved;
+    await putOnClimbLater(taken!.removed, 'list')?.saved;
+    expect(listReads(invalidate)).toBe(0);
+    expect(listed()).toEqual(['one', 'two', 'three']);
   });
 });
 
@@ -161,6 +244,63 @@ describe('Clear list', () => {
     expect(mocks.clearLocal).not.toHaveBeenCalled();
     expect(listed()).toEqual(['one', 'two', 'three']);
     expect(climbLaterStore.getSaves()).toHaveLength(3);
+  });
+
+  it('goes out behind a save that is still on its way to the server', async () => {
+    mocks.database = null;
+    let answerSave: (reply: object) => void = () => undefined;
+    mocks.request.mockImplementationOnce(() => new Promise((resolve) => (answerSave = resolve)));
+    const tap = toggleClimbLater(rowOf(saveOf('new', 13)), 'list');
+    const cleared = clearClimbLater();
+    const sent = () => mocks.request.mock.calls.map(([query]) => query);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sent()).toEqual([ADD_CLIMB_LATER]);
+    answerSave({});
+    await Promise.all([tap?.saved, cleared]);
+    expect(sent()).toEqual([ADD_CLIMB_LATER, CLEAR_CLIMB_LATER]);
+    expect(listed()).toEqual([]);
+  });
+
+  const deliver = (operation: string, refusedWith?: string) =>
+    publishMutationDeliveryEvent(
+      { tableName: 'user_climb_later', operation, idempotencyKey: 'key', status: 'acknowledged', refusedWith },
+      ({ error }) => {
+        throw error;
+      },
+    );
+  const clearsSent = () => mocks.request.mock.calls.filter(([query]) => query === CLEAR_CLIMB_LATER);
+
+  it('clears the server again, up to the same time, when the outbox sent a save in between', async () => {
+    mocks.clearLocal.mockImplementation(async () => deliver('create'));
+    await clearClimbLater();
+    const [first, second, ...rest] = clearsSent();
+    expect(second).toEqual(first);
+    expect(rest).toEqual([]);
+    expect(listed()).toEqual([]);
+  });
+
+  it('clears once when nothing was saved in between', async () => {
+    mocks.clearLocal.mockImplementation(async () => {
+      deliver('delete');
+      deliver('create', 'CLIMB_LATER_FULL');
+    });
+    await clearClimbLater();
+    deliver('create');
+    expect(clearsSent()).toHaveLength(1);
+  });
+
+  it('clears again behind a save that a running drain may be sending', async () => {
+    mocks.isDraining.mockReturnValueOnce(true);
+    await clearClimbLater();
+    expect(clearsSent()).toHaveLength(2);
+  });
+
+  it('says so when the second clear fails, and reads what is left', async () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mocks.isDraining.mockReturnValueOnce(true);
+    mocks.request.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('no connection'));
+    await expect(clearClimbLater()).rejects.toThrow('no connection');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] });
   });
 
   it('leaves the next account alone when the climber switched meanwhile', async () => {

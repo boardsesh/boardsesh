@@ -47,11 +47,8 @@ export type ClimbMenuGroups = readonly (readonly PlayDrawerMenuRowId[])[];
 
 /**
  * The menu's fixed order, one array per group. A divider opens every group after
- * the first that has a row. Ids not listed here are never offered from the
- * player:
- *
- * - `editEntry`: a logbook-only row.
- * - `climbLater`: only a row of the Climb later list offers it.
+ * the first that has a row. `editEntry`, a logbook-only row, is not listed: it
+ * is never offered from the player.
  *
  * `tick` is offered only while the bar puts Log away (a timed block in wall
  * button mode, #7000).
@@ -59,7 +56,7 @@ export type ClimbMenuGroups = readonly (readonly PlayDrawerMenuRowId[])[];
 const MENU_GROUPS: ClimbMenuGroups = [
   ['tick', 'playNext', 'queue', 'openQueue'],
   ['mirror', 'angle', 'boardControls'],
-  ['playlist', 'favorite', 'share'],
+  ['climbLater', 'playlist', 'favorite', 'share'],
   ['betaVideo', 'edit', 'fork'],
   ['viewOptions', 'openInApp'],
   ['report', 'delete'],

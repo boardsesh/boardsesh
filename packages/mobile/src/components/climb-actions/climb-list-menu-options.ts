@@ -1,7 +1,7 @@
 import type { ClimbMenuGroups } from '../play-drawer/play-drawer-menu-rows';
 export const LIST_GROUPS: ClimbMenuGroups = [
   ['playNext', 'queue', 'replayFromHere'],
-  ['playlist', 'favorite', 'climbLater', 'tick', 'editEntry', 'share'],
+  ['climbLater', 'playlist', 'favorite', 'tick', 'editEntry', 'share'],
   ['betaVideo', 'edit', 'fork', 'openInApp'],
   ['report', 'delete'],
 ];
