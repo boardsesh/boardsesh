@@ -1,9 +1,10 @@
 import { defaultEdit } from '@boardsesh/video-edit';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import type { ShownVideo, TakenDown, VideoStage } from '../../lib/climb-videos/shown-video';
 
-// One flat colour stands in for the footage of a video, here and in its poster.
+// One flat colour stands in for the footage of a video, here and in its poster. 9:16, like every real one.
 export const FLAT_STILL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAEElEQVR42mOY3vIfghjwsgDztxk5SUaN/wAAAABJRU5ErkJggg==';
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAQCAIAAABLKsIUAAAAE0lEQVR42mOY3vIfF2IYlRv0cgCiuC6w09aoKwAAAABJRU5ErkJggg==';
 
 const CLIMB = {
   boardName: 'kilter',
@@ -24,6 +25,30 @@ export const takenDown = (because: TakenDown['because'], changes: Partial<TakenD
   ...changes,
 });
 
+export const NAMED_BOARD: ClimbVideoBoard = {
+  uuid: 'story-board',
+  name: 'Kilter Fullride',
+  gymUuid: 'story-gym',
+  gymName: 'Blochaus',
+  seenBy: 'EVERYONE',
+};
+/** Only its climber gets to read this name. */
+export const HOME_WALL: ClimbVideoBoard = {
+  uuid: 'story-home',
+  name: 'Garage 40',
+  gymUuid: null,
+  gymName: null,
+  seenBy: 'NOBODY',
+};
+/** A board in a public gym that only some climbers can open. */
+export const CREW_BOARD: ClimbVideoBoard = {
+  uuid: 'story-crew',
+  name: 'Training room',
+  gymUuid: 'story-gym',
+  gymName: 'Blochaus',
+  seenBy: 'WITH_ACCESS',
+};
+
 /** Somebody else's video. */
 export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   id: 'story-theirs',
@@ -31,6 +56,8 @@ export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   stage: LIVE,
   isMine: false,
   climber: { id: 'story-morgan', displayName: 'Morgan', avatarUrl: null },
+  board: NAMED_BOARD,
+  namesLostBoard: false,
   seconds: 24,
   size: { width: 720, height: 1280 },
   hasAudio: true,

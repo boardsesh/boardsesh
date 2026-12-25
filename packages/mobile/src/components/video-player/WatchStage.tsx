@@ -1,13 +1,16 @@
 import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { PostHogMaskView } from 'posthog-react-native';
 import { announceQueued } from '../../lib/announce-queued';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import type { Rect } from '../video-compare/stage-layout';
+import type { usePageGestures } from './use-page-gestures';
 
 /** What there is to say in the middle of the stage, instead of or on top of the video. */
 export type StageNotice =
@@ -24,17 +27,23 @@ export type WatchStill = Pick<ImageProps, 'source' | 'cachePolicy'>;
 type WatchStageProps = {
   /** What it is, for a screen reader: whose video. */
   label: string;
+  /** Everything above the bar, and where in it the video is. */
+  room: Rect;
+  frame: Rect;
   /** The video. */
   children?: ReactNode;
   /** Shows until the video does. */
   still: WatchStill | null;
   notice: StageNotice | null;
-  /** A tap on the video. The buttons below say the same to a screen reader. */
-  onToggle?: () => void;
+  gesture: ReturnType<typeof usePageGestures>;
+  /** The one thing a screen reader can do with the video itself. Null while there is nothing to play. */
+  tap: { hint: string; run: () => void } | null;
 };
 
-/** The room for the video, from edge to edge. Session replay never sees what is in here. */
-export function WatchStage({ label, children, still, notice, onToggle }: WatchStageProps) {
+const ACTIVATE = [{ name: 'activate' }];
+
+/** The room for the video. Session replay never sees what is in here. */
+export function WatchStage({ label, room, frame, children, still, notice, gesture, tap }: WatchStageProps) {
   const { t } = useTranslation('video');
   const says = typeof notice === 'string' ? null : notice;
   // It comes up long after the screen was read, and nothing else tells a screen reader the wait is over.
@@ -45,13 +54,24 @@ export function WatchStage({ label, children, still, notice, onToggle }: WatchSt
     }
   }, [news]);
   return (
-    <PostHogMaskView style={styles.stage}>
-      <Pressable style={styles.fill} onPress={onToggle} disabled={!onToggle} accessible={false}>
-        <View style={styles.fill} accessible accessibilityRole="image" accessibilityLabel={label}>
-          {children}
-          {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
+    <PostHogMaskView style={[styles.stage, room]}>
+      <GestureDetector gesture={gesture}>
+        <View
+          style={styles.fill}
+          accessible
+          accessibilityRole={tap ? 'button' : 'image'}
+          accessibilityLabel={label}
+          accessibilityHint={tap?.hint}
+          accessibilityActions={tap ? ACTIVATE : undefined}
+          onAccessibilityAction={tap?.run}
+          testID="watch-stage"
+        >
+          <View style={[styles.frame, frame]}>
+            {children}
+            {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
+          </View>
         </View>
-      </Pressable>
+      </GestureDetector>
       {notice === 'loading' ? (
         <View style={[styles.over, styles.notice, styles.untouchable]}>
           <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loadingOne')} />
@@ -72,8 +92,9 @@ export function WatchStage({ label, children, still, notice, onToggle }: WatchSt
 }
 
 const styles = StyleSheet.create({
-  stage: { flex: 1, overflow: 'hidden' },
+  stage: { position: 'absolute', overflow: 'hidden' },
   fill: { flex: 1 },
+  frame: { position: 'absolute' },
   over: { ...StyleSheet.absoluteFill },
   untouchable: { pointerEvents: 'none' },
   notice: { alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[8] },

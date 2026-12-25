@@ -14,7 +14,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 
 type UpdateCall = { table: unknown; values: Record<string, unknown> };
 
-const { mockDb, updateCalls, queueSelectRows } = vi.hoisted(() => {
+const { mockDb, updateCalls, queueSelectRows, enqueueClimbStateReplan } = vi.hoisted(() => {
   const updateCalls: UpdateCall[] = [];
   const selectQueue: unknown[][] = [];
 
@@ -41,10 +41,16 @@ const { mockDb, updateCalls, queueSelectRows } = vi.hoisted(() => {
     insert: vi.fn(() => ({ values: vi.fn(() => Promise.resolve(undefined)) })),
   };
 
-  return { mockDb, updateCalls, queueSelectRows };
+  const enqueueClimbStateReplan = vi.fn(() => Promise.resolve());
+
+  return { mockDb, updateCalls, queueSelectRows, enqueueClimbStateReplan };
 });
 
 vi.mock('../../../../db/client', () => ({ db: mockDb }));
+// The contribution-points replan is covered against a real database in
+// services/contribution-points/__tests__/hooks.test.ts; here it only has to be
+// called with the same executor as the climb write.
+vi.mock('../../../../services/contribution-points/enqueue', () => ({ enqueueClimbStateReplan }));
 
 import { applyProposalEffect, revertProposalEffect } from './effects';
 
@@ -75,6 +81,7 @@ describe('applyProposalEffect — hide', () => {
     updateCalls.length = 0;
     mockDb.select.mockClear();
     mockDb.update.mockClear();
+    enqueueClimbStateReplan.mockClear();
   });
 
   it('hides the climb and stamps hidden_at', async () => {
@@ -84,6 +91,7 @@ describe('applyProposalEffect — hide', () => {
     expect(updateCalls[0].table).toBe(dbSchema.boardClimbs);
     expect(updateCalls[0].values.isHidden).toBe(true);
     expect(updateCalls[0].values.hiddenAt).toBeInstanceOf(Date);
+    expect(enqueueClimbStateReplan).toHaveBeenCalledWith(mockDb, 'kilter', 'climb-uuid');
   });
 
   it('unhides the climb and clears hidden_at', async () => {
@@ -128,6 +136,7 @@ describe('applyProposalEffect — hide', () => {
     expect(txCalls[0].table).toBe(dbSchema.boardClimbs);
     expect(txCalls[0].values.isHidden).toBe(true);
     expect(mockDb.update).not.toHaveBeenCalled();
+    expect(enqueueClimbStateReplan).toHaveBeenCalledWith(tx, 'kilter', 'climb-uuid');
   });
 });
 
@@ -136,6 +145,7 @@ describe('revertProposalEffect — hide', () => {
     updateCalls.length = 0;
     mockDb.select.mockClear();
     mockDb.update.mockClear();
+    enqueueClimbStateReplan.mockClear();
   });
 
   it('makes the climb visible again when no earlier hide decision survives', async () => {
@@ -147,6 +157,7 @@ describe('revertProposalEffect — hide', () => {
     expect(updateCalls[0].table).toBe(dbSchema.boardClimbs);
     expect(updateCalls[0].values.isHidden).toBe(false);
     expect(updateCalls[0].values.hiddenAt).toBeNull();
+    expect(enqueueClimbStateReplan).toHaveBeenCalledWith(mockDb, 'kilter', 'climb-uuid');
   });
 
   it('falls back to the previous approved hide decision', async () => {

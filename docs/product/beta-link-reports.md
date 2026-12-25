@@ -1,8 +1,7 @@
 # Reporting a beta link
 
 Any signed-in climber can report an Instagram or TikTok link on a climb. An admin looks and decides: it comes
-off, or it stays on. This page covers the backend. Issue
-[#9124](https://github.com/boardsesh/boardsesh/issues/9124).
+off, or it stays on. Both are in the app. Issue [#9124](https://github.com/boardsesh/boardsesh/issues/9124).
 
 A link is not a video of ours. The video stays on Instagram or TikTok whatever we do, so all this settles is
 whether Boardsesh points at it. [Videos that climbers post here](video-moderation.md),
@@ -51,6 +50,30 @@ wrong report would only cost a climb its beta.
   on a private wall, one by somebody who blocks them, one that is off, and one that never was there, after the same
   work.
 
+## Sending one
+
+The ⋯ on a card in a climb's **Beta Videos** has **Report this link**. On a reel it stands under
+[Compare with this reel](compare-tries.md#getting-in), with a line between them. Whoever is signed out has no Report,
+and with nothing to compare no ⋯. A board's own list can have links to neither Instagram nor TikTok. Those have no
+Report, because the server takes none on them: both sides ask `isBetaVideoUrl`.
+
+The cards on Home, on a profile and in a session have no ⋯. They only lose what was reported.
+
+- **The sheet** has the reasons above, a note, and who gets to see it. There is no "Also block": the name on the card
+  is the one on Instagram or TikTok, and that is often not who added the link.
+- **It goes at once** from every list in the app, and comes back when the report did not go through. The app hides as
+  much as the server does for the reason they picked (`comesOffEverywhere`): for `NOT_THE_CLIMB` the video on that
+  climb (`linkId` in `gone-videos.ts`), for the other reasons the video on every climb (`linkVideoId`). The line of
+  thanks says which. Until the app starts again it can hide more: the server keeps nothing about a link that is gone
+  already, and only the first reason when somebody sends a second one.
+- **Once the report arrived** the app asks again for the links on climbs and for recent beta. A profile and an open
+  session stay as they are, because the video is out of them already and a profile would go back to its top. The
+  server's list is shorter then, by one for each climb it came off, so the next page of that profile can miss as
+  many until it is opened again.
+- **The sheet stays** when the shelf under it goes, because `LinkReportHost` holds it and not the card. That one sits
+  next to `CompareReelHost`, in both of [its places](compare-tries.md#comparing-with-a-reel) and for the same reasons.
+  Each link gets a form of its own, so the next one starts empty while the last is still on its way.
+
 ## For admins
 
 Global admins only. An admin of one board type doesn't count.
@@ -71,15 +94,45 @@ came in since. Off everywhere is the most we can do about a video, so there is n
 `isOnClimb` is false when the link went from the climb since, or is off already. It can still be answered. Taking
 off a link that is gone keeps it off when a sync brings it back.
 
+`LEAVE_ON` for a link that is gone only closes its reports. They are kept as `LEAVE_ON`, because nobody took it off and
+a sync can bring it back. Its reporters get the same notice as for a link that is on. So that one says "We didn't take
+it off, but you won't see it", and never that the link is still there.
+
 After `NOT_THE_CLIMB` later reports on that climb still wait, because they can ask for more. Answering those with
 `LEAVE_ON` leaves the link as it is, and that is off. The reports are then kept as `TAKE_OFF` and that is what the
 reporters hear.
+
+### In the app
+
+The menu › Moderation › **Reported links**. The button is there for global admins, and the server decides who gets an
+answer. One card per video and climb:
+
+- The picture opens the video on Instagram or TikTok. The badge on it says which of the two. The picture stays out of
+  session replays.
+- Beside it are the climb, the board, the name on Instagram or TikTok, "Added by Sam", how many reports wait and since
+  when. "From the board's own list or a deleted account" stands there when nobody can be named: the server can't tell
+  the two apart. "Not on this climb any more" is `isOnClimb`.
+- Each report has the reason in the words it was sent with, the note, who sent it and when, and what was decided.
+- **Decide** has Take it off and Leave it on. For a link that isn't on the climb any more the second one is Close the
+  reports.
+- **Take it off** asks why, in the words that whoever added the link gets to read. The gravest report that waits is
+  picked already. Under the reasons it says "It comes off every climb and stays off", or for the wrong climb "It comes
+  off this climb only". The app always sends the reason that is picked.
+- Off every climb takes every card of that video off the queue at once, also those of other climbs and with reports that
+  the admin didn't see. The server answered all of them.
+- When something else came in meanwhile, or more waits than the card showed, the queue loads again and the card says
+  "Look again, then decide". With no card left a dialog says that nothing was saved, or after a try that failed only that
+  the reports aren't waiting any more. That is the same as for [climbers](climber-reports.md#in-the-app).
+
+The server's `id` of an item is that of its oldest waiting report, so it changes with an answer. The app knows a card by
+its board, climb and video (`linkReviewKey`).
 
 ## How a link stays off
 
 A removal is a row in `beta_link_removals` and a rule for every read (`linkNotTakenOff` in
 `packages/db/src/queries/beta-links.ts`). The link's own row stays, so a sync that writes it again changes nothing.
 Adding it by hand is refused: `BETA_LINK_TAKEN_OFF`, or `BETA_LINK_NOT_THIS_CLIMB` where only that climb is the wrong one.
+The app says both in its own words (`components/beta-link/use-attach-trouble.ts`), also for a link shared from Instagram.
 A log that comes with such a link is saved without it.
 
 Somebody can add the video while an admin takes it off. One waits for the other then: the link is refused, or it is there
@@ -144,7 +197,7 @@ In the feed, and live in an open app. There is no push. An app that doesn't know
 | Type | Who gets it |
 |---|---|
 | `beta_link_report_taken_off` | Everybody whose report got that answer |
-| `beta_link_report_left_on` | The same |
+| `beta_link_report_left_on` | The same. It says that we didn't take the link off, not that it is on: it can be gone |
 | `beta_link_taken_off` | Whoever added the link, on every climb where it came off. Not when they reported it themselves: they get the first one |
 
 None of them has an actor. `entityId` is `board:climb:link` and there is no entity type. The feed adds the climb, and
@@ -155,6 +208,10 @@ the notice itself, because an app that asks its feed for a field that the server
 
 A link that came with a board's own list was added by nobody, so nobody hears about that one.
 
+In the app a tap on `beta_link_taken_off` asks for the reason and says it in a dialog, with legal@boardsesh.com for
+somebody who doesn't agree. When the link was put back by hand it says "Your link is back on the climb". The two for a
+reporter open the climb. When they can't open it any more, a tap only marks the notice as read.
+
 ## Who learns what
 
 | | Admins | Who added the link | The reporter | Everybody else |
@@ -163,7 +220,7 @@ A link that came with a board's own list was added by nobody, so nobody hears ab
 | Who reported, how many, the notes | Yes | Never | Never | Never |
 | That it came off | Yes | Yes | Yes | When they try to add it |
 | Why | Yes | Yes | Never | Whether it only is the wrong climb |
-| That it stays on | Yes | Never | Yes | Never |
+| That we didn't take it off | Yes | Never | Yes | Never |
 
 The log says which video, on which climb, and for what reason, never who reported it. Nothing is counted in analytics.
 The [data export](user-data-exports.md) doesn't have these reports.
@@ -188,3 +245,12 @@ The [data export](user-data-exports.md) doesn't have these reports.
 | Notices | `packages/backend/src/services/report-answers/` |
 | Adding it again | `packages/backend/src/graphql/resolvers/ticks/beta-link-insert.ts` |
 | Tests | `beta-link-reports`, `beta-link-report-review`, `beta-link-report-answers` and `beta-link-taken-off` in `packages/backend/src/__tests__` |
+| Sending one in the app | `components/link-reports/`, and the ⋯ in `components/video-compare/ReelCard.tsx`, in `packages/mobile/src` |
+| Queue in the app, `/moderation/links` | `components/link-review/` and `lib/link-review/` in `packages/mobile/src` |
+| Requests, reasons and lists in the app | `lib/link-reports/` in `packages/mobile/src` |
+| The words for a reason in the app | `components/link-reports/use-link-reason-words.ts` in `packages/mobile/src`. Those that a video has too are in `components/report-problem/use-reason-words.ts` |
+| What the notices say and do in the app | `components/notifications/report-answer-notice.ts`, `use-explain-link-off.ts` in `packages/mobile/src` |
+
+Both are drawn without a server. The sheet is in `ReportLink.stories.tsx`:
+`vp run mobile:ios-shots -- --story report-link--report`. The queue is in `LinkReports.stories.tsx`:
+`--story link-reports--queue` and `--story link-reports--take-off`.

@@ -9,6 +9,7 @@
  * vitest project without dragging Node builtins into that graph.
  */
 
+import * as addedFieldReplay from './screenshot-added-field-replay';
 import { REPLAY_DEFAULT_RESPONSES, type ReplayDefaultResponse } from './screenshot-replay-defaults';
 import * as tickReplay from './screenshot-tick-replay';
 
@@ -170,14 +171,6 @@ export const SESSION_REST_CADENCE_SELECTION =
   'source isRunning anchorAt pausedElapsedSeconds lastFiredBeatAt lastTickQueueItemUuid lastTickStatus ' +
   'setByParticipantId } ' +
   'revision serverNow isSnapshot action }';
-
-/**
- * The selection a pinned GetSessionWorkoutHeadlines recording predates: the
- * board a headline's target grade is on (#7027), selected straight after
- * `mainTargetGrade`. Nullable, so it replays as null: the card then reads the
- * grade on the shared scale, exactly as it rendered when recorded.
- */
-const WORKOUT_HEADLINE_BOARD_SELECTION = 'mainTargetGrade mainTargetBoardType';
 
 /**
  * The selection a pinned GetSession recording predates: whether the session is
@@ -384,7 +377,20 @@ export function replayCompatibleFixtureResponse(
     return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
   }
   if (operationName === 'GetSessionWorkoutHeadlines') {
-    return replayWorkoutHeadlinesWithoutBoard(requestQuery, fixture);
+    const recorded = normalizeDocument(fixture.query);
+    return addedFieldReplay.replayWorkoutHeadlinesWithoutBoard(
+      normalizeDocument(requestQuery),
+      recorded,
+      fixture.response,
+    );
+  }
+  if (operationName === 'GetPublicProfile') {
+    const recorded = normalizeDocument(fixture.query);
+    return addedFieldReplay.replayPublicProfileWithoutStanding(
+      normalizeDocument(requestQuery),
+      recorded,
+      fixture.response,
+    );
   }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
     return replayTicksWithoutCharacteristics(requestQuery, fixture);
@@ -791,46 +797,6 @@ function replaySmartPlaylistWithoutUnfilteredCount(
   }
   return {
     response: { ...response, data: { ...data, smartPlaylist: { ...result, unfilteredCount: null } } },
-  };
-}
-
-function replayWorkoutHeadlinesWithoutBoard(
-  requestQuery: string,
-  fixture: GraphqlFixtureFile,
-): { response: unknown } | null {
-  const normalized = normalizeDocument(requestQuery);
-  const pieces = normalized.split(WORKOUT_HEADLINE_BOARD_SELECTION);
-  // Exactly one copy, straight after `mainTargetGrade`, and no other change.
-  if (pieces.length !== 2 || normalized.split('mainTargetBoardType').length !== 2) {
-    return null;
-  }
-  if (pieces.join('mainTargetGrade') !== normalizeDocument(fixture.query)) {
-    return null;
-  }
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
-    return null;
-  }
-  const response = fixture.response;
-  const data = fixture.response.data;
-  const headlines = data.sessionWorkoutHeadlines;
-  if (!Array.isArray(headlines)) {
-    return null;
-  }
-  // A recording that already carries the board was made with it, so it is not this case.
-  if (!headlines.every((headline) => isRecord(headline) && headline.mainTargetBoardType === undefined)) {
-    return null;
-  }
-  return {
-    response: {
-      ...response,
-      data: {
-        ...data,
-        sessionWorkoutHeadlines: headlines.map((headline: Record<string, unknown>) => ({
-          ...headline,
-          mainTargetBoardType: null,
-        })),
-      },
-    },
   };
 }
 

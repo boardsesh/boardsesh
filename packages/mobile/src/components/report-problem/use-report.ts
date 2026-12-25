@@ -14,6 +14,8 @@ export type Report<Reason extends string> = { reason: Reason; note: string | nul
 export type ReportState =
   | { kind: 'writing'; trouble: 'busy' | 'failed' | null }
   | { kind: 'sending' }
+  /** The report arrived, and they try the block that failed again. */
+  | { kind: 'blocking'; wasGone: boolean }
   /** `wasGone`: there was nothing left to report before this got there. */
   | { kind: 'sent'; wasGone: boolean; block: 'not-asked' | 'blocked' | BlockTrouble };
 
@@ -28,9 +30,9 @@ type ReportOptions<Reason extends string> = {
   /** `gone`: nobody can report it any more, which is as good as sent. */
   troubleOf: (error: unknown) => 'gone' | 'busy' | 'failed';
   /** Out of their view the moment they send it. Left out, with `show`, where a report hides nothing. */
-  hide?: () => void;
+  hide?: (reason: Reason) => void;
   /** Back again: it did not go through. */
-  show?: () => void;
+  show?: (reason: Reason) => void;
   /** It arrived, so the lists it was on are old. Before the block, which asks for nearly everything again. */
   refresh?: () => void;
   /** Who "Also block" is about. Null when we don't know, and then nobody is blocked. */
@@ -64,7 +66,8 @@ export function useReport<Reason extends string>({
   const client = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const [state, setState] = useState(EMPTY);
-  const isBusy = useRef(false);
+  /** The report on its way, or the block after it, with the account it is from. One at a time. */
+  const underway = useRef<{ generation: number } | null>(null);
   /** Another sheet can push this one away while the report is on its way, and then its page can be closed. */
   const isShown = useRef(false);
   const isHere = useRef(true);
@@ -75,6 +78,19 @@ export function useReport<Reason extends string>({
       isShown.current = false;
     };
   }, []);
+  const start = () => {
+    const mine = { generation };
+    underway.current = mine;
+    return mine;
+  };
+  /** False when the next account opened the sheet meanwhile. How this one ended is not for them. */
+  const end = (mine: { generation: number }) => {
+    const isStillMine = underway.current === mine;
+    if (isStillMine) {
+      underway.current = null;
+    }
+    return isStillMine;
+  };
   const settle = (sent: SentReport) => {
     setState(sent);
     if (isShown.current) {
@@ -83,7 +99,8 @@ export function useReport<Reason extends string>({
     if (isHere.current) {
       onSent(sent);
     }
-    if (sent.block !== 'not-asked' && sent.block !== 'blocked') {
+    // Whoever signed in meanwhile hears nothing of it.
+    if (sent.block !== 'not-asked' && sent.block !== 'blocked' && isAuthCredentialGenerationCurrent(generation)) {
       void tell(t('report.blockFailed'));
     }
   };
@@ -107,11 +124,11 @@ export function useReport<Reason extends string>({
 
   const send = async (report: Report<Reason>) => {
     const { reason, note, alsoBlock } = report;
-    if (isBusy.current || !isAuthCredentialGenerationCurrent(generation)) {
+    if (underway.current || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
-    isBusy.current = true;
-    hide?.();
+    const mine = start();
+    hide?.(reason);
     setState({ kind: 'sending' });
     let wasGone = false;
     try {
@@ -122,9 +139,14 @@ export function useReport<Reason extends string>({
         if (trouble === 'failed') {
           reportHandledError(error, { tags: { source, op: 'report' } });
         }
-        show?.();
+        // What the next account has hidden by now is theirs.
+        if (isAuthCredentialGenerationCurrent(generation)) {
+          show?.(reason);
+        }
+        if (!end(mine)) {
+          return;
+        }
         setState(isShown.current ? { kind: 'writing', trouble } : EMPTY);
-        isBusy.current = false;
         if (!isShown.current && isAuthCredentialGenerationCurrent(generation)) {
           await askToSendAgain(report, trouble);
         }
@@ -133,23 +155,29 @@ export function useReport<Reason extends string>({
       wasGone = true;
     }
     refresh?.();
-    settle({ kind: 'sent', wasGone, block: alsoBlock ? await blockThem() : 'not-asked' });
-    isBusy.current = false;
+    const outcome = alsoBlock ? await blockThem() : 'not-asked';
+    if (end(mine)) {
+      settle({ kind: 'sent', wasGone, block: outcome });
+    }
   };
   const blockAgain = async () => {
-    if (isBusy.current) {
+    if (underway.current || state.kind !== 'sent') {
       return;
     }
-    isBusy.current = true;
-    const before = state;
-    setState({ kind: 'sending' });
-    settle({ kind: 'sent', wasGone: before.kind === 'sent' && before.wasGone, block: await blockThem() });
-    isBusy.current = false;
+    const mine = start();
+    const { wasGone } = state;
+    setState({ kind: 'blocking', wasGone });
+    const outcome = await blockThem();
+    if (end(mine)) {
+      settle({ kind: 'sent', wasGone, block: outcome });
+    }
   };
   const open = () => {
     isShown.current = true;
-    // Where the page stays open after a report, the next one starts empty.
-    if (state.kind === 'sent') {
+    // Where the page stays open after a report, the next one starts empty. So does the first one of the next
+    // account, whatever became of the sheet of the one that signed out.
+    if (!underway.current || !isAuthCredentialGenerationCurrent(underway.current.generation)) {
+      underway.current = null;
       setState(EMPTY);
     }
     setOpen(true);

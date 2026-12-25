@@ -228,9 +228,12 @@ export const iconMap = {
   'play.fill': { ios: 'play.fill', android: 'play' },
   pause: { ios: 'pause', android: 'pause' },
   'pause.fill': { ios: 'pause.fill', android: 'pause' },
+  'frame.back': { ios: 'backward.frame.fill', android: 'step-backward' },
+  'frame.forward': { ios: 'forward.frame.fill', android: 'step-forward' },
   'sound.on': { ios: 'speaker.wave.2.fill', android: 'volume-high' },
   'sound.off': { ios: 'speaker.slash.fill', android: 'volume-off' },
   'minus.circle': { ios: 'minus.circle', android: 'minus-circle-outline' },
+  'stop.fill': { ios: 'stop.fill', android: 'stop' },
   'end.session': { ios: 'stop.circle', android: 'stop-circle-outline' },
   // Dropping out of a session without ending it — deliberately a door-out
   // glyph, not a stop sign, so it never reads as the destructive action.
@@ -298,6 +301,8 @@ export const iconMap = {
   'turn.right': { ios: 'rotate.right', android: 'rotate-right' },
   // Two videos side by side.
   compare: { ios: 'rectangle.split.2x1', android: 'compare' },
+  // One video over the other.
+  ghost: { ios: 'square.on.square.dashed', android: 'layers-outline' },
   instagram: { ios: 'camera.fill', android: 'instagram' },
   // MaterialCommunityIcons has no standalone tiktok glyph — `play-box` is the
   // closest neutral "short-form video clip" cue and matches our visual

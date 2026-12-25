@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSegments } from 'expo-router';
+import { useSegmentsInSight } from '../lib/see-through-screen';
 import { boardArtFocusedTab, rememberBoardArtTab, tabsActiveSegment } from '../lib/route-segments';
 
 export type BoardArtTabs = {
@@ -23,7 +23,7 @@ export type BoardArtTabs = {
  * commits cannot leave a wrong tab behind.
  */
 export function useBoardArtTabs(): BoardArtTabs {
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const [previousTab, setPreviousTab] = useState<string | null>(() => tabsActiveSegment(segments));
   const rememberedTab = rememberBoardArtTab(segments, previousTab);
   if (rememberedTab !== previousTab) {

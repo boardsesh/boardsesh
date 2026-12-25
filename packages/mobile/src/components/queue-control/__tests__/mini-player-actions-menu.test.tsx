@@ -119,7 +119,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
 // Null for whoever can't post a video here.
-const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void; picking: boolean } | null }));
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void } | null }));
 vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 vi.mock('../../climb-actions/use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn() }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
@@ -372,7 +372,7 @@ describe('MiniPlayerActionsMenu', () => {
 
   it('goes straight to the picker for whoever can post a video here', () => {
     const pick = vi.fn();
-    posting.now = { pick, picking: false };
+    posting.now = { pick };
     const { container } = renderMenu();
     tap(container, 'mobile.climbActions.addBetaVideo');
     expect(pick.mock.calls[0]?.[0]).toMatchObject({ climb: { boardName: 'tension', uuid: 'climb-1', angle: 35 } });

@@ -31,8 +31,16 @@ export function useStickerNames() {
     [kinds, sentIn],
   );
   const shows = useMemo<Record<StickerShow, string>>(
-    () => ({ whole: t('editor.whole'), start: t('post.start'), end: t('post.end') }),
+    () => ({ before: t('editor.before'), whole: t('editor.whole'), start: t('post.start'), end: t('post.end') }),
     [t],
   );
-  return { kinds, sentIn, nameOf, shows };
+  /** How long the board shows before the video: on its button, and in full for a screen reader. */
+  const secondsOf = useCallback(
+    (ms: number) => ({
+      short: t('editor.seconds', { seconds: ms / 1000 }),
+      spoken: t('editor.secondsSpoken', { count: ms / 1000 }),
+    }),
+    [t],
+  );
+  return { kinds, sentIn, nameOf, shows, secondsOf };
 }

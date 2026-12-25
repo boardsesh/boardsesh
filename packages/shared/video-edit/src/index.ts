@@ -6,6 +6,7 @@ export {
   defaultLayout,
   DESIGN_FRAME,
   drawingOf,
+  drawnLength,
   isFullScreenPortrait,
   layoutOf,
   onTopOf,
@@ -13,6 +14,7 @@ export {
   shownDuring,
   withLayout,
   type Drawing,
+  type DrawnOpening,
   type DrawnSticker,
   type OnTop,
 } from './drawing';
@@ -22,6 +24,9 @@ export { toPostInput, type PostedEdit } from './post-input';
 export { spokenControl, spokenTime, type SpokenControl, type SpokenTime } from './spoken';
 export {
   addSticker,
+  CARD_CHOICES_MS,
+  cardLength,
+  cardOf,
   changeSticker,
   isResult,
   LARGEST_SCALE,
@@ -31,10 +36,11 @@ export {
   newSticker,
   removeSticker,
   SMALLEST_SCALE,
-  STICKER_SHOWS,
+  showsFor,
   stickersOf,
   TEXT_LOOKS,
   type NewSticker,
+  type ShowOverVideo,
   type Sticker,
   type StickerKind,
   type StickerPlace,

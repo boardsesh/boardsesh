@@ -1883,7 +1883,8 @@ export function useBoardBluetooth({
       const reconnectSerial = targetExpired ? undefined : targetSerial;
       const reconnectDeviceId = targetExpired ? undefined : targetDeviceId;
       connectInFlightRef.current = true;
-      nativeReconciliationGenerationRef.current += 1;
+      const requestGeneration = ++nativeReconciliationGenerationRef.current;
+      const connectionIdentity = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
       const connectDiagnostic = beginDiagnosticOperation('ble', 'connect', {
         userInitiated: true,
         attributes: { boardName, layoutId, sizeId, targeted: !!(targetSerial || targetDeviceId) },
@@ -1965,6 +1966,11 @@ export function useBoardBluetooth({
         const adapter = createBluetoothAdapter(connectDevicePicker, scanFamilyForBoard(boardName), {
           ...adapterOptionsForBoard(boardName),
           onDiagnosticPhase: connectDiagnostic.step,
+          canRetryConnection: () =>
+            isAppActive() &&
+            connectRef.current !== null &&
+            nativeReconciliationGenerationRef.current === requestGeneration &&
+            activeConfigIdentityRef.current === connectionIdentity,
         });
         connectAdapter = adapter;
 
@@ -2064,7 +2070,6 @@ export function useBoardBluetooth({
         // couldn't tear the (now-wrong) connection down. Both drop paths
         // (clearConnectionAfterDrop, teardownConnection) already clear it.
         const connectionConfig = { boardName: boardName ?? '', layoutId, sizeId, setIds, boardUuid };
-        const connectionIdentity = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
         connectedConfigIdentityRef.current = connectionIdentity;
         unsubDisconnectRef.current = adapter.onDisconnect((info) => {
           handleDisconnection(adapter, connectionGeneration, info);
@@ -2325,9 +2330,7 @@ export function useBoardBluetooth({
           boardId: analyticsBoardIdRef.current ?? undefined,
           connectedViaMismatchOverride: getConnectedViaMismatchOverride?.() ?? false,
           retrySucceeded: connection.retrySucceeded === true,
-          // Denominator for retrySucceeded: 0 = never reached the GATT connect,
-          // 1 = one attempt, 2 = the Android retry ran. Key is dropped on native
-          // iOS and web, whose adapters don't count attempts.
+          // The same attempt count and retry outcome are sent on failures below.
           connectAttempts: connectAdapter?.getLastConnectAttemptCount?.(),
           ...connectRetryProperties(connectAdapter),
           afterBoardSwitch,
@@ -2449,16 +2452,9 @@ export function useBoardBluetooth({
             layoutId,
             sizeId,
             failureReason: failureCategory === 'unknown' ? classifyBleFailureReason(error) : failureCategory,
-            // 0 = never reached the GATT connect (board not found, scan error),
-            // 1 = one attempt, 2 = the Android retry ran. Key is dropped on
-            // native iOS and web.
+            // Count retries across both outcomes. A recovered transport can
+            // still fail during setup, before the first climb lights.
             connectAttempts: connectAdapter?.getLastConnectAttemptCount?.(),
-            // 2 alone does NOT mean the retry lost: a recovered GATT connect can
-            // still fail at MTU negotiation or service discovery, and that lands
-            // here too. `retrySucceeded: true` on a failure event is exactly that
-            // case — the retry saved the connect, something later broke it — so
-            // the retry hit rate is `retrySucceeded` over `connectAttempts = 2`
-            // across BOTH events, not success events over attempts = 2.
             retrySucceeded: connectAdapter?.getLastConnectRetrySucceeded?.(),
             ...connectRetryProperties(connectAdapter),
             afterBoardSwitch,
@@ -3198,6 +3194,7 @@ export function useBoardBluetooth({
   useEffect(
     () =>
       subscribeRememberedBoardsSignOut(() => {
+        nativeReconciliationGenerationRef.current += 1;
         forgetConnectedBoard();
         knownBoardDevicesSignedOutRef.current = true;
         for (const device of knownBoardDevicesRef.current) {
@@ -3213,6 +3210,7 @@ export function useBoardBluetooth({
   // Clean up on unmount
   useEffect(() => {
     return () => {
+      nativeReconciliationGenerationRef.current += 1;
       // Reject with the explicit user-cancel signature so a connect that's
       // still awaiting the picker classifies as `user_cancelled` (silent)
       // rather than popping an alert over whatever screen comes next.

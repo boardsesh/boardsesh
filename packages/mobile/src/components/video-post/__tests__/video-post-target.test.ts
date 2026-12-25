@@ -8,7 +8,7 @@ vi.mock('../../../lib/climb-share-target', () => ({
 }));
 import { audienceOf } from '../audience';
 import { grabAt } from '../strip-grab';
-import { videoPostTarget } from '../video-post-target';
+import { targetWithoutClimb, videoPostTarget } from '../video-post-target';
 
 const climb = {
   uuid: 'abc',
@@ -28,7 +28,7 @@ describe('videoPostTarget', () => {
     expect(target).toMatchObject({
       climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: true },
       difficulty: '6a/V3',
-      isHidden: false,
+      board,
       sticker: { climbUuid: 'abc' },
     });
     expect(target.caption).toContain('Floats Your Boat');
@@ -41,6 +41,12 @@ describe('videoPostTarget', () => {
   it('knows a climb that is not in the lists', () => {
     expect(videoPostTarget({ ...climb, is_draft: true } as Climb, board, false).isHidden).toBe(true);
     expect(videoPostTarget({ ...climb, is_hidden: true } as Climb, board, false).isHidden).toBe(true);
+    expect(videoPostTarget({ ...climb, is_draft: false, is_hidden: false }, board, false).isHidden).toBe(false);
+  });
+
+  it('claims nothing about a climb that came without a word on it, as one from a log does', () => {
+    expect(videoPostTarget(climb, board, false).isHidden).toBeNull();
+    expect(targetWithoutClimb(videoPostTarget(climb, board, false).climb, 'V3').isHidden).toBeNull();
   });
 });
 
@@ -55,6 +61,13 @@ describe('audienceOf', () => {
   it('never says everyone before the account has answered', () => {
     expect(audienceOf(target(), undefined)).toBe('unknown');
     expect(audienceOf(target(), open)).toBe('everyone');
+  });
+
+  it('never says everyone about a climb that could still be a draft', () => {
+    expect(audienceOf(target({ isHidden: null }), open)).toBe('unknown');
+    // These two are true of it either way: a draft is seen by fewer people, never by more.
+    expect(audienceOf(target({ isHidden: null }), { enabled: true, isPrivate: true })).toBe('followers');
+    expect(audienceOf(target({ isHidden: null }, 'spray'), open)).toBe('wall');
   });
 
   it('goes by the smallest circle', () => {

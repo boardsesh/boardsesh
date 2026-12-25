@@ -10,7 +10,8 @@
 // Deliberately a CLOSED union of coarse buckets, not a message passthrough: this
 // rides on an analytics property, and error messages carry file paths, row counts
 // and byte offsets — unbounded cardinality that would make the funnel unqueryable.
-// The verbatim message still travels on the same event's `errorMessage`.
+// The message itself still travels on the same event's `errorMessage`, minus the
+// request when a request failed.
 //
 // Matched on `error.name` rather than `instanceof`, so this module stays free of a
 // dependency on snapshot-bootstrap.ts (which imports the reporter type from here).

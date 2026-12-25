@@ -60,6 +60,8 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     id,
     owner,
     climb,
+    // Never a reason to give up the video: one from an older app has no such field.
+    boardUuid: text(saved.boardUuid) ? saved.boardUuid : null,
     edit,
     clipMs,
     file,

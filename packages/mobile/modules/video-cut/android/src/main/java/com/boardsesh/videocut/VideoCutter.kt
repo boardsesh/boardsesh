@@ -16,6 +16,7 @@ import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -49,38 +50,58 @@ internal object FitCutSize : MatrixTransformation {
     override fun getMatrix(presentationTimeUs: Long) = Matrix()
 }
 
-/** Without a frame the clip keeps its own shape. Layers are drawn in order, the last one on top. */
-internal data class VideoEdit(val frame: VideoFrame? = null, val layers: List<VideoLayer> = emptyList())
+/**
+ * Without a frame the clip keeps its own shape. Layers are drawn in order, the last one on top. Their
+ * times start with the clip, so after the opening.
+ */
+internal data class VideoEdit(
+    val frame: VideoFrame? = null, val layers: List<VideoLayer> = emptyList(), val opening: VideoOpening? = null
+) {
+    /** The opening and the layers, in the times of the finished video. */
+    fun drawn(): List<VideoLayer> =
+        if (opening == null) layers else layers.map { it.later(opening.seconds) } + opening.toLayer()
+}
 
 internal class VideoCutter(private val context: Context) {
-    /** Writes `output`. The caller removes that file when this throws, a cancel included. */
+    /**
+     * Writes `output`. The caller removes that file when this throws, a cancel included.
+     *
+     * `maxBytes` is about what the file may weigh. null leaves the size to media3.
+     */
     suspend fun cut(
-        source: File, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit,
+        source: File, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit, maxBytes: Long?,
         onProgress: (Double) -> Unit
     ): VideoCutResult {
         edit.frame?.check()
+        edit.opening?.check()
         val clip = withContext(Dispatchers.IO) { readClip(context, source) }
         val range = cutRange(start, end, clip)
         val reading = withContext(Dispatchers.IO) { readingRange(context, source, clip, range) }
-        val timing = cutTiming(clip, range, reading)
+        val opening = edit.opening?.let { openingTiming(it, clip, range, reading) }
+        val timing = opening?.let { cutTiming(it, range) } ?: cutTiming(clip, range, reading)
+        val keepSound = clip.hasSound && !muted
+        val maxBitsPerSecond = maxBytes?.let { pictureBitsPerSecond(it, timing.lengthUs, keepSound) }
         suspend fun export(effects: List<Effect>) = export(
-            composition(source, reading, effects, keepSound = clip.hasSound && !muted), output, timing, onProgress
+            composition(source, reading, effects, keepSound, opening),
+            StoppableDecoders(DefaultDecoderFactory.Builder(context).build(), keepRunIn = opening != null),
+            output, timing, maxBitsPerSecond, onProgress
         )
-        if (edit.layers.isEmpty()) {
+        val drawn = edit.drawn()
+        if (drawn.isEmpty()) {
             export(videoEffects(edit, clip))
         } else {
             val (width, height) = edit.frame?.let { it.width to it.height } ?: cutSize(clip.width, clip.height)
-            val painter = withContext(Dispatchers.IO) { LayerPainter(edit.layers, width, height, ownFolders(context)) }
+            val painter = withContext(Dispatchers.IO) { LayerPainter(drawn, width, height, ownFolders(context)) }
             try {
                 val repeats = withContext(Dispatchers.IO) {
                     // Decodes every picture once, so a broken one stops the cut before it starts.
-                    for (index in edit.layers.indices) {
+                    for (index in drawn.indices) {
                         ensureActive()
                         painter.picture(index)
                     }
                     repeatedFrames(context, source, range, reading, edit.layers)
                 }
-                export(videoEffects(edit, clip, LayerOverlay(painter, timing.pictureLeadUs), repeats))
+                export(videoEffects(edit, clip, LayerOverlay(painter, timing.pictureLeadUs), repeats, opening))
             } finally {
                 painter.close()
             }
@@ -89,7 +110,9 @@ internal class VideoCutter(private val context: Context) {
     }
 
     @OptIn(UnstableApi::class)
-    private fun composition(source: File, reading: CutRange, effects: List<Effect>, keepSound: Boolean): Composition {
+    private fun composition(
+        source: File, reading: CutRange, effects: List<Effect>, keepSound: Boolean, opening: OpeningTiming?
+    ): Composition {
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionUs(reading.startUs)
             .setEndPositionUs(reading.endUs)
@@ -111,23 +134,34 @@ internal class VideoCutter(private val context: Context) {
         // Android 10: below that an HDR clip fails, and an SDR clip is unaffected.
         return Composition.Builder(sequence)
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .apply {
+                // Sound with something done to it is encoded again. Otherwise the clip's own is copied.
+                if (keepSound && opening != null) setEffects(Effects(listOf(OpeningSilence(opening)), emptyList()))
+            }
             .build()
     }
 
     /** Transformer is bound to the thread it is built on, so every call to it stays in this block. */
     @OptIn(UnstableApi::class)
-    private suspend fun export(composition: Composition, output: File, timing: CutTiming, onProgress: (Double) -> Unit) =
+    private suspend fun export(
+        composition: Composition, decoders: StoppableDecoders, output: File, timing: CutTiming, maxBitsPerSecond: Int?,
+        onProgress: (Double) -> Unit
+    ) =
         withContext(transformerThread) {
             val finished = CompletableDeferred<Unit>()
             // The muxer copies the source's metadata, which can hold where it was filmed.
             // Without a length, a still at the end stays up only as long as the frame before it.
             val muxers = InAppMp4Muxer.Factory { entries -> entries.clear() }.setVideoDurationUs(timing.lengthUs)
-            val decoders = StoppableDecoders(DefaultDecoderFactory.Builder(context).build())
             val transformer = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .setAssetLoaderFactory(DefaultAssetLoaderFactory(context, decoders, Clock.DEFAULT, null))
                 .setMuxerFactory(CutMuxer.Factory(muxers, timing))
+                .apply {
+                    maxBitsPerSecond?.let { most ->
+                        setEncoderFactory(LimitedEncoders(DefaultEncoderFactory.Builder(context).build(), most))
+                    }
+                }
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         finished.complete(Unit)

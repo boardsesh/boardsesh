@@ -98,7 +98,7 @@ describe('execute', () => {
     const promise = execute(client, { query: 'mutation Foo { ok }' });
     client.emit({ data: null, errors: [{ message: 'bad', extensions: { code: 'X' } }] });
     await expect(promise).rejects.toBeInstanceOf(GraphQLOperationError);
-    await expect(promise).rejects.toMatchObject({ extensions: { code: 'X' } });
+    await expect(promise).rejects.toMatchObject({ extensions: { code: 'X' }, operationName: 'Foo' });
     expect(client.unsubscribe).toHaveBeenCalled();
   });
 
@@ -107,7 +107,7 @@ describe('execute', () => {
     const promise = execute(client, { query: 'mutation Foo { ok }' });
     client.emitError([{ message: 'boom', extensions: { code: 'NOPE' } }]);
     await expect(promise).rejects.toBeInstanceOf(GraphQLOperationError);
-    await expect(promise).rejects.toMatchObject({ extensions: { code: 'NOPE' } });
+    await expect(promise).rejects.toMatchObject({ extensions: { code: 'NOPE' }, operationName: 'Foo' });
   });
 
   // graphql-ws hands the sink the socket's close event once it stops retrying.

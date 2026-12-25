@@ -13,7 +13,12 @@ export type Strips = Record<Side, (stopAt: StopAt) => () => void>;
  * Which videos are being dragged. Those show many frames in a row, which a
  * player does more smoothly when it knows. It can't play until it is told otherwise.
  */
-export function useLineUpHolds(players: Record<Side, VideoPlayer>, lining: RefObject<boolean>) {
+export function useLineUpHolds(
+  players: Record<Side, VideoPlayer>,
+  lining: RefObject<boolean>,
+  /** Before a player is told that a finger is on it. */
+  onGrab: () => void,
+) {
   const [isHeld, setHeld] = useState(false);
   const held = useRef(new Set<Held>());
   const scrubbing = useRef<Record<Side, boolean>>({ a: false, b: false });
@@ -31,6 +36,7 @@ export function useLineUpHolds(players: Record<Side, VideoPlayer>, lining: RefOb
     const hold = (what: Held) => (isDown: boolean) => {
       // A drag can still be on its way when the step closes.
       if (isDown && lining.current) {
+        onGrab();
         held.current.add(what);
       } else {
         held.current.delete(what);
@@ -38,7 +44,7 @@ export function useLineUpHolds(players: Record<Side, VideoPlayer>, lining: RefOb
       apply();
     };
     return { a: hold('a'), b: hold('b'), both: hold('both') };
-  }, [apply, lining]);
+  }, [apply, lining, onGrab]);
   const letGo = useCallback(() => {
     held.current.clear();
     apply();

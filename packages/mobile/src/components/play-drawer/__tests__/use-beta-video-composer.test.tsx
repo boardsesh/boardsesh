@@ -4,7 +4,7 @@ import type { Climb } from '@boardsesh/shared-schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invalidateCredentialSnapshots } from '../../../lib/privacy/privacy-cache';
 
-const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void; picking: boolean } | null }));
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void } | null }));
 vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 
 import { useBetaVideoComposer } from '../use-beta-video-composer';
@@ -19,7 +19,7 @@ afterEach(() => {
 describe('beta sticker target', () => {
   it('is never pinned for whoever can post here: they go to the picker with the climb as it is shown', () => {
     const pick = vi.fn();
-    posting.now = { pick, picking: false };
+    posting.now = { pick };
     const { result } = renderHook(() => useBetaVideoComposer(climb, board, true));
     act(() => result.current.openDisplayed());
     act(() => result.current.openPinned(climb, { ...board, angle: 25 }));

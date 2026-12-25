@@ -39,6 +39,7 @@ import {
 import { getDiagnosticAnalyticsProperties, setDiagnosticIdentityReader } from './mobile-diagnostics';
 
 import { registerAppSuperProperties } from './posthog-app-properties';
+import { valueWithoutRequest } from './graphql/without-request';
 export { registerAppSuperProperties, registerMobileUserAgent, registerAppEnvironment } from './posthog-app-properties';
 
 // PostHog project token. Intentionally the SAME project as web so a signed-in
@@ -262,7 +263,8 @@ export function buildPostHogOptions(postHogHost: string): PostHogOptions {
         isProductAnalyticsGranted() ||
         (initializingIdentity && event?.event === '$identify' && isConsentAuthorityGranted())
       ) {
-        return event;
+        // Some events carry the text of an error, and the text of a failed request holds what was sent.
+        return valueWithoutRequest(event);
       }
       return null;
     },
@@ -287,7 +289,9 @@ export function buildPostHogOptions(postHogHost: string): PostHogOptions {
     sessionReplayConfig: {
       maskAllTextInputs: true,
       maskAllImages: true,
-      captureLog: true,
+      // On Android it records the phone's log, where React Native writes every `console.error`, with the text of the
+      // error. Nothing of ours can clean a line there. On iOS it records what native code prints.
+      captureLog: false,
     },
   };
 }

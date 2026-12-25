@@ -1,0 +1,148 @@
+{
+  "screen": {
+    "title": "I tuoi punti",
+    "explainA11y": "Come funzionano i punti",
+    "signedOutTitle": "Accedi per vedere i tuoi punti"
+  },
+  "shelf": {
+    "seeAllA11y": "Vedi tutti i tuoi punti",
+    "title": "Punti",
+    "captionPublic": "Visibile sul tuo profilo",
+    "captionPrivate": "Lo vedi solo tu",
+    "earnPoints": "Blocchi chiusi, valutazioni e video della beta ti danno punti",
+    "firstRungProgress_one": "{{points}} punto · ancora {{remaining}}",
+    "firstRungProgress_other": "{{points}} punti · ancora {{remaining}}",
+    "rungA11y_one": "Piolo {{rung}}, {{points}} punto, ancora {{remaining}} al piolo {{next}}. Apre i tuoi punti.",
+    "rungA11y_other": "Piolo {{rung}}, {{points}} punti, ancora {{remaining}} al piolo {{next}}. Apre i tuoi punti.",
+    "firstRungA11y_one": "Primo piolo a {{first}} punti, {{points}} punto, ancora {{remaining}}. Apre i tuoi punti.",
+    "firstRungA11y_other": "Primo piolo a {{first}} punti, {{points}} punti, ancora {{remaining}}. Apre i tuoi punti.",
+    "firstRungEmptyA11y": "Primo piolo a {{first}} punti. Blocchi chiusi, valutazioni e video della beta ti danno punti. Apre i tuoi punti."
+  },
+  "public": {
+    "you": "Tu",
+    "rowA11y_one": "Piolo {{rung}}, {{points}} punto. Mostra il confronto con te.",
+    "rowA11y_other": "Piolo {{rung}}, {{points}} punti. Mostra il confronto con te.",
+    "summary_one": "{{name}} ha {{points}} punto su tutti i pannelli.",
+    "summary_other": "{{name}} ha {{points}} punti su tutti i pannelli.",
+    "ownerA11y_one": "{{name}}, piolo {{rung}}, {{points}} punto",
+    "ownerA11y_other": "{{name}}, piolo {{rung}}, {{points}} punti",
+    "youA11y_one": "Tu, piolo {{rung}}, {{points}} punto. Apre i tuoi punti.",
+    "youA11y_other": "Tu, piolo {{rung}}, {{points}} punti. Apre i tuoi punti.",
+    "youFirstRungA11y_one": "Tu, {{points}} punto, primo piolo a {{first}} punti. Apre i tuoi punti.",
+    "youFirstRungA11y_other": "Tu, {{points}} punti, primo piolo a {{first}} punti. Apre i tuoi punti."
+  },
+  "standing": {
+    "rung": "Piolo {{rung}}",
+    "firstRung": "Primo piolo a {{points}} punti",
+    "progress_one": "{{points}} punto · ancora {{remaining}} al piolo {{next}}",
+    "progress_other": "{{points}} punti · ancora {{remaining}} al piolo {{next}}",
+    "split": "Arrampicata {{climbing}} · Tracciatura {{setting}} · Aiuto {{help}} · Inviti {{community}}",
+    "splitNoInvites": "Arrampicata {{climbing}} · Tracciatura {{setting}} · Aiuto {{help}}",
+    "pending": "I nuovi punti arrivano entro pochi minuti."
+  },
+  "month": {
+    "total_one": "{{points}} punto",
+    "total_other": "{{points}} punti"
+  },
+  "period": {
+    "allTime": "Da sempre"
+  },
+  "row": {
+    "boardAngle": "{{board}} {{angle}}°",
+    "activeWeek": "Una settimana sul pannello",
+    "weekOf": "Settimana del {{date}}",
+    "firstSend": "Chiuso per la prima volta",
+    "firstSends_one": "{{climbs}} blocco chiuso per la prima volta",
+    "firstSends_other": "{{climbs}} blocchi chiusi per la prima volta",
+    "strengthOne": "Bonus difficoltà su {{climb}}",
+    "strengthHidden": "Bonus difficoltà su un blocco",
+    "strength_one": "Bonus difficoltà su {{climbs}} blocco",
+    "strength_other": "Bonus difficoltà su {{climbs}} blocchi",
+    "ratingQualityOne": "Le tue stelle su {{climb}}",
+    "ratingQualityHidden": "Le tue stelle su un blocco",
+    "ratingQuality_one": "Le tue stelle su {{climbs}} blocco",
+    "ratingQuality_other": "Le tue stelle su {{climbs}} blocchi",
+    "ratingGradeOne": "Il tuo grado su {{climb}}",
+    "ratingGradeHidden": "Il tuo grado su un blocco",
+    "ratingGrade_one": "I tuoi gradi su {{climbs}} blocco",
+    "ratingGrade_other": "I tuoi gradi su {{climbs}} blocchi",
+    "betaFirst": "Prima beta",
+    "betaWanted": "Prima beta su un blocco molto ripetuto",
+    "betaAlternative": "Un altro video della beta",
+    "betaFirstVideos_one": "{{videos}} prima beta",
+    "betaFirstVideos_other": "{{videos}} prime beta",
+    "betaWantedVideos_one": "{{videos}} prima beta su un blocco molto ripetuto",
+    "betaWantedVideos_other": "{{videos}} prime beta su un blocco molto ripetuto",
+    "betaAlternativeVideos_one": "{{videos}} altro video della beta",
+    "betaAlternativeVideos_other": "{{videos}} altri video della beta",
+    "settingEarly_one": "{{sends}} ripetizione tra le prime",
+    "settingEarly_other": "{{sends}} ripetizioni tra le prime",
+    "settingLater_one": "{{sends}} ripetizione",
+    "settingLater_other": "{{sends}} ripetizioni",
+    "referralActivation_one": "Una persona che hai invitato ha iniziato ad arrampicare",
+    "referralActivation_other": "{{climbers}} persone che hai invitato hanno iniziato ad arrampicare",
+    "referralRetention_one": "Una persona che hai invitato è tornata",
+    "referralRetention_other": "{{climbers}} persone che hai invitato sono tornate",
+    "unreadableClimb": "Un blocco",
+    "corrected_one": "Corretto · {{sends}} ripetizione",
+    "corrected_other": "Corretto · {{sends}} ripetizioni",
+    "points": "+{{points}}",
+    "takenBack": "Ritirati",
+    "takenBackA11y_one": "{{points}} punto, ritirato. {{reason}}",
+    "takenBackA11y_other": "{{points}} punti, ritirati. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Ripetizione rimossa",
+    "sendDeleted": "Ripetizione eliminata",
+    "sendPrivate": "Ripetizione resa privata",
+    "climbHidden": "Blocco nascosto",
+    "climbDraft": "Blocco tornato in bozza",
+    "videoRemoved": "Video rimosso",
+    "inviteRemoved": "L'invito non conta più",
+    "corrected": "Corretto"
+  },
+  "empty": {
+    "title": "Ancora nessun punto",
+    "body": "I punti arrivano dalle tue salite e da quello che aggiungi per gli altri climber: blocchi chiusi per la prima volta, valutazioni, beta e i blocchi che tracci.",
+    "action": "Come funzionano i punti"
+  },
+  "explain": {
+    "title": "Come funzionano i punti",
+    "intro": "I punti arrivano dalle tue salite e da quello che aggiungi per gli altri climber.",
+    "climbing": {
+      "title": "Arrampicata",
+      "body": "Una settimana in cui arrampichi, ogni blocco che chiudi per la prima volta e i tuoi nuovi blocchi più duri."
+    },
+    "help": {
+      "title": "Aiuto",
+      "body": "Valutare stelle e grado dei blocchi che chiudi e pubblicare video della beta. I blocchi con poche valutazioni valgono di più, e così il primo video su un blocco."
+    },
+    "setting": {
+      "title": "Tracciatura",
+      "body": "Quando altri climber chiudono un blocco che hai tracciato. Le prime ripetizioni valgono di più."
+    },
+    "invites": {
+      "title": "Inviti",
+      "body": "Quando una persona che hai invitato inizia ad arrampicare, e di nuovo quando torna.",
+      "taper": "I tuoi primi {{full}} inviti del mese valgono tutti i punti, i {{half}} successivi la metà, e ognuno dopo un po’ meno ancora."
+    },
+    "limits": {
+      "title": "Limiti settimanali",
+      "body": "Blocchi chiusi per la prima volta, bonus difficoltà, blocchi valutati, video della beta e punti di tracciatura hanno ciascuno un limite settimanale. Oltre quel limite, altro dello stesso tipo non vale punti quella settimana."
+    },
+    "notCounted": {
+      "title": "Cosa non conta",
+      "repeats": "Le ripetizioni di blocchi che hai già chiuso",
+      "ownClimbs": "Blocchi chiusi, valutazioni e beta sui blocchi che hai tracciato",
+      "imported": "Salite importate da altre app",
+      "private": "Salite visibili solo a te, bozze e blocchi nascosti",
+      "sprayWalls": "Blocchi su una Spraywall",
+      "unverifiedBeta": "Link alla beta che non possiamo verificare, come quelli di TikTok"
+    },
+    "takenBack": "I punti vengono ritirati se una ripetizione viene eliminata o resa privata, un blocco nascosto, un video rimosso o se un invito non conta più.",
+    "rungs": {
+      "title": "Pioli",
+      "body": "Sali di piolo in piolo con il totale dei tuoi punti, su tutti i pannelli."
+    }
+  }
+}

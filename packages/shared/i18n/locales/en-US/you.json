@@ -583,7 +583,8 @@
       },
       "edit": {
         "sections": "Edit sections",
-        "description": "Choose what your profile shows, and in what order."
+        "description": "Choose what your profile shows, and in what order.",
+        "footnote": "Hiding a section only changes what you see."
       },
       "detail": {
         "emptyTitle": "Nothing here yet",

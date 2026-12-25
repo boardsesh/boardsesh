@@ -31,6 +31,8 @@ vi.mock('react-i18next', () => {
   };
 });
 
+vi.mock('@/app/components/referrals/referral-prompt', () => ({ default: () => null }));
+
 vi.mock('server-only', () => ({}));
 
 const mockShowMessage = vi.fn();
