@@ -1,7 +1,4 @@
 {
-  "drawer": {
-    "row": "我的积分"
-  },
   "screen": {
     "title": "我的积分",
     "explainA11y": "积分规则",

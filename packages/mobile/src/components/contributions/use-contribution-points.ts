@@ -40,7 +40,7 @@ export function contributionStandingQueryOptions(userId: string | undefined) {
   });
 }
 
-/** The standing, or null when signed out or while the server flag is off. Drives the drawer row too. */
+/** The standing, or null when signed out or while the server flag is off. Drives the Profile's Points shelf too. */
 export function useContributionStanding(userId: string | undefined, enabled = true) {
   return useQuery({ ...contributionStandingQueryOptions(userId), enabled: !!userId && enabled });
 }

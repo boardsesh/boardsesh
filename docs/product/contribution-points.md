@@ -260,12 +260,13 @@ user argument (`packages/backend/src/graphql/resolvers/contributions/`). Both
 answer null when signed out or while the `contribution-points` flag is off for
 the service or for this climber (`isContributionPointsShownTo`,
 [feature-flags.md](../operations/feature-flags.md)), so during QA a climber
-outside the tester list gets no "Your points" row.
+outside the tester list gets no Points shelf.
 
-The app shows the standing in two places: the "Your points" row in the avatar
-drawer, and the Points section of your own Profile (section id `points`,
-after Logbook by default, left out of Edit sections while the standing is
-null). Both open the Your points screen. On a private account the section's
+The app shows the standing in the Points section of your own Profile (section
+id `points`, after Logbook by default, left out of Edit sections while the
+standing is null). It opens the Your points screen. The avatar menu had a
+"Your points" row during QA; it went when the flags reached 100%, so the shelf
+is the one way in. On a private account the section's
 caption reads "Only you see this". A public account's section reads "Shown on
 your profile" when the standing's `shownOnProfile` (below) is true, and has no
 caption otherwise.

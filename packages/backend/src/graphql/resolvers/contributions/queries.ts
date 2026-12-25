@@ -12,7 +12,7 @@ import { readContributionStanding, type OwnContributionStanding } from './standi
  * the service or for this climber (`isContributionPointsShownTo`), both answer
  * null. The per-person answer matters during QA, when the service-wide answer
  * is on for everyone: a climber outside the tester list gets no standing, so
- * the app shows them no "Your points" row, and their referral card says
+ * the app shows them no Points shelf, and their referral card says
  * points aren't available, as the dashboard's `contributorPoints` does.
  */
 

@@ -16,7 +16,6 @@ import { Avatar } from '../src/components/Avatar';
 import { Text } from '../src/components/Text';
 import { Icon } from '../src/components/Icon';
 import { DrawerRow } from '../src/components/user-drawer/DrawerRow';
-import { YourPointsDrawerRow } from '../src/components/contributions/YourPointsDrawerRow';
 import { useUserDrawer } from '../src/components/user-drawer/UserDrawerProvider';
 import { latestEntryDate } from '../src/lib/changelog';
 import { getLastSeenChangelogDate, hasUnseenChangelog } from '../src/lib/changelog-seen';
@@ -407,7 +406,6 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
             onPress={() => close(() => navigateToMyGyms())}
           />
         ) : null}
-        {isAuthenticated ? <YourPointsDrawerRow onPress={() => close(() => router.push('/contributions'))} /> : null}
         {/* Not gated on sign-in: anyone can read what the crew is deciding, and
                 the vote buttons handle the signed-out case themselves. */}
         {hasModeration ? (
