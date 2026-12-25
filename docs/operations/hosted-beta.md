@@ -334,7 +334,7 @@ videos.
 
 A like is a vote on the social entity `climb_video`, whose `entityId` is the id of the video in lower case.
 The app sends it with the same `vote` mutation as a like on a log: once to like, again to take it back. What a climber
-sees and taps is in [video-feed.md](../product/video-feed.md#likes).
+sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
 
 - **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
   is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
@@ -582,7 +582,7 @@ Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the foo
 
 `/video` is the player, a black cover like Compare (#9074). A card opens it with `openVideo()`, which hands
 the video and the list it is in over in memory: the route holds an id and nothing else, so an old link closes
-again. Swiping from one to the next is in [video-feed.md](../product/video-feed.md).
+again. Swiping from one to the next is in [video-swiping.md](../product/video-swiping.md).
 
 | Piece | Where, in `packages/mobile/src/` |
 | --- | --- |
@@ -631,7 +631,7 @@ again. Swiping from one to the next is in [video-feed.md](../product/video-feed.
   once. While a screen reader is on they stay, because it can only find what is on the screen.
 - **Fingers.** A tap pauses as soon as the finger is up. Holding plays at the slow speed they used last, ½
   at first, and letting go brings back the old speed, or the pause. Dragging sideways scrubs. Two quick taps
-  like the video, and the first of them still pauses at once: see [Likes](../product/video-feed.md#likes).
+  like the video, and the first of them still pauses at once: see [Likes](../product/video-swiping.md#likes).
 - **A paused video stays paused** when they pick a speed. On iPhone a player that gets a speed starts, so the
   deck keeps the speed until it plays (`compare-deck.ts`).
 - **Players come and go, the page stays.** A new link, another screen on top or a return from the background
