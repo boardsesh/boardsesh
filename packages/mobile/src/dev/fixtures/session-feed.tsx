@@ -8,7 +8,7 @@ import type { WorkoutHeadlineView } from '../../components/session/workout/types
 import { AvatarGroup } from '../../components/you/AvatarGroup';
 import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
 import { SessionFeedCardView } from '../../components/you/SessionFeedCardView';
-import { SessionFeedHeroView } from '../../components/you/SessionFeedHeroView';
+import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from '../../components/you/SessionFeedHeroView';
 import { SessionGradeStripView } from '../../components/you/SessionGradeStripView';
 import { StoryBoard } from '../stories/StoryBoard';
 import type { StoryRenderControls } from '../stories/types';
@@ -58,7 +58,7 @@ export function SessionFeedStoryCard({
       }
       hero={
         session.hardestSend ? (
-          <CardClimbWithBookmark bookmark={bookmark}>
+          <CardClimbWithBookmark bookmark={bookmark} bookmarkTop={SESSION_HERO_BOOKMARK_TOP}>
             <SessionFeedHeroView
               tick={session.hardestSend}
               displayGrade={formatStoryGrade(session.hardestSend.difficultyName, session.hardestSend.boardType)}

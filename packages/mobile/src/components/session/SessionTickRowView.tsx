@@ -9,7 +9,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { brandColors, withAlpha } from '../../theme/colors';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { RowWithBookmark, rowBodyBeforeBookmark } from '../climb-later/ClimbLaterBookmarkView';
+import { ROW_BODY_END, RowWithBookmark, rowBodyBeforeBookmark } from '../climb-later/ClimbLaterBookmarkView';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { ListRow } from '../ListRow';
@@ -154,7 +154,7 @@ export const SessionTickRowView = memo(function SessionTickRowView({
       title={tick.climbName ?? t('detail.unknownClimb')}
       subtitle={fallbackSubtitle}
       onPress={handlePress}
-      flushEnd={!!bookmark}
+      endPadding={bookmark ? ROW_BODY_END : undefined}
       // Drawn below instead, so it runs under the bookmark as on every other row.
       showSeparator={!bookmark}
       leading={

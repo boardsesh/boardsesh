@@ -8,7 +8,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
-import type { SessionDetailTick } from '@boardsesh/shared-schema';
+import type { SessionDetailTick, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
 import { flattenStyle } from '../../../../test/flatten-style';
 import { layOutRendered } from '../../../../test/yoga-rendered-layout';
 
@@ -25,8 +25,8 @@ vi.mock('../../PressableSurface', () => ({
     createElement('button', { 'data-style': JSON.stringify(flattenStyle(style)), 'data-testid': testID }, children),
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ style, children }: Box) =>
-    createElement('span', { 'data-style': JSON.stringify(flattenStyle(style)) }, children),
+  Text: ({ style, children, variant }: Box & { variant?: string }) =>
+    createElement('span', { 'data-style': JSON.stringify(flattenStyle(style)), 'data-variant': variant }, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ size }: { size: number }) => createElement('i', { 'data-size': size }) }));
 
@@ -56,7 +56,7 @@ vi.mock('../../ClimbListItemContent', () => ({
   ClimbGradeView: () => null,
   ClimbSubtitleView: () => null,
   ClimbListItemContent: () => (
-    <div data-style={JSON.stringify({ flex: 1, flexDirection: 'row', justifyContent: 'flex-end' })}>
+    <div data-style={JSON.stringify({ flex: 1, minHeight: 60, flexDirection: 'row', justifyContent: 'flex-end' })}>
       <div>
         <span>V4</span>
       </div>
@@ -84,10 +84,13 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 
 import { startClimbLaterSession } from '../../../lib/climb-later/climb-later-session';
 import { NewClimbHeroView } from '../../feed/NewClimbHeroView';
+import { ListRow } from '../../ListRow';
 import { SessionTickRow } from '../../session/SessionTickRow';
 import { LogbookRow } from '../../you/LogbookRow';
 import { LogbookSessionTickRow } from '../../you/logbook-sessions/LogbookSessionTickRow';
+import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from '../../you/SessionFeedHeroView';
 import { ClimbLaterCardBookmark } from '../ClimbLaterBookmark';
+import { CardClimbWithBookmark } from '../ClimbLaterBookmarkView';
 
 const WIDTH = 375;
 const tick = {
@@ -122,9 +125,13 @@ const logbook = ({ climberId, changes }: RowProps) => ({
 const flatRow = (props: RowProps) => <LogbookRow {...logbook(props)} />;
 const cardRow = (props: RowProps) => <LogbookSessionTickRow {...logbook(props)} showTime={false} />;
 
+const LINE_HEIGHTS: Record<string, number> = { title3: 25, body: 22, footnote: 18 };
+
 function leafSize(element: Element) {
   if (element.tagName === 'SPAN') {
-    return { width: (element.textContent ?? '').length * 8, height: 20 };
+    const lines = (element.textContent ?? '').split('\n');
+    const lineHeight = LINE_HEIGHTS[element.getAttribute('data-variant') ?? ''] ?? 20;
+    return { width: Math.max(...lines.map(({ length }) => length)) * 8, height: lines.length * lineHeight };
   }
   const size = Number(element.getAttribute('data-size'));
   return size ? { width: size, height: size } : null;
@@ -138,6 +145,16 @@ function gradeInset(row: ReactElement): number {
   free();
   return WIDTH - right;
 }
+
+const climb = { grade: 'V4', gradeColor: '#fff', angle: '35°', boardName: 'Kilter', onPress: vi.fn() };
+const cardBookmark = (
+  <ClimbLaterCardBookmark
+    target={{ boardType: 'kilter', climbUuid: 'climb-1', angle: 35, isMirror: false }}
+    source="feed"
+    climberId="someone"
+    climbName="Left Hand First"
+  />
+);
 
 let end: () => void;
 beforeEach(() => {
@@ -160,9 +177,40 @@ const rows = [
 describe.each(rows)('a climb in $name', ({ draw, ownPadding, ...rest }) => {
   const changes = 'changes' in rest ? rest.changes : undefined;
 
-  it('ends 44 pt from the edge on every kind of row that has a bookmark', () => {
-    expect(gradeInset(draw({ climberId: 'someone', changes }))).toBe(44);
+  it('ends 52 pt from the edge on every kind of row that has a bookmark', () => {
+    expect(gradeInset(draw({ climberId: 'someone', changes }))).toBe(52);
     expect(screen.getByTestId('climb-later-bookmark')).toBeDefined();
+  });
+
+  it('is as tall with a bookmark as without', () => {
+    const heightFor = (climberId: string) => {
+      const { container, unmount } = render(draw({ climberId, changes }));
+      const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
+      const { height } = boxOf(container);
+      free();
+      unmount();
+      return height;
+    };
+    expect(heightFor('someone')).toBe(heightFor('viewer'));
+  });
+
+  it('keeps 8 pt after the grade in the body a hold lifts, and nothing of the bookmark beside that copy', () => {
+    const { container } = render(draw({ climberId: 'someone', changes }));
+    const bookmark = screen.getByTestId('climb-later-bookmark');
+    const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
+    const body = boxOf(bookmark.previousElementSibling?.firstElementChild as Element);
+    const grade = boxOf(screen.getByText('V4').parentElement as Element);
+    const area = boxOf(bookmark);
+    const glyph = boxOf(bookmark.querySelector('i') as Element);
+    free();
+    expect(body.right - grade.right).toBe(8);
+    // Side by side, or a tap on the one runs the other as well on Android.
+    expect(area.left).toBe(body.right);
+    expect(area.width).toBe(44);
+    expect(area.right).toBe(WIDTH);
+    // iOS lifts the body 8% larger from its leading edge. The drawing leaves 4 pt of the glyph's box empty.
+    expect(glyph.right - 4).toBeLessThan(body.right * 1.08);
+    expect(glyph.left).toBeGreaterThanOrEqual(area.left);
   });
 
   it('has one line under it, which runs below the bookmark to the edge', () => {
@@ -188,43 +236,85 @@ describe.each(rows)('a climb in $name', ({ draw, ownPadding, ...rest }) => {
 
   it('has no bookmark on a climb without a name, and lines up with the ones beside it', () => {
     const nameless = { ...changes, ...TEXT_ONLY, climbName: 'Unknown Climb' };
-    expect(gradeInset(draw({ climberId: 'someone', changes: nameless }))).toBe(44);
+    expect(gradeInset(draw({ climberId: 'someone', changes: nameless }))).toBe(52);
     expect(screen.queryByTestId('climb-later-bookmark')).toBeNull();
   });
 });
 
 it.each([undefined, TEXT_ONLY])('lines your own climbs in a shared session up with the rest: %o', (changes) => {
-  expect(gradeInset(sessionRow({ climberId: 'viewer', changes, isMultiUser: true }))).toBe(44);
+  expect(gradeInset(sessionRow({ climberId: 'viewer', changes, isMultiUser: true }))).toBe(52);
   expect(screen.queryByTestId('climb-later-bookmark')).toBeNull();
 });
 
-it("gives a card's bookmark 44 pt inside the card, clear of the climb's press area", () => {
-  const { container } = render(
-    <NewClimbHeroView
-      climbName="Left Hand First"
-      grade="V4"
-      gradeColor="#fff"
-      angle="35°"
-      boardName="Kilter"
-      onPress={vi.fn()}
-      bookmark={
-        <ClimbLaterCardBookmark
-          target={{ boardType: 'kilter', climbUuid: 'climb-1', angle: 35, isMirror: false }}
-          source="feed"
-          climberId="someone"
-          climbName="Left Hand First"
-        />
-      }
-    />,
-  );
+it('leaves the 16 pt at the end of any other list row', () => {
+  const { container } = render(<ListRow title="Kilter" trailing={<span>V4</span>} />);
   const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
-  const bookmark = screen.getByTestId('climb-later-bookmark');
-  const area = boxOf(bookmark);
-  const glyph = boxOf(bookmark.querySelector('i') as Element);
-  const climb = boxOf(container.querySelector('button') as Element);
+  const { right } = boxOf(screen.getByText('V4'));
   free();
-  // A page of the batch carousel is as wide as this and cuts off what sticks out.
-  expect(area).toMatchObject({ width: 44, height: 44, right: WIDTH });
-  expect(glyph.right).toBe(WIDTH);
-  expect(climb.right).toBeLessThanOrEqual(area.left);
+  expect(WIDTH - right).toBe(16);
+});
+
+// A name on two lines moves its first line up, beside art of the same height.
+const NAMES = { 'one line': 'Left Hand First', 'two lines': 'The long way\nround' };
+const cards = [
+  {
+    card: 'a new climb',
+    draw: (climbName: string, bookmark?: ReactNode) => (
+      <NewClimbHeroView {...climb} climbName={climbName} angle="35°" bookmark={bookmark} />
+    ),
+  },
+  {
+    card: 'a new climb without an angle',
+    draw: (climbName: string, bookmark?: ReactNode) => (
+      <NewClimbHeroView {...climb} climbName={climbName} angle={null} bookmark={bookmark} />
+    ),
+  },
+  {
+    card: "someone's session",
+    draw: (climbName: string, bookmark?: ReactNode) => (
+      <CardClimbWithBookmark bookmark={bookmark} bookmarkTop={SESSION_HERO_BOOKMARK_TOP}>
+        <SessionFeedHeroView tick={{ ...tick, climbName } as SessionFeedTickHighlight} displayGrade="V4" />
+      </CardClimbWithBookmark>
+    ),
+  },
+];
+
+describe.each(cards)('the bookmark on $card', ({ draw }) => {
+  it.each(Object.entries(NAMES))('stands by the line with the grade, with a name on %s', (_name, climbName) => {
+    const measure = (bookmark?: ReactNode) => {
+      const { container, unmount } = render(draw(climbName, bookmark));
+      const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
+      const button = screen.queryByTestId('climb-later-bookmark');
+      const boxes = {
+        card: boxOf(container),
+        grade: boxOf(screen.getByText('V4')),
+        climb: button && boxOf(button.parentElement?.previousElementSibling as Element),
+        area: button && boxOf(button),
+        glyph: button && boxOf(button.querySelector('i') as Element),
+      };
+      free();
+      unmount();
+      return boxes;
+    };
+    const { card, grade, climb: body, area, glyph } = measure(cardBookmark);
+    const middle = (box: { top: number; bottom: number } | null) => ((box?.top ?? 0) + (box?.bottom ?? 0)) / 2;
+    expect(Math.abs(middle(area) - middle(grade))).toBeLessThanOrEqual(8);
+    expect(card.height).toBe(measure().card.height);
+    // A page of the batch carousel is as large as this and cuts off what sticks out.
+    expect(area).toMatchObject({ width: 44, height: 44, right: WIDTH });
+    expect(area?.top).toBeGreaterThanOrEqual(0);
+    expect(area?.bottom).toBeLessThanOrEqual(card.height);
+    expect(glyph?.right).toBe(WIDTH);
+    // The climb's press area reaches 4 pt past the climb.
+    expect((area?.left ?? 0) - (body?.right ?? 0)).toBe(4);
+  });
+});
+
+it('takes no room on a card while there is nothing to offer', () => {
+  climbLaterStore.reset();
+  const { container } = render(<NewClimbHeroView {...climb} climbName="Left Hand First" bookmark={cardBookmark} />);
+  const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
+  const grade = boxOf(screen.getByText('V4'));
+  free();
+  expect(grade.right).toBe(WIDTH);
 });

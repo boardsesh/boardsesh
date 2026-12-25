@@ -8,8 +8,13 @@ import { swipePanelAccessibility } from '../swipe-action-model';
 
 const GLYPH_SIZE = 20;
 const TOUCH_SIZE = 44;
-/** The row's own trailing padding. The bookmark sits in it, so the grade moves in by 32 pt, not 44. */
+/** The row's own trailing padding. The bookmark sits in it, so the grade moves in by 40 pt, not 52. */
 const ROW_EDGE = spacing[3];
+/**
+ * What is left of that padding on the body. Its hold menu lifts the body
+ * without the bookmark, and the grade must not touch the edge of that copy.
+ */
+export const ROW_BODY_END = spacing[2];
 
 const NOT_SPOKEN = swipePanelAccessibility(false);
 const SPOKEN = swipePanelAccessibility(true);
@@ -67,7 +72,7 @@ export function ClimbLaterBookmarkSpace() {
  * A row's body with the bookmark beside it. Beside, not inside and not over it:
  * the body owns the row's tap, its hold menu and its swipes, and on Android a
  * gesture under an overlapping button would run as well. Give the body
- * `rowBodyBeforeBookmark`, which hands its trailing padding to the bookmark.
+ * `rowBodyBeforeBookmark`, which hands most of its trailing padding to the bookmark.
  * `isPlain` is for a body with no fill of its own.
  */
 export function RowWithBookmark({
@@ -88,15 +93,29 @@ export function RowWithBookmark({
   );
 }
 
-/** A card's climb with the bookmark beside it, so a tap on the one never opens the other. */
-export function CardClimbWithBookmark({ bookmark, children }: { bookmark: ReactNode; children: ReactNode }) {
+/**
+ * A card's climb with the bookmark beside it, so a tap on the one never opens
+ * the other. `bookmarkTop` puts the bookmark by the line with the name and the
+ * grade. The text is centred beside the art, so that line sits lower with a
+ * short name than with one on two lines: take the middle of the two, which is
+ * within 8 pt of both. At most 60, or the bookmark makes the card taller.
+ */
+export function CardClimbWithBookmark({
+  bookmark,
+  bookmarkTop,
+  children,
+}: {
+  bookmark: ReactNode;
+  bookmarkTop: number;
+  children: ReactNode;
+}) {
   if (!bookmark) {
     return children;
   }
   return (
     <View style={styles.cardClimb}>
       <View style={styles.body}>{children}</View>
-      {bookmark}
+      <View style={{ marginTop: bookmarkTop }}>{bookmark}</View>
     </View>
   );
 }
@@ -104,18 +123,23 @@ export function CardClimbWithBookmark({ bookmark, children }: { bookmark: ReactN
 const styles = StyleSheet.create({
   host: { flexDirection: 'row', alignItems: 'stretch', paddingEnd: ROW_EDGE },
   body: { flex: 1, minWidth: 0 },
-  // The gap is what a card's climb reaches past its own edge to highlight a press.
-  cardClimb: { flexDirection: 'row', alignItems: 'center', columnGap: spacing[1] },
+  cardClimb: { flexDirection: 'row', alignItems: 'flex-start' },
   row: {
     width: TOUCH_SIZE,
     minHeight: TOUCH_SIZE,
     marginEnd: -ROW_EDGE,
+    // The glyph stands toward the body, by as much as the grade moved. A held
+    // row is lifted 8% larger over the bookmark, and with the glyph in the
+    // middle a strip of it showed past that copy's edge.
+    paddingEnd: 2 * ROW_BODY_END,
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
     width: TOUCH_SIZE,
     height: TOUCH_SIZE,
+    // What a card's climb reaches past its own edge to highlight a press.
+    marginStart: spacing[1],
     // The glyph on the card's own padding, as the grade was. The rest of the
     // touch area lies inside: a page of a carousel cuts off what sticks out.
     alignItems: 'flex-end',
@@ -124,4 +148,6 @@ const styles = StyleSheet.create({
 });
 
 /** For the body inside `RowWithBookmark`. */
-export const { rowBodyBeforeBookmark } = StyleSheet.create({ rowBodyBeforeBookmark: { paddingEnd: 0 } });
+export const { rowBodyBeforeBookmark } = StyleSheet.create({
+  rowBodyBeforeBookmark: { paddingEnd: ROW_BODY_END },
+});

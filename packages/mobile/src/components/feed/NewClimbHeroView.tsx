@@ -10,6 +10,9 @@ import { Text } from '../Text';
 /** Matches SessionFeedCard's hero media, so the two cards line up in the feed. */
 export const NEW_CLIMB_THUMBNAIL_SIZE = { width: 84, height: 104 };
 
+/** With one line fewer under the name, the name stands lower. */
+const BOOKMARK_TOP_WITHOUT_ANGLE = spacing[3];
+
 export type NewClimbHeroViewProps = {
   climbName: string | null | undefined;
   grade: string | null;
@@ -36,7 +39,7 @@ export function NewClimbHeroView({
 }: NewClimbHeroViewProps) {
   const { systemColors } = useTheme();
   return (
-    <CardClimbWithBookmark bookmark={bookmark}>
+    <CardClimbWithBookmark bookmark={bookmark} bookmarkTop={angle ? 0 : BOOKMARK_TOP_WITHOUT_ANGLE}>
       <PressableSurface
         onPress={onPress}
         feedback="opacity"

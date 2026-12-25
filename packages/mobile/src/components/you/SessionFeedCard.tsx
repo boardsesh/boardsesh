@@ -36,7 +36,7 @@ import { AvatarGroup } from './AvatarGroup';
 import { FeedSocialRow } from './FeedSocialRow';
 import { gradeBadgeColor } from './profile-chart-colors';
 import { SessionFeedCardView } from './SessionFeedCardView';
-import { SessionFeedHeroView } from './SessionFeedHeroView';
+import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from './SessionFeedHeroView';
 import { SessionGradeStrip } from './SessionGradeStrip';
 
 type SessionFeedCardProps = {
@@ -219,6 +219,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       }
       hero={
         <CardClimbWithBookmark
+          bookmarkTop={SESSION_HERO_BOOKMARK_TOP}
           bookmark={
             heroTick?.climbName && saveTarget ? (
               <ClimbLaterCardBookmark
