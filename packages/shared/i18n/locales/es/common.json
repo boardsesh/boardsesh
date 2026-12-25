@@ -223,6 +223,7 @@
       "gone": "Ya no puedes comentar aquí.",
       "parentGone": "Ese comentario ya no está, así que no puedes responder."
     },
+    "audienceNotChanged": "Tu comentario está publicado, pero no ha cambiado quién puede verlo. Inténtalo de nuevo.",
     "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
     "offline": "No tienes conexión. Publícalo cuando tengas cobertura.",
     "options": "Opciones del comentario",

@@ -128,9 +128,14 @@ export function refreshThread(client: Pick<QueryClient, 'invalidateQueries'>, on
   }
 }
 
-/** Comments came or went, so everything that shows them or counts them is old. Less than 0 for ones that went. */
-export function refreshCounts(client: QueryClient, on: CommentedOn, by: number): void {
-  refreshThread(client, on);
+/**
+ * Comments came or went, so everything that shows them or counts them is old. Less than 0 for ones that went.
+ * Without `withThread` the comments themselves wait for a later one.
+ */
+export function refreshCounts(client: QueryClient, on: CommentedOn, by: number, withThread = true): void {
+  if (withThread) {
+    refreshThread(client, on);
+  }
   void client.invalidateQueries({ queryKey: ['activityFeed'] });
   void client.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
   if (on.entityType === 'tick') {

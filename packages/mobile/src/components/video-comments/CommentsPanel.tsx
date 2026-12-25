@@ -40,6 +40,9 @@ type CommentsPanelProps = {
   onClosed: () => void;
 };
 
+/** One level deep: an answer to a reply goes under the comment that one answers. */
+const parentFor = (comment: Comment) => comment.parentCommentUuid ?? comment.uuid;
+
 /** Everything about the comments on one video, while they are open. */
 export function CommentsPanel({
   stage,
@@ -74,22 +77,22 @@ export function CommentsPanel({
   const { body, replyTo } = useSyncExternalStore(draft.subscribe, draft.get, draft.get);
   const input = useRef<TextInputInstance>(null);
   const [isTyping, setTyping] = useState(false);
+  const { openReplies, loadReplies } = thread;
   const reply = useCallback(
     (comment: Comment) => {
       draft.answer(comment);
+      loadReplies(parentFor(comment));
       input.current?.focus();
     },
-    [draft],
+    [draft, loadReplies],
   );
-  const { openReplies } = thread;
   const submit = () => {
     const words = body.trim();
     if (!words) {
       return;
     }
     hapticLight();
-    // One level deep: an answer to a reply goes under the comment that one answers.
-    const parentCommentUuid = replyTo ? (replyTo.parentCommentUuid ?? replyTo.uuid) : undefined;
+    const parentCommentUuid = replyTo ? parentFor(replyTo) : undefined;
     send({ body: words, ...(parentCommentUuid ? { parentCommentUuid } : {}) }, () => {
       draft.takeOut({ body, replyTo });
       if (!draft.get().body) {

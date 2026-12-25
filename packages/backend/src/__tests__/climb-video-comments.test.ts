@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
+import { readCommentRefusal } from '@boardsesh/graphql/errors';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
@@ -193,6 +194,29 @@ describe('comments on a video', () => {
     const onWall = await world.addVideo({}, await world.addClimb(world.onWall));
     await expect(comment(onWall, as('follower'))).rejects.toThrow(notAvailable);
     await expect(comment(onWall, as('insider'))).resolves.toMatchObject({ body: 'Nice' });
+  });
+
+  it('refuses in words that the app and www know, because these have no code', async () => {
+    const [id, hidden] = [await world.addVideo(), await world.addVideo()];
+    const first = await writeComment(id, world.people.stranger);
+    await writeComment(id, world.people.follower, 'Still here', first.id);
+    await climbVideoMutations.removeCommentFromClimbVideo(null, { commentUuid: first.uuid }, as('owner'));
+    const { uuid } = await writeComment(hidden, world.people.stranger);
+    await db.update(videos).set({ hiddenAt: new Date(), hiddenReason: 'ABUSE' }).where(eq(videos.id, hidden));
+    const onComment = { entityType: 'comment', entityId: uuid, body: 'Nice' };
+    const refusals = [
+      comment(hidden, as('stranger')),
+      edit(uuid, 'Changed', as('stranger')),
+      socialCommentMutations.addComment(null, { input: onComment }, as('stranger')),
+      comment(id, as('stranger'), 'Me too', randomUUID()),
+      comment(id, as('stranger'), 'Me too', first.uuid),
+    ].map((answer) =>
+      answer.then(
+        () => 'went up',
+        (error: Error) => readCommentRefusal({ response: { errors: [error] } }) ?? error.message,
+      ),
+    );
+    await expect(Promise.all(refusals)).resolves.toEqual(['gone', 'gone', 'gone', 'parentGone', 'parentGone']);
   });
 
   it('waits for a video that is on its way out, so none can land after the others were deleted', async () => {

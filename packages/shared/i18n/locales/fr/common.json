@@ -1322,6 +1322,7 @@
       "gone": "Tu ne peux plus commenter ici.",
       "parentGone": "Ce commentaire n’est plus là, tu ne peux donc pas y répondre."
     },
+    "audienceNotChanged": "Ton commentaire est en ligne, mais les personnes qui le voient n’ont pas changé. Réessaie.",
     "busy": "Ça fait beaucoup d’un coup. Réessaie dans une minute.",
     "offline": "Tu es hors ligne. Publie-le quand tu auras du réseau.",
     "options": "Options du commentaire",

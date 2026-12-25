@@ -106,6 +106,40 @@ describe('Delete', () => {
     await end();
   });
 
+  const deleteTwo = async () => {
+    const [one, two] = [held(), held()];
+    const [first, second] = [
+      comment({ uuid: 'a', userId: 'me', body: 'One' }),
+      comment({ uuid: 'b', userId: 'me', body: 'Two' }),
+    ];
+    server.answers = [true, true];
+    server.comments = [first, second];
+    await openComments();
+    server.take = one.wait;
+    await pressOn('One', 'Delete');
+    server.take = two.wait;
+    await pressOn('Two', 'Delete');
+    return { one, two, first, second };
+  };
+
+  it('doesn’t bring back the second one when the first is gone', async () => {
+    const { one, two, second } = await deleteTwo();
+    server.comments = [second];
+    await one.end();
+    expect(lines()).toEqual([]);
+    server.comments = [];
+    const before = server.reads.length;
+    await two.end();
+    expect([lines(), server.reads.length]).toEqual([[], before + 1]);
+  });
+
+  it('brings back only the one that failed', async () => {
+    const { one, two } = await deleteTwo();
+    await two.end(breaks());
+    expect(lines().map((line) => line.includes('Two'))).toEqual([true]);
+    await one.end();
+  });
+
   it('has it back before the list was asked for again', async () => {
     const { wait, end } = held();
     server.take = wait;
