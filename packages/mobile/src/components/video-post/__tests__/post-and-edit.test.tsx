@@ -400,6 +400,14 @@ describe('making that copy', () => {
     await tap('Share without them');
     expect(drawn.sharePlain).toHaveBeenCalledOnce();
   });
+
+  it('offers only another try when the plain video is too short for Reels', async () => {
+    await follow({ drawn: { sharePlain: null }, failure: 'drawing' });
+    expect([says(/ready for Instagram/), says(/share it without them/)]).toEqual([true, false]);
+    expect(screen.queryByRole('button', { name: 'Share without them' })).toBeNull();
+    await tap('Try again');
+    expect(share).toHaveBeenCalled();
+  });
 });
 
 describe('an app from before the stickers', () => {

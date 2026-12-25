@@ -80,6 +80,7 @@ export const ReelRows = memo(function ReelRows({
     reel;
   const obstacle = reelObstacle(state, plan);
   const canShare = obstacle === null;
+  const sharePlain = drawn?.sharePlain ?? null;
   const line = useReelLine(reel);
   const names: Record<StickerChoice, string> = {
     beta: t('sent.stickerBoard'),
@@ -95,13 +96,13 @@ export const ReelRows = memo(function ReelRows({
     }
     return {
       clip: t('sent.clipFailed'),
-      drawing: t('sent.drawFailed'),
+      drawing: sharePlain ? t('sent.drawFailed') : t('sent.clipFailed'),
       'phone-full': t('sent.reason.phoneFull'),
       instagram: t('reel.unopened'),
     }[failure];
   };
   /** It is posted, so nobody can trim it any more. Without the board, and the rest, it still goes. */
-  const isTooLong = obstacle === 'too-long-with-board' && drawn !== undefined;
+  const isTooLong = obstacle === 'too-long-with-board' && sharePlain !== null;
   const wrong = canShare || isTooLong ? problem() : null;
   // Also when it was on its way without the stickers: until Instagram has it, both are still possible.
   const isStuck = canShare && drawn !== undefined && failure !== null;
@@ -137,7 +138,9 @@ export const ReelRows = memo(function ReelRows({
       {isStuck || isTooLong ? (
         <InsetGroupedList>
           {isStuck ? <InsetGroupedActionRow icon="refresh" label={t('sent.tryAgain')} onPress={share} /> : null}
-          <InsetGroupedActionRow icon="instagram" label={t('sent.sharePlain')} onPress={drawn.sharePlain} />
+          {sharePlain ? (
+            <InsetGroupedActionRow icon="instagram" label={t('sent.sharePlain')} onPress={sharePlain} />
+          ) : null}
         </InsetGroupedList>
       ) : null}
       <InsetGroupedList>

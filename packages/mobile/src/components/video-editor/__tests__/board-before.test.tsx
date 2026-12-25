@@ -142,6 +142,12 @@ describe('the board before the video', () => {
     pick('Before');
     const tooLong = 'With the board first it’s over 60 seconds, too long for Reels. Trim the video a little.';
     expect(says(tooLong)).toBe(true);
+    // Trim is where it can be made to fit.
+    goTo('Trim');
+    expect(says(tooLong)).toBe(true);
+    goTo('Cover');
+    expect(says(tooLong)).toBe(false);
+    goTo('Trim');
     change(trimTo(0, 58_000));
     expect(says(tooLong)).toBe(false);
   });

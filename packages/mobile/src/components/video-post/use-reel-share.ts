@@ -30,8 +30,8 @@ export type ReelShare = Pick<ReelHandoff, 'state' | 'choices'> & {
   making: { percent: number; stop: () => void } | null;
   /** Only for a video with something from the editor on it. */
   drawn?: {
-    /** The same video without any of it, for when it can't be put on. */
-    sharePlain: () => void;
+    /** The same video without any of it, for when it can't be put on. Null when Reels won't take that one. */
+    sharePlain: (() => void) | null;
   };
 };
 
@@ -181,8 +181,10 @@ export function useReelShare(source: ReelSource): ReelShare {
     () => start({ clip: isDrawn ? 'drawn' : plainClip, hasSticker: choice !== 'none' }),
     [start, isDrawn, plainClip, choice],
   );
+  const canSharePlain = reelObstacle(state, plainPlan) === null;
   const sharePlain = useCallback(() => {
-    if (flight.current) {
+    // The board before it can be what makes a short video long enough. Nothing may change when it can't go without.
+    if (flight.current || !canSharePlain) {
       return;
     }
     setPlain(true);
@@ -192,7 +194,7 @@ export function useReelShare(source: ReelSource): ReelShare {
       setPlain(false);
       setFailure(failure);
     });
-  }, [start, plainClip, failure]);
+  }, [start, canSharePlain, plainClip, failure]);
   const stop = useCallback(() => {
     const stopped = flight.current;
     flight.current = null;
@@ -221,6 +223,6 @@ export function useReelShare(source: ReelSource): ReelShare {
     hasOpened,
     share,
     making: percent === null ? null : { percent, stop },
-    drawn: isDrawn ? { sharePlain } : undefined,
+    drawn: isDrawn ? { sharePlain: canSharePlain ? sharePlain : null } : undefined,
   };
 }

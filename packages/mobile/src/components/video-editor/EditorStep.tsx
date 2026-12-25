@@ -145,13 +145,14 @@ export function EditorStep({
     if (tab === 'cover') {
       return t('post.coverNote');
     }
+    const drawnMs = drawnLength(edit);
+    // On Trim too: that is where it can be made to fit.
+    if (cardOf(edit) && isTooLongForReels(drawnMs)) {
+      return t('post.tooLongWithBoard');
+    }
     if (isOnlyForInstagram(tab)) {
       // Only a clip that was this short to begin with. The handles stop before that.
-      const length = drawnLength(edit);
-      if (cardOf(edit) && isTooLongForReels(length)) {
-        return t('post.tooLongWithBoard');
-      }
-      return length < SHORTEST_MS ? t('editor.tooShort') : t('editor.onlyInstagram');
+      return drawnMs < SHORTEST_MS ? t('editor.tooShort') : t('editor.onlyInstagram');
     }
     const length = { kept: formatClock(trimLength(edit) / 1000), whole: formatClock(clipMs / 1000) };
     return clipMs > LONGEST_MS ? `${t('post.length', length)} · ${t('post.long')}` : t('post.length', length);
