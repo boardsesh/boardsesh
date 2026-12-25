@@ -13,8 +13,9 @@ export function useWatchedVideo(opened: ShownVideo): { video: ShownVideo; follow
     { boardName, uuid },
     isUnfinished(opened) ? opened.post?.uri : undefined,
   );
-  // The queue hears about its own. Another phone's only shows up in the climb's list.
-  const { rows } = useHostedOnClimb(boardName, uuid, opened.isMine && isUnfinished(opened));
+  // The queue hears about its own. Another phone's only shows up in the climb's list, and so does the board of any:
+  // the queue doesn't know it, also not for the while it still has one that is live.
+  const { rows } = useHostedOnClimb(boardName, uuid, opened.isMine && (isUnfinished(opened) || post !== null));
   const row = rows.find(({ id }) => id === (post?.id ?? opened.id));
   if (post) {
     return { video: shownPost(post, row), follow };

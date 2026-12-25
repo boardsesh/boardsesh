@@ -2,13 +2,15 @@ export {
   AD_MEASUREMENT_COPY_SINCE,
   ANALYTICS_CONSENT_CHOICES,
   CONSENT_BASES,
+  CONSENT_COPY_VERSION,
   CONSENT_SOURCES,
   CONSENT_VERSION,
-  WATCH_DETAIL_COPY_SINCE,
+  WATCH_DETAIL_COPY_VERSION,
   createRegionDefaultConsent,
   isAnalyticsConsentChoice,
   isAnalyticsGranted,
   isConsentBasis,
+  isConsentCopyVersion,
   isConsentRecordOwnedBy,
   isConsentSource,
   isCurrentConsentRecord,
@@ -45,14 +47,17 @@ export {
 export {
   createConsentSyncCoordinator,
   mergeAccountConsent,
-  parsePendingConsentDecision,
   type AccountConsentMerge,
-  type ConsentSyncInput,
-  type PendingConsentDecision,
   type ConsentSyncSnapshot,
   type ConsentSyncOptions,
   type ConsentSyncCoordinator,
 } from './consent-sync';
+
+export {
+  parsePendingConsentDecision,
+  type ConsentSyncInput,
+  type PendingConsentDecision,
+} from './pending-consent-decision';
 
 export { createConsentRegionLookup } from './consent-region-lookup';
 

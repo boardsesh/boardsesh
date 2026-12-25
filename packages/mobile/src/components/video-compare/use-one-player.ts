@@ -10,7 +10,7 @@ import {
   type Timeline,
 } from '@boardsesh/video-compare';
 import type { Opening } from './compare-deck';
-import { preparePlayer, useDeck, type Playback } from './use-deck';
+import { preparePlayer, useDeck, type OnClock, type Playback } from './use-deck';
 
 /** The seconds of a file that are kept, when the rest of it is not for watching. */
 export type KeptPart = { start: number; end: number };
@@ -36,8 +36,8 @@ export type OnePlayer = Playback & {
 };
 
 /**
- * One video at a time. `source`, `side`, `opening` and `kept` belong to this mount: the next climber gets
- * a player of their own.
+ * One video at a time. `source`, `side`, `opening`, `kept`, `onClock` and `setUp` belong to this mount: the next
+ * climber gets a player of their own.
  */
 export function useOnePlayer(
   side: Side,
@@ -46,10 +46,15 @@ export function useOnePlayer(
   moves: readonly LinedUpMove[],
   opening: Opening,
   kept: KeptPart | null = null,
+  onClock?: OnClock,
+  setUp?: (player: VideoPlayer) => void,
 ): OnePlayer {
-  const player = useVideoPlayer(source, (made) => preparePlayer(made, source));
+  const player = useVideoPlayer(source, (made) => {
+    preparePlayer(made, source);
+    setUp?.(made);
+  });
   const players = useMemo(() => ({ [side]: player }), [side, player]);
-  const { measured, ...playback } = useDeck(players, opening);
+  const { measured, ...playback } = useDeck(players, opening, onClock);
   const { deck, ready } = playback;
 
   const { a: secondsA, b: secondsB } = { ...stated, ...measured };

@@ -37,6 +37,8 @@ export type ShownVideo = {
   climb: {
     boardName: string;
     uuid: string;
+    /** Null until the server has said, and for a climb it doesn't know. */
+    layoutId: number | null;
     /** Null on a wall its climber can no longer see. */
     name: string | null;
     difficulty: string | null;
@@ -100,6 +102,7 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   climb: {
     boardName: row?.boardName ?? post?.climb.boardName ?? '',
     uuid: row?.climbUuid ?? post?.climb.uuid ?? '',
+    layoutId: row?.layoutId ?? null,
     name: row?.climbName ?? post?.climb.name ?? null,
     difficulty: row?.difficulty ?? null,
     angle: row?.angle ?? post?.climb.angle ?? 0,

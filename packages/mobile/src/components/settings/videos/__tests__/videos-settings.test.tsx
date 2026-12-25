@@ -12,6 +12,7 @@ const { phone } = vi.hoisted(() => ({
     saved: null as SavedComparison[] | null,
     shown: true,
     posts: false,
+    watches: false,
     asking: false,
     sure: true,
     broken: false,
@@ -71,11 +72,12 @@ vi.mock('../../../MoreForm', () => ({
     return null;
   },
 }));
+vi.mock('../use-watching', () => ({ useWatching: () => ({ kind: 'loading' }) }));
 vi.mock('../use-editor-settings', () => ({ useEditorSettings: () => [{ key: 'firstSticker', rows: [] }] }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
 vi.mock('../../../video-post/use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ canPost: phone.posts, isAsking: phone.asking }),
+  useClimbVideoAccess: () => ({ canPost: phone.posts, canWatch: phone.watches, isAsking: phone.asking }),
 }));
 
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
@@ -102,6 +104,7 @@ beforeEach(() => {
     ],
     shown: true,
     posts: false,
+    watches: false,
     asking: false,
     sure: true,
     broken: false,
@@ -179,6 +182,16 @@ describe('Settings › Videos', () => {
     ]);
     act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
     expect(phone.shown).toBe(false);
+  });
+
+  it('has what they watched first, also for someone who can do nothing else with videos', () => {
+    phone.watches = true;
+    render(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['watching', 'offer', 'pairs', 'room']);
+    cleanup();
+    phone.on = false;
+    render(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['watching']);
   });
 
   it('does not pass a reel off as your own try when nobody knows who posted it', () => {

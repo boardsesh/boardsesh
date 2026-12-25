@@ -9,6 +9,7 @@ import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 import { forgetKeptAccess } from './video-post/kept-access';
+import { videoWatches } from './video-watches/video-watches';
 
 /**
  * The synchronous per-account caches `clearPersistedUserStores` (auth-provider)
@@ -35,6 +36,8 @@ export function clearAccountScopedCaches(): void {
   forgetKeptAccess();
   // Which videos this account deleted: the next one's lists are asked for anew.
   goneVideos.clear();
+  // Which videos this account watched and still had to send.
+  videoWatches.forget();
   // Which videos this account liked.
   videoLikes.clear();
   // Which comments this account reported, and how many are left on a video after that.

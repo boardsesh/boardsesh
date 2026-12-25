@@ -269,7 +269,7 @@ climber's doing.
 | `userVideos` | Those of one climber |
 | `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
 | `climbVideoPlayback(id)` | The links to one |
-| `climbVideoPlaybacks(ids)` | The links to at most 10, for a player that swipes. No app screen uses it yet |
+| `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). No app screen uses it yet |
 
 With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
@@ -371,11 +371,13 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
 
 - **`saveClimbVideoWatches`** takes up to 50 looks and always answers true. What this climber may not watch
   (`climbVideoWatchableCondition`), their own videos, ids that don't exist and entries that make no sense are left
-  out without a word. The phone sends what it knows; the server decides about the detail.
-- **Nobody has any detail yet.** The consent copy has to name this use first. `WATCH_DETAIL_COPY_SINCE` in
-  `@boardsesh/consent` is the day it started to, and is null until then. Only an Allow from that day on counts. An app
-  that hasn't updated keeps showing the older copy after that day, and its Allow can't be told from a newer one. So set
-  the date once hardly anybody runs such an app.
+  out without a word. The server decides about the detail, whatever a phone sends.
+- **Only an Allow to a text that named it.** An Allow says which text was on the screen (`copyVersion`), and
+  `WATCH_DETAIL_COPY_VERSION` in `@boardsesh/consent` is the first one that names how somebody watches. An older app
+  sends no number, so its Allow doesn't count. Nobody is asked again. See
+  [which text they agreed to](../analytics/analytics-consent.md#which-text-they-agreed-to).
+- **`videoWatchDetail`** says whether we keep the detail for them now. Settings › Videos tells them, and the app keeps
+  the detail off the phone until this says yes.
 - **A "No thanks" is written also when the clearing fails.** The next look they send clears what is left, and so does
   the daily job, for everybody whose newest answer doesn't allow it.
 - **A phone can send late, twice, or together with another one.** Nothing goes back: not the last time, not the
@@ -391,6 +393,9 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
   So a phone that was offline can't bring back what was cleared. No row there means on.
 - **Rows go** with the account and with the video (foreign keys), and 180 days after they last watched it, with the
   daily [`purge-user-activity`](../backend/scheduler.md#first-party-active-users).
+
+What the app counts as a look, how it waits for a signal and the switch are in
+[video-swiping.md](../product/video-swiping.md#what-they-watched).
 
 The rules for adding things up are in `merge-watches.ts`, the rest is in `watches.ts`, both in
 `packages/backend/src/services/hosted-beta/`.
@@ -655,7 +660,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 - **Their own video** plays from the file on this phone, and only the part they kept. It goes on playing from
   there when it goes live meanwhile. The next visit streams.
 - **Links.** `climbVideoPlayback` gives an HLS link to watch and an MP4 link for Compare, saving and
-  Instagram. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
+  Instagram. In the player `climbVideoPlaybacks` gives those of the videos after it along with them. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
   minute before the old ones run out, or when the player stops after it has played. It goes on from the same
   second, and stays paused if it was.
 - **The page** (#9143). The video has the full width of the phone and is never cropped. On a screen too short
@@ -682,9 +687,10 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   climb**. Put on board is only there when their board can show the climb. It closes the video, opens the
   climb in the player drawer and presses the button there. A mirrored video gives a mirrored climb to the
   board, the queue and the player: `useVideoClimb` sets the climb's own `mirrored`, the only thing the wall
-  reads. From a profile the app has only the climb's name and id, and doesn't know its layout. It looks the
-  climb up in the boards downloaded to this phone. When it is in none of them there is no picture and the
-  line is only words.
+  reads. From a profile the app has only the climb's name, id and layout. It looks the
+  climb up in the boards downloaded to this phone, which also know its sizes. When it is in none of them it is
+  drawn on the largest size of its layout. On a Woods board that could be another climb, and a Spraywall this
+  phone has not opened can't be read, so there the line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **Where it was filmed** is the line under the climb, and in the climb's sheet: "Kilter Fullride · Blochaus", or
   only "Kilter Board" when the board can't be named (`videoPlace()`). A tap on it closes the video and opens the
@@ -990,7 +996,7 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 ### What to watch
 
 Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
-which climb or by whom. The sixth comes from the phone, for a climber who agreed to analytics.
+which climb or by whom. The other two come from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
@@ -1000,6 +1006,7 @@ which climb or by whom. The sixth comes from the phone, for a climber who agreed
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
 | `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video). `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:
 
@@ -1077,6 +1084,10 @@ assurance.
   its climber posts it. Google leaves both out of "shared".
 - Encrypted in transit: Yes. A way to ask for deletion: Yes, in the app per video, by email, and with the account.
 - The second purpose is there because admins watch videos that are reported.
+- **To decide by the owner:** once what somebody watched changes which videos they see, both stores have a purpose with
+  that name. Apple calls it Product Personalization, Google Personalization. Add it to Product Interaction and to App
+  interactions then, or right away.
+- App interactions is optional: Settings › Videos has a switch for it and a way to clear it.
 
 **Google, content rating.** Users can interact or exchange content: **Yes**, with moderation, reporting and blocking.
 The line in the submission guide that says there is no unmoderated user-to-user communication no longer covers it.

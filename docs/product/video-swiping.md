@@ -36,15 +36,75 @@ The list they came from, in the order of its cards. Never another climb, and nev
 ## Which video plays
 
 - The page that fills more than half of the screen is the one in front. It plays, and the others stand still.
-- **Two players at most**: the page in front and the one before it. `mayPlay` in `VideoPager.tsx` decides, and the
-  place to change it is there. A page lets go of its player for new links and in the background, and `VideoPage.tsx`
-  only makes the next one a step later, on the page in front. So there are never three, not even for a moment.
+- **Two players at most**: the page in front, and first the one before it, then the next one
+  ([The next video](#the-next-video-loads-before-the-swipe)). `turns.ts` decides, and the place to change it is there.
+  A page lets go of its player for new links and in the background, and `VideoPage.tsx` only makes another one a step
+  later. So there are never three, not even for a moment.
 - The cover shows until the first frame.
-- Links are asked for when a page gets its player, not before. `askForLinks` in `VideoPager.tsx` is the one place
-  that says where they come from.
 - **A new video starts at 1×.** Back on one they have seen, it goes on from the same second, at the same speed, and
   stays paused if it was. The places are kept until the player closes.
 - **The sound** starts off and stays as they set it. Only the video in front is heard.
+
+## The next video loads before the swipe
+
+It gets a player while the current one plays, so it starts at once when they swipe. The aim is 0.3 s on a real phone.
+It stands still, without a sound, and is not in the [watch history](#what-they-watched) until it is in front.
+
+- **The video in front goes first.** The next one gets its player once the one in front has read 8 seconds ahead, or up
+  to its end. That comes from what the player reports anyway, so nothing is asked and nothing is timed. On an iPhone a
+  video only reports while it moves, so when they pause in the first seconds the next one waits until it plays on.
+  Android also reports from a video that stands still, and the next one loads.
+- **When the one in front runs dry** (a spinner), a next one that can't play yet is given up until they swipe, and not
+  tried again. One that can play keeps what it has and reads no further until the one in front goes on.
+- **The one before it makes room.** Its player goes in the same step. Swiping back then loads it again, at the same
+  second and speed. Until the next one loads, going back is at once. After they went back, the video they came from is
+  the next one, and keeps its player.
+- **When the next one doesn't load** nothing is said. It starts over when they get there, with the phone to itself.
+- **Under another screen** and in the background both players go. The one in front comes back first.
+- Only in the player. No list, card or cover ever loads a video.
+
+**How much it reads** (`read-limits.ts`). The server cuts a video in pieces of 4 seconds. At 720p a piece is about
+1.2 MB, at 1080p about 2.3 MB.
+
+| | Wi-Fi | Mobile data, or a connection that costs money |
+| --- | --- | --- |
+| The video in front | As far as the phone likes | 12 s |
+| The next one, and the one before | 8 s | 4 s, one piece |
+| Largest picture | 1080p | 720p |
+
+- **Why this much.** On mobile data a next video nobody swipes to costs about 1.2 MB, once: what was read is what they
+  watch when they do swipe. A phone alone reads up to 50 s ahead (Android), and many videos are left after a few.
+- **Why not a smaller picture for the next one.** Android throws away what it has read when a player gets another
+  limit, so 360p would be read twice or be watched. For the same reason a video that was loaded on mobile data stays at
+  720p, also after they find Wi-Fi. The next one goes by the new connection.
+- **Slow motion on mobile data** often has 30 pictures a second: a 60 fps video keeps all 60 only in its
+  largest size, which is 1080p for most.
+- **Every loop is downloaded again on Android**, about 17 MB a minute at 720p. The player keeps nothing of what it
+  played, and our videos are never in a cache on the disk. That was so before the next video loaded early, too.
+- **What the phone tells** (`lib/connectivity/metered.ts`, the same as for uploads). On both: mobile data. On Android
+  also any network marked as metered, such as a hotspot. Data Saver only holds back apps on those, so it needs no
+  question of its own. Not known yet counts as costing money.
+- **What it can't tell.** On an iPhone, Low Data Mode, and that the Wi-Fi is another phone's hotspot. The modules in the
+  app don't know either, and one that does would need a store build.
+- A video from the file on this phone has no limits.
+
+**Links** (`link-batches.ts`). `askForLinks` in `VideoPager.tsx` is the one place that says where they come from. A page
+asks when it may have a player, and gets the links of up to nine videos after it in the same request. A swipe through
+ten videos is one request.
+
+- They stay in memory, go with the player, and are handed out once. After 4 minutes they are thrown away: the server
+  gives them an hour at least, and a page asks for new ones after 55 minutes.
+- A video that is missing from the answer is asked for by itself, which says why. A server that doesn't know the
+  question gets one at a time from then on. Offline is an error with **Try again**, as before.
+- Left out: videos that are hidden here, not live yet, or in this phone's own queue.
+- An admin who opens a report still gets links the way the report says.
+
+**Measuring it.** `Video Swipe Timed` goes to PostHog for the first swipe to a next video, once each time the player is
+open: from the page that turned, halfway through the swipe, to a picture that moves. With their own Allow only,
+whichever text that was given to, because it names nothing. It has
+the wait, whether the video was ready and whether the connection costs money. Never which video, whose, or how many
+they watched. Time in another app or under another screen doesn't count, and neither does a swipe they take back within
+a second. In a development build the same line is in the log of Metro.
 
 ## Fingers
 
@@ -105,6 +165,39 @@ that is the heart's job. Who may like what, and what the server does with it, is
 Under the heart, when `climb-video-comments` is on for them. They open over the lower half, and the video goes on
 above them. All of it is in [video-comments.md](video-comments.md#in-the-app).
 
+## What they watched
+
+The app remembers which videos a climber watched, so the feed can show them others (#9148). What the server keeps, and
+for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched).
+
+- **A look** starts when the video in front really plays, not when its page comes up. It ends when they swipe on, close
+  the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing.
+- **`watchedAt` is when the look ended**, by the phone's clock, and never changes. `sentAt` is that clock again, taken
+  for every try.
+- **Not counted:** their own videos, one an admin opens from a report, one that is not there for everybody, and anybody
+  who is signed out.
+- **How they watched** goes along only under an Allow of their own to a text that named it: how far, how long, replays,
+  slower than 1×, **Open climb** and **Put on board**. Without one that never gets into the phone's list, so it isn't
+  sent either. The "on" outside the regions where we ask is not an Allow.
+- **Which text that was**, only the account knows. The app asks `videoWatchDetail` when it starts, after every change of
+  their answer, and again on coming back or finding a signal when there was no reply. The reply counts for that account,
+  sign-in and Allow only. No reply counts as no, also from a server that is too old to say. An Allow given on this phone
+  to the new text counts at once (`watch-detail.ts`).
+- **The whole look, or nothing.** Not allowed at any moment of a look means none of it for that look, also when they
+  allow it again. Coming back from a glance the app asks for their answer again and doesn't know it for a moment. That
+  is no "No", but a look that ends right then loses how they watched. A "No" strips it from the looks that still wait.
+- **It costs no render.** `WatchLook` is a plain object that adds up what the player already reports 20 times a second.
+  How far and how long come from the video's own clock, so the phone's can jump.
+- **Waiting for a signal.** Looks wait on the phone, 100 at most, for one account. They go 10 seconds after a look, 50
+  at a time, and also when the app goes to the background, comes back or finds a signal. A look leaves the phone's list
+  once the server has it. Signing out, Clear and the switch empty the list and stop a request that is on its way.
+- **A failed send is silent.** No message, and never an error report: the error of a request carries all that was sent.
+  `reportError` drops it by the name of the mutation. A failed switch or Clear does get a message, and no report either.
+
+**Settings › Videos** has **Remember what I watched** and **Clear what I watched**, for whoever can watch. Off clears
+too, and the question before it says so. The line under them says what is kept for this account now: which videos and
+when, or also how. When it is not how, it says that and leaves it there.
+
 ## Without seeing it, or without motion
 
 - The video has two named actions, **Next video** and **Previous video**. On the last video the first one is **Last
@@ -123,13 +216,22 @@ In `packages/mobile/src/components/video-player/`:
 | --- | --- |
 | The list a video is opened with | `open-video.ts` |
 | Which list it is, and one page of it after another | `VideoScreen.tsx`, `use-video-list.ts` |
-| The page in front, players, sound, places | `VideoPager.tsx` |
+| The page in front, sound, places | `VideoPager.tsx` |
+| Who has a player | `turns.ts` |
+| How much a player reads | `read-limits.ts`, `lib/connectivity/metered.ts` |
+| Links, ten at a time | `link-batches.ts` |
+| How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
 | The heart, the double tap, the heart that comes up | `use-like-video.ts`, `like-button.ts`, `LikeBurst.tsx` |
 | Which likes this phone knows | `lib/climb-videos/video-likes.ts`, `use-video-like.ts` |
 | The comments | `components/video-comments/`, which `PagedVideo.tsx` has through `use-video-comments.tsx` |
+| One look | `use-watch-look.ts`, `lib/video-watches/watch-look.ts` |
+| Looks that still have to be sent | `VideoWatchRuntime.tsx`, `lib/video-watches/watch-queue.ts` |
+| The switch and Clear | `components/settings/videos/use-watching.ts`, `watching-section.ts` |
 
-Stories: `video-pager--*`, and `video-screen--liked`, `--not-liked-with-count`, `--big-count` and
+`lib/` and `components/settings/` are in `packages/mobile/src/`.
+
+Stories: `video-pager--*`, `videos-settings--*`, and `video-screen--liked`, `--not-liked-with-count`, `--big-count` and
 `--like-burst`, in the story index of a development build.

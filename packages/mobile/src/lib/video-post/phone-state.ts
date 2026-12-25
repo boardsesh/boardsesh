@@ -1,20 +1,8 @@
 import { AppState } from 'react-native';
-import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import NetInfo from '@react-native-community/netinfo';
 import { getConnectivitySnapshot, subscribeConnectivity } from '../connectivity/connectivity-store';
+import { isMetered } from '../connectivity/metered';
 import type { PhoneState } from './video-post';
-
-/**
- * Mobile data, and on Android any other network the phone counts as costing money, such as a hotspot.
- * On an iPhone the library never says that about Wi-Fi, so a hotspot looks like any other Wi-Fi there.
- *
- * No network, and one that is not known yet, count too. While a phone changes from Wi-Fi to mobile data
- * it can be back online for a moment before it says over what, and nothing large may slip out then.
- */
-const isMetered = ({ type, details }: Pick<NetInfoState, 'type' | 'details'>) =>
-  type === 'cellular' ||
-  type === 'none' ||
-  type === 'unknown' ||
-  (details !== null && 'isConnectionExpensive' in details && !!details.isConnectionExpensive);
 
 /**
  * Tells what matters to an upload, and only when it changes. Silent until the phone has said which

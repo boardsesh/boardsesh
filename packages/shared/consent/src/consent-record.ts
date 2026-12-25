@@ -31,16 +31,19 @@ export const CONSENT_VERSION = 1;
 export const AD_MEASUREMENT_COPY_SINCE = '2026-11-10T00:00:00.000Z';
 
 /**
- * The day the consent copy, in the app's prompt and settings and on www, started to
- * say that analytics also covers how a climber watches videos on climbs. Null until
- * that copy ships: the backend then keeps no such detail for anybody.
+ * The number of the consent text we show now, sent along with an Allow. A higher one
+ * than an account has asks nobody again. It only says what their Allow covers. No number
+ * means the text from before we numbered it.
  *
- * Like {@link AD_MEASUREMENT_COPY_SINCE}: only an explicit Allow from this moment on
- * counts, and nobody is asked again. An app that hasn't updated still shows the older
- * copy after this day, so set it once hardly anybody runs one. Never move it earlier.
- * See docs/operations/hosted-beta.md#what-a-climber-watched.
+ * Raise it when the text starts to name something new. Send it only from a screen that
+ * shows the full text (`consent:body`, `consent:mobileBody` or `consent:settingsBody`).
+ * Deploy the backend first: an older one refuses a number it doesn't know, and the Allow
+ * then waits on the device. See docs/analytics/analytics-consent.md#which-text-they-agreed-to.
  */
-export const WATCH_DETAIL_COPY_SINCE: string | null = null;
+export const CONSENT_COPY_VERSION = 2;
+
+/** The first consent text that names how a climber watches videos. Only an Allow to it lets the server keep that. */
+export const WATCH_DETAIL_COPY_VERSION = 2;
 
 export const ANALYTICS_CONSENT_CHOICES = ['granted', 'denied'] as const;
 export type AnalyticsConsentChoice = (typeof ANALYTICS_CONSENT_CHOICES)[number];
@@ -69,6 +72,11 @@ export type ConsentRecord = {
   source: ConsentSource;
   /** Absent means explicit. Device-only: the account copy never carries it. */
   basis?: ConsentBasis;
+  /**
+   * The {@link CONSENT_COPY_VERSION} they said Allow to, only until the account has the
+   * answer. The website's cookie doesn't carry it.
+   */
+  copyVersion?: number;
 };
 
 /**
@@ -106,7 +114,8 @@ export function isConsentRecordOwnedBy(record: DeviceConsentRecord | null, accou
  * Field-by-field equality, including `ownerAccountId` (missing equals null),
  * `basedOnDecidedAt` (missing differs from null: confirmed vs made against no
  * answer) and `basis` (missing equals `explicit`). Key order and extra wire
- * fields (`__typename`) do not matter.
+ * fields (`__typename`) do not matter, nor does `copyVersion`: the website's
+ * cookie leaves it out, and would then look like somebody else's answer.
  */
 export function isSameConsentRecord(left: DeviceConsentRecord | null, right: DeviceConsentRecord | null): boolean {
   if (left === null || right === null) {
@@ -129,6 +138,10 @@ export function isAnalyticsConsentChoice(candidate: unknown): candidate is Analy
 
 export function isConsentSource(candidate: unknown): candidate is ConsentSource {
   return candidate === 'web' || candidate === 'ios' || candidate === 'android';
+}
+
+export function isConsentCopyVersion(candidate: unknown): candidate is number {
+  return typeof candidate === 'number' && Number.isInteger(candidate) && candidate > 0;
 }
 
 export function isConsentBasis(candidate: unknown): candidate is ConsentBasis {

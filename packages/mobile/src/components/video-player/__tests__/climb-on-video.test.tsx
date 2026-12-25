@@ -13,11 +13,16 @@ const TENSION: Board = { boardName: 'tension', layoutId: 10, sizeId: 6, setIds: 
 const phone = vi.hoisted(() => ({
   board: null as object | null,
   done: [] as unknown[][],
+  /** What the watch history hears. */
+  did: [] as string[],
   added: 'added' as string,
   dismissed: 'dismissed' as string,
   art: [] as object[],
   climb: undefined as object | undefined,
   askedFor: [] as unknown[],
+  /** The boards it was fetched for. */
+  fetchedFor: [] as object[],
+  wall: null as object | null,
   viewer: 'me' as string | null,
   followed: new Set<string>(),
   known: true,
@@ -48,7 +53,16 @@ vi.mock('../../../lib/boards/climb-render-board', () => ({
   resolveClimbRenderBoard: ({ boardType }: Climb, { boardName }: Board) => ({ incompatible: boardType !== boardName }),
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useClimb: (asked: object | null) => ({ data: asked ? phone.climb : undefined }),
+  useClimb: (asked: object | null) => {
+    if (asked) {
+      phone.fetchedFor.push(asked);
+    }
+    return { data: asked ? phone.climb : undefined };
+  },
+}));
+vi.mock('../../../lib/spray/spray-wall-registry', () => ({
+  SPRAY_BOARD_NAME: 'spray',
+  getSprayWall: () => phone.wall,
 }));
 vi.mock('../../../hooks/use-tell', () => ({ useTell: () => (words: string) => phone.done.push(['tell', words]) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
@@ -110,6 +124,7 @@ function Page({ climb: shown = known as VideoClimb | null, isOverClimb = false }
     line: 'V3 · 40°',
     place: 'Kilter',
     isOverClimb,
+    look: { did: (what) => void phone.did.push(what) },
     dismiss: dismiss as Parameters<typeof useClimbSheet>[0]['dismiss'],
     onClose: closed,
   });
@@ -139,12 +154,15 @@ beforeEach(() => {
     dismissed: 'dismissed',
     art: [],
     climb: undefined,
+    wall: null,
     viewer: 'me',
     followed: new Set(),
     known: true,
   });
   phone.done.length = 0;
+  phone.did.length = 0;
   phone.askedFor.length = 0;
+  phone.fetchedFor.length = 0;
 });
 afterEach(cleanup);
 
@@ -172,6 +190,17 @@ describe('the climb of a video', () => {
       ['leave the video'],
       ['play drawer', 'climb-1', { previewQueueItem: expect.objectContaining({ uuid: 'new' }), putOnBoard: true }],
     ]);
+  });
+
+  it('tells the watch history what they did with it, and not what they only looked at', async () => {
+    await openSheet();
+    await press('Add to queue');
+    expect(phone.did).toEqual([]);
+    await press(PUT_ON_BOARD);
+    cleanup();
+    await openSheet();
+    await press('Open climb');
+    expect(phone.did).toEqual(['putOnBoard', 'openedClimb']);
   });
 
   it('does nothing to the board when the video did not go away', async () => {
@@ -233,7 +262,15 @@ describe('the climb of a video', () => {
 });
 
 describe('what this phone knows about the climb', () => {
-  const ofVideo = { boardName: 'kilter', uuid: 'climb-1', name: 'x', angle: 25, isMirror: false, difficulty: null };
+  const ofVideo = {
+    boardName: 'kilter',
+    uuid: 'climb-1',
+    layoutId: null as number | null,
+    name: 'x',
+    angle: 25,
+    isMirror: false,
+    difficulty: null,
+  };
   const look = (from: Parameters<typeof useVideoClimb>[1], isWanted = true, of = ofVideo) => {
     const client = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -271,6 +308,37 @@ describe('what this phone knows about the climb', () => {
     await waitFor(() => expect(phone.askedFor.length).toBe(2));
     await asked();
     expect(second.result.current).toBeNull();
+  });
+
+  it('is on the layout the server says when none of their boards has it, in the largest size', async () => {
+    phone.climb = climb;
+    const { result } = look({}, true, { ...ofVideo, layoutId: 8 });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current?.board).toMatchObject({ boardName: 'kilter', layoutId: 8, angle: 25 });
+  });
+
+  it('is on the board this phone knows, and never fetched for another one first', async () => {
+    phone.art = [{ boardType: 'kilter', climbUuid: 'climb-1', layoutId: 1, compatibleSizeIds: [10] }];
+    phone.climb = climb;
+    const { result } = look({}, true, { ...ofVideo, layoutId: 8 });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(phone.fetchedFor.map((board) => 'layoutId' in board && board.layoutId)).not.toContain(8);
+  });
+
+  it('is nothing where the layout alone could draw another climb', async () => {
+    phone.climb = climb;
+    const views = [
+      // Its sizes number their holds from 0 each.
+      look({}, true, { ...ofVideo, boardName: 'woods', layoutId: 1 }),
+      // Only its own id opens a wall.
+      look({}, true, { ...ofVideo, boardName: 'spray', layoutId: 9001 }),
+    ];
+    await waitFor(() => expect(phone.askedFor.length).toBe(2));
+    await asked();
+    expect(views.map(({ result }) => result.current)).toEqual([null, null]);
+    phone.wall = { wallUuid: 'wall' };
+    const opened = look({}, true, { ...ofVideo, boardName: 'spray', layoutId: 9001 });
+    await waitFor(() => expect(opened.result.current).not.toBeNull());
   });
 
   it('is not asked for where nothing is done with it, or for a climb that is not theirs to see', async () => {

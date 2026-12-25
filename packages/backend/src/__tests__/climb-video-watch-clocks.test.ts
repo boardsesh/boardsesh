@@ -1,20 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const copy = vi.hoisted(() => ({ since: null as string | null }));
-vi.mock('@boardsesh/consent', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@boardsesh/consent')>()),
-  get WATCH_DETAIL_COPY_SINCE() {
-    return copy.since;
-  },
-}));
-
 import { climbVideoMutations } from '../graphql/resolvers/climb-videos';
 import { resetAllRateLimits } from '../utils/rate-limiter';
 import { viewer } from './helpers/climb-video-world';
 import {
   ago,
   climbVideoWatchWorld,
-  LONG_AGO,
   momentAfter,
   noDetail,
   someDetail,
@@ -27,7 +18,6 @@ let world: ClimbVideoWatchWorld;
 let id: string;
 
 beforeEach(async () => {
-  copy.since = LONG_AGO;
   resetAllRateLimits();
   world = await climbVideoWatchWorld();
   id = await world.addVideo();

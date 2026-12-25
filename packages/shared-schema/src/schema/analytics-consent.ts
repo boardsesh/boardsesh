@@ -27,6 +27,11 @@ export const analyticsConsentTypeDefs = /* GraphQL */ `
     """
     basedOnDecidedAt: String
     """
+    The CONSENT_COPY_VERSION of the text a grant answered. Leave it out where that text
+    wasn't shown: the grant then doesn't cover what only a newer text names.
+    """
+    copyVersion: Int
+    """
     True for a write the client recovered rather than one the climber just made:
     it is written, grant or denial, only while the account still holds exactly
     basedOnDecidedAt (no answer when null); otherwise the current answer comes

@@ -26,6 +26,11 @@ export const userAnalyticsConsentEvents = pgTable(
     analytics: text('analytics').notNull(),
     /** `CONSENT_VERSION` the client asked under. */
     version: integer('version').notNull(),
+    /**
+     * `CONSENT_COPY_VERSION` of the text a grant answered. Null for a denial, and for a grant
+     * to the text from before it had a number or where the full text wasn't shown.
+     */
+    copyVersion: integer('copy_version'),
     /** `web` | `ios` | `android`: where the answer was given. */
     source: text('source').notNull(),
     decidedAt: timestamp('decided_at', { withTimezone: true }).defaultNow().notNull(),
@@ -35,6 +40,7 @@ export const userAnalyticsConsentEvents = pgTable(
     check('user_analytics_consent_events_analytics_check', sql`${table.analytics} IN ('granted', 'denied')`),
     check('user_analytics_consent_events_source_check', sql`${table.source} IN ('web', 'ios', 'android')`),
     check('user_analytics_consent_events_version_check', sql`${table.version} > 0`),
+    check('user_analytics_consent_events_copy_version_check', sql`${table.copyVersion} > 0`),
   ],
 );
 

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { clearWatches, keepsWatchHistory, saveWatches, setWatchHistory } from '../../../services/hosted-beta/watches';
+import {
+  clearWatches,
+  keepsWatchDetail,
+  keepsWatchHistory,
+  saveWatches,
+  setWatchHistory,
+} from '../../../services/hosted-beta/watches';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { canWatch } from './access';
 import { ClimbVideoWatchesSchema, SentAtSchema } from './input';
@@ -13,6 +19,11 @@ export const climbVideoWatchQueries = {
   videoWatchHistory: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
     return keepsWatchHistory(ctx.userId!);
+  },
+
+  videoWatchDetail: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<boolean> => {
+    requireAuthenticated(ctx);
+    return keepsWatchDetail(ctx.userId!);
   },
 };
 

@@ -1,7 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import type { ClimbVideoWatchInput } from '@boardsesh/shared-schema/generated';
-import { CONSENT_VERSION, type AnalyticsConsentChoice } from '@boardsesh/consent';
+import { CONSENT_COPY_VERSION, CONSENT_VERSION, type AnalyticsConsentChoice } from '@boardsesh/consent';
 import { db } from '../../db/client';
 import { climbVideoMutations, climbVideoQueries } from '../../graphql/resolvers/climb-videos';
 import { analyticsConsentMutations, analyticsConsentQueries } from '../../graphql/resolvers/users/analytics-consent';
@@ -18,8 +18,6 @@ export async function momentAfter(earlier: Date | string = new Date()): Promise<
   }
   return new Date();
 }
-/** An Allow counts from here on when a test sets `WATCH_DETAIL_COPY_SINCE` to it. */
-export const LONG_AGO = '2020-01-01T00:00:00.000Z';
 export const noDetail = {
   furthestMs: null,
   watchedMs: null,
@@ -70,24 +68,36 @@ export async function climbVideoWatchWorld() {
     climbVideoMutations.setVideoWatchHistory(null, { enabled }, viewer(userId));
   const clear = (userId = watcher) => climbVideoMutations.clearClimbVideoWatches(null, {}, viewer(userId));
 
-  /** Their answer to analytics, given just now on a phone that knows the one before. */
-  async function answer(analytics: AnalyticsConsentChoice, userId = watcher) {
+  const keepsDetail = (userId = watcher) => climbVideoQueries.videoWatchDetail(null, {}, viewer(userId));
+
+  /** Their answer to analytics, given just now on a phone that knows the one before. No number is an older app. */
+  async function answer(
+    analytics: AnalyticsConsentChoice,
+    userId = watcher,
+    copyVersion: number | null = CONSENT_COPY_VERSION,
+  ) {
     const before = await analyticsConsentQueries.myAnalyticsConsent(null, {}, viewer(userId));
-    const basedOnDecidedAt = before?.decidedAt ?? null;
-    const input = { analytics, version: CONSENT_VERSION, source: 'ios' as const, basedOnDecidedAt };
+    const input = {
+      analytics,
+      version: CONSENT_VERSION,
+      source: 'ios' as const,
+      basedOnDecidedAt: before?.decidedAt ?? null,
+      ...(copyVersion === null ? {} : { copyVersion }),
+    };
     return analyticsConsentMutations.setAnalyticsConsent(null, { input }, viewer(userId));
   }
   /** They allowed analytics long before they watched anything here. */
-  const allowedLongAgo = (userId = watcher) =>
+  const allowedLongAgo = (userId = watcher, copyVersion: number | null = CONSENT_COPY_VERSION) =>
     db.insert(schema.userAnalyticsConsentEvents).values({
       userId,
       analytics: 'granted',
       version: CONSENT_VERSION,
+      copyVersion,
       source: 'ios',
       decidedAt: ago(60 * 24 * 365),
     });
 
-  return { ...world, watcher, look, send, kept, keptOf, isOn, turn, clear, answer, allowedLongAgo };
+  return { ...world, watcher, look, send, kept, keptOf, isOn, keepsDetail, turn, clear, answer, allowedLongAgo };
 }
 
 export type ClimbVideoWatchWorld = Awaited<ReturnType<typeof climbVideoWatchWorld>>;

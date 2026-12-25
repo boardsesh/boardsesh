@@ -48,6 +48,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbVideoAccess',
   'ClimbVideoBoards',
   'ClimbVideoPlayback',
+  'ClimbVideoPlaybacks',
   'ClimbVideoPostingStops',
   'ClimbVideoReports',
   'ClimbVideos',
@@ -226,6 +227,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Capture flows never open the nested board picker in the logbook edit sheet.
   'TickBoardOptions',
   'UserVideos', // Videos on climbs (hosted-beta flag, off in every capture).
+  'VideoWatchHistory', // What they watched (Settings › Videos, hosted-beta flag, off in every capture).
 ];
 
 /** Aurora wall feed entries trigger the otherwise unsent grade query. */

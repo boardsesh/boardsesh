@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { VideoSource } from 'expo-video';
 import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { KeptPart } from '../video-compare/use-one-player';
@@ -53,6 +53,13 @@ export function useWatchSource(video: ShownVideo, isWanted: boolean, askForLinks
     setLocal('plays');
     setTries((count) => count + 1);
   }, []);
+
+  useEffect(() => {
+    // Whoever comes back to it starts over. It may not have played because it had to share the phone.
+    if (!isWanted && !canStream) {
+      setLocal((last) => (last === 'broke' ? 'plays' : last));
+    }
+  }, [isWanted, canStream]);
 
   const { uri, edit, clipMs } = post ?? {};
   const startMs = edit?.trim.startMs ?? 0;

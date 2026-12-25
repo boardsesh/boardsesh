@@ -54,6 +54,7 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
     return phone.answer;
   },
 }));
+vi.mock('../../../lib/video-watches/video-watches', () => ({ videoWatches: { forget: () => {} } }));
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
 import { videoCommentCounts } from '../../../lib/climb-videos/video-comment-counts';
 import { videoLikes } from '../../../lib/climb-videos/video-likes';

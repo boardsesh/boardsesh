@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type { WatchLook } from '../../lib/video-watches/watch-look';
 import { FeedPage, type PageParts } from './FeedPage';
+import type { ReadLimits } from './read-limits';
+import type { VideoNews } from './turns';
 import { useIdlePlayback } from './use-idle-playback';
 import type { UnderFinger } from './use-study';
 import type { Watchable } from './use-watch-source';
@@ -8,11 +11,11 @@ import type { PageTurns, StageNotice } from './WatchStage';
 
 /**
  * The player that may be there now. Another one is only made once the last one is gone, and only on the page in
- * front, so there are never more than the pager gives out: a phone can only do so many at once.
+ * front or the next one, so there are never more than the pager gives out: a phone can only do so many at once.
  */
-function useOneAfterAnother(wanted: string | null, isActive: boolean): string | null {
+function useOneAfterAnother(wanted: string | null, isTheirTurn: boolean): string | null {
   const [current, setCurrent] = useState<string | null>(null);
-  const mayStart = wanted === null || isActive;
+  const mayStart = wanted === null || isTheirTurn;
   useEffect(() => {
     if (!mayStart) {
       return;
@@ -37,6 +40,11 @@ type VideoPageProps = {
   watchable: Watchable | null;
   /** The one in front of them. */
   isActive: boolean;
+  /** The one after that. It loads, and waits. */
+  isNext: boolean;
+  /** Null when it can't have a player. */
+  limits: ReadLimits | null;
+  onNews: (news: VideoNews) => void;
   turns?: PageTurns;
   /** What to say when there is nothing to watch. */
   notice: StageNotice | null;
@@ -44,6 +52,7 @@ type VideoPageProps = {
   seconds: number;
   /** Where they are in it. It outlives every player. */
   place: RefObject<ReadPlace>;
+  look: Pick<WatchLook, 'hear' | 'replay'>;
   /** False when no video is going to come. */
   hasControls: boolean;
 };
@@ -53,7 +62,20 @@ type VideoPageProps = {
  * or a return from the background. The page stays, and with it an open menu, the place of a screen reader and
  * what the buttons say.
  */
-export function VideoPage({ page, watchable, isActive, turns, notice, seconds, place, hasControls }: VideoPageProps) {
+export function VideoPage({
+  page,
+  watchable,
+  isActive,
+  isNext,
+  limits,
+  onNews,
+  turns,
+  notice,
+  seconds,
+  place,
+  look,
+  hasControls,
+}: VideoPageProps) {
   const [live, setLive] = useState<LiveVideo | null>(null);
   const [resting, setResting] = useState(() => place.current().opening);
   const idle = useIdlePlayback(seconds, resting);
@@ -69,7 +91,7 @@ export function VideoPage({ page, watchable, isActive, turns, notice, seconds, p
   );
   const [visit, setVisit] = useState(0);
   const reopen = useCallback(() => setVisit((last) => last + 1), []);
-  const player = useOneAfterAnother(watchable && `${watchable.key}-${visit}`, isActive);
+  const player = useOneAfterAnother(watchable && `${watchable.key}-${visit}`, isActive || isNext);
   const wait = live?.playback.ready && !live.isLoading ? null : 'loading';
   return (
     <FeedPage
@@ -82,14 +104,17 @@ export function VideoPage({ page, watchable, isActive, turns, notice, seconds, p
       isActive={isActive}
       turns={turns}
     >
-      {watchable && player !== null ? (
+      {watchable && limits && player !== null ? (
         <WatchPlayer
           key={player}
           watchable={watchable}
           isActive={isActive}
+          limits={limits}
+          onNews={onNews}
           isSoundOn={page.sound?.isOn === true}
           place={place}
           finger={finger}
+          look={look}
           onLive={hear}
           onLost={reopen}
         />

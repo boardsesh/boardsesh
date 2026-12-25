@@ -437,3 +437,12 @@ export {
   type VideoMadeSmallerProps,
   type VideoPostEventName,
 } from './video-post-events';
+
+// How long the first swipe between those videos takes (mobile). Out of SHARED_EVENTS: www plays none.
+export {
+  VIDEO_PLAYER_EVENTS,
+  videoSwipeTimed,
+  type VideoPlayerEventName,
+  type VideoSwipeOutcome,
+  type VideoSwipeTimedProps,
+} from './video-player-events';

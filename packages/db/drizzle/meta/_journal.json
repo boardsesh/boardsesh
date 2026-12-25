@@ -2836,6 +2836,13 @@
       "when": 1798184472090,
       "tag": "0404_climb_video_comment_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1798187783659,
+      "tag": "0405_consent_copy_version",
+      "breakpoints": true
     }
   ]
 }

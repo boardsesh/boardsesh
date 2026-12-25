@@ -22,7 +22,9 @@ import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
 import type { VideoToWatch } from './open-video';
 import { RailClimb } from './RailClimb';
+import type { ReadLimits } from './read-limits';
 import { ShareReelStep } from './ShareReelStep';
+import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
 import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
@@ -35,6 +37,7 @@ import { useVideoMenu } from './use-video-menu';
 import { useVideoPlace } from './use-video-place';
 import type { AskForLinks } from './use-video-links';
 import { useVideoTrust } from './use-video-trust';
+import { useWatchLook } from './use-watch-look';
 import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
 import { VideoNames } from './VideoNames';
@@ -68,8 +71,12 @@ export type PagedVideoProps = {
   total: number | null;
   /** The one in front of them. */
   isActive: boolean;
-  /** Whether it can have a player. The pager says who can. */
-  mayPlay: boolean;
+  /** Null when it can't have a player. The pager says who can. */
+  limits: ReadLimits | null;
+  /** It comes after the one in front, so it may load before its turn. */
+  isNext: boolean;
+  /** What happens to the video, for the pager. Always the same function. */
+  onNews: (index: number, news: VideoNews) => void;
   /** They swiped to get here, so a screen reader has not read the page yet. */
   hasTurned: boolean;
   /** What the next page is. */
@@ -98,7 +105,9 @@ export const PagedVideo = memo(function PagedVideo({
   number,
   total,
   isActive,
-  mayPlay,
+  limits,
+  isNext,
+  onNews: tellPager,
   hasTurned,
   next,
   hasPrevious,
@@ -121,7 +130,16 @@ export const PagedVideo = memo(function PagedVideo({
   const { video, follow } = useWatchedVideo(lastSeen);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
+  const look = useWatchLook({ videoId: id, generation, isActive, counts: isLive && !isMine && !review });
+  const mayPlay = limits !== null;
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
+  const onNews = useCallback((news: VideoNews) => tellPager(number - 1, news), [tellPager, number]);
+  const cannotPlay = isGone || source.kind === 'gone' || source.kind === 'failed' || source.kind === 'nothing';
+  useEffect(() => {
+    if (mayPlay && cannotPlay) {
+      onNews('failed');
+    }
+  }, [mayPlay, cannotPlay, onNews]);
 
   const compare = useCompareVideo(video, generation, isActive);
   const { get, isGetting, cancel } = useGetVideo(generation);
@@ -257,8 +275,9 @@ export const PagedVideo = memo(function PagedVideo({
       // Back from there, it stands where they left it.
       const { opening } = place.current();
       place.current = () => ({ opening, runs: false });
+      onNews('lost');
     }
-  }, [isCovered, isActive, place]);
+  }, [isCovered, isActive, place, onNews]);
 
   const own = useOwnWords(video, { isActive, follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
   const ownStill = useOwnStill(post);
@@ -283,6 +302,7 @@ export const PagedVideo = memo(function PagedVideo({
     line,
     place: where?.place ?? null,
     isOverClimb: wholeClimb !== undefined,
+    look,
     dismiss,
     onClose,
   });
@@ -395,10 +415,14 @@ export const PagedVideo = memo(function PagedVideo({
         page={isHidden ? nothing : parts}
         watchable={source.kind === 'ready' && mayShow ? source.watchable : null}
         isActive={isActive}
+        isNext={isNext}
+        limits={limits}
+        onNews={onNews}
         turns={turns}
         notice={isHidden ? noticeOfHidden : notice()}
         seconds={seconds ?? 0}
         place={place}
+        look={look}
         hasControls={canPlay && !isHidden}
       />
     );

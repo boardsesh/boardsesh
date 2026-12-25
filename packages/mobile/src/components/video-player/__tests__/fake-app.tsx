@@ -1,9 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react';
 import type { BetaLink } from '@boardsesh/shared-schema';
+import { isVideoGone } from '../../../lib/climb-videos/is-video-gone';
 import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
+import { WatchLook, type Look } from '../../../lib/video-watches/watch-look';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
 import type { CommentsPanel } from '../../video-comments/CommentsPanel';
@@ -35,6 +37,13 @@ const untouched = () => ({
   /** Where a video plays from. */
   links: async (_id: string): Promise<unknown> => null,
   linksAsked: 0,
+  /** The ids of every request for several at once. A server that doesn't know the question throws. */
+  batches: [] as (readonly string[])[],
+  batch: null as ((ids: readonly string[]) => Promise<{ id: string; playback: unknown }[]>) | null,
+  /** On mobile data. */
+  isMetered: false,
+  /** The analytics events that went out. */
+  tracked: [] as { name: string; properties: unknown }[],
   /** The climb's own list, and how it stands. */
   climbList: { items: [] as VideoCardItem<BetaLink>[], isKnown: true, isError: false, isRefetching: false },
   /** A climber's, a page at a time. */
@@ -82,7 +91,21 @@ const untouched = () => ({
   /** Whether this climber can read and write comments at all. */
   commentsOpen: false,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
+  /** What the watch history got, and for which account. */
+  watched: [] as { look: Look; account: number }[],
+  /** How often it was told to send that without waiting. */
+  flushes: 0,
+  clock: Date.parse('2026-12-25T18:00:00.000Z'),
+  /** The Allow under which how they watch may be kept. Null for none, undefined while nobody knows. */
+  detailAllow: 'first' as string | null | undefined,
 });
+
+const consent = new Set<() => void>();
+/** They turn analytics on or off, wherever they are, or this phone asks for their answer again. */
+export const allowAnalytics = (allow: string | null | undefined) => {
+  app.detailAllow = allow;
+  consent.forEach((listener) => listener());
+};
 
 /** What the player's tests read back from the app around it, and what they set in it. */
 export const app = untouched();
@@ -140,6 +163,24 @@ export const modules = {
     climbVideoPlayback: (id: string) => {
       app.linksAsked += 1;
       return app.links(id);
+    },
+    climbVideoPlaybacks: async (ids: readonly string[]) => {
+      app.batches.push(ids);
+      if (app.batch) {
+        return app.batch(ids);
+      }
+      // One that may not be watched is left out. Whatever else goes wrong goes wrong for all of them.
+      const answers = ids.map(async (id) => {
+        try {
+          return [{ id, playback: await app.links(id) }];
+        } catch (error) {
+          if (isVideoGone(error)) {
+            return [];
+          }
+          throw error;
+        }
+      });
+      return (await Promise.all(answers)).flat();
     },
     climbVideoBoards: request('climbVideoBoards'),
     setClimbVideoBoard: request('setClimbVideoBoard'),
@@ -337,6 +378,22 @@ export const modules = {
   },
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  },
+  metered: { useIsMetered: () => app.isMetered },
+  analytics: { track: (name: string, properties: unknown) => void app.tracked.push({ name, properties }) },
+  consent: { isAttributionAuthorityGranted: () => typeof app.detailAllow === 'string' },
+  watches: {
+    videoWatches: { flush: () => void (app.flushes += 1) },
+    createWatchLook: () =>
+      new WatchLook({
+        now: () => app.clock,
+        detailAllow: () => app.detailAllow,
+        onConsent: (listener) => {
+          consent.add(listener);
+          return () => consent.delete(listener);
+        },
+        keep: (look, account) => app.watched.push({ look, account }),
+      }),
   },
   textAction: {
     TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (

@@ -42,6 +42,45 @@ describe('where a video was filmed', () => {
     expect(where()).toBe('This video is hidden while we check a report.');
   });
 
+  it('is on one that just went live, while this phone still has it in its queue', async () => {
+    app.rows = [myRow({ board: HOME_WALL })];
+    app.posts = [post({ status: { kind: 'live' } })];
+    await open(shownPost(app.posts[0], app.rows[0]), {});
+    expect(where()).toBe('Garage 40 / Climbers only see Kilter Board');
+  });
+
+  it('is still on one that went live as they watched, after a swipe so far that its page was gone', async () => {
+    app.posts = [post()];
+    app.rows = [myRow({ state: 'PROCESSING' })];
+    const mine = shownPost(app.posts[0]);
+    const others = [2, 3, 4, 5].map((number) => shownRow(row({ id: `video-${number}` })));
+    const { again } = await open(mine, {
+      list: { videos: [mine, ...others], from: { kind: 'climber', userId: 'kim' } },
+    });
+    app.posts = [post({ status: { kind: 'live' } })];
+    app.rows = [myRow({ board: NAMED_BOARD })];
+    await again();
+    const first = () => within(screen.getByTestId('page 0')).getByTestId('whose').textContent;
+    expect(first()).toBe(PLACE);
+    for (const index of [1, 2, 3]) {
+      await list.dragsTo(index);
+    }
+    expect(screen.queryByTestId('page 0')).toBeNull();
+    for (const index of [2, 1, 0]) {
+      await list.dragsTo(index);
+    }
+    expect(first()).toBe(PLACE);
+  });
+
+  it('is not asked for on somebody else’s, also not on one that was taken down', async () => {
+    const review = { askForLinks: async () => null as never };
+    await open(
+      { ...shownRow(row({ board: NAMED_BOARD })), stage: takenDown('ABUSE') },
+      { climb, board: openedOn, review },
+    );
+    expect(app.askedForRows).not.toContain(true);
+  });
+
   it('waits until the server has described one of theirs', async () => {
     app.posts = [post({ status: { kind: 'live' } })];
     await open(shownPost(app.posts[0]));

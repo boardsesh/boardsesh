@@ -40,8 +40,11 @@ export function preparePlayer(player: VideoPlayer, source: VideoSource) {
   player.timeUpdateEventInterval = REPORT_SECONDS;
 }
 
+/** Hears every report of the players, about 20 times a second. */
+export type OnClock = (playhead: number, steady: boolean, rate: number) => void;
+
 /** A deck that hears everything its players report. `opening` and `onClock` have to be stable. */
-export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playhead: number, steady: boolean) => void) {
+export function useDeck(players: DeckPlayers, opening: Opening, onClock?: OnClock) {
   const [readyDeck, setReadyDeck] = useState<CompareDeck | null>(null);
   const [failed, setFailed] = useState(false);
   const [lost, setLost] = useState<Opening | null>(null);
@@ -57,9 +60,9 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
         players,
         {
           onView: setView,
-          onClock: (now, steady) => {
+          onClock: (now, steady, rate) => {
             playhead.value = steady ? withTiming(now, GLIDE) : now;
-            onClock?.(now, steady);
+            onClock?.(now, steady, rate);
           },
         },
         opening,
