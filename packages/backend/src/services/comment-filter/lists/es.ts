@@ -6,25 +6,25 @@ import type { WordList } from '../types';
  * is only read by the filter. Swearing does not belong here, see
  * docs/product/comment-filter.md.
  *
- * Left out because climbers need them: marica (a friend, in Colombia), "cuélgate"
- * (hang on the hold), "mátate" (give it everything), and negro with a swear word,
- * which is also what a hard black boulder gets called.
+ * Left out because climbers need them: marica (a friend, in Colombia), Maricon (a
+ * first name, in the Philippines), "cuélgate" (hang on the hold), "mátate" (give it
+ * everything), and negro with a swear word, which is also what a hard black boulder
+ * gets called.
  */
 export const es: WordList = {
   language: 'es',
   refused: [
-    'maricon',
     'maricones',
     'maricona',
     'mariconas',
+    'puto maricon',
+    'maricon de mierda',
     'travelo',
     'travelos',
     'sudaca',
     'sudacas',
     'negrata',
     'negratas',
-    'puto moro',
-    'putos moros',
     'moro de mierda',
     'moros de mierda',
     'judio de mierda',
@@ -38,13 +38,14 @@ export const es: WordList = {
     // Telling somebody to hurt themselves
     '^suicidate$',
     '^ahorcate$',
-    '^pegate un tiro',
-    // Threats
-    'te voy a matar',
-    'voy a matarte',
+    '^pegate un tiro$',
+    // Threats, only when they are all that the sentence says
+    '^te voy a matar$',
+    '^voy a matarte$',
+    '^ojala te mueras$',
+    '^ojala te maten$',
+    // Threats that are never a joke among friends
     'te voy a violar',
     'voy a violarte',
-    'ojala te mueras',
-    'ojala te maten',
   ],
 };

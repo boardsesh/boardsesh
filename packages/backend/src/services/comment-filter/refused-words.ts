@@ -3,11 +3,11 @@ import { en } from './lists/en';
 import { es } from './lists/es';
 import { fr } from './lists/fr';
 import { it } from './lists/it';
-import { innocentZh, zh } from './lists/zh';
+import { zh } from './lists/zh';
 import type { WordList } from './types';
 
 type Language = WordList['language'];
-type Entry = { language: Language; words: string[]; opens: boolean; closes: boolean };
+type Entry = { language: Language; words: string[]; opens: boolean; closes: boolean; isWhole: boolean };
 
 const SPACED_LISTS = [en, es, fr, de, it];
 
@@ -15,11 +15,17 @@ const SPACED_LISTS = [en, es, fr, de, it];
 // comment's time and no more.
 const APOSTROPHES = /['’‘ʼ`´]/gu;
 const ACCENTS_AND_INVISIBLES = /[\p{M}\p{Cf}]/gu;
-const SENTENCE_END = /[.,;:!?]\s|\n/u;
-/** Letters and digits. A symbol that stands for a letter counts between two others: `!` also ends a sentence. */
-const WORD = /[\p{Script=Latin}\p{Nd}]+(?:[@$!|]+[\p{Script=Latin}\p{Nd}]+)*/gu;
+const SENTENCE_END = /[.!?]\s|\n/u;
+/** There is no space after a Chinese full stop. */
+const CHINESE_SENTENCE_END = /[.!?。\n]/u;
+/**
+ * Letters and digits, or a word in another alphabet. A symbol that stands for a letter counts between two
+ * others: `!` also ends a sentence.
+ */
+const WORD = /[\p{Script=Latin}\p{Nd}]+(?:[@$!|]+[\p{Script=Latin}\p{Nd}]+)*|(?:(?!\p{Script=Latin})\p{L})+/gu;
 const RUN = /(.)\1*/gu;
-const CHINESE = /\p{Script=Han}+/gu;
+const NOT_CHINESE = /(?:(?!\p{Script=Han})[\p{L}\p{N}])+/gu;
+const BETWEEN_CHINESE = /[^\p{Script=Han}x]+/gu;
 
 const SWAPS: Record<string, string> = {
   '0': 'o',
@@ -69,23 +75,29 @@ function isSameWord(said: string, listed: string): boolean {
 const entriesByFirstWord = new Map<string, Entry[]>();
 for (const { language, refused } of SPACED_LISTS) {
   for (const entry of refused) {
-    const words = entry.replace(/[\^$]/gu, '').split(' ');
+    const words = entry.replace(/[\^$=]/gu, '').split(' ');
     const key = withoutRepeats(words[0]);
     const known = entriesByFirstWord.get(key) ?? [];
-    known.push({ language, words, opens: entry.startsWith('^'), closes: entry.endsWith('$') });
+    known.push({
+      language,
+      words,
+      opens: entry.startsWith('^'),
+      closes: entry.endsWith('$'),
+      isWhole: entry.startsWith('='),
+    });
     entriesByFirstWord.set(key, known);
   }
 }
 
-function refusedInSentence(sentence: string): Language | null {
-  const said = wordsIn(sentence);
+function refusedInSentence(said: string[], isWholeComment: boolean): Language | null {
   for (const [at, word] of said.entries()) {
     const hit = entriesByFirstWord
       .get(withoutRepeats(word))
       ?.find(
-        ({ words, opens, closes }) =>
+        ({ words, opens, closes, isWhole }) =>
           (!opens || at === 0) &&
           (!closes || at + words.length === said.length) &&
+          (!isWhole || (isWholeComment && words.length === said.length)) &&
           words.every((listed, i) => at + i < said.length && isSameWord(said[at + i], listed)),
       );
     if (hit) {
@@ -95,25 +107,29 @@ function refusedInSentence(sentence: string): Language | null {
   return null;
 }
 
-/** Chinese between two other signs is a sentence. `^` and `$` then stand in it as they do in an entry. */
-function isRefusedChinese(characters: string): boolean {
-  const said = innocentZh.reduce((rest, innocent) => rest.replaceAll(innocent, ' '), `^${characters}$`);
-  return zh.refused.some((entry) => said.includes(entry));
+/** `^` and `$` stand in the sentence as they do in an entry, and an `x` for words that aren't Chinese. */
+function isRefusedChinese(sentence: string): boolean {
+  const characters = sentence.replace(NOT_CHINESE, 'x').replace(BETWEEN_CHINESE, ' ').trim();
+  return zh.refused.some((entry) => `^${characters}$`.includes(entry));
 }
 
 /**
  * Whether these words may not be in a comment: the language of the list that says so,
  * or null when they are fine. It looks for slurs against people, threats, and telling
  * somebody to hurt themselves. Swearing is fine. A wrong refusal is worse than a miss,
- * because reports and blocking catch what this doesn't.
+ * because blocking and reports are there for what this misses.
  */
 export function refusedWordsLanguage(text: string): Language | null {
   const read = plain(text);
-  for (const sentence of read.split(SENTENCE_END)) {
-    const language = refusedInSentence(sentence);
+  const sentences = read
+    .split(SENTENCE_END)
+    .map(wordsIn)
+    .filter((said) => said.length > 0);
+  for (const said of sentences) {
+    const language = refusedInSentence(said, sentences.length === 1);
     if (language) {
       return language;
     }
   }
-  return (read.match(CHINESE) ?? []).some(isRefusedChinese) ? zh.language : null;
+  return read.split(CHINESE_SENTENCE_END).some(isRefusedChinese) ? zh.language : null;
 }

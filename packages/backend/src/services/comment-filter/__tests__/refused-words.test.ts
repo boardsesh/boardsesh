@@ -15,7 +15,7 @@ import { CLIMBING_WORDS, CLIMB_NAMES } from './climbing-words';
 const SPACED = [en, es, fr, de, italian];
 const entriesOf = (lists: typeof SPACED) =>
   lists.flatMap(({ language, refused }) =>
-    refused.map((entry, i) => ({ language, entry, place: `${language} ${i}`, words: entry.replace(/[\^$]/g, '') })),
+    refused.map((entry, i) => ({ language, entry, place: `${language} ${i}`, words: entry.replace(/[\^$=]/g, '') })),
   );
 const spacedEntries = entriesOf(SPACED);
 const chineseEntries = entriesOf([zh]);
@@ -42,16 +42,23 @@ describe('refused words', () => {
     ['with the first letter held', (words: string) => everyWord(words, (word) => word[0].repeat(3) + word)],
     ['with the last letter held', (words: string) => everyWord(words, (word) => word + word.at(-1)!.repeat(5))],
     ['with invisible characters inside', (words: string) => everyWord(words, (word) => word.split('').join('\u200b'))],
-    ['between punctuation', (words: string) => `Nice. «${words}»!!! 🙂 Next`],
-    ['on a line of their own', (words: string) => `Nice send\n${words}\nBye`],
+    ['between punctuation', (words: string) => `«${words}»!!! 🙂`],
   ])('are found %s', (_, disguise) => {
     expect(missed(spacedEntries, disguise)).toEqual([]);
+  });
+
+  it.each([
+    ['in a sentence of their own', (words: string) => `Nice. ${words}!!! Next`],
+    ['on a line of their own', (words: string) => `Nice send\n${words}\nBye`],
+  ])('are found %s, unless the list says only as the whole comment', (_, among) => {
+    const places = spacedEntries.filter(({ entry }) => entry.startsWith('=')).map(({ place }) => place);
+    expect(missed(spacedEntries, among)).toEqual(places);
   });
 
   it('are found in the middle of a sentence, unless the list says they are innocent there', () => {
     const inside = spacedEntries.filter(({ words }) => refusedWordsLanguage(`well ${words} today`) !== null);
     expect(inside.map(({ place }) => place)).toEqual(
-      spacedEntries.filter(({ entry }) => !/[\^$]/.test(entry)).map(({ place }) => place),
+      spacedEntries.filter(({ entry }) => !/[\^$=]/.test(entry)).map(({ place }) => place),
     );
   });
 
@@ -65,13 +72,13 @@ describe('refused words', () => {
   it('are found in Chinese with no space around them', () => {
     expect(missed(chineseEntries, (words) => words)).toEqual([]);
     expect(missed(chineseEntries, (words) => `完攀！${words}。`)).toEqual([]);
-    const anywhere = chineseEntries.filter(({ entry }) => !/[\^$]/.test(entry));
+    const anywhere = chineseEntries.filter(({ entry }) => !/[\^$=]/.test(entry));
     expect(missed(anywhere, (words) => `好的${words}哈哈`)).toEqual([]);
   });
 
   it('are written in the lists the way the filter reads them, and only once', () => {
     expect(
-      spacedEntries.filter(({ entry }) => !/^\^?[a-z]+( [a-z]+)*\$?$/.test(entry)).map(({ place }) => place),
+      spacedEntries.filter(({ entry }) => !/^[\^=]?[a-z]+( [a-z]+)*\$?$/.test(entry)).map(({ place }) => place),
     ).toEqual([]);
     expect(
       chineseEntries.filter(({ entry }) => !/^\^?\p{Script=Han}+\$?$/u.test(entry)).map(({ place }) => place),

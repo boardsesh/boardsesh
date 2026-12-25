@@ -39,16 +39,17 @@ export const fr: WordList = {
     'gouine',
     'gouines',
     // Telling somebody to hurt themselves
-    '^suicide toi',
-    '^va te suicider',
+    '^suicide toi$',
+    '^va te suicider$',
     '^va te pendre$',
     '^va crever$',
     '^tue toi$',
-    // Threats
-    'je vais te tuer',
-    'jvais te tuer',
-    'je vais te buter',
-    'jvais te buter',
+    // Threats, only when they are all that the sentence says
+    '^je vais te tuer$',
+    '^jvais te tuer$',
+    '^je vais te buter$',
+    '^jvais te buter$',
+    // Threats that are never a joke among friends
     'je vais te violer',
     'jvais te violer',
   ],

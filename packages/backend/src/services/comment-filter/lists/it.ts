@@ -38,13 +38,14 @@ export const it: WordList = {
     '^va ad ammazzarti$',
     '^vai a impiccarti$',
     '^devi morire$',
-    // Threats
-    'ti ammazzo',
-    'ti ammazzero',
-    'ti uccidero',
+    // Threats, only when they are all that the sentence says
+    '^ti ammazzo$',
+    '^ti ammazzero$',
+    '^ti uccidero$',
+    '^spero che muori$',
+    '^spero che tu muoia$',
+    // Threats that are never a joke among friends
     'ti stupro',
     'ti stuprero',
-    'spero che muori',
-    'spero che tu muoia',
   ],
 };
