@@ -211,6 +211,7 @@ export const PagedVideo = memo(function PagedVideo({
     whyFirst,
     review,
     generation,
+    isActive,
     canReport: source.kind !== 'gone',
     save: saveIt,
     remove: remove.run,

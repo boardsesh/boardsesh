@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { FeedPage, type PageParts } from './FeedPage';
 import { useIdlePlayback } from './use-idle-playback';
 import type { UnderFinger } from './use-study';
@@ -7,16 +7,26 @@ import { WatchPlayer, type LiveVideo, type ReadPlace } from './WatchPlayer';
 import type { PageTurns, StageNotice } from './WatchStage';
 
 /**
- * The player that may be there now. Another one is only made a commit after the last one went, and only on the
- * page in front, so there are never more than the pager gives out: a phone can only do so many at once.
+ * The player that may be there now. Another one is only made once the last one is gone, and only on the page in
+ * front, so there are never more than the pager gives out: a phone can only do so many at once.
  */
 function useOneAfterAnother(wanted: string | null, isActive: boolean): string | null {
   const [current, setCurrent] = useState<string | null>(null);
   const mayStart = wanted === null || isActive;
-  useLayoutEffect(() => {
-    if (mayStart) {
-      setCurrent(wanted);
+  useEffect(() => {
+    if (!mayStart) {
+      return;
     }
+    // `useVideoPlayer` gives a player back in a microtask after its cleanup. This one is queued behind that.
+    let isLatest = true;
+    void Promise.resolve().then(() => {
+      if (isLatest) {
+        setCurrent(wanted);
+      }
+    });
+    return () => {
+      isLatest = false;
+    };
   }, [mayStart, wanted]);
   return wanted === current ? current : null;
 }

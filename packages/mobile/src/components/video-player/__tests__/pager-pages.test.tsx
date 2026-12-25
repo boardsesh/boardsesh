@@ -186,16 +186,16 @@ describe('a video they reported, or whose climber they blocked', () => {
     await open(theirs(4, (index) => (index === 3 ? 'climber-1' : `climber-${index}`)));
     await list.dragsTo(1);
     await starts(1);
-    act(() => goneVideos.hide(['video-1']));
+    await act(async () => goneVideos.hide(['video-1']));
     expect([textOf(1).includes(GONE), textOf(1).includes('Kim')]).toEqual([true, false]);
     expect(newest(stream(1)).released).toBe(true);
     await list.dragsTo(2);
     await list.dragsTo(3);
     expect(textOf(3)).toContain('Kim');
-    act(() => goneVideos.hideClimber('climber-1'));
+    await act(async () => goneVideos.hideClimber('climber-1'));
     expect(textOf(3)).toContain(GONE);
     // It did not go through, so it is back.
-    act(() => goneVideos.show('climber-1'));
+    await act(async () => goneVideos.show('climber-1'));
     expect(textOf(3)).not.toContain(GONE);
     expect(list.count()).toBe(5);
   });

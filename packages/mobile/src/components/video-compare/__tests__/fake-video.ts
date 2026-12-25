@@ -82,9 +82,8 @@ export const expoVideo = {
       player.source = source;
     }, [player, source]);
     useEffect(
-      () => () => {
-        player.released = true;
-      },
+      // Not at once: the real one waits for the cleanups of everybody else.
+      () => () => void Promise.resolve().then(() => (player.released = true)),
       [player],
     );
     return player;
