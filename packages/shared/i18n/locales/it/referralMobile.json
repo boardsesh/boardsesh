@@ -1,0 +1,71 @@
+{
+  "title": "Inviti",
+  "username": "Nome utente Boardsesh",
+  "message": "Unisciti al mio gruppo su Boardsesh! {{link}}",
+  "qr": "Il tuo codice QR di invito",
+  "thanks": "Invito confermato",
+  "privacy": "Chi ti ha invitato vede i totali di iscrizioni e attività. Qui non vede il tuo nome né i tuoi blocchi. Se sei l’unica persona iscritta, potrebbe riconoscere la tua attività.",
+  "who": "Chi ti ha invitato?",
+  "search": "Cerca un creator o inserisci il codice esatto",
+  "unavailable": "Impossibile confermare l’invito. Controlla il nome e riprova.",
+  "creator": "Scegli @{{handle}}",
+  "claimHint": "Puoi aggiungere un invito nelle Impostazioni entro 24 ore dall’iscrizione. Una volta confermato non potrai cambiarlo.",
+  "credit": "Conferma {{name}}",
+  "confirm": "Conferma invito",
+  "skip": "Salta",
+  "crew": "Il tuo gruppo",
+  "target": {
+    "signup": "Iscrizioni",
+    "activation": "Attivi",
+    "retention": "Tornati"
+  },
+  "unlock": "Vedrai i totali delle attività dopo 5 iscrizioni.",
+  "qualification": "Conta chi illumina un blocco o registra un tentativo o una ripetizione entro 7 giorni. Il ritorno conta almeno 24 ore dopo, entro 28 giorni dall’iscrizione.",
+  "achievements": "Traguardi",
+  "achievement": {
+    "firstInvite": "Primo invito · Iscrizioni",
+    "communityBuilder": "Fai crescere la community · Inviti che ti fanno guadagnare punti",
+    "crewBuilder": "Crea il gruppo · Attivi",
+    "regularCrew": "Gruppo fisso · Tornati",
+    "ambassador": "Ambasciatore · Attivi"
+  },
+  "contribution": "Registriamo i tuoi inviti. I punti contributo non sono ancora disponibili.",
+  "contributionFootnote": "Ogni mese, le prime {{full}} persone che inviti e che iniziano ad arrampicare ti fanno guadagnare {{activation}} punti ciascuna, e altri {{retention}} quando tornano. I primi punti arrivano {{activationDays}} giorni dopo l’iscrizione, quelli per il ritorno dopo {{retentionDays}} giorni.",
+  "seeYourPoints": "Vedi i tuoi punti",
+  "deal": "Collaborazione · @{{handle}}",
+  "dealStatus": {
+    "active": "Attiva",
+    "scheduled": "Programmata",
+    "ended": "Conclusa",
+    "expired": "Scaduta"
+  },
+  "budget": "Hai ricevuto {{paid}} su {{budget}}",
+  "milestone": "{{target}} · {{reward}}",
+  "recurring": "{{target}} · {{reward}} ogni {{interval}}, fino a {{limit}}",
+  "bonuses": "Bonus",
+  "status": {
+    "pending": "In attesa di verifica",
+    "held": "In sospeso",
+    "approved": "Approvato",
+    "rejected": "Rifiutato",
+    "paid": "Pagato"
+  },
+  "saved": "Nome utente salvato",
+  "invite": "Invita il tuo gruppo",
+  "share": "Condividi invito",
+  "taken": "Nome non disponibile. Provane un altro o riprova più tardi.",
+  "nameHint": "Usa da 7 a 32 lettere (a–z) o cifre. I vecchi link continueranno a funzionare.",
+  "cancel": "Annulla",
+  "save": "Salva",
+  "change": "Cambia nome utente",
+  "choose": "Scegli il tuo nome utente",
+  "alerts": "Notifiche sugli inviti",
+  "alertHint": "Ricevi notifiche push su traguardi e bonus. Puoi cambiare le tue scelte qui in qualsiasi momento.",
+  "alert": {
+    "reminders": "Avvisami al 50% e all’80%",
+    "celebrations": "Avvisami quando raggiungo un traguardo"
+  },
+  "permission": "Controlla i permessi di notifica e riprova.",
+  "failed": "Impossibile aggiornare gli inviti. Controlla la connessione.",
+  "retry": "Riprova"
+}

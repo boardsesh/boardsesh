@@ -1,5 +1,7 @@
 'use client';
 
+import ReferralPrompt from '@/app/components/referrals/referral-prompt';
+
 import React, { Suspense } from 'react';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import AppThemeProvider from '@/app/components/providers/app-theme-provider';
@@ -51,6 +53,7 @@ export default function ApplicationProviderStack({
               <ConsentProvider>
                 {devEditor}
                 <Suspense fallback={null}>
+                  <ReferralPrompt />
                   <AnalyticsIdentity />
                   <AnalyticsClient />
                   <AdPixelsClient />

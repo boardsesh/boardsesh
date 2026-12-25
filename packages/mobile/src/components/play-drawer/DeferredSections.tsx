@@ -384,7 +384,7 @@ export const DeferredSections = memo(function DeferredSections({
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
               onAdd={isAuthenticated ? onAddBetaVideo : undefined}
-              onOpenClimberProfile={climbersCardActions?.onOpenProfile}
+              leaveClimb={climbersCardActions?.leaveClimb}
             />
           );
           break;

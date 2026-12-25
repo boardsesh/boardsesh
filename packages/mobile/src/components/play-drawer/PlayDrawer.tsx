@@ -1,3 +1,4 @@
+import { LinkReportHost } from '../link-reports/LinkReportHost';
 import { CompareReelHost } from '../video-compare/CompareReelHost';
 import { VideoPostHost } from '../video-post/VideoPostHost';
 import { PlayCore, type PlayDrawerProps } from './PlayCore';
@@ -12,9 +13,11 @@ export function PlayDrawer(props: PlayDrawerProps) {
   }
   return (
     <CompareReelHost>
-      <VideoPostHost>
-        <PlayCore {...props} />
-      </VideoPostHost>
+      <LinkReportHost>
+        <VideoPostHost>
+          <PlayCore {...props} />
+        </VideoPostHost>
+      </LinkReportHost>
     </CompareReelHost>
   );
 }

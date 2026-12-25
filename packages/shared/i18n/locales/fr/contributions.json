@@ -1,0 +1,148 @@
+{
+  "screen": {
+    "title": "Tes points",
+    "explainA11y": "Comment marchent les points",
+    "signedOutTitle": "Connecte-toi pour voir tes points"
+  },
+  "shelf": {
+    "seeAllA11y": "Voir tous tes points",
+    "title": "Points",
+    "captionPublic": "Visible sur ton profil",
+    "captionPrivate": "Visible par toi seulement",
+    "earnPoints": "Les croix, les notes et les vidéos de beta rapportent des points",
+    "firstRungProgress_one": "{{points}} point · encore {{remaining}}",
+    "firstRungProgress_other": "{{points}} points · encore {{remaining}}",
+    "rungA11y_one": "Échelon {{rung}}, {{points}} point, encore {{remaining}} pour l'échelon {{next}}. Ouvre tes points.",
+    "rungA11y_other": "Échelon {{rung}}, {{points}} points, encore {{remaining}} pour l'échelon {{next}}. Ouvre tes points.",
+    "firstRungA11y_one": "Premier échelon à {{first}} points, {{points}} point, encore {{remaining}}. Ouvre tes points.",
+    "firstRungA11y_other": "Premier échelon à {{first}} points, {{points}} points, encore {{remaining}}. Ouvre tes points.",
+    "firstRungEmptyA11y": "Premier échelon à {{first}} points. Les croix, les notes et les vidéos de beta rapportent des points. Ouvre tes points."
+  },
+  "public": {
+    "you": "Toi",
+    "rowA11y_one": "Échelon {{rung}}, {{points}} point. Montre où tu te situes.",
+    "rowA11y_other": "Échelon {{rung}}, {{points}} points. Montre où tu te situes.",
+    "summary_one": "{{name}} a {{points}} point sur toutes les boards.",
+    "summary_other": "{{name}} a {{points}} points sur toutes les boards.",
+    "ownerA11y_one": "{{name}}, échelon {{rung}}, {{points}} point",
+    "ownerA11y_other": "{{name}}, échelon {{rung}}, {{points}} points",
+    "youA11y_one": "Toi, échelon {{rung}}, {{points}} point. Ouvre tes points.",
+    "youA11y_other": "Toi, échelon {{rung}}, {{points}} points. Ouvre tes points.",
+    "youFirstRungA11y_one": "Toi, {{points}} point, premier échelon à {{first}} points. Ouvre tes points.",
+    "youFirstRungA11y_other": "Toi, {{points}} points, premier échelon à {{first}} points. Ouvre tes points."
+  },
+  "standing": {
+    "rung": "Échelon {{rung}}",
+    "firstRung": "Premier échelon à {{points}} points",
+    "progress_one": "{{points}} point · encore {{remaining}} pour l'échelon {{next}}",
+    "progress_other": "{{points}} points · encore {{remaining}} pour l'échelon {{next}}",
+    "split": "Grimpe {{climbing}} · Ouverture {{setting}} · Aide {{help}} · Invitations {{community}}",
+    "splitNoInvites": "Grimpe {{climbing}} · Ouverture {{setting}} · Aide {{help}}",
+    "pending": "Les nouveaux points arrivent en quelques minutes."
+  },
+  "month": {
+    "total_one": "{{points}} point",
+    "total_other": "{{points}} points"
+  },
+  "period": {
+    "allTime": "Depuis le début"
+  },
+  "row": {
+    "boardAngle": "{{board}} {{angle}}°",
+    "activeWeek": "Une semaine de grimpe",
+    "weekOf": "Semaine du {{date}}",
+    "firstSend": "Première croix",
+    "firstSends_one": "{{climbs}} première croix",
+    "firstSends_other": "{{climbs}} premières croix",
+    "strengthOne": "Bonus de difficulté sur {{climb}}",
+    "strengthHidden": "Bonus de difficulté sur un bloc",
+    "strength_one": "Bonus de difficulté sur {{climbs}} bloc",
+    "strength_other": "Bonus de difficulté sur {{climbs}} blocs",
+    "ratingQualityOne": "Tes étoiles sur {{climb}}",
+    "ratingQualityHidden": "Tes étoiles sur un bloc",
+    "ratingQuality_one": "Tes étoiles sur {{climbs}} bloc",
+    "ratingQuality_other": "Tes étoiles sur {{climbs}} blocs",
+    "ratingGradeOne": "Ta cotation sur {{climb}}",
+    "ratingGradeHidden": "Ta cotation sur un bloc",
+    "ratingGrade_one": "Tes cotations sur {{climbs}} bloc",
+    "ratingGrade_other": "Tes cotations sur {{climbs}} blocs",
+    "betaFirst": "Première beta",
+    "betaWanted": "Première beta sur un bloc très grimpé",
+    "betaAlternative": "Une autre vidéo de beta",
+    "betaFirstVideos_one": "{{videos}} première beta",
+    "betaFirstVideos_other": "{{videos}} premières betas",
+    "betaWantedVideos_one": "{{videos}} première beta sur un bloc très grimpé",
+    "betaWantedVideos_other": "{{videos}} premières betas sur un bloc très grimpé",
+    "betaAlternativeVideos_one": "{{videos}} autre vidéo de beta",
+    "betaAlternativeVideos_other": "{{videos}} autres vidéos de beta",
+    "settingEarly_one": "{{sends}} croix parmi les premières",
+    "settingEarly_other": "{{sends}} croix parmi les premières",
+    "settingLater_one": "{{sends}} croix",
+    "settingLater_other": "{{sends}} croix",
+    "referralActivation_one": "Une personne que tu as invitée a commencé à grimper",
+    "referralActivation_other": "{{climbers}} personnes que tu as invitées ont commencé à grimper",
+    "referralRetention_one": "Une personne que tu as invitée est revenue",
+    "referralRetention_other": "{{climbers}} personnes que tu as invitées sont revenues",
+    "unreadableClimb": "Un bloc",
+    "corrected_one": "Corrigé · {{sends}} croix",
+    "corrected_other": "Corrigé · {{sends}} croix",
+    "points": "+{{points}}",
+    "takenBack": "Retirés",
+    "takenBackA11y_one": "{{points}} point, retiré. {{reason}}",
+    "takenBackA11y_other": "{{points}} points, retirés. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Croix supprimée",
+    "sendDeleted": "Croix effacée",
+    "sendPrivate": "Croix passée en privé",
+    "climbHidden": "Bloc masqué",
+    "climbDraft": "Bloc repassé en brouillon",
+    "videoRemoved": "Vidéo supprimée",
+    "inviteRemoved": "L'invitation ne compte plus",
+    "corrected": "Corrigé"
+  },
+  "empty": {
+    "title": "Pas encore de points",
+    "body": "Les points viennent de ta grimpe et de ce que tu ajoutes pour les autres grimpeurs : premières croix, notes, beta et les blocs que tu ouvres.",
+    "action": "Comment marchent les points"
+  },
+  "explain": {
+    "title": "Comment marchent les points",
+    "intro": "Les points viennent de ta propre grimpe et de ce que tu ajoutes pour les autres grimpeurs.",
+    "climbing": {
+      "title": "Grimpe",
+      "body": "Une semaine où tu grimpes, chaque bloc que tu enchaînes pour la première fois, et tes nouvelles croix les plus dures."
+    },
+    "help": {
+      "title": "Aide",
+      "body": "Noter les étoiles et la cotation des blocs que tu enchaînes, et publier des vidéos de beta. Les blocs peu notés comptent davantage, tout comme la première vidéo sur un bloc."
+    },
+    "setting": {
+      "title": "Ouverture",
+      "body": "Quand d'autres grimpeurs enchaînent un bloc que tu as ouvert. Ses premières croix comptent davantage."
+    },
+    "invites": {
+      "title": "Invitations",
+      "body": "Quand une personne que tu as invitée commence à grimper, puis quand elle revient.",
+      "taper": "Tes {{full}} premières invitations du mois rapportent tous les points, les {{half}} suivantes la moitié, et chacune des suivantes un peu moins encore."
+    },
+    "limits": {
+      "title": "Limites par semaine",
+      "body": "Les premières croix, les bonus de difficulté, les blocs notés, les vidéos de beta et les points d'ouverture ont chacun une limite par semaine. Au-delà, la même chose ne rapporte plus rien cette semaine-là."
+    },
+    "notCounted": {
+      "title": "Ce qui ne compte pas",
+      "repeats": "Les répétitions de blocs que tu as déjà enchaînés",
+      "ownClimbs": "Les premières croix, notes et beta sur tes propres blocs",
+      "imported": "Les croix importées depuis d'autres applis",
+      "private": "Les croix visibles par toi seul, les brouillons et les blocs masqués",
+      "sprayWalls": "Les blocs sur un Spraywall",
+      "unverifiedBeta": "Les liens de beta qu'on ne peut pas vérifier, comme TikTok"
+    },
+    "takenBack": "Les points sont retirés si une croix est effacée ou passée en privé, un bloc masqué, une vidéo supprimée ou si une invitation ne compte plus.",
+    "rungs": {
+      "title": "Échelons",
+      "body": "Ton échelon monte avec ton total de points, sur toutes les boards."
+    }
+  }
+}

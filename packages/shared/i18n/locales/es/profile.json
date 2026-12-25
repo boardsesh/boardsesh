@@ -112,7 +112,7 @@
       "column_other": "{{grade}}: {{count}} encadenes"
     },
     "flashVsRedpoint": "Flash vs Trabajado",
-    "vPoints": "V-Points",
+    "vPoints": "Volumen de grado",
     "vPointsTotal": "{{value}} en total",
     "weekAxisLabel": "Semana",
     "chartTooltipTotal": "Total",

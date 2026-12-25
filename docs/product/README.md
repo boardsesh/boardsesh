@@ -28,8 +28,10 @@ a production rollout or a physical-device result.
 | [Climb moderation: reporting and hiding climbs](climb-moderation.md) | `climb-moderation.md` |
 | [Climb view options](climb-view-options.md) | `climb-view-options.md` |
 | [Reporting a climber](climber-reports.md) | `climber-reports.md` |
+| [The word filter on comments](comment-filter.md) | `comment-filter.md` |
 | [CNC build packs](cnc-packs.md) | `cnc-packs.md` |
 | [Compare tries](compare-tries.md) | `compare-tries.md` |
+| [Contribution points](contribution-points.md) | `contribution-points.md` |
 | [The current climb outside the queue (F3)](current-climb-outside-queue.md) | `current-climb-outside-queue.md` |
 | [Existing-wall check: finding a gym's walls before adding another](existing-wall-check.md) | `existing-wall-check.md` |
 | [Climb-wide favorites rollout](favorites-rollout.md) | `favorites-rollout.md` |
@@ -39,6 +41,7 @@ a production rollout or a physical-device result.
 | [Gym comps: tables, roles, flag and setup](gym-comps.md) | `gym-comps.md` |
 | [Sharing highlights to Instagram Stories and Reels](instagram-stories-sharing.md) | `instagram-stories-sharing.md` |
 | [Account, activity, session and home-board privacy](privacy.md) | `privacy.md` |
+| [Referrals and creator deals](referrals.md) | `referrals.md` |
 | [Rest timer](rest-timer.md) | `rest-timer.md` |
 | [Spray recognition: homelab rollout](spray-recognition-rollout.md) | `spray-recognition-rollout.md` |
 | [Spray walls](spray-walls.md) | `spray-walls.md` |

@@ -1,5 +1,5 @@
-import { useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSegmentsInSight } from '../lib/see-through-screen';
 import type { BottomChromeMetrics } from './bottom-chrome-metrics';
 import { useBottomChromeMetrics } from './use-bottom-chrome-metrics';
 import { usePlayerOverlayBottom } from '../lib/player-overlay-anchor-store';
@@ -52,7 +52,7 @@ export function computeFloatingMessageBottom({
 export function useFloatingMessageBottom(): number {
   const metrics = useBottomChromeMetrics();
   const insets = useSafeAreaInsets();
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const playerOverlayBottom = usePlayerOverlayBottom();
   return computeFloatingMessageBottom({ metrics, insetsBottom: insets.bottom, segments, playerOverlayBottom });
 }

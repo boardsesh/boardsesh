@@ -55,7 +55,12 @@ internal class LayerPainter(
         for (index in shown) {
             val layer = layers[index]
             val picture = picture(index)
-            val width = drawnWidth(layer)
+            if (layer.coversFrame) canvas.drawColor(Color.BLACK)
+            val width = if (layer.coversFrame) {
+                min(frameWidth.toFloat(), frameHeight.toFloat() * picture.width / picture.height)
+            } else {
+                drawnWidth(layer)
+            }
             val height = width * picture.height / picture.width
             canvas.save()
             canvas.translate((layer.centerX * frameWidth).toFloat(), (layer.centerY * frameHeight).toFloat())

@@ -32,6 +32,8 @@ type CompareScrubberProps = {
   onGrab: () => void;
   onSeek: (to: number) => void;
   onRelease: () => void;
+  /** Instead of `onSeek`, for a tap on a dot. */
+  onDot?: (index: number) => void;
   accessibilityLabel: string;
   /** Numbers of the dots the spot on screen can't be next to. */
   clashes?: readonly number[];
@@ -49,6 +51,7 @@ export const CompareScrubber = memo(function CompareScrubber({
   onGrab,
   onSeek,
   onRelease,
+  onDot,
   accessibilityLabel,
   clashes,
   spoken,
@@ -56,7 +59,7 @@ export const CompareScrubber = memo(function CompareScrubber({
   const numbered = spoken !== undefined;
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const gesture = useScrub({ gutter: GUTTER, width, total, stops: dots, onGrab, onSeek, onRelease });
+  const gesture = useScrub({ gutter: GUTTER, width, total, stops: dots, onStop: onDot, onGrab, onSeek, onRelease });
 
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: total > 0 ? (playhead.value / total) * width : 0 }],

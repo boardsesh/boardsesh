@@ -13,6 +13,7 @@ vi.mock('react-native', () => ({
       return { remove: () => back.delete(listener) };
     },
   },
+  Platform: { OS: 'ios' },
 }));
 vi.mock('react-native-reanimated', async () => (await import('./fake-reanimated')).reanimated);
 vi.mock('expo-video', async () => (await import('./fake-video')).expoVideo);

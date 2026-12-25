@@ -11,6 +11,7 @@ function makeInput(overrides: Partial<AccountModelInput> = {}): AccountModelInpu
     syncIssues: null,
     email: 'alex@example.com',
     onEditProfile: vi.fn(),
+    onReferrals: vi.fn(),
     onExportData: vi.fn(),
     onSignOut: vi.fn(),
     onDeleteAccount: vi.fn(),
@@ -33,7 +34,7 @@ describe('buildAccountModel', () => {
     expect(
       buildAccountModel(makeInput()).sections.map((section) => [section.key, section.rows.map((row) => row.key)]),
     ).toEqual([
-      ['profile', ['editProfile']],
+      ['profile', ['editProfile', 'referrals']],
       ['yourData', ['exportData']],
       ['accountActions', ['signOut', 'deleteAccount']],
     ]);
@@ -87,7 +88,7 @@ describe('buildAccountModel', () => {
     const model = buildAccountModel(makeInput({ syncIssues: { count: 2, onRetry } }));
     expect(model.sections.map((section) => [section.key, section.rows.map((row) => row.key)])).toEqual([
       ['syncIssues', ['retrySync']],
-      ['profile', ['editProfile']],
+      ['profile', ['editProfile', 'referrals']],
       ['yourData', ['exportData']],
       ['accountActions', ['signOut', 'deleteAccount']],
     ]);

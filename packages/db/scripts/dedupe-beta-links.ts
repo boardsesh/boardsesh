@@ -30,6 +30,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { createScriptDb } from './db-connection.js';
 import { boardBetaLinks } from '../src/schema/boards/unified.js';
+import { contributionBetaKey, enqueueContributionDirty } from '../src/queries/contribution-dirty.js';
 import {
   groupDuplicateBetaLinks,
   type BetaLinkBackfill,
@@ -240,6 +241,13 @@ async function main(): Promise<void> {
           recoveredSurvivors += updated.length;
         }
       }
+      // A deleted or backfilled row can change who is first on the climb (#8409),
+      // so every climb this run touched gets a contribution `beta:` key.
+      await enqueueContributionDirty(
+        transaction,
+        selectedGroups.map((group) => contributionBetaKey(group.keep.boardType, group.keep.climbUuid)),
+        'beta_dedupe',
+      );
       return { removed: deletedRows, recovered: recoveredSurvivors };
     });
 

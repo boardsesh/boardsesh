@@ -1,3 +1,156 @@
+type ReferralCounts {
+  signup: Int!
+  activation: Int
+  retention: Int
+  contributors: Int
+}
+type ReferralRule {
+  id: ID!
+  target: String!
+  threshold: Int!
+  repeats: Int!
+  amountCents: Int!
+}
+input ReferralRuleInput {
+  target: String!
+  threshold: Int!
+  repeats: Int!
+  amountCents: Int!
+}
+type ReferralBonus {
+  id: ID!
+  ruleId: ID!
+  occurrence: Int!
+  amountCents: Int!
+  status: String!
+  reason: String
+  paidAt: String
+  reference: String
+}
+input ReferralReviewInput {
+  bonusId: ID!
+  status: String!
+  reason: String
+  paidAt: String
+  reference: String
+}
+type ReferralDeal {
+  id: ID!
+  userId: ID!
+  instagram: String!
+  name: String!
+  startsAt: String!
+  endsAt: String!
+  status: String!
+  currency: String!
+  budgetCents: Int!
+  counts: ReferralCounts!
+  rules: [ReferralRule!]!
+  bonuses: [ReferralBonus!]!
+  needsReview: Int!
+}
+input ReferralDealInput {
+  userId: ID!
+  instagram: String!
+  shortName: String
+  startsAt: String!
+  currency: String!
+  budgetCents: Int!
+  rules: [ReferralRuleInput!]!
+  applePageId: String
+}
+type ReferralDashboard {
+  name: String!
+  username: String
+  counts: ReferralCounts!
+  reminders: Boolean!
+  celebrations: Boolean!
+  deals: [ReferralDeal!]!
+  "Whether contributor points are on: show the Community builder bar and its footnote."
+  contributorPoints: Boolean!
+}
+type ReferralCreator {
+  instagram: String!
+  name: String!
+}
+type ReferralAccount {
+  userId: ID!
+  email: String!
+  displayName: String
+  name: String
+}
+type ReferralEligibility {
+  canClaim: Boolean!
+  deadline: String!
+  dismissed: Boolean!
+}
+type AdminReferralClaim {
+  userId: ID!
+  signedUpAt: String!
+  activatedAt: String
+  retainedAt: String
+  needsReview: Boolean!
+  excluded: Boolean!
+}
+"One invite for the admin points veto. Points only: cash is untouched."
+type AdminReferralInvite {
+  referredUserId: ID!
+  signedUpAt: String!
+  "UTC signup month, YYYY-MM: the invite's points cohort."
+  cohortMonth: String!
+  dealAttributed: Boolean!
+  activated: Boolean!
+  retained: Boolean!
+  needsReview: Boolean!
+  excluded: Boolean!
+  "An admin veto is in force on either invite kind."
+  vetoed: Boolean!
+  "Points the inviter holds for this invite now."
+  livePoints: Int!
+}
+"Lasting points blocks on one inviter. They cover invites made after them too."
+type AdminReferralInviteBlocks {
+  "Every invite of this account, now and later, earns no points."
+  allInvites: Boolean!
+  "UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points."
+  months: [String!]!
+}
+"One veto or restore of one invite kind, from the append-only audit."
+type AdminReferralInviteEvent {
+  kind: String!
+  "vetoed or restored"
+  action: String!
+  reason: String!
+  adminId: ID!
+  createdAt: String!
+}
+extend type Query {
+  adminReferralClaims(dealId: ID!): [AdminReferralClaim!]!
+  adminReferralInvites(inviterId: ID!): [AdminReferralInvite!]!
+  adminReferralInviteEvents(referredUserId: ID!): [AdminReferralInviteEvent!]!
+  adminReferralInviteBlocks(inviterId: ID!): AdminReferralInviteBlocks!
+  referralDashboard: ReferralDashboard!
+  referralEligibility: ReferralEligibility!
+  searchReferralCreators(query: String!): [ReferralCreator!]!
+  adminReferralAccounts(query: String!): [ReferralAccount!]!
+  adminReferralDeals: [ReferralDeal!]!
+}
+extend type Mutation {
+  setReferralExclusion(dealId: ID!, userId: ID!, excluded: Boolean!, reason: String!): Boolean!
+  "Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched."
+  setReferralInvitePoints(referredUserId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
+  "The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed."
+  setReferralCohortPoints(inviterId: ID!, month: String!, earnsPoints: Boolean!, reason: String!): Int!
+  "Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched."
+  setReferralInviterPoints(inviterId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
+  claimReferral(name: String): Boolean!
+  claimReferralUsername(name: String!): String!
+  setReferralAlerts(reminders: Boolean!, celebrations: Boolean!): Boolean!
+  createReferralDeal(input: ReferralDealInput!): ID!
+  endReferralDeal(id: ID!): Boolean!
+  reviewReferralBonus(input: ReferralReviewInput!): Boolean!
+}
+
 input OfflineWriteReleaseInput {
   applicationId: String
   platform: String!
@@ -6757,6 +6910,7 @@ enum NotificationType {
   logbook_import_arrived
   # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
   year_recap_ready
+  referral_milestone
 }
 
 """
@@ -8305,6 +8459,12 @@ input PostClimbVideoInput {
   muted: Boolean!
   "The picture for the cover. Null lets the server choose."
   coverAtMs: Int
+  """
+  The board in the video. One that does not fit the climb, or that this climber may
+  not use, is saved as none. It is not a part of which video this is: only the first
+  request saves it, and setClimbVideoBoard changes it.
+  """
+  boardUuid: ID
 }
 
 "Where the parts go. The links work for a day and give access, so never save them."
@@ -8327,6 +8487,36 @@ type ClimbVideoClimber {
   avatarUrl: String
 }
 
+"Who gets to see the name of a board on a video. Everybody else sees no more than the type of board."
+enum ClimbVideoBoardViewers {
+  EVERYONE
+  "Climbers with access to the board, such as its followers or those it was shared with."
+  WITH_ACCESS
+  NOBODY
+}
+
+"The board in a video, for a viewer who may know."
+type ClimbVideoBoard {
+  uuid: ID!
+  name: String!
+  "Null when nobody but the climber sees the name."
+  gymUuid: ID
+  gymName: String
+  "Who else sees this name. For the climber: null on somebody else's video."
+  seenBy: ClimbVideoBoardViewers
+}
+
+"What a climber can pick from for a video of one climb."
+type ClimbVideoBoardChoices {
+  """
+  Boards that fit the climb: their own and those they follow, the last used first.
+  Also what they logged it on, and those of alsoBoardUuids that they may use.
+  """
+  boards: [ClimbVideoBoard!]!
+  "The one of their newest log of this climb in the past week. Null when that log has no board."
+  loggedOnUuid: ID
+}
+
 "A beta video on a climb. Only its own climber ever sees one that is not READY."
 type ClimbVideo {
   id: ID!
@@ -8334,6 +8524,8 @@ type ClimbVideo {
   climbUuid: String!
   "Null when the viewer can't open the climb, such as an own video on a wall that is private now."
   climbName: String
+  "The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it."
+  layoutId: Int
   "The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb."
   difficulty: String
   angle: Int!
@@ -8351,6 +8543,13 @@ type ClimbVideo {
   hasAudio: Boolean
   "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
   posterUrl: String
+  "Where it was filmed. Null when nobody said, or when this viewer may not know."
+  board: ClimbVideoBoard
+  """
+  Only ever true on your own: it names a board that you can't open any more, and others
+  may still see that name. board is null then. setClimbVideoBoard takes it off.
+  """
+  namesLostBoard: Boolean!
 }
 
 "Links to one video. They give access until they end, so never save or share them."
@@ -8364,14 +8563,32 @@ type ClimbVideoPlayback {
   expiresAt: String!
 }
 
+type ClimbVideoPlaybackItem {
+  "The video that the links are for."
+  id: ID!
+  playback: ClimbVideoPlayback!
+}
+
 extend type Query {
   climbVideoAccess: ClimbVideoAccess!
   "Videos on a climb: your own that are not ready first, then the newest. At most 50."
   climbVideos(boardName: String!, climbUuid: String!): [ClimbVideo!]!
   "A climber's videos in the same order. 50 at a time, at most 100."
   userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
+  """
+  One video, as the lists give it: also your own that is not ready or is taken down.
+  Null for any other that you can't watch, and that never says why.
+  """
+  climbVideo(id: ID!): ClimbVideo
   "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
   climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+  """
+  The links of climbVideoPlayback to several videos, in the order asked for and each video
+  once. One with nothing to watch is left out. More than 10 ids is an error.
+  """
+  climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
+  "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
+  climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
 }
 
 extend type Mutation {
@@ -8390,6 +8607,8 @@ extend type Mutation {
   acceptClimbVideoRules(version: Int!): Boolean!
   "Delete your video for good. Also true when there is nothing to delete."
   deleteClimbVideo(id: ID!): Boolean!
+  "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
+  setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
 }
 
 """
@@ -8794,8 +9013,7 @@ extend type Mutation {
   resolveBetaLinkReports(input: ResolveBetaLinkReportsInput!): Boolean!
 }
 
-# Here and not in the main list, because the app has no words for them yet. Its test
-# wants words for every type in that list.
+# Next to the reports they answer, and not in the main list. The app has words for all four.
 extend enum NotificationType {
   "To everyone who reported a climber: we looked at it. Never what we did."
   climber_report_answered
@@ -8803,7 +9021,7 @@ extend enum NotificationType {
   beta_link_taken_off
   "To everyone who reported a link: we took it off."
   beta_link_report_taken_off
-  "To everyone who reported a link: it stays on, and they still don't see it."
+  "To everyone who reported a link: we didn't take it off, and they still don't see it."
   beta_link_report_left_on
 }
 
@@ -17445,4 +17663,207 @@ enum BoardSetupSource {
 extend type UserBoard {
   "Where this board's setup came from. Null when the board can no longer be read."
   setupSource: BoardSetupSource
+}
+
+"""
+What a history group counts, the same names as the app's history model
+(HistoryKindGroup in @boardsesh/contribution-points). Scarce rating bonuses
+fold into their field's group.
+"""
+enum ContributionKindGroup {
+  "A week you climbed. One per ISO week."
+  activeWeek
+  "Climbs you sent for the first time."
+  firstSends
+  "The strength bonus on your hardest new sends."
+  strength
+  "Climbs you rated for quality."
+  ratingQuality
+  "Climbs you rated for grade."
+  ratingGrade
+  "The first beta video on a climb."
+  betaFirst
+  "The first beta video at an angle where at least 5 climbers other than the setter had already sent the climb."
+  betaWanted
+  "Another video on a climb that already had beta."
+  betaAlternative
+  "Your climb sent by one of its first 10 climbers."
+  settingEarly
+  "Your climb sent by one of its 11th to 50th climbers."
+  settingLater
+  "A climber you invited became active in their first week."
+  referralActivation
+  "A climber you invited came back."
+  referralRetention
+}
+
+"How long a history group's period is."
+enum ContributionHistoryPeriodKind {
+  "A UTC day: period is YYYY-MM-DD."
+  day
+  "An ISO week: period is its Monday, YYYY-MM-DD."
+  week
+  """
+  A lifetime group, shown as "All time": period is "all". Only invite
+  (referral) groups, which never carry a date: a date would reveal when an
+  invited climber joined.
+  """
+  all
+}
+
+"""
+Why points were taken back, as the earner may see it: the history model's
+HistoryReason. The stored revoke reason never leaves the server. A cause
+that is another climber's choice (their send deleted, made private, or their
+account closed) always reads sendRemoved; the specific send reasons appear
+only on your own climbing, ratings and beta. An invite that stops counting
+always reads inviteRemoved.
+"""
+enum ContributionHistoryReason {
+  sendRemoved
+  sendDeleted
+  sendPrivate
+  climbHidden
+  climbDraft
+  videoRemoved
+  inviteRemoved
+  corrected
+}
+
+"""
+The signed-in climber's contribution points (#8409): points for climbing,
+setting, helping and inviting, which together place you on a rung. Private
+to the climber. See docs/product/contribution-points.md.
+"""
+type ContributionStanding {
+  """
+  Climbing + setting + help points, plus community points once you have 5
+  counted signups. The rung is placed on this total.
+  """
+  lifetimePoints: Int!
+  "Points from your own climbing: active weeks, first sends and the strength bonus. Rung only."
+  climbingPoints: Int!
+  "Points from other climbers sending your climbs. Rung only."
+  settingPoints: Int!
+  "Karma (#8422): points from your ratings and beta. Counts toward the rung too."
+  helpPoints: Int!
+  "Points from climbers you invited. Rung only. 0 until you have 5 counted signups."
+  communityPoints: Int!
+  """
+  Live points of this UTC month (server time), counted the same way as
+  lifetimePoints and filed by history period: an active week counts in the
+  month of its Monday. Equals the live points of this month's history
+  groups. Invite points are left out: invite groups are lifetime groups and
+  sit under All time, never in a month.
+  """
+  pointsThisMonth: Int!
+  "Your rung. Null below the first rung: there is no rung 0."
+  rung: Int
+  "Points at which your current rung starts. Null below the first rung."
+  rungFloor: Int
+  "Points at which the next rung starts."
+  nextRungAt: Int!
+  """
+  Whether another climber's profile would show your rung and lifetime
+  points (PublicUserProfile.contributionStanding) by the same rules it uses
+  for them, leaving out their own flag: the contribution-points-public flag
+  is on, your account is public and you are on a rung. Lets your Profile
+  caption the Points section "Shown on your profile".
+  """
+  shownOnProfile: Boolean!
+}
+
+"""
+What another climber's profile shows of their contribution points: the rung
+and the lifetime total, nothing else. The category split, points this month,
+the distance to the next rung and the history stay private to the climber.
+"""
+type PublicContributionStanding {
+  "Their rung. Always 1 or more: below the first rung the profile shows none."
+  rung: Int!
+  """
+  Climbing + setting + help points, plus community points once they have 5
+  counted signups: the total the rung is placed on.
+  """
+  lifetimePoints: Int!
+}
+
+"The climb a history group is about: enough to name it, draw it and open it."
+type ContributionClimbSummary {
+  uuid: ID!
+  boardType: String!
+  "Null when the climb has no name."
+  name: String
+  "Encoded holds. Null when the catalogue has none."
+  frames: String
+  layoutId: Int!
+}
+
+"""
+One row of the points history: the rows of one period, climb and kind group
+that were all live, or all taken back for the same reason. Never names or
+points to the climber whose action caused it.
+"""
+type ContributionHistoryGroup {
+  """
+  YYYY-MM-DD: the UTC day of the server time the points were earned, or the
+  ISO week's Monday for activeWeek. "all" for referral groups, which are
+  lifetime groups and come first on the first page.
+  """
+  period: String!
+  periodKind: ContributionHistoryPeriodKind!
+  kind: ContributionKindGroup!
+  """
+  The group's one climb, when you may read it. Null for a group over several
+  climbs (first sends, strength or ratings of one day), for referrals, and
+  for a climb you may no longer read, such as one its setter pulled back to
+  drafts.
+  """
+  climb: ContributionClimbSummary
+  "True when the group's one climb exists but you may not read it: show it as 'A climb'."
+  unreadableClimb: Boolean!
+  "The board type every row shares, else null."
+  boardType: String
+  "The angle every row shares, else null."
+  angle: Int
+  """
+  By kind: weeks (activeWeek), climbs (first sends, strength, ratings),
+  climbers (setting), videos (beta) or invited climbers (referrals).
+  """
+  count: Int!
+  points: Int!
+  revoked: Boolean!
+  "Set exactly when revoked is true."
+  revokeReason: ContributionHistoryReason
+}
+
+"A page of the points history, newest period first."
+type ContributionHistoryPage {
+  groups: [ContributionHistoryGroup!]!
+  "Pass as after to read the next page. Null on the last page."
+  cursor: String
+  hasMore: Boolean!
+}
+
+extend type PublicUserProfile {
+  """
+  Their rung and lifetime contribution points (#8409). Null unless the
+  contribution-points and contribution-points-public flags are on for the
+  service, the contribution-points flag is on for them and for you (a
+  signed-out visitor sees it only once contribution-points-public-signed-out
+  is on, at launch), their account is public (even to approved followers)
+  and they are on a rung. Read in one batch for a whole list.
+  """
+  contributionStanding: PublicContributionStanding
+}
+
+extend type Query {
+  "Your contribution points. Null when signed out or while the contribution-points server flag is off."
+  myContributionStanding: ContributionStanding
+  """
+  Your points history, grouped (period, climb, kind, taken back, reason).
+  Only ever your own: there is no user argument. Null when signed out or while
+  the contribution-points server flag is off. first is clamped to 1..50.
+  """
+  myContributionHistory(first: Int = 30, after: String): ContributionHistoryPage
 }

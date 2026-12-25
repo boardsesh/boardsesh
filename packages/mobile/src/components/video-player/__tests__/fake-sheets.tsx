@@ -57,10 +57,11 @@ export const sheets = {
   ModalSheet: { ModalSheet },
   RadioGroup: {
     RadioGroup: ({ options, value, onChange }: RadioProps) =>
-      options.map(({ value: each, label, disabled }) => (
+      options.map(({ value: each, label, description, disabled }) => (
         <button
           key={each}
           role="radio"
+          title={description}
           aria-checked={each === value}
           disabled={disabled}
           onClick={() => onChange(each)}

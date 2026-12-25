@@ -8,6 +8,7 @@ const saved: VideoPost = {
   id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
+  boardUuid: 'board-1',
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: '3f2504e0-4f89-41d3-9a0c-0305e82c3301.mov',
@@ -46,6 +47,12 @@ describe('parseVideoPosts', () => {
     ['a list of garbage', '[null,1,"a",[],{}]'],
   ])('finds no posts in %s', (_, text) => {
     expect(parseVideoPosts(text, 'alex')).toEqual({ posts: [], unread: [] });
+  });
+
+  it.each([['no'], [''], [7], [null], [{}]])('still sends one with %j for a board', (boardUuid) => {
+    const { boardUuid: _named, ...older } = saved;
+    const stored = boardUuid === 'no' ? older : { ...saved, boardUuid };
+    expect(parseAll(stored)).toEqual({ posts: [{ ...saved, boardUuid: null }], unread: [] });
   });
 
   it.each([

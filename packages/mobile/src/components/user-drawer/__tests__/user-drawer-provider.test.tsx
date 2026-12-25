@@ -212,14 +212,12 @@ vi.mock('../../../lib/offline-nudges/spotlight-unseen', () => ({
 // SecureStore-backed; the 2.7 preview-first spotlight lights the pill until it has shown once.
 const previewFirstSpotlight = vi.hoisted(() => ({ hasUnseenPreviewFirstSpotlight: vi.fn(async () => false) }));
 vi.mock('../../../lib/preview-first-spotlight', () => previewFirstSpotlight);
-// Pulls PostHog into the graph; the pill only asks it whether the spotlight
-// could render at all.
+// Pulls PostHog into the graph; the pill only asks it whether the spotlight could render at all.
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useOfflineDownloadsEnabled: () => true,
   useClimbModerationEnabled: () => drawerState.climbModerationEnabled,
 }));
-// AsyncStorage-backed; the spotlight names a board, so the pill asks whether
-// there is one.
+// AsyncStorage-backed; the spotlight names a board, so the pill asks whether there is one.
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: { uuid: 'board-1' } }),
 }));
@@ -338,9 +336,8 @@ vi.mock('../FeedbackSheet', () => ({
     return null;
   },
 }));
-// Same root-mounted-sheet shape as FeedbackSheet: the real one pulls @expo/ui's
-// native bottom sheet into the graph, which can't mount under this suite's
-// narrow react-native mock.
+// Same root-mounted-sheet shape as FeedbackSheet: the real one pulls @expo/ui's native bottom sheet into the
+// graph, which can't mount under this suite's narrow react-native mock.
 vi.mock('../QaVerdictSheet', () => ({
   QaVerdictSheet: ({ sheetRef }: { sheetRef?: { current: { present: () => void } | null } }) => {
     if (sheetRef) {

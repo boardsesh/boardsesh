@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addSticker, defaultEdit, newSticker, type VideoEdit } from '@boardsesh/video-edit';
+import { addSticker, changeSticker, defaultEdit, newSticker, type VideoEdit } from '@boardsesh/video-edit';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -87,6 +87,7 @@ describe('the copy for Instagram', () => {
       startSeconds: 5,
       endSeconds: 15,
       muted: true,
+      maxBytes: 45_000_000,
       frame: { width: 1080, height: 1920, fit: 'fill', focusX: 0.5, focusY: 0.5 },
       layers: [
         {
@@ -117,6 +118,23 @@ describe('the copy for Instagram', () => {
     await make();
     expect([...phone.files]).toEqual(['copy.mp4']);
     expect(phone.listeners.size).toBe(0);
+  });
+
+  it('starts with the board when that goes before the video, as wide as the frame', async () => {
+    const edit = changeSticker(EDIT, 'board', { show: 'before', beforeMs: 3_000 });
+    const card = { ...STANDING, board: stands(540, 960) };
+    await make({ edit, waitForStickers: async () => card });
+    expect(phone.pictures).toEqual([540, 1080]);
+    expect(phone.cuts[0].request).toMatchObject({
+      startSeconds: 5,
+      endSeconds: 15,
+      layers: [{ imageUri: 'sticker-1.png', startSeconds: expect.closeTo(7) }],
+      opening: { imageUri: 'sticker-2.png', seconds: 3 },
+    });
+    expect([...phone.files]).toEqual(['copy.mp4']);
+    phone.cut = () => Promise.reject(new Error('ERR_CUT'));
+    await expect(make({ edit, waitForStickers: async () => card })).rejects.toThrow('ERR_CUT');
+    expect([...phone.files]).toEqual(['copy.mp4']);
   });
 
   it('never asks for a picture larger than the phone can make', async () => {

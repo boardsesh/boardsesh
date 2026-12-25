@@ -27,23 +27,78 @@ afterEach(() => {
 });
 
 describe('reportQueryFailure', () => {
-  it('reports with the serialized queryKey and hash', () => {
+  const keyOf = (queryKey: unknown): unknown => {
+    reportQueryFailure(new Error('boom'), queryKey);
+    const { queryKey: said, ...others } = mockedReport.mock.calls.at(-1)?.[1]?.extra ?? {};
+    // Not the hash either: React Query makes it of the whole key.
+    expect(others).toEqual({});
+    return JSON.parse(String(said));
+  };
+
+  it('reports with the name of the query', () => {
     const error = new Error('query boom');
-    reportQueryFailure(error, ['searchClimbs', { q: 'x' }], 'hash-1');
+    reportQueryFailure(error, ['discoverPlaylists']);
     expect(mockedReport).toHaveBeenCalledWith(error, {
       tags: { source: 'react-query', kind: 'query' },
-      extra: { queryKey: JSON.stringify(['searchClimbs', { q: 'x' }]), queryHash: 'hash-1' },
+      extra: { queryKey: '["discoverPlaylists"]' },
     });
+  });
+
+  it('says the board and the shape of the rest, never who or where or what they typed', () => {
+    const input = {
+      boardName: 'kilter',
+      name: 'my project',
+      near: { latitude: -33.9, longitude: 151.2 },
+      onlyMine: true,
+      holds: ['h1', 'h2'],
+      byClimber: { 'a1b2-c3': 4 },
+    };
+    expect(keyOf(['searchClimbs', input, 'user-1', 40, null, undefined])).toEqual([
+      'searchClimbs',
+      {
+        boardName: 'kilter',
+        name: '<string>',
+        near: { latitude: '<number>', longitude: '<number>' },
+        onlyMine: '<boolean>',
+        holds: '<list>',
+        byClimber: { '<id>': '<number>' },
+      },
+      '<string>',
+      '<number>',
+      null,
+      '<undefined>',
+    ]);
+    expect(keyOf([{ boardName: 'kilter', climber: 'user-1' }, 'user-1'])).toEqual([
+      { boardName: 'kilter', climber: '<string>' },
+      '<string>',
+    ]);
+  });
+
+  it('still reports the error when the key cannot be read', () => {
+    const error = new Error('boom');
+    const key = Object.defineProperty({}, 'id', { enumerable: true, get: () => expect.fail('user-1') });
+    reportQueryFailure(error, ['profile', key]);
+    expect(mockedReport.mock.calls[0]).toEqual([
+      error,
+      expect.objectContaining({ extra: { queryKey: '<unreadable>' } }),
+    ]);
+  });
+
+  it('is what the app reports for a query that failed', async () => {
+    const client = createQueryClient();
+    const queryFn = () => Promise.reject(new Error('boom'));
+    await client.fetchQuery({ queryKey: ['profile', 'user-1'], queryFn, retry: false }).catch(() => {});
+    expect(mockedReport.mock.calls[0]?.[1]?.extra).toEqual({ queryKey: '["profile","<string>"]' });
   });
 });
 
 describe('reportMutationFailure', () => {
-  it('reports with the serialized mutationKey', () => {
+  it('reports with the name of the mutation', () => {
     const error = new Error('mutation boom');
-    reportMutationFailure(error, ['createPlaylist']);
+    reportMutationFailure(error, ['setSprayWallTrainingConsent', 'wall-1']);
     expect(mockedReport).toHaveBeenCalledWith(error, {
       tags: { source: 'react-query', kind: 'mutation' },
-      extra: { mutationKey: JSON.stringify(['createPlaylist']) },
+      extra: { mutationKey: '["setSprayWallTrainingConsent","<string>"]' },
     });
   });
 

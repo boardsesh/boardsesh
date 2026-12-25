@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import { newSticker, type Sticker, type VideoEdit } from '@boardsesh/video-edit';
 
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock(
@@ -118,6 +118,93 @@ describe('usePostPreview', () => {
     becomes('try.mov', 'error');
     expect(result.current).toMatchObject({ hasFailed: true, isReady: false, isPlaying: false });
     expect(player().playing).toBe(false);
+  });
+
+  describe('with the board before the video', () => {
+    const openWithCard = (beforeMs = 2_000) => {
+      const made = newSticker('board', { kind: 'board' });
+      kept = { ...kept, layers: [{ ...made, content: { ...made.content, show: 'before', beforeMs } } as Sticker] };
+      const { result } = open();
+      act(() => result.current.showCard(true));
+      const now = () => [result.current.playhead.value, player().playing, result.current.isPlaying];
+      return { result, now, toggle: () => act(() => result.current.toggle()) };
+    };
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+    it('plays that first, then the video from its first frame', () => {
+      const { now, toggle } = openWithCard();
+      toggle();
+      // The playhead runs up to where the video starts, and the video waits there.
+      expect([now(), player().currentTime]).toEqual([[2_000, false, true], 2]);
+      wait(1_999);
+      expect(player().playing).toBe(false);
+      wait(1);
+      expect([now(), player().currentTime]).toEqual([[2_000, true, true], 2]);
+      // A player can start a hair early, and the board stays away then.
+      reports('try.mov', 1.98);
+      expect(now()[0]).toBe(2_000);
+    });
+
+    it('goes on in the middle of the board after a pause', () => {
+      const { now, toggle } = openWithCard();
+      toggle();
+      wait(500);
+      toggle();
+      expect(now()).toEqual([500, false, false]);
+      wait(5_000);
+      expect(player().playing).toBe(false);
+      toggle();
+      wait(1_499);
+      expect(player().playing).toBe(false);
+      wait(1);
+      expect(player().playing).toBe(true);
+    });
+
+    it('shows it again every time the video starts over, and not from the middle of the video', () => {
+      const { result, toggle } = openWithCard();
+      act(() => result.current.showAt(6_000, true));
+      toggle();
+      expect([player().playing, player().currentTime]).toEqual([true, 6]);
+      reports('try.mov', 12.01);
+      expect([player().playing, player().currentTime]).toEqual([false, 2]);
+      // Nothing the player still says about where it was counts now.
+      reports('try.mov', 12.02);
+      player().currentTime = 2;
+      wait(2_000);
+      expect([player().playing, player().currentTime]).toEqual([true, 2]);
+    });
+
+    it('stands still on it where the climber looks, with the video at its first frame', () => {
+      const { result, now } = openWithCard(1_000);
+      act(() => result.current.showAt(1_400, true));
+      expect([now(), player().currentTime]).toEqual([[1_400, false, false], 2]);
+      act(() => result.current.showAt(0, true));
+      expect(now()[0]).toBe(1_000);
+    });
+
+    it('leaves it out where the plain video shows, also half way through', () => {
+      const { result, now, toggle } = openWithCard();
+      toggle();
+      wait(500);
+      act(() => result.current.showCard(false));
+      expect([now(), player().currentTime]).toEqual([[2_000, false, false], 2]);
+      wait(5_000);
+      expect(player().playing).toBe(false);
+      toggle();
+      expect(player().playing).toBe(true);
+    });
+
+    it('stops with the app, and with the screen', () => {
+      const { toggle } = openWithCard();
+      toggle();
+      appGoes('background');
+      wait(5_000);
+      expect(player().playing).toBe(false);
+      toggle();
+      cleanup();
+      wait(5_000);
+      expect(player().playing).toBe(false);
+    });
   });
 
   it('lets go of the player when the screen goes', () => {

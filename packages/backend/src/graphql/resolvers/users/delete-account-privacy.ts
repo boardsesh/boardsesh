@@ -3,6 +3,8 @@ import * as schema from '@boardsesh/db/schema';
 import type { Database } from '../../../db/client';
 import { GraphQLError } from 'graphql';
 import { getPostgresErrorCode } from '../../../utils/postgres-errors';
+import { enqueueClosedAccount } from '../../../services/contribution-points/closed-accounts';
+import { enqueueDeletedAccountReplans } from '../../../services/contribution-points/enqueue';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -106,4 +108,12 @@ export async function withdrawDeletedAccountContent(tx: Transaction, userId: str
       target: [schema.contentPrivacy.entityType, schema.contentPrivacy.entityId],
       set: { ownerId: userId, audience: 'only_me', publicConsentRevision: null, updatedAt: new Date() },
     });
+
+  // `deleteAccount` purges this account's logbook_changes rows in the same
+  // transaction, so the contribution worker never sees its ticks go. The key
+  // tells it to drop the account's facts and anonymise its ledger rows.
+  await enqueueClosedAccount(tx, userId);
+  // Before the author FKs clear: the senders of this setter's climbs lose a
+  // setter, and the beta withdrawn above can hand first beta to someone else.
+  await enqueueDeletedAccountReplans(tx, userId);
 }

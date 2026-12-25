@@ -590,24 +590,25 @@ alerts read it; they were created switched off. The hold rule that uses them,
 their thresholds and their volume floor are in `docs/operations/mobile-store-release.md`,
 "Phased release: hold at 5%".
 
-#### The Android GATT retry (#4143)
+#### Bluetooth connection retries
 
-On Android, a connect that fails with GATT status 133 or 147 (or with the
-status left out) retries once, inside the same 12 s budget. Both connect
-outcome events say what happened. `connectAttempts`, `retried` and
-`firstAttemptCode` are Android only: native iOS and web drop them
-(`firstAttemptCode` is also dropped when no retry ran). `retrySucceeded` is
-different: it is `false` on every `Bluetooth Connection Success` event without
-a retry, iOS and web included, and absent only on iOS and web failure events.
-So read the hit rate over `retried = true`, never over every event that
-carries `retrySucceeded`.
+Android retries eligible GATT failures once within the same 12 s budget
+(#4143). Native iOS can retry one connection timeout on the same peripheral
+[with fresh preparation](../mobile/screens/12-bluetooth.md#connection-ownership).
+The scan and the final outcome keep one attempt ID. On iOS the count measures
+requests to native. If the first cancellation never settles, the second request
+can time out before CoreBluetooth starts a new connection. Both adapters report
+`connectAttempts` and `retried` on the success and classified failure events.
+Only an Android retry carries `firstAttemptCode`. Older iOS builds and web
+omit the counts and can still send `retrySucceeded = false` on a success.
+Split by platform and use only `retried = true` for the retry denominator.
 
 | Prop               | Meaning                                                                             |
 | ------------------ | ----------------------------------------------------------------------------------- |
 | `connectAttempts`  | 0 = never reached the GATT connect, 1 = one attempt, 2 = the retry ran.             |
 | `retried`          | `true` when the retry ran (`connectAttempts = 2`).                                  |
 | `firstAttemptCode` | The GATT status that set the retry off: 133, 147, or null when Android left it out. |
-| `retrySucceeded`   | The retry won its GATT connect, even when MTU or service discovery failed after it. |
+| `retrySucceeded`   | The retry connected. On Android this precedes MTU and service discovery.            |
 
 The retry hit rate is `retrySucceeded` over `retried`, across both
 `Bluetooth Connection Success` and `Bluetooth Connection Failed`: a failure

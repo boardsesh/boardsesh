@@ -31,6 +31,13 @@ function response(payload: Record<string, unknown>, identifier = 'year-recap'): 
   return { notification: notification(payload, identifier) } as unknown as NotificationResponse;
 }
 
+it('opens the referral dashboard on a milestone alert instead of following its legacy carrier', async () => {
+  const { resolveNotificationRoute } = await import('../handlers');
+  expect(
+    resolveNotificationRoute(notification({ type: 'follow', userId: '', notificationType: 'referral_milestone' })),
+  ).toEqual({ path: '/referrals' });
+});
+
 describe('year recap push route', () => {
   beforeEach(() => {
     vi.resetModules();

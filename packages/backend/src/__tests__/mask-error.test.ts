@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { GraphQLError, Kind, parse, type FieldNode } from 'graphql';
 import {
   databaseErrorFingerprint,
@@ -217,6 +218,15 @@ describe('maskDatabaseError diagnostic context (#4105)', () => {
     expect(captureOptions().extra?.failedQuery).toContain('select');
     expect(masked.message).toBe('Something went wrong on our end. Please try again.');
     expect(JSON.stringify(masked)).not.toMatch(/select|Failed query/i);
+  });
+
+  it('attaches the SQL with its placeholders but not the values it was called with (#9156)', () => {
+    const sqlText = 'select "id" from "users" where "email" = $1';
+    const failure = new DrizzleQueryError(sqlText, ['climber@example.com\nparams: user-1'], makePgError('22P02'));
+
+    maskDatabaseError(new GraphQLError(failure.message, { originalError: failure }));
+
+    expect(captureOptions().extra?.failedQuery).toBe(`Failed query: ${sqlText}\nparams: [redacted]`);
   });
 
   it('truncates a pathological query so the event cannot be dropped for size', () => {
