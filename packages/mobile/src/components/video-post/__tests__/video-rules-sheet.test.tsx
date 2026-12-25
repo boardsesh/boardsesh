@@ -85,9 +85,9 @@ describe('Before you post', () => {
     await open();
     const text = screen.getByRole('dialog').textContent;
     expect(text).toContain('Before you post');
-    expect(text).toContain('Videos are public, unless your account or the Spraywall is private.');
+    expect(text).toContain('Videos and comments are public, unless your account or the Spraywall is private.');
     expect(text).toContain('Ask everyone you can recognise. For kids, ask a parent.');
-    expect(text).toContain('Climbers can report a video. We take down ones that break the rules.');
+    expect(text).toContain('Climbers can report a video or a comment. We take down ones that break the rules.');
     await tap('Read the rules');
     expect([app.links, isUp()]).toEqual([['rules in en-US'], true]);
   });

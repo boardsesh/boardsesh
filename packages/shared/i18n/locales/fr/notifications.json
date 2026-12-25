@@ -169,7 +169,11 @@
     "yearRecapSends_one": "{{count}} croix",
     "yearRecapSends_other": "{{count}} croix",
     "yearRecapDays_one": "{{count}} jour",
-    "yearRecapDays_other": "{{count}} jours"
+    "yearRecapDays_other": "{{count}} jours",
+    "videoCommentTitle": "Du nouveau sur une vidéo",
+    "videoCommentBody": "{{name}} a commenté ta vidéo",
+    "videoCommentsBody": "{{count}} nouveaux commentaires sur ta vidéo",
+    "videoReplyBody": "{{name}} t’a répondu"
   },
   "setupChange": {
     "now": "Maintenant {{setup}}",

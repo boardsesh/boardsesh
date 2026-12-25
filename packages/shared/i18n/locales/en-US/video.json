@@ -502,9 +502,9 @@
   "rules": {
     "title": "Before you post",
     "agree": "Agree",
-    "public": "Videos are public, unless your account or the Spraywall is private.",
+    "public": "Videos and comments are public, unless your account or the Spraywall is private.",
     "people": "Ask everyone you can recognise. For kids, ask a parent.",
-    "reports": "Climbers can report a video. We take down ones that break the rules.",
+    "reports": "Climbers can report a video or a comment. We take down ones that break the rules.",
     "read": "Read the rules",
     "see": "See the rules",
     "newer": "The rules changed just now. Read them, then agree.",

@@ -54,6 +54,7 @@ export const OWN_DATA_RULES: OwnDataRules = Object.freeze({
     'activity_push_tokens',
     'notification_deliveries',
     'request_notification_push_budgets',
+    'climb_video_comment_pushes',
     'user_analytics_consent_events',
   ]),
   housekeepingTablePrefixes: Object.freeze(['auth_', 'oauth_']),
@@ -65,6 +66,7 @@ export const OWN_DATA_RULES: OwnDataRules = Object.freeze({
     Object.freeze({ table: 'user_follow_requests', column: 'recipient_id' }),
     Object.freeze({ table: 'user_blocks', column: 'blocked_id' }),
     Object.freeze({ table: 'climber_reports', column: 'climber_id' }),
+    Object.freeze({ table: 'comment_reports', column: 'author_id' }),
     // An admin grants the role; the grantor's `granted_by` stays own data.
     Object.freeze({ table: 'community_roles', column: 'user_id' }),
   ]),

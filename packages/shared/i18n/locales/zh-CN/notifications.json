@@ -169,7 +169,11 @@
     "yearRecapSends_one": "{{count}} 次完攀",
     "yearRecapSends_other": "{{count}} 次完攀",
     "yearRecapDays_one": "{{count}} 天",
-    "yearRecapDays_other": "{{count}} 天"
+    "yearRecapDays_other": "{{count}} 天",
+    "videoCommentTitle": "视频有新动态",
+    "videoCommentBody": "{{name}} 评论了你的视频",
+    "videoCommentsBody": "你的视频有 {{count}} 条新评论",
+    "videoReplyBody": "{{name}} 回复了你"
   },
   "setupChange": {
     "now": "现在为 {{setup}}",

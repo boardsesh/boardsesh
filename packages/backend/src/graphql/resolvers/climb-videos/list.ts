@@ -9,6 +9,7 @@ import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { describeRemoval } from '../../../services/hosted-beta/take-down';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
+import { countVideoComments } from './comments';
 
 type Page = { limit: number; offset?: number; hasPosters?: boolean };
 
@@ -71,6 +72,7 @@ export function describeVideo(
   { video, isWatchable, climbName, layoutId, difficulty, climber, likeCount, viewerLiked }: VideoRow,
   viewerId: string | null,
   onBoard: BoardOnVideo | undefined,
+  commentCount = 0,
 ): ClimbVideo {
   return {
     id: video.id,
@@ -95,11 +97,15 @@ export function describeVideo(
     namesLostBoard: onBoard?.namesLostBoard ?? false,
     likeCount,
     viewerLiked,
+    commentCount,
     ...describeRemoval(video),
   };
 }
 
-/** The videos in `scope` that this viewer may know about, without the Worker. One query, and one more for the boards. */
+/**
+ * The videos in `scope` that this viewer may know about, without the Worker. One query,
+ * and one more for the boards and one for the comments.
+ */
 export async function listVideos(
   viewerId: string | null,
   scope: SQL | undefined,
@@ -113,6 +119,9 @@ export async function listVideos(
     .orderBy(sql`${videos.status} = 'READY'`, desc(videos.postedAt), desc(videos.id))
     .limit(limit)
     .offset(offset);
-  const boards = await boardsOnVideos(rows, viewerId);
-  return rows.map((row) => describeVideo(row, viewerId, boards.get(row.video.id)));
+  const [boards, commentCounts] = await Promise.all([
+    boardsOnVideos(rows, viewerId),
+    countVideoComments(rows, viewerId),
+  ]);
+  return rows.map((row) => describeVideo(row, viewerId, boards.get(row.video.id), commentCounts.get(row.video.id)));
 }

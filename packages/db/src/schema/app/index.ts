@@ -84,5 +84,8 @@ export * from './comps';
 export * from './hosted-beta-videos';
 export * from './climb-video-reports';
 export * from './climb-video-rules';
+export * from './climb-video-watches';
+export * from './climb-video-notifications';
 export * from './climber-reports';
 export * from './beta-link-reports';
+export * from './comment-reports';

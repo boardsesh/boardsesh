@@ -1,9 +1,10 @@
 import { createPersonServerFlag } from '../person-server-flag';
 import { createSystemServerFlag } from '../system-server-flag';
+import { canSignPlayback } from './playback-links';
 import { isVideoHostingOn } from './worker';
 
 /**
- * The two switches for videos on a climb (docs/operations/hosted-beta.md#switches).
+ * The switches for videos on a climb (docs/operations/hosted-beta.md#switches).
  *
  * | Question | Who is let in |
  * |---|---|
@@ -45,7 +46,16 @@ function createVideoSwitch(flagKey: string, lastInLine: `system:${string}`) {
 }
 
 // PostHog puts every id in a fixed place between 0 and 100% and lets in the ones
-// below the percentage of a rollout. These two stand past 99.999%, so "on for
+// below the percentage of a rollout. These stand past 99.999%, so "on for
 // everyone" is never the answer while only a part of the climbers is let in.
 export const postingSwitch = createVideoSwitch('climb-video-posting', 'system:climb-video-posting:15906');
 export const watchingSwitch = createVideoSwitch('climb-video-watching', 'system:climb-video-watching:197411');
+export const commentsSwitch = createVideoSwitch('climb-video-comments', 'system:climb-video-comments:283476');
+
+/** Without a key for the links there is nothing to watch, so say so. Null when signed out. */
+export const isWatchingOpenFor = async (userId: string | null) =>
+  canSignPlayback() && (await watchingSwitch.isOnFor(userId));
+
+/** Reading and writing comments on videos. Without watching there is nothing to talk about. */
+export const areCommentsOpenFor = async (userId: string | null) =>
+  (await isWatchingOpenFor(userId)) && (await commentsSwitch.isOnFor(userId));

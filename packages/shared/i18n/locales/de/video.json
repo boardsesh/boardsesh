@@ -502,9 +502,9 @@
   "rules": {
     "title": "Bevor du postest",
     "agree": "Zustimmen",
-    "public": "Videos sind öffentlich, außer dein Konto oder die Spraywall ist privat.",
+    "public": "Videos und Kommentare sind öffentlich, außer dein Konto oder die Spraywall ist privat.",
     "people": "Frag alle, die man erkennen kann. Bei Kindern frag ein Elternteil.",
-    "reports": "Alle können ein Video melden. Verstößt es gegen die Regeln, entfernen wir es.",
+    "reports": "Alle können ein Video oder einen Kommentar melden. Was gegen die Regeln verstößt, entfernen wir.",
     "read": "Regeln lesen",
     "see": "Regeln ansehen",
     "newer": "Die Regeln haben sich gerade geändert. Lies sie und stimm dann zu.",

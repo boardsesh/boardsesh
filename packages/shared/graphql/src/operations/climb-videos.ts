@@ -6,6 +6,9 @@ export type {
   ClimbVideoBoard,
   ClimbVideoBoardChoices,
   ClimbVideoFailure,
+  ClimbVideoFeed,
+  ClimbVideoFeedItem,
+  ClimbVideoFeedReason,
   ClimbVideoPlayback,
   ClimbVideoPlaybackItem,
   ClimbVideoState,
@@ -21,6 +24,7 @@ export const GET_CLIMB_VIDEO_ACCESS = gql`
     climbVideoAccess {
       canPost
       canWatch
+      commentsOpen
       postingStopped
       rulesAccepted
       rulesVersion
@@ -65,6 +69,7 @@ export const CLIMB_VIDEO_FIELDS = gql`
     namesLostBoard
     likeCount
     viewerLiked
+    commentCount
   }
 `;
 
@@ -91,6 +96,24 @@ export const GET_CLIMB_VIDEO = gql`
   query ClimbVideo($id: ID!) {
     climbVideo(id: $id) {
       ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Videos on many climbs of one type of board. Pass `endCursor` as `after` for the next page. */
+export const GET_CLIMB_VIDEO_FEED = gql`
+  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {
+    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {
+      items {
+        reason
+        video {
+          ...ClimbVideoFields
+        }
+      }
+      endCursor
+      hasMore
+      openForHome
     }
   }
   ${CLIMB_VIDEO_FIELDS}
@@ -147,6 +170,13 @@ export const ACCEPT_CLIMB_VIDEO_RULES = gql`
 export const DELETE_CLIMB_VIDEO = gql`
   mutation DeleteClimbVideo($id: ID!) {
     deleteClimbVideo(id: $id)
+  }
+`;
+
+/** Takes a comment off the climber's own video. */
+export const REMOVE_COMMENT_FROM_CLIMB_VIDEO = gql`
+  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {
+    removeCommentFromClimbVideo(commentUuid: $commentUuid)
   }
 `;
 

@@ -502,9 +502,9 @@
   "rules": {
     "title": "Antes de publicar",
     "agree": "Aceptar",
-    "public": "Los vídeos son públicos, salvo que tu cuenta o el Spraywall sean privados.",
+    "public": "Los vídeos y los comentarios son públicos, salvo que tu cuenta o el Spraywall sean privados.",
     "people": "Pide permiso a todos los que se reconozcan. Si son menores, a su padre o madre.",
-    "reports": "Cualquiera puede denunciar un vídeo. Retiramos los que incumplen las normas.",
+    "reports": "Cualquiera puede denunciar un vídeo o un comentario. Retiramos los que incumplen las normas.",
     "read": "Leer las normas",
     "see": "Ver las normas",
     "newer": "Las normas acaban de cambiar. Léelas y acepta después.",
