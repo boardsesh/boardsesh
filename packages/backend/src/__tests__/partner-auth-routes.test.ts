@@ -34,6 +34,7 @@ import {
   type PartnerTestEnvironment,
   type TestClient,
 } from '../auth/partner/__tests__/partner-fixture';
+import { clientIpSource } from './helpers/client-ip-source';
 
 const TEST_DEADLINE_MS = 60_000;
 
@@ -117,9 +118,7 @@ interface SendOptions {
 }
 
 /** Each test sends from a fresh address, so Redis buckets from earlier tests never interfere. */
-function randomClientIp(): string {
-  return `203.0.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
-}
+const freshClientIp = clientIpSource('203.0');
 
 function browserRouteTarget(path: string, parameters: Record<string, string>): string {
   return `${path}?${new URLSearchParams(parameters).toString()}`;
@@ -161,7 +160,7 @@ async function startPartnerHost(options: PartnerAuthHandlerOptions) {
           agent: false,
           headers: {
             Host: options.host ?? API_HOSTNAME,
-            'X-Forwarded-For': options.clientIp ?? randomClientIp(),
+            'X-Forwarded-For': options.clientIp ?? freshClientIp(),
             ...(options.body !== undefined ? { 'Content-Length': Buffer.byteLength(options.body) } : {}),
             ...options.headers,
           },
@@ -733,7 +732,7 @@ describe('partner OAuth routes on the API host', () => {
             agent: false,
             headers: {
               Host: API_HOSTNAME,
-              'X-Forwarded-For': randomClientIp(),
+              'X-Forwarded-For': freshClientIp(),
               'Content-Type': 'application/x-www-form-urlencoded',
               'Transfer-Encoding': 'chunked',
             },
@@ -764,7 +763,7 @@ describe('partner OAuth routes on the API host', () => {
         const acquire = vi.spyOn(runtime.admission, 'acquire');
         try {
           const started = performance.now();
-          const answered = await partnerHost.openEndlessPost(TOKEN_PATH, randomClientIp());
+          const answered = await partnerHost.openEndlessPost(TOKEN_PATH, freshClientIp());
           const elapsedMs = performance.now() - started;
           expect(answered.status).toBe(408);
           expect(answered.headers.connection).toBe('close');
@@ -794,7 +793,7 @@ describe('partner OAuth routes on the API host', () => {
           const client = await environment.createClient({ publicClient: true });
           const issued = await environment.issueTokens(client);
           const slowPosts = Array.from({ length: PARTNER_POOL_MAX * 3 }, () =>
-            slowHost.openEndlessPost(TOKEN_PATH, randomClientIp()),
+            slowHost.openEndlessPost(TOKEN_PATH, freshClientIp()),
           );
           const started = performance.now();
           const results = await Promise.all(
@@ -847,7 +846,7 @@ describe('partner OAuth routes on the API host', () => {
         try {
           const client = await environment.createClient({ publicClient: true });
           const issued = await environment.issueTokens(client);
-          const slowAddresses = Array.from({ length: PARTNER_POOL_MAX }, () => randomClientIp());
+          const slowAddresses = Array.from({ length: PARTNER_POOL_MAX }, () => freshClientIp());
           // A different site each, so only the per-address and global bounds apply.
           let slowSettled = 0;
           const slowTokens = slowAddresses.map((clientIp, index) =>
@@ -919,7 +918,7 @@ describe('partner OAuth routes on the API host', () => {
     it(
       'limits how many bodies one address can be sending at once',
       async () => {
-        const clientIp = randomClientIp();
+        const clientIp = freshClientIp();
         const posts = Array.from({ length: 12 }, () => partnerHost.openEndlessPost(TOKEN_PATH, clientIp));
         const results = await Promise.all(posts);
         const refusedAtOnce = results.filter((result) => result.status === 503);
@@ -1026,8 +1025,8 @@ describe('partner OAuth routes on the API host', () => {
     ])('sends a client_id containing %s to the invalid bucket', async (_label, attackerClaim) => {
       await inOneLimitWindow(async () => {
         const victim = randomUUID().replaceAll('-', '');
-        const victimIp = randomClientIp();
-        const attackerIp = randomClientIp();
+        const victimIp = freshClientIp();
+        const attackerIp = freshClientIp();
         await sendToken(codeForm(attackerClaim(victim, victimIp)), { clientIp: attackerIp });
         expect(await limiterCount(`${victim}:${victimIp}`, 'oauth-client')).toBe(0);
         expect(await limiterCount(`invalid:${attackerIp}`, 'oauth-client')).toBe(1);
@@ -1037,8 +1036,8 @@ describe('partner OAuth routes on the API host', () => {
     it('applies the same rule to a Basic credential', async () => {
       await inOneLimitWindow(async () => {
         const victim = randomUUID().replaceAll('-', '');
-        const victimIp = randomClientIp();
-        const attackerIp = randomClientIp();
+        const victimIp = freshClientIp();
+        const attackerIp = freshClientIp();
         const credential = Buffer.from(`${encodeURIComponent(`${victim}:${victimIp}`)}:secret`).toString('base64');
         await sendToken(
           { grant_type: 'authorization_code', code: 'not-real' },
@@ -1053,7 +1052,7 @@ describe('partner OAuth routes on the API host', () => {
       await inOneLimitWindow(async () => {
         const client = await environment.createClient();
         const otherClientId = randomUUID().replaceAll('-', '');
-        const clientIp = randomClientIp();
+        const clientIp = freshClientIp();
         const credential = Buffer.from(`${client.clientId}:${client.clientSecret!}`).toString('base64');
         await sendToken(
           { grant_type: 'authorization_code', code: 'not-real', client_id: otherClientId },
@@ -1097,7 +1096,7 @@ describe('partner OAuth routes on the API host', () => {
         const client = await environment.createClient({ publicClient: true });
         const issued = await environment.issueTokens(client);
         const decoyClientId = randomUUID().replaceAll('-', '');
-        const clientIp = randomClientIp();
+        const clientIp = freshClientIp();
         const polyglotBody = JSON.stringify({
           client_id: decoyClientId,
           pad: `&grant_type=refresh_token&refresh_token=${encodeURIComponent(issued.refresh_token!)}&client_id=${client.clientId}&zz=`,
@@ -1114,7 +1113,7 @@ describe('partner OAuth routes on the API host', () => {
 
     it('limits consent per address, before the body is read', async () => {
       await inOneLimitWindow(async () => {
-        const clientIp = randomClientIp();
+        const clientIp = freshClientIp();
         await seedLimiter(clientIp, 'oauth-consent', 60);
         const limited = await partnerHost.send('POST', CONSENT_PATH, {
           clientIp,
@@ -1128,7 +1127,7 @@ describe('partner OAuth routes on the API host', () => {
 
     it('counts a body read against the address before any of it arrives', async () => {
       await inOneLimitWindow(async () => {
-        const clientIp = randomClientIp();
+        const clientIp = freshClientIp();
         await seedLimiter(clientIp, 'oauth-body-ip', 1200);
         const started = performance.now();
         const limited = await partnerHost.openEndlessPost(TOKEN_PATH, clientIp);
@@ -1295,7 +1294,7 @@ describe('partner OAuth routes on the API host', () => {
         const client = await environment.createClient({ publicClient: true });
         const zone = randomZone();
         // The ingress observed an ordinary address, which forged both Cloudflare headers.
-        const directPeer = randomClientIp();
+        const directPeer = freshClientIp();
         expect((await authorizeFrom(client, { ...fromWorker(zone), clientIp: directPeer })).status).toBe(302);
         expect(await limiterCount(directPeer, 'oauth-authorize')).toBe(1);
         expect(await limiterCount(`cf-worker:${zone}`, 'oauth-authorize')).toBe(0);
@@ -1306,7 +1305,7 @@ describe('partner OAuth routes on the API host', () => {
       await inOneLimitWindow(async () => {
         const client = await environment.createClient({ publicClient: true });
         const zone = randomZone();
-        const visitor = randomClientIp();
+        const visitor = freshClientIp();
         expect((await authorizeFrom(client, fromWorker(zone, { 'CF-Connecting-IP': visitor }))).status).toBe(302);
         expect(await limiterCount(visitor, 'oauth-authorize')).toBe(1);
         // A neighbour in the Worker address's /64 is not the Worker address.
@@ -1395,7 +1394,7 @@ describe('partner OAuth routes on the API host', () => {
       [
         `POST ${TOKEN_PATH} HTTP/1.1`,
         `Host: ${API_HOSTNAME}`,
-        `X-Forwarded-For: ${randomClientIp()}`,
+        `X-Forwarded-For: ${freshClientIp()}`,
         'Content-Type: application/x-www-form-urlencoded',
         'Connection: keep-alive',
         ...extraLines,
@@ -1494,7 +1493,7 @@ describe('partner OAuth routes on the API host', () => {
       async () => {
         await inOneLimitWindow(async () => {
           const client = await environment.createClient({ publicClient: true });
-          const clientIp = randomClientIp();
+          const clientIp = freshClientIp();
           const target = browserRouteTarget(AUTHORIZE_PATH, authorizeQuery(client));
           for (let attempt = 0; attempt < 60; attempt += 1) {
             const allowed = await partnerHost.send('GET', target, { clientIp });
@@ -1524,7 +1523,7 @@ describe('partner OAuth routes on the API host', () => {
       async () => {
         await inOneLimitWindow(async () => {
           const client = await environment.createClient({ publicClient: true });
-          const clientIp = randomClientIp();
+          const clientIp = freshClientIp();
           const spentCodeForm = {
             grant_type: 'authorization_code',
             code: 'not-a-real-code',
@@ -1918,7 +1917,7 @@ describe('partner OAuth routes on the API host', () => {
       async () => {
         await inOneLimitWindow(async () => {
           const client = await environment.createClient({ publicClient: true });
-          const trustedHop = randomClientIp();
+          const trustedHop = freshClientIp();
           const target = browserRouteTarget(AUTHORIZE_PATH, authorizeQuery(client));
           for (let attempt = 0; attempt < 60; attempt += 1) {
             await partnerHost.send('GET', target, { clientIp: `198.51.100.${attempt}, ${trustedHop}` });
@@ -1928,7 +1927,7 @@ describe('partner OAuth routes on the API host', () => {
           );
           const forgedCloudflareHeader = await partnerHost.send('GET', target, {
             clientIp: trustedHop,
-            headers: { 'CF-Connecting-IP': randomClientIp() },
+            headers: { 'CF-Connecting-IP': freshClientIp() },
           });
           expect(forgedCloudflareHeader.status).toBe(429);
         });
@@ -2120,7 +2119,7 @@ describe('partner OAuth routes on the API host', () => {
           );
           expect(unregistered.headers['access-control-allow-origin']).toBeUndefined();
 
-          const clientIp = randomClientIp();
+          const clientIp = freshClientIp();
           let limited: SentResponse | undefined;
           for (let attempt = 0; attempt < 62 && !limited; attempt += 1) {
             const answered = await sendToken(
@@ -2349,7 +2348,7 @@ describe('the deployed partner routes', () => {
                 agent: false,
                 headers: {
                   Host: host,
-                  'X-Forwarded-For': randomClientIp(),
+                  'X-Forwarded-For': freshClientIp(),
                   'Content-Type': 'application/x-www-form-urlencoded',
                   ...(cookie ? { Cookie: cookie } : {}),
                 },
