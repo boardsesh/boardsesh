@@ -380,6 +380,7 @@ private struct VideoCutterTests {
         try await run("testWhole", testWhole)
         try await run("testLayers", testLayers)
         try await run("testOpening", testOpening)
+        try await run("testCancel", testCancel)
         print("VideoCutterTests passed")
     }
 }

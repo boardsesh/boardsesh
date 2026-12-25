@@ -269,6 +269,55 @@ private func heardSound(_ url: URL) async throws -> (begins: Double, first: Doub
     return (begins ?? .infinity, first ?? .infinity, last ?? .infinity)
 }
 
+/// Cancel while the export runs. It ends, says so, and leaves nothing behind.
+func testCancel() async throws {
+    let folder = try scratchFolder("cancel")
+    let output = folder.appendingPathComponent("video-cut")
+    let card = try makeSticker(in: folder, name: "card.png")
+    let clip = try await makeClip(in: folder, sound: true)
+    // 420 frames of 1080 x 1920. No Mac makes those in the quarter of a second until the first progress.
+    let request = VideoCutRequest(
+        sourceUri: clip.absoluteString, start: 0, end: 4, muted: false, sourceRoots: [folder], outputFolder: output,
+        maxBytes: roomyLimit, frame: VideoFrame(width: 1080, height: 1920, fills: true, focus: .zero),
+        opening: VideoOpening(imageUri: card.absoluteString, seconds: 10))
+    for share in [0, 0.2] {
+        let job = VideoCutJob()
+        let cancelled = Moment()
+        let got = await code {
+            _ = try await job.run(request) { done in
+                guard done >= share, cancelled.set() else { return }
+                job.cancel()
+            }
+        }
+        let wait = cancelled.elapsed
+        expect(got == "ERR_CANCELLED", "cancel at \(share) gave \(got)")
+        expect(wait < 5, "a cancelled cut ended after \(wait) seconds")
+        let left = try FileManager.default.contentsOfDirectory(atPath: output.path)
+        expect(left.isEmpty, "a cancelled cut left \(left)")
+    }
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
+private final class Moment: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time: Date?
+
+    /// false when it was set before.
+    func set() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard time == nil else { return false }
+        time = Date()
+        return true
+    }
+
+    var elapsed: Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return time.map { Date().timeIntervalSince($0) } ?? .infinity
+    }
+}
+
 /// A picture before the clip. It adds its time in front, and the clip and its sound start behind it.
 func testOpening() async throws {
     let folder = try scratchFolder("opening")
@@ -336,6 +385,14 @@ func testOpening() async throws {
     expect(muted.colour(start - 1, 0.05, 0.5).isNear(.black) && muted.colour(start - 1, 0.28, 0.5).isNear(.grey),
            "the opening does not fit the frame")
     expect(muted.colour(start, 0.5, 0.5).isNear(.clip(0)), "the clip opens on \(muted.colour(start, 0.5, 0.5))")
+
+    // Frame 60 comes up under the opening, 0.4 ms before that is over.
+    let (close, _) = try await cut(clip, 1, 2, behind: 1.0004)
+    guard let join = close.times.indices.first(where: { !close.colour($0, 0.375, 0.5).isNear(.violet) }) else {
+        return expect(false, "the opening never ends")
+    }
+    expect((30...31).contains(join), "the opening has \(join) frames")
+    expect(close.colour(join, 0.5, 0.5).isNear(.clip(30), within: 2), "right behind the opening is \(close.colour(join, 0.5, 0.5))")
 
     // Frame 29 stays up from 1 s to 3 s, and the cut ends on it.
     let still = try await makeClip(in: folder, sound: true, frames: Array(0..<30) + Array(90..<120))

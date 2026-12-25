@@ -124,7 +124,10 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
         let video = try edit.track.map {
             try clip(from: $0, of: edit, for: request, in: bounds).composited(over: black)
         } ?? black
-        let layers = try edit.painter.picture(at: request.compositionTime.seconds)
+        // The painter takes the opening off half a millisecond early, and a frame of the clip under it can come
+        // up in that time. The opening never changes, so ask for how it starts.
+        let time = edit.track == nil ? edit.timeRange.start : request.compositionTime
+        let layers = try edit.painter.picture(at: time.seconds)
         let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
         context.render(image, to: output, bounds: bounds, colorSpace: nil)
         return output
