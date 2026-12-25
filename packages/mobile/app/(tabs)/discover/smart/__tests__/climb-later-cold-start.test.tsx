@@ -67,9 +67,8 @@ vi.mock('../../../../../src/lib/boards/climb-render-board', () => ({ formatRende
 vi.mock('../../../../../src/lib/playlists/use-playlist-activation', () => ({
   usePlaylistActivation: () => ({ activate: vi.fn(), addToQueue: { queue: vi.fn(), pendingPlacement: null } }),
 }));
-vi.mock('../../../../../src/lib/climb-later/climb-later-session', () => ({
-  takeOffClimbLater: vi.fn(),
-  putOnClimbLater: vi.fn(),
+vi.mock('../../../../../src/hooks/use-climb-later-taps', () => ({
+  useClimbLaterTaps: () => ({ toggle: vi.fn(), takeOff: vi.fn() }),
 }));
 vi.mock('../../../../../src/components/climb-later/use-clear-climb-later', () => ({ useClearClimbLater: vi.fn() }));
 vi.mock('../../../../../src/components/climb-later/ClimbLaterListMenu', () => ({ ClimbLaterListMenu: () => null }));
