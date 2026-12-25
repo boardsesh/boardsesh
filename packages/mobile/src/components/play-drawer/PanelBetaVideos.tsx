@@ -12,11 +12,11 @@ import type { PlayerSidePanelClimb } from './play-drawer-types';
 
 type PanelBetaVideosProps = {
   displayed: PlayerSidePanelClimb;
-  onOpenClimberProfile: ((userId: string) => void) | undefined;
+  leaveClimb: (push: () => void) => void;
 };
 
 /** The Beta segment beside the board. Its + is only there for whoever can post a video here. */
-export function PanelBetaVideos({ displayed, onOpenClimberProfile }: PanelBetaVideosProps) {
+export function PanelBetaVideos({ displayed, leaveClimb }: PanelBetaVideosProps) {
   const { t } = useTranslation('session');
   const { t: video } = useTranslation('video');
   const { systemColors } = useTheme();
@@ -34,7 +34,7 @@ export function PanelBetaVideos({ displayed, onOpenClimberProfile }: PanelBetaVi
           <AddVideoButton label={video('offer.addVideo')} isPicking={addVideo.isPicking} onPress={addVideo.press} />
         </View>
       ) : null}
-      <BetaVideosSection {...board} climb={climb} isMirrored={isMirrored} onOpenClimberProfile={onOpenClimberProfile} />
+      <BetaVideosSection {...board} climb={climb} isMirrored={isMirrored} leaveClimb={leaveClimb} />
     </>
   );
 }

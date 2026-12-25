@@ -87,7 +87,7 @@ const card = (uuid = 'climb-1') => (
     readyToRender
     mayAskForLine
     onAdd={undefined}
-    onOpenClimberProfile={undefined}
+    leaveClimb={undefined}
   />
 );
 const header = () => screen.getAllByRole('button')[0];

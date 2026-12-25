@@ -44,7 +44,13 @@ let client: QueryClient;
 type CardProps = Partial<Parameters<typeof ClimbersCard>[0]>;
 
 function renderCard(overrides: CardProps = {}) {
-  const actions = { onSeeAll: vi.fn(), onOpenThread: vi.fn(), onOpenProfile: vi.fn(), onSignIn: vi.fn() };
+  const actions = {
+    onSeeAll: vi.fn(),
+    onOpenThread: vi.fn(),
+    onOpenProfile: vi.fn(),
+    onSignIn: vi.fn(),
+    leaveClimb: vi.fn(),
+  };
   const element = (props: CardProps) => (
     <QueryClientProvider client={client}>
       <ClimbersCard

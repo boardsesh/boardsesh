@@ -605,7 +605,9 @@ the video over in memory: the route holds an id and nothing else, so an old link
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **Where it was filmed** is the line under the climb, and in the climb's sheet: "Kilter Fullride · Blochaus", or
   only "Kilter Board" when the board can't be named (`videoPlace()`). A tap on it closes the video and opens the
-  gym's page. Without a gym, and for an admin who looks at a report, it is only words. On their own video a second
+  gym's page. From a climb it closes the climb's player as well (`leaveClimb`, which their profile goes through
+  too), or the page would be a modal on top of it
+  ([Same-navigator modal inheritance](../mobile/mobile-sheets-vs-routes.md)). Without a gym, and for an admin who looks at a report, it is only words. On their own video a second
   line says when others see less than they do. While a video of theirs is not live, how it is doing stands there.
 - **⋯** has Share to Reels, Save video, Share link, **Change board** and Delete on the climber's own. **Change
   board** is there once the video is live, however old it is. On someone else's it has

@@ -133,7 +133,7 @@ const card = {
   isMirrored: true,
   readyToRender: true,
   mayAskForLine: true,
-  onOpenClimberProfile: undefined,
+  leaveClimb: undefined,
   persistKey: 'beta',
 };
 

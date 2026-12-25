@@ -44,8 +44,8 @@ type PlayerSidePanelProps = QueueRowHandlers & {
   displayed: PlayerSidePanelClimb | null;
   /** The queue's rows render against the stored active board; null before one resolves. */
   queueBoard: QueueItemRowBoard | null;
-  /** Closes the player and opens a climber's profile. */
-  onOpenClimberProfile?: (userId: string) => void;
+  /** Closes the player, and then goes somewhere else. */
+  leaveClimb: (push: () => void) => void;
 };
 
 /**
@@ -60,7 +60,7 @@ type PlayerSidePanelProps = QueueRowHandlers & {
  */
 export const PlayerSidePanel = memo(
   forwardRef<PlayerSidePanelHandle, PlayerSidePanelProps>(function PlayerSidePanel(
-    { displayed, queueBoard, onClimbPress, onOpenActions, onSuggestionPress, onTickHistory, onOpenClimberProfile },
+    { displayed, queueBoard, onClimbPress, onOpenActions, onSuggestionPress, onTickHistory, leaveClimb },
     ref,
   ) {
     const { t } = useTranslation('session');
@@ -156,7 +156,7 @@ export const PlayerSidePanel = memo(
                 />
               </>
             ) : (
-              <PanelBetaVideos displayed={displayed} onOpenClimberProfile={onOpenClimberProfile} />
+              <PanelBetaVideos displayed={displayed} leaveClimb={leaveClimb} />
             )}
           </ScrollView>
         ) : null}

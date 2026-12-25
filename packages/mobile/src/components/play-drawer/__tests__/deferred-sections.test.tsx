@@ -9,7 +9,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { createElement, type ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 
@@ -170,7 +170,8 @@ vi.mock('../../climb-videos/use-beta-videos', () => ({
 }));
 vi.mock('../../climb-videos/use-video-news', () => ({ useVideoNews: () => {} }));
 vi.mock('../BetaVideosSection', () => ({
-  BetaVideosSection: () => createElement('div', { 'data-testid': 'beta-videos' }),
+  BetaVideosSection: ({ leaveClimb }: { leaveClimb?: () => void }) =>
+    createElement('div', { 'data-testid': 'beta-videos', onClick: leaveClimb }),
 }));
 
 const logbookSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
@@ -552,14 +553,13 @@ describe('DeferredSections', () => {
 
     it('is handed its ways out', () => {
       deferred.ready = true;
-      const climbersCardActions = {
-        onSeeAll: vi.fn(),
-        onOpenThread: vi.fn(),
-        onOpenProfile: vi.fn(),
-        onSignIn: vi.fn(),
-      };
+      const go = vi.fn();
+      const leaveClimb = vi.fn();
+      const climbersCardActions = { onSeeAll: go, onOpenThread: go, onOpenProfile: go, onSignIn: go, leaveClimb };
       renderSections({ contentEnabled: true, handlers: { climbersCardActions } });
       expect(climbersSection.props?.actions).toBe(climbersCardActions);
+      fireEvent.click(screen.getByTestId('beta-videos'));
+      expect(leaveClimb).toHaveBeenCalledTimes(1);
     });
   });
 

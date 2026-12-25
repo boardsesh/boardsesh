@@ -79,7 +79,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     }
   }, [isTheirs, onClose]);
 
-  const { climb: wholeClimb, board, onOpenClimberProfile, whyFirst, review } = toWatch;
+  const { climb: wholeClimb, board, leaveClimb, whyFirst, review } = toWatch;
   const { video, follow } = useWatchedVideo(toWatch.video);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
@@ -143,8 +143,15 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   );
   const climberId = climber?.id;
   const openProfile = useMemo(
-    () => (climberId && onOpenClimberProfile ? () => void leaveFor(() => onOpenClimberProfile(climberId)) : null),
-    [climberId, onOpenClimberProfile, leaveFor],
+    () =>
+      // Without a climb under it, it was opened from that profile.
+      climberId && leaveClimb
+        ? () =>
+            void leaveFor(() =>
+              leaveClimb(() => router.push({ pathname: '/users/[userId]', params: { userId: climberId } })),
+            )
+        : null,
+    [climberId, leaveClimb, leaveFor],
   );
 
   const name = climber?.displayName?.trim() || t('compare.climber');
@@ -266,8 +273,13 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     const startCompare = canPlay && !review ? compare.start : null;
     const gym = where?.gym;
     // An admin is in the middle of a queue of reports, and would lose their place in it.
-    const openGym =
-      gym && !review ? { name: gym.name, onOpen: () => void leaveFor(() => router.push(gymPageHref(gym.uuid))) } : null;
+    const openGym = () => {
+      if (!gym || review) {
+        return null;
+      }
+      const push = () => router.push(gymPageHref(gym.uuid));
+      return { name: gym.name, onOpen: () => void leaveFor(() => (leaveClimb ? leaveClimb(push) : push())) };
+    };
     const parts: PageParts = {
       label: isMine ? t('card.yours') : t('card.by', { name }),
       size,
@@ -283,7 +295,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
           climbLine={line}
           onOpenClimb={climbSheet.open}
           place={where?.place ?? null}
-          gym={openGym}
+          gym={openGym()}
           line={isSaidOnStage ? null : own?.line}
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}

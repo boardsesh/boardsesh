@@ -23,7 +23,7 @@ type BetaVideosCardProps = Pick<
     mayAskForLine: boolean;
     /** Opens the sheet to share beta. No + without it. */
     onAdd: (() => void) | undefined;
-    onOpenClimberProfile: ((userId: string) => void) | undefined;
+    leaveClimb: ((push: () => void) => void) | undefined;
   };
 
 /**
@@ -65,7 +65,7 @@ export function BetaVideosCard({
   readyToRender,
   mayAskForLine,
   onAdd,
-  onOpenClimberProfile,
+  leaveClimb,
   ...section
 }: BetaVideosCardProps) {
   const { t } = useTranslation('session');
@@ -94,14 +94,7 @@ export function BetaVideosCard({
         ) : undefined
       }
     >
-      {readyToRender && (
-        <BetaVideosSection
-          {...board}
-          climb={climb}
-          isMirrored={isMirrored}
-          onOpenClimberProfile={onOpenClimberProfile}
-        />
-      )}
+      {readyToRender && <BetaVideosSection {...board} climb={climb} isMirrored={isMirrored} leaveClimb={leaveClimb} />}
     </CollapsibleSection>
   );
 }

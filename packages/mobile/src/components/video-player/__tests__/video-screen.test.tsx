@@ -75,7 +75,7 @@ describe("someone else's video", () => {
 
   it('says which climb and whose, and offers what can be done with it', async () => {
     app.compare = vi.fn();
-    await watch({ angle: 25 }, { climb, board, onOpenClimberProfile: () => {} });
+    await watch({ angle: 25 }, { climb, board, leaveClimb: () => {} });
     await plays();
     expect(buttons()).toContain('Floats Your Boat, V3 · 25°');
     expect(text()).toContain('Kilter');
@@ -302,6 +302,22 @@ describe('where it was filmed', () => {
     expect(app.pushed).toEqual([GYM]);
   });
 
+  it('leaves the push to the climb it was opened from, whose own player has to close first', async () => {
+    const leaveClimb = vi.fn<(push: () => void) => void>();
+    app.dismissed = 'aborted';
+    await watch({ board: NAMED_BOARD }, { climb, board, leaveClimb });
+    app.pushed = [];
+    press('Open Blochaus');
+    await settled();
+    expect(leaveClimb).not.toHaveBeenCalled();
+    app.dismissed = 'dismissed';
+    press('Open Blochaus');
+    await settled();
+    expect([leaveClimb.mock.calls.length, app.pushed]).toEqual([1, []]);
+    leaveClimb.mock.calls[0]?.[0]();
+    expect(app.pushed).toEqual([GYM]);
+  });
+
   it('is in the sheet of the climb as well', async () => {
     await watch({ board: NAMED_BOARD });
     expect(app.climbSheet?.place).toBe('Kilter Fullride · Blochaus');
@@ -326,16 +342,17 @@ describe('where it was filmed', () => {
 
 describe('the menu', () => {
   it("goes to the climber's profile once the player is out of the way", async () => {
-    const open = vi.fn();
+    const leaveClimb = vi.fn((push: () => void) => push());
     app.dismissed = 'aborted';
-    await watch({}, { climb, board, onOpenClimberProfile: open });
+    await watch({}, { climb, board, leaveClimb });
+    app.pushed = [];
     press('Kim’s profile');
     await settled();
-    expect(open).not.toHaveBeenCalled();
+    expect(leaveClimb).not.toHaveBeenCalled();
     app.dismissed = 'dismissed';
     press('Kim’s profile');
     await settled();
-    expect(open).toHaveBeenCalledWith('kim');
+    expect(app.pushed).toEqual([{ pathname: '/users/[userId]', params: { userId: 'kim' } }]);
   });
 
   it("shares the climb's page at the angle of the video, and only one that others can open", async () => {

@@ -15,6 +15,7 @@ import { serverLog } from './helpers/climb-logs-server';
 const climb = { uuid: 'climb-1', name: 'Guessing Games' } as Climb;
 const nextClimb = { uuid: 'climb-2', name: 'Next' } as Climb;
 const noAction = () => {};
+const leaveClimb = () => {};
 
 function renderSheets() {
   return renderHook(
@@ -24,6 +25,7 @@ function renderSheets() {
         boardConfig: { boardName: 'kilter', angle },
         onOpenProfile: noAction,
         onSignIn: noAction,
+        leaveClimb,
       }),
     { initialProps: { displayedClimb: climb } as { displayedClimb: Climb | null; angle?: number } },
   );
@@ -51,6 +53,10 @@ describe('useClimbersSheets', () => {
     rerender({ displayedClimb: nextClimb });
     expect(result.current.thread).toBeNull();
     expect(result.current.hasOpenSheet).toBe(false);
+  });
+
+  it('hands on the way out of the player, for the videos below the card', () => {
+    expect(renderSheets().result.current.cardActions.leaveClimb).toBe(leaveClimb);
   });
 
   it('ignores a tap on a log from the climb that just left the screen', () => {
