@@ -66,7 +66,7 @@ function PublicProfileScreen() {
     isPrivate: profile?.isPrivate,
   });
 
-  const headerRight = useProfileHeaderActions({
+  const { headerRight, sheet } = useProfileHeaderActions({
     profile: profile ?? undefined,
     viewerId: currentUserId,
     share: profileShare,
@@ -128,92 +128,100 @@ function PublicProfileScreen() {
     data: publicProfile.data,
   });
 
-  if (offlineQuery.isBlocked && offlineQuery.reason) {
-    return (
-      <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
-        <OfflineState reason={offlineQuery.reason} onRetry={handleRetry} />
-      </View>
-    );
-  }
+  const page = () => {
+    if (offlineQuery.isBlocked && offlineQuery.reason) {
+      return (
+        <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
+          <OfflineState reason={offlineQuery.reason} onRetry={handleRetry} />
+        </View>
+      );
+    }
 
-  // Somebody they blocked looks private here until we know, and a private profile offers Follow.
-  if (publicProfile.isPending || (profile?.canViewActivity === false && isBlocked === undefined)) {
-    return (
-      <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
-  }
+    // Somebody they blocked looks private here until we know, and a private profile offers Follow.
+    if (publicProfile.isPending || (profile?.canViewActivity === false && isBlocked === undefined)) {
+      return (
+        <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
 
-  if (publicProfile.isError) {
+    if (publicProfile.isError) {
+      return (
+        <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
+          <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
+          <Text variant="headline" style={styles.stateTitle}>
+            {t('mobile.profile.errorTitle')}
+          </Text>
+          <View style={styles.stateCta}>
+            <Button title={t('mobile.social.retry')} onPress={handleRetry} />
+          </View>
+        </View>
+      );
+    }
+
+    if (!profile) {
+      return (
+        <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
+          <Icon name="people" size={48} color={systemColors.tertiaryLabel} />
+          <Text variant="headline" style={styles.stateTitle}>
+            {t('mobile.profile.notFoundTitle')}
+          </Text>
+          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.stateBody}>
+            {t('mobile.profile.notFoundBody')}
+          </Text>
+        </View>
+      );
+    }
+
+    if (isBlocked) {
+      return <BlockedProfile profile={profile} />;
+    }
+
+    if (profile.canViewActivity === false) {
+      return (
+        <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
+          <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={currentUserId} />
+          <Text style={styles.stateBody}>{tSettings('privacy.privateProfile')}</Text>
+        </View>
+      );
+    }
+
     return (
-      <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
-        <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
-          {t('mobile.profile.errorTitle')}
-        </Text>
-        <View style={styles.stateCta}>
-          <Button title={t('mobile.social.retry')} onPress={handleRetry} />
+      <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
+        <PublicProfileHeaderBlock profile={profile} instagramUrl={instagramUrl} currentUserId={currentUserId} />
+
+        <View style={styles.segmentWrap}>
+          <SegmentedControl
+            options={sectionOptions}
+            selectedKey={activeSection}
+            onSelect={handleSelectSection}
+            trackColor={systemColors.fill}
+            accessibilityLabel={displayName}
+          />
+        </View>
+
+        <View style={styles.flex}>
+          {activeSection === 'progress' ? (
+            <ProgressTab data={youData} topInset={0} userId={userId} isOwnProfile={isSelf} />
+          ) : null}
+          {activeSection === 'sessions' ? <SessionsTab userId={userId} topInset={0} /> : null}
+          {/* Keyed on ownership: `isSelf` turns true only once your own profile
+              loads, and the Logbook saves its filters only on your own logbook,
+              so the flip remounts it rather than switching persistence mid-life. */}
+          {activeSection === 'logbook' ? (
+            <LogbookTab key={isSelf ? 'own' : 'other'} userId={userId} topInset={0} viewerIsOwner={isSelf} />
+          ) : null}
+          {activeSection === 'climbs' ? <ProfileClimbsTab userId={userId} topInset={0} /> : null}
         </View>
       </View>
     );
-  }
-
-  if (!profile) {
-    return (
-      <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
-        <Icon name="people" size={48} color={systemColors.tertiaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
-          {t('mobile.profile.notFoundTitle')}
-        </Text>
-        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.stateBody}>
-          {t('mobile.profile.notFoundBody')}
-        </Text>
-      </View>
-    );
-  }
-
-  if (isBlocked) {
-    return <BlockedProfile profile={profile} />;
-  }
-
-  if (profile.canViewActivity === false) {
-    return (
-      <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
-        <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={currentUserId} />
-        <Text style={styles.stateBody}>{tSettings('privacy.privateProfile')}</Text>
-      </View>
-    );
-  }
-
+  };
   return (
-    <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
-      <PublicProfileHeaderBlock profile={profile} instagramUrl={instagramUrl} currentUserId={currentUserId} />
-
-      <View style={styles.segmentWrap}>
-        <SegmentedControl
-          options={sectionOptions}
-          selectedKey={activeSection}
-          onSelect={handleSelectSection}
-          trackColor={systemColors.fill}
-          accessibilityLabel={displayName}
-        />
-      </View>
-
-      <View style={styles.flex}>
-        {activeSection === 'progress' ? (
-          <ProgressTab data={youData} topInset={0} userId={userId} isOwnProfile={isSelf} />
-        ) : null}
-        {activeSection === 'sessions' ? <SessionsTab userId={userId} topInset={0} /> : null}
-        {/* Keyed on ownership: `isSelf` turns true only once your own profile
-            loads, and the Logbook saves its filters only on your own logbook,
-            so the flip remounts it rather than switching persistence mid-life. */}
-        {activeSection === 'logbook' ? (
-          <LogbookTab key={isSelf ? 'own' : 'other'} userId={userId} topInset={0} viewerIsOwner={isSelf} />
-        ) : null}
-        {activeSection === 'climbs' ? <ProfileClimbsTab userId={userId} topInset={0} /> : null}
-      </View>
-    </View>
+    <>
+      {page()}
+      {sheet}
+    </>
   );
 }
 

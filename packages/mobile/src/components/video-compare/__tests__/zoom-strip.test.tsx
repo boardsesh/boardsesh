@@ -101,7 +101,7 @@ async function show(at: number, pins: readonly number[] = [], seconds = 20) {
       flipped={false}
       at={moment}
       onStrip={() => () => {}}
-      isHeld={false}
+      isBusy={false}
       pins={pins}
       clashes={[]}
       onSeek={onSeek}

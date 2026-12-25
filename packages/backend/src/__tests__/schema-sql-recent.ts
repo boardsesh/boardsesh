@@ -58,8 +58,10 @@ export const recentMigrationsSQL = `
   ${migration('0395_climb_video_rules')};
   DROP TABLE IF EXISTS climber_reports, beta_link_reports, beta_link_removals;
   ${withoutEnumChanges(migration('0396_climber_and_beta_link_reports'))};
-  ${migration('0397_climb_video_board')};
-  ${migration('0399_climb_video_watches')};
+  DROP TABLE IF EXISTS user_climb_later;
+  ${migration('0397_user_climb_later')};
+  ${migration('0398_climb_video_board')};
+  ${migration('0400_climb_video_watches')};
   DROP TABLE IF EXISTS comment_reports;
-  ${migration('0401_comment_reports')};
+  ${migration('0402_comment_reports')};
 `;

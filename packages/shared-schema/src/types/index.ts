@@ -5,6 +5,7 @@ export * from './session';
 export * from './board-config';
 export * from './user';
 export * from './favorites';
+export * from './climb-later';
 export * from './ticks';
 export * from './profile-stats';
 export * from './board-entities';

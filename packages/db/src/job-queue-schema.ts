@@ -2,7 +2,6 @@ import { PgBoss } from 'pg-boss';
 import { BOARD_SNAPSHOT_GRANTS } from './board-snapshot-grants';
 import { CLIMB_STATS_SELF_HEAL_GRANTS } from './climb-stats-worker-grants';
 import { INTEGRATION_DELIVERY_GRANTS } from './integration-delivery-grants';
-import { USER_DATA_EXPORT_GRANTS } from './user-data-export-grants';
 import {
   SPRAY_DETECTION_QUEUE,
   SPRAY_DETECTION_COMPLETION_QUEUE,
@@ -22,6 +21,7 @@ import {
 } from './background-jobs';
 import { PROVIDER_SYNC_GRANTS, ROUTINE_PROVIDER_EXTRA_GRANTS } from './provider-sync-grants';
 import { PRODUCT_QUEUES } from './push-sweep-queues';
+import { USER_DATA_EXPORT_GRANTS } from './user-data-export-grants';
 
 /**
  * The backend's daily popular-board-configs refresh (and the refresh a reader's
