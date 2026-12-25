@@ -391,6 +391,7 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
 - **`setVideoWatchHistory(enabled: false)`** clears everything in the same transaction. `clearClimbVideoWatches`
   clears and stays on. Both remember when, in `climb_video_watch_settings`, and looks from before that are ignored.
   So a phone that was offline can't bring back what was cleared. No row there means on.
+- **The rows are in the climber's own [data export](../product/user-data-exports.md)**, without who posted a video.
 - **Rows go** with the account and with the video (foreign keys), and 180 days after they last watched it, with the
   daily [`purge-user-activity`](../backend/scheduler.md#first-party-active-users).
 
@@ -472,15 +473,34 @@ screen below adds to it.
   without a signal still shows the ways in. Every way out of the account deletes it.
 - **Ways in.** **+** on Beta Videos opens the phone's own picker, with no sheet before it. The Logbook
   row gets **Add video** for 7 days after a log. ⋯ → **Add beta video** on a climb goes to the picker too,
-  from any list. For whoever can't post here, both still open the sheet for links. While the phone hands the
-  picked video over, which takes a minute for a long one or one in iCloud, the line above the videos and the
-  **Filmed it?** row say so (`use-getting-words.ts`). After 5 seconds they also say why. The words take the
-  place of others and the row keeps its height, so nothing under it moves when somebody cancels the picker. Only
-  the explanation can make a row taller, at a large text size or without a signal. A video that isn't
-  [full-screen portrait](#full-screen-portrait-only) is turned down here, before the Post screen opens.
+  from any list. For whoever can't post here, both still open the sheet for links.
   "Already posted a reel?" under the videos opens a small sheet to paste a link. A video shared from
   Photos opens **Which climb?** first
   ([Sharing a video to Boardsesh](../product/instagram-stories-sharing.md#sharing-a-video-to-boardsesh)).
+- **Getting the video.** The phone hands a video over once all of it is copied, which takes a minute for a long
+  one or one in iCloud (#9185). So the Post screen opens before the picker does, and the picker closes on it
+  (`pickVideoToPost`, `use-pick-video-to-post.ts`). It says what the phone is doing, has **Cancel**, and goes on
+  into Post when the video is there. The phone doesn't say how far it is, so there is no percentage.
+  - The screen is see-through until the picker covers it, so whoever goes back in the picker is on the climb
+    and saw nothing else. The phone doesn't say when its picker is there or gone: `behind-the-picker.ts` has the
+    times that stand in for that. On an iPhone the picker is full screen here, because a card can be pulled down
+    to see what is under it.
+  - Until then the mini player, the pills and the board art under it have to stay too. Whatever goes by the route
+    to know what a climber sees asks `useSegmentsInSight()` (`lib/see-through-screen.ts`) instead of
+    `useSegments()`.
+  - The picker can't open first and the screen under it later. iOS closes a picker for any screen that opens, and
+    never tells whoever waits for it. So another screen on top of this one ends the pick on an iPhone.
+  - The copy can't be stopped. After **Cancel**, signing out or a video shared from Photos it goes on, and its file
+    is deleted when it comes.
+  - Android opens its picker from the same line that it copies in, so a picker asked for during a copy comes up
+    after it, wherever the climber is by then. Every pick waits for its place in that line first, and then for the
+    app to be in front (`pickerIsFree` in `video-compare/pick-videos.ts`). The Post screen says so after a second.
+    A pick from Compare is dropped when its screen goes away meanwhile. One that starts from a dialog of a
+    screen that is gone already still opens.
+  - Android can restart the app's screen behind its picker. That pick never gets an answer, and expo-image-picker
+    turns the next one down at once. `pickVideos` asks once more then.
+  - A video that isn't [full-screen portrait](#full-screen-portrait-only), can't be read or is too large is turned
+    down here, with **Pick another**.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
   **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It

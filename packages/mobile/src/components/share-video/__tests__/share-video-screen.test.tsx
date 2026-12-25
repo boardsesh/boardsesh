@@ -304,7 +304,8 @@ describe('a video that can’t be posted', () => {
 
   it('waits while it is copied, and goes on by itself', async () => {
     await open({ kind: 'copying' });
-    expect(screen.getByLabelText(/Getting/)).toBeTruthy();
+    expect(screen.getByText('Getting your video')).toBeTruthy();
+    expect(screen.getByText('A long video can take a minute.')).toBeTruthy();
     act(() => changeSharedVideo('one', { stage: READY }));
     expect(await screen.findByTestId('frame')).toBeTruthy();
   });

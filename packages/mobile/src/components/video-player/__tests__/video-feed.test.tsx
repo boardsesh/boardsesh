@@ -234,7 +234,7 @@ describe('swiping through the feed', () => {
 
 describe('after the last video of the feed', () => {
   it('says they are up to date, and offers no Add video', async () => {
-    app.posting = { picking: false, takesLong: false, pick: () => {}, addLink: () => {} };
+    app.posting = { pick: () => {}, addLink: () => {} };
     await open(page(['one'], LAST));
     await list.dragsTo(1);
     expect(title()).toBe('You’re up to date');

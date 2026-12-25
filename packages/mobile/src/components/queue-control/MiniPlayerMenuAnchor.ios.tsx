@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { Portal } from 'react-native-paper';
-import { useSegments } from 'expo-router';
 import { AppMenu } from '../AppMenu';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../../lib/privacy/privacy-cache';
 import { isAccessoryHiddenRoute, isAccessorySurfaceRoute, isPlayerRoute, isTabsRoute } from '../../lib/route-segments';
+import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { useVerticalTabBar } from '../../hooks/use-vertical-tab-bar';
 import {
   resolveAccessoryMenuAnchor,
@@ -34,7 +34,7 @@ export function MiniPlayerMenuAnchor(props: MiniPlayerMenuAnchorProps) {
   const { store, presentation } = useAccessoryPresentation();
   const credentialGeneration = useSyncExternalStore(subscribeToCredentialChanges, getCredentialGeneration);
   const owningCredentialGeneration = useRef(credentialGeneration).current;
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const verticalTabBar = useVerticalTabBar();
   // The Duo rail keeps its accessory under pushed filters; hiding it would collapse the rail.
   const railFilter = verticalTabBar && isTabsRoute(segments) && isAccessoryHiddenRoute(segments);

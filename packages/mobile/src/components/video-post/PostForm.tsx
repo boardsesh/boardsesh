@@ -1,21 +1,17 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useGradeFormat } from '../../hooks/use-grade-format';
 import { reelObstacle, type ReelPlan, type ReelState } from '../../lib/video-post/reel-plan';
-import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import { Icon } from '../Icon';
 import { InlineSheetError } from '../InlineSheetError';
-import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { ReadableColumn } from '../ReadableColumn';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
-import { climbLine } from '../video-compare/climb-line';
 import type { Audience } from './audience';
 import { BoardRow, type BoardRowProps } from './BoardRow';
 import { EditPanel, type EditPlayback } from './EditPanel';
 import { MakingSmaller } from './MakingSmaller';
+import { AudienceRow, usePostHeading } from './PostAudience';
 import { PostPage } from './PostPage';
 import type { MakingCopy } from './use-smaller-copy';
 import type { VideoEditor } from './use-video-edit';
@@ -70,17 +66,7 @@ export function PostForm({
   onPost,
 }: PostFormProps) {
   const { t } = useTranslation('video');
-  const { systemColors } = useTheme();
-  const { formatGrade } = useGradeFormat();
-  const { climb, difficulty } = target;
-  const { name } = climb;
-  const who = {
-    everyone: { inBar: t('post.everyone'), inRow: t('post.everyoneOn', { climb: name }) },
-    followers: { inBar: t('post.followers'), inRow: t('post.followersOn', { climb: name }) },
-    wall: { inBar: null, inRow: t('post.wall') },
-    owner: { inBar: null, inRow: t('post.owner', { climb: name }) },
-    unknown: { inBar: null, inRow: t('post.climbers', { climb: name }) },
-  }[audience];
+  const heading = usePostHeading({ target, audience });
   const obstacle = reelObstacle(reel.state, reel.plan);
   const onward = reel.hasStickers ? t('post.nextDrawn') : t('post.next');
   const next =
@@ -95,12 +81,10 @@ export function PostForm({
           'too-long': t('post.tooLong'),
           'too-long-with-board': t('post.tooLongWithBoard'),
         }[obstacle];
-  const line = climbLine({ ...climb, difficulty }, formatGrade, t);
   return (
     <PostPage
       bar={{
-        title: name,
-        subtitle: [line, who.inBar].filter(Boolean).join(' · ') || undefined,
+        ...heading,
         leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting && !making?.canStop },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, loading: isPosting, onPress: onPost },
       }}
@@ -109,20 +93,9 @@ export function PostForm({
     >
       <View style={styles.video}>{video}</View>
       <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
-      <InsetGroupedList>
+      <AudienceRow target={target} audience={audience}>
         {board ? <BoardRow {...board} disabled={isPosting} /> : null}
-        <View style={insetGroupedRowStyles.row} accessible testID="post-audience">
-          <View style={insetGroupedRowStyles.leading}>
-            <Icon name="people" size={22} color={systemColors.secondaryLabel} />
-          </View>
-          <View style={insetGroupedRowStyles.text}>
-            <Text variant="body">{who.inRow}</Text>
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {t('post.people')}
-            </Text>
-          </View>
-        </View>
-      </InsetGroupedList>
+      </AudienceRow>
       {next ? (
         <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
           {next}

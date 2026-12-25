@@ -27,6 +27,7 @@ const { phone } = vi.hoisted(() => ({
     cleanups: 0,
   },
 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' },
@@ -287,6 +288,29 @@ describe('useCompareTries', () => {
     expect(onReady).not.toHaveBeenCalled();
     expect(phone.opened).toEqual(wanted ? [['new', true]] : []);
     expect(phone.tracked).toHaveLength(wanted ? 1 : 0);
+  });
+
+  it('still opens the picker for whoever wants one more when another climb is up by now', async () => {
+    phone.picks = [[asset('1.mov')], [asset('2.mov')]];
+    const { result, unmount } = start();
+    const picked = result.current.pick();
+    unmount();
+    await picked;
+    expect([phone.limits, phone.discarded]).toEqual([[2, 1], []]);
+    expect(phone.saved).toHaveLength(1);
+  });
+
+  it.each([
+    ['others', [asset('1.mov'), asset('2.mov', null)]],
+    ['to try again', new Error('no signal')],
+  ])('still opens the picker for whoever wants %s when another climb is up by now', async (_what, failed) => {
+    phone.picks = [failed, [asset('3.mov'), asset('4.mov')]];
+    const { result, unmount } = start();
+    const picked = result.current.pick();
+    unmount();
+    await picked;
+    expect(phone.limits).toEqual([2, 2]);
+    expect(phone.saved).toHaveLength(1);
   });
 
   it('opens one picker at a time, and none without an account', async () => {

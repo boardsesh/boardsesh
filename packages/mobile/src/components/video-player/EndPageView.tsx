@@ -32,7 +32,7 @@ export type EndPageProps = {
   rest: RestOfList;
   onTryAgain: () => void;
   /** Null where nobody can add one. */
-  add?: { onPress: () => void; isPicking: boolean; getting: string | null } | null;
+  onAdd?: (() => void) | null;
   /** On Instagram and TikTok. */
   links?: readonly BetaLink[];
   onOpenLink?: (link: BetaLink) => void;
@@ -47,7 +47,7 @@ export function EndPageView({
   title,
   rest,
   onTryAgain,
-  add = null,
+  onAdd = null,
   links = [],
   onOpenLink,
   isActive,
@@ -104,18 +104,8 @@ export function EndPageView({
         {isFailed ? (
           <TextAction label={t('sent.tryAgain')} onPress={onTryAgain} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />
         ) : null}
-        {add ? (
-          <Button
-            title={t('offer.addVideo')}
-            onPress={add.onPress}
-            loading={add.isPicking}
-            maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
-          />
-        ) : null}
-        {add?.getting ? (
-          <CompareText variant="footnote" color={storyColors.label}>
-            {add.getting}
-          </CompareText>
+        {onAdd ? (
+          <Button title={t('offer.addVideo')} onPress={onAdd} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />
         ) : null}
       </View>
       {links.length > 0 ? (
