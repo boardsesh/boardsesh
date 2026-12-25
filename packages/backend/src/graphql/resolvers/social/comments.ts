@@ -5,6 +5,7 @@ import type { ConnectionContext, SocialEntityType, ReleaseContext } from '@board
 import { executeRows } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
+import { transactionWithAfterCommit } from '../../../db/after-commit';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import {
   AddCommentInputSchema,
@@ -19,8 +20,9 @@ import { readableSocialEntityIds } from './entity-read-access';
 import { GraphQLError } from 'graphql';
 import { validateEntityExists } from './entity-validation';
 import { requireAllowedWords } from '../../../services/comment-filter';
-import { lockReferencedClimb } from '../climbs/spray-climb-lock';
-import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
+import { withoutQueryValues } from '../../../utils/query-errors';
+import { removeComment } from './comment-removal';
+import { holdCommentTarget, isThreadOpen, requireCommenting, requireRoomForReply } from './comment-target';
 import { publishSocialEvent } from '../../../events/index';
 import { pubsub } from '../../../pubsub/index';
 import crypto from 'crypto';
@@ -114,6 +116,9 @@ export const socialCommentQueries = {
     // Every statement below reads comments on this one item, so the reply-author
     // walk starts from the viewer's comments on it alone.
     const item = { entityType, entityId };
+    if (!(await isThreadOpen(ctx, item))) {
+      return { comments: [], totalCount: 0, hasMore: false };
+    }
 
     // If parentCommentUuid is provided, resolve to internal ID for filtering replies
     let parentCommentFilter: ReturnType<typeof sql>;
@@ -488,18 +493,20 @@ export async function insertComment(params: {
     executor = db,
   } = params;
 
-  const [inserted] = await executor
-    .insert(dbSchema.comments)
-    .values({
-      uuid: crypto.randomUUID(),
-      userId,
-      entityType,
-      entityId,
-      parentCommentId,
-      body,
-      releaseContext: params.releaseContext ?? null,
-    })
-    .returning();
+  const [inserted] = await withoutQueryValues(
+    executor
+      .insert(dbSchema.comments)
+      .values({
+        uuid: crypto.randomUUID(),
+        userId,
+        entityType,
+        entityId,
+        parentCommentId,
+        body,
+        releaseContext: params.releaseContext ?? null,
+      })
+      .returning(),
+  );
 
   const author = await loadCommentAuthor(executor, userId);
 
@@ -548,6 +555,7 @@ export const socialCommentMutations = {
     const { entityType, entityId, parentCommentUuid, body } = validated;
     requireAllowedWords(body);
     const userId = ctx.userId!;
+    await requireCommenting(ctx, { entityType, entityId }, userId);
 
     await validateEntityExists(entityType, entityId, userId);
     if (!(await canReadSocialEntity(entityType, entityId, userId))) {
@@ -561,6 +569,7 @@ export const socialCommentMutations = {
           id: dbSchema.comments.id,
           entityType: dbSchema.comments.entityType,
           entityId: dbSchema.comments.entityId,
+          parentCommentId: dbSchema.comments.parentCommentId,
           deletedAt: dbSchema.comments.deletedAt,
         })
         .from(dbSchema.comments)
@@ -581,70 +590,13 @@ export const socialCommentMutations = {
       if (parent.entityType !== entityType || parent.entityId !== entityId) {
         throw new Error('Parent comment belongs to a different entity');
       }
+      requireRoomForReply(entityType, parent);
       parentCommentId = parent.id;
     }
 
     const commentParams = { userId, entityType, entityId, body, parentCommentId, parentCommentUuid };
-    // The existence check above runs outside any transaction, and a spray climb
-    // can be hard-deleted by its setter (`deleteClimb`, #5960). Holding the climb
-    // until the insert commits stops a comment landing after the delete's sweep,
-    // where it would be orphaned and could notify about a climb that is gone.
     const commentResult = await db.transaction(async (tx) => {
-      if (entityType === 'climb') {
-        await lockReferencedClimb(tx, entityId);
-      }
-      if (entityType === 'board') {
-        if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
-          throw new Error('Content not available');
-        }
-      } else if (entityType === 'gym') {
-        const [gym] = await tx
-          .select({ id: dbSchema.gyms.id })
-          .from(dbSchema.gyms)
-          .where(
-            and(
-              eq(dbSchema.gyms.uuid, entityId),
-              isNull(dbSchema.gyms.deletedAt),
-              isNull(dbSchema.gyms.mergedIntoGymId),
-            ),
-          )
-          .for('share')
-          .limit(1);
-        if (!gym) {
-          throw new Error('Content not available');
-        }
-      }
-      if (entityType === 'board' || entityType === 'gym') {
-        // A merge either waits for this insert or wins first and refuses the
-        // stale identity. Recheck visibility after acquiring its shared lock.
-        const [visibility] = await tx
-          .select({
-            allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
-          })
-          .from(sql`(SELECT 1) privacy_check`);
-        if (visibility?.allowed !== true) {
-          throw new Error('Content not available');
-        }
-        if (parentCommentUuid) {
-          const [parent] = await tx
-            .select({ id: dbSchema.comments.id })
-            .from(dbSchema.comments)
-            .where(
-              and(
-                eq(dbSchema.comments.uuid, parentCommentUuid),
-                eq(dbSchema.comments.entityType, entityType),
-                eq(dbSchema.comments.entityId, entityId),
-                isNull(dbSchema.comments.deletedAt),
-                commentPrivacyCondition(userId, dbSchema.comments, { entityType, entityId }),
-              ),
-            )
-            .for('share')
-            .limit(1);
-          if (!parent) {
-            throw new Error('Parent comment not found');
-          }
-        }
-      }
+      await holdCommentTarget(tx, commentParams);
       const inserted = await insertComment({ ...commentParams, executor: tx });
       if (validated.privacy) {
         await setContentPrivacy(
@@ -696,14 +648,24 @@ export const socialCommentMutations = {
     if (comment.deletedAt) {
       throw new Error('Cannot edit a deleted comment');
     }
+    await requireCommenting(ctx, comment, userId);
+    if (!(await isThreadOpen(ctx, comment))) {
+      throw new Error('Content not available');
+    }
 
     const now = new Date();
     const [updated] = await db.transaction(async (tx) => {
-      const updatedComments = await tx
-        .update(dbSchema.comments)
-        .set({ body, updatedAt: now })
-        .where(eq(dbSchema.comments.uuid, commentUuid))
-        .returning();
+      const updatedComments = await withoutQueryValues(
+        tx
+          .update(dbSchema.comments)
+          .set({ body, updatedAt: now })
+          // Not one that was taken away meanwhile, or this would tell everybody its new words.
+          .where(and(eq(dbSchema.comments.uuid, commentUuid), isNull(dbSchema.comments.deletedAt)))
+          .returning(),
+      );
+      if (updatedComments.length === 0) {
+        throw new Error('Cannot edit a deleted comment');
+      }
       if (validated.privacy) {
         await setContentPrivacy(
           tx,
@@ -808,38 +770,7 @@ export const socialCommentMutations = {
       return true; // Already deleted
     }
 
-    // Use transaction to prevent race condition between reply check and delete
-    await db.transaction(async (tx) => {
-      const replyResult = await tx
-        .select({ count: count() })
-        .from(dbSchema.comments)
-        .where(eq(dbSchema.comments.parentCommentId, comment.id));
-
-      const hasReplies = Number(replyResult[0]?.count || 0) > 0;
-
-      if (hasReplies) {
-        // Soft delete — preserve thread structure
-        await tx
-          .update(dbSchema.comments)
-          .set({ deletedAt: new Date() })
-          .where(eq(dbSchema.comments.uuid, commentUuid));
-      } else {
-        // Hard delete
-        await tx.delete(dbSchema.comments).where(eq(dbSchema.comments.uuid, commentUuid));
-      }
-    });
-
-    // Live comment update via PubSub (synchronous, no notification needed)
-    const entityKey = `${comment.entityType}:${comment.entityId}`;
-    pubsub.publishCommentEvent(entityKey, {
-      __typename: 'CommentDeleted',
-      authorUserId: userId,
-      parentCommentId: comment.parentCommentId,
-      commentUuid,
-      entityType: comment.entityType,
-      entityId: comment.entityId,
-    });
-
+    await transactionWithAfterCommit((tx) => removeComment(tx, commentUuid, eq(dbSchema.comments.userId, userId)));
     return true;
   },
 };

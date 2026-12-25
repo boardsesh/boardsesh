@@ -3,6 +3,7 @@ import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
 import { DriveModeWatcher } from '../play-drawer/DriveModeWatcher';
 import { CrewHolderSuspicionSync } from '../../providers/crew-holder-suspicion';
 import { VideoPostRuntime } from '../video-post/VideoPostRuntime';
+import { VideoWatchRuntime } from '../video-player/VideoWatchRuntime';
 import { LastPickWatcher } from './LastPickWatcher';
 import { RestTimerRuntime } from './RestTimerRuntime';
 import { WorkoutRunSessionSync } from './WorkoutRunSessionSync';
@@ -37,6 +38,8 @@ export function QueueRuntimes() {
       {/* Climb videos (#9072): keeps uploads going with their screen closed.
           Needs neither provider, but it belongs to no screen either. */}
       <VideoPostRuntime />
+      {/* Climb videos (#9148): sends which ones they watched. */}
+      <VideoWatchRuntime />
     </>
   );
 }

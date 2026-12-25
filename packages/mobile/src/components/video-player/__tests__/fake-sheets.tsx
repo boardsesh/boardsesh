@@ -1,4 +1,12 @@
-import { useEffect, useRef, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import type { RadioOption } from '../../RadioGroup';
 
 type SheetProps = {
@@ -43,6 +51,8 @@ type FieldProps = {
 };
 type RowProps = { title: string; subtitle?: string; leading?: ReactNode; trailing?: ReactNode };
 type ListProps = {
+  ref?: Ref<{ scrollToIndex: (to: { index: number }) => Promise<void> }>;
+  onScrollBeginDrag?: () => void;
   data: readonly unknown[];
   renderItem: (row: { item: unknown }) => ReactNode;
   keyExtractor: (item: unknown) => string;
@@ -51,6 +61,10 @@ type ListProps = {
   'ListHeaderComponent' | 'ListFooterComponent' | 'ListEmptyComponent' | 'refreshControl',
   ReactElement | null
 >;
+
+/** The key of every row that a list was sent to. It refuses as often as `refusals` says, as one that has just appeared. */
+export const scrolledTo: string[] = [];
+export const scrolling = { refusals: 0 };
 
 /** What the sheets and the lists of #9077 are made of, as plain controls. */
 export const sheets = {
@@ -109,6 +123,8 @@ export const sheets = {
   },
   FlashList: {
     FlashList: ({
+      ref,
+      onScrollBeginDrag,
       data,
       renderItem,
       keyExtractor,
@@ -117,20 +133,31 @@ export const sheets = {
       ListFooterComponent,
       ListEmptyComponent,
       refreshControl,
-    }: ListProps) => (
-      <div>
-        {refreshControl}
-        {ListHeaderComponent}
-        {data.length === 0 ? ListEmptyComponent : null}
-        <ul>
-          {data.map((item) => (
-            <li key={keyExtractor(item)}>{renderItem({ item })}</li>
-          ))}
-        </ul>
-        {ListFooterComponent}
-        {onEndReached ? <button onClick={onEndReached}>scroll to the end</button> : null}
-      </div>
-    ),
+    }: ListProps) => {
+      useImperativeHandle(ref, () => ({
+        scrollToIndex: async ({ index }) => {
+          if (scrolling.refusals > 0) {
+            scrolling.refusals -= 1;
+            throw new Error('not measured yet');
+          }
+          scrolledTo.push(keyExtractor(data[index]));
+        },
+      }));
+      return (
+        <div onTouchMove={onScrollBeginDrag}>
+          {refreshControl}
+          {ListHeaderComponent}
+          {data.length === 0 ? ListEmptyComponent : null}
+          <ul>
+            {data.map((item) => (
+              <li key={keyExtractor(item)}>{renderItem({ item })}</li>
+            ))}
+          </ul>
+          {ListFooterComponent}
+          {onEndReached ? <button onClick={onEndReached}>scroll to the end</button> : null}
+        </div>
+      );
+    },
   },
   AppMenu: {
     AppMenu: ({ label, actions, onSelectIndex }: MenuProps) => (

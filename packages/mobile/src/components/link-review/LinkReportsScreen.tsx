@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { isBetaVideoUrl } from '@boardsesh/shared-schema';
 import { useTell } from '../../hooks/use-tell';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
-import { useIsAdmin } from '../../lib/graphql/hooks/use-is-admin';
 import { hapticLight } from '../../lib/haptics';
 import type {
   BetaLinkDecision,
@@ -13,21 +12,20 @@ import type {
 import { linkReviewKey } from '../../lib/link-reports/report-link';
 import { useLinkDecision, useLinkReviewQueue } from '../../lib/link-review/use-link-review';
 import { openValidatedUrl } from '../../lib/open-external-link';
-import { EmptyState } from '../EmptyState';
 import { useQueueDecisions } from '../moderation/use-queue-decisions';
+import { useQueueGate } from '../moderation/use-queue-gate';
 import { useQueuePages } from '../moderation/use-queue-pages';
-import { QueueLoading } from '../moderation/use-queue-placard';
+import { useSayTooLate } from '../moderation/use-say-too-late';
 import { LinkReportsView, type LinkReviewRow } from './LinkReportsView';
 import { TakeOffSheet } from './TakeOffSheet';
 
 /** Moderation › Reported links, for global admins. */
 export function LinkReportsScreen() {
-  const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const { effectiveOffline } = useConnectivity();
   const tell = useTell();
-  // The server has the last word.
-  const { isAdmin: canReview, isLoading: isAsking } = useIsAdmin();
+  const sayTooLate = useSayTooLate();
+  const { canReview, closed } = useQueueGate();
   const queue = useLinkReviewQueue(canReview);
   const { items } = queue;
   const pages = useQueuePages(queue);
@@ -44,13 +42,11 @@ export function LinkReportsScreen() {
         (trouble) => {
           // A failed one can be tried again from the sheet. What changed has to be read first.
           setTakingOff((open) => (open && linkReviewKey(open) === key && trouble !== 'failed' ? null : open));
-          if (trouble === 'gone' || trouble === 'unsure') {
-            void tell(t('review.tooLate'), trouble === 'gone' ? t('review.notSaved') : undefined);
-          }
+          sayTooLate(trouble);
         },
       );
     },
-    [run, decide, tell, t],
+    [run, decide, sayTooLate],
   );
   const startTakingOff = useCallback(
     (item: BetaLinkReviewItem) => {
@@ -73,11 +69,8 @@ export function LinkReportsScreen() {
     () => items.map((item) => ({ item, state: states.get(linkReviewKey(item)) ?? 'idle' })),
     [items, states],
   );
-  if (isAsking) {
-    return <QueueLoading />;
-  }
-  if (!canReview) {
-    return <EmptyState size="screen" icon="lock" title={t('review.adminsOnly')} />;
+  if (closed) {
+    return closed;
   }
   const state = takingOff && states.get(linkReviewKey(takingOff));
   return (

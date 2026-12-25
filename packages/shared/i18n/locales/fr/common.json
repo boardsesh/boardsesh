@@ -1288,7 +1288,7 @@
     "signInPrompt": "Connectez-vous pour laisser un commentaire.",
     "discussionTitle": "Discussion",
     "empty": "Pas encore de commentaire. Lancez-vous.",
-    "deleted": "[supprimé]",
+    "deleted": "Ce commentaire n’est plus là.",
     "edited": "(modifié)",
     "userFallback": "Utilisateur",
     "reply": "Répondre",
@@ -1315,6 +1315,51 @@
       "delete": "Impossible de supprimer le commentaire",
       "reply": "Impossible de publier la réponse",
       "loadReplies": "Impossible de charger les réponses"
+    },
+    "refused": {
+      "words": "Impossible de publier ce texte. Change les mots et réessaie.",
+      "off": "Les commentaires sur les vidéos sont désactivés pour le moment.",
+      "stopped": "Tu ne peux pas commenter les vidéos pour le moment.",
+      "gone": "Tu ne peux plus commenter ici.",
+      "parentGone": "Ce commentaire n’est plus là, tu ne peux donc pas y répondre."
+    },
+    "audienceNotChanged": "Ton commentaire est en ligne, mais les personnes qui le voient n’ont pas changé. Réessaie.",
+    "busy": "Ça fait beaucoup d’un coup. Réessaie dans une minute.",
+    "offline": "Tu es hors ligne. Publie-le quand tu auras du réseau.",
+    "options": "Options du commentaire",
+    "hideReplies": "Masquer les réponses",
+    "showMore": "Afficher plus",
+    "loadFailed": "Les commentaires ne se sont pas chargés.",
+    "replyingTo": "Réponse à {{name}}",
+    "replyingToUnknown": "Réponse à un commentaire",
+    "stopReplying": "Ne plus répondre",
+    "deleteAsk": {
+      "title": "Supprimer ce commentaire ?",
+      "body": "Il disparaît pour tout le monde.",
+      "bodyWithReplies": "Il disparaît pour tout le monde. Les réponses restent.",
+      "failed": "La suppression n’a pas marché. Réessaie."
+    },
+    "remove": {
+      "action": "Retirer de ta vidéo",
+      "title": "Retirer ce commentaire ?",
+      "body": "Il disparaît pour tout le monde. {{name}} ne le saura pas.",
+      "bodyWithReplies": "Il disparaît pour tout le monde. Les réponses restent. {{name}} ne le saura pas.",
+      "bodyUnknown": "Il disparaît pour tout le monde. La personne qui l’a écrit ne le saura pas.",
+      "bodyUnknownWithReplies": "Il disparaît pour tout le monde. Les réponses restent. La personne qui l’a écrit ne le saura pas.",
+      "confirm": "Retirer",
+      "failed": "Le retrait n’a pas marché. Réessaie."
+    },
+    "report": {
+      "title": "Signaler le commentaire",
+      "reason": {
+        "abuse": "Haine, menaces ou harcèlement",
+        "sexual": "Nudité ou sexe",
+        "childOrPrivate": "Sur un enfant, ou infos privées",
+        "spam": "Spam",
+        "other": "Autre chose"
+      },
+      "sent": "Merci. Tu ne verras plus ce commentaire.",
+      "wasGone": "Ce commentaire n’est déjà plus là."
     }
   },
   "vote": {

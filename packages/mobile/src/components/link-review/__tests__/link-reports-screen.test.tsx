@@ -213,7 +213,7 @@ describe('a link in the queue', () => {
   it('has its picture from our own server, and keeps it out of session replays', async () => {
     server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem({ thumbnail: '/static/beta/one.jpg' })]));
     await open();
-    const picture = within(screen.getByTestId('not in a replay')).getByRole('presentation');
+    const picture = within(screen.getAllByTestId('not in a replay').at(-1)!).getByRole('presentation');
     expect(picture.getAttribute('src')).toMatch(/^https:\/\/api\.test\/static\/beta\/one\.jpg\?size=/);
   });
 

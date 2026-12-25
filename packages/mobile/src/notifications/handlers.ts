@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { sprayImportRoute } from '../lib/spray/spray-import-progress';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
+import { videoCommentPushOf, type VideoCommentPush } from './video-comment-push';
 
 type RouterLike = { push: (href: never) => void; dismissTo?: (href: never) => void };
 export type NotificationRoute = { path: string; params?: Record<string, string> };
@@ -9,6 +10,8 @@ export type NotificationHandlerOptions = {
   onSprayCompletion?: () => void;
   onBugReportReply?: (reportId: string) => void;
   onRequestNotification?: () => void;
+  /** A comment on a video has no route of its own: the server is asked first whether they can watch it. */
+  onVideoComment?: (push: VideoCommentPush) => void;
   /**
    * The `directory-reports` flag, once the flag bag is final; undefined while
    * it is not. False sends a report push to the board's plain detail sheet.
@@ -153,6 +156,12 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
     }
     const identifier = response.notification.request.identifier;
     if (consumedResponses.has(identifier)) {
+      return;
+    }
+    const videoComment = videoCommentPushOf(response.notification);
+    if (videoComment) {
+      consumedResponses.add(identifier);
+      options.onVideoComment?.(videoComment);
       return;
     }
     const route = resolveNotificationRoute(response.notification, options);

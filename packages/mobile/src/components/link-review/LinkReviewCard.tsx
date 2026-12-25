@@ -5,7 +5,7 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { absolutizeThumbnail } from '../../lib/beta-video-url';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import type { BetaLinkDecision, BetaLinkReviewItem } from '../../lib/link-reports/beta-link-report-requests';
-import { siteOf } from '../../lib/link-reports/report-link';
+import { linkReviewKey, siteOf } from '../../lib/link-reports/report-link';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { VideoCardCorner, VideoCardFace, type VideoCardPicture } from '../climb-videos/VideoCardFace';
@@ -87,7 +87,7 @@ export const LinkReviewCard = memo(function LinkReviewCard({
   const secondary = systemColors.secondaryLabel;
 
   return (
-    <ReviewCard state={state} isWorking={isWorking} choices={choices}>
+    <ReviewCard readAs={`${linkReviewKey(item)}:${item.upTo}`} state={state} isWorking={isWorking} choices={choices}>
       <View style={styles.top}>
         <VideoCardFace
           size="default"

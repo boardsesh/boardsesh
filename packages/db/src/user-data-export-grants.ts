@@ -18,6 +18,13 @@ export const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
       'reconciled_reported_at',
     ],
   },
+  { table: 'climb_video_watches', privileges: ['SELECT'] },
+  // Which climb a watched video is on, and whether the video still has an owner. The export never says who.
+  {
+    table: 'hosted_beta_videos',
+    privileges: ['SELECT'],
+    columns: ['id', 'user_id', 'board_name', 'climb_uuid', 'angle'],
+  },
   // The shared spray visibility predicate reads only access-control fields.
   { table: 'spray_walls', privileges: ['SELECT'], columns: ['board_uuid', 'layout_id', 'deleted_at', 'hidden_at'] },
   {

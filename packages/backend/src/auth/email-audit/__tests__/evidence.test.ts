@@ -288,32 +288,28 @@ describe('group kinds', () => {
 describe('mutation checks on the own-data exclusions', () => {
   // Every group has one data holder; each empty member carries exactly one excluded row kind.
   const groups = [
-    pair({ data: true, stamped: true }, { rows: { 'public.feed_items.recipient_id': 1 } }),
-    pair({ data: true, stamped: true }, { rows: { 'public.notifications.recipient_id': 1 } }),
-    pair({ data: true, stamped: true }, { rows: { 'public.user_follows.following_id': 1 } }),
-    pair({ data: true, stamped: true }, { rows: { 'public.user_follow_requests.recipient_id': 1 } }),
-    pair({ data: true, stamped: true }, { rows: { 'public.user_blocks.blocked_id': 1 } }),
-    pair({ data: true, stamped: true }, { rows: { 'public.climber_reports.climber_id': 1 } }),
-    pair({ data: true, stamped: true }, { rows: { 'public.community_roles.user_id': 1 } }),
+    ...OWN_DATA_RULES.causedByOthers.map(({ table, column }) =>
+      pair({ data: true, stamped: true }, { rows: { [`public.${table}.${column}`]: 1 } }),
+    ),
     pair({ data: true, stamped: true }, { rows: { [PENDING_INVITE]: 1 } }),
     pair({ data: true, stamped: true }, {}),
   ];
   const baseline = buildAccountEmailEvidence(collect(groups)).summary.groupsByKind;
 
   it('classifies the baseline as one-data-holder groups', () => {
-    expect(baseline).toEqual({ A: 0, B: 0, C: 9, D: 0, E: 0 });
+    expect(baseline).toEqual({ A: 0, B: 0, C: 10, D: 0, E: 0 });
   });
 
   it('dropping the user_climb_percentiles exclusion turns every group into a contact group', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, derivedTables: [] }).summary;
     expect(mutated.groupsByKind).not.toEqual(baseline);
-    expect(mutated.groupsByKind).toEqual({ A: 9, B: 0, C: 0, D: 0, E: 0 });
-    expect(mutated.contactEmails).toBe(9);
+    expect(mutated.groupsByKind).toEqual({ A: 10, B: 0, C: 0, D: 0, E: 0 });
+    expect(mutated.contactEmails).toBe(10);
   });
 
   it('dropping the pending-invite row exclusion changes the counts', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, causedByOthersRows: [] }).summary;
-    expect(mutated.groupsByKind).toEqual({ A: 1, B: 0, C: 8, D: 0, E: 0 });
+    expect(mutated.groupsByKind).toEqual({ A: 1, B: 0, C: 9, D: 0, E: 0 });
   });
 
   it.each(OWN_DATA_RULES.causedByOthers.map((rule) => [`${rule.table}.${rule.column}`, rule] as const))(
@@ -325,14 +321,14 @@ describe('mutation checks on the own-data exclusions', () => {
       };
       const mutated = buildAccountEmailEvidence(collect(groups), rules).summary.groupsByKind;
       expect(mutated).not.toEqual(baseline);
-      expect(mutated).toEqual({ A: 1, B: 0, C: 8, D: 0, E: 0 });
+      expect(mutated).toEqual({ A: 1, B: 0, C: 9, D: 0, E: 0 });
     },
   );
 
   it('dropping the housekeeping exclusion changes the counts', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, housekeepingTables: [] }).summary
       .groupsByKind;
-    expect(mutated).toEqual({ A: 9, B: 0, C: 0, D: 0, E: 0 });
+    expect(mutated).toEqual({ A: 10, B: 0, C: 0, D: 0, E: 0 });
   });
 });
 

@@ -1,16 +1,23 @@
-import { type ReactNode, type RefObject, useCallback, useState } from 'react';
+import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import type { BottomSheet } from '../sheet-presentation';
-import { useTranslation } from 'react-i18next';
-import type { SocialEntityType } from '@boardsesh/shared-schema';
-import { useScopedSheetError } from '../../hooks/use-scoped-sheet-error';
+import type { Comment, SocialEntityType } from '@boardsesh/shared-schema';
+import { useStoredUserId } from '../../hooks/use-current-user-id';
+import { leftOf } from '../../lib/comments/comment-draft';
+import { useGoneComments } from '../../lib/comments/gone-comments';
+import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
+import { commentActions, type CommentAction } from '../comments/comment-actions';
+import { CommentOptions } from '../comments/CommentOptions';
+import { useCommentActions } from '../comments/use-comment-actions';
+import { useCommentTroubleWords } from '../comments/use-comment-trouble-words';
+import { useWriteComment } from '../comments/use-write-comment';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { PublicationAudiencePicker } from '../privacy/PublicationAudiencePicker';
 import { ContentAudienceControl } from '../privacy/ContentAudienceControl';
 import { PressableAvatar } from '../PressableAvatar';
-import { useComments, useAddComment } from '../../lib/graphql/hooks';
+import { useComments } from '../../lib/graphql/hooks';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { hapticLight } from '../../lib/haptics';
-import { CommentSheetView, type CommentSheetComment, type CommentSheetViewProps } from './CommentSheetView';
+import { AVATAR, CommentSheetView, type CommentSheetComment, type CommentSheetViewProps } from './CommentSheetView';
 
 type CommentSheetProps = Pick<
   CommentSheetViewProps,
@@ -50,8 +57,6 @@ export function CommentSheet({
   onClose,
   ...sheet
 }: CommentSheetProps) {
-  const { t } = useTranslation('you');
-  const { submitError, setSubmitError } = useScopedSheetError(`${entityType}:${entityId ?? ''}`, !!entityId);
   // Kept with the thread it was typed in: this sheet stays mounted while the
   // screen under it moves from one thread to the next.
   const [typed, setTyped] = useState<{ entityId: string; body: string } | null>(null);
@@ -59,27 +64,67 @@ export function CommentSheet({
   const privacy = usePublicationAudience(entityId ?? '', !!entityId);
 
   const commentsQuery = useComments(entityType, entityId ?? undefined, !!entityId, { freshOnOpen: true });
-  const addComment = useAddComment();
-  const comments = commentsQuery.data?.comments ?? [];
+  const gone = useGoneComments();
+  const listed = commentsQuery.data?.comments;
+  const comments = useMemo(() => listed?.filter(({ uuid }) => !gone.has(uuid)) ?? [], [listed, gone]);
+
+  // Report and the rules are sheets on this one, which has an id by the time they can tap anything on it.
+  const ownRef = useRef<BottomSheet | null>(null);
+  const shownRef = sheetRef ?? ownRef;
+  const [parentSheetId, setParentSheetId] = useState<string | undefined>();
+  const nameParent = useCallback(
+    () => setParentSheetId((shownRef.current as Partial<ManagedSheetHandle> | null)?.sheetId),
+    [shownRef],
+  );
+  const nested = useMemo(
+    () => (parentSheetId ? { parentSheetId, presenterGroup: `comment:${parentSheetId}` as const } : undefined),
+    [parentSheetId],
+  );
+  const on = useMemo(() => ({ entityType, entityId: entityId ?? '' }), [entityType, entityId]);
+  const { act, sheets } = useCommentActions({ on, nested });
+  const {
+    send,
+    isSending,
+    trouble,
+    clearTrouble,
+    sheet: rulesSheet,
+  } = useWriteComment({
+    on,
+    isOpen: !!entityId,
+    nested,
+  });
+  const troubleWords = useCommentTroubleWords(trouble);
+  const { userId: viewerId } = useStoredUserId(canComment);
 
   const submit = () => {
     const body = draft.trim();
-    if (!body || !entityId || addComment.isPending) {
+    if (!body || !entityId || isSending) {
       return;
     }
-    setSubmitError(null);
+    nameParent();
     hapticLight();
-    // Clear the draft only once the comment lands. On failure keep the text in
-    // the composer and surface an inline error above the native sheet. The send
-    // button is disabled while the mutation is pending, so no double-send.
-    addComment.mutate(
-      { entityType, entityId, body, ...(privacy.publication ? { privacy: privacy.publication } : {}) },
-      {
-        onSuccess: () => setTyped((current) => (current?.entityId === entityId ? null : current)),
-        onError: () => setSubmitError(t('mobile.comments.sendError')),
-      },
+    // The draft only goes once the comment lands, without what they typed after it. When it does not land, the text
+    // stays in the composer.
+    send({ body, ...(privacy.publication ? { privacy: privacy.publication } : {}) }, () =>
+      setTyped((current) =>
+        current?.entityId === entityId ? { entityId, body: leftOf(current.body, draft) } : current,
+      ),
     );
   };
+  const onAct = useCallback(
+    (action: CommentAction, comment: Comment) => {
+      nameParent();
+      act(action, comment);
+    },
+    [act, nameParent],
+  );
+  const renderOptions = useCallback(
+    (comment: CommentSheetComment): ReactNode => {
+      const actions = commentActions(comment, { userId: viewerId, hasTheVideo: false });
+      return actions.length > 0 ? <CommentOptions comment={comment} actions={actions} onAct={onAct} /> : null;
+    },
+    [viewerId, onAct],
+  );
 
   const renderAvatar = useCallback(
     (comment: CommentSheetComment): ReactNode => (
@@ -87,7 +132,7 @@ export function CommentSheet({
         userId={comment.userId}
         uri={comment.userAvatarUrl}
         name={comment.userDisplayName}
-        size={32}
+        size={AVATAR}
         onOpenProfile={onOpenProfile}
       />
     ),
@@ -97,28 +142,32 @@ export function CommentSheet({
   return (
     <CommentSheetView
       {...sheet}
-      sheetRef={sheetRef}
+      sheetRef={shownRef}
       comments={comments}
       loading={commentsQuery.isPending && !!entityId}
       canComment={canComment}
       draft={draft}
-      isPending={addComment.isPending}
-      submitError={submitError}
+      isPending={isSending}
+      submitError={troubleWords}
       errorVisible={!!entityId}
       errorScope={`${entityType}:${entityId ?? ''}`}
-      audiencePicker={<PublicationAudiencePicker privacy={privacy} disabled={addComment.isPending} />}
+      audiencePicker={<PublicationAudiencePicker privacy={privacy} disabled={isSending} />}
       renderAvatar={renderAvatar}
       renderAudienceControl={renderCommentAudience}
+      renderOptions={renderOptions}
       formatTime={formatRelativeTime}
       onChangeDraft={(next) => {
         if (entityId) {
           setTyped({ entityId, body: next });
         }
-        setSubmitError(null);
+        clearTrouble();
       }}
       onSubmit={submit}
       onClose={onClose}
-    />
+    >
+      {sheets}
+      {rulesSheet}
+    </CommentSheetView>
   );
 }
 const renderCommentAudience = (comment: CommentSheetComment) => (

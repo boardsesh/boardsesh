@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useSprayCompletionUpdates } from './use-spray-completion-updates';
 import { registerNotificationDevice } from './device-registration';
 import { setupNotificationHandlers } from './handlers';
+import { useOpenPushedVideo } from './use-open-pushed-video';
 import {
   useDirectoryReportsEnabled,
   useFeatureFlagsResolved,
@@ -19,6 +20,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
   const { i18n } = useTranslation();
   const locale = i18n.language;
   const { refreshCompletion, refreshReports, refreshRequests } = useSprayCompletionUpdates(authenticated, accountId);
+  const openPushedVideo = useOpenPushedVideo();
   // Undefined until the flag bag is final, so a push tapped at launch is not
   // routed on a flag that has not loaded yet: the picker waits for it instead.
   const flagsResolved = useFeatureFlagsResolved();
@@ -33,6 +35,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
         onSprayCompletion: refreshCompletion,
         onBugReportReply: refreshReports,
         onRequestNotification: refreshRequests,
+        onVideoComment: openPushedVideo,
         directoryReportsEnabled,
         profileSummaryEnabled,
       }),
@@ -42,6 +45,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
       refreshCompletion,
       refreshReports,
       refreshRequests,
+      openPushedVideo,
       consentSettled,
       directoryReportsEnabled,
       profileSummaryEnabled,

@@ -1,12 +1,8 @@
-import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { isBetaVideoUrl } from '@boardsesh/shared-schema';
-import * as Haptics from 'expo-haptics';
 import { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { track } from '../../lib/analytics';
-import { openValidatedUrl } from '../../lib/open-external-link';
 import { useToast } from '../../providers/toast-provider';
-import { BetaVideoCardView, detectPlatform, type BetaVideoCardViewProps } from './BetaVideoCardView';
+import { BetaVideoCardView, type BetaVideoCardViewProps } from './BetaVideoCardView';
+import { openBetaLink } from './open-beta-link';
 export {
   BETA_CARD_COMPACT_HEIGHT,
   BETA_CARD_COMPACT_WIDTH,
@@ -20,14 +16,9 @@ export const BetaVideoCard = memo(function BetaVideoCard(
   const { showToast } = useToast();
   const { link } = props;
   const onPress = useCallback(async () => {
-    void Haptics.selectionAsync();
-    track(SHARED_EVENTS.BetaVideoLinkClicked, {
-      climbUuid: link.climb_uuid,
-      platform: detectPlatform(link.link)?.name ?? null,
-    });
-    if (!(await openValidatedUrl(link.link, isBetaVideoUrl))) {
+    if (!(await openBetaLink(link))) {
       showToast(t('mobile.betaVideos.openError'), 'error');
     }
-  }, [link.climb_uuid, link.link, showToast, t]);
+  }, [link, showToast, t]);
   return <BetaVideoCardView {...props} onPress={onPress} />;
 });

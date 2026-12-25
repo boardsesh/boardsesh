@@ -31,7 +31,7 @@ async function watch(changes: Partial<ClimbVideo> = {}, from: Partial<VideoToWat
   openVideo({ video: shownRow(row(changes)), ...from });
   const view = render(<VideoScreen id="video-1" onClose={closed} />);
   await settled();
-  return { ...view, again: () => view.rerender(<VideoScreen id="video-1" onClose={closed} />) };
+  return { ...view, again: () => view.rerender(<VideoScreen id="video-1" onClose={() => closed()} />) };
 }
 /** It loads, and its first frame is there. */
 async function plays() {
@@ -333,7 +333,7 @@ describe('where it was filmed', () => {
   });
 
   it('keeps an admin on the report', async () => {
-    const askForLinks = async () => (await app.links()) as never;
+    const askForLinks = async (id: string) => (await app.links(id)) as never;
     await watch({ board: NAMED_BOARD }, { climb, board, review: { askForLinks } });
     expect(text()).toContain('Kilter Fullride · Blochaus');
     expect(screen.queryByRole('button', { name: 'Open Blochaus' })).toBeNull();

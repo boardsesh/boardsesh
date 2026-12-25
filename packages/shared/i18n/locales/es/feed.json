@@ -100,7 +100,8 @@
           "offline": "Sin conexión. La beta reciente vuelve a aparecer cuando recuperes la conexión.",
           "offlineMode": "El modo sin conexión está activado. La beta reciente vuelve a aparecer cuando lo desactives.",
           "unknownClimb": "Bloque desconocido",
-          "openClimb": "Abrir {{climb}}"
+          "openClimb": "Abrir {{climb}}",
+          "watchAll": "Ver todos"
         }
       }
     },

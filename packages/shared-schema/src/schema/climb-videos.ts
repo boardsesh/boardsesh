@@ -31,6 +31,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     "Posting is open to this climber. They may still have to accept the rules first."
     canPost: Boolean!
     canWatch: Boolean!
+    """
+    Comments on videos are on for this viewer. Signed out they can be read and not
+    written. Whoever writes one has to accept the rules first, as for a video.
+    """
+    commentsOpen: Boolean!
     "Whether they accepted the rules for videos that count now."
     rulesAccepted: Boolean!
     "The version that counts now. Send it with acceptClimbVideoRules."
@@ -148,6 +153,15 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     may still see that name. board is null then. setClimbVideoBoard takes it off.
     """
     namesLostBoard: Boolean!
+    "Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1."
+    likeCount: Int!
+    "Whether this viewer liked it. False signed out."
+    viewerLiked: Boolean!
+    """
+    How many comments and replies this viewer can read under it. 0 while commentsOpen is
+    false. Read them with comments: entityType climb_video, and the id.
+    """
+    commentCount: Int!
   }
 
   "Links to one video. They give access until they end, so never save or share them."
@@ -165,6 +179,54 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     "The video that the links are for."
     id: ID!
     playback: ClimbVideoPlayback!
+  }
+
+  "Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it."
+  enum ClimbVideoFeedReason {
+    "They tried the climb and never sent it."
+    TRIED
+    "They follow the climber."
+    FOLLOWED
+    "On their layout, within 5 degrees of the angle asked for and around what they send."
+    YOUR_LEVEL
+    YOUR_LAYOUT
+    YOUR_BOARD_TYPE
+  }
+
+  type ClimbVideoFeedItem {
+    video: ClimbVideo!
+    reason: ClimbVideoFeedReason!
+  }
+
+  "One page of videos on many climbs (docs/product/video-feed.md)."
+  type ClimbVideoFeed {
+    items: [ClimbVideoFeedItem!]!
+    "For the next page. Null on the last one."
+    endCursor: String
+    hasMore: Boolean!
+    "Enough is posted on this type of board for a place on Home. With false there are no items."
+    openForHome: Boolean!
+  }
+
+  extend enum SocialEntityType {
+    """
+    A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+    replies to those but not to a reply. addComment and updateComment on one can fail with
+    CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+    again) and CLIMB_VIDEO_POSTING_STOPPED.
+    """
+    climb_video
+  }
+
+  # Not in the main list, because the app has no words for it yet and its test wants
+  # them for every type there. Move it with those words (#9147).
+  extend enum NotificationType {
+    """
+    To the climber who posted a video: somebody commented on it, or replied to a comment
+    there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+    in the notification, and commentUuid says which comment.
+    """
+    comment_on_climb_video
   }
 
   extend type Query {
@@ -185,6 +247,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     once. One with nothing to watch is left out. More than 10 ids is an error.
     """
     climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
+    """
+    Videos on climbs of one type of board, for this viewer: what they haven't watched
+    first. The order is made with the first page and stays as it was then. At most 20 at a
+    time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+    layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+    """
+    climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
     "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
     climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }
@@ -207,5 +276,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     deleteClimbVideo(id: ID!): Boolean!
     "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
     setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+    """
+    Take somebody's comment off your own video. Replies to it stay, under an empty place,
+    as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+    for a comment that isn't on a video of yours.
+    """
+    removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
   }
 `;

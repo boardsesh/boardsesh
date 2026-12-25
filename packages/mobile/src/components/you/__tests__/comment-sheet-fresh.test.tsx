@@ -18,8 +18,11 @@ vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request 
 vi.mock('../../../lib/graphql/hooks/use-followed-authors', () => ({ useToggleAuthorFollow: () => ({}) }));
 vi.mock('../../../lib/graphql/hooks', () => import('../../../lib/graphql/hooks/use-social'));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../../hooks/use-scoped-sheet-error', () => ({
-  useScopedSheetError: () => ({ submitError: null, setSubmitError: () => {} }),
+vi.mock('../../comments/use-comment-actions', () => ({ useCommentActions: () => ({ act: () => {}, sheets: null }) }));
+vi.mock('../../comments/CommentOptions', () => ({ CommentOptions: () => null }));
+vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
+vi.mock('../../comments/use-write-comment', () => ({
+  useWriteComment: () => ({ send: () => {}, isSending: false, trouble: null, clearTrouble: () => {}, sheet: null }),
 }));
 vi.mock('../../privacy/use-publication-audience', () => ({ usePublicationAudience: () => ({}) }));
 vi.mock('../../privacy/PublicationAudiencePicker', () => ({ PublicationAudiencePicker: () => null }));

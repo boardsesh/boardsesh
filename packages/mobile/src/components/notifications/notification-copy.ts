@@ -156,6 +156,13 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return climb
         ? { textI18nKey: 'items.commentOnClimb', params: { actor, climb } }
         : { textI18nKey: 'items.commentOnClimbGeneric', params: { actor } };
+    case 'comment_on_climb_video':
+      if (commentBody) {
+        return { textI18nKey: 'items.commentOnClimbVideoWithBody', params: { actor, body: commentBody } };
+      }
+      return climb
+        ? { textI18nKey: 'items.commentOnClimbVideo', params: { actor, climb } }
+        : { textI18nKey: 'items.commentOnClimbVideoGeneric', params: { actor } };
     case 'comment_on_session':
       return commentBody
         ? { textI18nKey: 'items.commentOnSessionWithBody', params: { actor, body: commentBody } }
@@ -186,6 +193,10 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return { textI18nKey: 'items.voteOnTick', params: { actor } };
     case 'vote_on_comment':
       return { textI18nKey: 'items.voteOnComment', params: { actor } };
+    case 'vote_on_climb_video':
+      return climb
+        ? { textI18nKey: 'items.voteOnClimbVideo', params: { actor, climb } }
+        : { textI18nKey: 'items.voteOnClimbVideoGeneric', params: { actor } };
     case 'proposal_created':
       return isHide && climb
         ? { textI18nKey: 'items.proposalCreatedHide', params: { actor, climb } }

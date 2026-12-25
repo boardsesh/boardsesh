@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import type { BottomSheet } from '../sheet-presentation';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { PostHogMaskView } from 'posthog-react-native';
 import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from '../AccessibleBottomSheetTextInput';
 import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
 import type { useComments } from '../../lib/graphql/hooks';
@@ -14,7 +15,10 @@ import { InlineSheetError } from '../InlineSheetError';
 import { spacing, borderRadius } from '../../theme/tokens';
 import type { PresenterGroup } from '../../providers/sheet-presentation-provider';
 import { useTheme } from '../../providers/theme-provider';
+import { LONGEST_COMMENT } from '../../lib/comments/longest-comment';
 import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+/** How wide `renderAvatar` makes it. */
+export const AVATAR = 32;
 export type CommentSheetComment = NonNullable<ReturnType<typeof useComments>['data']>['comments'][number];
 export type CommentSheetViewProps = {
   sheetRef?: RefObject<BottomSheet | null>;
@@ -46,11 +50,15 @@ export type CommentSheetViewProps = {
   audiencePicker?: ReactNode;
   renderAvatar: (comment: CommentSheetComment) => ReactNode;
   renderAudienceControl: (comment: CommentSheetComment) => ReactNode;
+  /** The ⋯ at the end of a comment. */
+  renderOptions?: (comment: CommentSheetComment) => ReactNode;
   formatTime: (createdAt: string) => string;
   onChangeDraft: (draft: string) => void;
   onSubmit: () => void;
   onClose: () => void;
   onPresented?: () => void;
+  /** Sheets on top of this one. */
+  children?: ReactNode;
 };
 export function CommentSheetView({
   sheetRef,
@@ -75,11 +83,13 @@ export function CommentSheetView({
   audiencePicker,
   renderAvatar,
   renderAudienceControl,
+  renderOptions,
   formatTime,
   onChangeDraft,
   onSubmit,
   onClose,
   onPresented,
+  children,
 }: CommentSheetViewProps) {
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('you');
@@ -123,23 +133,31 @@ export function CommentSheetView({
         </Text>
       );
     }
-    return comments.map((comment) => (
-      <View key={comment.uuid} style={styles.commentRow}>
-        {renderAvatar(comment)}
-        <View style={styles.commentBody}>
-          <View style={styles.commentMeta}>
-            <Text variant="subheadline" style={styles.commentName}>
-              {comment.userDisplayName ?? t('mobile.unknownName')}
-            </Text>
-            <Text variant="caption2" color={systemColors.secondaryLabel}>
-              {formatTime(comment.createdAt)}
-            </Text>
+    return comments.map((comment) =>
+      comment.isDeleted ? (
+        // The replies under it are still there, for whoever can see those.
+        <Text key={comment.uuid} variant="subheadline" color={systemColors.secondaryLabel} style={styles.deleted}>
+          {tCommon('comment.deleted')}
+        </Text>
+      ) : (
+        <View key={comment.uuid} style={styles.commentRow}>
+          {renderAvatar(comment)}
+          <View style={styles.commentBody}>
+            <View style={styles.commentMeta}>
+              <Text variant="subheadline" style={styles.commentName}>
+                {comment.userDisplayName ?? t('mobile.unknownName')}
+              </Text>
+              <Text variant="caption2" color={systemColors.secondaryLabel}>
+                {formatTime(comment.createdAt)}
+              </Text>
+            </View>
+            <Text variant="subheadline">{comment.body}</Text>
+            {renderAudienceControl(comment)}
           </View>
-          <Text variant="subheadline">{comment.body}</Text>
-          {renderAudienceControl(comment)}
+          {renderOptions?.(comment)}
         </View>
-      </View>
-    ));
+      ),
+    );
   };
   return (
     <Sheet
@@ -165,6 +183,7 @@ export function CommentSheetView({
                 placeholderTextColor={systemColors.tertiaryLabel}
                 value={draft}
                 onChangeText={onChangeDraft}
+                maxLength={LONGEST_COMMENT}
                 multiline
               />
               <PressableSurface
@@ -172,6 +191,7 @@ export function CommentSheetView({
                 disabled={draft.trim().length === 0 || isPending}
                 style={styles.send}
                 accessibilityRole="button"
+                accessibilityLabel={tCommon('comment.submit')}
               >
                 <Icon
                   name="send.fill"
@@ -193,7 +213,9 @@ export function CommentSheetView({
         </Text>
       )}
       {lead}
-      {renderCommentList()}
+      {/* Nobody reads what people wrote in a recording of the app. The field has its own mask. */}
+      <PostHogMaskView>{renderCommentList()}</PostHogMaskView>
+      {children}
     </Sheet>
   );
 }
@@ -209,6 +231,8 @@ const createStyles = (textStyles: TypographyScale) =>
       paddingHorizontal: spacing[4],
       paddingVertical: spacing[2],
     },
+    /** Without a face, but in line with the names. */
+    deleted: { paddingLeft: spacing[4] + AVATAR + spacing[3], paddingRight: spacing[4], paddingVertical: spacing[2] },
     commentBody: { flex: 1, gap: 2 },
     commentMeta: { flexDirection: 'row', alignItems: 'baseline', gap: spacing[2] },
     commentName: { fontWeight: '600' },

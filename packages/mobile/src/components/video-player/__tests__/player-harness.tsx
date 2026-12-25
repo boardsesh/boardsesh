@@ -6,7 +6,10 @@ import { app } from './fake-app';
 // The player with a video in it, and everything around it as a stand-in. Import this before anything of the
 // app: it is what puts the stand-ins in place.
 
-vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('react-native', async () => ({
+  ...(await import('../../video-post/__tests__/fake-native')).reactNative,
+  FlatList: (await import('./fake-list')).PageList,
+}));
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
   default: { View: (await import('../../video-post/__tests__/fake-native')).Box },
@@ -23,7 +26,6 @@ vi.mock('expo-video', async () => ({
 }));
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => <i data-testid="fade" /> }));
-vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
 vi.mock('expo-router', () => ({
   router: { push: (to: unknown) => void app.pushed.push(to) },
   useIsFocused: () => app.focused,
@@ -33,7 +35,9 @@ vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
 }));
 vi.mock('@tanstack/react-query', () => {
-  const client = { invalidateQueries: async () => {} };
+  const client = {
+    invalidateQueries: async ({ queryKey }: { queryKey: string[] }) => void app.refreshed.push(queryKey[0]),
+  };
   return { useQueryClient: () => client };
 });
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
@@ -53,9 +57,17 @@ vi.mock('../../../lib/climb-share-link', () => ({
     url: `https://www/${climb.uuid}/${board.angle}`,
   }),
 }));
+vi.mock('../../../lib/analytics', async () => (await import('./fake-app')).modules.analytics);
+vi.mock('../../../lib/consent-state', async () => (await import('./fake-app')).modules.consent);
+vi.mock('../../../lib/connectivity/metered', async () => (await import('./fake-app')).modules.metered);
+vi.mock('../../../lib/connectivity/connectivity-store', async () => (await import('./fake-app')).modules.connectivity);
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
+vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.hooks);
+vi.mock('../../../lib/haptics', async () => (await import('./fake-app')).modules.haptics);
 vi.mock('../../../lib/video-post/climb-video-requests', async () => (await import('./fake-app')).modules.requests);
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
+vi.mock('../../../lib/video-watches/video-watches', async () => (await import('./fake-app')).modules.watches);
+vi.mock('../../../providers/auth-provider', async () => (await import('./fake-app')).modules.auth);
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);
@@ -68,6 +80,19 @@ vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app
 vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-app')).modules.topBar);
 vi.mock('../../AppMenu', async () => (await import('./fake-sheets')).sheets.AppMenu);
 vi.mock('../../ChromeIconButton', async () => (await import('./fake-app')).modules.chrome);
+vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-app')).modules.betaVideos);
+vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
+vi.mock('../../play-drawer/open-beta-link', async () => (await import('./fake-app')).modules.openLink);
+vi.mock('../../play-drawer/BetaVideoCardView', async () => (await import('./fake-app')).modules.linkCard);
+vi.mock('../../comments/use-write-comment', () => {
+  const idle = { closeRules: () => {}, sheet: null };
+  return { useWriteComment: () => idle };
+});
+vi.mock('../../video-comments/CommentsPanel', async () => (await import('./fake-app')).modules.comments);
+vi.mock('../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ commentsOpen: app.commentsOpen }),
+}));
+vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/video-post-target', () => ({
   videoPostTarget: ({ uuid, difficulty }: Climb) => `${uuid} at ${difficulty}, from the climb`,
   targetWithoutClimb: ({ uuid }: { uuid: string }) => `${uuid}, from a profile`,
@@ -78,6 +103,7 @@ vi.mock('../../Avatar', () => ({
   ),
 }));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);
+vi.mock('../../TextAction', async () => (await import('./fake-app')).modules.textAction);
 vi.mock('../../Icon', async () => (await import('../../video-post/__tests__/fake-native')).controls.Icon);
 vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children: ReactNode }) => children,
@@ -106,5 +132,5 @@ vi.mock('../ShareReelStep', () => ({
 vi.mock('../use-change-board', async () => (await import('./fake-app')).modules.changeBoard);
 vi.mock('../use-video-trust', async () => (await import('./fake-app')).modules.trust);
 vi.mock('../use-compare-video', () => ({
-  useCompareVideo: () => ({ start: app.compare, isGetting: false, cancel: () => {} }),
+  useCompareVideo: () => ({ isOffered: app.compare !== null, start: app.compare, isGetting: false, cancel: () => {} }),
 }));

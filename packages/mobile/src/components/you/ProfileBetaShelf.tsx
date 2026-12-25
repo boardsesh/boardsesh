@@ -1,22 +1,14 @@
 import { memo, useCallback } from 'react';
 import { useBetaShelfCollapse } from '../../lib/beta-shelf-collapse';
-import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
+import { useOpenClimberVideo } from '../climb-videos/use-open-climber-video';
 import { useUserVideos, type UserVideoItem } from '../climb-videos/use-user-videos';
 import { BetaVideoCard } from '../play-drawer/BetaVideoCard';
-import { openVideo } from '../video-player/open-video';
 import { ProfileBetaShelfView } from './ProfileBetaShelfView';
 
 const ON_THEIR_PAGE = { page: 'climber', isNamedBelow: false } as const;
-const open = (video: ShownVideo) => openVideo({ video });
 const keyOf = ({ key }: UserVideoItem) => key;
-const renderCard = ({ item }: { item: UserVideoItem }) =>
-  item.kind === 'video' ? (
-    <HostedVideoCard video={item.video} size="compact" on={ON_THEIR_PAGE} onOpen={open} />
-  ) : (
-    <BetaVideoCard link={item.link.betaLink} size="compact" />
-  );
 
 type ProfileBetaShelfProps = {
   /** The climber whose beta videos to show (own id on the You tab). */
@@ -37,6 +29,16 @@ export const ProfileBetaShelf = memo(function ProfileBetaShelf({ userId }: Profi
   // together. Covered by `__tests__/profile-beta-shelf-collapse.test.tsx`.
   const { items, isLoading, isLoadingMore, loadMore } = useUserVideos(userId);
   const { expanded, toggle } = useBetaShelfCollapse();
+  const open = useOpenClimberVideo(userId, items);
+  const renderCard = useCallback(
+    ({ item }: { item: UserVideoItem }) =>
+      item.kind === 'video' ? (
+        <HostedVideoCard video={item.video} size="compact" on={ON_THEIR_PAGE} onOpen={open} />
+      ) : (
+        <BetaVideoCard link={item.link.betaLink} size="compact" />
+      ),
+    [open],
+  );
 
   const handleSeeAll = useCallback(() => {
     router.push({ pathname: '/users/[userId]/beta', params: { userId } });

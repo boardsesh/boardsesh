@@ -55,7 +55,8 @@ type ConsentContextValue = {
   /** For `ConsentBanner` only. */
   reportPromptShowing: (showing: boolean) => void;
   syncFailed: boolean;
-  decide: (choice: AnalyticsConsentChoice) => Promise<void>;
+  /** `copyVersion` goes with a screen that shows the full text (`ConsentDisclosures`), and is left out elsewhere. */
+  decide: (choice: AnalyticsConsentChoice, copyVersion?: number) => Promise<void>;
   openChoices: () => void;
   closeChoices: () => void;
 };
@@ -174,9 +175,9 @@ export function ConsentStateProvider({
     };
   }, [coordinator]);
   const decide = useCallback(
-    async (choice: AnalyticsConsentChoice) => {
+    async (choice: AnalyticsConsentChoice, copyVersion?: number) => {
       setSyncFailed(false);
-      await coordinator.decide(choice, 'web');
+      await coordinator.decide(choice, 'web', copyVersion);
     },
     [coordinator],
   );

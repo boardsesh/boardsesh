@@ -362,6 +362,8 @@ export type AppSettings = {
   logbookCompareOfferShown: boolean;
   /** The video editor's tabs. `null` while they match the defaults. ONLY through `editorTabsStore`. */
   videoEditorTabsV1: SectionLayoutRecord | null;
+  /** The buttons beside a video posted here. `null` while they match the defaults. ONLY through `videoRailStore`. */
+  videoRailButtonsV1: SectionLayoutRecord | null;
   /** What is on a video before anything is added. Read through `sanitiseFirstSticker`. */
   videoFirstSticker: FirstSticker;
   /** The player's ⏮ and ⏭. Off frees their slots for other actions; swiping still moves. */

@@ -19,7 +19,7 @@ import {
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { countComments } from '../shared/comment-counts';
-import { commentNotBlockedCondition } from '../shared/comment-privacy';
+import { commentInSightCondition } from '../shared/comment-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
 import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
@@ -329,8 +329,8 @@ export const tickQueries = {
               .from(dbSchema.voteCounts)
               .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids))),
             // The logs are the viewer's own, and whoever owns an item reads every
-            // comment on it, except across a block.
-            countComments('tick', tickUuids, commentNotBlockedCondition(userId)),
+            // comment on it, except across a block and the ones they reported.
+            countComments('tick', tickUuids, commentInSightCondition(userId)),
           ]).catch(logFailedRead)
         : [[], new Map<string, number>()];
 

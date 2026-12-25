@@ -55,8 +55,8 @@ export const viewAt = ({ at, rate }: Opening): DeckView => ({
 const NOTHING_LEFT = 0.1;
 
 type DeckListener = {
-  /** Every report. `steady` is false when the playhead jumped or stands still. */
-  onClock: (playhead: number, steady: boolean) => void;
+  /** Every report. `steady` is false when the playhead jumped or stands still. `rate` is the speed they chose. */
+  onClock: (playhead: number, steady: boolean, rate: number) => void;
   /** Only when something a climber can read has changed. */
   onView: (view: DeckView) => void;
 };
@@ -216,7 +216,7 @@ export class CompareDeck {
     }
 
     const { playhead } = this;
-    this.listener.onClock(playhead, state.phase === 'running' && !seeking);
+    this.listener.onClock(playhead, state.phase === 'running' && !seeking, state.rate);
     const dot = this.timeline.dots.findIndex((time) => Math.abs(time - playhead) < ON_THE_DOT);
     const view: DeckView = {
       phase: state.phase,

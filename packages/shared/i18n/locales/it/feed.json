@@ -100,7 +100,8 @@
           "offline": "Nessun segnale. Le beta fresche tornano quando sei di nuovo online.",
           "offlineMode": "La modalità offline è attiva. Le beta fresche tornano quando la disattivi.",
           "unknownClimb": "Blocco sconosciuto",
-          "openClimb": "Apri {{climb}}"
+          "openClimb": "Apri {{climb}}",
+          "watchAll": "Guarda tutti"
         }
       }
     },

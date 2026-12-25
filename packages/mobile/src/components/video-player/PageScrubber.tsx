@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { storyColors } from '../story-player/story-palette';
 import { formatClock } from '../video-compare/format-clock';
 import { useScrub } from '../video-compare/use-scrub';
+import { MOVED } from './use-page-gestures';
 
 /** The finger gets most of its room above the line, where there is no button to hit instead. */
 export const SCRUBBER_ABOVE = 34;
@@ -20,6 +21,8 @@ type PageScrubberProps = {
   loop: readonly [number, number] | null;
   /** Thicker, with something to hold on to. */
   isBig: boolean;
+  /** Not the page in front. */
+  disabled: boolean;
   onGrab: () => void;
   onSeek: (to: number) => void;
   onRelease: () => void;
@@ -34,6 +37,7 @@ export function PageScrubber({
   elapsed,
   loop,
   isBig,
+  disabled,
   onGrab,
   onSeek,
   onRelease,
@@ -42,7 +46,17 @@ export function PageScrubber({
 }: PageScrubberProps) {
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const gesture = useScrub({ width, total, stops: NO_STOPS, onGrab, onSeek, onRelease, onCutOff });
+  const gesture = useScrub({
+    isEnabled: !disabled,
+    yieldsAt: MOVED,
+    width,
+    total,
+    stops: NO_STOPS,
+    onGrab,
+    onSeek,
+    onRelease,
+    onCutOff,
+  });
   const playedStyle = useAnimatedStyle(() => ({ width: total > 0 ? (playhead.value / total) * width : 0 }));
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: total > 0 ? (playhead.value / total) * width : 0 }],

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getHttpClient } from '../client';
+import { PROFILE_ADMIN_FLAG_QUERY_KEY } from '../query-keys';
 import { GET_PROFILE_ADMIN_FLAG, type GetProfileAdminFlagQueryResponse } from '../operations';
 
 /**
@@ -13,7 +14,7 @@ import { GET_PROFILE_ADMIN_FLAG, type GetProfileAdminFlagQueryResponse } from '.
  */
 export function useIsAdmin(options?: { enabled?: boolean }): { isAdmin: boolean; isLoading: boolean } {
   const query = useQuery({
-    queryKey: ['profileAdminFlag'],
+    queryKey: PROFILE_ADMIN_FLAG_QUERY_KEY,
     queryFn: () => getHttpClient().request<GetProfileAdminFlagQueryResponse>(GET_PROFILE_ADMIN_FLAG),
     select: (data) => data.profile?.isAdmin ?? false,
     enabled: options?.enabled ?? true,

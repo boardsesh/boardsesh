@@ -6,10 +6,18 @@ import { nearestStop } from './nearest-stop';
 
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
+/** Points sideways that make a drag. */
+const SLOP = 4;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
 export const SEEK_EVERY_MS = 60;
 
 type Scrub = {
+  isEnabled?: boolean;
+  /**
+   * For a track on pages that turn up and down. This far up or down first is a swipe, and not a drag any more.
+   * A drag takes as much sideways, or it would win from every swipe that is a bit slanted.
+   */
+  yieldsAt?: number;
   /** Room beside the track that takes a finger too, for a thumb at either end. */
   gutter?: number;
   /** Points wide, and the seconds that stands for. */
@@ -30,6 +38,8 @@ type Scrub = {
 
 /** Drag or tap along a track to move through a video. */
 export function useScrub({
+  isEnabled = true,
+  yieldsAt,
   gutter = 0,
   width,
   total,
@@ -67,8 +77,10 @@ export function useScrub({
         runOnJS(onSeek)(to);
       }
     };
+    const slop = yieldsAt ?? SLOP;
     const drag = Gesture.Pan()
-      .activeOffsetX([-4, 4])
+      .enabled(isEnabled)
+      .activeOffsetX([-slop, slop])
       .onStart(({ x }) => {
         isHeld.value = true;
         if (onGrab) {
@@ -87,15 +99,36 @@ export function useScrub({
           runOnJS(done)();
         }
       });
-    const tap = Gesture.Tap().onEnd(({ x }) => {
-      const stop = nearestStop(places, Math.min(width, Math.max(0, x - gutter)), STOP_REACH);
-      if (stop !== -1 && onStop) {
-        runOnJS(hapticSelection)();
-        runOnJS(onStop)(stop);
-      } else {
-        seekTo(x, true);
-      }
-    });
+    if (yieldsAt !== undefined) {
+      drag.failOffsetY([-yieldsAt, yieldsAt]);
+    }
+    const tap = Gesture.Tap()
+      .enabled(isEnabled)
+      .onEnd(({ x }) => {
+        const stop = nearestStop(places, Math.min(width, Math.max(0, x - gutter)), STOP_REACH);
+        if (stop !== -1 && onStop) {
+          runOnJS(hapticSelection)();
+          runOnJS(onStop)(stop);
+        } else {
+          seekTo(x, true);
+        }
+      });
     return Gesture.Race(drag, tap);
-  }, [gutter, width, stops, onStop, total, follow, onGrab, onSeek, onRelease, onCutOff, isHeld, lastStop, lastSeek]);
+  }, [
+    isEnabled,
+    yieldsAt,
+    gutter,
+    width,
+    stops,
+    onStop,
+    total,
+    follow,
+    onGrab,
+    onSeek,
+    onRelease,
+    onCutOff,
+    isHeld,
+    lastStop,
+    lastSeek,
+  ]);
 }

@@ -26,6 +26,7 @@ export function notificationIconName(type: NotificationType): IconName {
     case 'comment_reply':
     case 'comment_on_tick':
     case 'comment_on_climb':
+    case 'comment_on_climb_video':
     case 'comment_on_session':
     case 'comment_on_playlist':
     case 'comment_on_board':
@@ -34,6 +35,9 @@ export function notificationIconName(type: NotificationType): IconName {
     case 'vote_on_tick':
     case 'vote_on_comment':
       return 'hand.thumbsup';
+    case 'vote_on_climb_video':
+      // The heart they pressed.
+      return 'favorite.fill';
     case 'proposal_created':
     case 'proposal_approved':
     case 'proposal_rejected':

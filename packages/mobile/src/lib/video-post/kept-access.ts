@@ -26,6 +26,7 @@ export function readKeptAccess(account: string): ClimbVideoAccess | null {
     return {
       canPost: kept.canPost === true,
       canWatch: kept.canWatch === true,
+      commentsOpen: kept.commentsOpen === true,
       rulesAccepted: kept.rulesAccepted === true,
       rulesVersion: typeof kept.rulesVersion === 'number' ? kept.rulesVersion : 0,
       postingStopped: kept.postingStopped === true,
@@ -36,8 +37,8 @@ export function readKeptAccess(account: string): ClimbVideoAccess | null {
 }
 
 export function keepAccess(account: string, access: ClimbVideoAccess): void {
-  const { canPost, canWatch, rulesAccepted, rulesVersion, postingStopped } = access;
-  const kept: KeptAccess = { account, canPost, canWatch, rulesAccepted, rulesVersion, postingStopped };
+  const { canPost, canWatch, commentsOpen, rulesAccepted, rulesVersion, postingStopped } = access;
+  const kept: KeptAccess = { account, canPost, canWatch, commentsOpen, rulesAccepted, rulesVersion, postingStopped };
   try {
     storage().set(KEY, JSON.stringify(kept));
   } catch {

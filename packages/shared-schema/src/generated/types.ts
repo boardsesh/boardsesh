@@ -2530,6 +2530,11 @@ export type ClimbVideo = {
   climbName?: Maybe<Scalars['String']['output']>;
   climbUuid: Scalars['String']['output'];
   climber: ClimbVideoClimber;
+  /**
+   * How many comments and replies this viewer can read under it. 0 while commentsOpen is
+   * false. Read them with comments: entityType climb_video, and the id.
+   */
+  commentCount: Scalars['Int']['output'];
   /** The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb. */
   difficulty?: Maybe<Scalars['String']['output']>;
   /** The part that was kept, once the video is READY. So are the sizes, which are of the largest file. */
@@ -2543,6 +2548,8 @@ export type ClimbVideo = {
   isMirror: Scalars['Boolean']['output'];
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
+  likeCount: Scalars['Int']['output'];
   /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
@@ -2563,6 +2570,8 @@ export type ClimbVideo = {
    */
   removedUntil?: Maybe<Scalars['String']['output']>;
   state: ClimbVideoState;
+  /** Whether this viewer liked it. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
   width?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -2572,6 +2581,11 @@ export type ClimbVideoAccess = {
   /** Posting is open to this climber. They may still have to accept the rules first. */
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
+  /**
+   * Comments on videos are on for this viewer. Signed out they can be read and not
+   * written. Whoever writes one has to accept the rules first, as for a video.
+   */
+  commentsOpen: Scalars['Boolean']['output'];
   /** An admin stopped this climber posting. canPost is false too. */
   postingStopped: Scalars['Boolean']['output'];
   /** Whether they accepted the rules for videos that count now. */
@@ -2638,6 +2652,34 @@ export type ClimbVideoFailure =
   | 'TOO_LONG'
   | 'UNREADABLE';
 
+/** One page of videos on many climbs (docs/product/video-feed.md). */
+export type ClimbVideoFeed = {
+  __typename?: 'ClimbVideoFeed';
+  /** For the next page. Null on the last one. */
+  endCursor?: Maybe<Scalars['String']['output']>;
+  hasMore: Scalars['Boolean']['output'];
+  items: Array<ClimbVideoFeedItem>;
+  /** Enough is posted on this type of board for a place on Home. With false there are no items. */
+  openForHome: Scalars['Boolean']['output'];
+};
+
+export type ClimbVideoFeedItem = {
+  __typename?: 'ClimbVideoFeedItem';
+  reason: ClimbVideoFeedReason;
+  video: ClimbVideo;
+};
+
+/** Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it. */
+export type ClimbVideoFeedReason =
+  /** They follow the climber. */
+  | 'FOLLOWED'
+  /** They tried the climb and never sent it. */
+  | 'TRIED'
+  | 'YOUR_BOARD_TYPE'
+  | 'YOUR_LAYOUT'
+  /** On their layout, within 5 degrees of the angle asked for and around what they send. */
+  | 'YOUR_LEVEL';
+
 /** What a climb_video_* notification is about. The climb is in the notification itself. */
 export type ClimbVideoNotice = {
   __typename?: 'ClimbVideoNotice';
@@ -2647,6 +2689,24 @@ export type ClimbVideoNotice = {
   reportOutcome?: Maybe<ClimbVideoReportOutcome>;
   /** Find the video with climbVideos on the climb of the notification. It can be gone by now. */
   videoId: Scalars['ID']['output'];
+};
+
+/** All on until the climber switches one off. Saved with the account, for all their phones. */
+export type ClimbVideoNotificationSettings = {
+  __typename?: 'ClimbVideoNotificationSettings';
+  /** A push for the same. The value stays while comments is off, and does nothing then. */
+  commentPushes: Scalars['Boolean']['output'];
+  /** Comments on their videos and replies to their comments on any video, in the inbox. Off means no push either. */
+  comments: Scalars['Boolean']['output'];
+  /** Likes on their videos, in the inbox. Never a push. */
+  likes: Scalars['Boolean']['output'];
+};
+
+/** Only what changes. What is left out or null stays as it is. */
+export type ClimbVideoNotificationSettingsInput = {
+  commentPushes?: InputMaybe<Scalars['Boolean']['input']>;
+  comments?: InputMaybe<Scalars['Boolean']['input']>;
+  likes?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Links to one video. They give access until they end, so never save or share them. */
@@ -2779,6 +2839,29 @@ export type ClimbVideoUpload = {
   uploadedParts: Array<Scalars['Int']['output']>;
   /** One link per part, in order. Empty once nothing is left to send. */
   urls: Array<Scalars['String']['output']>;
+};
+
+/**
+ * One look at one video. Send each look once it is over, with what happened since the
+ * last one that was sent. The same look twice, with the same watchedAt, counts once, so
+ * never change a watchedAt before sending it again.
+ * Leave out everything after watchedAt while the climber doesn't allow analytics. The
+ * server saves that part only when their account allows it too.
+ */
+export type ClimbVideoWatchInput = {
+  /** The furthest point they saw, in milliseconds of the video. */
+  furthestMs?: InputMaybe<Scalars['Int']['input']>;
+  /** The video. */
+  id: Scalars['ID']['input'];
+  openedClimb?: InputMaybe<Scalars['Boolean']['input']>;
+  putOnBoard?: InputMaybe<Scalars['Boolean']['input']>;
+  /** How often it started over by itself or was played again. */
+  replays?: InputMaybe<Scalars['Int']['input']>;
+  slowedDown?: InputMaybe<Scalars['Boolean']['input']>;
+  /** When this look ended by the phone's clock, as an ISO 8601 time with milliseconds. */
+  watchedAt: Scalars['String']['input'];
+  /** How long it played during this look, slow motion in real time. */
+  watchedMs?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** One climber's report of another. For admins. */
@@ -3303,6 +3386,75 @@ export type CommentDeleted = {
 
 /** Union of possible comment update events. */
 export type CommentEvent = CommentAdded | CommentDeleted | CommentUpdated;
+
+/** One climber's report of a comment. For admins. */
+export type CommentReport = {
+  __typename?: 'CommentReport';
+  /** The words the reporter read. Null when they are still the same. */
+  bodyThen?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<CommentReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type CommentReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the comment away for everybody. */
+  | 'REMOVE';
+
+/** What is wrong with a comment. */
+export type CommentReportReason =
+  /** Hate, threats or bullying. */
+  | 'ABUSE'
+  /** About a child, or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Nudity or sex. */
+  | 'SEXUAL'
+  | 'SPAM';
+
+/** A comment with a report that waits for an admin. */
+export type CommentReviewItem = {
+  __typename?: 'CommentReviewItem';
+  author: ClimbVideoClimber;
+  /** The words now. Null when its author deleted it, or whatever it was on is gone. */
+  body?: Maybe<Scalars['String']['output']>;
+  commentUuid: Scalars['ID']['output'];
+  /** Null when the comment is gone. */
+  commentedAt?: Maybe<Scalars['String']['output']>;
+  entityId: Scalars['String']['output'];
+  /** What the comment is on. */
+  entityType: SocialEntityType;
+  /** An admin stopped the author posting videos and commenting on them. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** The words of the comment that this one answers, while both are there. */
+  repliesTo?: Maybe<Scalars['String']['output']>;
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<CommentReport>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type CommentReviewPage = {
+  __typename?: 'CommentReviewPage';
+  items: Array<CommentReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every comment that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
+};
 
 /** Event when a comment is updated. */
 export type CommentUpdated = {
@@ -5817,6 +5969,11 @@ export type GroupedNotification = {
   climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The newest comment in the group, so an app can open the thread at it. Only for
+   * comments and replies on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the most recent notification was created */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -5828,6 +5985,8 @@ export type GroupedNotification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether all notifications in the group are read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for deep-linking to a specific proposal) */
@@ -7588,6 +7747,8 @@ export type Mutation = {
    * sent since. At most 10 a minute.
    */
   clearClimbLater: Scalars['Int']['output'];
+  /** Forget every video you watched. The history stays on or off, as it was. */
+  clearClimbVideoWatches: Scalars['Boolean']['output'];
   /**
    * Clear a gym or board's human-curation freeze (global admin only). This does
    * not run a source sync, reverse ownership, or restore a soft-deleted row; it
@@ -7995,7 +8156,10 @@ export type Mutation = {
    * behind, because other people's ticks point at them.
    */
   purgeDeletedSprayWallPhotos: SprayWallPhotoPurgeResult;
-  /** HTTP cron credentials only. Deletes user_activity_days rows older than 60 days. */
+  /**
+   * HTTP cron credentials only. Deletes user_activity_days rows older than 60 days, which
+   * rowsDeleted counts, and climb_video_watches rows older than 180 days.
+   */
   purgeExpiredUserActivity: UserActivityPurgeResult;
   /**
    * Move a gym's ownership to another account (global admin only) — a sold gym,
@@ -8073,6 +8237,12 @@ export type Mutation = {
   removeClimbLater: Scalars['Boolean']['output'];
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
+  /**
+   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
+   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+   * for a comment that isn't on a video of yours.
+   */
+  removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
   removeCompEntrant: CompSetup;
   /** Remove a judge. Hosts only. */
@@ -8173,6 +8343,14 @@ export type Mutation = {
    * cannot open. A note has at most 500 characters, and at least 10 for OTHER.
    */
   reportClimber: Scalars['Boolean']['output'];
+  /**
+   * Report a comment. It is gone for the reporter at once and for good, with everything
+   * under it. For everybody else nothing changes until an admin decides. Once per
+   * comment, and true as well when they reported it before.
+   * BAD_USER_INPUT for their own comment, NOT_FOUND for one they cannot read. A note has
+   * at most 500 characters, and at least 10 for OTHER.
+   */
+  reportComment: Scalars['Boolean']['output'];
   /** Report a problem with a gym listing. Same rules as reportBoard. */
   reportGym: DirectoryReportSubmitResult;
   /**
@@ -8318,6 +8496,13 @@ export type Mutation = {
    * DEALT_WITH needs a note, at most 500 characters.
    */
   resolveClimberReports: Scalars['Boolean']['output'];
+  /**
+   * For admins. REMOVE deletes the comment and answers every report on it. KEEP answers
+   * the ones up to the last that the admin saw. Later ones keep waiting, and so does the
+   * comment then.
+   * COMMENT_REPORTS_CHANGED when none of them waits any more: load the queue again.
+   */
+  resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
@@ -8366,6 +8551,16 @@ export type Mutation = {
   saveAuroraCredential: AuroraCredentialStatus;
   /** Save a new climb for an Aurora-style board. */
   saveClimb: SaveClimbResult;
+  /**
+   * Remember that you watched these, at most 50 at a time. Always true. Videos that you
+   * may not watch, your own and ids that never were are left out without saying so, and
+   * with the history off all of them are.
+   *
+   * sentAt is what the phone's clock says at the moment this request leaves, again an ISO
+   * 8601 time with milliseconds. Take it anew for every try, also when the same watches
+   * are sent again: it shows how far the phone's clock is off.
+   */
+  saveClimbVideoWatches: Scalars['Boolean']['output'];
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
   /**
@@ -8396,6 +8591,8 @@ export type Mutation = {
   setClimbFromLedPositions: ClimbMatchResult;
   /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
   setClimbVideoBoard: ClimbVideo;
+  /** Gives back all three as they are now. What is in the inbox already stays. */
+  setClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
   setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
@@ -8517,6 +8714,8 @@ export type Mutation = {
    * must be `classic` or `aura`.
    */
   setSprayWallRenderSettings: SprayWall;
+  /** Switch the history on or off, and get how it is now. Off also clears it. */
+  setVideoWatchHistory: Scalars['Boolean']['output'];
   /** Setter override: directly set community status for your own climb. */
   setterOverrideCommunityStatus: ClimbCommunityStatus;
   /** Drop the live rung; goes on it stop counting and nothing is live until advanceCompRung. Hosts only. */
@@ -9427,6 +9626,11 @@ export type MutationRemoveClimbVideoFromWallArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveCommentFromClimbVideoArgs = {
+  commentUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveCompEntrantArgs = {
   entrantUuid: Scalars['ID']['input'];
 };
@@ -9555,6 +9759,13 @@ export type MutationReportClimberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportCommentArgs = {
+  commentUuid: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: CommentReportReason;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportGymArgs = {
   input: ReportGymInput;
 };
@@ -9678,6 +9889,13 @@ export type MutationResolveClimberReportsArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationResolveCommentReportsArgs = {
+  commentUuid: Scalars['ID']['input'];
+  decision: CommentReportDecision;
+  upTo: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationResolveDirectoryReportArgs = {
   input: ResolveDirectoryReportInput;
 };
@@ -9760,6 +9978,12 @@ export type MutationSaveClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSaveClimbVideoWatchesArgs = {
+  sentAt: Scalars['String']['input'];
+  watches: Array<ClimbVideoWatchInput>;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSaveMoonBoardClimbArgs = {
   input: SaveMoonBoardClimbInput;
 };
@@ -9815,6 +10039,11 @@ export type MutationSetClimbFromLedPositionsArgs = {
 export type MutationSetClimbVideoBoardArgs = {
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoNotificationSettingsArgs = {
+  input: ClimbVideoNotificationSettingsInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -9963,6 +10192,11 @@ export type MutationSetSprayWallHiddenArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSetSprayWallRenderSettingsArgs = {
   input: SetSprayWallRenderSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetVideoWatchHistoryArgs = {
+  enabled: Scalars['Boolean']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -10426,6 +10660,11 @@ export type Notification = {
   climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body (for comment notifications) */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The comment this is about, so an app can open the thread at it. Only for a comment
+   * or a reply on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the notification was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -10437,6 +10676,8 @@ export type Notification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether the notification has been read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for proposal notifications, to deep-link to the specific proposal) */
@@ -10523,6 +10764,12 @@ export type NotificationType =
   | 'climber_report_answered'
   | 'comment_on_board'
   | 'comment_on_climb'
+  /**
+   * To the climber who posted a video: somebody commented on it, or replied to a comment
+   * there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+   * in the notification, and commentUuid says which comment.
+   */
+  | 'comment_on_climb_video'
   | 'comment_on_gym'
   | 'comment_on_playlist'
   | 'comment_on_session'
@@ -10546,6 +10793,7 @@ export type NotificationType =
   | 'proposal_vote'
   | 'referral_milestone'
   | 'spray_wall_detection_completed'
+  | 'vote_on_climb_video'
   | 'vote_on_comment'
   | 'vote_on_tick'
   | 'year_recap_ready';
@@ -12432,6 +12680,14 @@ export type Query = {
   climbVideoAccess: ClimbVideoAccess;
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
+  /**
+   * Videos on climbs of one type of board, for this viewer: what they haven't watched
+   * first. The order is made with the first page and stays as it was then. At most 20 at a
+   * time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+   * layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+   */
+  climbVideoFeed: ClimbVideoFeed;
+  climbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
   /**
@@ -12475,6 +12731,11 @@ export type Query = {
    * order, it never grants access to it. Requires authentication.
    */
   cncOrder?: Maybe<CncOrder>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a comment by
+   * the admin who asks: a report about one waits for another admin.
+   */
+  commentReports: CommentReviewPage;
   /** Get comments for an entity. */
   comments: CommentConnection;
   /** Get all community role assignments. */
@@ -13360,6 +13621,13 @@ export type Query = {
   userTicks: Array<Tick>;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
+  /**
+   * Whether we also keep how you watch them. Only with the history on, and with an Allow to
+   * analytics whose text said so.
+   */
+  videoWatchDetail: Scalars['Boolean']['output'];
+  /** Whether we remember which videos you watch. On until you switch it off. */
+  videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
   voteSummary: VoteSummary;
 };
@@ -13740,6 +14008,15 @@ export type QueryClimbVideoBoardsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryClimbVideoFeedArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  first?: InputMaybe<Scalars['Int']['input']>;
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryClimbVideoPlaybackArgs = {
   id: Scalars['ID']['input'];
 };
@@ -13787,6 +14064,12 @@ export type QueryCncLayoutArgs = {
 /** Root query type for all read operations. */
 export type QueryCncOrderArgs = {
   licenceId: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryCommentReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -16573,6 +16856,11 @@ export type SetAnalyticsConsentInput = {
    * back and nothing is written. Omitted or false keeps a denial unconditional.
    */
   conditional?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * The CONSENT_COPY_VERSION of the text a grant answered. Leave it out where that text
+   * wasn't shown: the grant then doesn't cover what only a newer text names.
+   */
+  copyVersion?: InputMaybe<Scalars['Int']['input']>;
   /** web, ios or android. */
   source: Scalars['String']['input'];
   /** The CONSENT_VERSION the client asked under. A positive integer. */
@@ -17037,6 +17325,13 @@ export type SmartPlaylistType =
 export type SocialEntityType =
   | 'board'
   | 'climb'
+  /**
+   * A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+   * replies to those but not to a reply. addComment and updateComment on one can fail with
+   * CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+   * again) and CLIMB_VIDEO_POSTING_STOPPED.
+   */
+  | 'climb_video'
   | 'comment'
   | 'gym'
   | 'playlist_climb'
@@ -19149,7 +19444,7 @@ export type VoteInput = {
   entityId: Scalars['String']['input'];
   /** Entity type to vote on */
   entityType: SocialEntityType;
-  /** Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it. */
+  /** Use +1 to like a session, a tick or a video. Other entities accept +1 or -1. Repeat a vote to remove it. */
   value: Scalars['Int']['input'];
 };
 
@@ -19525,7 +19820,12 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoClimber: ResolverTypeWrapper<ClimbVideoClimber>;
   ClimbVideoDecision: ClimbVideoDecision;
   ClimbVideoFailure: ClimbVideoFailure;
+  ClimbVideoFeed: ResolverTypeWrapper<ClimbVideoFeed>;
+  ClimbVideoFeedItem: ResolverTypeWrapper<ClimbVideoFeedItem>;
+  ClimbVideoFeedReason: ClimbVideoFeedReason;
   ClimbVideoNotice: ResolverTypeWrapper<ClimbVideoNotice>;
+  ClimbVideoNotificationSettings: ResolverTypeWrapper<ClimbVideoNotificationSettings>;
+  ClimbVideoNotificationSettingsInput: ClimbVideoNotificationSettingsInput;
   ClimbVideoPlayback: ResolverTypeWrapper<ClimbVideoPlayback>;
   ClimbVideoPlaybackItem: ResolverTypeWrapper<ClimbVideoPlaybackItem>;
   ClimbVideoPostingStop: ResolverTypeWrapper<ClimbVideoPostingStop>;
@@ -19537,6 +19837,7 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoReviewPage: ResolverTypeWrapper<ClimbVideoReviewPage>;
   ClimbVideoState: ClimbVideoState;
   ClimbVideoUpload: ResolverTypeWrapper<ClimbVideoUpload>;
+  ClimbVideoWatchInput: ClimbVideoWatchInput;
   ClimberReport: ResolverTypeWrapper<ClimberReport>;
   ClimberReportDecision: ClimberReportDecision;
   ClimberReportReason: ClimberReportReason;
@@ -19568,6 +19869,11 @@ export type ResolversTypes = ResolversObject<{
   CommentConnection: ResolverTypeWrapper<CommentConnection>;
   CommentDeleted: ResolverTypeWrapper<CommentDeleted>;
   CommentEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CommentEvent']>;
+  CommentReport: ResolverTypeWrapper<CommentReport>;
+  CommentReportDecision: CommentReportDecision;
+  CommentReportReason: CommentReportReason;
+  CommentReviewItem: ResolverTypeWrapper<CommentReviewItem>;
+  CommentReviewPage: ResolverTypeWrapper<CommentReviewPage>;
   CommentUpdated: ResolverTypeWrapper<CommentUpdated>;
   CommentsInput: CommentsInput;
   CommitSprayWallVersionInput: CommitSprayWallVersionInput;
@@ -20440,7 +20746,11 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoBoard: ClimbVideoBoard;
   ClimbVideoBoardChoices: ClimbVideoBoardChoices;
   ClimbVideoClimber: ClimbVideoClimber;
+  ClimbVideoFeed: ClimbVideoFeed;
+  ClimbVideoFeedItem: ClimbVideoFeedItem;
   ClimbVideoNotice: ClimbVideoNotice;
+  ClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
+  ClimbVideoNotificationSettingsInput: ClimbVideoNotificationSettingsInput;
   ClimbVideoPlayback: ClimbVideoPlayback;
   ClimbVideoPlaybackItem: ClimbVideoPlaybackItem;
   ClimbVideoPostingStop: ClimbVideoPostingStop;
@@ -20448,6 +20758,7 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoReviewItem: ClimbVideoReviewItem;
   ClimbVideoReviewPage: ClimbVideoReviewPage;
   ClimbVideoUpload: ClimbVideoUpload;
+  ClimbVideoWatchInput: ClimbVideoWatchInput;
   ClimberReport: ClimberReport;
   ClimberReviewItem: ClimberReviewItem;
   ClimberReviewPage: ClimberReviewPage;
@@ -20472,6 +20783,9 @@ export type ResolversParentTypes = ResolversObject<{
   CommentConnection: CommentConnection;
   CommentDeleted: CommentDeleted;
   CommentEvent: ResolversUnionTypes<ResolversParentTypes>['CommentEvent'];
+  CommentReport: CommentReport;
+  CommentReviewItem: CommentReviewItem;
+  CommentReviewPage: CommentReviewPage;
   CommentUpdated: CommentUpdated;
   CommentsInput: CommentsInput;
   CommitSprayWallVersionInput: CommitSprayWallVersionInput;
@@ -22542,6 +22856,7 @@ export type ClimbVideoResolvers<
   climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climber?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   difficulty?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   durationMs?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   failure?: Resolver<Maybe<ResolversTypes['ClimbVideoFailure']>, ParentType, ContextType>;
@@ -22551,12 +22866,14 @@ export type ClimbVideoResolvers<
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   namesLostBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   posterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   removedReason?: Resolver<Maybe<ResolversTypes['ClimbVideoRemovedReason']>, ParentType, ContextType>;
   removedUntil?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   state?: Resolver<ResolversTypes['ClimbVideoState'], ParentType, ContextType>;
+  viewerLiked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   width?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -22567,6 +22884,7 @@ export type ClimbVideoAccessResolvers<
 > = ResolversObject<{
   canPost?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canWatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  commentsOpen?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postingStopped?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   rulesAccepted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   rulesVersion?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -22604,6 +22922,26 @@ export type ClimbVideoClimberResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ClimbVideoFeedResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoFeed'] = ResolversParentTypes['ClimbVideoFeed'],
+> = ResolversObject<{
+  endCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  items?: Resolver<Array<ResolversTypes['ClimbVideoFeedItem']>, ParentType, ContextType>;
+  openForHome?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoFeedItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoFeedItem'] = ResolversParentTypes['ClimbVideoFeedItem'],
+> = ResolversObject<{
+  reason?: Resolver<ResolversTypes['ClimbVideoFeedReason'], ParentType, ContextType>;
+  video?: Resolver<ResolversTypes['ClimbVideo'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ClimbVideoNoticeResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClimbVideoNotice'] = ResolversParentTypes['ClimbVideoNotice'],
@@ -22611,6 +22949,17 @@ export type ClimbVideoNoticeResolvers<
   removedReason?: Resolver<Maybe<ResolversTypes['ClimbVideoRemovedReason']>, ParentType, ContextType>;
   reportOutcome?: Resolver<Maybe<ResolversTypes['ClimbVideoReportOutcome']>, ParentType, ContextType>;
   videoId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoNotificationSettingsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoNotificationSettings'] =
+    ResolversParentTypes['ClimbVideoNotificationSettings'],
+> = ResolversObject<{
+  commentPushes?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  comments?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  likes?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22954,6 +23303,50 @@ export type CommentEventResolvers<
   ParentType extends ResolversParentTypes['CommentEvent'] = ResolversParentTypes['CommentEvent'],
 > = ResolversObject<{
   __resolveType: TypeResolveFn<'CommentAdded' | 'CommentDeleted' | 'CommentUpdated', ParentType, ContextType>;
+}>;
+
+export type CommentReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CommentReport'] = ResolversParentTypes['CommentReport'],
+> = ResolversObject<{
+  bodyThen?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  note?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['CommentReportDecision']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['CommentReportReason'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CommentReviewItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CommentReviewItem'] = ResolversParentTypes['CommentReviewItem'],
+> = ResolversObject<{
+  author?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  body?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  commentUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  commentedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  entityId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  entityType?: Resolver<ResolversTypes['SocialEntityType'], ParentType, ContextType>;
+  postingStopped?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  repliesTo?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['CommentReport']>, ParentType, ContextType>;
+  upTo?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  waitingReports?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  waitingSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CommentReviewPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CommentReviewPage'] = ResolversParentTypes['CommentReviewPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['CommentReviewItem']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
 export type CommentUpdatedResolvers<
@@ -24156,12 +24549,14 @@ export type GroupedNotificationResolvers<
   climbUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   climbVideoNotice?: Resolver<Maybe<ResolversTypes['ClimbVideoNotice']>, ParentType, ContextType>;
   commentBody?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  commentUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   directoryNotice?: Resolver<Maybe<ResolversTypes['DirectoryNotice']>, ParentType, ContextType>;
   entityId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   entityType?: Resolver<Maybe<ResolversTypes['SocialEntityType']>, ParentType, ContextType>;
   gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isRead?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  parentCommentUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   proposalType?: Resolver<Maybe<ResolversTypes['ProposalType']>, ParentType, ContextType>;
   proposalUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   proposalValue?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -25368,6 +25763,7 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationClearClimbLaterArgs, 'savedBefore'>
   >;
+  clearClimbVideoWatches?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   clearLocationSyncFreeze?: Resolver<
     ResolversTypes['ClearLocationSyncFreezeResult'],
     ParentType,
@@ -25974,6 +26370,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRemoveClimbVideoFromWallArgs, 'id'>
   >;
+  removeCommentFromClimbVideo?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveCommentFromClimbVideoArgs, 'commentUuid'>
+  >;
   removeCompEntrant?: Resolver<
     ResolversTypes['CompSetup'],
     ParentType,
@@ -26112,6 +26514,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReportClimberArgs, 'reason' | 'userId'>
   >;
+  reportComment?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportCommentArgs, 'commentUuid' | 'reason'>
+  >;
   reportGym?: Resolver<
     ResolversTypes['DirectoryReportSubmitResult'],
     ParentType,
@@ -26237,6 +26645,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationResolveClimberReportsArgs, 'climberId' | 'decision' | 'upTo'>
   >;
+  resolveCommentReports?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveCommentReportsArgs, 'commentUuid' | 'decision' | 'upTo'>
+  >;
   resolveDirectoryReport?: Resolver<
     ResolversTypes['DirectoryReport'],
     ParentType,
@@ -26333,6 +26747,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSaveClimbArgs, 'input'>
   >;
+  saveClimbVideoWatches?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSaveClimbVideoWatchesArgs, 'sentAt' | 'watches'>
+  >;
   saveMoonBoardClimb?: Resolver<
     ResolversTypes['SaveClimbResult'],
     ParentType,
@@ -26393,6 +26813,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetClimbVideoBoardArgs, 'id'>
+  >;
+  setClimbVideoNotificationSettings?: Resolver<
+    ResolversTypes['ClimbVideoNotificationSettings'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetClimbVideoNotificationSettingsArgs, 'input'>
   >;
   setClimbVideoPosting?: Resolver<
     ResolversTypes['Boolean'],
@@ -26543,6 +26969,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetSprayWallRenderSettingsArgs, 'input'>
+  >;
+  setVideoWatchHistory?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetVideoWatchHistoryArgs, 'enabled'>
   >;
   setterOverrideCommunityStatus?: Resolver<
     ResolversTypes['ClimbCommunityStatus'],
@@ -26997,12 +27429,14 @@ export type NotificationResolvers<
   climbUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   climbVideoNotice?: Resolver<Maybe<ResolversTypes['ClimbVideoNotice']>, ParentType, ContextType>;
   commentBody?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  commentUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   directoryNotice?: Resolver<Maybe<ResolversTypes['DirectoryNotice']>, ParentType, ContextType>;
   entityId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   entityType?: Resolver<Maybe<ResolversTypes['SocialEntityType']>, ParentType, ContextType>;
   gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isRead?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  parentCommentUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   proposalType?: Resolver<Maybe<ResolversTypes['ProposalType']>, ParentType, ContextType>;
   proposalUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   proposalValue?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -28392,6 +28826,13 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbVideoBoardsArgs, 'boardName' | 'climbUuid'>
   >;
+  climbVideoFeed?: Resolver<
+    ResolversTypes['ClimbVideoFeed'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoFeedArgs, 'angle' | 'boardName' | 'layoutId'>
+  >;
+  climbVideoNotificationSettings?: Resolver<ResolversTypes['ClimbVideoNotificationSettings'], ParentType, ContextType>;
   climbVideoPlayback?: Resolver<
     ResolversTypes['ClimbVideoPlayback'],
     ParentType,
@@ -28441,6 +28882,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryCncOrderArgs, 'licenceId'>
+  >;
+  commentReports?: Resolver<
+    ResolversTypes['CommentReviewPage'],
+    ParentType,
+    ContextType,
+    Partial<QueryCommentReportsArgs>
   >;
   comments?: Resolver<
     ResolversTypes['CommentConnection'],
@@ -29437,6 +29884,8 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryUserVideosArgs, 'userId'>
   >;
+  videoWatchDetail?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  videoWatchHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   voteSummary?: Resolver<
     ResolversTypes['VoteSummary'],
     ParentType,
@@ -31569,7 +32018,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbVideoBoard?: ClimbVideoBoardResolvers<ContextType>;
   ClimbVideoBoardChoices?: ClimbVideoBoardChoicesResolvers<ContextType>;
   ClimbVideoClimber?: ClimbVideoClimberResolvers<ContextType>;
+  ClimbVideoFeed?: ClimbVideoFeedResolvers<ContextType>;
+  ClimbVideoFeedItem?: ClimbVideoFeedItemResolvers<ContextType>;
   ClimbVideoNotice?: ClimbVideoNoticeResolvers<ContextType>;
+  ClimbVideoNotificationSettings?: ClimbVideoNotificationSettingsResolvers<ContextType>;
   ClimbVideoPlayback?: ClimbVideoPlaybackResolvers<ContextType>;
   ClimbVideoPlaybackItem?: ClimbVideoPlaybackItemResolvers<ContextType>;
   ClimbVideoPostingStop?: ClimbVideoPostingStopResolvers<ContextType>;
@@ -31598,6 +32050,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CommentConnection?: CommentConnectionResolvers<ContextType>;
   CommentDeleted?: CommentDeletedResolvers<ContextType>;
   CommentEvent?: CommentEventResolvers<ContextType>;
+  CommentReport?: CommentReportResolvers<ContextType>;
+  CommentReviewItem?: CommentReviewItemResolvers<ContextType>;
+  CommentReviewPage?: CommentReviewPageResolvers<ContextType>;
   CommentUpdated?: CommentUpdatedResolvers<ContextType>;
   CommunityRoleAssignment?: CommunityRoleAssignmentResolvers<ContextType>;
   CommunitySetting?: CommunitySettingResolvers<ContextType>;

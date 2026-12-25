@@ -283,6 +283,76 @@ describe('createSectionLayoutStore', () => {
   });
 });
 
+describe('a section whose default can change while the app runs', () => {
+  const HIDDEN: SectionLayoutSpec<ButtonId> = {
+    ...SPEC,
+    defaults: { ...SPEC.defaults, visible: { ...SPEC.defaults.visible, share: false } },
+  };
+  const open = (storage = createStorage()) => {
+    const store = createSectionLayoutStore({ spec: HIDDEN, changingDefaults: ['share'], ...storage });
+    return { storage, store, shares: () => store.getLayout().visible.share };
+  };
+
+  it('is followed by whoever never touched the switch, and stored by nobody', () => {
+    const { storage, store, shares } = open();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.setDefaultVisible('share', true);
+    store.setDefaultVisible('share', true);
+    expect([shares(), store.isChosen('share'), listener.mock.calls.length]).toEqual([true, false, 1]);
+    expect(store.getDefaults()).toEqual(store.getLayout());
+    store.setDefaultVisible('share', false);
+    expect(shares()).toBe(false);
+    expect(storage.write).not.toHaveBeenCalled();
+  });
+
+  it('stays off for whoever switched it off, whatever the default is and also after a restart', () => {
+    const { storage, store } = open();
+    store.setDefaultVisible('share', true);
+    store.setVisible('share', false);
+    // Off is the default again. The choice stays in storage, or it would be lost.
+    store.setDefaultVisible('share', false);
+    store.move('queue', -1);
+    store.move('queue', 1);
+    const next = open(storage);
+    next.store.setDefaultVisible('share', true);
+    expect([next.shares(), next.store.isChosen('share')]).toEqual([false, true]);
+  });
+
+  it('stays on for whoever switched it on', () => {
+    const { storage, store } = open();
+    store.setVisible('share', true);
+    const next = open(storage);
+    next.store.setDefaultVisible('share', true);
+    next.store.setDefaultVisible('share', false);
+    expect(next.shares()).toBe(true);
+  });
+
+  it('is still followed after a change to another section', () => {
+    const { storage, store } = open();
+    store.setDefaultVisible('share', true);
+    store.setVisible('mirror', false);
+    expect(storage.value).toMatchObject({ visible: { mirror: false } });
+    const next = open(storage);
+    expect([next.shares(), next.store.getLayout().visible.mirror]).toEqual([false, false]);
+    next.store.setDefaultVisible('share', true);
+    expect(next.shares()).toBe(true);
+  });
+
+  it('is chosen with Hide all and with a preset, and followed again after Restore defaults', () => {
+    const { store, shares, storage } = open();
+    store.setDefaultVisible('share', true);
+    store.setAllVisible(false, (sectionId) => sectionId !== 'share');
+    expect(store.isChosen('share')).toBe(false);
+    store.setAllVisible(false);
+    expect([shares(), store.isChosen('share')]).toEqual([false, true]);
+    store.restoreDefaults();
+    expect([shares(), store.isChosen('share'), storage.value]).toEqual([true, false, null]);
+    store.apply(HIDDEN.defaults);
+    expect([shares(), store.isChosen('share')]).toEqual([false, true]);
+  });
+});
+
 describe('settingsLayoutStorage', () => {
   it('reads and writes one key of the settings store', () => {
     const storage = settingsLayoutStorage('homeSectionsV1');

@@ -1,4 +1,4 @@
-import { isSameSectionLayout, type SectionLayout, type SectionLayoutSpec } from '../section-layout';
+import type { SectionLayout, SectionLayoutSpec } from '../section-layout';
 import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } from '../section-layout-store';
 
 export const EDITOR_TAB_IDS = ['trim', 'stickers', 'text', 'layout', 'cover'] as const;
@@ -19,9 +19,6 @@ export const isOnlyForInstagram = (tab: EditorTab) => NEEDS_DRAWING.includes(tab
 /** The tabs this climber sees in this build, in their order. Empty when they hid every one of them. */
 export const shownTabs = ({ order, visible }: SectionLayout<EditorTab>, canDraw: boolean): EditorTab[] =>
   order.filter((tab) => visible[tab] && (canDraw || !isOnlyForInstagram(tab)));
-
-export const isDefaultEditorTabs = (layout: SectionLayout<EditorTab>) =>
-  isSameSectionLayout(layout, EDITOR_TABS.defaults);
 
 export const editorTabsStore = createSectionLayoutStore({
   spec: EDITOR_TABS,

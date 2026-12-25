@@ -618,7 +618,7 @@ The polymorphic social system (comments, votes, notifications) is built on a sha
 Used for entities where deletion should preserve referential integrity:
 
 - `user_boards` — preserves FK references from ticks/sessions
-- `comments` — deleted comments show "[deleted]" if they have replies
+- `comments` — a deleted comment with replies leaves an empty place, "This comment is gone."
 - `gyms` — preserves board associations
 
 Hard delete is used for lightweight toggles:

@@ -347,3 +347,34 @@ export function isBoardNotAtGymError(error: unknown): boolean {
       graphqlError.extensions?.code === 'BAD_USER_INPUT' && graphqlError.message === BOARD_NOT_AT_GYM_MESSAGE,
   );
 }
+
+/** Why the server won't take a comment as it is. Each has its own line in the app and on www. */
+export type CommentRefusal = 'words' | 'off' | 'stopped' | 'rules' | 'gone' | 'parentGone';
+
+const COMMENT_REFUSALS: ReadonlyMap<unknown, CommentRefusal> = new Map([
+  ['COMMENT_WORDS_REFUSED', 'words'],
+  ['CLIMB_VIDEO_COMMENTS_OFF', 'off'],
+  ['CLIMB_VIDEO_POSTING_STOPPED', 'stopped'],
+  ['CLIMB_VIDEO_RULES', 'rules'],
+]);
+
+/** The server has no code for these, only words that are always the same. */
+const COMMENT_REFUSALS_IN_WORDS: ReadonlyMap<string | undefined, CommentRefusal> = new Map([
+  ['Content not available', 'gone'],
+  ['Parent comment not found', 'parentGone'],
+  ['Cannot reply to a deleted comment', 'parentGone'],
+]);
+
+/**
+ * `addComment` and `updateComment` refusing on purpose (docs/product/video-comments.md), or null for every
+ * other error. Sending the same again can't help with any of them, except after agreeing to the `rules`.
+ */
+export function readCommentRefusal(error: unknown): CommentRefusal | null {
+  for (const { extensions, message } of getGraphqlErrors(error)) {
+    const refusal = COMMENT_REFUSALS.get(extensions?.code) ?? COMMENT_REFUSALS_IN_WORDS.get(message);
+    if (refusal) {
+      return refusal;
+    }
+  }
+  return null;
+}

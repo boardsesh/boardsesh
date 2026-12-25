@@ -23,10 +23,13 @@ export async function deleteTickSocialRows(
     return { detachedBetaLinks: false };
   }
   // Comment notifications first: their commentId FK is SET NULL, so they would outlive the comments.
+  // The comments are held before that, and in this order, as in `removeComment`.
   const tickComments = await tx
     .select({ id: dbSchema.comments.id })
     .from(dbSchema.comments)
-    .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)));
+    .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)))
+    .orderBy(dbSchema.comments.id)
+    .for('update');
   const commentIds = tickComments.map((comment) => comment.id);
   if (commentIds.length > 0) {
     await tx.delete(dbSchema.notifications).where(inArray(dbSchema.notifications.commentId, commentIds));

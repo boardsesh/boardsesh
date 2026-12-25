@@ -17,8 +17,8 @@ export type SavedPair = {
 
 export type VideosModelInput = {
   t: SettingsTranslate;
-  /** The Logbook's last row. `compares` and `adds` are the buttons it has: Compare tries, Add video. */
-  offer: { shown: boolean; compares: boolean; adds: boolean; onChange: (shown: boolean) => void };
+  /** The Logbook's last row. `compares` and `adds` are the buttons it has: Compare tries, Add video. Null without either. */
+  offer: { shown: boolean; compares: boolean; adds: boolean; onChange: (shown: boolean) => void } | null;
   /** Newest first. Null until they are read from the phone, and without Compare tries. */
   pairs: readonly SavedPair[] | null;
   /** How many of them to list. The phone never forgets one by itself, so there can be a lot. */
@@ -45,27 +45,28 @@ export function buildVideosModel(input: VideosModelInput): MoreFormModel {
       onPress: () => onOpen(id),
     };
   };
-  const offerLabel = () => {
-    if (!offer.compares) {
+  const offerLabel = (compares: boolean, adds: boolean) => {
+    if (!compares) {
       return t('video:settings.offerAddVideo');
     }
-    return offer.adds ? t('video:settings.offerVideos') : t('video:settings.offer');
+    return adds ? t('video:settings.offerVideos') : t('video:settings.offer');
   };
-  const sections: MoreSection[] = [
-    {
+  const sections: MoreSection[] = [];
+  if (offer) {
+    sections.push({
       key: 'offer',
       footer: offer.compares ? t('video:settings.offerFooter') : t('video:settings.offerAddVideoFooter'),
       rows: [
         {
           kind: 'toggle',
           key: 'logbookCompareOfferShown',
-          label: offerLabel(),
+          label: offerLabel(offer.compares, offer.adds),
           value: offer.shown,
           onValueChange: offer.onChange,
         },
       ],
-    },
-  ];
+    });
+  }
   if (pairs?.length === 0) {
     sections.push({
       key: 'pairs',

@@ -415,7 +415,9 @@
     "addToQueue": "Aggiungi alla coda",
     "inQueue": "Nella tua coda",
     "openClimb": "Apri il blocco",
-    "openGym": "Apri {{gym}}"
+    "openGym": "Apri {{gym}}",
+    "like": "Mi piace",
+    "likeOffline": "Sei offline. Per mettere mi piace serve segnale."
   },
   "place": {
     "which": "Quale pannello?",
@@ -435,6 +437,30 @@
     "notSaved": "Non è stato salvato. Riprova.",
     "change": "Cambia pannello"
   },
+  "pager": {
+    "next": "Video successivo",
+    "toEnd": "Ultima pagina",
+    "previous": "Video precedente",
+    "position": "Video {{number}} di {{total}}",
+    "number": "Video {{number}}",
+    "endOfClimb": "Questi sono tutti i video di {{climb}}",
+    "endOfClimber": "Questi sono tutti i video di {{name}}",
+    "endOfYours": "Questi sono tutti i tuoi video",
+    "endOfTheirs": "Questi sono tutti i suoi video",
+    "moreOn_one": "{{count}} in più su {{where}}",
+    "moreOn_other": "{{count}} in più su {{where}}",
+    "both": "Instagram e TikTok",
+    "failed": "Gli altri video non si sono caricati.",
+    "upToDate": "Sei in pari",
+    "why": {
+      "tried": "L’hai provato",
+      "followed": "Segui {{name}}",
+      "followedUnnamed": "Segui questa persona",
+      "level": "Il tuo livello a {{angle}}°",
+      "layout": "Sul tuo layout",
+      "boardType": "Su un altro layout {{board}}"
+    }
+  },
   "settings": {
     "title": "Video",
     "offer": "Confronta i tentativi nel Diario",
@@ -444,6 +470,9 @@
     "offerAddVideoFooter": "Compare per una settimana dopo che registri un blocco.",
     "editorTabs": "Schede dell’editor",
     "editorTabsFooter": "Nascondi quelle che non usi mai. Hai cambiato idea? Ripristina i predefiniti.",
+    "rail": "Pulsanti accanto al video",
+    "railClimb": "Immagine del blocco",
+    "railFooter": "I pulsanti nascosti passano in ⋯. Due tocchi rapidi mettono ancora mi piace a un video, e il nome del blocco apre ancora il blocco.",
     "firstSticker": "Primo adesivo",
     "firstStickerFooter": "È sul tuo video fin dall’inizio. Lo riceve solo Instagram.",
     "saved": "I tuoi confronti",
@@ -455,7 +484,33 @@
     "size": "Spazio usato",
     "deleteAll": "Elimina tutti i confronti",
     "deleteAllTitle": "Eliminare tutti i confronti?",
-    "deleteAllBody": "Spariscono anche i movimenti che hai allineato. I video nelle tue foto restano."
+    "deleteAllBody": "Spariscono anche i movimenti che hai allineato. I video nelle tue foto restano.",
+    "watching": "Video guardati",
+    "watched": "Ricorda cosa ho guardato",
+    "watchedWhy": "Così possiamo mostrarti video che non hai ancora visto. Nessun altro può vedere cosa hai guardato.",
+    "watchedKept": "Conserviamo quali video hai guardato e quando. Conserviamo anche come li hai guardati: fino a che punto, per quanto tempo, le volte che li hai rivisti e il rallentatore, e se hai aperto il blocco o l’hai illuminato sul pannello.",
+    "watchedKeptOnly": "Conserviamo quali video hai guardato e quando. Non conserviamo come li hai guardati.",
+    "watchedOff": "Finché è disattivato, non ricordiamo quali video guardi.",
+    "watchedOffline": "Connettiti per cambiarlo.",
+    "watchedFailed": "Non si è caricato.",
+    "watchedNotSaved": "Non è stato salvato. Riprova.",
+    "turnOff": "Disattiva e cancella",
+    "turnOffTitle": "Non ricordare più cosa hai guardato?",
+    "turnOffBody": "Cancella anche ciò che ricordiamo adesso. Puoi riattivarlo quando vuoi.",
+    "clearWatched": "Cancella cosa ho guardato",
+    "clearWatchedTitle": "Cancellare cosa hai guardato?",
+    "clearWatchedBody": "Dimentichiamo tutti i video che hai guardato finora. Non puoi annullare.",
+    "watchedCleared": "Cancellato. Non ricordiamo più cosa hai guardato.",
+    "watchedNotCleared": "Non è stato cancellato. Riprova.",
+    "notices": "Notifiche",
+    "noticesLikes": "Mi piace sui miei video",
+    "noticesComments": "Commenti ai miei video e risposte ai miei",
+    "noticesPush": "Notifica push per commenti e risposte",
+    "noticesWhy": "I primi due valgono per la campanella nell’app. Una notifica push non cita mai il commento, e i mi piace non ne mandano mai.",
+    "noticesCommentsFirst": "Attiva prima commenti e risposte.",
+    "noticesPhoneOff": "Le notifiche di Boardsesh sono disattivate su questo telefono.",
+    "noticesAllow": "Consenti le notifiche",
+    "noticesOpenSettings": "Apri Impostazioni"
   },
   "report": {
     "title": "Segnala il video",
@@ -497,15 +552,18 @@
   "rules": {
     "title": "Prima di pubblicare",
     "agree": "Accetta",
-    "public": "I video sono pubblici, a meno che il tuo account o la Spraywall siano privati.",
+    "public": "I video e i commenti sono pubblici, a meno che il tuo account o la Spraywall siano privati.",
     "people": "Chiedi a tutti quelli che si riconoscono. Per i bambini, chiedi a un genitore.",
-    "reports": "Chiunque può segnalare un video. Rimuoviamo quelli che violano le regole.",
+    "reports": "Chiunque può segnalare un video o un commento. Rimuoviamo quelli che violano le regole.",
     "read": "Leggi le regole",
     "see": "Vedi le regole",
     "newer": "Le regole sono appena cambiate. Leggile, poi accetta.",
     "busy": "Troppo in una volta. Riprova tra un minuto.",
     "failed": "Non è stato salvato. Riprova.",
-    "offline": "Connettiti per accettare."
+    "offline": "Connettiti per accettare.",
+    "commentTitle": "Prima di commentare",
+    "commentKind": "Sii gentile. Niente odio, minacce o dati privati.",
+    "commentPeople": "Pubblichi anche un video? Chiedi a tutti quelli che si riconoscono. Per i bambini, chiedi a un genitore."
   },
   "takenDown": {
     "title": "Rimosso",
@@ -548,6 +606,7 @@
     "empty": "Nessun video in attesa",
     "adminsOnly": "Solo gli admin possono vederlo.",
     "loadFailed": "Le segnalazioni non sono state caricate.",
+    "notYet": "Il nostro server non può ancora mostrarlo. Riprova più tardi.",
     "up": "Ora è sul blocco",
     "hidden": "Nascosto mentre controlliamo",
     "offWall": "L’ha tolto il proprietario della Spraywall",
@@ -555,7 +614,7 @@
     "count_one": "{{count}} segnalazione",
     "count_other": "{{count}} segnalazioni",
     "since": "Arrivato {{when}}",
-    "stopped": "{{name}} non può pubblicare video",
+    "stopped": "{{name}} non può pubblicare né commentare video",
     "stops": "Non possono pubblicare video",
     "appeal": "{{name}} chiede un altro controllo",
     "decide": "Decidi",
@@ -566,7 +625,7 @@
     "close": "Chiudi le segnalazioni",
     "stop": "Impedisci a {{name}} di pubblicare",
     "stopTitle": "Impedire a {{name}} di pubblicare?",
-    "stopBody": "I video già online restano.",
+    "stopBody": "I video e i commenti già online restano.",
     "stopConfirm": "Impedisci di pubblicare",
     "allow": "Lascia pubblicare {{name}}",
     "allowShort": "Lascia pubblicare",
@@ -605,6 +664,50 @@
       "nothing": "Non serve fare nulla",
       "what": "Che cosa hai fatto?",
       "whoReads": "Lo leggono solo gli admin."
+    },
+    "comments": {
+      "title": "Commenti segnalati",
+      "empty": "Nessun commento in attesa",
+      "on": {
+        "climb_video": "Su un video",
+        "climb": "Su un blocco",
+        "tick": "Su una salita",
+        "session": "Su una session",
+        "playlist_climb": "Su una playlist",
+        "board": "Su un pannello",
+        "gym": "Su una palestra",
+        "proposal": "Su una proposta",
+        "comment": "Su un commento",
+        "other": "Altrove"
+      },
+      "opens": "Apre la pagina",
+      "noVideo": "Non puoi guardare questo video",
+      "noVideoBody": "Può essere nascosto, eliminato o bloccato.",
+      "repliesTo": "Risponde a: {{words}}",
+      "gone": "Non c’è più",
+      "saidThen": "Allora diceva: {{words}}",
+      "counted": "Nelle prime {{count}} segnalazioni",
+      "reason": {
+        "abuse": "Odio, minacce o bullismo",
+        "sexual": "Nudità o sesso",
+        "childOrPrivate": "Su un minore, o dati privati",
+        "spam": "Spam",
+        "other": "Altro"
+      },
+      "remove": "Togli",
+      "keep": "Lascialo",
+      "removed": "Tolto",
+      "kept": "Lasciato",
+      "removeTitle": "Togliere questo commento?",
+      "removeBody": "Sparisce per tutti e non torna. Le risposte restano e nessuno viene avvisato."
     }
+  },
+  "comments": {
+    "title": "Commenti",
+    "addTime": "Aggiungi {{time}}",
+    "goTo": "Vai a {{time}}",
+    "height": "Altezza dei commenti",
+    "half": "Metà schermo",
+    "most": "Quasi tutto lo schermo"
   }
 }

@@ -21,8 +21,12 @@ vi.mock('../../HeaderActionButtons', () => ({
 }));
 vi.mock('../../launch-update/hold-until-launch-ready', () => ({ holdUntilLaunchReady: (route: unknown) => route }));
 vi.mock('../../../../app/users/[userId]/index', () => ({ default: () => <p>profile</p> }));
+vi.mock('../../session/SessionDetailScreen', () => ({ default: () => <p>session</p> }));
+vi.mock('../../gym-page/GymPageScreen', () => ({ default: () => <p>gym</p> }));
 
 import ReportedClimberRoute from '../../../../app/moderation/climber/[userId]';
+import ReportedGymRoute from '../../../../app/moderation/gym/[gym]';
+import ReportedSessionRoute from '../../../../app/moderation/session/[sessionId]';
 import { ModerationHeader } from '../ModerationHeader';
 
 beforeEach(() => {
@@ -45,10 +49,21 @@ it('names the page, and has a way out in front', () => {
   expect(bar.closed).toBe(1);
 });
 
-it('is only the way out over a profile, which has a title of its own', () => {
-  render(<ReportedClimberRoute />);
-  expect(screen.getByText('profile')).toBeDefined();
+it.each([
+  ['a profile', 'profile', ReportedClimberRoute],
+  ['a gym', 'gym', ReportedGymRoute],
+])('is only the way out over %s, which has a title of its own', (_what, page, Route) => {
+  render(<Route />);
+  expect(screen.getByText(page)).toBeDefined();
   expect(Object.keys(lastBar())).toEqual(['headerLeft']);
+  close();
+  expect(bar.closed).toBe(1);
+});
+
+it('gives a session the look of the bar and the way out, and leaves the title to it', () => {
+  render(<ReportedSessionRoute />);
+  expect(screen.getByText('session')).toBeDefined();
+  expect(Object.keys(lastBar())).toEqual(['headerTransparent', 'headerLeft']);
   close();
   expect(bar.closed).toBe(1);
 });
