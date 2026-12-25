@@ -367,10 +367,11 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
 - **`saveClimbVideoWatches`** takes up to 50 looks and always answers true. What this climber may not watch
   (`climbVideoWatchableCondition`), their own videos, ids that don't exist and entries that make no sense are left
   out without a word. The phone sends what it knows; the server decides about the detail.
-- **Nobody has any detail yet.** The consent copy has to name this use first. `WATCH_DETAIL_COPY_SINCE` in
-  `@boardsesh/consent` is the day it started to, and is null until then. Only an Allow from that day on counts. An app
-  that hasn't updated keeps showing the older copy after that day, and its Allow can't be told from a newer one. So set
-  the date once hardly anybody runs such an app.
+- **Only an Allow to a text that named it.** An Allow says which text was on the screen (`copyVersion`), and
+  `WATCH_DETAIL_COPY_VERSION` in `@boardsesh/consent` is the first one that names how somebody watches. An older app
+  sends no number, so its Allow doesn't count. Nobody is asked again. See
+  [which text they agreed to](../analytics/analytics-consent.md#which-text-they-agreed-to).
+- **`videoWatchDetail`** says whether we keep the detail for them now. Settings › Videos tells them.
 - **A "No thanks" is written also when the clearing fails.** The next look they send clears what is left, and so does
   the daily job, for everybody whose newest answer doesn't allow it.
 - **A phone can send late, twice, or together with another one.** Nothing goes back: not the last time, not the
@@ -386,6 +387,9 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
   So a phone that was offline can't bring back what was cleared. No row there means on.
 - **Rows go** with the account and with the video (foreign keys), and 180 days after they last watched it, with the
   daily [`purge-user-activity`](../backend/scheduler.md#first-party-active-users).
+
+What the app counts as a look, how it waits for a signal and the switch are in
+[video-feed.md](../product/video-feed.md#what-they-watched).
 
 The rules for adding things up are in `merge-watches.ts`, the rest is in `watches.ts`, both in
 `packages/backend/src/services/hosted-beta/`.
@@ -1058,6 +1062,10 @@ assurance.
   its climber posts it. Google leaves both out of "shared".
 - Encrypted in transit: Yes. A way to ask for deletion: Yes, in the app per video, by email, and with the account.
 - The second purpose is there because admins watch videos that are reported.
+- **To decide by the owner:** once what somebody watched changes which videos they see, both stores have a purpose with
+  that name. Apple calls it Product Personalization, Google Personalization. Add it to Product Interaction and to App
+  interactions then, or right away.
+- App interactions is optional: Settings › Videos has a switch for it and a way to clear it.
 
 **Google, content rating.** Users can interact or exchange content: **Yes**, with moderation, reporting and blocking.
 The line in the submission guide that says there is no unmoderated user-to-user communication no longer covers it.

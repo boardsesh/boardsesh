@@ -29,6 +29,7 @@ type ConsentRecord = {
   decidedAt: string; // ISO 8601
   source: 'web' | 'ios' | 'android';
   basis?: 'explicit' | 'region_default'; // device-only; absent means explicit
+  copyVersion?: number; // device-only, and only until the account has the answer
 };
 ```
 
@@ -45,6 +46,32 @@ type ConsentRecord = {
 - `basis` is new and optional, so no `CONSENT_VERSION` bump: every record
   stored before it reads as explicit. A bundle that predates the fifth cookie
   part reads a region-default cookie as no answer and asks, the safe direction.
+
+### Which text they agreed to
+
+`CONSENT_VERSION` says which question somebody was asked. The words of that question can change without asking
+everybody again. `CONSENT_COPY_VERSION` (2) numbers those words, and an Allow takes along the number of the text that
+was on the screen.
+
+| Number | What the text names |
+| --- | --- |
+| None, or 1 | Product analytics and session replay. Also every Allow from an app or a page that is older than the number |
+| 2 | Also how somebody watches videos |
+
+- **It is on the account's answer**: `copyVersion` on `setAnalyticsConsent`, `copy_version` on the row. The newest
+  answer counts. An Allow from an older app after a newer one has no number, so it takes the use back that only the
+  newer text named.
+- **Only with an Allow.** A "No thanks" means the same under every text, and must also reach a server that doesn't know
+  the field.
+- **Only a text that names it.** The prompt in the app, the dialog on www, the card on www when the banner can't show
+  and the switch in Settings › Privacy show the whole text (`consent:mobileBody`, `body`, `settingsBody`). The banner on
+  www shows `bannerSummary`, which doesn't name videos, so an Allow there has no number.
+- **A use that needs its own words gets a constant** next to it, such as `WATCH_DETAIL_COPY_VERSION`, and the server
+  compares the row with that. Nobody is asked again, and nobody is nudged: without the number that use stays off.
+- **To add a use:** name it in those three texts, in all locales, raise `CONSENT_COPY_VERSION` in the same change, and
+  add a row to this table. `consent-text.test.ts` in `@boardsesh/i18n` checks that they name how somebody watches.
+- The device keeps the number only while the account doesn't have the answer yet. The backend has to be deployed first:
+  one that doesn't know the field refuses the Allow, which then waits on the device and is tried again.
 
 ## Who is asked
 
@@ -230,7 +257,7 @@ operations in `@boardsesh/graphql/operations/analytics-consent`):
 
 - `myAnalyticsConsent: AnalyticsConsent` is the newest row, or null when the
   climber never answered. Signed-in only.
-- `setAnalyticsConsent(input: { analytics, version, source, basedOnDecidedAt, conditional })`
+- `setAnalyticsConsent(input: { analytics, version, source, basedOnDecidedAt, conditional, copyVersion })`
   appends a row and returns the account's current answer. `version` must be
   between 1 and the server's `CONSENT_VERSION`; deploy the backend first when
   bumping it.
@@ -268,7 +295,7 @@ operations in `@boardsesh/graphql/operations/analytics-consent`):
 | iOS Apple Ads attribution | Consent, everywhere | Native token acquisition, the first-party backend exchange with Apple, and campaign-linked PostHog publication require the climber's own current Allow; the region default never enables them. The exchange sends `basis`, and the backend refuses anything but `explicit` (absent, from an older app, reads as explicit). Tokens are never persisted or sent to diagnostics. |
 | Sentry (web, backend, app) | Legitimate interest | `sendDefaultPii: false`, with explicit identity/request-field redaction. User identifiers are removed from the GitHub mirror too. |
 | Backend PostHog events | Legitimate interest | Operational telemetry, non-personal by construction (below). One exception: the community recap names public, non-anonymous climbers in a month's top ten, the names a signed-out visitor already sees on a board leaderboard ([below](#named-climbers-in-the-community-recap)). |
-| Which climb videos somebody watched | The times: legitimate interest, with its own off switch and Clear. How they watched: consent, everywhere | One row per climber and video in our own database (`climb_video_watches`), never a log. The first and last time are kept for the feed, so it can show what is new. How far, how long, replays, slow motion and what they did with the climb are kept only while the account's newest answer is an explicit Allow given on or after `WATCH_DETAIL_COPY_SINCE`, for what they watch after that Allow. That date is null until the consent copy names this use, so today nobody has any detail. The region default is not on the account, so those climbers keep the times only, and a No thanks given signed out doesn't reach the account either. The server checks this, whatever the phone sends. Whoever posted a video never learns who watched it. Deleted after 180 days, with the account and with the video. See [What a climber watched](../operations/hosted-beta.md#what-a-climber-watched). |
+| Which climb videos somebody watched | The times: legitimate interest, with its own off switch and Clear. How they watched: consent, everywhere | One row per climber and video in our own database (`climb_video_watches`), never a log. The first and last time are kept for the feed, so it can show what is new. How far, how long, replays, slow motion and what they did with the climb are kept only while the account's newest answer is an explicit Allow to [a text that named it](#which-text-they-agreed-to), for what they watch after that Allow. The app sends them only while analytics is allowed on that phone by the climber's own answer, during the whole time they looked. The region default is not on the account, so those climbers keep the times only, and a No thanks given signed out doesn't reach the account either. The server checks this, whatever the phone sends. Whoever posted a video never learns who watched it. Deleted after 180 days, with the account and with the video. See [What a climber watched](../operations/hosted-beta.md#what-a-climber-watched). |
 | First-party active users | Legitimate interest | Our own service statistic; counts leave the database, user ids never do (below). |
 | OTA health ping | Legitimate interest | Anonymous: one random id per install (`ota-install:<uuid>`, the same id that buckets signed-out flags, with the same 13-month lifetime), no account, no person profile, no GeoIP. Per install so adoption and emergency rates can count phones, not launches. If the app cannot read or persist its install id, install-level health is skipped until storage recovers; the launch-only signed-out flag fallback does not enter these counts. |
 

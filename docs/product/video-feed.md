@@ -69,6 +69,32 @@ The list they came from, in the order of its cards. Never another climb, and nev
 - **No swipe and no tap on a video lights a wall.** Only **Put on board** on the climb's sheet does.
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting.
 
+## What they watched
+
+The app remembers which videos a climber watched, so the feed can show them others (#9148). What the server keeps, and
+for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched).
+
+- **A look** starts when the video in front really plays, not when its page comes up. It ends when they swipe on, close
+  the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing.
+- **`watchedAt` is when the look ended**, by the phone's clock, and never changes. `sentAt` is that clock again, taken
+  for every try.
+- **Not counted:** their own videos, one an admin opens from a report, one that is not there for everybody, and anybody
+  who is signed out.
+- **How they watched** goes along only while they allow analytics on this phone by their own answer: how far, how long,
+  replays, slower than 1×, **Open climb** and **Put on board**. Not allowed at any moment of a look means none of it for
+  that look, also when they allow it again. Saying no strips it from the looks that still wait on the phone.
+- **It costs no render.** `WatchLook` is a plain object that adds up what the player already reports 20 times a second.
+  How far and how long come from the video's own clock, so the phone's can jump.
+- **Waiting for a signal.** Looks wait on the phone, 100 at most, for one account. They go 10 seconds after a look, 50
+  at a time, and also when the app goes to the background, comes back or finds a signal. A look leaves the phone's list
+  once the server has it. Signing out, Clear and the switch empty the list and stop a request that is on its way.
+- **A failed send is silent.** No message, and never an error report: the error of a request carries all that was sent.
+  `reportError` drops it by the name of the mutation.
+
+**Settings › Videos** has **Remember what I watched** and **Clear what I watched**, for whoever can watch. Off clears
+too, and the question before it says so. The line under them says what is kept for this account now: which videos and
+when, or also how. When it is not how, it says that and leaves it there.
+
 ## Without seeing it, or without motion
 
 - The video has two named actions, **Next video** and **Previous video**. On the last video the first one is **Last
@@ -91,5 +117,10 @@ In `packages/mobile/src/components/video-player/`:
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
+| One look | `use-watch-look.ts`, `lib/video-watches/watch-look.ts` |
+| Looks that still have to be sent | `VideoWatchRuntime.tsx`, `lib/video-watches/watch-queue.ts` |
+| The switch and Clear | `components/settings/videos/use-watching.ts`, `watching-section.ts` |
 
-Stories: `video-pager--*` in the story index of a development build.
+`lib/` and `components/settings/` are in `packages/mobile/src/`.
+
+Stories: `video-pager--*` and `videos-settings--*` in the story index of a development build.
