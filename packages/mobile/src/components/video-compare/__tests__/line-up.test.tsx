@@ -216,6 +216,11 @@ describe('LineUpHint', () => {
   it('shows the way to the next move after the first one', () => {
     render(hint({ done: { did: 'linedUp', number: 1, isOnly: true } }));
     expect(last()).toBe('lineUp.didLineUpFirst');
+    cleanup();
+    phone.fontScale = 1.6;
+    render(hint({ done: { did: 'linedUp', number: 1, isOnly: true } }));
+    expect(last()).toBe('lineUp.didLineUp 1');
+    phone.fontScale = 1;
   });
 
   it('says the same words again when it happened again', () => {
@@ -232,6 +237,9 @@ describe('LineUpHint', () => {
     rerender(hint({ done: { did: 'linedUp', number: 2 } }));
     fireEvent.click(screen.getByText('lineUp.undo'));
     expect(undo).toHaveBeenCalledOnce();
+    // Undo goes, and with it whatever a screen reader was on.
+    rerender(hint({}));
+    expect(last()).toBe('lineUp.hintGhost');
   });
 });
 

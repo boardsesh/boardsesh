@@ -54,7 +54,7 @@
     "clashMany_one": "Ça ne colle pas avec {{count}} mouvement. Caler ici le remplace.",
     "clashMany_other": "Ça ne colle pas avec {{count}} mouvements. Caler ici les remplace.",
     "didLineUp": "Mouvement {{number}} calé",
-    "didLineUpFirst": "Mouvement 1 calé. Fais glisser la barre du bas jusqu’au suivant.",
+    "didLineUpFirst": "Mouvement 1 calé. La suite avec la barre du bas.",
     "didChange": "Mouvement {{number}} modifié",
     "didReplace": "Mouvement {{number}} remplacé",
     "didReplaceMany_one": "{{count}} mouvement remplacé",

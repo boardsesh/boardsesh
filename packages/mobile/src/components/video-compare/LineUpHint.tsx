@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
@@ -11,11 +11,15 @@ import { CompareText } from './CompareText';
 import { useClashWords } from './use-clash-words';
 import type { LineUp, LineUpDone } from './use-line-up';
 
+/** In larger letters the tip about the next move takes more than the two lines there are. */
+const TIP_FITS = 1.3;
+
 type LineUpHintProps = Pick<LineUp, 'clashes' | 'done' | 'undo'> & { mode: CompareMode };
 
 /** What to do, what lining up here would replace, or what just happened and the way back. */
 export function LineUpHint({ mode, clashes, done, undo }: LineUpHintProps) {
   const { t } = useTranslation('video');
+  const { fontScale } = useWindowDimensions();
   const hint = mode === 'ghost' ? t('lineUp.hintGhost') : t('lineUp.hint');
   const whatHappened = (last: LineUpDone) => {
     if (last.did === 'removed') {
@@ -30,7 +34,9 @@ export function LineUpHint({ mode, clashes, done, undo }: LineUpHintProps) {
     if (last.did === 'changed') {
       return t('lineUp.didChange', { number: last.number });
     }
-    return last.isOnly ? t('lineUp.didLineUpFirst') : t('lineUp.didLineUp', { number: last.number });
+    return last.isOnly && fontScale <= TIP_FITS
+      ? t('lineUp.didLineUpFirst')
+      : t('lineUp.didLineUp', { number: last.number });
   };
   const clash = useClashWords(clashes);
   const shown = clash ?? (done ? whatHappened(done) : hint);
@@ -41,8 +47,8 @@ export function LineUpHint({ mode, clashes, done, undo }: LineUpHintProps) {
   useEffect(() => {
     const before = said.current;
     said.current = { clash, done };
-    // The first time as well, because the button that had the focus is gone.
-    if (!before || (clash !== null && clash !== before.clash) || (clash === null && done && done !== before.done)) {
+    // The first time and after Undo as well, because the button that had the focus is gone.
+    if (!before || (clash === null ? done !== before.done : clash !== before.clash)) {
       announceQueued(shown);
     }
   }, [clash, done, shown]);

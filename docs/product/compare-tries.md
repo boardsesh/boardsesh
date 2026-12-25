@@ -146,8 +146,8 @@ and a tap on a number goes there.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
   nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
   because lining up is a quick repeated commit. Close and Done are in the top bar.
-- **Dragging both strips on is the next move.** Half a second or more in the same direction in both videos
-  (`hasLeft`) starts a new move. Less, or only one video, corrects the move it was on.
+- **Dragging both strips on is the next move.** One video half a second or more away and the other along with
+  it, in the same direction (`hasLeft`), starts a new move. Less, or only one video, corrects the move it was on.
 - **The newest match wins.** Climbers don't go backwards, so a move that is later in one video and earlier in
   the other, or within `CLOSEST_MOVES` of another, can't stand next to it. `settleMove` takes the old one out.
   We say so before the tap (never while a finger is dragging) and Undo brings it back. Refusing the new one

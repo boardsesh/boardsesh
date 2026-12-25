@@ -159,7 +159,7 @@ describe('usePlaceGhost', () => {
     expect(ghost.value).toMatchObject({ x: 0.1, y: 0 });
     // And again at the end: lining up halfway left the rest of the drag out.
     fingers.pan.onEnd({});
-    expect(onPlace).toHaveBeenCalledTimes(2);
+    expect(onPlace.mock.calls).toEqual([[GHOST_AT_REST], [ghost.value]]);
   });
 
   it.each([

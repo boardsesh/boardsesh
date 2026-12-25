@@ -12,6 +12,7 @@ import {
   settleMove,
   SIDES,
   timesAt,
+  type GhostPlacement,
   type LinedUpMove,
   type Side,
   type SideTimes,
@@ -38,6 +39,8 @@ type Shown = {
   keep: boolean;
   /** Fingers moved the ghost, so it stays where they put it. */
   ghostByHand: boolean;
+  /** The lined-up move this was dragged from, and what it becomes once it has left that. */
+  from?: { move: LinedUpMove; next: string };
 };
 type Undoable = LineUpDone & { before: { moves: readonly LinedUpMove[]; shown: Shown } };
 
@@ -50,6 +53,8 @@ export type LineUp = {
   /** The number of the lined-up move on screen, or null on a new spot. */
   number: number | null;
   changed: boolean;
+  /** Done lines this spot up as well. */
+  keep: boolean;
   /** Numbers of the moves this spot would replace. Empty while a finger is still dragging. */
   clashes: readonly number[];
   done: LineUpDone | null;
@@ -64,7 +69,7 @@ export type LineUp = {
   goToMove: (index: number) => void;
   onHold: Holds;
   /** Fingers started to move the ghost, or are done. */
-  onPlace: () => void;
+  onPlace: (placed: GhostPlacement) => void;
   save: () => void;
   remove: () => void;
   undo: () => void;
@@ -152,10 +157,11 @@ export function useLineUp(
           return last;
         }
         const next = { ...last.move, at: { ...last.move.at, [side]: to } };
-        // Dragging both on to the next move must not take the last one along.
-        const saved = moves.find(({ id }) => id === next.id);
-        const id = saved && hasLeft(saved.at, next.at) ? randomUUID() : next.id;
-        return { ...last, changed: true, keep: true, move: { ...next, id } };
+        // Dragging both on to the next move must not take the last one along. Coming back to it still counts.
+        const saved = last.from?.move ?? moves.find(({ id }) => id === next.id);
+        const from = saved && { move: saved, next: last.from?.next ?? randomUUID() };
+        const dragged = () => (from && hasLeft(from.move.at, next.at) ? from.next : from?.move.id);
+        return { ...last, changed: true, keep: true, from, move: { ...next, id: dragged() ?? next.id } };
       });
     };
     return { a: seekIn('a'), b: seekIn('b') };
@@ -179,11 +185,12 @@ export function useLineUp(
     [moves, show],
   );
   const onPlace = useCallback(
-    () =>
+    (placed: GhostPlacement) =>
       setShown(
-        (last) => last && { changed: true, keep: true, ghostByHand: true, move: { ...last.move, ghost: ghost.get() } },
+        (last) =>
+          last && { ...last, changed: true, keep: true, ghostByHand: true, move: { ...last.move, ghost: placed } },
       ),
-    [ghost],
+    [],
   );
 
   const clashes = useMemo(() => (shown ? clashesWith(moves, shown.move) : []), [moves, shown]);
@@ -191,17 +198,18 @@ export function useLineUp(
     () => (isHeld || clashes.length === 0 ? NO_CLASHES : clashes.map((move) => moves.indexOf(move) + 1)),
     [isHeld, clashes, moves],
   );
-  // A new spot has the ghost where the moves around it put it, or where the move it is
+  // A lined-up move has its own. A new spot has the ghost where the moves around it put it, or where the move it is
   // about to replace had it, until the climber places it. Split never shows it.
   const inherited = clashes.at(0)?.ghost;
-  const follows = isNew && !shown.ghostByHand;
+  const follows = shown !== null && !shown.ghostByHand;
+  const own = index === -1 ? undefined : moves[index].ghost;
   useEffect(() => {
     if (follows && at) {
-      const next = inherited ?? ghostAt(moves, timeline.dots, playheadForBoth(timeline, at));
+      const next = own ?? inherited ?? ghostAt(moves, timeline.dots, playheadForBoth(timeline, at));
       ghost.value = next;
       setShown((last) => last && { ...last, move: { ...last.move, ghost: next } });
     }
-  }, [follows, at, inherited, moves, timeline, ghost]);
+  }, [follows, at, own, inherited, moves, timeline, ghost]);
 
   /** What there is once the spot on screen is lined up. */
   const settle = useCallback(() => {
@@ -225,7 +233,7 @@ export function useLineUp(
       return isNew ? { did: 'linedUp', number, isOnly: next.length === 1 } : { did: 'changed', number };
     };
     hapticSuccess();
-    forget();
+    forget(move.id);
     setDone({ ...how(), before: { moves, shown: before } });
     setShown(untouched(move));
     onLinedUp(next);
@@ -235,20 +243,18 @@ export function useLineUp(
       return;
     }
     const removed = moves[index];
-    forget();
     setDone({ did: 'removed', before: { moves, shown: untouched(removed) } });
     // The videos stay where they are. Lining up here again makes a new move.
-    setShown({ ...shown, move: { ...shown.move, id: randomUUID() }, changed: false });
+    setShown(untouched({ ...shown.move, id: randomUUID() }));
     onMoves(moves.filter((move) => move !== removed));
-  }, [shown, index, moves, forget, onMoves]);
+  }, [shown, index, moves, onMoves]);
   const undo = useCallback(() => {
     if (done) {
-      forget();
       setDone(null);
       show({ ...done.before.shown, keep: false });
       onMoves([...done.before.moves]);
     }
-  }, [done, forget, show, onMoves]);
+  }, [done, show, onMoves]);
 
   const leave = useCallback(() => {
     lining.current = false;
@@ -256,19 +262,23 @@ export function useLineUp(
     setDone(null);
   }, []);
   const finish = useCallback(() => {
-    if (!shown) {
+    const settled = settle();
+    if (!settled) {
       return;
     }
-    // Scrubbing on to check a match leaves it behind, but it still counts.
-    const settled = shown.keep ? settle() : kept && settleMove(moves, kept);
-    if (settled) {
+    const { before, move } = settled;
+    // Scrubbing on to check a match leaves it behind, but it still counts next to what is on screen.
+    const isLoose = kept !== null && (!before.keep || clashesWith([kept], move).length === 0);
+    const known = isLoose ? settleMove(moves, kept).moves : moves;
+    const next = before.keep ? settleMove(known, move).moves : known;
+    if (next !== moves) {
       hapticSuccess();
-      onLinedUp(settled.moves);
+      onLinedUp([...next]);
     }
-    resume((next) => playheadForBoth(next, shown.move.at), true);
-    onFinish((settled ?? { moves }).moves.length);
+    resume((clock) => playheadForBoth(clock, move.at), true);
+    onFinish(next.length);
     leave();
-  }, [shown, settle, kept, moves, onLinedUp, resume, onFinish, leave]);
+  }, [settle, kept, moves, onLinedUp, resume, onFinish, leave]);
   const close = useCallback(() => {
     const { timeline: before, playhead: from } = cameFrom.current;
     // Other moves make another clock, which shows the same frames at another time.
@@ -296,6 +306,7 @@ export function useLineUp(
     at: shown.move.at,
     number: index === -1 ? null : index + 1,
     changed: shown.changed,
+    keep: shown.keep,
     clashes: clashNumbers,
     done,
     moves,

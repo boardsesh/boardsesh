@@ -54,7 +54,7 @@
     "clashMany_one": "No encaja con {{count}} movimiento. Si alineas aquí, lo sustituyes.",
     "clashMany_other": "No encaja con {{count}} movimientos. Si alineas aquí, los sustituyes.",
     "didLineUp": "Movimiento {{number}} alineado",
-    "didLineUpFirst": "Movimiento 1 alineado. Arrastra la barra de abajo hasta el siguiente.",
+    "didLineUpFirst": "Movimiento 1 alineado. Sigue con la barra de abajo.",
     "didChange": "Movimiento {{number}} cambiado",
     "didReplace": "Movimiento {{number}} sustituido",
     "didReplaceMany_one": "{{count}} movimiento sustituido",

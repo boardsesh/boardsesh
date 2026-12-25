@@ -10,7 +10,7 @@ export function usePlaceGhost(
   frame: Rect | null,
   ghost: SharedValue<GhostPlacement>,
   /** Told when fingers start to move it, and again when they are done. */
-  onPlace: (() => void) | null,
+  onPlace: ((placed: GhostPlacement) => void) | null,
 ) {
   const start = useSharedValue(GHOST_AT_REST);
   const touch = useSharedValue(NO_TOUCH);
@@ -25,7 +25,7 @@ export function usePlaceGhost(
     const tell = () => {
       'worklet';
       if (onPlace) {
-        runOnJS(onPlace)();
+        runOnJS(onPlace)(ghost.value);
       }
     };
     // A pinch and a turn go around one spot, from whichever of the two starts first.

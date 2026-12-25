@@ -54,7 +54,7 @@
     "clashMany_one": "Non è compatibile con {{count}} movimento. Se allinei qui, lo sostituisci.",
     "clashMany_other": "Non è compatibile con {{count}} movimenti. Se allinei qui, li sostituisci.",
     "didLineUp": "Movimento {{number}} allineato",
-    "didLineUpFirst": "Movimento 1 allineato. Trascina la barra in basso fino al prossimo.",
+    "didLineUpFirst": "Movimento 1 allineato. Continua con la barra in basso.",
     "didChange": "Movimento {{number}} modificato",
     "didReplace": "Movimento {{number}} sostituito",
     "didReplaceMany_one": "{{count}} movimento sostituito",

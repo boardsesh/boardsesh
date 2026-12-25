@@ -90,7 +90,7 @@ export function CompareTogether({
     [t],
   );
   const { lineUp, open } = useLineUp(synced, { onLinedUp: keepLinedUp, onMoves: keepMoves, onFinish: finished });
-  const clash = useClashWords(lineUp?.clashes ?? NO_CLASHES);
+  const clash = useClashWords(lineUp?.keep ? lineUp.clashes : NO_CLASHES);
   useEffect(() => {
     if (ready && opensLiningUp.current) {
       opensLiningUp.current = false;

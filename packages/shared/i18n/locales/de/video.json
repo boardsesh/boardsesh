@@ -54,7 +54,7 @@
     "clashMany_one": "Passt nicht zu {{count}} Zug. Das hier ersetzt ihn.",
     "clashMany_other": "Passt nicht zu {{count}} Zügen. Das hier ersetzt sie.",
     "didLineUp": "Zug {{number}} abgeglichen",
-    "didLineUpFirst": "Zug 1 abgeglichen. Zieh den Regler unten zum nächsten.",
+    "didLineUpFirst": "Zug 1 abgeglichen. Der Regler führt weiter.",
     "didChange": "Zug {{number}} geändert",
     "didReplace": "Zug {{number}} ersetzt",
     "didReplaceMany_one": "{{count}} Zug ersetzt",
