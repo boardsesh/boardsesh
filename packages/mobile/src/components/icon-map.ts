@@ -226,6 +226,8 @@ export const iconMap = {
   'play.fill': { ios: 'play.fill', android: 'play' },
   pause: { ios: 'pause', android: 'pause' },
   'pause.fill': { ios: 'pause.fill', android: 'pause' },
+  'frame.back': { ios: 'backward.frame.fill', android: 'step-backward' },
+  'frame.forward': { ios: 'forward.frame.fill', android: 'step-forward' },
   'sound.on': { ios: 'speaker.wave.2.fill', android: 'volume-high' },
   'sound.off': { ios: 'speaker.slash.fill', android: 'volume-off' },
   'minus.circle': { ios: 'minus.circle', android: 'minus-circle-outline' },

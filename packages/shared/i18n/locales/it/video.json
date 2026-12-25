@@ -347,7 +347,14 @@
     "getting": "Preparazione del video",
     "gone": "Questo video non è più disponibile.",
     "notHere": "Il video non si è caricato.",
-    "hidden": "Questo video è nascosto mentre controlliamo una segnalazione."
+    "hidden": "Questo video è nascosto mentre controlliamo una segnalazione.",
+    "speedFull": "Velocità normale",
+    "speedThreeQuarters": "Tre quarti della velocità",
+    "speedHalf": "Metà della velocità",
+    "speedQuarter": "Un quarto della velocità",
+    "addToQueue": "Aggiungi alla coda",
+    "inQueue": "Nella tua coda",
+    "openClimb": "Apri il blocco"
   },
   "settings": {
     "title": "Video",

@@ -347,7 +347,14 @@
     "getting": "Préparation de la vidéo",
     "gone": "Cette vidéo n’est plus disponible.",
     "notHere": "La vidéo ne s’est pas chargée.",
-    "hidden": "Cette vidéo est masquée pendant qu’on vérifie un signalement."
+    "hidden": "Cette vidéo est masquée pendant qu’on vérifie un signalement.",
+    "speedFull": "Vitesse normale",
+    "speedThreeQuarters": "Trois quarts de la vitesse",
+    "speedHalf": "Moitié de la vitesse",
+    "speedQuarter": "Quart de la vitesse",
+    "addToQueue": "Ajouter à la file",
+    "inQueue": "Dans ta file",
+    "openClimb": "Ouvrir le bloc"
   },
   "settings": {
     "title": "Vidéos",

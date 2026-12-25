@@ -347,7 +347,14 @@
     "getting": "Das Video wird geholt",
     "gone": "Dieses Video ist nicht mehr verfügbar.",
     "notHere": "Das Video wurde nicht geladen.",
-    "hidden": "Dieses Video ist ausgeblendet, solange wir eine Meldung prüfen."
+    "hidden": "Dieses Video ist ausgeblendet, solange wir eine Meldung prüfen.",
+    "speedFull": "Normales Tempo",
+    "speedThreeQuarters": "Drei Viertel des Tempos",
+    "speedHalf": "Halbes Tempo",
+    "speedQuarter": "Ein Viertel des Tempos",
+    "addToQueue": "Zur Warteschlange",
+    "inQueue": "In deiner Warteschlange",
+    "openClimb": "Boulder öffnen"
   },
   "settings": {
     "title": "Videos",

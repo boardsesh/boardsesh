@@ -6,7 +6,7 @@ import { useToggleUserFollow } from '../../../lib/graphql/hooks';
 import { hapticLight } from '../../../lib/haptics';
 
 /**
- * Follow, on the row of a climber who sends what the viewer sends. A private
+ * Follow, on the row of a climber who sends what the viewer sends, and on a video. A private
  * account answers with a request instead of a follow, so the button then says it
  * has been sent. A failed tap leaves the button as it was, ready for another go.
  */
@@ -14,7 +14,7 @@ export const FollowClimberButton = memo(function FollowClimberButton({
   log,
   viewerId,
 }: {
-  log: ClimberLog;
+  log: Pick<ClimberLog, 'userId' | 'userDisplayName'>;
   viewerId: string | undefined;
 }) {
   const { t } = useTranslation('session');

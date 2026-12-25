@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import { app, resetApp } from './fake-app';
@@ -90,41 +89,21 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 vi.mock('../../SwitchRow', async () => (await import('./fake-sheets')).sheets.SwitchRow);
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../tick', async () => (await import('./fake-sheets')).sheets.tick);
-vi.mock('../IdlePlayer', () => ({
-  IdlePlayer: ({ notice, children }: { notice: { words: string } | string | null; children: ReactNode }) => (
-    <div data-testid="stage">
-      {typeof notice === 'string' ? null : notice?.words}
-      {children}
-    </div>
-  ),
-}));
 vi.mock('../ShareReelStep', () => ({ ShareReelStep: () => null }));
-vi.mock('../WatchPage', async () => {
-  const { CompareTopBar } = (await import('./fake-app')).modules.topBar;
-  return {
-    WatchPage: ({ children, ...bar }: { children: ReactNode } & Parameters<typeof CompareTopBar>[0]) => (
-      <>
-        <CompareTopBar {...bar} />
-        {children}
-      </>
-    ),
-  };
-});
-vi.mock('../WatchPlayer', () => ({
-  WatchPlayer: ({ children }: { children: ReactNode }) => (
-    <div data-testid="stage" data-plays>
-      {children}
-    </div>
-  ),
-}));
-vi.mock('../WhoseVideo', () => ({
-  WhoseVideo: ({ line, action }: { line?: string; action: { title: string; onPress: () => void } | null }) => (
+vi.mock('../VideoPage', async () => (await import('./fake-app')).modules.page);
+vi.mock('../VideoNames', () => ({
+  VideoNames: ({ line, action }: { line?: string; action: { title: string; onPress: () => void } | null }) => (
     <>
       {line}
       {action ? <button onClick={action.onPress}>{action.title}</button> : null}
     </>
   ),
 }));
+vi.mock('../FollowOnVideo', () => ({ FollowOnVideo: () => null }));
+vi.mock('../VideoRail', () => ({ VideoRail: () => null }));
+vi.mock('../RailClimb', () => ({ RailClimb: () => null }));
+vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
+vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
 vi.mock('../use-compare-video', () => ({ useCompareVideo: () => ({ start: null, isGetting: false }) }));
 vi.mock('../use-share-video', () => ({ useShareVideoLink: () => null, saveVideo: async () => {} }));
 

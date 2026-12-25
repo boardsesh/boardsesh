@@ -485,7 +485,11 @@ the video over in memory: the route holds an id and nothing else, so an old link
 | --- | --- |
 | One list from the queue, the server and the links. Pure | `lib/climb-videos/merge-videos.ts`, `shown-video.ts` |
 | The one card, its ring, the line above the cards | `components/climb-videos/VideoCardFace.tsx`, `HostedVideoCard.tsx`, `VideosLine.tsx` |
-| The player | `components/video-player/VideoScreen.tsx`, `WatchPlayer.tsx` |
+| The player: what the video is and what can be done with it | `components/video-player/VideoScreen.tsx` |
+| One video on a whole screen, and where everything on it goes | `components/video-player/FeedPage.tsx`, `page-layout.ts` |
+| The video in it, and the player behind that | `components/video-player/VideoPage.tsx`, `WatchPlayer.tsx` |
+| Fingers on the footage, and looking closely | `components/video-player/use-page-gestures.ts`, `use-study.ts` |
+| The climb on it, and its sheet | `components/video-player/use-video-climb.ts`, `use-climb-sheet.tsx` |
 | Links, and new ones before they run out | `components/video-player/use-video-links.ts` |
 | Downloading a file: Compare, Save video, Instagram | `lib/climb-videos/video-file.ts`, `components/climb-videos/use-get-video.ts` |
 
@@ -511,6 +515,33 @@ the video over in memory: the route holds an id and nothing else, so an old link
   Instagram. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
   minute before the old ones run out, or when the player stops after it has played. It goes on from the same
   second, and stays paused if it was.
+- **The page** (#9143). The video has the full width of the phone and is never cropped. On a screen too short
+  for that it goes up behind the clock first, and only then gets smaller. Under it is one bar. The names are
+  bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are Compare and
+  the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
+  picture and then the names move into it. It starts over at the end.
+- **Speed** is always in the bar: 1×, ¾, ½ and ¼, one tap each. Next to it are the sound and the time. Paused
+  or slower than 1×, play, one frame back, one frame forward and the loop take their place. Compare keeps
+  its own bar with three speeds.
+- **Nothing in front of a move.** Slower than 1×, the names, the fade and the buttons on the right go away.
+  They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at
+  once. While a screen reader is on they stay, because it can only find what is on the screen.
+- **Fingers.** A tap pauses as soon as the finger is up. Holding plays at the slow speed they used last, ½
+  at first, and letting go brings back the old speed, or the pause. Dragging sideways scrubs. A double tap
+  has to be added next to the tap (`Gesture.Simultaneous`), never before it, or every pause waits for it.
+- **A paused video stays paused** when they pick a speed. On iPhone a player that gets a speed starts, so the
+  deck keeps the speed until it plays (`compare-deck.ts`).
+- **Players come and go, the page stays.** A new link, another screen on top or a return from the background
+  only swaps `WatchPlayer`. `VideoPage` keeps the page around it, so an open menu, the place of a screen
+  reader and a "Requested" on Follow survive. The next player goes on from the same second. It never takes over
+  the speed or the pause of a hold or a drag that was still going on.
+- **The climb.** Its line and its picture open a sheet with **Put on board**, **Add to queue** and **Open
+  climb**. Put on board is only there when their board can show the climb. It closes the video, opens the
+  climb in the player drawer and presses the button there. A mirrored video gives a mirrored climb to the
+  board, the queue and the player: `useVideoClimb` sets the climb's own `mirrored`, the only thing the wall
+  reads. From a profile the app has only the climb's name and id, and doesn't know its layout. It looks the
+  climb up in the boards downloaded to this phone. When it is in none of them there is no picture and the
+  line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **⋯** has Share to Reels, Save video, Share link and Delete on the climber's own. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Block Sam** and, for the owner of the
@@ -531,7 +562,8 @@ the video over in memory: the route holds an id and nothing else, so an old link
 
 The cards and the player are drawn without a server in `VideoCards.stories.tsx` and
 `VideoScreen.stories.tsx`: `vp run mobile:ios-shots -- --story video-cards--posting` and
-`--story video-screen--expired`.
+`--story video-screen--expired`. `video-screen--slow`, `--paused`, `--climb` and `--long-names` are the ones
+to look at after a change to the page.
 
 ## Reports, blocks and the rules
 
