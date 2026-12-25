@@ -1,4 +1,5 @@
 import { SIDES, usableMoves, type LinedUpMove, type Side } from '@boardsesh/video-compare';
+import { validId } from '../attempts/types';
 import type { ComparedClimb, ComparedVideo, ComparedWith, Comparison, VideoCrop } from './comparison';
 
 type Fields = Record<string, unknown>;
@@ -20,15 +21,33 @@ function parseCrop(stored: unknown): VideoCrop | null {
 function parseVideo(stored: unknown): ComparedVideo | null {
   const video = fields(stored);
   const crop = parseCrop(video?.crop);
-  // The name goes into a file path, so it may not leave the folder.
-  if (!video || !crop || !text(video.file) || !/^[\w-]+\.[a-z\d]+$/i.test(video.file)) {
+  if (!video || !crop || !text(video.file)) {
+    return null;
+  }
+  let attempt: ComparedVideo['attempt'];
+  if (video.attempt !== undefined) {
+    const { id, startMs } = fields(video.attempt) ?? {};
+    if (video.file !== '' || !validId(id) || !finite(startMs) || startMs < 0) {
+      return null;
+    }
+    attempt = { id, startMs };
+  } else if (!/^[\w-]+\.[a-z\d]+$/i.test(video.file)) {
     return null;
   }
   const { file, seconds, width, height, bytes, flipped } = video;
   if (!finite(seconds) || seconds <= 0 || !finite(width) || width <= 0 || !finite(height) || height <= 0) {
     return null;
   }
-  return { file, seconds, width, height, bytes: finite(bytes) ? bytes : null, flipped: flipped === true, crop };
+  return {
+    ...(attempt ? { attempt } : {}),
+    file,
+    seconds,
+    width,
+    height,
+    bytes: finite(bytes) ? bytes : null,
+    flipped: flipped === true,
+    crop,
+  };
 }
 
 function parseMove(stored: unknown): LinedUpMove[] {
@@ -96,6 +115,7 @@ export function parseComparison(stored: unknown): Comparison | null {
     owner: saved.owner,
     other: parseOther(other),
     climb,
+    ...(saved.rate === 1 || saved.rate === 0.5 || saved.rate === 0.25 ? { rate: saved.rate } : {}),
     mode: saved.mode === 'ghost' ? 'ghost' : 'split',
     videos: { a, b },
     moves: usableMoves({ seconds, moves }),

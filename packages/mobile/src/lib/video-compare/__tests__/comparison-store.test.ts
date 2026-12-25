@@ -53,6 +53,47 @@ describe('comparisons on this phone', () => {
     expect(saved).toEqual({ ...comparison({ id: 'one', savedAt: 1 }), videos: saved.videos });
   });
 
+  it('borrows a private try and only takes ownership of the hosted download', async () => {
+    const original = 'archive/me/original.mov';
+    const attempt = { id: 'accba869-f2ea-4b0e-b97d-f964f7ca2074', startMs: 3000 };
+    files.add(original);
+    files.add(PICKED.b);
+    const { videos } = comparison();
+    const source = comparison({ rate: 0.25, videos: { a: { ...videos.a, file: '', attempt }, b: videos.b } });
+    await addComparison(source, { a: original, b: PICKED.b }, () => true);
+    const saved = await readComparison('one', 'me');
+    if (!saved) {
+      throw new Error('Not saved');
+    }
+    expect(saved.videos.a).toEqual(source.videos.a);
+    expect(saved.rate).toBe(0.25);
+    expect([...preferences.values()].join('')).not.toContain(original);
+    expect(videoUri(saved.videos.a)).toBeNull();
+    expect(comparedVideosSize([saved])).toBe(1000);
+    expect(files.has(original)).toBe(true);
+    await deleteComparison(saved);
+    expect([...files]).toEqual([original]);
+  });
+
+  it('leaves the library alone after eviction, sign-out and failed saves', async () => {
+    const ids = ['accba869-f2ea-4b0e-b97d-f964f7ca2074', '31f3bb1e-01b3-4be8-9913-38037f0589cf'];
+    const { videos } = comparison();
+    const a = { ...videos.a, file: '', attempt: { id: ids[0], startMs: 0 } };
+    const b = { ...videos.b, file: '', attempt: { id: ids[1], startMs: 0 } };
+    const source = comparison({ videos: { a, b }, other: { kind: 'try' } });
+    const originals = { a: 'archive/me/first.mov', b: 'archive/me/second.mov' };
+    Object.values(originals).forEach((uri) => files.add(uri));
+    phone.full = true;
+    await expect(addComparison(source, originals, () => true)).rejects.toThrow('no space');
+    phone.full = false;
+    await addComparison(source, originals, () => true);
+    await dropOldVideos();
+    expect(comparedVideosSize([source])).toBe(0);
+    clearComparisons(null);
+    await vi.waitFor(() => expect(preferences.size).toBe(0));
+    expect([...files]).toEqual(Object.values(originals));
+  });
+
   it('keeps neither video when the phone has no room for the record', async () => {
     phone.full = true;
     await expect(kept('one', 1)).rejects.toThrow('no space');

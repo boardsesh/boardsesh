@@ -31,6 +31,11 @@ export const fullScreenCovers = [
     name="wall-display"
     options={{ presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade' }}
   />,
+  <Stack.Screen
+    key="my-attempts"
+    name="my-attempts"
+    options={{ presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade' }}
+  />,
   // Two videos of one climb. The stage and the scrubber are drags.
   <Stack.Screen
     key="compare"

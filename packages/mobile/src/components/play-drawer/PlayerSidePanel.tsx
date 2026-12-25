@@ -12,6 +12,7 @@ import type { QueueItemRowBoard } from '../QueueItemRow';
 import { Text } from '../Text';
 import { SwitchBoardFooter } from '../board-presence/SwitchBoardFooter';
 import { QueueListBody } from './QueueListBody';
+import { ProjectEntry } from '../attempts/AttemptEntry';
 import { CompareOffer } from '../video-compare/CompareOffer';
 import { LogbookSection } from './LogbookSection';
 import { PanelBetaVideos } from './PanelBetaVideos';
@@ -143,6 +144,14 @@ export const PlayerSidePanel = memo(
                   userAttempts={displayed.climb.userAttempts}
                   onOpenFullLogbook={displayed.onOpenFullLogbook}
                   cardActions={displayed.logbookCardActions}
+                />
+                <ProjectEntry
+                  boardName={displayed.boardName}
+                  layoutId={displayed.layoutId}
+                  climbUuid={displayed.climb.uuid}
+                  climbName={displayed.climb.name}
+                  angle={displayed.angle}
+                  isMirror={displayed.isMirrored}
                 />
                 <CompareOffer
                   climb={displayed.climb}

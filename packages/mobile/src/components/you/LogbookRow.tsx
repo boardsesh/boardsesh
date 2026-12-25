@@ -1,3 +1,4 @@
+import { LogEntry } from '../attempts/AttemptEntry';
 import { memo, useMemo } from 'react';
 import { useBoardseshGradesActive } from '../../hooks/use-display-grade';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -30,13 +31,16 @@ export const LogbookRow = memo(function LogbookRow({ canSaveForLater = false, cl
     hasMenu: target !== null,
   });
   return (
-    <LogbookRowView
-      {...props}
-      menu={menu}
-      bookmark={bookmark}
-      boardseshActive={boardseshActive}
-      formatGrade={formatGrade}
-      formatGradeByDifficultyId={formatGradeByDifficultyId}
-    />
+    <>
+      <LogbookRowView
+        {...props}
+        menu={menu}
+        bookmark={bookmark}
+        boardseshActive={boardseshActive}
+        formatGrade={formatGrade}
+        formatGradeByDifficultyId={formatGradeByDifficultyId}
+      />
+      {props.onEdit ? <LogEntry ascent={ascent} /> : null}
+    </>
   );
 });

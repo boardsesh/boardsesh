@@ -121,6 +121,7 @@ describe('root modal routes and the launch update gate', () => {
       'moderation/spray-walls',
       'moderation/videos',
       'moonboard-import',
+      'my-attempts',
       'onboarding',
       'play',
       'post-video',

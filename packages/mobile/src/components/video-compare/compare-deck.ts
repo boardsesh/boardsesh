@@ -1,3 +1,4 @@
+import { fileTime } from './player-trim';
 import {
   loopAround,
   openAt,
@@ -246,7 +247,7 @@ export class CompareDeck {
     if (command.run === 'pause') {
       player.pause();
     } else if (command.run === 'seek') {
-      player.currentTime = command.to;
+      player.currentTime = fileTime(player, command.to);
     } else {
       player.play();
       // After play(): on iOS, setting the rate of a paused player starts it.

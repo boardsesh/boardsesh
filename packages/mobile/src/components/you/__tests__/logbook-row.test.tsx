@@ -273,7 +273,7 @@ vi.mock('../../../lib/haptics', () => ({
   hapticLight: () => {},
   hapticSuccess: () => {},
 }));
-
+vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
 import { LogbookRow } from '../LogbookRow';
 
 function ascent(overrides: Partial<AscentFeedItem> = {}): AscentFeedItem {

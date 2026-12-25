@@ -127,6 +127,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('comparing a video that was posted here with a try of your own', () => {
+  it('borrows an archive try without picking, moving or discarding it on failed saves or retries', async () => {
+    const borrowed = {
+      uri: '',
+      width: 1080,
+      height: 1920,
+      seconds: 12,
+      bytes: 40000000,
+      attempt: { id: 'first', startMs: 1500 },
+    };
+    phone.full = 1;
+    phone.answers = [true];
+    const { result, onReady } = start();
+    await act(async () => result.current.start({ ...hosted, borrowed }));
+    expect(phone.saved[0][0].videos.a.attempt).toEqual(borrowed.attempt);
+    expect([phone.visits, phone.fetched, phone.discarded, phone.tracked]).toEqual([0, 2, [], []]);
+    expect(onReady).toHaveBeenCalledOnce();
+  });
+
   it('downloads it while they pick, and opens the two with their own on side a', async () => {
     const download = later<void>();
     phone.downloads = [download.promise];

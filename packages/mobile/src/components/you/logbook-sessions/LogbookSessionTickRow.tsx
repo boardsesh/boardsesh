@@ -1,3 +1,4 @@
+import { LogEntry } from '../../attempts/AttemptEntry';
 // A climb inside a Logbook session card, drawn the way the Session tab lists a
 // tick during a session (SessionHistoryRowView: status disc, board thumbnail,
 // name and grade). What it does stays the Logbook's: tap plays the climb from
@@ -142,32 +143,35 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   );
 
   return (
-    <SessionHistoryRowView
-      status={ascent.status}
-      wrap={bookmark ? shellWithBookmark : shell}
-      fallback={{
-        title: ascent.climbName,
-        subtitle: [boardAngleLabel, ...detailParts].join(' · '),
-        gradeLabel,
-        gradeColor,
-      }}
-      climbContent={
-        climb && boardConfig ? (
-          <LogbookTickGradeProvider value={tickGrade}>
-            <ClimbListItemContent
-              climb={climb}
-              boardName={boardConfig.boardName}
-              layoutId={boardConfig.layoutId}
-              sizeId={boardConfig.sizeId}
-              setIds={boardConfig.setIds.join(',')}
-              angle={ascent.angle}
-              subtitleDetailParts={climbDetailParts}
-              showAscentStatus={false}
-              leaves={LOGBOOK_TICK_ROW_LEAVES}
-            />
-          </LogbookTickGradeProvider>
-        ) : undefined
-      }
-    />
+    <>
+      <SessionHistoryRowView
+        status={ascent.status}
+        wrap={bookmark ? shellWithBookmark : shell}
+        fallback={{
+          title: ascent.climbName,
+          subtitle: [boardAngleLabel, ...detailParts].join(' · '),
+          gradeLabel,
+          gradeColor,
+        }}
+        climbContent={
+          climb && boardConfig ? (
+            <LogbookTickGradeProvider value={tickGrade}>
+              <ClimbListItemContent
+                climb={climb}
+                boardName={boardConfig.boardName}
+                layoutId={boardConfig.layoutId}
+                sizeId={boardConfig.sizeId}
+                setIds={boardConfig.setIds.join(',')}
+                angle={ascent.angle}
+                subtitleDetailParts={climbDetailParts}
+                showAscentStatus={false}
+                leaves={LOGBOOK_TICK_ROW_LEAVES}
+              />
+            </LogbookTickGradeProvider>
+          ) : undefined
+        }
+      />
+      {onEdit ? <LogEntry ascent={ascent} /> : null}
+    </>
   );
 });

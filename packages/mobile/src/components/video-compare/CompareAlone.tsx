@@ -9,13 +9,13 @@ import { compareStyles } from './compare-styles';
 import { OneClimber, type OneClimberHandle, type PlaceAlone } from './OneClimber';
 
 type Visit = PlaceAlone & { count: number };
-type CompareAloneProps = Omit<CompareBodyProps, 'onChange'> & {
+type CompareAloneProps = CompareBodyProps & {
   /** Where to start, and where the climber was once this is gone. */
   place: RefObject<PlaceAlone>;
 };
 
 /** For phones that can't play two videos at once: one climber, and a switch to the other at the same move. */
-export function CompareAlone({ bar, comparison, sources, names, place }: CompareAloneProps) {
+export function CompareAlone({ bar, comparison, sources, names, place, onChange }: CompareAloneProps) {
   const { t } = useTranslation('video');
   const [{ count, side, opening }, setVisit] = useState<Visit>(() => ({ count: 0, ...place.current }));
   const climber = useRef<OneClimberHandle>(null);
@@ -59,6 +59,7 @@ export function CompareAlone({ bar, comparison, sources, names, place }: Compare
         name={names[side]}
         opening={opening}
         place={place}
+        onRateChange={(rate) => onChange({ rate })}
         onLost={reopen}
       />
     </>

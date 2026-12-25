@@ -97,6 +97,7 @@ vi.mock('../../../session/SessionHistoryRowView', () => ({
   }) => createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null)),
 }));
 
+vi.mock('../../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
 import { LogbookSessionTickRow } from '../LogbookSessionTickRow';
 
 function ascent(overrides: Partial<AscentFeedItem> = {}): AscentFeedItem {

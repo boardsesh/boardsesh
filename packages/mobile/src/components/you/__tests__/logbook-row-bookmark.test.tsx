@@ -20,6 +20,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { success: '#0a7' }, chartColors: {} }),
 }));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
+vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => <div data-testid="private-attempts" /> }));
 vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
 vi.mock('../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({
@@ -56,7 +57,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({ renderBoar
 
 // What the two lists need besides their rows.
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
-vi.mock('../use-logbook-entry-actions', () => ({ useLogbookEntryActions: () => ({}) }));
+vi.mock('../use-logbook-entry-actions', () => ({ useLogbookEntryActions: () => ({ handleEdit: vi.fn() }) }));
 vi.mock('../LogbookDayDivider', () => ({ LogbookDayDivider: () => null, LogbookWallSubDivider: () => null }));
 vi.mock('../LogbookGradeReminder', () => ({ LogbookGradeReminder: () => null }));
 vi.mock('../LogbookEditSheet', () => ({ LogbookEditSheet: () => null }));
@@ -165,7 +166,7 @@ describe('the lists', () => {
       userId: 'someone',
       viewerIsOwner,
       logbookFeed: { listRows: [], viewOptions: {}, sessionIdPages: [], sessionMode: false },
-      entryHandlers: { onActivate, onOpenActions },
+      entryHandlers: { onActivate, onOpenActions, onEdit: viewerIsOwner ? vi.fn() : undefined },
       fontScale: 1,
     } as unknown as Parameters<typeof useLogbookSessionList>[0];
     const { result } = renderHook(() => useLogbookSessionList(options));
@@ -181,8 +182,10 @@ describe('the lists', () => {
     const { queryByTestId, rerender } = render(draw(false) as ReactElement);
     // Whose logbook it is goes along: the flag can be wrong while your own profile loads.
     expect(bookmarkProps(queryByTestId('bookmark') as Element)).toMatchObject({ climberId: 'someone' });
+    expect(queryByTestId('private-attempts')).toBeNull();
     rerender(draw(true) as ReactElement);
     expect(queryByTestId('press-area')).not.toBeNull();
+    expect(queryByTestId('private-attempts')).not.toBeNull();
     expect(queryByTestId('bookmark')).toBeNull();
   });
 });

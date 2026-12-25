@@ -1,0 +1,92 @@
+import { Image } from 'expo-image';
+import type { VideoThumbnail } from 'expo-video';
+import { PostHogMaskView } from 'posthog-react-native';
+import { memo, useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import type { Archive } from '../../lib/attempts/use-archive';
+import type { Attempt } from '../../lib/attempts/types';
+import { openForStill } from '../../lib/climb-videos/video-still';
+import { useTheme } from '../../providers/theme-provider';
+import { borderRadius } from '../../theme/tokens';
+import { Icon } from '../Icon';
+
+// One temporary decoder for the visible rows. Drop queued work when a list cell is recycled.
+let queue = Promise.resolve();
+const cache = new WeakMap<Archive, Map<string, VideoThumbnail>>();
+const KEPT = 24;
+function remember(archive: Archive, key: string, frame: VideoThumbnail) {
+  const frames = cache.get(archive) ?? new Map<string, VideoThumbnail>();
+  frames.set(key, frame);
+  const oldest = frames.keys().next().value;
+  if (frames.size > KEPT && oldest !== undefined) {
+    frames.delete(oldest);
+  }
+  cache.set(archive, frames);
+}
+
+type Props = { archive: Archive; attempt: Attempt; compact?: boolean };
+
+export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact }: Props) {
+  const { systemColors } = useTheme();
+  const { id, coverMs, durationMs, local } = attempt;
+  const key = id + ':' + coverMs;
+  const [read, setRead] = useState<{ archive: Archive; key: string; frame: VideoThumbnail }>();
+  useEffect(() => {
+    let current = true;
+    if (local && !cache.get(archive)?.has(key)) {
+      queue = queue
+        .then(async () => {
+          if (!current || !archive.current()) {
+            return;
+          }
+          const uri = archive.uri(id);
+          if (!uri) {
+            return;
+          }
+          const frame =
+            cache.get(archive)?.get(key) ??
+            (await openForStill(uri, async (player) => {
+              const at = Math.max(0, Math.min(coverMs, durationMs - 40)) / 1000;
+              const [image] = await player.generateThumbnailsAsync([at], { maxWidth: 192, maxHeight: 192 });
+              return image;
+            }));
+          if (frame && current && archive.current()) {
+            remember(archive, key, frame);
+            setRead({ archive, key, frame });
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      current = false;
+    };
+  }, [archive, id, key, coverMs, durationMs, local]);
+  const frame = read?.archive === archive && key === read.key ? read.frame : cache.get(archive)?.get(key);
+  return (
+    <PostHogMaskView style={[styles.frame, compact && styles.compact, { backgroundColor: systemColors.fill }]}>
+      {local && frame ? (
+        <Image
+          source={frame}
+          recyclingKey={key}
+          cachePolicy="none"
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
+      ) : (
+        <Icon name="video" size={22} color={systemColors.secondaryLabel} />
+      )}
+    </PostHogMaskView>
+  );
+});
+
+const styles = StyleSheet.create({
+  frame: {
+    width: 72,
+    height: 88,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  compact: { width: 44, height: 44 },
+});

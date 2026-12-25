@@ -67,7 +67,7 @@ export function CompareTogether({
   const { t: common } = useTranslation('common');
   const { mode, moves, videos } = comparison;
   const [opening] = useState(() => place.current);
-  const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening);
+  const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening, videos);
   const { deck, players, ghost, failed, lost, ready, view } = synced;
   // A layout effect, because the deck forgets where it was in an ordinary one.
   useLayoutEffect(
@@ -217,7 +217,7 @@ export function CompareTogether({
             onLineUp={open}
             onMoves={keepMoves}
           />
-          <CompareControls {...synced} />
+          <CompareControls {...synced} onRateChange={(rate) => onChange({ rate })} />
         </>
       )}
     </>

@@ -42,6 +42,9 @@ vi.mock('../LogbookSection', () => ({
     return <div>logbook</div>;
   },
 }));
+vi.mock('../../attempts/AttemptEntry', () => ({
+  ProjectEntry: ({ climbUuid }: { climbUuid: string }) => <div data-testid="project">{climbUuid}</div>,
+}));
 vi.mock('../../video-compare/CompareOffer', () => ({
   CompareOffer: ({ climb, ...offer }: { climb: Climb } & Record<string, unknown>) => {
     handed.offer = { climbUuid: climb.uuid, ...offer };
@@ -121,6 +124,7 @@ describe('LogbookCard', () => {
 
   it('ends on the offer to compare videos, once the player is open', () => {
     show();
+    expect(screen.getByTestId('project').textContent).toBe('climb-1');
     expect(screen.getByTestId('compare-offer').closest('footer')).not.toBeNull();
     // The whole board, so a video added from here is posted to the climb as it was shown.
     expect(handed.offer).toMatchObject({
@@ -135,6 +139,7 @@ describe('LogbookCard', () => {
     cleanup();
     // A closed player asks for nothing, and the offer reads the logbook.
     show({ enabled: false });
+    expect(screen.queryByTestId('project')).toBeNull();
     expect(screen.queryByTestId('compare-offer')).toBeNull();
   });
 });
