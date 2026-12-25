@@ -16,7 +16,7 @@ import { CantPostView } from './CantPostView';
 import type { ClimbItem } from './chosen-target';
 import { HurdleView } from './HurdleView';
 import { SharedVideoCard } from './SharedVideoCard';
-import type { Hurdle } from './share-video-step';
+import type { CantPostReason, Hurdle } from './share-video-step';
 import { WhichClimbView } from './WhichClimbView';
 
 // "Which climb?" for a video shared from Photos (#9081). One flat colour stands in for the footage.
@@ -117,12 +117,12 @@ const HurdleStory = ({ hurdle }: { hurdle: Hurdle }) => (
   </AlwaysDark>
 );
 
-const CantPostStory = () => (
+const CantPostStory = ({ reason }: { reason: CantPostReason }) => (
   <AlwaysDark>
     <PostPage bar={CLOSE}>
       <CantPostView
         video={<Video filmedMs={nowMs() - 2 * HOUR_MS} />}
-        isStopped={false}
+        reason={reason}
         onCompare={noop}
         onAddLink={noop}
       />
@@ -163,7 +163,12 @@ export default {
     cantPost: {
       name: 'Can’t post yet: Compare tries or a reel link',
       layout: 'fullscreen',
-      render: () => <CantPostStory />,
+      render: () => <CantPostStory reason="not-yet" />,
+    },
+    sideways: {
+      name: 'Filmed sideways: Compare tries or a reel link',
+      layout: 'fullscreen',
+      render: () => <CantPostStory reason="sideways" />,
     },
   },
 } satisfies StoryModule;

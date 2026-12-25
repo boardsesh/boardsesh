@@ -330,6 +330,19 @@ describe('a video that can’t be posted', () => {
   });
 });
 
+describe('a video in the wrong shape for a climb', () => {
+  it('says so before a climb is picked, and still takes it to Compare tries', async () => {
+    app.look = { ...LOOKED, video: { ...LOOKED.video, width: 1920, height: 1080 } };
+    await open();
+    expect(words()).toContain('Videos need to be full-screen portrait');
+    expect(words()).toContain('This one was filmed sideways.');
+    expect(words()).not.toContain('You can’t post videos');
+    press('Compare tries');
+    press(`Choose ${first.climbName}`);
+    expect(app.chosen).toMatchObject([{ purpose: 'compare' }]);
+  });
+});
+
 describe('somebody who can’t post', () => {
   beforeEach(() => {
     app.access = { ...YES, canPost: false };

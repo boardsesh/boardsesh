@@ -77,6 +77,7 @@ describe('the stories of "Which climb?"', () => {
     ['signed-out', 'Sign in to post your video'],
     ['too-large', 'That video is over 4 GB'],
     ['cant-post', 'Add a reel link'],
+    ['sideways', 'This one was filmed sideways.'],
   ])('%s shows "%s"', (key, words) => {
     const found = registry.find(({ id }) => id === `which-climb--${key}`);
     const onReady = vi.fn();
@@ -85,5 +86,5 @@ describe('the stories of "Which climb?"', () => {
     expect(onReady.mock.calls.length > 0).toBe(found?.story.readiness === 'explicit');
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(6));
+  it('covers every story in the file', () => expect(registry).toHaveLength(7));
 });

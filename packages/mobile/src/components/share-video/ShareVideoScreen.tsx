@@ -110,7 +110,7 @@ function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
       <PostPage bar={bar}>
         <CantPostView
           video={look !== null && typeof look === 'object' ? <VideoCard looked={look} /> : null}
-          isStopped={step.isStopped}
+          reason={step.reason}
           onCompare={canCompare ? () => setPurpose('compare') : null}
           onAddLink={() => setPurpose('link')}
         />

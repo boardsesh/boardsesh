@@ -6,28 +6,34 @@ import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import type { CantPostReason } from './share-video-step';
 
 type CantPostViewProps = {
   video: ReactNode;
-  /** We stopped this climber from posting. Everyone else can't post yet. */
-  isStopped: boolean;
+  reason: CantPostReason;
   /** Null when this phone or this climber has no Compare. */
   onCompare: (() => void) | null;
   onAddLink: () => void;
 };
 
-/** For somebody who can't post: what they can do with the video they shared. */
-export function CantPostView({ video, isStopped, onCompare, onAddLink }: CantPostViewProps) {
+/** For somebody who can't post, or not this video: what they can do with the one they shared. */
+export function CantPostView({ video, reason, onCompare, onAddLink }: CantPostViewProps) {
   const { t } = useTranslation('video');
+  const { title, body } = {
+    'not-yet': { title: t('share.cantPostTitle'), body: t('share.cantPostBody') },
+    stopped: { title: t('share.stoppedTitle'), body: t('sent.reason.stopped') },
+    sideways: { title: t('post.portraitTitle'), body: t('post.sidewaysBody') },
+    'not-portrait': { title: t('post.portraitTitle'), body: t('post.notPortraitBody') },
+  }[reason];
   return (
     <>
       <View style={styles.video}>{video}</View>
       <View style={styles.words}>
         <Text variant="title3" accessibilityRole="header">
-          {isStopped ? t('share.stoppedTitle') : t('share.cantPostTitle')}
+          {title}
         </Text>
         <Text variant="body" color={storyColors.secondaryLabel}>
-          {isStopped ? t('sent.reason.stopped') : t('share.cantPostBody')}
+          {body}
         </Text>
       </View>
       <InsetGroupedList>

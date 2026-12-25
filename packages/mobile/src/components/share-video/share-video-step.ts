@@ -1,7 +1,8 @@
 import type { LookedAt, LookProblem } from '../../lib/share-video/look-at-video';
 import type { SharedVideo, SharedVideoProblem } from '../../lib/share-video/shared-video-store';
+import { shapeProblem, type ShapeProblem } from '../../lib/video-post/video-shape';
 
-/** What the climber wants to do with it. Everything but posting is for somebody who can't post. */
+/** What the climber wants to do with it. Everything but posting is for somebody who can't post, or not this one. */
 export type Purpose = 'post' | 'compare' | 'link';
 
 type Access = { canPost: boolean; postingStopped: boolean; isAsking: boolean; isKnown: boolean };
@@ -29,10 +30,13 @@ export type Hurdle =
   /** The same, with a signal: the server didn't answer. */
   | 'no-answer';
 
+/** Why this video can't be posted, when there is something else to do with it. */
+export type CantPostReason = 'not-yet' | 'stopped' | ShapeProblem;
+
 export type ShareVideoStep =
   | { kind: 'getting' }
   | { kind: 'hurdle'; hurdle: Hurdle }
-  | { kind: 'cant-post'; isStopped: boolean }
+  | { kind: 'cant-post'; reason: CantPostReason }
   | { kind: 'choose'; looked: LookedAt; bytes: number };
 
 const GETTING: ShareVideoStep = { kind: 'getting' };
@@ -53,6 +57,11 @@ export function shareVideoStep(facts: StepFacts): ShareVideoStep {
   if (typeof look === 'string') {
     return stoppedBy(look);
   }
+  // Only a climb wants a video in one shape. Compare takes any, so this is no hurdle.
+  const wrongShape = purpose === 'post' && access.canPost ? shapeProblem(look.video) : null;
+  if (wrongShape) {
+    return { kind: 'cant-post', reason: wrongShape };
+  }
   if (purpose !== 'post' || access.canPost) {
     return { kind: 'choose', looked: look, bytes: stage.bytes };
   }
@@ -62,5 +71,5 @@ export function shareVideoStep(facts: StepFacts): ShareVideoStep {
   if (!access.isKnown) {
     return stoppedBy(isOffline ? 'no-signal' : 'no-answer');
   }
-  return { kind: 'cant-post', isStopped: access.postingStopped };
+  return { kind: 'cant-post', reason: access.postingStopped ? 'stopped' : 'not-yet' };
 }

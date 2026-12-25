@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { LookedAt } from '../../../lib/share-video/look-at-video';
 import { shareVideoStep, type StepFacts } from '../share-video-step';
 
-const looked = { filmedMs: null } as LookedAt;
+const shot = (width: number, height: number) => ({ filmedMs: null, video: { width, height } }) as LookedAt;
+const looked = shot(1080, 1920);
 const READY: StepFacts = {
   isSignedIn: true,
   stage: { kind: 'ready', uri: 'file:///clip.mov', bytes: 42 },
@@ -59,8 +60,22 @@ describe('shareVideoStep', () => {
   });
 
   it('tells somebody who can’t post apart from somebody we stopped', () => {
-    expect(step({ access: cant })).toEqual({ kind: 'cant-post', isStopped: false });
-    expect(step({ access: { ...cant, postingStopped: true } })).toEqual({ kind: 'cant-post', isStopped: true });
+    expect(step({ access: cant })).toEqual({ kind: 'cant-post', reason: 'not-yet' });
+    expect(step({ access: { ...cant, postingStopped: true } })).toEqual({ kind: 'cant-post', reason: 'stopped' });
+  });
+
+  it.each([
+    ['sideways', shot(1920, 1080)],
+    ['not-portrait', shot(1080, 1440)],
+  ] as const)('takes no %s video for a climb', (reason, look) => {
+    expect(step({ look })).toEqual({ kind: 'cant-post', reason });
+    // They can still compare it, or add a link.
+    expect(step({ look, purpose: 'compare' })).toMatchObject({ kind: 'choose', looked: look });
+    expect(step({ look, purpose: 'link' })).toMatchObject({ kind: 'choose' });
+  });
+
+  it('says nothing about the shape to somebody who can’t post any video', () => {
+    expect(step({ look: shot(1920, 1080), access: cant })).toEqual({ kind: 'cant-post', reason: 'not-yet' });
   });
 
   it.each(['compare', 'link'] as const)('lets them choose a climb to %s with', (purpose) => {

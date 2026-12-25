@@ -84,6 +84,7 @@ and 9:19.5 are refused. There is no crop tool. Pilot clips and Compare tries tak
 | Where | What happens |
 |---|---|
 | Right after picking, `use-pick-video-to-post.ts` | What a climber meets: why, and **Pick another**. `shapeProblem()` in `lib/video-post/video-shape.ts` decides |
+| When a video is shared from Photos, `share-video-step.ts` | The same words before **Which climb?**, with Compare tries and a reel link in place of the picker |
 | The encoder, `require_portrait()` in `source.py` | The rule. It measures the real file |
 
 - Both go by the size after rotation. The phone's picker reads it from its own copy of the video, on both systems, and
