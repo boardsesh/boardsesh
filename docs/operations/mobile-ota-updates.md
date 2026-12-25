@@ -3767,14 +3767,17 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   reset the branch because the bases changed. Per-PR lanes coalesce pending refreshes, and a PR
   push that replaces a queued refresh still detects changed bases through the gate. There is no
   limit on direct PR previews or individual manual requests.
-  The refresh dispatcher checks the past 24 hours of publisher dispatches before queuing
-  work in four six-hour windows to stay below GitHub’s 1,000-result limit per search.
-  It counts each active PR once across main handoffs and sandbox builds, subtracts that
-  count from a budget of eight and skips those PRs. Main run titles include the PR number
-  so a failed handoff also counts as an attempt. PRs without a recent attempt go first,
-  followed by the oldest attempts. A push to main or
-  the hourly schedule at minute 23 rechecks deferred work against the latest records.
-  This limits automatic refreshes when a native change affects many open PRs at once.
+  Automatic refreshes use the CI watchdog’s five-minute queue threshold. If the dispatch job
+  waited that long for a runner or a production deployment job has been queued that long,
+  the batch waits for the next refresh. Time spent building or waiting for a previous
+  deployment to finish doesn't count.
+  Otherwise every eligible stack tip can refresh, regardless of the number of active PRs.
+  The dispatcher checks direct PR runs, main handoffs and sandbox builds from the past
+  24 hours in six-hour windows per event to stay below GitHub’s 1,000-result search limit.
+  It skips a PR with an active run or one that finished during planning. A failed or timed-out
+  attempt gets an hour before the next automatic retry. Main run titles identify the PR
+  even when a handoff fails. A push to main or the hourly schedule at minute 23 rechecks
+  deferred previews against the latest records.
   A failed refresh on a push to main posts to the Discord deploy channel from a
   `notify` job. So does a
   green run that found more than 10 PRs with a missing, unreadable, failed or stuck record

@@ -88,46 +88,91 @@ jobs:
             const numbers = JSON.parse(process.env.DISPATCH || '[]');
             if (!Array.isArray(numbers) || !numbers.every((number) => Number.isSafeInteger(number) && number > 0))
               throw new Error('Refresh plan must be a list of PR numbers.');
-            // A native change can stale every open PR. Until the sandbox writes
-            // its deployment the planner sees the old record on every main push.
-            const limit = 8;
-            // Filtered Actions queries stop at 1,000 even with pagination.
-            // Use closed windows so new dispatches don't shift pages while we read.
-            const runs = [];
-            const windowMs = 6 * 60 * 60 * 1000;
             const now = Date.now();
+            const hour = 60 * 60 * 1000;
+            // Match the CI lane watchdog. Measure actual job waits, not time
+            // spent building or waiting behind another serialized deployment.
+            const queueThreshold = 5 * 60 * 1000;
+            const jobsFor = run_id => github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              ...context.repo, run_id, filter: 'latest', per_page: 100,
+            });
+            const ownJobs = await jobsFor(context.runId);
+            const dispatch = ownJobs.find(job => job.name === 'dispatch');
+            const planStart = Date.parse(ownJobs.find(job => job.name === 'plan')?.started_at);
+            const wait = Date.parse(dispatch?.started_at) - Date.parse(dispatch?.created_at);
+            if (!Number.isFinite(planStart) || !Number.isFinite(wait))
+              throw new Error('Missing refresh job timestamps. Deferring dispatch.');
+            if (wait >= queueThreshold) {
+              core.info('Refresh waited at least five minutes for a runner. Rechecking next refresh.');
+              return;
+            }
+            for (const status of ['queued', 'in_progress']) {
+              const deployments = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                ...context.repo, workflow_id: 'production-deploy.yml', status, per_page: 100,
+              });
+              for (const run of deployments) {
+                const jobs = await jobsFor(run.id);
+                const delayed = jobs.find(job => {
+                  if (job.status !== 'queued') return false;
+                  const queuedAt = Date.parse(job.created_at);
+                  if (!Number.isFinite(queuedAt))
+                    throw new Error('Unknown production queue age. Deferring dispatch.');
+                  return now - queuedAt >= queueThreshold;
+                });
+                if (delayed) {
+                  core.info(`Production job ${delayed.name} is waiting for a runner. Rechecking next refresh.`);
+                  return;
+                }
+              }
+            }
+
+            // The planner may still see the old deployment during a handoff
+            // or a direct PR build. Only defer the affected PRs.
+            const deferred = new Set();
+            const latest = new Map();
+            function consider(pr, run) {
+              const updated = Date.parse(run.updated_at);
+              if (run.status !== 'completed' || !Number.isFinite(updated)) {
+                deferred.add(pr);
+                return;
+              }
+              if (updated > (latest.get(pr)?.updated ?? 0))
+                latest.set(pr, { updated, conclusion: run.conclusion });
+            }
+            // Filtered Actions queries truncate at 1,000 even with pagination.
+            // Separate events and time windows keep a busy day readable.
+            const windowMs = 6 * hour;
             for (let index = 0; index < 4; index++) {
               const end = now - index * windowMs;
               const created = new Date(end - windowMs).toISOString() + '..' + new Date(end).toISOString();
-              const windowRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                ...context.repo, workflow_id: 'mobile-ota-preview.yml',
-                event: 'workflow_dispatch', created, per_page: 100,
-              });
-              if (windowRuns.length >= 1000) throw new Error('Incomplete preview history. Deferring dispatch.');
-              runs.push(...windowRuns);
-            }
-            const active = new Set();
-            const lastAttempt = new Map();
-            for (const run of runs) {
-              const onMain = run.head_branch === context.payload.repository.default_branch;
-              const match = onMain
-                ? /^OTA preview PR #([1-9]\d*)$/.exec(run.display_title)
-                : /^ci-sandbox\/ota-preview\/pr-([1-9]\d*)\/\d+$/.exec(run.head_branch);
-              // Older main dispatches lack PR numbers. Let those handoffs drain.
-              if (!match && onMain && run.status !== 'completed') {
-                core.info('Waiting for legacy preview handoffs. The next refresh will recheck the plan.');
-                return;
+              for (const event of ['workflow_dispatch', 'pull_request']) {
+                const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  ...context.repo, workflow_id: 'mobile-ota-preview.yml', event, created, per_page: 100,
+                });
+                if (runs.length >= 1000) throw new Error('Incomplete preview history. Deferring dispatch.');
+                for (const run of runs) {
+                  if (event === 'pull_request') {
+                    for (const pull of run.pull_requests ?? []) consider(pull.number, run);
+                    continue;
+                  }
+                  const onMain = run.head_branch === context.payload.repository.default_branch;
+                  const match = onMain
+                    ? /^OTA preview PR #([1-9]\d*)$/.exec(run.display_title)
+                    : /^ci-sandbox\/ota-preview\/pr-([1-9]\d*)\/\d+$/.exec(run.head_branch);
+                  if (match) consider(Number(match[1]), run);
+                }
               }
-              if (!match) continue;
-              const pr = Number(match[1]);
-              if (run.status !== 'completed') active.add(pr);
-              lastAttempt.set(pr, Math.max(lastAttempt.get(pr) || 0, Date.parse(run.created_at)));
             }
-            // Give untried PRs a turn before retrying failed or missing records.
-            const batch = numbers.filter(number => !active.has(number))
-              .sort((left, right) => (lastAttempt.get(left) || 0) - (lastAttempt.get(right) || 0))
-              .slice(0, Math.max(0, limit - active.size));
-            core.info(`Queueing ${batch.length} of ${numbers.length} planned previews with ${active.size} active.`);
+            const batch = [...new Set(numbers)].filter(number => {
+              if (deferred.has(number)) return false;
+              const last = latest.get(number);
+              if (!last) return true;
+              // Re-plan after an overlapping attempt. Give failed builds one
+              // hour to recover instead of retrying them on every main push.
+              if (last.updated >= planStart) return false;
+              return !['failure', 'timed_out'].includes(last.conclusion) || now - last.updated >= hour;
+            });
+            core.info(`Queueing ${batch.length} of ${numbers.length} planned previews.`);
             for (const number of batch) {
               await github.rest.actions.createWorkflowDispatch({ ...context.repo,
                 workflow_id: 'mobile-ota-preview.yml', ref: context.payload.repository.default_branch,
