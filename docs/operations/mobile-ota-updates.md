@@ -2398,6 +2398,10 @@ device and crash counts, per update. It needs no app change. Two sources already
   and to Observe from one funnel, so the two agree on what counted as an error.
 - **The SDK's own global handler** records uncaught JavaScript errors.
 
+A failed GraphQL request arrives from both as its operation and code, without the request
+([details](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)). For the second source
+that takes a handler of ours on top of the SDK's, installed last in `observe-bootstrap.ts`.
+
 Sentry stays on. Observe answers "which update did this error arrive with"; Sentry keeps the rest:
 
 | | Observe | Sentry |
