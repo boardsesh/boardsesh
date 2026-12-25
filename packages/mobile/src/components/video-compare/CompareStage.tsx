@@ -27,7 +27,7 @@ type CompareStageProps = {
   fade: SharedValue<number>;
   onCrop: (side: Side, crop: VideoCrop) => void;
   /** Set while fingers move the ghost over the other video, and told when they do. */
-  onPlace: (() => void) | null;
+  onPlace: ((placed: GhostPlacement) => void) | null;
 };
 
 /** Both videos, side by side or one over the other. */
@@ -75,7 +75,7 @@ export const CompareStage = memo(function CompareStage({
     ({ nativeEvent }: AccessibilityActionEvent) => {
       const next = nudgeGhost(ghost.get(), nativeEvent.actionName as GhostNudge);
       ghost.value = next;
-      onPlace?.();
+      onPlace?.(next);
       const percent = (share: number) => Math.round(share * 100);
       AccessibilityInfo.announceForAccessibility(
         t('lineUp.placed', {

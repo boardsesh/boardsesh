@@ -31,6 +31,9 @@ function captureBetaInsert(values: Record<string, unknown>): void {
 }
 
 const tx = {
+  // The lock on the video, then the second look for a take-off.
+  execute: () => Promise.resolve(),
+  select: selectMock,
   insert: () => ({
     values: (values: Record<string, unknown>) => {
       captureBetaInsert(values);

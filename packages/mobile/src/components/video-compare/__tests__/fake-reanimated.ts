@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 export const reanimated = {
   Easing: { linear: (progress: number) => progress },
   runOnJS: <Callback>(callback: Callback) => callback,
+  runOnUI: <Worklet>(worklet: Worklet) => worklet,
   useAnimatedStyle: <Style>(style: () => Style) => style(),
   useSharedValue: <Value>(initial: Value) =>
     useState(() => ({
@@ -22,4 +23,5 @@ export const reanimated = {
     });
   },
   withTiming: (target: unknown) => target,
+  cancelAnimation: () => {},
 };

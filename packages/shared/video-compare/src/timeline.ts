@@ -123,6 +123,21 @@ export function matchingTime(timeline: Timeline, side: Side, at: number): number
   return from + share * (to - from);
 }
 
+/**
+ * Where both climbers most likely are on the same move, at a moment on the
+ * shared clock. Unlike `timesAt`, nobody waits at a move: between two of them
+ * the faster climber is the same share of the way there.
+ */
+export function guessAt(timeline: Timeline, playhead: number): SideTimes {
+  const leg = timeline.legs[Math.max(0, legAt(timeline, playhead))];
+  const times = timesAt(timeline, playhead);
+  if (!leg) {
+    return times;
+  }
+  const { leader } = leg;
+  return { ...times, [otherSide(leader)]: matchingTime(timeline, leader, times[leader]) };
+}
+
 /** Two dots around the playhead to loop between, or a few seconds when there are none. */
 export function loopAround(timeline: Timeline, playhead: number, fallbackSeconds = 3): [number, number] | null {
   if (timeline.total < INSTANT) {

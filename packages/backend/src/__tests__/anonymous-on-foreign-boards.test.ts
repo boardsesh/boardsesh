@@ -719,13 +719,12 @@ describe('approved members of an identified restricted board', () => {
         .select({ revision: dbSchema.userProfiles.privacyRevision })
         .from(dbSchema.userProfiles)
         .where(eq(dbSchema.userProfiles.userId, CLIMBER));
-      await db.insert(dbSchema.contentPrivacy).values({
-        entityType: 'tick',
-        entityId: sessionTickUuid,
-        ownerId: CLIMBER,
-        audience: 'public',
-        publicConsentRevision: profile.revision,
-      });
+      const toAll = { ownerId: CLIMBER, audience: 'public' as const, publicConsentRevision: profile.revision };
+      await db.insert(dbSchema.contentPrivacy).values({ ...toAll, entityType: 'tick', entityId: sessionTickUuid });
+      // A clip has an audience of its own, as in every other list of beta (#9155).
+      expect((await card())?.featuredBeta).toBeNull();
+      const entityId = `kilter:${SESSION_CLIMB_UUID}:https://example.test/private-crew-beta`;
+      await db.insert(dbSchema.contentPrivacy).values({ ...toAll, entityType: 'beta', entityId });
       expect((await card())?.featuredBeta?.tick.userId).toBe(CLIMBER);
       expect((await card())?.hardestSend?.comment).toBe(`${CLIMBER} note`);
       await db.delete(dbSchema.contentPrivacy).where(eq(dbSchema.contentPrivacy.entityId, sessionTickUuid));

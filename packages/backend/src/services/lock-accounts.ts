@@ -12,8 +12,20 @@ import type { DbTransaction } from '../db/after-commit';
  * is about, who reported, who gets a notice, and the admin. Deleting an account locks
  * it before its reports, and the other way around the two would wait for each other.
  * For the same reason it is always in one order, so one call has to name them all.
+ *
+ * Gives back those that are still there. Any of them can have gone since you read
+ * their id, and a row that names one of those can't be written.
  */
-export async function lockAccounts(tx: DbTransaction, ids: readonly (string | null | undefined)[]) {
+export async function lockAccounts(
+  tx: DbTransaction,
+  ids: readonly (string | null | undefined)[],
+): Promise<Set<string>> {
   const people = ids.filter((id) => id != null);
-  await tx.select({ id: users.id }).from(users).where(inArray(users.id, people)).orderBy(users.id).for('key share');
+  const locked = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(inArray(users.id, people))
+    .orderBy(users.id)
+    .for('key share');
+  return new Set(locked.map(({ id }) => id));
 }

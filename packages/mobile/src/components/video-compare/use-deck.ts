@@ -105,10 +105,11 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
       }
     };
     const listeners = used.flatMap(({ side, player }) => {
-      const report = (at: number) => {
+      // Asking a player where it is waits for it, which a drag while lining up would feel.
+      const report = (read: () => number) => {
         // Android reports a seek as done before the frame has loaded.
-        if (statuses.get(side) === 'readyToPlay') {
-          deck.send({ type: 'time', side, at });
+        if (deck.listens && statuses.get(side) === 'readyToPlay') {
+          deck.send({ type: 'time', side, at: read() });
         }
       };
       return [
@@ -116,11 +117,11 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
           statuses.set(side, status);
           watchForStop(side, player);
           check();
-          report(player.currentTime);
+          report(() => player.currentTime);
         }),
         // The length can come after the status.
         player.addListener('sourceLoad', check),
-        player.addListener('timeUpdate', ({ currentTime }) => report(currentTime)),
+        player.addListener('timeUpdate', ({ currentTime }) => report(() => currentTime)),
         player.addListener('playToEnd', () => deck.send({ type: 'finished', side })),
         player.addListener('playingChange', () => watchForStop(side, player)),
       ];

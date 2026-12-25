@@ -137,6 +137,7 @@ import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/c
 import { hostedBetaQueries, hostedBetaMutations } from './beta-videos/hosted';
 import { climbVideoQueries, climbVideoMutations } from './climb-videos';
 import { climberReportQueries, climberReportMutations } from './climber-reports';
+import { betaLinkReportQueries, betaLinkReportMutations } from './beta-link-reports';
 import { betaLinkQueries } from './beta-videos/queries';
 import { instagramBetaImportQueries } from './beta-videos/instagram-beta-import';
 import { syncQueries } from './sync/queries';
@@ -228,6 +229,7 @@ export const resolvers = {
     ...hostedBetaQueries,
     ...climbVideoQueries,
     ...climberReportQueries,
+    ...betaLinkReportQueries,
     ...instagramBetaImportQueries,
     ...boardPresenceResolvers.Query,
     ...integrationQueries,
@@ -264,6 +266,7 @@ export const resolvers = {
     ...hostedBetaMutations,
     ...climbVideoMutations,
     ...climberReportMutations,
+    ...betaLinkReportMutations,
     ...climbMutations,
     ...deleteClimbMutations,
     ...userMutations,

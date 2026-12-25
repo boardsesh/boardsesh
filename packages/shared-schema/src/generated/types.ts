@@ -968,6 +968,11 @@ export type BetaLink = {
   tickUuid?: Maybe<Scalars['ID']['output']>;
 };
 
+export type BetaLinkDecision =
+  | 'LEAVE_ON'
+  /** Off the climb for NOT_THE_CLIMB, off every climb for any other reason. It stays off. */
+  | 'TAKE_OFF';
+
 /**
  * Live, unsaved metadata for a shared Instagram/TikTok URL — used by the mobile
  * share flow to preview the post and auto-match the climb from the caption
@@ -981,6 +986,76 @@ export type BetaLinkPreview = {
   link: Scalars['String']['output'];
   thumbnail?: Maybe<Scalars['String']['output']>;
   username?: Maybe<Scalars['String']['output']>;
+};
+
+/** One climber's report of a link. For admins. */
+export type BetaLinkReport = {
+  __typename?: 'BetaLinkReport';
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** What came of it. Null while the report waits. */
+  outcome?: Maybe<BetaLinkDecision>;
+  reason: BetaLinkReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+/**
+ * What is wrong with a link, the gravest first. Any of them takes it out of the
+ * reporter's sight for good. NOT_THE_CLIMB is about that one climb, the others are
+ * about the video on every climb.
+ */
+export type BetaLinkReportReason =
+  /** Nudity, hate or abuse. */
+  | 'ABUSE'
+  /** Shows a child or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** The reporter is in it and didn't agree. */
+  | 'DID_NOT_AGREE'
+  /** The wrong climb, or not climbing. */
+  | 'NOT_THE_CLIMB'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Spam or ads. */
+  | 'SPAM';
+
+/** A video on one climb, with a report that waits for an admin. */
+export type BetaLinkReviewItem = {
+  __typename?: 'BetaLinkReviewItem';
+  /** Null when the link came with the board's own list, or when that account is gone. */
+  addedBy?: Maybe<ClimbVideoClimber>;
+  boardType: Scalars['String']['output'];
+  /** Null when the climb is gone. */
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** For lists only. It changes once the oldest report has its answer. */
+  id: Scalars['ID']['output'];
+  /** False when the link went from the climb since, or is off already. It can still be kept off. */
+  isOnClimb: Scalars['Boolean']['output'];
+  /** Opens the video on Instagram or TikTok. */
+  link: Scalars['String']['output'];
+  /** The name on Instagram or TikTok. Often not who added the link. */
+  postedBy?: Maybe<Scalars['String']['output']>;
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<BetaLinkReport>;
+  thumbnail?: Maybe<Scalars['String']['output']>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type BetaLinkReviewPage = {
+  __typename?: 'BetaLinkReviewPage';
+  items: Array<BetaLinkReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every video and climb that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 /** Someone the signed-in climber blocks. */
@@ -7770,6 +7845,13 @@ export type Mutation = {
   /** Replace a queue item with a new one (same UUID). */
   replaceQueueItem: ClimbQueueItem;
   /**
+   * Report a link on a climb. The reporter never sees it again, whatever comes of it.
+   * Everybody else does until an admin takes it off. The second report of a link on the
+   * same climb is true as well, and changes nothing. BETA_LINK_UNAVAILABLE for a link
+   * that the caller can't see on that climb.
+   */
+  reportBetaLink: Scalars['Boolean']['output'];
+  /**
    * Report a problem with a board. Signed in, 5 per minute, and the board must be
    * readable by the reporter. Joins the waiting report on the same board and
    * reason when there is one. Refused while the directory-reports flag is off.
@@ -7899,6 +7981,13 @@ export type Mutation = {
    * per owner; the clone does not count toward `MAX_SPRAY_WALLS_PER_USER`.
    */
   resetSprayWall: SprayWall;
+  /**
+   * For admins. Answers the reports of this video on this climb that wait, up to the one
+   * the admin saw last. Later ones keep waiting, unless the video comes off every climb:
+   * that answers every report of it. BETA_LINK_REPORTS_CHANGED when none of what the
+   * admin saw waits any more: load the queue again.
+   */
+  resolveBetaLinkReports: Scalars['Boolean']['output'];
   /**
    * Resolve a BLE serial for clients that can disambiguate. Returns a single
    * `board` when the serial is unambiguous (remembered choice, only one match,
@@ -9118,6 +9207,11 @@ export type MutationReplaceQueueItemArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportBetaLinkArgs = {
+  input: ReportBetaLinkInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportBoardArgs = {
   input: ReportBoardInput;
 };
@@ -9229,6 +9323,11 @@ export type MutationResetBoardShareLinkArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResetSprayWallArgs = {
   input: ResetSprayWallInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveBetaLinkReportsArgs = {
+  input: ResolveBetaLinkReportsInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -11728,6 +11827,13 @@ export type Query = {
    * null fields rather than throwing when the post is unavailable.
    */
   betaLinkPreview: BetaLinkPreview;
+  /** For admins. The longest waiting first, 20 at a time, at most 50. */
+  betaLinkReports: BetaLinkReviewPage;
+  /**
+   * Why a link came off, for whoever added it. Null unless this is a
+   * beta_link_taken_off notice of the climber who asks, and null once the link is back.
+   */
+  betaLinkTakenOffReason?: Maybe<BetaLinkReportReason>;
   /**
    * Get external (Instagram, TikTok) beta links for a climb.
    * Live-checks each post and omits any that have been deleted or made private.
@@ -12944,6 +13050,17 @@ export type QueryAutoApprovedGymClaimsArgs = {
 /** Root query type for all read operations. */
 export type QueryBetaLinkPreviewArgs = {
   link: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryBetaLinkReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryBetaLinkTakenOffReasonArgs = {
+  notificationUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -14461,6 +14578,17 @@ export type ReorderPlaylistClimbInput = {
   playlistId: Scalars['ID']['input'];
 };
 
+export type ReportBetaLinkInput = {
+  boardType: Scalars['String']['input'];
+  /** The one in the BetaLink itself. The climb on screen can have another. */
+  climbUuid: Scalars['String']['input'];
+  /** Any spelling of the address will do, such as the one in the BetaLink. */
+  link: Scalars['String']['input'];
+  /** At most 500 characters, and at least 10 for OTHER. */
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: BetaLinkReportReason;
+};
+
 export type ReportBoardInput = {
   boardUuid: Scalars['ID']['input'];
   /** For duplicate: the other board at the same gym that is the same wall. */
@@ -14580,6 +14708,16 @@ export type RequestSprayWallDetectionInput = {
 export type ResetSprayWallInput = {
   /** The published, live wall to replace. */
   wallUuid: Scalars['ID']['input'];
+};
+
+export type ResolveBetaLinkReportsInput = {
+  boardType: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+  decision: BetaLinkDecision;
+  link: Scalars['String']['input'];
+  /** For TAKE_OFF. Left out, it is the gravest of the reports that the admin saw. */
+  reason?: InputMaybe<BetaLinkReportReason>;
+  upTo: Scalars['ID']['input'];
 };
 
 /**
@@ -18730,7 +18868,12 @@ export type ResolversTypes = ResolversObject<{
   BanPartnerDeveloperInput: BanPartnerDeveloperInput;
   BeginHostedBetaUploadInput: BeginHostedBetaUploadInput;
   BetaLink: ResolverTypeWrapper<BetaLink>;
+  BetaLinkDecision: BetaLinkDecision;
   BetaLinkPreview: ResolverTypeWrapper<BetaLinkPreview>;
+  BetaLinkReport: ResolverTypeWrapper<BetaLinkReport>;
+  BetaLinkReportReason: BetaLinkReportReason;
+  BetaLinkReviewItem: ResolverTypeWrapper<BetaLinkReviewItem>;
+  BetaLinkReviewPage: ResolverTypeWrapper<BetaLinkReviewPage>;
   BlockedUser: ResolverTypeWrapper<BlockedUser>;
   BoardCandidate: ResolverTypeWrapper<BoardCandidate>;
   BoardClimbCleared: ResolverTypeWrapper<BoardClimbCleared>;
@@ -19311,6 +19454,7 @@ export type ResolversTypes = ResolversObject<{
   RemoveSprayWallHoldsInput: RemoveSprayWallHoldsInput;
   RenderBoardConfig: ResolverTypeWrapper<RenderBoardConfig>;
   ReorderPlaylistClimbInput: ReorderPlaylistClimbInput;
+  ReportBetaLinkInput: ReportBetaLinkInput;
   ReportBoardInput: ReportBoardInput;
   ReportBoardLayerInput: ReportBoardLayerInput;
   ReportClimbInput: ReportClimbInput;
@@ -19326,6 +19470,7 @@ export type ResolversTypes = ResolversObject<{
   RequestGymClaimResult: ResolverTypeWrapper<RequestGymClaimResult>;
   RequestSprayWallDetectionInput: RequestSprayWallDetectionInput;
   ResetSprayWallInput: ResetSprayWallInput;
+  ResolveBetaLinkReportsInput: ResolveBetaLinkReportsInput;
   ResolveBoardResult: ResolverTypeWrapper<ResolveBoardResult>;
   ResolveDirectoryReportInput: ResolveDirectoryReportInput;
   ResolveProposalInput: ResolveProposalInput;
@@ -19625,6 +19770,9 @@ export type ResolversParentTypes = ResolversObject<{
   BeginHostedBetaUploadInput: BeginHostedBetaUploadInput;
   BetaLink: BetaLink;
   BetaLinkPreview: BetaLinkPreview;
+  BetaLinkReport: BetaLinkReport;
+  BetaLinkReviewItem: BetaLinkReviewItem;
+  BetaLinkReviewPage: BetaLinkReviewPage;
   BlockedUser: BlockedUser;
   BoardCandidate: BoardCandidate;
   BoardClimbCleared: BoardClimbCleared;
@@ -20106,6 +20254,7 @@ export type ResolversParentTypes = ResolversObject<{
   RemoveSprayWallHoldsInput: RemoveSprayWallHoldsInput;
   RenderBoardConfig: RenderBoardConfig;
   ReorderPlaylistClimbInput: ReorderPlaylistClimbInput;
+  ReportBetaLinkInput: ReportBetaLinkInput;
   ReportBoardInput: ReportBoardInput;
   ReportBoardLayerInput: ReportBoardLayerInput;
   ReportClimbInput: ReportClimbInput;
@@ -20118,6 +20267,7 @@ export type ResolversParentTypes = ResolversObject<{
   RequestGymClaimResult: RequestGymClaimResult;
   RequestSprayWallDetectionInput: RequestSprayWallDetectionInput;
   ResetSprayWallInput: ResetSprayWallInput;
+  ResolveBetaLinkReportsInput: ResolveBetaLinkReportsInput;
   ResolveBoardResult: ResolveBoardResult;
   ResolveDirectoryReportInput: ResolveDirectoryReportInput;
   ResolveProposalInput: ResolveProposalInput;
@@ -20889,6 +21039,50 @@ export type BetaLinkPreviewResolvers<
   link?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   thumbnail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   username?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BetaLinkReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BetaLinkReport'] = ResolversParentTypes['BetaLinkReport'],
+> = ResolversObject<{
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  note?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['BetaLinkDecision']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['BetaLinkReportReason'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BetaLinkReviewItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BetaLinkReviewItem'] = ResolversParentTypes['BetaLinkReviewItem'],
+> = ResolversObject<{
+  addedBy?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  isOnClimb?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  link?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  postedBy?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['BetaLinkReport']>, ParentType, ContextType>;
+  thumbnail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  upTo?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  waitingReports?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  waitingSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BetaLinkReviewPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BetaLinkReviewPage'] = ResolversParentTypes['BetaLinkReviewPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['BetaLinkReviewItem']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -25088,6 +25282,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReplaceQueueItemArgs, 'item' | 'uuid'>
   >;
+  reportBetaLink?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportBetaLinkArgs, 'input'>
+  >;
   reportBoard?: Resolver<
     ResolversTypes['DirectoryReportSubmitResult'],
     ParentType,
@@ -25215,6 +25415,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResetSprayWallArgs, 'input'>
+  >;
+  resolveBetaLinkReports?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveBetaLinkReportsArgs, 'input'>
   >;
   resolveBoardCandidatesForSerial?: Resolver<
     ResolversTypes['ResolveBoardResult'],
@@ -27070,6 +27276,18 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryBetaLinkPreviewArgs, 'link'>
+  >;
+  betaLinkReports?: Resolver<
+    ResolversTypes['BetaLinkReviewPage'],
+    ParentType,
+    ContextType,
+    Partial<QueryBetaLinkReportsArgs>
+  >;
+  betaLinkTakenOffReason?: Resolver<
+    Maybe<ResolversTypes['BetaLinkReportReason']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBetaLinkTakenOffReasonArgs, 'notificationUuid'>
   >;
   betaLinks?: Resolver<
     Array<ResolversTypes['BetaLink']>,
@@ -30287,6 +30505,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AuroraCredentialStatus?: AuroraCredentialStatusResolvers<ContextType>;
   BetaLink?: BetaLinkResolvers<ContextType>;
   BetaLinkPreview?: BetaLinkPreviewResolvers<ContextType>;
+  BetaLinkReport?: BetaLinkReportResolvers<ContextType>;
+  BetaLinkReviewItem?: BetaLinkReviewItemResolvers<ContextType>;
+  BetaLinkReviewPage?: BetaLinkReviewPageResolvers<ContextType>;
   BlockedUser?: BlockedUserResolvers<ContextType>;
   BoardCandidate?: BoardCandidateResolvers<ContextType>;
   BoardClimbCleared?: BoardClimbClearedResolvers<ContextType>;

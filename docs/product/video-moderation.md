@@ -5,7 +5,8 @@ posted the video can ask once for another look, and the owner of a Spraywall can
 wall. This page covers the backend (#9076). The screens and the words for the notices are #9077. How videos
 are stored and played is in [hosted-beta.md](../operations/hosted-beta.md#videos-on-a-climb).
 
-Beta links have nothing to do with this. Climbs have [their own reports](climb-moderation.md), and so do
+This is about videos that we store. An Instagram or TikTok link on a climb has
+[its own reports](beta-link-reports.md), and so do [climbs](climb-moderation.md),
 [boards and gyms](directory-reports.md) and [climbers](climber-reports.md).
 
 ## The reasons

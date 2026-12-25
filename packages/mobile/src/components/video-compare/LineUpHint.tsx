@@ -1,53 +1,83 @@
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
+import { TextAction } from '../TextAction';
+import { COMPARE_TEXT_SCALE } from './compare-styles';
 import { CompareText } from './CompareText';
+import { useClashWords } from './use-clash-words';
+import type { LineUp, LineUpDone } from './use-line-up';
 
-type LineUpHintProps = {
-  mode: CompareMode;
-  /** Why this moment can't be saved. */
-  problem: string | null;
-};
+/** In larger letters the tip about the next move takes more than the two lines there are. */
+const TIP_FITS = 1.3;
 
-/** What to do, or why this moment can't be saved. */
-export function LineUpHint({ mode, problem }: LineUpHintProps) {
+type LineUpHintProps = Pick<LineUp, 'clashes' | 'done' | 'undo'> & { mode: CompareMode };
+
+/** What to do, what lining up here would replace, or what just happened and the way back. */
+export function LineUpHint({ mode, clashes, done, undo }: LineUpHintProps) {
   const { t } = useTranslation('video');
+  const { fontScale } = useWindowDimensions();
   const hint = mode === 'ghost' ? t('lineUp.hintGhost') : t('lineUp.hint');
-  const words = problem ?? hint;
-  // Also when the step opens, because the button that had the focus is gone.
+  const whatHappened = (last: LineUpDone) => {
+    if (last.did === 'removed') {
+      return t('lineUp.removed');
+    }
+    if (last.did === 'replaced') {
+      const { numbers } = last;
+      return numbers.length > 1
+        ? t('lineUp.didReplaceMany', { count: numbers.length })
+        : t('lineUp.didReplace', { number: numbers[0] });
+    }
+    if (last.did === 'changed') {
+      return t('lineUp.didChange', { number: last.number });
+    }
+    return last.isOnly && fontScale <= TIP_FITS
+      ? t('lineUp.didLineUpFirst')
+      : t('lineUp.didLineUp', { number: last.number });
+  };
+  const clash = useClashWords(clashes);
+  const shown = clash ?? (done ? whatHappened(done) : hint);
+  const canUndo = done !== null && clash === null;
+  // Words that only come back are not said: "Move 2 lined up" would sound like it happened again.
   // Queued, because a filmstrip says its new time just before this.
+  const said = useRef<{ clash: string | null; done: LineUpDone | null } | null>(null);
   useEffect(() => {
-    announceQueued(words);
-  }, [words]);
-  // The hint keeps its room under a problem, so the videos stay put when the words change.
+    const before = said.current;
+    said.current = { clash, done };
+    // The first time and after Undo as well, because the button that had the focus is gone.
+    if (!before || (clash === null ? done !== before.done : clash !== before.clash)) {
+      announceQueued(shown);
+    }
+  }, [clash, done, shown]);
+  // The hint keeps its room under everything else, so the videos stay put when the words change.
   return (
     <View style={styles.hint}>
-      <View
-        style={problem ? styles.unseen : null}
-        accessibilityElementsHidden={problem !== null}
-        importantForAccessibility={problem ? 'no-hide-descendants' : 'auto'}
-      >
-        <CompareText variant="subheadline" color={storyColors.secondaryLabel} style={styles.text}>
+      <View style={styles.unseen} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <CompareText variant="subheadline" style={styles.text}>
           {hint}
         </CompareText>
       </View>
-      {problem ? (
-        <View style={styles.problem}>
-          <CompareText variant="subheadline" color={storyColors.error} style={styles.text}>
-            {problem}
-          </CompareText>
-        </View>
-      ) : null}
+      <View style={styles.words}>
+        <CompareText
+          variant="subheadline"
+          color={clashes.length > 0 ? storyColors.label : storyColors.secondaryLabel}
+          style={[styles.text, styles.shown]}
+        >
+          {shown}
+        </CompareText>
+        {canUndo ? (
+          <TextAction label={t('lineUp.undo')} onPress={undo} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Two lines tall at least, which every problem fits in.
+  // Two lines tall at least, which everything but the hint fits in.
   hint: {
     minHeight: 52,
     justifyContent: 'center',
@@ -56,12 +86,16 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[2],
   },
   unseen: { opacity: 0 },
-  problem: {
+  words: {
     ...StyleSheet.absoluteFill,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing[4],
     paddingHorizontal: spacing[4],
     paddingTop: spacing[1],
     paddingBottom: spacing[2],
   },
+  shown: { flexShrink: 1 },
   text: { textAlign: 'center' },
 });

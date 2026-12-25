@@ -9,8 +9,8 @@ import type { Rect } from './stage-layout';
 export function usePlaceGhost(
   frame: Rect | null,
   ghost: SharedValue<GhostPlacement>,
-  /** Told when fingers start to move it. */
-  onPlace: (() => void) | null,
+  /** Told when fingers start to move it, and again when they are done. */
+  onPlace: ((placed: GhostPlacement) => void) | null,
 ) {
   const start = useSharedValue(GHOST_AT_REST);
   const touch = useSharedValue(NO_TOUCH);
@@ -22,10 +22,10 @@ export function usePlaceGhost(
         ghost.value = ghostAfter(frame, start.value, touch.value);
       }
     };
-    const begin = () => {
+    const tell = () => {
       'worklet';
       if (onPlace) {
-        runOnJS(onPlace)();
+        runOnJS(onPlace)(ghost.value);
       }
     };
     // A pinch and a turn go around one spot, from whichever of the two starts first.
@@ -35,7 +35,7 @@ export function usePlaceGhost(
       const { moved, focus } = touch.value;
       // One finger may have dragged the ghost before the second came down.
       change({ focus: focus ?? { x: x - moved.x, y: y - moved.y } });
-      begin();
+      tell();
     };
     const usable = onPlace !== null && frame !== null;
     // Every touch begins the pan, also the first finger of a pinch, so it takes the starting point for all three.
@@ -46,16 +46,19 @@ export function usePlaceGhost(
         start.value = ghost.value;
         touch.value = NO_TOUCH;
       })
-      .onStart(begin)
-      .onUpdate(({ translationX, translationY }) => change({ moved: { x: translationX, y: translationY } }));
+      .onStart(tell)
+      .onUpdate(({ translationX, translationY }) => change({ moved: { x: translationX, y: translationY } }))
+      .onEnd(tell);
     const pinch = Gesture.Pinch()
       .enabled(usable)
       .onStart(({ focalX, focalY }) => beginAround(focalX, focalY))
-      .onUpdate(({ scale }) => change({ pinch: scale }));
+      .onUpdate(({ scale }) => change({ pinch: scale }))
+      .onEnd(tell);
     const turn = Gesture.Rotation()
       .enabled(usable)
       .onStart(({ anchorX, anchorY }) => beginAround(anchorX, anchorY))
-      .onUpdate(({ rotation }) => change({ turned: (rotation * 180) / Math.PI }));
+      .onUpdate(({ rotation }) => change({ turned: (rotation * 180) / Math.PI }))
+      .onEnd(tell);
     return Gesture.Simultaneous(pan, pinch, turn);
   }, [frame, ghost, onPlace, start, touch]);
 }

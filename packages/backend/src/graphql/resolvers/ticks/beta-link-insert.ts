@@ -3,14 +3,16 @@ import { GraphQLError } from 'graphql';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import { betaLinkIdentity, type ConnectionContext } from '@boardsesh/shared-schema';
+import type { DbTransaction } from '../../../db/after-commit';
 import { db } from '../../../db/client';
 import { cacheInstagramThumbnail, isS3Configured } from '../../../lib/beta-link-thumbnails';
-import { isInstagramUrl } from '../../../lib/instagram-meta';
+import { getInstagramMediaId, isInstagramUrl } from '../../../lib/instagram-meta';
 import {
   InstagramBetaValidationError,
   validateInstagramBetaLink,
   type InstagramPageMetadata,
 } from '../../../utils/instagram-beta-validation';
+import { lockReportsOfVideo } from '../beta-link-reports/lock';
 import { applyRateLimit } from '../shared/helpers';
 
 export type ShortcodeConflict =
@@ -93,16 +95,18 @@ export async function findBetaLinkIdentityConflict(
 
 /**
  * Did an admin take this video off, here or everywhere? The read rule
- * (`betaLinkShownCondition`) would hide a new row anyway, so this is only to tell the
- * climber, who would otherwise see their link vanish.
+ * (`betaLinkShownCondition`) would hide a new row anyway, so this is only to tell
+ * people: whoever adds the link, who would otherwise see it vanish, and whoever
+ * reported it.
  */
-async function findCoveringRemoval(
+export async function findCoveringRemoval(
   boardType: string,
   climbUuid: string,
   videoUrl: string,
+  executor: Pick<typeof db, 'select'> = db,
 ): Promise<'every-climb' | 'this-climb' | null> {
   const { betaLinkRemovals } = dbSchema;
-  const removals = await db
+  const removals = await executor
     .select({ reason: betaLinkRemovals.reason })
     .from(betaLinkRemovals)
     .where(
@@ -269,4 +273,50 @@ export async function validateAndEnrichBetaLinkInsert(
   const metadata = await validateInstagramBetaLink(url);
   const enriched = await enrichInstagramBetaInsert(metadata);
   return { action: 'insert', thumbnail: enriched.thumbnail, foreignUsername: enriched.foreignUsername };
+}
+
+const videoColumns = (link: string, { thumbnail, foreignUsername }: EnrichedBetaInsert) => ({
+  link,
+  shortcode: getInstagramMediaId(link),
+  videoIdentity: betaLinkIdentity(link),
+  isListed: true,
+  thumbnail,
+  foreignUsername,
+});
+type VideoColumns = ReturnType<typeof videoColumns>;
+type LinkOnClimb = { boardType: string; climbUuid: string; link: string };
+
+/**
+ * What a new row says about its video, once it is sure that no admin took that off since
+ * `validateAndEnrichBetaLinkInsert` looked. That can be seconds ago, because it asks
+ * Instagram about the post. Nobody would see the row either way, but it would hold on to
+ * its log, and keep the video off the climb it does show.
+ *
+ * The next answer about the video waits until `tx` ends, and then finds the row. Call this
+ * before `tx` locks a row: whoever answers holds the same lock while they wait for some.
+ */
+export async function describeNewBetaLink(
+  tx: DbTransaction,
+  on: LinkOnClimb,
+  enriched: EnrichedBetaInsert,
+  onTakenOff: 'throw',
+): Promise<VideoColumns>;
+export async function describeNewBetaLink(
+  tx: DbTransaction,
+  on: LinkOnClimb,
+  enriched: EnrichedBetaInsert,
+  onTakenOff: 'skip',
+): Promise<VideoColumns | null>;
+export async function describeNewBetaLink(
+  tx: DbTransaction,
+  { boardType, climbUuid, link }: LinkOnClimb,
+  enriched: EnrichedBetaInsert,
+  onTakenOff: 'throw' | 'skip',
+) {
+  await lockReportsOfVideo(tx, betaLinkIdentity(link));
+  const removalReach = await findCoveringRemoval(boardType, climbUuid, link, tx);
+  if (removalReach && onTakenOff === 'throw') {
+    throw takenOffError(removalReach);
+  }
+  return removalReach ? null : videoColumns(link, enriched);
 }
