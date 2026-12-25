@@ -138,5 +138,6 @@ Known limits:
 - With no local database, a save of a duplicate reads as unsaved on its own row after a restart. The climb the server shows still reads as saved.
 - A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list.
 - When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
+- A climb deleted on the server can stay on Home while the app runs: Home asks for nothing as long as this phone or the list's cached pages have it. Opening the list, or the next sync of a downloaded board, takes it off.
 
 **After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.

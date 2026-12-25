@@ -64,8 +64,10 @@ export function useClimbLaterFirstPage({
     // A page that failed is asked for again at the next visit, and with the signal back.
     staleTime: () => (queryClient.getQueryState(pages.queryKey)?.status === 'error' ? 0 : ANSWER_STALE_MS),
     queryFn: async (): Promise<null> => {
-      // A mounted list keeps itself up to date, and one page would cut its rows short.
-      if (!queryClient.getQueryCache().find({ queryKey: pages.queryKey })?.isActive()) {
+      const listQuery = queryClient.getQueryCache().find({ queryKey: pages.queryKey });
+      // A mounted list keeps itself up to date, and one page would cut its rows
+      // short. One that failed does not try again by itself, so Home does.
+      if (!listQuery?.isActive() || listQuery.state.status === 'error') {
         // A failure shows on the list's own entry, read above.
         await queryClient.prefetchInfiniteQuery({ ...pages, pages: 1 });
       }
@@ -74,9 +76,14 @@ export function useClimbLaterFirstPage({
   });
 
   const page: LocalClimbLaterListResponse['smartPlaylist'] | undefined = list.data?.pages[0];
-  // The count of errors, not the status: that one starts over with each new try.
+  // With no signal a retry pauses on the list's own entry. The errors are counted
+  // because the status starts over with each new try.
   const isFailed =
-    ask.fetchStatus === 'paused' || (list.errorUpdateCount > 0 && !list.isSuccess) || (page?.notOnPhoneCount ?? 0) > 0;
+    ask.fetchStatus === 'paused' ||
+    list.fetchStatus === 'paused' ||
+    (list.errorUpdateCount > 0 && !list.isSuccess) ||
+    (page?.notOnPhoneCount ?? 0) > 0;
+  // An open list that is reading again still holds its old pages meanwhile.
   const isListed = ask.isSuccess && list.isSuccess && list.fetchStatus !== 'fetching';
   let answer: FirstPageAnswer = null;
   if (missing.length > 0 && (isFailed || isListed)) {

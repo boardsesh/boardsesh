@@ -226,6 +226,18 @@ describe('what Home asks the server', () => {
     expect(askedPages()).toEqual([0, 1, 2]);
   });
 
+  it('is one page when the list on another tab failed: it does not try again by itself', async () => {
+    showList();
+    await waitFor(() => expect(mocks.request).toHaveBeenCalled());
+    await settle();
+    mocks.request.mockClear();
+    serverLists([tension]);
+    hold(tension);
+    const { rows } = show();
+    await waitFor(() => expect(rows()).toEqual(['tension']));
+    expect(askedPages()).toEqual([0]);
+  });
+
   it('is what See all opens on: the same entry, already loaded', async () => {
     serverLists([tension]);
     hold(tension);
@@ -268,6 +280,40 @@ describe('while an answer is on its way', () => {
     await waitFor(() => expect(mocks.request).toHaveBeenCalled());
     expect(rows()).toEqual(['homewall', 'other homewall']);
     await answer.release();
+    await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
+  });
+
+  it('the rows wait for a list on another tab that is reading its pages again', async () => {
+    await onPhone(homewall, otherHomewall, moonboard);
+    const open = [homewall, otherHomewall, moonboard];
+    serverLists(open);
+    const { result } = showList();
+    await waitFor(() => expect(result.current.allClimbs).toHaveLength(3));
+    const answer = later();
+    serverLists([tension, ...open], answer.wait);
+    // Not awaited: the list is still reading.
+    act(() => void client.invalidateQueries({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] }));
+    hold(tension, ...open);
+    const { rows } = show();
+    await settle();
+    expect(rows()).toEqual(['homewall', 'other homewall']);
+    await answer.release();
+    await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
+  });
+
+  it('climbs from further down stand in while a retry waits for the signal', async () => {
+    // As the app's own client: a request goes out whatever the signal, and its retry waits.
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: 2, retryDelay: 0, networkMode: 'offlineFirst' } },
+    });
+    await onPhone(homewall, otherHomewall, moonboard);
+    hold(tension, homewall, otherHomewall, moonboard);
+    onlineManager.setOnline(false);
+    const { rows } = show();
+    await waitFor(() => expect(rows()).toEqual(['homewall', 'other homewall', 'moonboard']));
+    expect(askedPages()).toEqual([0]);
+    serverLists([tension]);
+    act(() => onlineManager.setOnline(true));
     await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
   });
 
