@@ -194,6 +194,8 @@
     "reply": "Responder",
     "showRepliesOne": "Mostrar 1 respuesta",
     "showRepliesMany": "Mostrar {{count}} respuestas",
+    "showMoreReplies": "Mostrar más respuestas",
+    "showMoreComments": "Mostrar más comentarios",
     "count_one": "{{count}} comentario",
     "count_other": "{{count}} comentarios",
     "sort": {
@@ -214,7 +216,8 @@
       "update": "No se pudo actualizar el comentario",
       "delete": "No se pudo eliminar el comentario",
       "reply": "No se pudo publicar la respuesta",
-      "loadReplies": "No se pudieron cargar las respuestas"
+      "loadReplies": "No se pudieron cargar las respuestas",
+      "loadMore": "No se pudieron cargar más comentarios"
     },
     "refused": {
       "words": "Esto no se puede publicar. Cambia las palabras e inténtalo de nuevo.",

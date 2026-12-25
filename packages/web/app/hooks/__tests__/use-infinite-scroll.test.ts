@@ -163,6 +163,16 @@ describe('useInfiniteScroll', () => {
     expect(mockDisconnect).toHaveBeenCalled();
   });
 
+  it('leaves the list on the page in a browser without IntersectionObserver', () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const onLoadMore = vi.fn();
+
+    const { getByTestId } = render(React.createElement(TestComponent, { onLoadMore, hasMore: true }));
+
+    expect(getByTestId('sentinel')).toBeTruthy();
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
+
   it('accepts a custom rootMargin', () => {
     const onLoadMore = vi.fn();
 

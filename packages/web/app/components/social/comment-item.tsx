@@ -21,7 +21,6 @@ import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import {
   UPDATE_COMMENT,
   DELETE_COMMENT,
-  GET_COMMENTS,
   ADD_COMMENT,
   type UpdateCommentMutationVariables,
   type UpdateCommentMutationResponse,
@@ -29,14 +28,13 @@ import {
   type DeleteCommentMutationResponse,
   type AddCommentMutationVariables,
   type AddCommentMutationResponse,
-  type GetCommentsQueryVariables,
-  type GetCommentsQueryResponse,
 } from '@boardsesh/graphql/operations';
 import { themeTokens } from '@/app/theme/theme-config';
 import { ConfirmPopover } from '@/app/components/ui/confirm-popover';
 import VoteButton from './vote-button';
 import CommentForm from './comment-form';
-import { useReadOrder } from './comment-reads';
+import { REPLY_PAGE_SIZE, useCommentPages } from './comment-reads';
+import CommentRows from './comment-rows';
 import { useCommentTrouble } from './use-comment-trouble';
 
 dayjs.extend(relativeTime);
@@ -66,11 +64,27 @@ export default function CommentItem({
   const { t } = useTranslation('common');
   const [isEditing, setIsEditing] = useState(false);
   const [showReplyForm, setShowReplyForm] = useState(false);
-  const [replies, setReplies] = useState<CommentType[]>([]);
   const [repliesLoaded, setRepliesLoaded] = useState(false);
   const [repliesLoading, setRepliesLoading] = useState(false);
-  const readOrder = useReadOrder();
   const { token, isAuthenticated } = useWsAuthToken();
+  const {
+    comments: replies,
+    hasMore: hasMoreReplies,
+    nextPage: nextReplies,
+    rowsRef: replyRowsRef,
+    read: readRepliesAgain,
+    loadMore: loadMoreReplies,
+    addComment: addReply,
+    updateComment: updateReply,
+    removeComment: removeReply,
+  } = useCommentPages({
+    entityType,
+    entityId,
+    parentCommentUuid: comment.uuid,
+    sortBy: 'new',
+    token,
+    pageSize: REPLY_PAGE_SIZE,
+  });
   const { showMessage } = useSnackbar();
   const sayTrouble = useCommentTrouble();
 
@@ -117,24 +131,9 @@ export default function CommentItem({
   }, [token, comment.uuid, onCommentDeleted, showMessage, t]);
 
   const readReplies = useCallback(async () => {
-    const isStillNews = readOrder.begin();
-    const client = createGraphQLHttpClient(token);
-    const response = await client.request<GetCommentsQueryResponse, GetCommentsQueryVariables>(GET_COMMENTS, {
-      input: {
-        entityType,
-        entityId,
-        parentCommentUuid: comment.uuid,
-        sortBy: 'new',
-        limit: 50,
-        offset: 0,
-      },
-    });
-    if (!isStillNews()) {
-      return;
-    }
-    setReplies(response.comments.comments);
+    await readRepliesAgain();
     setRepliesLoaded(true);
-  }, [token, entityType, entityId, comment.uuid, readOrder]);
+  }, [readRepliesAgain]);
 
   const handleReply = useCallback(
     async (body: string) => {
@@ -152,11 +151,7 @@ export default function CommentItem({
             body,
           },
         });
-        const sent = response.addComment;
-        // A read under way may have started before this reply was there.
-        readOrder.outdateRunning();
-        // And one that is done may have brought it in already.
-        setReplies((prev) => [sent, ...prev.filter((reply) => reply.uuid !== sent.uuid)]);
+        addReply(response.addComment);
         setShowReplyForm(false);
         if (comment.replyCount === 0) {
           setRepliesLoaded(true);
@@ -169,7 +164,7 @@ export default function CommentItem({
         return false;
       }
     },
-    [token, entityType, entityId, comment.uuid, comment.replyCount, readOrder, readReplies, sayTrouble, t],
+    [token, entityType, entityId, comment.uuid, comment.replyCount, addReply, readReplies, sayTrouble, t],
   );
 
   const loadReplies = useCallback(async () => {
@@ -186,6 +181,10 @@ export default function CommentItem({
     }
   }, [readReplies, repliesLoaded, repliesLoading, showMessage, t]);
 
+  const handleMoreReplies = useCallback(() => {
+    loadMoreReplies().catch(() => showMessage(t('comment.errors.loadReplies'), 'error'));
+  }, [loadMoreReplies, showMessage, t]);
+
   const showsRepliesRef = useRef(false);
   showsRepliesRef.current = repliesLoaded || replies.length > 0;
 
@@ -196,21 +195,40 @@ export default function CommentItem({
     }
   }, [readReplies, refreshKey]);
 
-  const handleReplyUpdated = useCallback((updated: CommentType) => {
-    setReplies((prev) => prev.map((r) => (r.uuid === updated.uuid ? updated : r)));
-  }, []);
-
   const handleReplyDeleted = useCallback(
     (uuid: string) => {
-      setReplies((prev) => prev.filter((r) => r.uuid !== uuid));
+      removeReply(uuid);
       onCommentUpdated({ ...comment, replyCount: Math.max(0, comment.replyCount - 1) });
     },
-    [comment, onCommentUpdated],
+    [comment, onCommentUpdated, removeReply],
+  );
+
+  const replyRows = replies.length > 0 && (
+    <CommentRows
+      hasMore={hasMoreReplies}
+      nextPage={nextReplies}
+      rowsRef={replyRowsRef}
+      onLoadMore={handleMoreReplies}
+      moreLabel={t('comment.showMoreReplies')}
+    >
+      {replies.map((reply) => (
+        <CommentItem
+          key={reply.uuid}
+          comment={reply}
+          onCommentUpdated={updateReply}
+          onCommentDeleted={handleReplyDeleted}
+          entityType={entityType}
+          entityId={entityId}
+          depth={1}
+          currentUserId={currentUserId}
+        />
+      ))}
+    </CommentRows>
   );
 
   if (comment.isDeleted) {
     return (
-      <Box sx={{ pl: depth > 0 ? 6 : 0, py: 0.5 }}>
+      <Box data-comment={comment.uuid} sx={{ pl: depth > 0 ? 6 : 0, py: 0.5 }}>
         <MuiTypography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
           {t('comment.deleted')}
         </MuiTypography>
@@ -227,24 +245,13 @@ export default function CommentItem({
               : t('comment.showRepliesMany', { count: comment.replyCount })}
           </MuiButton>
         )}
-        {replies.map((reply) => (
-          <CommentItem
-            key={reply.uuid}
-            comment={reply}
-            onCommentUpdated={handleReplyUpdated}
-            onCommentDeleted={handleReplyDeleted}
-            entityType={entityType}
-            entityId={entityId}
-            depth={1}
-            currentUserId={currentUserId}
-          />
-        ))}
+        {replyRows}
       </Box>
     );
   }
 
   return (
-    <Box sx={{ pl: depth > 0 ? 6 : 0, py: 1 }}>
+    <Box data-comment={comment.uuid} sx={{ pl: depth > 0 ? 6 : 0, py: 1 }}>
       <Box sx={{ display: 'flex', gap: 1.5 }}>
         {/* Avatar */}
         <MuiAvatar
@@ -375,18 +382,7 @@ export default function CommentItem({
                 : t('comment.showRepliesMany', { count: comment.replyCount })}
             </MuiButton>
           )}
-          {replies.map((reply) => (
-            <CommentItem
-              key={reply.uuid}
-              comment={reply}
-              onCommentUpdated={handleReplyUpdated}
-              onCommentDeleted={handleReplyDeleted}
-              entityType={entityType}
-              entityId={entityId}
-              depth={1}
-              currentUserId={currentUserId}
-            />
-          ))}
+          {replyRows}
         </Box>
       </Box>
     </Box>

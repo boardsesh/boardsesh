@@ -7,9 +7,14 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import type { Comment } from '@boardsesh/shared-schema';
-import { ADD_COMMENT, GET_COMMENTS, type GetCommentsQueryVariables } from '@boardsesh/graphql/operations';
+import {
+  ADD_COMMENT,
+  DELETE_COMMENT,
+  GET_COMMENTS,
+  type GetCommentsQueryVariables,
+} from '@boardsesh/graphql/operations';
+import { comment, readPartOf } from '@/app/__test-helpers__/comment-thread-fixture';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
-import { refreshSize } from '../comment-reads';
 import CommentSection from '../comment-section';
 
 vi.mock('react-i18next', () => ({
@@ -26,7 +31,7 @@ const { request, showMessage, auth, live } = vi.hoisted(() => ({
   live: { next: null as ((update: { commentUpdates: object }) => void) | null },
 }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ ...auth }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'authenticated' }) }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'me' } } }) }));
 vi.mock('@/app/components/providers/snackbar-provider', () => ({ useSnackbar: () => ({ showMessage }) }));
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request }) }));
 vi.mock('@/app/lib/backend-url', () => ({ getBackendWsUrl: () => 'wss://ws.example.test/graphql' }));
@@ -40,26 +45,6 @@ vi.mock('@/app/lib/realtime/graphql-client', () => ({
 vi.mock('@/app/components/i18n/locale-link', () => ({
   default: ({ children }: { children?: React.ReactNode }) => <a href="/">{children}</a>,
 }));
-
-function comment(uuid: string, body: string, rest: Partial<Comment> = {}): Comment {
-  return {
-    uuid,
-    userId: 'user-1',
-    userDisplayName: 'Alex',
-    entityType: 'climb',
-    entityId: 'climb-1',
-    body,
-    isDeleted: false,
-    replyCount: 0,
-    upvotes: 0,
-    downvotes: 0,
-    voteScore: 0,
-    userVote: 0,
-    createdAt: '2026-12-01T10:00:00.000Z',
-    updatedAt: '2026-12-01T10:00:00.000Z',
-    ...rest,
-  };
-}
 
 /** What the server holds: the comments of each thread, and the replies under each comment. */
 let threads: Record<string, Comment[]>;
@@ -107,10 +92,12 @@ beforeEach(() => {
     if (document === ADD_COMMENT) {
       return addComment();
     }
-    const { entityId, parentCommentUuid, limit = 20, offset = 0 } = variables.input;
+    if (document === DELETE_COMMENT) {
+      return Promise.resolve({ deleteComment: true });
+    }
+    const { entityId, parentCommentUuid, limit, offset } = variables.input;
     const all = (parentCommentUuid ? replies[parentCommentUuid] : threads[entityId]) ?? [];
-    const comments = all.slice(offset, offset + limit);
-    const answer = { comments: { comments, totalCount: all.length, hasMore: offset + comments.length < all.length } };
+    const answer = { comments: readPartOf(all, offset, limit) };
     if (!waiting) {
       return Promise.resolve(answer);
     }
@@ -154,16 +141,130 @@ describe('a refused reply', () => {
     expect(field).toHaveProperty('value', 'Try the left foot.');
   });
 
-  it('stays under the last comment of a full page when a new one comes in on top', async () => {
-    threads['climb-1'] = Array.from({ length: 20 }, (_, index) => comment(`old-${index}`, `Old ${index}`));
+  it('stays when its comment is deleted', async () => {
     render(thread());
     const field = await openReply('Try the left foot.');
-
-    threads['climb-1'] = [comment('new', 'Flashed it.'), ...threads['climb-1']];
+    threads['climb-1'] = [comment('second', 'Flashed it.')];
     somebodyComments();
 
     expect(await screen.findByText('Flashed it.')).toBeTruthy();
     expect(screen.getByPlaceholderText('Write a reply...')).toBe(field);
+    fireEvent.click(screen.getByText('Cancel'));
+    somebodyComments();
+    await waitFor(() => expect(screen.queryByText('Heel hook on the last move.')).toBeNull());
+  });
+});
+
+describe('a reply under the last comment on the page', () => {
+  const rows = () => screen.queryAllByText(/^(Old|New) \d+$/).map((row) => row.textContent);
+  const bodies = () => threads['climb-1'].map((row) => row.body);
+  function somebodyPosts(name: string) {
+    threads['climb-1'] = [comment(name, name), ...threads['climb-1']];
+    somebodyComments();
+  }
+
+  it.each([
+    [
+      'two others post at almost the same time',
+      async () => {
+        somebodyPosts('New 1');
+        somebodyPosts('New 2');
+        await waiting![0]();
+        await waiting![1]();
+      },
+    ],
+    [
+      'two others post and the first refresh fails',
+      async () => {
+        somebodyPosts('New 1');
+        await waiting![0]('fails');
+        somebodyPosts('New 2');
+        await waiting![1]();
+      },
+    ],
+    [
+      'the climber picks another order, and others post',
+      async () => {
+        fireEvent.click(screen.getByText('Top'));
+        await waiting![0]();
+        somebodyPosts('New 1');
+        somebodyPosts('New 2');
+        await waiting![2]();
+      },
+    ],
+  ])('stays when %s', async (_name, happens) => {
+    threads['climb-1'] = Array.from({ length: 25 }, (_, index) => comment(`old-${index}`, `Old ${index}`));
+    render(thread());
+    const field = await openReply('Try the left foot.');
+    waiting = [];
+    await happens();
+    // The last one of this page, and the one with the reply.
+    expect(rows()).toEqual([...bodies().slice(0, 20), 'Old 19']);
+    expect(screen.getByPlaceholderText('Write a reply...')).toBe(field);
+
+    // With the next page it is back in its place, once.
+    waiting = null;
+    fireEvent.click(screen.getByText('Show more comments'));
+    await waitFor(() => expect(rows()).toEqual(bodies()));
+    expect(screen.getByPlaceholderText('Write a reply...')).toBe(field);
+    expect(field).toHaveProperty('value', 'Try the left foot.');
+  });
+});
+
+describe('the first read', () => {
+  const noComments = () => screen.queryByText('No comments yet. Say something.');
+
+  /** A signed-in climber: one read without the token, and one with it. */
+  async function openSignedIn() {
+    waiting = [];
+    auth.token = null;
+    const { rerender } = render(thread());
+    auth.token = 'token-1';
+    rerender(thread());
+    await waitFor(() => expect(waiting).toHaveLength(2));
+  }
+
+  it('does not call a thread empty when it fails and a newer one is on its way', async () => {
+    await openSignedIn();
+    await waiting![0]('fails');
+    expect(noComments()).toBeNull();
+    await waiting![1]();
+    expect(screen.getByText('Heel hook on the last move.')).toBeTruthy();
+  });
+
+  it('does not keep an empty thread loading when a newer one has answered', async () => {
+    threads['climb-1'] = [];
+    await openSignedIn();
+    await waiting![1]();
+    expect(noComments()).toBeTruthy();
+  });
+
+  it('shows the first answer in strict mode, where a second one is on its way', async () => {
+    waiting = [];
+    render(<React.StrictMode>{thread()}</React.StrictMode>);
+    await waitFor(() => expect(waiting).toHaveLength(2));
+
+    await waiting[0]();
+    expect(screen.getByText('Heel hook on the last move.')).toBeTruthy();
+    await waiting[1]('fails');
+    expect(screen.getByText('Heel hook on the last move.')).toBeTruthy();
+  });
+
+  it.each([
+    ['has no comments', undefined],
+    ['could not be read', 'fails' as const],
+  ])('ends the loading when the thread %s, and so does the next one', async (_name, outcome) => {
+    threads['climb-1'] = [];
+    waiting = [];
+    render(thread());
+    expect(noComments()).toBeNull();
+    await waiting[0](outcome);
+    expect(noComments()).toBeTruthy();
+
+    somebodyComments();
+    expect(noComments()).toBeNull();
+    await waiting[1](outcome);
+    expect(noComments()).toBeTruthy();
   });
 });
 
@@ -222,7 +323,12 @@ describe('a refresh', () => {
 
   it.each([
     ['shows the older replies too', undefined, ['Not for me.', 'All of them.'], null],
-    ['keeps the way to them when that read fails', 'fails' as const, [], 'Show 2 replies'],
+    [
+      'keeps the way to them when that read fails, and reads them with the next refresh',
+      'fails' as const,
+      [],
+      'Show 2 replies',
+    ],
   ])('after a climber sends a reply: %s', async (_name, outcome, older, button) => {
     threads['climb-1'] = [comment('first', 'Heel hook on the last move.', { replyCount: 2 })];
     replies = { first: [comment('reply-1', 'Not for me.'), comment('reply-2', 'All of them.')] };
@@ -242,6 +348,27 @@ describe('a refresh', () => {
     expect(screen.getAllByText('Try the left foot.')).toHaveLength(1);
     expect(older.map((body) => screen.queryAllByText(body).length)).toEqual(older.map(() => 1));
     expect(screen.queryByText(/^Show \d/)?.textContent ?? null).toBe(button);
+
+    waiting = null;
+    somebodyComments();
+    await waitFor(() => expect(screen.getByText('All of them.')).toBeTruthy());
+    expect(screen.queryByText(/^Show \d/)).toBeNull();
+  });
+
+  it('shows a new reply after the only one was deleted', async () => {
+    threads['climb-1'] = [comment('first', 'Heel hook on the last move.', { replyCount: 1 })];
+    replies = { first: [comment('reply-1', 'Not for me.', { userId: 'me' })] };
+    render(thread());
+    fireEvent.click(await screen.findByText('Show 1 reply'));
+    await screen.findByText('Not for me.');
+    replies.first = [];
+    fireEvent.click(screen.getByLabelText('Delete comment'));
+    fireEvent.click(await screen.findByText('Delete'));
+    await waitFor(() => expect(screen.queryByText('Not for me.')).toBeNull());
+
+    replies.first = [comment('reply-2', 'For me it was.')];
+    somebodyComments();
+    expect(await screen.findByText('For me it was.')).toBeTruthy();
   });
 
   it('does not offer to show a first reply that is there already', async () => {
@@ -333,7 +460,7 @@ describe('an older answer that comes last', () => {
     expect(screen.getByText('Not for me.')).toBeTruthy();
   });
 
-  it('is still shown while nothing newer is there', async () => {
+  it('is dropped while the newer one is still on its way', async () => {
     threads['climb-1'] = [comment('oldest', 'Oldest')];
     render(thread());
     await screen.findByText('Oldest');
@@ -346,21 +473,8 @@ describe('an older answer that comes last', () => {
     await waitFor(() => expect(waiting).toHaveLength(2));
 
     await waiting[0]();
-    expect(bodies()).toEqual(['Newest', 'Oldest']);
+    expect(bodies()).toEqual(['Oldest']);
     await waiting[1]();
     expect(bodies()).toEqual(['Best', 'Newest', 'Oldest']);
   });
 });
-
-it.each([
-  [0, 20],
-  [19, 20],
-  [20, 21],
-  [99, 100],
-  [100, 100],
-])(
-  'asks for one comment more than the %i on the page, a full page at least and never over the limit',
-  (shown, asked) => {
-    expect(refreshSize(shown)).toBe(asked);
-  },
-);
