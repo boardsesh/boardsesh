@@ -145,6 +145,40 @@ describe('sends', () => {
   });
 });
 
+describe('how many saves are held', () => {
+  const loadWithSent = (saves: ClimbLaterSave[], sent: ClimbLaterSave[]) =>
+    store.replaceAll(saves, store.getWriteStamp(), sent);
+
+  it('counts climbs sent since, and says so when it cannot', () => {
+    expect(store.getHeldCount()).toBeNull();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    loadWithSent([], [save('sent')]);
+    expect([store.getCount(), store.getHeldCount()]).toEqual([0, 1]);
+    expect(listener).toHaveBeenCalledOnce();
+    load();
+    expect(store.getHeldCount()).toBeNull();
+  });
+
+  it('keeps a climb that is sent now, and counts a sent one saved again only once', () => {
+    loadWithSent([save('one')], [save('sent')]);
+    store.noteTick(CLIMB, { status: 'send', climbedAt: '2026-12-02T10:00:00.000Z', createdAt: null });
+    expect([store.getCount(), store.getHeldCount()]).toEqual([0, 2]);
+    store.beginToggle(save('sent'), save('sent', 30)).settle(true);
+    expect([store.getCount(), store.getHeldCount()]).toEqual([1, 2]);
+    store.beginToggle(save('sent'), undefined).settle(true);
+    expect(store.getHeldCount()).toBe(1);
+  });
+
+  it('is not put back by a read that began before the tap', () => {
+    loadWithSent([], [save('one')]);
+    const startedAt = store.getWriteStamp();
+    store.beginToggle(CLIMB, save('one', 30)).settle(true);
+    store.replaceAll([], startedAt, [save('one')]);
+    expect([store.getCount(), store.getHeldCount()]).toEqual([1, 1]);
+  });
+});
+
 describe('another account', () => {
   it('starts empty and loading, and an old write cannot settle into it', () => {
     load(save('one'));

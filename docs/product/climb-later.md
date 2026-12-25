@@ -94,6 +94,8 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 **A full list.** The server refuses a new climb past its limit with `CLIMB_LATER_FULL`. No retry can change that, so the phone drops the save instead of setting it aside: the queue entry and the row go, and the button goes back (`mutation-queue/dropped-write.ts`). `toggle(source, onFailure)` hears `full`, or `failed` when a write was lost. With the outbox, `full` arrives when the queue is sent, which can be hours after a save made with no signal. After a restart in between, the climb goes and nobody is told.
 
+**How many are held.** The limit counts climbs sent since, which the list leaves out. `useClimbLaterHeldCount()` gives that number, so the list screen can offer Clear list when the list looks empty. It is worked out from SQLite. When the list came from `myClimbLater`, which leaves those saves out, it is null, and that is not zero.
+
 **A clock years behind.** The server refuses a `savedAt` before 2016. The phone leaves such a time out (`sendableSavedAt`) and the server uses its own. Until that is pulled back, the save stays whatever has been sent, and a pulled row does not replace a waiting tap.
 
 **A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).

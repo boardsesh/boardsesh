@@ -73,3 +73,13 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
     toggle,
   };
 }
+
+/**
+ * How many saves the climber holds, the climbs they have sent since included.
+ * Those are off the list, yet count towards the server's limit, and Clear list
+ * removes them: a list that looks empty can still have something to clear. Null
+ * when this phone cannot say, as on Expo web. That is not zero.
+ */
+export function useClimbLaterHeldCount(): number | null {
+  return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getHeldCount, climbLaterStore.getHeldCount);
+}

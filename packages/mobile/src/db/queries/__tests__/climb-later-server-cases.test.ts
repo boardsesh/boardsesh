@@ -60,7 +60,7 @@ const deleteTick = (uuid: string) => db.runAsync('DELETE FROM boardsesh_ticks WH
 /** Entries as the server gives them: one per climb, under the uuid it shows. */
 async function entries() {
   const store = new ClimbLaterStore();
-  store.replaceAll((await readClimbLaterLocal(db, OWNER)) ?? [], store.getWriteStamp());
+  store.replaceAll((await readClimbLaterLocal(db, OWNER))?.saves ?? [], store.getWriteStamp());
   return store.getSaves().map(({ canonicalUuid, ...entry }) => ({
     ...entry,
     climbUuid: canonicalUuid ?? entry.climbUuid,

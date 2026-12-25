@@ -281,6 +281,34 @@ describe('a full list', () => {
   });
 });
 
+describe('a refused write', () => {
+  it.each([
+    ['create', 'CLIMB_LATER_FULL', []],
+    ['create', 'BAD_USER_INPUT', ['dead_letter']],
+    ['delete', 'BAD_USER_INPUT', ['dead_letter']],
+  ] as const)('of a %s with %s is sent once and does not hold up the next', async (operation, code, left) => {
+    await enqueue(db, 'user_climb_later', operation, { ...CLIMB, savedAt: T1 }, 'tap');
+    await enqueue(db, 'user_favorites', 'create', { climbUuid: 'climb-2', boardName: 'kilter' }, 'heart');
+    const sent: string[] = [];
+    const answer = (async (query: string) => {
+      const isClimbLater = query.includes('ClimbLater');
+      sent.push(isClimbLater ? 'climb later' : 'heart');
+      if (isClimbLater) {
+        throw { response: { status: 200, errors: [{ extensions: { code } }] } };
+      }
+      return { addFavorite: true };
+    }) as unknown as GraphQLFetch;
+    await drainMutationQueue(db, queryClient, answer, {
+      isOnline: () => true,
+      getSignedInUserId: async () => 'viewer',
+    });
+
+    expect(sent).toEqual(['climb later', 'heart']);
+    const rows = await db.getAllAsync<{ status: string }>('SELECT status FROM pending_mutations');
+    expect(rows.map(({ status }) => status)).toEqual(left);
+  });
+});
+
 describe('deleted climbs', () => {
   it('leave with the climb when its setter deletes it here', async () => {
     await insertSave('climb-1', T1);

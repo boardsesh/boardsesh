@@ -4,7 +4,12 @@ import {
   isTableCovered,
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
-import { isClimbLaterSentBy, nameSavesAsTapped, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import {
+  isClimbLaterSentBy,
+  nameSavesAsTapped,
+  type ClimbLaterRef,
+  type ClimbLaterSave,
+} from '@boardsesh/climb-actions';
 
 type SavedRow = {
   board_type: string;
@@ -28,6 +33,13 @@ type QueuedWrite = Pick<ClimbLaterSave, 'boardType' | 'climbUuid'> &
 
 /** Shown for a waiting save without a time (`sendableSavedAt`): last on the list, until the server's own. */
 const NO_TIME = '1970-01-01T00:00:00.000Z';
+
+export type LocalClimbLater = {
+  /** The list: what was saved and not sent since. */
+  saves: ClimbLaterSave[];
+  /** Saves of climbs sent since. The server holds them and its limit counts them. */
+  sent: ClimbLaterRef[];
+};
 
 const climbKey = (boardType: string, climbUuid: string) => `${boardType}:${climbUuid}`;
 
@@ -113,13 +125,13 @@ export async function withPhoneClimbLaterWrites(
  *
  * Three statements and one pass, whatever the length of the list.
  */
-export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Promise<ClimbLaterSave[] | null> {
+export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Promise<LocalClimbLater | null> {
   const canServe = async () =>
     (await canServeLocalUserData(db, viewerId)) && (await isTableCovered(db, 'user_climb_later'));
   if (!(await canServe())) {
     return null;
   }
-  const saves = withQueuedWrites(await readSavedRows(db, viewerId), await readQueuedWrites(db));
+  const held = withQueuedWrites(await readSavedRows(db, viewerId), await readQueuedWrites(db));
   // Read last, so a send logged during the reads above is seen.
   const sends = await db.getAllAsync<SendRow>(
     `SELECT board_type, climb_uuid, status, climbed_at, created_at FROM boardsesh_ticks
@@ -154,5 +166,9 @@ export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Pr
             isClimbLaterSentBy(save, { status: send.status, climbedAt: send.climbed_at, createdAt: send.created_at }),
           ),
     );
-  return saves.filter((save) => !isSent(save));
+  const read: LocalClimbLater = { saves: [], sent: [] };
+  for (const save of held) {
+    (isSent(save) ? read.sent : read.saves).push(save);
+  }
+  return read;
 }

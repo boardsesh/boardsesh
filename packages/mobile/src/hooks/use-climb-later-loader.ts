@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { climbLaterStore, nameSavesAsTapped, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { climbLaterStore, nameSavesAsTapped, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import { GET_MY_CLIMB_LATER, type GetMyClimbLaterQueryResponse } from '@boardsesh/graphql/operations';
 import { getDatabaseHandle } from '../db';
 import { readClimbLaterLocal, withPhoneClimbLaterWrites } from '../db/queries/get-climb-later-local';
@@ -13,6 +13,8 @@ import { useStoredUserId } from './use-current-user-id';
 /** A read of the whole list. `saves` is null when this source cannot answer. */
 type ClimbLaterRead = {
   saves: ClimbLaterSave[] | null;
+  /** Saves of climbs sent since. `myClimbLater` leaves them out and does not say how many. */
+  sent?: ClimbLaterRef[];
   /** The store's write clock when the read began, so it cannot undo a later tap. */
   startedAt: number;
 };
@@ -77,7 +79,8 @@ export function useClimbLaterLoader(): void {
     queryFn: async (): Promise<ClimbLaterRead> => {
       const startedAt = climbLaterStore.getWriteStamp();
       const db = getDatabaseHandle();
-      return { saves: db && userId ? await readClimbLaterLocal(db, userId) : null, startedAt };
+      const read = db && userId ? await readClimbLaterLocal(db, userId) : null;
+      return { saves: read?.saves ?? null, sent: read?.sent, startedAt };
     },
   });
 
@@ -108,7 +111,7 @@ export function useClimbLaterLoader(): void {
   const localRead = userId ? local.data : undefined;
   useEffect(() => {
     if (localRead?.saves) {
-      climbLaterStore.replaceAll(localRead.saves, localRead.startedAt);
+      climbLaterStore.replaceAll(localRead.saves, localRead.startedAt, localRead.sent);
     }
   }, [localRead, userId]);
 

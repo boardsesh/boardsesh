@@ -87,6 +87,11 @@ export class ClimbLaterStore {
   private saves = new Map<string, ClimbLaterSave>();
   /** From a climb to the key of its duplicate that was saved. May outlive that save. */
   private savedDuplicates = new Map<string, string>();
+  /**
+   * Saves of climbs sent since: held by the server and counted in its limit, but
+   * not on the list. Null while the source of the list does not name them.
+   */
+  private sentKeys: Set<string> | null = null;
   private sortedSaves: readonly ClimbLaterSave[] | null = null;
   private status: ClimbLaterStatus = 'loading';
   private pending = new Map<string, PendingClimb>();
@@ -114,6 +119,13 @@ export class ClimbLaterStore {
   }
 
   getCount = (): number => this.getSaves().length;
+
+  /**
+   * Every save the server holds, the climbs sent since included: what its limit
+   * counts and Clear list removes, so it can be above zero on an empty list. Null
+   * when this phone cannot say, which is when the list came from `myClimbLater`.
+   */
+  getHeldCount = (): number | null => (this.sentKeys === null ? null : this.saves.size + this.sentKeys.size);
 
   /**
    * One save per climb, newest first: of two saved duplicates the newest, as the
@@ -151,9 +163,11 @@ export class ClimbLaterStore {
   /**
    * Take a full read as the truth. A climb tapped since the read began, or with
    * a tap still being written, keeps what the climber sees: the answer may be
-   * from before the tap.
+   * from before the tap. `sent` are the saves of climbs sent since, when known.
    */
-  replaceAll(saves: readonly ClimbLaterSave[], startedAtStamp: number): void {
+  replaceAll(saves: readonly ClimbLaterSave[], startedAtStamp: number, sent?: readonly ClimbLaterRef[]): void {
+    const heldBefore = this.getHeldCount();
+    const nextSentKeys = sent ? new Set(sent.map(climbKey)) : null;
     const next = new Map<string, ClimbLaterSave>();
     for (const save of saves) {
       const key = climbKey(save);
@@ -170,6 +184,11 @@ export class ClimbLaterStore {
       } else {
         next.delete(key);
       }
+      if (this.sentKeys?.has(key)) {
+        nextSentKeys?.add(key);
+      } else {
+        nextSentKeys?.delete(key);
+      }
     }
     const changed = new Set<string>();
     for (const key of [...this.saves.keys(), ...next.keys()]) {
@@ -178,6 +197,7 @@ export class ClimbLaterStore {
       }
     }
     this.saves = next;
+    this.sentKeys = nextSentKeys;
     this.savedDuplicates.clear();
     for (const [key, save] of next) {
       this.indexDuplicate(key, save);
@@ -189,7 +209,7 @@ export class ClimbLaterStore {
     }
     if (statusChanged) {
       this.notifyEveryone();
-    } else if (changed.size > 0) {
+    } else if (changed.size > 0 || this.getHeldCount() !== heldBefore) {
       this.notify(changed);
     }
   }
@@ -206,6 +226,7 @@ export class ClimbLaterStore {
   reset(): void {
     this.epoch += 1;
     this.saves = new Map();
+    this.sentKeys = null;
     this.savedDuplicates.clear();
     this.sortedSaves = null;
     this.pending.clear();
@@ -272,7 +293,9 @@ export class ClimbLaterStore {
   noteTick(climb: ClimbLaterRef, tick: ClimbLaterTick): void {
     const save = this.getSave(climb);
     if (save && isClimbLaterSentBy(save, tick)) {
-      this.write(this.savedKey(climb), undefined);
+      const key = this.savedKey(climb);
+      this.sentKeys?.add(key);
+      this.write(key, undefined);
     }
   }
 
@@ -284,6 +307,7 @@ export class ClimbLaterStore {
       return;
     }
     if (next) {
+      this.sentKeys?.delete(key);
       this.saves.set(key, next);
       this.indexDuplicate(key, next);
     } else {

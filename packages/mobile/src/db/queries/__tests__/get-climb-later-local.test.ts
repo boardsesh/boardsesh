@@ -31,7 +31,8 @@ const insertTick = (climbUuid: string, climbedAt: string, { status = 'send', boa
 /** What the drainer does with a write the server refuses for good. */
 const setQueuedAside = () => db.runAsync("UPDATE pending_mutations SET status = 'dead_letter'");
 const read = async (viewerId = 'viewer') =>
-  (await readClimbLaterLocal(db, viewerId))?.map(({ climbUuid, savedAt }) => `${climbUuid}@${savedAt}`).sort() ?? null;
+  (await readClimbLaterLocal(db, viewerId))?.saves.map(({ climbUuid, savedAt }) => `${climbUuid}@${savedAt}`).sort() ??
+  null;
 
 beforeEach(async () => {
   db = createTestDatabase();
@@ -77,6 +78,7 @@ describe('the open list', () => {
     await insertTick('sent-before', T1);
     await insertTick('other-board', T3, { boardType: 'tension' });
     expect(await read()).toEqual([`other-board@${T2}`, `sent-before@${T2}`, `tried@${T2}`]);
+    expect((await readClimbLaterLocal(db, 'viewer'))?.sent.map(({ climbUuid }) => climbUuid)).toEqual(['sent']);
   });
 
   it('puts a climb back when its send is deleted', async () => {

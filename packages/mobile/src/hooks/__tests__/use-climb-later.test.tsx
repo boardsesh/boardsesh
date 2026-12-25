@@ -8,14 +8,7 @@ import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
-import {
-  drainMutationQueue,
-  enqueue,
-  pullSync,
-  runMigrations,
-  stampLocalUserId,
-  type GraphQLFetch,
-} from '@boardsesh/offline-sync';
+import { enqueue, runMigrations, stampLocalUserId, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { __resetDrainerStateForTests, createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 
 const mocks = vi.hoisted(() => ({
@@ -30,6 +23,23 @@ vi.mock('../../providers/auth-provider', () => ({ useAuth: () => mocks.auth }));
 vi.mock('../../providers/feature-flags-provider', () => ({ useOfflineDownloadsEnabled: () => mocks.offline }));
 vi.mock('../use-current-user-id', () => ({ useStoredUserId: () => ({ userId: mocks.userId, isLoading: false }) }));
 vi.mock('../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
+// What the sync adapter reaches for: a phone in the foreground, online, signed in.
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios', select: (options: { ios?: unknown }) => options.ios },
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
+}));
+vi.mock('../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 0,
+  getAuthToken: async () => 'token',
+  isAuthCredentialGenerationCurrent: () => true,
+}));
+vi.mock('../../lib/jwt-user-id', () => ({ userIdFromJwt: () => 'viewer' }));
+vi.mock('../../lib/connectivity/connectivity-store', () => ({
+  confirmBackendAvailability: async () => true,
+  getConnectivitySnapshot: () => ({ effectiveOffline: false }),
+  refreshDeviceState: vi.fn(),
+  subscribeConnectivity: () => () => {},
+}));
 vi.mock('../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../lib/error-reporting', () => ({ reportHandledError: vi.fn(), addErrorBreadcrumb: vi.fn() }));
 vi.mock('../../offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
@@ -47,7 +57,8 @@ vi.mock('../use-offline-mutations', () => ({
   reportEnqueueOutcome: vi.fn(),
 }));
 
-import { useClimbLater } from '../use-climb-later';
+import { drainMutationQueue, pullSync } from '../../offline/offline-sync-adapter';
+import { useClimbLater, useClimbLaterHeldCount } from '../use-climb-later';
 import { localClimbLaterQueryKey, myClimbLaterQueryKey, useClimbLaterLoader } from '../use-climb-later-loader';
 import { addClimbLaterLocal } from '../climb-later-offline-writes';
 
@@ -120,10 +131,7 @@ const render = (climb: typeof CLIMB | null = CLIMB) =>
   );
 const sync = (server: ReturnType<typeof createServer>) =>
   act(async () => {
-    await drainMutationQueue(db, client, server.fetchGraphql, {
-      isOnline: () => true,
-      getSignedInUserId: async () => 'viewer',
-    });
+    await drainMutationQueue(db, client, server.fetchGraphql);
     await pullSync(db, client, server.fetchGraphql);
   });
 
@@ -170,6 +178,8 @@ describe('without a signal', () => {
     await sync(server);
     expect(server.saves.has('one')).toBe(true);
     expect(result.current).toMatchObject({ isReady: true, isSaved: false });
+    // Off the list, and still held: Clear list has something to do.
+    expect(renderHook(() => useClimbLaterHeldCount()).result.current).toBe(1);
     // Not one request for the list, from the first pull to the last.
     expect(mocks.request).not.toHaveBeenCalled();
   });
