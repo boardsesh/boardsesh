@@ -402,12 +402,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     this.lastConnectDiagnostics = null;
     try {
       this.diagnosticPhase('native-connect');
-      const preparedConnectResult = await this.connection.connect(
-        native,
-        selectedDeviceId,
-        generation,
-        this.options.canRetryConnection,
-      );
+      const preparedConnectResult = await this.connection.connect(native, selectedDeviceId, generation, this.options);
       const preparationToken = this.connection.tokenFor(generation);
       if (
         preparedConnectResult &&
@@ -496,7 +491,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
    * forgets it either way, as before.
    */
   async disconnect(options: BleDisconnectOptions = {}): Promise<void> {
-    this.connection.invalidate();
+    const pendingDisconnect = this.connection.invalidate();
     // Belt-and-suspenders: drop the disconnect subscription regardless so an
     // abandoned adapter leaves no listener behind.
     this.disconnectSubscription?.remove();
@@ -505,9 +500,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // self-clean (the 'disconnected' listener in trackConnectedDevice already
     // nulled connectedDeviceId), a blind native.disconnect() could cancel a
     // connection that was adopted by a *new* adapter after this one was
-    // abandoned. So when we no longer track a device, skip the native call.
+    // abandoned. Only an owned pending retry can disconnect without a device.
     if (!this.connectedDeviceId) {
-      return;
+      return pendingDisconnect;
     }
     const native = this.requireNative();
     this.connectedDeviceId = null;
