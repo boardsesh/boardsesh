@@ -27,7 +27,7 @@ import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueu
 
 /**
  * The MiniPlayer ⋯'s order, as Music orders its own: what you keep (Favourite,
- * Add to playlist, Share), the queue (and Wall display, `withWallDisplayRow`),
+ * Add to playlist, Share, Climb later), the queue (and Wall display, `withWallDisplayRow`),
  * the wall (Mirror, Change angle), the
  * climb itself (Add beta video, Edit, Fork), Climb view settings and Open in
  * the Kilter / Tension app (the player's ⋯ groups those two the same way), then
@@ -35,7 +35,8 @@ import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueu
  * is already on the wall, and ✓ is right beside ⋯.
  */
 export const MINI_PLAYER_MENU_GROUPS: ClimbMenuGroups = [
-  ['favorite', 'playlist', 'share'],
+  // Climb later goes last here: the three before it draw as one row of icons.
+  ['favorite', 'playlist', 'share', 'climbLater'],
   ['openQueue'],
   ['mirror', 'angle'],
   ['betaVideo', 'edit', 'fork'],

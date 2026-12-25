@@ -39,6 +39,8 @@ export type ClimbMenuState = {
   wallArchived: boolean;
   moderationEnabled: boolean;
   isFavorited?: boolean;
+  /** Whether the climb is on the Climb later list. Null while that is not known, which hides the row. */
+  isSavedForLater: boolean | null;
   /** The menu is for a History slot that Replay from here can step back to. */
   canReplay: boolean;
 };
@@ -79,7 +81,7 @@ export function buildClimbMenuItems(
     onOpenAngle,
     favoriteControl,
   } = args;
-  const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, canReplay } = state;
+  const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, isSavedForLater, canReplay } = state;
   if (!climb || !boardConfig) {
     return [];
   }
@@ -130,6 +132,12 @@ export function buildClimbMenuItems(
   if (onOpenAngle) {
     push('angle', t('session:playView.actionBar.changeAngle'), 'angle', accentColor);
   }
+  // The Climb later list knows its rows are saved; anywhere else the store says.
+  if (onRemoveFromClimbLater || isSavedForLater) {
+    push('climbLater', t('common:climbLater.remove'), 'saved.fill', accentColor);
+  } else if (isSavedForLater === false) {
+    push('climbLater', t('common:climbLater.save'), 'save', accentColor);
+  }
   push('playlist', t('actions.playlist.popover.title'), 'playlist', accentColor);
   // The label says which way the row goes, for a screen reader as much as for
   // sight. A caller-owned favourite knows both ways. A menu's own read is sure
@@ -146,9 +154,6 @@ export function buildClimbMenuItems(
   };
   const favoriteLabel = resolveFavoriteLabel();
   push('favorite', favoriteLabel, isFavorited ? 'favorite.fill' : 'favorite', favoriteColor);
-  if (onRemoveFromClimbLater) {
-    push('climbLater', t('common:climbLater.remove'), 'saved.fill', accentColor);
-  }
   push('tick', t('mobile.climbActions.tick'), 'tick', successColor);
   if (onEditEntry) {
     push('editEntry', t('mobile.climbActions.editEntry'), 'edit', accentColor);

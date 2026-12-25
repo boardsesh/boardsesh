@@ -27,6 +27,8 @@ import { useQueueData, useActiveClimbUuid } from '../../providers/queue-provider
 import { useTheme } from '../../providers/theme-provider';
 import { useClimbModerationEnabled } from '../../providers/feature-flags-provider';
 import { useSprayWallIsArchived } from '../../lib/spray/use-spray-wall-archive';
+import { useIsSavedForLater } from '../../hooks/use-climb-later-saves';
+import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 import { useIsClimbFavorited } from '../../hooks/use-is-climb-favorited';
 import { reportHandledError } from '../../lib/error-reporting';
 import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
@@ -328,6 +330,7 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
   const moderationEnabled = useClimbModerationEnabled();
   const wallArchived = useSprayWallIsArchived(target?.boardConfig.boardName, target?.boardConfig.layoutId ?? null);
   const favorited = useIsClimbFavorited(target?.climb.uuid ?? '');
+  const isSavedForLater = useIsSavedForLater(target && climbLaterTargetOf(target.climb, target.boardConfig));
   const queueStore = runtime?.queueStore;
   const climbUuid = target?.climb.uuid;
   const queueItemUuid = target?.queueItemUuid;
@@ -354,6 +357,7 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
         wallArchived,
         moderationEnabled,
         isFavorited: onActiveBoard && favorited,
+        isSavedForLater,
         canReplay,
       },
       (id) => execute(target, id),
@@ -375,6 +379,7 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
     moderationEnabled,
     onActiveBoard,
     favorited,
+    isSavedForLater,
     canReplay,
   ]);
   const onSelectIndex = useCallback(

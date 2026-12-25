@@ -204,7 +204,7 @@
         "description": "I blocchi che hai salvato per tornarci.",
         "empty": {
           "title": "Niente salvato per dopo",
-          "supporting": "I blocchi che salvi per dopo ti aspettano qui finché non li chiudi.",
+          "supporting": "Salva per dopo un blocco che qualcuno ha chiuso. Resta qui finché non lo chiudi tu.",
           "sentTitle": "Hai chiuso tutti i blocchi che avevi salvato",
           "sentSupporting": "Se elimini una ripetizione, il suo blocco torna qui.",
           "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono",

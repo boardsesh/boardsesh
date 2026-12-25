@@ -2,12 +2,11 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/queue';
 import { useClimbLaterHeldCount, useClimbLaterSaves, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
+import { useClimbLaterTaps } from '../../hooks/use-climb-later-taps';
 import { formatRenderBoardLabel } from '../../lib/boards/climb-render-board';
 import { useClimbLaterClearState } from '../../lib/climb-later/climb-later-clear-state';
-import { putOnClimbLater, takeOffClimbLater, type ClimbLaterFailure } from '../../lib/climb-later/climb-later-session';
 import { asSavedClimb, saveOfListedClimb } from '../../lib/climb-later/saved-climb-view';
 import type { PlaylistRenderBoard } from '../../lib/playlists/use-playlist-render-board';
-import { useToast } from '../../providers/toast-provider';
 import type { PlaylistDetailEmptyState, PlaylistEntryRows } from '../playlist/playlist-detail-types';
 import { ClimbLaterListMenu } from './ClimbLaterListMenu';
 import { ClimbLaterClearingNote, ClimbLaterNotOnPhoneNote, useClimbLaterEmptyState } from './climb-later-notes';
@@ -42,9 +41,8 @@ export function useClimbLaterList({
   /** From the offline read: saved climbs the phone has no copy of. */
   notOnPhoneCount: number;
 }): ClimbLaterList | null {
-  const { t } = useTranslation(['playlists', 'common']);
+  const { t } = useTranslation('playlists');
   const { t: tBoards } = useTranslation('boards');
-  const { showToast } = useToast();
   const status = useClimbLaterStatus();
   const saves = useClimbLaterSaves();
   const heldCount = useClimbLaterHeldCount();
@@ -57,33 +55,18 @@ export function useClimbLaterList({
     [saves, renderBoard],
   );
 
-  const onFailure = useCallback(
-    (reason: ClimbLaterFailure) => {
-      const message = reason === 'full' ? t('common:climbLater.errors.full') : t('common:climbLater.errors.failed');
-      showToast(message, 'error');
-    },
-    [showToast, t],
-  );
+  const { takeOff } = useClimbLaterTaps();
   const onRemove = useCallback(
     (climb: Climb) => {
-      if (!climb.boardType) {
-        return;
-      }
-      const target = {
-        boardType: climb.boardType,
-        climbUuid: climb.uuid,
-        angle: climb.angle,
-        isMirror: climb.mirrored,
-      };
-      const taken = takeOffClimbLater(target, 'list', onFailure);
-      if (taken) {
-        showToast(t('common:climbLater.removedFrom'), 'success', undefined, {
-          label: t('common:climbLater.undo'),
-          onPress: () => putOnClimbLater(taken.removed, 'list', onFailure),
-        });
+      if (climb.boardType) {
+        takeOff(
+          { boardType: climb.boardType, climbUuid: climb.uuid, angle: climb.angle, isMirror: climb.mirrored },
+          'list',
+          climb.name,
+        );
       }
     },
-    [onFailure, showToast, t],
+    [takeOff],
   );
   const hasActiveBoard = renderBoard !== null;
   const detailText = useCallback<PlaylistEntryRows['detailText']>(

@@ -161,6 +161,7 @@ export function ClimbsStory({
             wallArchived: false,
             moderationEnabled: true,
             isFavorited: false,
+            isSavedForLater: false,
             canReplay: false,
           },
           noop,
