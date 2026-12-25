@@ -9,6 +9,7 @@ import type { BusyWallQuestionModel } from './busy-wall-question';
 import { WorkoutOutcomeRow } from './WorkoutOutcomeRow';
 import { AnglePill } from './AnglePill';
 import type { WorkoutOutcomeTarget } from './workout-outcome';
+import { PlayDrawerWallRow, PlayDrawerWorkoutWallRow, type WallButtonProps } from './PlayDrawerWallRow';
 import { WALL_CONTROL_HEIGHT, WallControlButton, type WallControlSwap } from './WallControlButton';
 import { WallControlBulb } from './WallControlBulb';
 import { EMPTY_WALL_CONTROL, type WallControlModel } from './wall-control';
@@ -321,6 +322,18 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     [onWallControlSwipe],
   );
   const cancelWallButtonSwipe = useCallback(() => onWallControlSwipeCancel?.('button'), [onWallControlSwipeCancel]);
+  // Every wall button in the bar, whichever row it is in, is this one.
+  const wallButton: WallButtonProps = {
+    model: wallControl,
+    targetBoardId: wallControlBoardId,
+    glow: wallGlow,
+    swap: wallSwap,
+    onPress: pressWallButton,
+    onLongPress: holdWallButton,
+    onDrive: driveWallButton,
+    onSwipe: swipeWallButton,
+    onSwipeCancel: cancelWallButtonSwipe,
+  };
   const pressBulb = useCallback(() => onWallControlPress?.('bulb'), [onWallControlPress]);
   const holdBulb = useCallback(() => onWallControlLongPress?.('bulb'), [onWallControlLongPress]);
 
@@ -381,95 +394,32 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     }
     if (layout.primaryCenter === 'confirm' && busyWall && onKeepTheirs && onCommit) {
       return (
-        // The busy-wall question beside a MiniPlayer (#7017): the pair takes the
-        // full-width wall button's place.
-        <View
-          key="confirm"
-          style={[drawerActionBarStyles.rowPrimary, styles.rowWallControl, !hasSecondaryRow && styles.rowPrimaryAlone]}
-          testID="play-drawer-action-bar-wall-row"
-          onLayout={onPrimaryLayout}
-        >
+        <PlayDrawerWallRow key="confirm" alone={!hasSecondaryRow} onLayout={onPrimaryLayout}>
           <BusyWallQuestionGroup model={busyWall} onKeep={onKeepTheirs} onPut={onCommit} />
-        </View>
+        </PlayDrawerWallRow>
       );
     }
     if (layout.primaryCenter === 'wallControlFull') {
       return (
-        // Beside a MiniPlayer that has ⏮ ⏭, the climber's buttons and ✓ (#7000,
-        // tablets and the open Duo): the wall button takes the first row, full width.
-        <View
-          key="wallControlFull"
-          style={[drawerActionBarStyles.rowPrimary, styles.rowWallControl, !hasSecondaryRow && styles.rowPrimaryAlone]}
-          testID="play-drawer-action-bar-wall-row"
-          onLayout={onPrimaryLayout}
-        >
-          {/* Beside a MiniPlayer (tablets, the open Duo) the pane sits away from
-               the screen's edge, so this one keeps its width (no spansRow). */}
-          <WallControlButton
-            model={wallControl}
-            targetBoardId={wallControlBoardId}
-            glow={wallGlow}
-            swap={wallSwap}
-            onPress={pressWallButton}
-            onLongPress={holdWallButton}
-            onDrive={driveWallButton}
-            onSwipe={swipeWallButton}
-            onSwipeCancel={cancelWallButtonSwipe}
-          />
-        </View>
+        // The pane sits away from the screen's edge, so the button keeps its width (no spansRow).
+        <PlayDrawerWallRow key="wallControlFull" alone={!hasSecondaryRow} onLayout={onPrimaryLayout}>
+          <WallControlButton {...wallButton} />
+        </PlayDrawerWallRow>
       );
     }
     if (layout.primaryCenter === 'wallControl') {
       return (
-        // A timed block with the wall button chosen (#7000): ⏮ [wall button] ⏭.
-        // Fell / Sent below log each go, and Log and the climber's buttons wait
-        // in ⋯. The ⏮ ⏭ slots hold their width and height even when switched
-        // off, so the button stays centred and the board keeps its size.
-        <View
+        <PlayDrawerWorkoutWallRow
           key="wallControl"
-          style={[drawerActionBarStyles.rowPrimary, !hasSecondaryRow && styles.rowPrimaryAlone]}
-          testID="play-drawer-action-bar-workout-row"
+          alone={!hasSecondaryRow}
           onLayout={onPrimaryLayout}
-        >
-          <View style={styles.compactSlot}>
-            {layout.showPreviousNext ? (
-              <ActionButton
-                size="lg"
-                iconName="skip.previous"
-                testID="play-drawer-previous"
-                onPress={onPrevClick}
-                disabled={!canSwipePrevious}
-                accessibilityLabel={t('playView.actionBar.previousAria')}
-              />
-            ) : null}
-          </View>
-          <View style={styles.compactCenter}>
-            <WallControlButton
-              model={wallControl}
-              targetBoardId={wallControlBoardId}
-              compact
-              glow={wallGlow}
-              swap={wallSwap}
-              onPress={pressWallButton}
-              onLongPress={holdWallButton}
-              onDrive={driveWallButton}
-              onSwipe={swipeWallButton}
-              onSwipeCancel={cancelWallButtonSwipe}
-            />
-          </View>
-          <View style={styles.compactSlot}>
-            {layout.showPreviousNext ? (
-              <ActionButton
-                size="lg"
-                iconName="skip.next"
-                testID="play-drawer-next"
-                onPress={onNextClick}
-                disabled={!canSwipeNext}
-                accessibilityLabel={t('playView.actionBar.nextAria')}
-              />
-            ) : null}
-          </View>
-        </View>
+          wallButton={wallButton}
+          showPreviousNext={layout.showPreviousNext}
+          canSwipePrevious={canSwipePrevious}
+          canSwipeNext={canSwipeNext}
+          onPrevClick={onPrevClick}
+          onNextClick={onNextClick}
+        />
       );
     }
     const renderPreviousOrInnerLeading = () => {
@@ -571,21 +521,9 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
       switch (item) {
         case 'wallControl':
           return (
-            <WallControlButton
-              key={item}
-              model={wallControl}
-              targetBoardId={wallControlBoardId}
-              // Alone in the row it reaches the screen's edges; between
-              // the bulb row's buttons it doesn't.
-              spansRow={wallControlSpansRow}
-              glow={wallGlow}
-              swap={wallSwap}
-              onPress={pressWallButton}
-              onLongPress={holdWallButton}
-              onDrive={driveWallButton}
-              onSwipe={swipeWallButton}
-              onSwipeCancel={cancelWallButtonSwipe}
-            />
+            // Alone in the row it reaches the screen's edges; between
+            // the bulb row's buttons it doesn't.
+            <WallControlButton key={item} {...wallButton} spansRow={wallControlSpansRow} />
           );
         case 'angle':
           return onOpenAngleSelector && currentAngle != null ? (
@@ -881,25 +819,6 @@ const styles = StyleSheet.create({
   // The second row's fixed height, held in every state so the board doesn't move.
   rowSecondaryHeight: {
     minHeight: ACTION_BAR_SECONDARY_ROW_HEIGHT,
-  },
-  // The full-width wall button's row: as tall as the icon row it replaces, so
-  // nothing jumps between a phone-sized pane and a tablet's.
-  rowWallControl: {
-    minHeight: SIZES.lg.dim + spacing[3],
-  },
-  // ⏮ and ⏭ beside the workout's wall button: the big buttons' own size, held
-  // even when switched off, so the row keeps its height and the button its centre.
-  compactSlot: {
-    width: SIZES.lg.dim,
-    height: SIZES.lg.dim,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // ~239pt on a 375pt phone: 343pt of row less two 48pt buttons and 4pt either side.
-  compactCenter: {
-    flex: 1,
-    flexDirection: 'row',
-    marginHorizontal: spacing[1],
   },
   // caption2 (11pt) in a box that grows with the text (count-badge-style.ts).
   countBadge: {
