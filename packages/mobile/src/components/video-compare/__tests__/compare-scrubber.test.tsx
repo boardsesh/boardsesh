@@ -3,7 +3,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { phone } = vi.hoisted(() => ({ phone: { os: 'android', said: [] as string[] } }));
+type Finger = { onGrab: () => void; onSeek: (to: number) => void; onRelease: () => void };
+const { phone, finger } = vi.hoisted(() => ({
+  phone: { os: 'android', said: [] as string[] },
+  finger: { last: null as Finger | null },
+}));
 
 type BoxProps = {
   children?: ReactNode;
@@ -47,7 +51,11 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
-vi.mock('../use-scrub', () => ({ useScrub: () => null }));
+vi.mock('../use-scrub', () => ({
+  useScrub: (given: Finger) => {
+    finger.last = given;
+  },
+}));
 
 import { buildTimeline } from '@boardsesh/video-compare';
 import { LineUpScrubber } from '../LineUpScrubber';
@@ -56,15 +64,33 @@ const course = { timeline: buildTimeline({ seconds: { a: 20, b: 20 }, moves: [] 
 function show(at: number) {
   const seekBoth = vi.fn<(to: number) => void>();
   const playhead = { value: at, get: () => at };
-  const onHold = { a: () => {}, b: () => {}, both: () => {} };
-  render(<LineUpScrubber lineUp={{ at: { a: at, b: at }, course, playhead: playhead as never, seekBoth, onHold }} />);
-  return { seekBoth, value: screen.getByLabelText('lineUp.bothVideos').dataset.value };
+  const both = vi.fn<(isHeld: boolean) => void>();
+  const onHold = { a: () => {}, b: () => {}, both };
+  render(
+    <LineUpScrubber
+      lineUp={{ at: { a: at, b: at }, course, clashes: [], playhead: playhead as never, seekBoth, onHold }}
+    />,
+  );
+  return { seekBoth, both, value: screen.getByLabelText('lineUp.bothVideos').dataset.value };
 }
 
 beforeEach(() => {
   Object.assign(phone, { os: 'ios', said: [] });
 });
 afterEach(cleanup);
+
+describe('a drag along the scrubber', () => {
+  it('seeks once more after it let go, because a held player can skip that', () => {
+    const { seekBoth, both } = show(8);
+    finger.last?.onGrab();
+    finger.last?.onSeek(11);
+    finger.last?.onSeek(12);
+    finger.last?.onRelease();
+    expect(both.mock.calls).toEqual([[true], [false]]);
+    expect(seekBoth.mock.calls).toEqual([[11], [12], [12]]);
+    expect(seekBoth.mock.invocationCallOrder[2]).toBeGreaterThan(both.mock.invocationCallOrder[1]);
+  });
+});
 
 describe('the scrubber that moves both videos, without looking', () => {
   it('stops on the next move and says which one it is', () => {

@@ -42,7 +42,7 @@
   },
   "lineUp": {
     "title": "Line up moves",
-    "hint": "Stop both videos on the same move.",
+    "hint": "Slide each strip until both are on the same move.",
     "hintGhost": "Stop both on the same move. Then drag the faded video until the holds meet.",
     "here": "Line up here",
     "linedUp": "Lined up",

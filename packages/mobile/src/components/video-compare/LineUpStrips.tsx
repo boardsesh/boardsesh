@@ -7,9 +7,12 @@ import type { ComparedVideo } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { aspectOf } from './stage-layout';
 import type { LineUp } from './use-line-up';
-import { VideoStrip } from './VideoStrip';
+import { ZoomStrip } from './ZoomStrip';
 
-type LineUpStripsProps = Pick<LineUp, 'at' | 'moves' | 'clashes' | 'seek' | 'goToMove' | 'onHold'> & {
+type LineUpStripsProps = Pick<
+  LineUp,
+  'at' | 'moves' | 'clashes' | 'isHeld' | 'onStrip' | 'seek' | 'goToMove' | 'onHold'
+> & {
   players: Record<Side, VideoPlayer>;
   videos: Record<Side, ComparedVideo>;
   names: Record<Side, string>;
@@ -25,6 +28,8 @@ export const LineUpStrips = memo(function LineUpStrips({
   at,
   moves,
   clashes,
+  isHeld,
+  onStrip,
   seek,
   goToMove,
   onHold,
@@ -34,7 +39,7 @@ export const LineUpStrips = memo(function LineUpStrips({
   return (
     <PostHogMaskView style={styles.strips}>
       {SIDES.map((side) => (
-        <VideoStrip
+        <ZoomStrip
           key={side}
           name={names[side]}
           player={players[side]}
@@ -42,6 +47,8 @@ export const LineUpStrips = memo(function LineUpStrips({
           aspect={aspectOf(videos[side])}
           flipped={videos[side].flipped}
           at={at[side]}
+          onStrip={onStrip[side]}
+          isHeld={isHeld}
           pins={pins[side]}
           clashes={clashes}
           onSeek={seek[side]}

@@ -20,7 +20,7 @@ import {
 import { hapticSuccess } from '../../lib/haptics';
 import { lastFrameOf } from './frames';
 import { useLineUpCourse, type LineUpCourse } from './use-line-up-course';
-import { useLineUpHolds, type Holds } from './use-line-up-holds';
+import { useLineUpHolds, type Holds, type Strips } from './use-line-up-holds';
 import type { SyncedPlayers } from './use-synced-players';
 
 /** What the last tap did, with the numbers it did it to. */
@@ -62,6 +62,9 @@ export type LineUp = {
   /** What the scrubber that moves both videos runs on. */
   course: LineUpCourse;
   playhead: SharedValue<number>;
+  isHeld: boolean;
+  /** Each strip says here how to stop it. */
+  onStrip: Strips;
   /** One video on its own. */
   seek: Record<Side, (to: number) => void>;
   /** Both videos, to a moment on the course. */
@@ -95,10 +98,10 @@ export function useLineUp(
 ): { lineUp: LineUp | null; open: () => void } {
   const [shown, setShown] = useState<Shown | null>(null);
   const [done, setDone] = useState<Undoable | null>(null);
-  const { isHeld, onHold, letGo } = useLineUpHolds();
   const cameFrom = useRef({ timeline, playhead: 0 });
   // Read by drags that are still on their way when the step closes.
   const lining = useRef(false);
+  const { isHeld, onHold, letGo, onStrip, stopStrips } = useLineUpHolds(players, lining);
 
   const index = shown ? moves.findIndex(({ id }) => id === shown.move.id) : -1;
   const isNew = shown !== null && index === -1;
@@ -122,13 +125,15 @@ export function useLineUp(
 
   const show = useCallback(
     (next: Shown) => {
+      // First, because they can still be on their way somewhere else.
+      stopStrips(next.move.at);
       ghost.value = next.move.ghost;
       SIDES.forEach((side) => {
         players[side].currentTime = next.move.at[side];
       });
       setShown(next);
     },
-    [ghost, players],
+    [ghost, players, stopStrips],
   );
   /** A moment on a clock: the move that is lined up there, or a new spot. */
   const spotAt = useCallback(
@@ -243,9 +248,10 @@ export function useLineUp(
     hapticSuccess();
     forget();
     setDone({ ...how(), before: { moves, shown: before } });
-    setShown(untouched(move));
+    // Also seeks: a strip that coasts can be a frame ahead of what is saved.
+    show(untouched(move));
     onLinedUp(next);
-  }, [settle, moves, isNew, forget, onLinedUp]);
+  }, [settle, moves, isNew, forget, show, onLinedUp]);
   const remove = useCallback(() => {
     if (!shown || index === -1) {
       return;
@@ -254,9 +260,9 @@ export function useLineUp(
     forget();
     setDone({ did: 'removed', before: { moves, shown: untouched(removed) } });
     // The videos stay where they are. Lining up here again makes a new move.
-    setShown(untouched({ ...shown.move, id: randomUUID() }));
+    show(untouched({ ...shown.move, id: randomUUID() }));
     onMoves(moves.filter((move) => move !== removed));
-  }, [shown, index, moves, forget, onMoves]);
+  }, [shown, index, moves, forget, show, onMoves]);
   const undo = useCallback(() => {
     if (done) {
       forget();
@@ -268,9 +274,11 @@ export function useLineUp(
 
   const leave = useCallback(() => {
     lining.current = false;
+    // Before anything plays: a player can't while it thinks a finger is on it.
+    letGo();
     setShown(null);
     setDone(null);
-  }, []);
+  }, [letGo]);
   const finish = useCallback(() => {
     const settled = settle();
     if (!settled) {
@@ -322,6 +330,8 @@ export function useLineUp(
     moves,
     course,
     playhead,
+    isHeld,
+    onStrip,
     seek,
     seekBoth,
     goToMove,

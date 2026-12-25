@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { HIGH, LOW, MOVES, spots, start } from './line-up-harness';
 import { act } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LinedUpMove } from '@boardsesh/video-compare';
 import { FRAME_SECONDS } from '../frames';
+import { newest } from './fake-video';
 
 describe('lining up one move after the other', () => {
   it('stays open, so five moves take one visit', () => {
@@ -130,6 +131,70 @@ describe('lining up one move after the other', () => {
     act(() => lineUp().remove());
     save();
     expect(ids()).toEqual(['one', 'new 3']);
+  });
+});
+
+describe('a video under a finger', () => {
+  const scrubbing = () =>
+    ['mine.mov', 'theirs.mp4'].map((file) => newest(file).scrubbingModeOptions.scrubbingModeEnabled);
+
+  it('knows it, until the last finger lifts', () => {
+    const { open, lineUp } = start(MOVES);
+    open();
+    act(() => lineUp().onHold.a(true));
+    expect([scrubbing(), lineUp().isHeld]).toEqual([[true, false], true]);
+    act(() => lineUp().onHold.both(true));
+    expect(scrubbing()).toEqual([true, true]);
+    act(() => lineUp().onHold.both(false));
+    expect(scrubbing()).toEqual([true, false]);
+    act(() => lineUp().onHold.a(false));
+    expect([scrubbing(), lineUp().isHeld]).toEqual([[false, false], false]);
+  });
+
+  it('can play again after Done, whatever a finger still does', () => {
+    const { result, land, open, lineUp } = start(MOVES);
+    open();
+    const { onHold, finish } = lineUp();
+    act(() => onHold.b(true));
+    act(finish);
+    act(() => onHold.b(true));
+    land();
+    expect(scrubbing()).toEqual([false, false]);
+    expect(result.current.synced.view.phase).toBe('running');
+  });
+
+  it('gives its strip up at once when anything else decides where it is', () => {
+    const { open, lineUp, stopOn, save } = start(MOVES);
+    open();
+    const stopAt = vi.fn<(at: number) => void>();
+    const forget = lineUp().onStrip.b(stopAt);
+    stopOn(7, 8);
+    expect(stopAt).not.toHaveBeenCalled();
+    save();
+    expect(stopAt).toHaveBeenLastCalledWith(8);
+    act(() => {
+      lineUp().goToMove(0);
+      // Not with the next drawing. A coasting strip would seek again before that.
+      expect(stopAt).toHaveBeenLastCalledWith(5);
+    });
+    act(() => lineUp().seekBoth(15));
+    act(() => lineUp().goToMove(0));
+    act(() => lineUp().remove());
+    act(() => lineUp().undo());
+    expect(stopAt).toHaveBeenCalledTimes(6);
+    forget();
+    act(() => lineUp().goToMove(0));
+    expect(stopAt).toHaveBeenCalledTimes(6);
+  });
+
+  it('goes back to the frame that was lined up when it had just coasted on', () => {
+    const { result, open, stopOn, save } = start(MOVES);
+    open();
+    stopOn(7, 8);
+    newest('theirs.mp4').currentTime = 8.1;
+    save();
+    expect(result.current.moves[1].at).toEqual({ a: 7, b: 8 });
+    expect(spots()).toEqual([7, 8]);
   });
 });
 

@@ -42,7 +42,7 @@
   },
   "lineUp": {
     "title": "Alinear movimientos",
-    "hint": "Detén los dos vídeos en el mismo movimiento.",
+    "hint": "Desliza cada tira hasta el mismo movimiento.",
     "hintGhost": "Detén los dos en el mismo movimiento. Luego arrastra el vídeo transparente hasta que coincidan las presas.",
     "here": "Alinear aquí",
     "linedUp": "Alineado",

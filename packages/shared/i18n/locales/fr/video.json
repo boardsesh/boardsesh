@@ -42,7 +42,7 @@
   },
   "lineUp": {
     "title": "Caler les mouvements",
-    "hint": "Arrête les deux vidéos sur le même mouvement.",
+    "hint": "Fais glisser chaque bande jusqu’au même mouvement.",
     "hintGhost": "Arrête les deux sur le même mouvement. Puis fais glisser la vidéo transparente jusqu’à ce que les prises coïncident.",
     "here": "Caler ici",
     "linedUp": "Calé",

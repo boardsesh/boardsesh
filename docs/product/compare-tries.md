@@ -18,7 +18,7 @@ back out. Keep it that way.
 | Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
 | Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
 | One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
-| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `VideoStrip.tsx`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
+| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `ZoomStrip.tsx`, `use-strip-pan.ts`, `use-tile-stills.ts`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
 | The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
 | Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
@@ -143,6 +143,20 @@ The step stays open until the climber is done, so a whole climb takes one visit.
 videos, a strip moves only its own.** Lined-up moves have the same number on both strips and the scrubber,
 and a tap on a number goes there.
 
+- **A strip shows about five seconds, sliding under a fixed line** (`ZoomStrip`): 60 points a second, two for a
+  frame of most videos. A drag goes on from where the strip is, so a touch never moves the video by itself. It
+  comes to rest in the middle of the frame on screen, where a rounding error can't show the one before. The
+  arrows step by the length of a frame in that file, or 1/30 s when it doesn't say.
+- **Anything else that decides where a video is ends a drag or a coast** (`onStrip`, `stopStrips`), and at once
+  rather than with the next drawing. A strip that still coasts would otherwise seek away from the number that was
+  just tapped, or from the spot that was just lined up.
+- **While a finger is down, the players are in scrubbing mode** (`useLineUpHolds`), and no stills are read: both
+  want the same decoder. On Android a player in that mode can't play, so leaving the step turns it off first. On iOS a player in
+  that mode skips a seek to where the last drag took it, so the last seek of a drag comes after letting go.
+- **Stills arrive nearest the line first** and are kept as long as the player is. Every one makes a new `Map`,
+  because the React Compiler draws nothing for one that changed in place.
+- **The arrows stay beside the strip.** In a row of their own the strip would be 88 points wider, but the videos
+  would lose the height of that row.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
   nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
   because lining up is a quick repeated commit. Close and Done are in the top bar.

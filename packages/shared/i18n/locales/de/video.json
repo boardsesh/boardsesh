@@ -42,7 +42,7 @@
   },
   "lineUp": {
     "title": "Züge abgleichen",
-    "hint": "Halte beide Videos beim gleichen Zug an.",
+    "hint": "Schieb jeden Streifen, bis beide beim gleichen Zug sind.",
     "hintGhost": "Halte beide beim gleichen Zug an. Zieh dann das durchsichtige Video, bis die Griffe aufeinanderliegen.",
     "here": "Hier abgleichen",
     "linedUp": "Abgeglichen",
