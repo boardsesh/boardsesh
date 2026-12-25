@@ -223,6 +223,7 @@ export default defineConfig({
       './packages/shared/consent/vite.config.ts',
       './packages/shared/gym-claim/vite.config.ts',
       './packages/shared/directory-moderation/vite.config.ts',
+      './packages/shared/contribution-points/vite.config.ts',
       './packages/shared/public-api/vite.config.ts',
       './packages/shared/kiosk/vite.config.ts',
       './packages/shared/i18n/vite.config.ts',
@@ -970,10 +971,8 @@ export default defineConfig({
       },
 
       // --- Typecheck (depends on build for type declarations) ---
-      // Repo-root scripts/ had no typecheck at all, so type errors there only
-      // surfaced when a scheduled workflow failed at runtime. Scoped to the
-      // Discord feedback pipeline via scripts/tsconfig.json; widen its
-      // `include` as other scripts are made type-clean.
+      // Covers the repo-root scripts listed in scripts/tsconfig.json `include`;
+      // add a script there once it is type-clean.
       // typescript is a ROOT devDependency for this. Making scripts/ a workspace
       // package to scope it instead does not work: the service Docker contexts
       // copy workspace manifests from packages/ only, so a workspace outside it
