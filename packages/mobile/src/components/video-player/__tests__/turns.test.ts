@@ -1,29 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { hear, secondPlayer, startAt, turnTo, type Turn, type VideoNews } from '../turns';
+import { hear, secondPlayer, settle, startAt, turnTo, type Turn, type VideoNews } from '../turns';
 
+/** With a next video that can load, unless a test says otherwise. */
 const after = (turn: Turn, ...news: [number, VideoNews][]) =>
-  news.reduce((last, [index, what]) => hear(last, index, what), turn);
-const second = (turn: Turn) => secondPlayer(turn, true);
+  news.reduce((last, [index, what]) => settle(hear(last, index, what), true), turn);
+const second = secondPlayer;
 
 describe('who has the second player', () => {
   it('is nobody at first, and the next video once the one in front has room', () => {
     const first = startAt(3);
     expect(second(first)).toBeNull();
     expect(second(after(first, [3, 'room']))).toBe(4);
-    expect(secondPlayer(after(first, [3, 'room']), false)).toBeNull();
   });
 
-  it('is the page they came from until then, or for good when nothing comes after', () => {
+  it('is the page they came from until then, or for as long as no next video can load', () => {
     const turned = turnTo(startAt(3), 4);
     expect(second(turned)).toBe(3);
     expect(second(after(turned, [4, 'room']))).toBe(5);
-    expect(secondPlayer(after(turned, [4, 'room']), false)).toBe(3);
+    const last = settle(hear(turned, 4, 'room'), false);
+    expect(second(last)).toBe(3);
+    // The list went on.
+    expect(second(settle(last, true))).toBe(5);
+    expect(second(settle({ ...last, isStalled: true }, true))).toBe(3);
+  });
+
+  it('is nobody when the next video can not be watched any more, and not the page that let go of its player', () => {
+    const loading = after(turnTo(startAt(3), 4), [4, 'room']);
+    expect(second(settle(loading, false))).toBeNull();
+    expect(second(settle(after(loading, [5, 'loaded']), false))).toBeNull();
+    expect(second(settle(turnTo(after(startAt(3), [3, 'loaded']), 2), false))).toBeNull();
   });
 
   it('is the page they came from when they go back, which is the next one then', () => {
-    const back = turnTo(startAt(3), 2);
-    expect(second(back)).toBe(3);
+    const back = turnTo(after(startAt(3), [3, 'loaded']), 2);
+    expect([second(back), back.ahead]).toEqual([3, 'loaded']);
     expect(second(after(back, [2, 'room'], [2, 'stalls']))).toBe(3);
+    // It never got to play, so it may still be in the way.
+    const early = turnTo(startAt(3), 2);
+    expect([second(early), early.ahead, early.before]).toEqual([3, 'not-yet', 3]);
+    expect(second(after(early, [2, 'room']))).toBe(3);
+    expect(second(after(early, [2, 'room'], [2, 'stalls']))).toBeNull();
   });
 
   it('is nobody when the next one did not load, or was in the way before it had', () => {
@@ -40,7 +56,7 @@ describe('who has the second player', () => {
   it('starts over with every turn', () => {
     const givenUp = after(startAt(3), [3, 'room'], [4, 'failed']);
     const turned = turnTo(givenUp, 4);
-    expect(turned).toEqual({ active: 4, before: 3, ahead: 'not-yet', isStalled: false });
+    expect(turned).toEqual({ active: 4, isReady: false, before: 3, ahead: 'not-yet', isStalled: false });
     expect(second(after(turned, [4, 'room']))).toBe(5);
   });
 
@@ -67,8 +83,8 @@ describe('news', () => {
     ['the page before', 2, 'lost'],
     ['a page further on', 5, 'room'],
     ['the one in front, that nothing depends on', 3, 'plays'],
-    ['the one in front, that nothing depends on', 3, 'lost'],
     ['the one in front, that nothing depends on', 3, 'flows'],
+    ['the one in front, that nothing depends on', 3, 'lost'],
   ])('of %s changes nothing, so nothing is drawn', (_what, index, news) => {
     const turn = startAt(3);
     expect(hear(turn, index, news)).toBe(turn);
@@ -80,5 +96,6 @@ describe('news', () => {
     expect(hear(loading, 3, 'room')).toBe(loading);
     const stalled = after(loading, [4, 'loaded'], [3, 'stalls']);
     expect(hear(stalled, 3, 'stalls')).toBe(stalled);
+    expect([settle(stalled, true), settle(startAt(3), true)]).toEqual([stalled, startAt(3)]);
   });
 });

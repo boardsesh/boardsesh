@@ -72,6 +72,15 @@ describe('where a video was filmed', () => {
     expect(first()).toBe(PLACE);
   });
 
+  it('is not asked for on somebody else’s, also not on one that was taken down', async () => {
+    const review = { askForLinks: async () => null as never };
+    await open(
+      { ...shownRow(row({ board: NAMED_BOARD })), stage: takenDown('ABUSE') },
+      { climb, board: openedOn, review },
+    );
+    expect(app.askedForRows).not.toContain(true);
+  });
+
   it('waits until the server has described one of theirs', async () => {
     app.posts = [post({ status: { kind: 'live' } })];
     await open(shownPost(app.posts[0]));

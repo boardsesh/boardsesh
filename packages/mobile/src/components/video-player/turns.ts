@@ -8,40 +8,48 @@ export type VideoNews =
   /** It can play, whether or not it may already. */
   | 'loaded'
   | 'plays'
-  /** Its player is gone. */
+  /** Its player is gone, or something is over the page and none will come. */
   | 'lost'
   | 'failed';
 
 /** Which page is in front, and what the other one of the two players is for. */
 export type Turn = {
   active: number;
-  /** The page they came from. It keeps its player until the next video needs the room, so going back is at once. */
+  /** It can play. */
+  isReady: boolean;
+  /** The page they came from. It keeps its player until the next video gets one, so going back is at once. */
   before: number | null;
-  /** The next video. `given-up`: not before it is in front. */
-  ahead: 'not-yet' | 'loading' | 'loaded' | 'given-up';
+  /** The next video. `room`: it may load, once there is one. `given-up`: not before it is in front. */
+  ahead: 'not-yet' | 'room' | 'loading' | 'loaded' | 'given-up';
   /** The video in front is waiting for the network, so nothing else may use it. */
   isStalled: boolean;
 };
 
-export const startAt = (active: number): Turn => ({ active, before: null, ahead: 'not-yet', isStalled: false });
+export const startAt = (active: number): Turn => ({
+  active,
+  isReady: false,
+  before: null,
+  ahead: 'not-yet',
+  isStalled: false,
+});
 
 export function turnTo(last: Turn, active: number): Turn {
   if (last.active === active) {
     return last;
   }
-  // Going back, the next video is the one they come from. It has a player already.
-  const ahead = last.active === active + 1 ? 'loaded' : 'not-yet';
-  return { active, before: last.active, ahead, isStalled: false };
+  // Going back, the next video is the one they come from. One that never got to play waits for room like any other.
+  return last.active === active + 1 && last.isReady
+    ? { ...startAt(active), ahead: 'loaded' }
+    : { ...startAt(active), before: last.active };
 }
+
+const hasNext = ({ ahead }: Turn) => ahead === 'loading' || ahead === 'loaded';
 
 /** The same object when nothing changes. News of a page whose turn is over changes nothing. */
 export function hear(turn: Turn, index: number, news: VideoNews): Turn {
   const { active, ahead, isStalled } = turn;
   if (index === active + 1) {
-    if (ahead !== 'loading' && ahead !== 'loaded') {
-      return turn;
-    }
-    if (news === 'failed') {
+    if (news === 'failed' && hasNext(turn)) {
       // It starts over when they get there. By then it may have the phone to itself.
       return { ...turn, ahead: 'given-up' };
     }
@@ -51,26 +59,33 @@ export function hear(turn: Turn, index: number, news: VideoNews): Turn {
     return turn;
   }
   switch (news) {
+    case 'loaded':
+      return turn.isReady ? turn : { ...turn, isReady: true };
     case 'room':
-      return ahead === 'not-yet' ? { ...turn, ahead: 'loading' } : turn;
+      return ahead === 'not-yet' ? { ...turn, ahead: 'room' } : turn;
     case 'stalls':
       // One that is ready keeps what it has and reads no further. One that is not would only be in the way.
       return isStalled ? turn : { ...turn, isStalled: true, ahead: ahead === 'loading' ? 'given-up' : ahead };
     case 'flows':
       return isStalled ? { ...turn, isStalled: false } : turn;
-    case 'lost':
+    case 'lost': {
       // Under another screen both are gone, and the one in front comes back first.
-      return ahead === 'not-yet' && turn.before === null && !isStalled ? turn : startAt(active);
+      const isBare = secondPlayer(turn) === null && ahead === 'not-yet';
+      return isBare && !turn.isReady && !isStalled ? turn : startAt(active);
+    }
     default:
       return turn;
   }
 }
 
-/** The page that has the second player. There are never more than two: a phone can only do so many at once. */
-export function secondPlayer({ active, before, ahead }: Turn, hasNextVideo: boolean): number | null {
-  if (hasNextVideo && (ahead === 'loading' || ahead === 'loaded')) {
-    return active + 1;
+/** Gives the second player to the next video, or takes it back, by whether there is one that can load. */
+export function settle(turn: Turn, canLoadNext: boolean): Turn {
+  if (turn.ahead === 'room' && canLoadNext && !turn.isStalled) {
+    return { ...turn, ahead: 'loading', before: null };
   }
-  // One that was given up leaves the network to the video in front.
-  return ahead === 'given-up' ? null : before;
+  // Not back to the page before: that one has let go of its player.
+  return hasNext(turn) && !canLoadNext ? { ...turn, ahead: 'given-up' } : turn;
 }
+
+/** The page that has the second player. There are never more than two: a phone can only do so many at once. */
+export const secondPlayer = (turn: Turn): number | null => (hasNext(turn) ? turn.active + 1 : turn.before);

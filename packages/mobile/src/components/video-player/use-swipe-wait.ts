@@ -5,9 +5,10 @@ import { track } from '../../lib/analytics';
 import { isAttributionAuthorityGranted } from '../../lib/consent-state';
 import type { VideoNews } from './turns';
 
+/** Back this soon is a swipe they thought better of. */
+const CHANGED_MIND_MS = 1000;
+
 type Swipe = {
-  /** The page it went to. Null when there is nothing to wait for. */
-  to: number | null;
   /** It could play already. */
   isLoaded: boolean;
   isMetered: boolean;
@@ -15,12 +16,12 @@ type Swipe = {
 
 /**
  * Times the first swipe, from the page that turned to a video that plays. Once each time the player is open, or
- * how many of these there are would say how much somebody watched. It never knows which video it was, and only
- * goes out with their own Allow, like everything else about watching.
+ * how many of these there are would say how much somebody watched. It never knows which video it was, so their own
+ * Allow is enough, whichever text that was given to.
  */
 export function useSwipeWait() {
   const wait = useMemo(() => {
-    let waiting: { to: number; isLoaded: boolean; isMetered: boolean; since: number } | null = null;
+    let waiting: (Swipe & { to: number; since: number }) | null = null;
     let isOver = false;
     const end = (outcome: VideoSwipeOutcome) => {
       if (waiting && isAttributionAuthorityGranted()) {
@@ -36,10 +37,16 @@ export function useSwipeWait() {
       waiting = null;
     };
     return {
-      turned: ({ to, ...swipe }: Swipe) => {
+      /** To another page. Null when that is not a next video. */
+      turned: (to: number, swipe: Swipe | null) => {
+        if (waiting && to === waiting.to - 1 && performance.now() - waiting.since < CHANGED_MIND_MS) {
+          waiting = null;
+          isOver = false;
+          return;
+        }
         end('left');
-        if (!isOver && to !== null) {
-          waiting = { to, ...swipe, since: performance.now() };
+        if (!isOver && swipe) {
+          waiting = { ...swipe, to, since: performance.now() };
         }
         isOver = true;
       },

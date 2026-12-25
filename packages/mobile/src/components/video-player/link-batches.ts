@@ -32,18 +32,18 @@ export function batchLinks({ one, many, after }: LinkRequests): AskForLinks {
   const alone = new Set<string>();
   let canBatch = true;
 
-  const isHeld = (id: string) => Date.now() - (held.get(id)?.at ?? 0) < FRESH_MS;
   const take = (id: string) => {
-    const links = isHeld(id) ? held.get(id)?.links : undefined;
+    const known = held.get(id);
     held.delete(id);
-    return links;
+    return known && Date.now() - known.at < FRESH_MS ? known.links : undefined;
   };
   const askMany = async (ids: readonly string[]) => {
     try {
       const answer = await many(ids);
       const at = Date.now();
       answer.forEach(({ id, playback }) => held.set(id, { links: playback, at }));
-      ids.filter((id) => !held.has(id)).forEach((id) => alone.add(id));
+      const given = new Set(answer.map(({ id }) => id));
+      ids.filter((id) => !given.has(id)).forEach((id) => alone.add(id));
     } catch (error) {
       if (!isGraphqlValidationFailedError(error)) {
         throw error;
@@ -62,7 +62,7 @@ export function batchLinks({ one, many, after }: LinkRequests): AskForLinks {
     }
     let request = asking.get(id);
     if (!request && canBatch && !alone.has(id)) {
-      const others = after(id).filter((other) => !isHeld(other) && !asking.has(other) && !alone.has(other));
+      const others = after(id).filter((other) => !alone.has(other));
       const ids = [id, ...others.slice(0, MOST - 1)];
       if (ids.length > 1) {
         request = askMany(ids);

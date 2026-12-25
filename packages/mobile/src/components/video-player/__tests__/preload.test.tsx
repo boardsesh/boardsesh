@@ -101,6 +101,31 @@ describe('the next video', () => {
     expect(numbers()).toEqual([1, 2]);
   });
 
+  it('waits while nobody knows how long the one in front is', async () => {
+    const [first, ...rest] = some(3);
+    await open([{ ...first, seconds: null }, ...rest]);
+    await hasRead(0, 0);
+    expect(numbers()).toEqual([1]);
+  });
+
+  it('counts to the end of the part they kept, and not from the start of the file', async () => {
+    const edit = { ...post().edit, trim: { startMs: 5_000, endMs: 15_000 } };
+    const mine = post({ id: 'video-1', uri: 'file:///video-1.mp4', status: { kind: 'queued' }, edit });
+    app.posts = [mine];
+    await open([shownPost(mine), ...some(3).slice(1)]);
+    const reads = async (bufferedPosition: number) => {
+      newest('video-1.mp4').bufferedPosition = bufferedPosition;
+      reports('video-1.mp4', 10);
+      await settled();
+    };
+    becomes('video-1.mp4', 'readyToPlay', 20);
+    await settled();
+    await reads(11);
+    expect(numbers()).toEqual([1]);
+    await reads(15);
+    expect(numbers()).toEqual([1, 2]);
+  });
+
   it('gets the player of the one before, which is given back first, so there are never more than two', async () => {
     const most = await mostWhile(async () => {
       await open();
@@ -164,6 +189,18 @@ describe('the next video', () => {
     expect(player(1).readsAhead).toEqual([8, 1, 8]);
   });
 
+  it('keeps what it has when they come back from it, too', async () => {
+    vi.useFakeTimers();
+    await open();
+    await starts(0);
+    await loads(1);
+    await list.dragsTo(1);
+    await list.dragsTo(0);
+    await starts(0);
+    await runsDry(0);
+    expect([numbers(), player(1).readsAhead.at(-1)]).toEqual([[1, 2], 1]);
+  });
+
   it('is a clean start for them when it did not load', async () => {
     await open();
     await starts(0);
@@ -204,6 +241,17 @@ describe('the next video', () => {
     expect(numbers()).toEqual([1, 2]);
   });
 
+  it('that goes away while it loads asks for nothing on the page before, which has let go of its player', async () => {
+    await open();
+    await list.dragsTo(1);
+    await starts(1);
+    expect(numbers()).toEqual([2, 3]);
+    const asked = app.batches.length + app.linksAsked;
+    await act(async () => goneVideos.hide(['video-3']));
+    await settled();
+    expect([numbers(), app.batches.length + app.linksAsked]).toEqual([[2], asked]);
+  });
+
   it('that is gone says so when they get there, and not before', async () => {
     const links = app.links;
     const errors = [{ message: 'no', extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } }];
@@ -235,6 +283,23 @@ describe('the next video', () => {
     expect(numbers()).toEqual([1, 2]);
   });
 
+  it('that they came back from before it had a player waits for the one in front', async () => {
+    let answer = () => {};
+    const isHere = new Promise<void>((resolve) => (answer = resolve));
+    const links = app.links;
+    app.links = (id) => (id === 'video-3' ? isHere.then(() => links(id)) : links(id));
+    app.batch = async () => [];
+    await open();
+    await list.dragsTo(1);
+    await list.dragsTo(2);
+    await list.dragsTo(1);
+    answer();
+    await settled();
+    expect(numbers()).toEqual([2]);
+    await starts(1);
+    expect(numbers()).toEqual([2, 3]);
+  });
+
   it('is not in the watch history until they get there', async () => {
     const { unmount } = await open();
     await starts(0);
@@ -245,6 +310,25 @@ describe('the next video', () => {
     unmount();
     await settled();
     expect(app.watched.map(({ look }) => look.id)).toEqual(['video-1']);
+  });
+
+  it('streams one of their own when they are back on it, once its file was of no use and it is live', async () => {
+    const mine = post({ id: 'video-1', uri: 'file:///video-1.mp4', status: { kind: 'queued' } });
+    app.posts = [mine];
+    const { again } = await open([shownPost(mine), ...some(3).slice(1)]);
+    becomes('video-1.mp4', 'error');
+    await settled();
+    app.posts = [{ ...mine, status: { kind: 'live' } }];
+    await again();
+    expect(newest(stream(0)).released).toBe(false);
+    await list.dragsTo(1);
+    await starts(1);
+    expect(numbers()).toEqual([2, 3]);
+    const made = players.length;
+    await list.dragsTo(0);
+    expect(players.slice(made).map(({ source }) => (typeof source === 'string' ? source : source.uri))).toEqual([
+      'https://videos/video-1.m3u8',
+    ]);
   });
 
   it('is one of their own from the file on this phone, without a limit or a request', async () => {

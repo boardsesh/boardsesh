@@ -98,6 +98,32 @@ describe('the first swipe', () => {
     expect(app.tracked).toEqual([]);
   });
 
+  it('is not timed under another screen either when there was no player yet', async () => {
+    app.links = () => new Promise(() => {});
+    const { again, unmount } = await open();
+    await list.dragsTo(1);
+    app.focused = false;
+    await again();
+    await pass(30_000);
+    unmount();
+    expect(app.tracked).toEqual([]);
+  });
+
+  it('is the next one when they take this one back at once, and has left when they do so later', async () => {
+    await open();
+    await list.dragsTo(1);
+    await pass(999);
+    await list.dragsTo(0);
+    expect(app.tracked).toEqual([]);
+    await list.dragsTo(1);
+    await pass(1000);
+    await list.dragsTo(0);
+    await list.dragsTo(1);
+    await loads(1);
+    plays(1);
+    expect(app.tracked).toEqual([timed({ outcome: 'left', wait_ms: 1000, preloaded: false, metered: false })]);
+  });
+
   it('is the only one, however many they watch and however often it stops', async () => {
     const { unmount } = await open();
     for (const index of [0, 1, 2]) {
@@ -152,16 +178,16 @@ describe('the first swipe', () => {
   });
 
   it('goes nowhere without their own Allow, also when they take that back while they wait', async () => {
-    allowAnalytics(false);
+    allowAnalytics(null);
     const first = await open();
     await list.dragsTo(1);
     await loads(1);
     plays(1);
     first.unmount();
-    allowAnalytics(true);
+    allowAnalytics('first');
     const second = await open();
     await list.dragsTo(1);
-    allowAnalytics(false);
+    allowAnalytics(null);
     second.unmount();
     expect(app.tracked).toEqual([]);
   });

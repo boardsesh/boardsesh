@@ -51,8 +51,9 @@ It gets a player while the current one plays, so it starts at once when they swi
 It stands still, without a sound, and is not in the [watch history](#what-they-watched) until it is in front.
 
 - **The video in front goes first.** The next one gets its player once the one in front has read 8 seconds ahead, or up
-  to its end. That comes from what the player reports anyway, so nothing is asked and nothing is timed. A video they
-  pause in its first seconds reports nothing, so then the next one waits.
+  to its end. That comes from what the player reports anyway, so nothing is asked and nothing is timed. On an iPhone a
+  video only reports while it moves, so when they pause in the first seconds the next one waits until it plays on.
+  Android also reports from a video that stands still, and the next one loads.
 - **When the one in front runs dry** (a spinner), a next one that can't play yet is given up until they swipe, and not
   tried again. One that can play keeps what it has and reads no further until the one in front goes on.
 - **The one before it makes room.** Its player goes in the same step. Swiping back then loads it again, at the same
@@ -78,6 +79,8 @@ It stands still, without a sound, and is not in the [watch history](#what-they-w
   720p, also after they find Wi-Fi. The next one goes by the new connection.
 - **Slow motion on mobile data** often has 30 pictures a second: a 60 fps video keeps all 60 only in its
   largest size, which is 1080p for most.
+- **Every loop is downloaded again on Android**, about 17 MB a minute at 720p. The player keeps nothing of what it
+  played, and our videos are never in a cache on the disk. That was so before the next video loaded early, too.
 - **What the phone tells** (`lib/connectivity/metered.ts`, the same as for uploads). On both: mobile data. On Android
   also any network marked as metered, such as a hotspot. Data Saver only holds back apps on those, so it needs no
   question of its own. Not known yet counts as costing money.
@@ -97,9 +100,11 @@ ten videos is one request.
 - An admin who opens a report still gets links the way the report says.
 
 **Measuring it.** `Video Swipe Timed` goes to PostHog for the first swipe to a next video, once each time the player is
-open: from the page that turned, halfway through the swipe, to a picture that moves. With their own Allow only. It has
+open: from the page that turned, halfway through the swipe, to a picture that moves. With their own Allow only,
+whichever text that was given to, because it names nothing. It has
 the wait, whether the video was ready and whether the connection costs money. Never which video, whose, or how many
-they watched. Time in another app doesn't count. In a development build the same line is in the log of Metro.
+they watched. Time in another app or under another screen doesn't count, and neither does a swipe they take back within
+a second. In a development build the same line is in the log of Metro.
 
 ## Fingers
 

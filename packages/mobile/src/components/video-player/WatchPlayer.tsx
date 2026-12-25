@@ -45,8 +45,9 @@ function useIsLoading(player: VideoPlayer): boolean {
 }
 
 /**
- * Tells once when the video in front has read far enough ahead, or up to its end. From its own reports, so a video
- * that stands still says nothing: asking a player how far it is would wait for it.
+ * Tells once when the video in front has read far enough ahead, or up to its end. From its own reports, because
+ * asking a player how far it is would wait for it. Android reports all the time. An iPhone only does while the video
+ * moves, so there one that is paused says nothing.
  */
 function useRoom(player: VideoPlayer, isActive: boolean, seconds: number, onNews: (news: VideoNews) => void) {
   const end = useRef(seconds);
@@ -56,7 +57,7 @@ function useRoom(player: VideoPlayer, isActive: boolean, seconds: number, onNews
       return;
     }
     const listener = player.addListener('timeUpdate', ({ currentTime, bufferedPosition }) => {
-      // A length can be a little more than what there is to read.
+      // Without a length there is no end yet. And a length can be a little more than what there is to read.
       const isAtEnd = end.current > 0 && bufferedPosition >= end.current - 0.5;
       if (isAtEnd || bufferedPosition - currentTime >= ROOM_SECONDS) {
         listener.remove();
@@ -209,7 +210,8 @@ export function WatchPlayer({
     if (ready) {
       onNews('loaded');
     }
-  }, [ready, onNews]);
+    // Again in front, for the pager only remembers it of that page.
+  }, [ready, isActive, onNews]);
   useEffect(() => {
     if (isActive) {
       onNews(isLoading ? 'stalls' : 'flows');

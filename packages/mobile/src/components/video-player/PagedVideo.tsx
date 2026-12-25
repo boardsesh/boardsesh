@@ -277,8 +277,9 @@ export const PagedVideo = memo(function PagedVideo({
       // Back from there, it stands where they left it.
       const { opening } = place.current();
       place.current = () => ({ opening, runs: false });
+      onNews('lost');
     }
-  }, [isCovered, isActive, place]);
+  }, [isCovered, isActive, place, onNews]);
 
   const own = useOwnWords(video, { isActive, follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
   const ownStill = useOwnStill(post);

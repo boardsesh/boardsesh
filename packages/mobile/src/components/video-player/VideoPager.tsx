@@ -10,7 +10,7 @@ import type { VideoToWatch } from './open-video';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
 import { PagerList, type PagerListHandle } from './PagerList';
 import { limitsFor } from './read-limits';
-import { hear, secondPlayer, startAt, turnTo, type VideoNews } from './turns';
+import { hear, secondPlayer, settle, startAt, turnTo, type VideoNews } from './turns';
 import { useSwipeWait } from './use-swipe-wait';
 import { useMoreInTime, type LiveList } from './use-video-list';
 
@@ -37,7 +37,7 @@ type VideoPagerProps = {
  */
 export function VideoPager({ opened, generation, list, renderEnd, onClose }: VideoPagerProps) {
   const { videos, rest } = list;
-  const [turn, setTurn] = useState(() =>
+  const [told, setTurn] = useState(() =>
     startAt(
       Math.max(
         0,
@@ -45,7 +45,7 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
       ),
     ),
   );
-  const { active, isStalled } = turn;
+  const { active } = told;
   const [hasTurned, setHasTurned] = useState(false);
   const isMetered = useIsMetered();
   const hasEnd = renderEnd !== null;
@@ -54,7 +54,12 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
   // An admin has to see what was reported, also by themselves.
   const isAway = (video: ShownVideo) => !opened.review && isHidden(gone, video);
   const next = videos.at(active + 1);
-  const second = secondPlayer(turn, next !== undefined && (next.post !== null || isOnServer(next)) && !isAway(next));
+  const canLoadNext = next !== undefined && (next.post !== null || isOnServer(next)) && !isAway(next);
+  const turn = settle(told, canLoadNext);
+  if (turn !== told) {
+    setTurn(turn);
+  }
+  const second = secondPlayer(turn);
   const now = { turn, videos, gone, isMetered };
   const latest = useRef(now);
   latest.current = now;
@@ -66,7 +71,7 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
         return;
       }
       const isNext = index === last.active + 1 && index < known.length;
-      swipe.turned({ to: isNext ? index : null, isLoaded: last.ahead === 'loaded', isMetered: isCostly });
+      swipe.turned(index, isNext ? { isLoaded: last.ahead === 'loaded', isMetered: isCostly } : null);
       // The list can report the same page again before anything is drawn.
       latest.current = { ...latest.current, turn: turnTo(last, index) };
       setTurn((before) => turnTo(before, index));
@@ -136,9 +141,11 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
         total={total}
         isActive={index === active}
         limits={
-          index === active || index === second ? limitsFor({ isActive: index === active, isStalled, isMetered }) : null
+          index === active || index === second
+            ? limitsFor({ isActive: index === active, isStalled: turn.isStalled, isMetered })
+            : null
         }
-        isNext={index === second && index > active}
+        isNext={index === second && index !== turn.before}
         onNews={onNews}
         hasTurned={hasTurned}
         next={nextOf(index)}
