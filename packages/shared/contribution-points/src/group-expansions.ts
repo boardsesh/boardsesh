@@ -56,14 +56,26 @@ export function raterClimbAngleExpansion(userId: string, raterTicksAtClimbAngle:
  * with 10 or fewer distinct earlier raters (first opinion, server order) is
  * at position 11 or less; past that, one added or removed rater still leaves
  * 10 earlier, which is not scarce. Per dimension, setter left out.
+ *
+ * The positions that matter are the ones before the change, and the caller
+ * may only hold the facts after it. Each change at the climb-angle inserts at
+ * most one earlier distinct rater, pushing a rater down at most one place, so
+ * with `changesAtClimbAngle` changes a rater at position 11 before sits at 11
+ * plus that many after. Removed raters only move others up, which the
+ * after-state positions already cover.
  */
-export function scarcityRaterIds(climbAngleTicks: readonly TickFact[], setterId: string | null): string[] {
+export function scarcityRaterIds(
+  climbAngleTicks: readonly TickFact[],
+  setterId: string | null,
+  changesAtClimbAngle = 0,
+): string[] {
+  const lastPosition = RATING_SCARCE_BELOW + 1 + changesAtClimbAngle;
   const ordered = [...climbAngleTicks].sort(compareServerOrder);
   const raterIds = new Set<string>();
   for (const hasOpinion of [hasQualityOpinion, hasGradeOpinion]) {
     const positions = new Set<string>();
     for (const tick of ordered) {
-      if (positions.size > RATING_SCARCE_BELOW) {
+      if (positions.size >= lastPosition) {
         break;
       }
       if (hasOpinion(tick) && isNotSelf(tick.userId, setterId)) {
@@ -82,8 +94,9 @@ export function climbAngleExpansion(
   angle: number,
   climbAngleTicks: readonly TickFact[],
   setterId: string | null,
+  changesAtClimbAngle = 0,
 ): string[] {
-  return scarcityRaterIds(climbAngleTicks, setterId).map((raterId) =>
+  return scarcityRaterIds(climbAngleTicks, setterId, changesAtClimbAngle).map((raterId) =>
     raterClimbAngleGroupKey(raterId, boardType, climbUuid, angle),
   );
 }

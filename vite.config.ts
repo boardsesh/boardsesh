@@ -1,3 +1,4 @@
+import { docsTypecheckTasks } from './scripts/lib/docs-typecheck-tasks';
 import { mobileDiagnosticsTasks } from './scripts/lib/mobile-diagnostics-tasks';
 import { otaTasks } from './scripts/lib/ota-tasks';
 import { selfContainedTypecheckTaskNames, selfContainedTypecheckTasks } from './scripts/lib/shared-typecheck-tasks';
@@ -651,22 +652,7 @@ export default defineConfig({
         command: 'pnpm --filter @boardsesh/docs run build',
         cache: false,
       },
-      'typecheck:docs': {
-        command: 'pnpm --filter @boardsesh/docs run typecheck',
-        cache: false,
-      },
-      'typecheck:store-links': {
-        command: 'pnpm --filter @boardsesh/store-links run typecheck',
-      },
-      'typecheck:developer-docs': {
-        command: 'pnpm --filter @boardsesh/developer-docs run typecheck',
-      },
-      'typecheck:web-api-docs': {
-        command: 'pnpm --filter @boardsesh/web-api-docs run typecheck',
-      },
-      'typecheck:docs-links': {
-        command: 'pnpm --filter @boardsesh/docs-links run typecheck',
-      },
+      ...docsTypecheckTasks,
       'build:web': {
         command: 'pnpm --filter @boardsesh/web run build',
         dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:constants'],

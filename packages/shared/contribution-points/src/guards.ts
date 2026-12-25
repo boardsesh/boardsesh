@@ -176,11 +176,16 @@ export type GradeInputs = {
  * The trusted difficulty and where it came from: a confirmed or provisional
  * crowd grade, else (MoonBoard only) a real catalogue benchmark. `NaN`,
  * zero and negative benchmarks are not real (`realBenchmarkCondition`, D11).
+ *
+ * A trusted confidence settles it, as the science's `CASE` does
+ * (`users.sql:95-97`): with no usable `local_grade` there the answer is no
+ * grade, never the catalogue benchmark.
  */
 export function trustedDifficulty(inputs: GradeInputs): { difficulty: number; source: GradeSource } | null {
   const crowdTrusted = inputs.confidence === 'confirmed' || inputs.confidence === 'provisional';
-  if (crowdTrusted && inputs.localGrade !== null && Number.isFinite(inputs.localGrade)) {
-    return { difficulty: inputs.localGrade, source: 'crowd' };
+  if (crowdTrusted) {
+    const localGrade = inputs.localGrade;
+    return localGrade !== null && Number.isFinite(localGrade) ? { difficulty: localGrade, source: 'crowd' } : null;
   }
   const benchmark = inputs.benchmarkDifficulty;
   if (inputs.boardType === 'moonboard' && benchmark !== null && Number.isFinite(benchmark) && benchmark > 0) {
@@ -203,8 +208,23 @@ export function gradeBonusForV(vGrade: number | null): number {
 }
 
 /**
+ * Postgres `round(double precision)`, which the science looks the grade up
+ * with (`users.sql:107`): it calls `rint`, so a tie goes to the even integer
+ * (20.5 → 20, 21.5 → 22). `Math.round` would send every tie up.
+ */
+export function roundHalfToEven(value: number): number {
+  const floor = Math.floor(value);
+  const fraction = value - floor;
+  if (fraction !== 0.5) {
+    return Math.round(value);
+  }
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
+/**
  * The strength grade at one climb and angle. `boulderNameAt` looks up
- * `board_difficulty_grades.boulder_name` at `round(difficulty)` for the board.
+ * `board_difficulty_grades.boulder_name` at `round(difficulty)` for the board,
+ * rounded the way Postgres rounds a double.
  */
 export function strengthGradeFor(
   inputs: GradeInputs,
@@ -214,7 +234,7 @@ export function strengthGradeFor(
   if (!trusted) {
     return { gradeBonus: 0, gradeSource: 'none' };
   }
-  const vGrade = vGradeOf(boulderNameAt(inputs.boardType, Math.round(trusted.difficulty)));
+  const vGrade = vGradeOf(boulderNameAt(inputs.boardType, roundHalfToEven(trusted.difficulty)));
   return { gradeBonus: gradeBonusForV(vGrade), gradeSource: vGrade === null ? 'none' : trusted.source };
 }
 
