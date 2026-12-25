@@ -9,6 +9,8 @@ import { CompareText } from '../video-compare/CompareText';
 
 type EditorChipProps = {
   label: string;
+  /** What a screen reader says, when the label is too short for that. */
+  spoken?: string;
   icon?: IconName;
   /** Instead of an icon, such as a sample of a colour. */
   leading?: ReactNode;
@@ -28,7 +30,16 @@ const stateOf = ({ isPicked, isOn }: Pick<EditorChipProps, 'isPicked' | 'isOn'>)
 };
 
 /** A button in the rows under the video. It grows with its words, and its row scrolls. */
-export function EditorChip({ label, icon, leading, isPicked, isOn, disabled, onPress }: EditorChipProps) {
+export function EditorChip({
+  label,
+  spoken = label,
+  icon,
+  leading,
+  isPicked,
+  isOn,
+  disabled,
+  onPress,
+}: EditorChipProps) {
   const ink = isPicked ? storyColors.onFill : storyColors.label;
   const drawn = isOn ? 'check.small' : icon;
   return (
@@ -37,7 +48,7 @@ export function EditorChip({ label, icon, leading, isPicked, isOn, disabled, onP
       disabled={disabled}
       feedback="opacity"
       accessibilityRole={isPicked === undefined ? 'button' : 'radio'}
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityState={stateOf({ isPicked, isOn })}
       style={[styles.chip, isPicked ? styles.picked : null, disabled ? styles.disabled : null]}
     >

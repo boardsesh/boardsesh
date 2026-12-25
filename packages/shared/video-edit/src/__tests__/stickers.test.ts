@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   addSticker,
+  cardOf,
   changeSticker,
   defaultEdit,
   MOST_STICKERS,
   newSticker,
   removeSticker,
+  showsFor,
   stickersOf,
   type NewSticker,
   type VideoEdit,
@@ -87,4 +89,30 @@ describe('changing a sticker', () => {
   });
 
   it('takes one away', () => expect(kinds(removeSticker(edit, '1'))).toEqual(['board']));
+});
+
+describe('a board before the video', () => {
+  const moved = { x: 0.4, y: 0.6, scale: 2, turn: 5 };
+  const edit = changeSticker(withStickers(fire, BOARD), '2', { place: moved });
+
+  it('is a time only the board has', () => {
+    expect(showsFor('board')).toEqual(['before', 'whole', 'start', 'end']);
+    expect(showsFor('nameGrade')).toEqual(['whole', 'start', 'end']);
+  });
+
+  it('stays two seconds unless the climber says so, and that is remembered', () => {
+    expect(cardOf(edit)).toBeNull();
+    const before = changeSticker(edit, '2', { show: 'before' });
+    expect(cardOf(before)).toEqual({ id: '2', ms: 2_000 });
+    const longer = changeSticker(before, '2', { beforeMs: 5_000 });
+    const back = changeSticker(longer, '2', { show: 'end' });
+    expect([cardOf(longer)?.ms, cardOf(back)]).toEqual([5_000, null]);
+    expect(cardOf(changeSticker(back, '2', { show: 'before' }))?.ms).toBe(5_000);
+  });
+
+  it('goes back to where it was on the video', () => {
+    const before = changeSticker(edit, '2', { show: 'before' });
+    expect(place(changeSticker(before, '2', { show: 'whole' }), '2')).toEqual(moved);
+    expect(changeSticker(before, '2', { show: 'whole' })).toEqual(edit);
+  });
 });

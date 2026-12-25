@@ -70,8 +70,10 @@ struct VideoCutRequest {
     var maxBytes: Int?
     /// nil keeps the clip's own shape.
     var frame: VideoFrame?
-    /// Drawn in this order, the last one on top.
+    /// Drawn in this order, the last one on top. Their times start with the clip, so after the opening.
     var layers: [VideoLayer] = []
+    /// A picture that fills the frame before the clip starts.
+    var opening: VideoOpening?
 }
 
 struct VideoCutResult {
@@ -259,9 +261,10 @@ struct VideoCutEdit {
         ) else {
             throw VideoCutError.cut("The video could not be read")
         }
-        try video.insertTimeRange(window, of: track, at: .zero)
+        let lead = try request.opening?.length() ?? .zero
+        try Self.fill(video, from: track, window: window, lead: lead)
         if !request.muted {
-            try await addSound(from: asset, window: window)
+            try await addSound(from: asset, window: window, lead: lead)
         }
 
         // Always render. Without a video composition AVFoundation copies the samples
@@ -292,18 +295,36 @@ struct VideoCutEdit {
         }
         instruction.layerInstructions = [layer]
         videoComposition.instructions = [instruction]
-        if !request.layers.isEmpty {
+        if !request.layers.isEmpty || request.opening != nil {
             videoComposition.customVideoCompositorClass = LayerCompositor.self
             videoComposition.instructions = [LayerInstruction(
                 timeRange: instruction.timeRange, track: video.trackID, clipSize: size, toFrame: toFrame, frame: target,
-                painter: try LayerPainter(request.layers, frame: target, roots: request.sourceRoots),
-                opening: try await OpeningFrame.read(video, of: composition)
+                painter: try LayerPainter(
+                    request.layers.map { $0.later(by: lead.seconds) }, opening: request.opening,
+                    frame: target, roots: request.sourceRoots
+                ),
+                first: try await FirstFrame.read(video, of: composition, at: lead)
             )]
         }
         videoComposition.renderSize = target
         // No colour properties on purpose. The H.264 preset already turns HDR into
         // BT.709, and asking for BT.709 here as well leaves the first frame of an
         // HDR clip unconverted, which shows as a flash.
+    }
+
+    /// Puts the clip behind the opening. What plays under the opening is the start of the clip itself, over
+    /// and over when it is short: nobody sees it, but it has frames at the clip's own pace, and an empty
+    /// stretch would leave that to AVFoundation.
+    private static func fill(
+        _ video: AVMutableCompositionTrack, from track: AVAssetTrack, window: CMTimeRange, lead: CMTime
+    ) throws {
+        var filled = CMTime.zero
+        while filled < lead {
+            let part = CMTimeRange(start: window.start, duration: min(window.duration, lead - filled))
+            try video.insertTimeRange(part, of: track, at: filled)
+            filled = filled + part.duration
+        }
+        try video.insertTimeRange(window, of: track, at: lead)
     }
 
     /// Whether the cut ends on a still, or a layer comes or goes during one. The clip's own frames
@@ -331,7 +352,7 @@ struct VideoCutEdit {
         return (time - frame.presentationTimeStamp).seconds > heldFrameSeconds
     }
 
-    private func addSound(from asset: AVURLAsset, window: CMTimeRange) async throws {
+    private func addSound(from asset: AVURLAsset, window: CMTimeRange, lead: CMTime) async throws {
         // A clip can carry a second, disabled track, such as spatial audio beside stereo.
         var enabled: AVAssetTrack?
         for track in try await asset.loadTracks(withMediaType: .audio) where try await track.load(.isEnabled) {
@@ -342,7 +363,7 @@ struct VideoCutEdit {
         let heard = try await track.load(.timeRange).intersection(window)
         guard heard.isValid, heard.duration > .zero else { return }
         let sound = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-        try sound?.insertTimeRange(heard, of: track, at: heard.start - window.start)
+        try sound?.insertTimeRange(heard, of: track, at: lead + heard.start - window.start)
     }
 
     static func range(start: Double, end: Double, clipSeconds: Double) throws -> CMTimeRange {

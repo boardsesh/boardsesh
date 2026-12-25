@@ -62,7 +62,7 @@ function PostStory({
         audience={audience}
         clipMs={clipMs}
         editor={editor}
-        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop }}
+        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
         reel={{
           state: 'ready',
           plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1, isDrawn }, { canCut: true, isIphone: true }),

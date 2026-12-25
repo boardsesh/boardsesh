@@ -351,6 +351,7 @@ private struct VideoCutterTests {
         try await testLimit()
         try await testWhole()
         try await testLayers()
+        try await testOpening()
         print("VideoCutterTests passed")
     }
 }

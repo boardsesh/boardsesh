@@ -1,20 +1,26 @@
 import AVFoundation
 import CoreImage
 
-/// The first frame of an HDR clip, in BT.709.
+/// The first frame of an HDR clip, in BT.709. It comes up at the start, or behind the opening.
 ///
 /// AVFoundation gives a compositor BT.709 from the second frame on, but the first one as it is stored,
 /// only labelled BT.709. Drawn like that it flashes. AVAssetReader converts the first frame too, and to
 /// the same colours as the rest.
-struct OpeningFrame {
+struct FirstFrame {
     let picture: CVPixelBuffer
     /// When the second frame comes up.
     let until: CMTime
 
+    /// Frame times are rounded to the file's own clock, so allow for less than half a frame.
+    private static let clockSlack = CMTime(value: 1, timescale: 2_000)
+
     /// nil for a clip that is not HDR.
-    static func read(_ track: AVCompositionTrack, of composition: AVComposition) async throws -> OpeningFrame? {
+    static func read(
+        _ track: AVCompositionTrack, of composition: AVComposition, at start: CMTime
+    ) async throws -> FirstFrame? {
         guard try await track.load(.mediaCharacteristics).contains(.containsHDRVideo) else { return nil }
         let reader = try AVAssetReader(asset: composition)
+        reader.timeRange = CMTimeRange(start: start, end: composition.duration)
         let frames = AVAssetReaderTrackOutput(track: track, outputSettings: LayerCompositor.sourceFormat.merging([
             AVVideoColorPropertiesKey: [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -25,11 +31,18 @@ struct OpeningFrame {
         reader.add(frames)
         reader.startReading()
         defer { reader.cancelReading() }
-        guard let first = frames.copyNextSampleBuffer(), let picture = CMSampleBufferGetImageBuffer(first) else {
+        var first: CVPixelBuffer?
+        while let sample = frames.copyNextSampleBuffer() {
+            guard let picture = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let time = CMSampleBufferGetPresentationTimeStamp(sample)
+            // A reader may begin with what was on screen just before.
+            if let first, time > start + clockSlack { return FirstFrame(picture: first, until: time) }
+            first = picture
+        }
+        guard let first else {
             throw reader.error ?? VideoCutError.cut("The first frame of the video could not be read")
         }
-        let second = frames.copyNextSampleBuffer().map(CMSampleBufferGetPresentationTimeStamp)
-        return OpeningFrame(picture: picture, until: second ?? .positiveInfinity)
+        return FirstFrame(picture: first, until: .positiveInfinity)
     }
 }
 
@@ -47,12 +60,12 @@ final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
     fileprivate let toFrame: CGAffineTransform
     fileprivate let frame: CGSize
     fileprivate let painter: LayerPainter
-    fileprivate let opening: OpeningFrame?
+    fileprivate let first: FirstFrame?
 
     /// `toFrame` moves the clip, `clipSize` large as stored, to its place in the finished frame, both from the top left.
     init(
         timeRange: CMTimeRange, track: CMPersistentTrackID, clipSize: CGSize, toFrame: CGAffineTransform,
-        frame: CGSize, painter: LayerPainter, opening: OpeningFrame?
+        frame: CGSize, painter: LayerPainter, first: FirstFrame?
     ) {
         self.timeRange = timeRange
         self.track = track
@@ -61,7 +74,7 @@ final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
         self.toFrame = toFrame
         self.frame = frame
         self.painter = painter
-        self.opening = opening
+        self.first = first
     }
 }
 
@@ -84,7 +97,7 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
         kCVPixelBufferMetalCompatibilityKey as String: true,
     ]
-    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `OpeningFrame`.
+    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `FirstFrame`.
     let sourcePixelBufferAttributes: [String: any Sendable]? = sourceFormat
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
@@ -103,7 +116,7 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
 
     private func compose(_ request: AVAsynchronousVideoCompositionRequest) throws -> CVPixelBuffer {
         guard let edit = request.videoCompositionInstruction as? LayerInstruction,
-              let source = edit.opening.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
+              let source = edit.first.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
                 ?? request.sourceFrame(byTrackID: edit.track),
               let output = request.renderContext.newPixelBuffer()
         else { throw VideoCutError.cut("A frame of the video could not be read") }

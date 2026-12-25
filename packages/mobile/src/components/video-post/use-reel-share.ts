@@ -145,10 +145,10 @@ export function useReelShare(source: ReelSource): ReelShare {
     [loadSticker, clipFor, target, alone, generation],
   );
 
-  const canShare = reelObstacle(state, plan) === null;
   const start = useCallback(
     (load: Load, takeBack?: () => void) => {
-      if (flight.current || !canShare) {
+      // The plain video can still go when the one with the board before it is too long.
+      if (flight.current || reelObstacle(state, load.clip === 'drawn' ? plan : plainPlan) !== null) {
         return;
       }
       const controller = new AbortController();
@@ -174,7 +174,7 @@ export function useReelShare(source: ReelSource): ReelShare {
         }
       });
     },
-    [canShare, run, target, markHandedOver, onOpened],
+    [state, plan, plainPlan, run, target, markHandedOver, onOpened],
   );
   const plainClip = plainPlan.cut ? 'cut' : 'whole';
   const share = useCallback(

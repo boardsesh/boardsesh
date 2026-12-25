@@ -6,7 +6,7 @@ import type { VideoPlayer } from 'expo-video';
 import { onTopOf, type VideoEdit } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { shownTabs, useEditorTabs } from '../../lib/video-edit/editor-tabs';
-import { canDrawOnVideo } from '../../lib/video-edit/exporter';
+import { canDrawOnVideo, canOpenVideo } from '../../lib/video-edit/exporter';
 import { firstStickers, useFirstSticker } from '../../lib/video-edit/first-sticker';
 import { aspectOf } from '../video-compare/stage-layout';
 import { VideoEditor } from '../video-editor/VideoEditor';
@@ -83,6 +83,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
   const clipMs = seconds * 1000;
   const aspect = aspectOf(video);
   const [canDraw] = useState(canDrawOnVideo);
+  const [canOpen] = useState(canOpenVideo);
   const tabs = shownTabs(useEditorTabs(), canDraw);
   const firstSticker = useFirstSticker();
   const [first] = useState(() =>
@@ -96,7 +97,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
     first,
   );
   const { read, forget } = editor;
-  const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt } = usePostPreview(
+  const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt, showCard } = usePostPreview(
     uri,
     clipMs,
     read,
@@ -140,8 +141,8 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
   const { state } = useReelHandoff(target, isDrawn);
   const plan = useReelPlan({ edit: editor.edit, clipMs, bytes, isDrawn });
   const playback = useMemo(
-    () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt }),
-    [isPlaying, hasFailed, playhead, toggle, showAt],
+    () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt, showCard }),
+    [isPlaying, hasFailed, playhead, toggle, showAt, showCard],
   );
   const stills = useCallback(
     (width: number) => (
@@ -161,6 +162,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
         playback={playback}
         tabs={tabs}
         canDraw={canDraw}
+        canOpen={canOpen}
         video={picture}
         stills={stills}
         onDone={closeEditor}

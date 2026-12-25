@@ -54,7 +54,15 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   },
 }));
 
-import { addSticker, cleanEdit, defaultEdit, editOfCut, newSticker, type VideoEdit } from '@boardsesh/video-edit';
+import {
+  addSticker,
+  changeSticker,
+  cleanEdit,
+  defaultEdit,
+  editOfCut,
+  newSticker,
+  type VideoEdit,
+} from '@boardsesh/video-edit';
 import { VideoCutError } from '../../../../modules/video-cut/src';
 import type { DrawClip, KeptClip } from '../use-reel-clip';
 import { useReelShare } from '../use-reel-share';
@@ -79,14 +87,14 @@ const draw: DrawClip = (from, edit, { signal, onProgress }) =>
     making.push({ from, edit, signal, progress: onProgress, done, fail: reject });
   });
 
-async function open(edit = WHOLE, kept: KeptClip | null = null) {
+async function open(edit = WHOLE, kept: KeptClip | null = null, clipMs = 19_000) {
   const view = renderHook(() =>
     useReelShare({
       target,
       pickedUri: 'picked.mov',
       kept,
       edit,
-      clipMs: 19_000,
+      clipMs,
       bytes: 100,
       generation: 1,
       startsWith: 'none',
@@ -161,6 +169,16 @@ describe('a video with everything drawn into it', () => {
     await again.share();
     expect(making[1].from).toBe('kept.mp4');
     expect(making[1].edit).toEqual({ ...edit, trim: { startMs: 0, endMs: 16_000 }, coverAtMs: 3_000 });
+  });
+
+  it('does not go when the board before it makes it too long, but the video without it still can', async () => {
+    const long = addSticker(defaultEdit(90_000), newSticker('board', { kind: 'board' }));
+    const { now, share } = await open(changeSticker(long, 'board', { show: 'before' }), null, 90_000);
+    expect(now().plan.fit).toBe('too-long-with-board');
+    await share();
+    expect([making, phone.opened]).toEqual([[], []]);
+    await act(async () => now().drawn?.sharePlain());
+    expect([now().plan.fit, phone.opened]).toMatchObject(['ok', [{ videoUri: 'cut.mp4' }]]);
   });
 
   it('stops when the screen goes', async () => {

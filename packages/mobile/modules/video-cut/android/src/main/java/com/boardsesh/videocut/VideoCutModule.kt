@@ -41,6 +41,7 @@ internal class LayerRecord : Record {
 private class ReservedCut {
     val job = Job()
     @Volatile var maxBytes: Long? = null
+    @Volatile var opening: VideoOpening? = null
 }
 
 class VideoCutModule : Module() {
@@ -62,6 +63,11 @@ class VideoCutModule : Module() {
         // doesn't know the limit refuses the argument, while JS can see that this function is missing.
         Function("limitCut") { id: String, maxBytes: Long ->
             cuts[id]?.maxBytes = maxBytes
+        }
+
+        // Before `edit`, and its own function for the same reason. JS never asks a build without it for one.
+        Function("openWith") { id: String, imageUri: String, seconds: Double ->
+            cuts[id]?.opening = VideoOpening(imageUri, seconds)
         }
 
         AsyncFunction("cut") Coroutine { id: String, sourceUri: String, start: Double, end: Double, muted: Boolean ->
@@ -102,7 +108,8 @@ class VideoCutModule : Module() {
             val cut = withContext(job) {
                 val source = localFile(sourceUri, ownFolders(context))
                 output.parentFile?.mkdirs()
-                VideoCutter(context).cut(source, output, start, end, muted, edit, reserved.maxBytes) { fraction ->
+                val whole = edit.copy(opening = reserved.opening)
+                VideoCutter(context).cut(source, output, start, end, muted, whole, reserved.maxBytes) { fraction ->
                     sendEvent("onCutProgress", mapOf("id" to id, "fraction" to fraction))
                 }
             }
