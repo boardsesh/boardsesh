@@ -222,6 +222,19 @@ describe('a page that answers from before a tap', () => {
   it('puts the climb back when the server refused the removal', async () => {
     expect(await pullWith('delete', T1, T1, true)).toBe(T1);
   });
+
+  // The remove waits for the climb alone: this phone has never pulled the duplicate.
+  it.each([
+    ['holds back', 'one saved before the remove', 'delete', T2, T1, []],
+    ['holds back', 'any one from a remove without a time', 'delete', undefined, T3, []],
+    ['lets through', 'one saved since on another phone', 'delete', T2, T3, ['climb-1-old']],
+    ['lets through', 'any one when the climb was saved, not removed', 'create', T2, T1, ['climb-1-old']],
+  ] as const)('%s a duplicate of the climb: %s', async (_does, _which, operation, savedAt, pulled, left) => {
+    await enqueue(db, 'user_climb_later', operation, { ...CLIMB, savedAt }, 'tap');
+    const duplicate = { ...document('climb-1-old', pulled), canonical_climb_uuid: CLIMB.climbUuid };
+    await pullSync(db, queryClient, server([duplicate]).graphqlFetch);
+    expect((await savedRows()).map((row) => row.climb_uuid)).toEqual(left);
+  });
 });
 
 describe('a phone whose clock is years behind', () => {
