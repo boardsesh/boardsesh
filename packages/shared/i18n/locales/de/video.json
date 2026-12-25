@@ -501,7 +501,10 @@
     "newer": "Die Regeln haben sich gerade geändert. Lies sie und stimm dann zu.",
     "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
     "failed": "Das wurde nicht gespeichert. Versuch es noch mal.",
-    "offline": "Verbinde dich, um zuzustimmen."
+    "offline": "Verbinde dich, um zuzustimmen.",
+    "commentTitle": "Bevor du kommentierst",
+    "commentKind": "Bleib freundlich. Kein Hass, keine Drohungen, keine privaten Daten.",
+    "commentPeople": "Du postest auch ein Video? Frag alle, die man erkennen kann. Bei Kindern frag ein Elternteil."
   },
   "takenDown": {
     "title": "Entfernt",
@@ -602,5 +605,13 @@
       "what": "Was hast du gemacht?",
       "whoReads": "Das lesen nur Admins."
     }
+  },
+  "comments": {
+    "title": "Kommentare",
+    "addTime": "{{time}} einfügen",
+    "goTo": "Zu {{time}} springen",
+    "height": "Höhe der Kommentare",
+    "half": "Halber Bildschirm",
+    "most": "Fast der ganze Bildschirm"
   }
 }

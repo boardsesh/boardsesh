@@ -501,7 +501,10 @@
     "newer": "The rules changed just now. Read them, then agree.",
     "busy": "That was a lot at once. Try again in a minute.",
     "failed": "That didn’t save. Try again.",
-    "offline": "Connect to agree."
+    "offline": "Connect to agree.",
+    "commentTitle": "Before you comment",
+    "commentKind": "Be kind. No hate, threats or private details.",
+    "commentPeople": "Posting a video too? Ask everyone you can recognise. For kids, ask a parent."
   },
   "takenDown": {
     "title": "Taken down",
@@ -602,5 +605,13 @@
       "what": "What did you do?",
       "whoReads": "Only admins read this."
     }
+  },
+  "comments": {
+    "title": "Comments",
+    "addTime": "Add {{time}}",
+    "goTo": "Go to {{time}}",
+    "height": "Height of the comments",
+    "half": "Half the screen",
+    "most": "Most of the screen"
   }
 }

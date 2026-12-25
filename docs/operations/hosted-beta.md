@@ -759,7 +759,8 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   admin sees names in the queue.
 - **Before you post** comes before the picker, once per account and version of the rules, and is saved on the
   server. When the rules changed while they were reading, the sheet says so and stays. A video the server
-  refused for them (`rules`) waits with **See the rules**, and goes on by itself after **Agree**.
+  refused for them (`rules`) waits with **See the rules**, and goes on by itself after **Agree**. For a first
+  comment on a video the same sheet is called **Before you comment**.
 - **Taken down.** Only its climber still has the card, with **See why**: the reason, the day we delete it,
   Save video, **Ask us to look again** once, and Delete now. While we check a report it says only that, not
   what was reported. When the video is put back while they read it, the sheet goes and a dialog says so.

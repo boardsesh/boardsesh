@@ -501,7 +501,10 @@
     "newer": "Le regole sono appena cambiate. Leggile, poi accetta.",
     "busy": "Troppo in una volta. Riprova tra un minuto.",
     "failed": "Non è stato salvato. Riprova.",
-    "offline": "Connettiti per accettare."
+    "offline": "Connettiti per accettare.",
+    "commentTitle": "Prima di commentare",
+    "commentKind": "Sii gentile. Niente odio, minacce o dati privati.",
+    "commentPeople": "Pubblichi anche un video? Chiedi a tutti quelli che si riconoscono. Per i bambini, chiedi a un genitore."
   },
   "takenDown": {
     "title": "Rimosso",
@@ -602,5 +605,13 @@
       "what": "Che cosa hai fatto?",
       "whoReads": "Lo leggono solo gli admin."
     }
+  },
+  "comments": {
+    "title": "Commenti",
+    "addTime": "Aggiungi {{time}}",
+    "goTo": "Vai a {{time}}",
+    "height": "Altezza dei commenti",
+    "half": "Metà schermo",
+    "most": "Quasi tutto lo schermo"
   }
 }

@@ -501,7 +501,10 @@
     "newer": "规则刚刚更新。请阅读后再同意。",
     "busy": "操作太频繁，请一分钟后再试。",
     "failed": "未能保存，请重试。",
-    "offline": "请联网后同意。"
+    "offline": "请联网后同意。",
+    "commentTitle": "评论之前",
+    "commentKind": "请友善。不要仇恨、威胁或泄露私人信息。",
+    "commentPeople": "也要发布视频？请征得所有能认出来的人同意。如果是孩子，请问家长。"
   },
   "takenDown": {
     "title": "已移除",
@@ -602,5 +605,13 @@
       "what": "你做了什么？",
       "whoReads": "只有管理员能看到。"
     }
+  },
+  "comments": {
+    "title": "评论",
+    "addTime": "添加 {{time}}",
+    "goTo": "跳到 {{time}}",
+    "height": "评论区高度",
+    "half": "半屏",
+    "most": "接近全屏"
   }
 }

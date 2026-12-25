@@ -1,7 +1,7 @@
 # Comments on climb videos
 
-Climbers can comment on a video on a climb, and reply. This page covers the backend. Issue
-[#9146](https://github.com/boardsesh/boardsesh/issues/9146). The app shows none of it yet. How videos are stored and
+Climbers can comment on a video on a climb, and reply. The backend comes first on this page, then
+[the app](#in-the-app). Issue [#9146](https://github.com/boardsesh/boardsesh/issues/9146). How videos are stored and
 watched is in [hosted-beta.md](../operations/hosted-beta.md#videos-on-a-climb).
 
 It is the same `comments` table and the same `addComment`, `comments`, `updateComment` and `deleteComment` as for a log
@@ -85,8 +85,63 @@ It carries the climb. The apps that are out open the sheet they have for any com
 ## What the server logs
 
 Never the words. Not when the filter refuses them, and not when the database does: an error of the query that writes a
-comment is stripped of its values first (`utils/query-errors.ts`). **That holds for the server only.** An
-installed app sends the request that failed to our error tracking, with the words in it.
+comment is stripped of its values first (`utils/query-errors.ts`).
+
+The app drops an error that has a comment or the note of a report in it (`lib/comments/holds-comment.ts`), because
+the request that failed is in its message. **Apps from before that still send it** to our error tracking, words and
+all. The list of comments is masked in session recordings.
+
+## In the app
+
+**Comments** is on the rail under Like, with the number, or the word while there is none. It is only there when
+`commentsOpen` is true. Not on one of their own that is going up, being prepared, hidden or taken down, nor for an
+admin with a report to decide.
+
+### The panel
+
+A part of the player, not the native sheet. Why is in
+[mobile-sheets-vs-routes.md](../mobile/mobile-sheets-vs-routes.md#comments-over-a-playing-video).
+
+- It opens at half height and drags up to 90%, by its top. A pull down closes it, and so do ✕ and
+  Android's Back. A tap on the handle changes between the two heights. A tap on the video pauses it, as always.
+- **The video is never cropped or covered.** It gets smaller above the comments and keeps looping, without its
+  buttons. With 320 points or more of black beside it (an iPad on its side, an open Duo) the comments stand there and
+  the video only moves aside.
+- **It stays on this video.** The pages don't turn while it is open.
+- **The video waits** while they type, while a report or the rules are open, and as long as a screen reader is on. It
+  goes on after that, unless it stood still before.
+- What they typed is kept until they leave the page, also when they close the panel.
+- 20 comments at a time, newest first. Replies are closed until they ask, and then the 100 newest are there, oldest
+  first. An answer to a reply goes under the same comment.
+
+### Times
+
+"0:07" in a comment is a link, when the video is that long. It jumps there and pauses. Nothing is stored about it
+(`lib/comments/comment-times.ts`). While the video stands still a button **Add 0:07** puts that time in the comment.
+
+### When it doesn't send
+
+The text stays in the field, and a line above it says why: the words, comments that are off, an account that was
+stopped, too many at once, no signal. For `CLIMB_VIDEO_RULES` the rules open as **Before you comment**, and after
+**Agree** the same comment is sent. www says the same things, without the rules: a video has no comments there.
+
+### The ⋯
+
+The same one for comments on logs, sessions, playlists and videos.
+
+| | Who sees it | What it does |
+|---|---|---|
+| Delete | Its author | Asks first. With replies it says that those stay |
+| Remove from your video | Who posted the video, on somebody else's comment | Asks first, and says that the author isn't told |
+| Report | Everybody else | Five reasons, see [comment-reports.md](comment-reports.md). It is gone from their sight at once |
+| Block | Everybody else | See [blocking.md](blocking.md) |
+
+### The number
+
+It follows at once on every screen that has the video, and goes back when the request fails.
+`videoCommentCounts` works like the one for likes: a list that was asked for before the last answer is older news.
+
+Stories: `video-comments--*` in the story index of a development build.
 
 ## Where it is
 
@@ -96,3 +151,7 @@ installed app sends the request that failed to our error tracking, with the word
 | The count, and the climber who posted | `packages/backend/src/graphql/resolvers/climb-videos/comments.ts` |
 | Taking one away | `packages/backend/src/graphql/resolvers/social/comment-removal.ts` |
 | Tests | `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks` and `comment-late-events` in `packages/backend/src/__tests__` |
+| The panel and the button | `packages/mobile/src/components/video-comments/` |
+| The ⋯, sending, one comment, for every kind of comment | `packages/mobile/src/components/comments/`, `packages/mobile/src/lib/comments/` |
+| The number | `packages/mobile/src/lib/climb-videos/video-comment-counts.ts` |
+| www | `packages/web/app/components/social/` |

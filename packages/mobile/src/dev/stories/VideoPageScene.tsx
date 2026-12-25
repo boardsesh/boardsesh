@@ -11,6 +11,8 @@ import VideoBoardSheet from '../../components/climb-videos/VideoBoardSheet';
 import { FollowClimberButtonView } from '../../components/play-drawer/climbers/FollowClimberButtonView';
 import { useBlockWords } from '../../components/user-blocks/use-block-words';
 import { useClimberReportWords } from '../../components/user-reports/use-climber-report-words';
+import { commentsButton } from '../../components/video-comments/comments-button';
+import type { OpenComments } from '../../components/video-comments/use-comments-stage';
 import { climbLine } from '../../components/video-compare/climb-line';
 import { CompareGetting } from '../../components/video-compare/ComparePage';
 import ClimbSheet from '../../components/video-player/ClimbSheet';
@@ -48,6 +50,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   sheet?: Sheet;
   /** Just after a double tap, with the heart as big as it gets. */
   hasBurst?: boolean;
+  /** What is open over the video. */
+  comments?: OpenComments;
 };
 
 /** Says it is ready once everything in `parts` has. */
@@ -71,6 +75,7 @@ export function VideoPageScene({
   isKnown = true,
   sheet,
   hasBurst = false,
+  comments,
   onReady,
   onError,
 }: VideoPageSceneProps) {
@@ -158,6 +163,7 @@ export function VideoPageScene({
         onClose={noop}
         sound={sound}
         like={null}
+        comments={comments}
         playback={playback}
         finger={finger}
         hasControls={canPlay}
@@ -188,6 +194,7 @@ export function VideoPageScene({
               canPlay && isLive
                 ? [
                     likeButton(video.like, noop, t, feedText),
+                    commentsButton(video.commentCount, noop, t, common),
                     { key: 'compare', icon: 'compare', label: t('compare.title'), onPress: noop },
                   ]
                 : []

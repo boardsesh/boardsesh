@@ -23,8 +23,11 @@ import { Text } from '../Text';
 import { RadioGroup, type RadioOption } from '../RadioGroup';
 import { SheetTopBar } from '../SheetTopBar';
 import { useTheme } from '../../providers/theme-provider';
-import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
+import type { ManagedSheetHandle, PresenterGroup } from '../../providers/sheet-presentation-provider';
 import { spacing } from '../../theme/tokens';
+
+/** For a sheet that is mounted inside another one: the id of that one, and a group of its own. */
+export type NestedSheet = { parentSheetId?: string; presenterGroup?: PresenterGroup };
 
 export type ReportProblemSheetProps<R extends string> = {
   title: string;
@@ -72,6 +75,7 @@ export type ReportProblemSheetProps<R extends string> = {
   sheetRef?: Ref<ManagedSheetHandle>;
   /** It is all the way up. */
   onPresented?: () => void;
+  nested?: NestedSheet;
   testID?: string;
 };
 
@@ -98,6 +102,7 @@ export function ReportProblemSheet<R extends string>({
   onClose,
   sheetRef,
   onPresented,
+  nested,
   testID,
 }: ReportProblemSheetProps<R>) {
   const { t: tCommon } = useTranslation('common');
@@ -192,6 +197,7 @@ export function ReportProblemSheet<R extends string>({
   };
   return (
     <ModalSheet
+      {...nested}
       ref={sheetRef}
       visible
       // Not medium first: that height ends on a row's edge, so the reasons below it look absent.

@@ -863,7 +863,7 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
   actions under a primary button.
 - **Errors** go in a slot that is already there: `SheetTopBar`'s `error` with `reserveErrorSlot`,
   or a reserved line under the field. Showing an error never moves a control.
-- **What stays at the bottom.** Composers (`CommentSheet`'s input and Send, Messages style), bottom
+- **What stays at the bottom.** Composers (`CommentSheet`'s input and Send, Messages style, and the one under a video's comments), bottom
   tool palettes (`SprayEditorBottomBar`) and FABs. They are tools, not form actions. The sign-in
   screens keep their submit under the fields for now (to be decided separately). Delete account's
   confirm is the header's trailing action, in red.
@@ -871,6 +871,23 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
   `LogAscentSheet`, whose Attempt / Save stay at the bottom for thumb reach while logging an
   ascent. In a sheet the bar's buttons are `BottomActionButton`: on iOS React Native owns the
   touch, so the focused note field in the same sheet never takes the tap.
+
+## Comments over a playing video
+
+The comments in the video player (`src/components/video-comments/`) are a panel that belongs to the player, not a
+`@expo/ui` bottom sheet. The video has to stay in sight, get smaller with the finger and keep playing, and the
+sheet can't do that on either platform (read in the version we have, SDK 58):
+
+- **Android** draws a Material `ModalBottomSheet` in a window of its own. It dims what is behind it, takes the
+  touches, and hides the player from TalkBack. The wrapper passes nothing on to switch that off.
+- **iOS** could leave the back undimmed with a `presentationBackgroundInteraction` modifier. But the sheet only tells
+  us where it came to rest, so the video can't follow the finger, and on an iPad it is a card in the middle, over the
+  video.
+
+This is for something that plays or moves behind it. Any other list of comments stays in `CommentSheet`. A panel like
+this has to do by itself what a sheet gets for free: Android's Back, the keyboard, the escape gesture and the first
+focus of a screen reader. `CommentsPanel.tsx` has all four. Sheets that open from it (a report, the rules) are
+ordinary ones.
 
 ## A map inside a sheet
 

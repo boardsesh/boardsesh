@@ -18,6 +18,7 @@ import {
   type ClimbVideoUpload as SchemaClimbVideoUpload,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
+import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
 import { getHttpClient } from '../graphql/client';
 import type { ServerAnswer } from './server-answer';
@@ -67,27 +68,36 @@ export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbV
   return answer.postClimbVideo;
 }
 
+/** Tells the counts that are on screen what a list says about them. */
+function listening() {
+  const likesAskedAt = videoLikes.now();
+  const commentsAskedAt = videoCommentCounts.now();
+  return (rows: readonly ClimbVideo[]) => {
+    videoLikes.hear(rows, likesAskedAt);
+    videoCommentCounts.hear(rows, commentsAskedAt);
+    return rows;
+  };
+}
+
 /** The climber's own unfinished ones first, then newest first. 50 at most. */
 export async function climbVideos(boardName: string, climbUuid: string): Promise<readonly ClimbVideo[]> {
-  const askedAt = videoLikes.now();
+  const hear = listening();
   const answer = await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
     boardName,
     climbUuid,
   });
-  videoLikes.hear(answer.climbVideos, askedAt);
-  return answer.climbVideos;
+  return hear(answer.climbVideos);
 }
 
 /** In the same order. */
 export async function userVideos(userId: string, limit: number, offset: number): Promise<readonly ClimbVideo[]> {
-  const askedAt = videoLikes.now();
+  const hear = listening();
   const answer = await getHttpClient().request<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
     userId,
     limit,
     offset,
   });
-  videoLikes.hear(answer.userVideos, askedAt);
-  return answer.userVideos;
+  return hear(answer.userVideos);
 }
 
 /** Every reason why this one can't be watched gives the same error. */

@@ -1,0 +1,82 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useInfiniteQuery, useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { repliesKey, threadKey } from '../../lib/comments/comment-cache';
+import { readComments, type CommentedOn, type CommentPage } from '../../lib/comments/comment-requests';
+import { useGoneComments } from '../../lib/comments/gone-comments';
+import { threadRows, type Replies } from './thread-rows';
+
+const PAGE = 20;
+/** All the server gives at once. Of a longer row of replies the newest are here. */
+const MOST_REPLIES = 100;
+const NOTHING_OPEN: ReadonlySet<string> = new Set();
+
+const whatIsHere = (results: UseQueryResult<CommentPage>[]): Replies[] =>
+  results.map(({ data, isError }) => ({ comments: data?.comments, hasFailed: isError }));
+
+export type ThreadStatus = 'loading' | 'failed' | 'offline' | 'ready';
+
+/** The comments on one thing in pages, with the replies that they opened. */
+export function useCommentThread(on: CommentedOn) {
+  const client = useQueryClient();
+  const gone = useGoneComments();
+  const { data, isError, isPending, isPaused, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
+    useInfiniteQuery({
+      queryKey: threadKey(on),
+      queryFn: ({ pageParam }) => readComments(on, null, PAGE, pageParam),
+      initialPageParam: 0,
+      getNextPageParam: ({ hasMore }, pages) =>
+        hasMore ? pages.reduce((sum, { comments }) => sum + comments.length, 0) : undefined,
+      // Somebody who opens the comments wants the ones from just now.
+      staleTime: 0,
+    });
+  const [open, setOpen] = useState(NOTHING_OPEN);
+  const opened = useMemo(() => [...open], [open]);
+  const replies = useQueries({
+    queries: opened.map((uuid) => ({
+      queryKey: repliesKey(on, uuid),
+      queryFn: () => readComments(on, uuid, MOST_REPLIES, 0),
+      staleTime: 0,
+    })),
+    combine: whatIsHere,
+  });
+  const rows = useMemo(
+    () =>
+      threadRows(
+        data?.pages.flatMap(({ comments }) => comments) ?? [],
+        new Map(opened.map((uuid, index) => [uuid, replies[index]])),
+        gone,
+      ),
+    [data, opened, replies, gone],
+  );
+  const openReplies = useCallback((uuid: string) => setOpen((now) => new Set([...now, uuid])), []);
+  /** Opens them, closes them, and asks again for ones that did not come. */
+  const toggleReplies = useCallback(
+    (uuid: string, hasFailed: boolean) => {
+      if (hasFailed) {
+        void client.refetchQueries({ queryKey: repliesKey(on, uuid) });
+        return;
+      }
+      setOpen((now) => new Set(now.has(uuid) ? [...now].filter((each) => each !== uuid) : [...now, uuid]));
+    },
+    [client, on],
+  );
+  const status = (): ThreadStatus => {
+    if (data) {
+      return 'ready';
+    }
+    if (isPending && isPaused) {
+      return 'offline';
+    }
+    return isError ? 'failed' : 'loading';
+  };
+  return {
+    rows,
+    status: status(),
+    hasMore: hasNextPage,
+    isLoadingMore: isFetchingNextPage,
+    loadMore: useCallback(() => void fetchNextPage(), [fetchNextPage]),
+    tryAgain: useCallback(() => void refetch(), [refetch]),
+    openReplies,
+    toggleReplies,
+  };
+}

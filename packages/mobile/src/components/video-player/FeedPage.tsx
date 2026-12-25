@@ -11,6 +11,7 @@ import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
 import type { Size } from '../video-compare/stage-layout';
 import type { Playback } from '../video-compare/use-deck';
+import { useCommentsStage, type OpenComments } from '../video-comments/use-comments-stage';
 import { PageBar } from './PageBar';
 import { pageLayout } from './page-layout';
 import { PageScrubber, SCRUBBER_ABOVE } from './PageScrubber';
@@ -42,6 +43,8 @@ export type PageParts = {
   sound: TransportSound | null;
   /** For a double tap. False when it was not liked. Null when it can't be, and then two taps are two taps. */
   like: (() => boolean) | null;
+  /** The comments, while they are open. Only the video stays on the page then. */
+  comments?: OpenComments | null;
 };
 
 type FeedPageProps = PageParts & {
@@ -73,6 +76,7 @@ export function FeedPage({
   onClose,
   sound,
   like,
+  comments = null,
   playback,
   finger,
   notice,
@@ -92,6 +96,7 @@ export function FeedPage({
   // At the very end it is about to start over, which is no reason to change the buttons.
   const isPaused = ready && view.phase === 'paused';
   const { flash, burst, clear, mark } = useTapFlash();
+  const { frameStyle, panel } = useCommentsStage(comments, layout, playback);
   const wasPaused = useRef(false);
   const toggle = useCallback(() => {
     wasPaused.current = isPaused;
@@ -122,7 +127,7 @@ export function FeedPage({
     total: timeline.total,
     playhead,
     onTap: toggle,
-    onTapAgain: like && likeAt,
+    onTapAgain: panel ? null : like && likeAt,
     onHold: hold,
     onLetGo: letGo,
     onGrab: grab,
@@ -135,7 +140,7 @@ export function FeedPage({
   // screen, so for one nothing goes away.
   const hasFootage = notice === null || notice === 'loading';
   const isScreenReaderOn = useScreenReaderEnabled();
-  const isAway = isStudying && hasFootage && !isScreenReaderOn;
+  const isAway = panel !== null || (isStudying && hasFootage && !isScreenReaderOn);
   const reduceMotion = useReduceMotion();
   const fadeStyle = useAnimatedStyle(
     () => ({ opacity: withTiming(isAway ? 0 : 1, { duration: reduceMotion ? 0 : FADE_MS }) }),
@@ -143,16 +148,17 @@ export function FeedPage({
   );
   return (
     <View style={styles.page}>
-      <PageTop top={layout.top} menu={menu} onClose={onClose} />
+      {panel ? null : <PageTop top={layout.top} menu={menu} onClose={onClose} />}
       <WatchStage
         label={label}
         room={room}
         frame={video}
+        frameStyle={frameStyle}
         still={still}
         notice={notice}
         gesture={gesture}
         isActive={isActive}
-        turns={turns}
+        turns={panel ? undefined : turns}
         tap={ready ? { hint: isPaused ? t('compare.play') : t('compare.pause'), run: toggle } : null}
       >
         {children}
@@ -181,8 +187,8 @@ export function FeedPage({
         <View style={[styles.placed, layout.names]}>{names}</View>
         <View style={[styles.placed, layout.rail]}>{rail}</View>
       </Animated.View>
-      {mark}
-      {hasControls ? (
+      {panel ? null : mark}
+      {hasControls && !panel ? (
         <>
           <View style={[styles.placed, { left: room.left, width: room.width, top: bar.top - SCRUBBER_ABOVE }]}>
             <PageScrubber
@@ -216,6 +222,7 @@ export function FeedPage({
           </View>
         </>
       ) : null}
+      {panel}
     </View>
   );
 }

@@ -10,10 +10,13 @@ import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { ModalSheet } from '../ModalSheet';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 
 type BeforeYouPostSheetProps = {
+  about?: 'post' | 'comment';
+  nested?: NestedSheet;
   visible: boolean;
   isAgreeing: boolean;
   isOffline: boolean;
@@ -25,8 +28,10 @@ type BeforeYouPostSheetProps = {
   onPresented?: () => void;
 };
 
-/** What to know before the first video goes up. */
+/** What to know before the first video or the first comment goes up. */
 export default function BeforeYouPostSheet({
+  about = 'post',
+  nested,
   visible,
   isAgreeing,
   isOffline,
@@ -44,6 +49,7 @@ export default function BeforeYouPostSheet({
     busy: t('rules.busy'),
     failed: t('rules.failed'),
   };
+  const isComment = about === 'comment';
   const message = trouble ? troubles[trouble] : null;
   const row = (icon: IconName, words: string) => (
     <View style={insetGroupedRowStyles.row} accessible accessibilityLabel={words}>
@@ -57,6 +63,7 @@ export default function BeforeYouPostSheet({
   );
   return (
     <ModalSheet
+      {...nested}
       visible={visible}
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
       androidContentSized
@@ -69,7 +76,7 @@ export default function BeforeYouPostSheet({
       scrollable
       header={
         <SheetTopBar
-          title={t('rules.title')}
+          title={isComment ? t('rules.commentTitle') : t('rules.title')}
           leading={{ kind: 'cancel', onPress: onClose, disabled: isAgreeing }}
           trailing={{
             // The word itself, never a ✓: this is what they agree to.
@@ -87,7 +94,8 @@ export default function BeforeYouPostSheet({
         <InlineSheetError message={message} visible={visible} scope="video-rules" />
         <InsetGroupedList>
           {row('visibility', t('rules.public'))}
-          {row('people', t('rules.people'))}
+          {isComment ? row('favorite', t('rules.commentKind')) : null}
+          {row('people', isComment ? t('rules.commentPeople') : t('rules.people'))}
           {row('flag', t('rules.reports'))}
           <InsetGroupedActionRow icon="open.external" label={t('rules.read')} onPress={onReadRules} />
         </InsetGroupedList>

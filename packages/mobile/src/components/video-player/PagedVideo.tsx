@@ -13,6 +13,7 @@ import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-
 import { gymPageHref } from '../gym-page/gym-page-route';
 import { climbLine } from '../video-compare/climb-line';
 import { CompareGetting } from '../video-compare/ComparePage';
+import { useVideoComments } from '../video-comments/use-video-comments';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
 import type { ReelSource } from '../video-post/use-reel-share';
@@ -223,18 +224,15 @@ export const PagedVideo = memo(function PagedVideo({
     // With the board they gave it, or a page they come back to would have the old one again.
     seen.video.current = { ...video, board: filmedOn, namesLostBoard };
   }, [seen, video, filmedOn, namesLostBoard]);
-  const like = useLikeVideo({
-    video,
-    canLike: isLive && source.kind !== 'gone' && !review,
-    isActive,
-    leave,
-  });
+  const isSocial = isLive && source.kind !== 'gone' && !review;
+  const like = useLikeVideo({ video, canLike: isSocial, isActive, leave });
+  const comments = useVideoComments({ video, canComment: isSocial, isActive, leave });
   const menu = useVideoMenu({
     isMine,
     climberName: name,
     shareToReels: canShareReel ? shareToReels : null,
     save: saveIt,
-    shareLink: isLive && source.kind !== 'gone' && !review ? shareLink : null,
+    shareLink: isSocial ? shareLink : null,
     changeBoard,
     openProfile,
     report: trust.report,
@@ -247,7 +245,7 @@ export const PagedVideo = memo(function PagedVideo({
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
   const isCovered = !useIsFocused() || isWorking || reel !== null || trust.isCovered || boardChange.isOpen;
-  const isBusy = isActive && (isWorking || reel !== null);
+  const isBusy = isActive && (isWorking || reel !== null || comments.open !== null);
   useEffect(() => {
     if (isBusy) {
       onBusy(true);
@@ -356,6 +354,7 @@ export const PagedVideo = memo(function PagedVideo({
       onClose,
       sound,
       like: like.onDoubleTap,
+      comments: comments.open,
       names: (
         <VideoNames
           name={isMine ? t('compare.you') : name}
@@ -376,6 +375,7 @@ export const PagedVideo = memo(function PagedVideo({
         <VideoRail
           buttons={[
             ...(like.button ? [like.button] : []),
+            ...(comments.button ? [comments.button] : []),
             ...(startCompare
               ? [{ key: 'compare', icon: 'compare' as const, label: t('compare.title'), onPress: startCompare }]
               : []),

@@ -170,17 +170,29 @@ describe('a tap on a notice about their own video', () => {
     expect(app.opened).toEqual([]);
   });
 
-  it.each([
-    [
-      'they tapped another row',
-      ({ result }: ReturnType<typeof notifications>) => result.current(notice('climb_video_report_resolved')),
-    ],
-    ['they left the page', ({ unmount }: ReturnType<typeof notifications>) => unmount()],
+  const LEAVING: [string, (page: ReturnType<typeof notifications>) => void][] = [
+    ['they tapped another row', ({ result }) => result.current(notice('climb_video_report_resolved'))],
+    ['they left the page', ({ unmount }) => unmount()],
     ['they signed out', () => void (app.account = 2)],
-  ])('opens nothing any more after %s', async (_what, happens) => {
+  ];
+  it.each(LEAVING)('opens nothing any more after %s', async (_what, happens) => {
     const page = notifications();
     page.result.current(notice('climb_video_hidden'));
     act(() => happens(page));
+    await settled();
+    expect([app.opened, app.alerts]).toEqual([[], []]);
+  });
+
+  it.each(LEAVING)('says nothing when the answer fails after %s', async (_what, happens) => {
+    let fail = () => {};
+    server.climbVideos.mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = () => reject(new Error('no')))),
+    );
+    const page = notifications();
+    page.result.current(notice('climb_video_hidden'));
+    await settled();
+    act(() => happens(page));
+    fail();
     await settled();
     expect([app.opened, app.alerts]).toEqual([[], []]);
   });
@@ -222,6 +234,20 @@ describe('a tap on a like on their video', () => {
     result.current(like());
     await settled();
     expect([app.climbs, app.opened, app.alerts]).toEqual([['climb-1'], [], []]);
+  });
+
+  it('opens neither when the answer fails after they left the page', async () => {
+    let fail = () => {};
+    server.climbVideos.mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = () => reject(new Error('no')))),
+    );
+    const { result, unmount } = notifications();
+    result.current(like());
+    await settled();
+    unmount();
+    fail();
+    await settled();
+    expect([app.climbs, app.opened, app.alerts]).toEqual([[], [], []]);
   });
 
   it('opens neither once they tapped another row', async () => {

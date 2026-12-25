@@ -10,7 +10,7 @@ import { SwitchRow } from '../SwitchRow';
 import { Text } from '../Text';
 import { useBlockWords } from '../user-blocks/use-block-words';
 import { ReportNote } from './ReportNote';
-import { ReportProblemSheet } from './ReportProblemSheet';
+import { ReportProblemSheet, type NestedSheet } from './ReportProblemSheet';
 import type { Report, ReportState } from './use-report';
 
 /** What the page that has the sheet hands over, from `useReport`. */
@@ -23,6 +23,7 @@ export type ReportSheetControls<Reason extends string> = {
   onBlockAgain: () => void;
   onClose: () => void;
   onPresented?: () => void;
+  nested?: NestedSheet;
 };
 
 type ReportSheetProps<Reason extends string> = ReportSheetControls<Reason> & {
@@ -38,7 +39,7 @@ type ReportSheetProps<Reason extends string> = ReportSheetControls<Reason> & {
   testID: string;
 };
 
-/** "What's wrong?" about a video or a climber, with the block for that climber beside it. */
+/** "What's wrong?" about a video, a comment or a climber, with the block for that climber beside it. */
 export function ReportSheet<Reason extends string>({
   title,
   subject,
@@ -53,6 +54,7 @@ export function ReportSheet<Reason extends string>({
   onBlockAgain,
   onClose,
   onPresented,
+  nested,
   testID,
 }: ReportSheetProps<Reason>) {
   const { t } = useTranslation('video');
@@ -161,6 +163,7 @@ export function ReportSheet<Reason extends string>({
       dirty={reason !== null || alsoBlock}
       onClose={onClose}
       onPresented={onPresented}
+      nested={nested}
       testID={testID}
     />
   );

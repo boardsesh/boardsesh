@@ -80,6 +80,10 @@ vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-
 vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
 vi.mock('../../play-drawer/open-beta-link', async () => (await import('./fake-app')).modules.openLink);
 vi.mock('../../play-drawer/BetaVideoCardView', async () => (await import('./fake-app')).modules.linkCard);
+vi.mock('../../video-comments/CommentsPanel', async () => (await import('./fake-app')).modules.comments);
+vi.mock('../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ commentsOpen: app.commentsOpen }),
+}));
 vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/video-post-target', () => ({
   videoPostTarget: ({ uuid, difficulty }: Climb) => `${uuid} at ${difficulty}, from the climb`,

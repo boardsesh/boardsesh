@@ -1,7 +1,9 @@
 import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearSprayWallArchives } from '../settings';
 import { goneVideos } from './climb-videos/gone-videos';
+import { videoCommentCounts } from './climb-videos/video-comment-counts';
 import { videoLikes } from './climb-videos/video-likes';
+import { goneComments } from './comments/gone-comments';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearProfileSummaryCache } from './profile-summary/cache';
@@ -35,4 +37,7 @@ export function clearAccountScopedCaches(): void {
   goneVideos.clear();
   // Which videos this account liked.
   videoLikes.clear();
+  // Which comments this account reported, and how many are left on a video after that.
+  goneComments.clear();
+  videoCommentCounts.clear();
 }

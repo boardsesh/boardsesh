@@ -1290,6 +1290,48 @@
       "delete": "删除评论失败",
       "reply": "发表回复失败",
       "loadReplies": "加载回复失败"
+    },
+    "refused": {
+      "words": "这条内容不能发布。换个说法再试一次。",
+      "off": "视频评论目前已关闭。",
+      "stopped": "你目前不能评论视频。"
+    },
+    "busy": "操作太频繁，请一分钟后再试。",
+    "offline": "你已离线。有信号后再发布吧。",
+    "options": "评论选项",
+    "hideReplies": "收起回复",
+    "showMore": "显示更多",
+    "loadFailed": "评论没有加载出来。",
+    "replyingTo": "正在回复 {{name}}",
+    "replyingToUnknown": "正在回复一条评论",
+    "stopReplying": "取消回复",
+    "deleteAsk": {
+      "title": "删除这条评论？",
+      "body": "所有人都不会再看到它。",
+      "bodyWithReplies": "所有人都不会再看到它。下面的回复会保留。",
+      "failed": "删除失败，请重试。"
+    },
+    "remove": {
+      "action": "从你的视频移除",
+      "title": "移除这条评论？",
+      "body": "所有人都不会再看到它。我们不会通知 {{name}}。",
+      "bodyWithReplies": "所有人都不会再看到它。下面的回复会保留。我们不会通知 {{name}}。",
+      "bodyUnknown": "所有人都不会再看到它。我们不会通知评论者。",
+      "bodyUnknownWithReplies": "所有人都不会再看到它。下面的回复会保留。我们不会通知评论者。",
+      "confirm": "移除",
+      "failed": "移除失败，请重试。"
+    },
+    "report": {
+      "title": "举报评论",
+      "reason": {
+        "abuse": "仇恨、威胁或霸凌",
+        "sexual": "裸露或色情",
+        "childOrPrivate": "涉及儿童或私人信息",
+        "spam": "垃圾信息",
+        "other": "其他"
+      },
+      "sent": "谢谢。你不会再看到这条评论。",
+      "wasGone": "这条评论已经不在了。"
     }
   },
   "vote": {

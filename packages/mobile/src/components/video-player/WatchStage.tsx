@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { PostHogMaskView } from 'posthog-react-native';
+import Animated from 'react-native-reanimated';
 import { announceQueued } from '../../lib/announce-queued';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -38,6 +39,8 @@ type WatchStageProps = {
   /** Everything above the bar, and where in it the video is. */
   room: Rect;
   frame: Rect;
+  /** Moves the video out of the way of the comments. */
+  frameStyle?: ComponentProps<typeof Animated.View>['style'];
   /** The video. */
   children?: ReactNode;
   /** Shows until the video does. */
@@ -56,6 +59,7 @@ export function WatchStage({
   label,
   room,
   frame,
+  frameStyle,
   children,
   still,
   notice,
@@ -93,10 +97,10 @@ export function WatchStage({
           onAccessibilityAction={actions.length > 0 ? act : undefined}
           testID="watch-stage"
         >
-          <View style={[styles.frame, frame]}>
+          <Animated.View style={[styles.frame, frame, frameStyle]}>
             {children}
             {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
-          </View>
+          </Animated.View>
         </View>
       </GestureDetector>
       {notice === 'loading' ? (

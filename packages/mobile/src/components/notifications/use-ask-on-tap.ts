@@ -18,7 +18,8 @@ type Question = {
 
 /**
  * For a notice whose tap has to ask the server first. The answer is dropped when it comes too late: they
- * left the page, tapped another row, or somebody else signed in. When there is none, a dialog says so, or `openInstead` runs.
+ * left the page, tapped another row, or somebody else signed in. When there is none, a dialog says so, or
+ * `openInstead` runs.
  */
 export function useAskOnTap() {
   const { t } = useTranslation('notifications');

@@ -501,7 +501,10 @@
     "newer": "Les règles viennent de changer. Lis-les, puis accepte.",
     "busy": "Ça fait beaucoup d’un coup. Réessaie dans une minute.",
     "failed": "Ça n’a pas été enregistré. Réessaie.",
-    "offline": "Connecte-toi à internet pour accepter."
+    "offline": "Connecte-toi à internet pour accepter.",
+    "commentTitle": "Avant de commenter",
+    "commentKind": "Reste sympa. Pas de haine, de menaces ni d’infos privées.",
+    "commentPeople": "Tu publies aussi une vidéo ? Demande à toutes les personnes reconnaissables. Pour un enfant, demande à un parent."
   },
   "takenDown": {
     "title": "Retirée",
@@ -602,5 +605,13 @@
       "what": "Qu’as-tu fait ?",
       "whoReads": "Seuls les admins le lisent."
     }
+  },
+  "comments": {
+    "title": "Commentaires",
+    "addTime": "Ajouter {{time}}",
+    "goTo": "Aller à {{time}}",
+    "height": "Hauteur des commentaires",
+    "half": "La moitié de l’écran",
+    "most": "Presque tout l’écran"
   }
 }

@@ -7,6 +7,7 @@ import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
 import { openExternalUrl } from '../../lib/open-url';
 import { agreeToRules, videoRulesUrl, type RulesTrouble } from '../../lib/video-post/video-rules';
+import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import { useClimbVideoAccess } from './use-climb-video-access';
 
 const BeforeYouPostSheet = lazy(() => import('./BeforeYouPostSheet'));
@@ -14,11 +15,18 @@ const BeforeYouPostSheet = lazy(() => import('./BeforeYouPostSheet'));
 /** What the climber was about to do. */
 type Asked = { onAgreed: () => void };
 
+type VideoRulesOptions = {
+  /** What they were about to do. One yes covers both, so only the words are different. */
+  about?: 'post' | 'comment';
+  /** For a caller that is on a sheet itself, and has `sheet` inside that. */
+  nested?: NestedSheet;
+};
+
 /**
- * "Before you post", once per account and version of the rules. `sheet` has to be rendered by whoever
- * calls this.
+ * "Before you post", or comment, once per account and version of the rules. `sheet` has to be rendered by
+ * whoever calls this.
  */
-export function useVideoRules() {
+export function useVideoRules({ about = 'post', nested }: VideoRulesOptions = {}) {
   const { i18n } = useTranslation('video');
   const access = useClimbVideoAccess();
   const generation = useAuthGeneration();
@@ -68,6 +76,8 @@ export function useVideoRules() {
   const sheet = asked ? (
     <Suspense fallback={null}>
       <BeforeYouPostSheet
+        about={about}
+        nested={nested}
         visible={visible}
         isAgreeing={isAgreeing}
         isOffline={effectiveOffline}

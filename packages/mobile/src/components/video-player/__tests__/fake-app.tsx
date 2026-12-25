@@ -6,6 +6,7 @@ import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
+import type { CommentsPanel } from '../../video-comments/CommentsPanel';
 import { VideoPostingContext, type VideoPosting } from '../../video-post/video-posting';
 import type { PageParts } from '../FeedPage';
 import type { PageScrubber } from '../PageScrubber';
@@ -78,6 +79,8 @@ const untouched = () => ({
   sent: [] as unknown[][],
   toldSentry: [] as unknown[],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
+  /** Whether this climber can read and write comments at all. */
+  commentsOpen: false,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
 });
 
@@ -255,6 +258,17 @@ export const modules = {
       isCovered: false,
       sheets: null,
     }),
+  },
+  /** The comments on a video, with a row of buttons for what they do to the player. They have a test of their own. */
+  comments: {
+    CommentsPanel: ({ video, on, countBy, onOpenProfile, onClosed }: ComponentProps<typeof CommentsPanel>) => (
+      <section aria-label={`Comments on ${on.entityId}${video.isMine ? ', theirs' : ''}`}>
+        <button onClick={() => countBy(1)}>one more comment</button>
+        <button onClick={() => countBy(1)(false)}>one that fails</button>
+        <button onClick={() => onOpenProfile('user-3')}>face in the comments</button>
+        <button onClick={onClosed}>close the comments</button>
+      </section>
+    ),
   },
   topBar: {
     CompareTopBar: ({ title, subtitle, menu, onClose }: CompareTopBarProps) => (

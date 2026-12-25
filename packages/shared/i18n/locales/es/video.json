@@ -501,7 +501,10 @@
     "newer": "Las normas acaban de cambiar. Léelas y acepta después.",
     "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
     "failed": "No se ha guardado. Inténtalo de nuevo.",
-    "offline": "Conéctate para aceptar."
+    "offline": "Conéctate para aceptar.",
+    "commentTitle": "Antes de comentar",
+    "commentKind": "Sé amable. Nada de odio, amenazas ni datos privados.",
+    "commentPeople": "¿También publicas un vídeo? Pide permiso a todos los que se reconozcan. Si son menores, a su padre o madre."
   },
   "takenDown": {
     "title": "Retirado",
@@ -602,5 +605,13 @@
       "what": "¿Qué has hecho?",
       "whoReads": "Solo lo leen los administradores."
     }
+  },
+  "comments": {
+    "title": "Comentarios",
+    "addTime": "Añadir {{time}}",
+    "goTo": "Ir a {{time}}",
+    "height": "Altura de los comentarios",
+    "half": "Media pantalla",
+    "most": "Casi toda la pantalla"
   }
 }

@@ -1,7 +1,8 @@
 # Reporting a comment
 
 Any signed-in climber can report a comment they can read: on a video, a log, a climb, a session, a playlist, a board, a
-gym or a proposal. An admin looks, and takes it away or leaves it up. This page covers the backend. Issue
+gym or a proposal. An admin looks, and takes it away or leaves it up. In the app it is in the ⋯ of
+[a comment](video-comments.md#the-). www can't report one yet. The rest of this page is the backend. Issue
 [#9146](https://github.com/boardsesh/boardsesh/issues/9146). It works like [reporting a climber](climber-reports.md),
 and shares its code where it can.
 

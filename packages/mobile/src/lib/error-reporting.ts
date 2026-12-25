@@ -4,6 +4,7 @@ import { getErrorStatus, isNetworkError as isSharedNetworkError } from '@boardse
 import { isDeadDatabaseHandleError, SchemaNewerThanAppError } from '@boardsesh/offline-sync';
 import { addBreadcrumbToSentry, captureToSentry, type ErrorReportContext } from './sentry';
 import { isBackendUnavailableError } from './connectivity/backend-unavailable-error';
+import { holdsComment } from './comments/holds-comment';
 import { noteDatabaseHandleFailure } from '../db/dead-handle';
 import { SCHEMA_NEWER_REPORT_KIND } from '../db/schema-downgrade';
 import { captureToObserve } from './observe-runtime';
@@ -47,6 +48,11 @@ export function reportError(error: unknown, context?: ErrorReportContext): void 
   // no-op without a DSN, which would make the whole recovery path untestable in
   // development. Never throws, so it cannot turn a handled error into a crash.
   noteDatabaseHandleFailure(error, 'report');
+  // Here and not in `reportHandledError`, so that no other way in can leak one. The server has its own logs of
+  // what failed, without the words.
+  if (holdsComment(error)) {
+    return;
+  }
   captureToSentry(error, context);
   captureToObserve(error);
 }
@@ -196,6 +202,8 @@ const breadcrumbedDiscoveryThrottles = new WeakSet<object>();
  *   - expected beta-attach validation rejections are dropped entirely,
  *   - expected board-account credential rejections (wrong password, already
  *     linked, rate-limited) are dropped entirely — already surfaced as a toast,
+ *   - failed requests with a comment in them are dropped entirely, by
+ *     `reportError` itself: the message of the error has the climber's words,
  *   - duplicate-board create refusals are dropped entirely — the rejection names
  *     the existing board and the caller uses it,
  *   - GraphQL validation failures (GRAPHQL_VALIDATION_FAILED: this bundle asked

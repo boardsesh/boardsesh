@@ -68,7 +68,7 @@ The list they came from, in the order of its cards. Never another climb, and nev
   back down is a changed mind. ✕ and Android's Back always close.
   There is no iOS back swipe on this screen.
 - **No swipe and no tap on a video lights a wall.** Only **Put on board** on the climb's sheet does.
-- The pages don't move while one is busy: getting a file, sharing to Instagram, deleting.
+- The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
 
 ## Likes
 
@@ -100,6 +100,11 @@ that is the heart's job. Who may like what, and what the server does with it, is
   tap. With Reduce Motion the heart fades in and out and does not grow.
 - **The notice** "Sam liked your video on Left Hand First" opens the video, or its climb when it can't be watched.
 
+## Comments
+
+Under the heart, when `climb-video-comments` is on for them. They open over the lower half, and the video goes on
+above them. All of it is in [video-comments.md](video-comments.md#in-the-app).
+
 ## Without seeing it, or without motion
 
 - The video has two named actions, **Next video** and **Previous video**. On the last video the first one is **Last
@@ -124,6 +129,7 @@ In `packages/mobile/src/components/video-player/`:
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
 | The heart, the double tap, the heart that comes up | `use-like-video.ts`, `like-button.ts`, `LikeBurst.tsx` |
 | Which likes this phone knows | `lib/climb-videos/video-likes.ts`, `use-video-like.ts` |
+| The comments | `components/video-comments/`, which `PagedVideo.tsx` has through `use-video-comments.tsx` |
 
 Stories: `video-pager--*`, and `video-screen--liked`, `--not-liked-with-count`, `--big-count` and
 `--like-burst`, in the story index of a development build.

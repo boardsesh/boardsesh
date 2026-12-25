@@ -215,6 +215,48 @@
       "delete": "No se pudo eliminar el comentario",
       "reply": "No se pudo publicar la respuesta",
       "loadReplies": "No se pudieron cargar las respuestas"
+    },
+    "refused": {
+      "words": "Esto no se puede publicar. Cambia las palabras e inténtalo de nuevo.",
+      "off": "Los comentarios en los vídeos están desactivados ahora mismo.",
+      "stopped": "Ahora mismo no puedes comentar en los vídeos."
+    },
+    "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
+    "offline": "No tienes conexión. Publícalo cuando tengas cobertura.",
+    "options": "Opciones del comentario",
+    "hideReplies": "Ocultar respuestas",
+    "showMore": "Mostrar más",
+    "loadFailed": "No se han cargado los comentarios.",
+    "replyingTo": "Respondes a {{name}}",
+    "replyingToUnknown": "Respondes a un comentario",
+    "stopReplying": "Dejar de responder",
+    "deleteAsk": {
+      "title": "¿Eliminar este comentario?",
+      "body": "Desaparece para todo el mundo.",
+      "bodyWithReplies": "Desaparece para todo el mundo. Las respuestas se quedan.",
+      "failed": "No se ha eliminado. Inténtalo de nuevo."
+    },
+    "remove": {
+      "action": "Quitar de tu vídeo",
+      "title": "¿Quitar este comentario?",
+      "body": "Desaparece para todo el mundo. No avisamos a {{name}}.",
+      "bodyWithReplies": "Desaparece para todo el mundo. Las respuestas se quedan. No avisamos a {{name}}.",
+      "bodyUnknown": "Desaparece para todo el mundo. No avisamos a quien lo escribió.",
+      "bodyUnknownWithReplies": "Desaparece para todo el mundo. Las respuestas se quedan. No avisamos a quien lo escribió.",
+      "confirm": "Quitar",
+      "failed": "No se ha quitado. Inténtalo de nuevo."
+    },
+    "report": {
+      "title": "Denunciar comentario",
+      "reason": {
+        "abuse": "Odio, amenazas o acoso",
+        "sexual": "Desnudos o sexo",
+        "childOrPrivate": "Sobre un menor, o datos privados",
+        "spam": "Spam",
+        "other": "Otra cosa"
+      },
+      "sent": "Gracias. No volverás a ver este comentario.",
+      "wasGone": "Este comentario ya no está."
     }
   },
   "vote": {

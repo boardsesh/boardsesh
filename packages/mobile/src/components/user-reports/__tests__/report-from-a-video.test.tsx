@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { app } from '../../video-player/__tests__/fake-app';
 import { list } from '../../video-player/__tests__/fake-list';
@@ -173,6 +173,14 @@ describe('reporting and blocking the climber at once', () => {
     expect([isWatching(), menu().includes('Block Kim'), closed.mock.calls.length]).toEqual([false, false, 0]);
     await tap('Done');
     expect([goneVideos.get().has('kim'), closed.mock.calls.length]).toEqual([true, 1]);
+  });
+
+  it('keeps the page away behind the sheet by itself, whatever other screens know of the block', async () => {
+    await sendBoth();
+    act(() => goneVideos.clear());
+    expect([isWatching(), text().includes('Kim is blocked.')]).toEqual([false, true]);
+    await tap('Done');
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the player open when the block lands after they swiped on, and hides the others of theirs in the list', async () => {

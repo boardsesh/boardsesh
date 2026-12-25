@@ -57,6 +57,8 @@ export type ShownVideo = {
   posterUrl: string | null;
   /** As its list had it. `useVideoLike` has the one that counts now. */
   like: VideoLike;
+  /** Also as its list had it, for `useVideoCommentCount`. */
+  commentCount: number;
   /** While this phone's queue has it. It has the file, so the video plays from here until it is live. */
   post: PostView | null;
 };
@@ -113,6 +115,8 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   hasAudio: row?.hasAudio ?? null,
   posterUrl: row?.posterUrl ?? null,
   like: row ? { liked: row.viewerLiked, count: row.likeCount } : NO_LIKES,
+  // A list kept by an older app has no comments.
+  commentCount: row?.commentCount ?? 0,
   post,
 });
 

@@ -1314,6 +1314,48 @@
       "delete": "Impossibile eliminare il commento",
       "reply": "Impossibile pubblicare la risposta",
       "loadReplies": "Impossibile caricare le risposte"
+    },
+    "refused": {
+      "words": "Questo testo non si può pubblicare. Cambia le parole e riprova.",
+      "off": "I commenti sui video sono disattivati al momento.",
+      "stopped": "Al momento non puoi commentare i video."
+    },
+    "busy": "Troppo in una volta. Riprova tra un minuto.",
+    "offline": "Sei offline. Pubblicalo quando hai segnale.",
+    "options": "Opzioni del commento",
+    "hideReplies": "Nascondi le risposte",
+    "showMore": "Mostra altro",
+    "loadFailed": "I commenti non si sono caricati.",
+    "replyingTo": "Rispondi a {{name}}",
+    "replyingToUnknown": "Rispondi a un commento",
+    "stopReplying": "Smetti di rispondere",
+    "deleteAsk": {
+      "title": "Eliminare questo commento?",
+      "body": "Sparisce per tutti.",
+      "bodyWithReplies": "Sparisce per tutti. Le risposte restano.",
+      "failed": "Non è stato eliminato. Riprova."
+    },
+    "remove": {
+      "action": "Togli dal tuo video",
+      "title": "Togliere questo commento?",
+      "body": "Sparisce per tutti. {{name}} non lo saprà.",
+      "bodyWithReplies": "Sparisce per tutti. Le risposte restano. {{name}} non lo saprà.",
+      "bodyUnknown": "Sparisce per tutti. Chi l’ha scritto non lo saprà.",
+      "bodyUnknownWithReplies": "Sparisce per tutti. Le risposte restano. Chi l’ha scritto non lo saprà.",
+      "confirm": "Togli",
+      "failed": "Non è stato tolto. Riprova."
+    },
+    "report": {
+      "title": "Segnala il commento",
+      "reason": {
+        "abuse": "Odio, minacce o bullismo",
+        "sexual": "Nudità o sesso",
+        "childOrPrivate": "Su un minore, o dati privati",
+        "spam": "Spam",
+        "other": "Altro"
+      },
+      "sent": "Grazie. Non vedrai più questo commento.",
+      "wasGone": "Questo commento non c’è già più."
     }
   },
   "vote": {
