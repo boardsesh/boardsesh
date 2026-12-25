@@ -387,10 +387,10 @@ The phone keeps one entry per account: seen, or the date it was found too new by
 
 **What it says.** The number of climbs comes from the list on the phone. If that has not loaded after three quiet moments, the sheet opens without a number, and it never says zero. A climber with nothing on the list gets "The heart is now a bookmark", because the heart is gone for them too. One line says that Liked Climbs now shows the climbs they gave five stars. Its name in each language has to match the list's (`climb-later-intro-words.test.ts`). The line on who can see the list is only in the version without favorites, to keep the other one short.
 
-**Seen** is written when the sheet is on screen, or when one of its buttons is tapped. If the app closes before that, it comes back at the next launch. A sheet that has not come up after 4 seconds is taken down, does not count, and is tried again.
+**Seen** is written when the sheet is on screen, or when one of its buttons is tapped. If the app closes before that, it comes back at the next launch. A sheet that has not come up after 4 seconds is taken down and does not count. It is tried once more, and after that at the next launch.
 
 Known limits:
 
-- React Native does not say when an `Alert.alert` is open. `useConfirm` and `useChoose` are counted (`lib/open-dialogs.ts`), direct alerts are not. On iOS the phone refuses a sheet over an alert, and the introduction tries again. On Android it can open over one.
+- React Native does not say when an `Alert.alert` is open. `useConfirm` and `useChoose` are counted (`lib/open-dialogs.ts`), direct alerts are not. On iOS an alert has a window of its own above the app (`RCTAlertController.mm`), so the introduction most likely opens underneath, counts as seen, and is there when the alert closes. On Android it can open over the alert. This is read from the source, not seen on a device.
 - The Chinese translation dialog does not check whether the introduction came first. A climber who switches to Chinese right after it gets both in one launch.
 - The invitation sheet is only offered in an account's first 24 hours. An account made on the last day before the date can lose one launch of that to the introduction.

@@ -437,15 +437,23 @@ describe('being seen', () => {
     expect(track.mock.calls.filter(([name]) => name === SHOWN[0])).toHaveLength(1);
   });
 
-  it('is still owed in the same launch when the phone never put the sheet up', async () => {
+  it('tries twice when the phone never puts the sheet up, and then waits for the next launch', async () => {
+    await launch();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await quietMoment();
+      expect(isUp()).toBe(true);
+      await passMs(CLIMB_LATER_INTRO_PRESENT_MS);
+      dismissed();
+      await passMs(0);
+    }
+    // Not after a change of tabs either, which starts every wait again.
+    await change({ segments: ['(tabs)', 'home'] });
+    await passMs(60_000);
+    expect(isUp()).toBe(false);
+    expect(track).not.toHaveBeenCalled();
     await launch();
     await quietMoment();
-    await passMs(CLIMB_LATER_INTRO_PRESENT_MS);
-    dismissed();
-    await passMs(0);
-    await quietMoment();
     expect(isUp()).toBe(true);
-    expect(track).not.toHaveBeenCalled();
   });
 
   it('comes back when another sheet takes its place before it was on screen', async () => {

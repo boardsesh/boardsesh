@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { climbLaterIntroResolved, climbLaterIntroShown, type ClimbLaterIntroChoice } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
-import { markClimbLaterIntroSeen } from '../../lib/climb-later/climb-later-intro-state';
+import { markClimbLaterIntroSeen, noteClimbLaterIntroUnseen } from '../../lib/climb-later/climb-later-intro-state';
 import type { ClimbLaterIntroContent } from '../../lib/climb-later/climb-later-intro-rule';
 import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { ModalSheet } from '../ModalSheet';
@@ -25,10 +25,11 @@ export const CLIMB_LATER_INTRO_PRESENT_MS = 4000;
  * of its buttons is tapped, and never before: a climber who closes the app first
  * is still owed it.
  *
- * iOS drops a sheet without a word when a system alert is up. `onPresented` needs
- * the size SwiftUI gives the sheet's content (a sheet with a header and no footer
- * has none of its own), so such a sheet never counts. It is taken down again, or
- * the app would think a sheet is open for as long as it runs.
+ * The phone can refuse a sheet without a word, when something else is already
+ * presented from the app's own window. `onPresented` needs the size SwiftUI gives
+ * the sheet's content (a sheet with a header and no footer has none of its own),
+ * so a refused sheet never counts. It is taken down again, or the app would think
+ * a sheet is open for as long as it runs. The gate tries twice in a launch.
  */
 export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterIntroPromptProps) {
   const [isVisible, setVisible] = useState(true);
@@ -91,20 +92,27 @@ export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterInt
     setVisible(false);
   }, [noteShown, resolve]);
 
-  const handleFullyDismissed = useCallback(() => {
+  const leave = useCallback(() => {
+    if (!isShown.current) {
+      noteClimbLaterIntroUnseen(userId);
+    }
     onGone();
+  }, [onGone, userId]);
+
+  const handleFullyDismissed = useCallback(() => {
+    leave();
     // Only now: a page pushed under a sheet that is still going down can leave
     // iOS with neither on screen.
     if (opensList.current) {
       opensList.current = false;
       router.push(smartPlaylistHref('CLIMB_LATER', 'intro'), { withAnchor: true });
     }
-  }, [onGone]);
+  }, [leave]);
 
   const handleDisplaced = useCallback(() => {
     resolve('replaced');
-    onGone();
-  }, [onGone, resolve]);
+    leave();
+  }, [leave, resolve]);
 
   return (
     <ModalSheet

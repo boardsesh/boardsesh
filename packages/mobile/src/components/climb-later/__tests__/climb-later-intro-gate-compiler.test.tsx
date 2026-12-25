@@ -62,6 +62,7 @@ const { ClimbLaterIntroGate } = compiled('../ClimbLaterIntroGate.tsx', {
   },
 }) as { ClimbLaterIntroGate: React.ComponentType };
 const markSeen = introState.markClimbLaterIntroSeen as (userId: string) => void;
+const noteUnseen = introState.noteClimbLaterIntroUnseen as (userId: string) => void;
 
 beforeEach(() => {
   stored.clear();
@@ -91,6 +92,15 @@ it('hears that the account is settled while it waits, with nothing else to rende
   expect(stopped).not.toHaveBeenCalled();
   act(() => markSeen('ana'));
   expect(stopped).toHaveBeenCalledTimes(1);
+});
+
+it('hears the second try fail, and gives up for the launch', () => {
+  render(React.createElement(ClimbLaterIntroGate));
+  act(() => noteUnseen('ana'));
+  expect(stopped).not.toHaveBeenCalled();
+  act(() => noteUnseen('ana'));
+  expect(stopped).toHaveBeenCalledTimes(1);
+  expect(stored.size).toBe(0);
 });
 
 it('stops watching when an account turns out to be too new', () => {

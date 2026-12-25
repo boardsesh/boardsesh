@@ -15,6 +15,10 @@ const SEEN = 'seen';
 let storage: IntroStorage | null | undefined;
 /** Seen in this launch, so a phone that cannot store it does not show the sheet twice in a row. */
 const seenThisLaunch = new Set<string>();
+/** How often the sheet opened in this launch and was gone before it was on screen. */
+const unseenTries = new Map<string, number>();
+/** A phone that has refused the sheet this often is left alone until the next launch. */
+const MAX_UNSEEN_TRIES = 2;
 const listeners = new Set<() => void>();
 
 function getStorage(): IntroStorage | null {
@@ -34,14 +38,21 @@ function settle(userId: string, answer: string): void {
   } catch {
     // Not remembered. The next launch asks again.
   }
+  tellListeners();
+}
+
+function tellListeners(): void {
   for (const listener of listeners) {
     listener();
   }
 }
 
-/** Nothing is owed to this account here. True as well when the phone's storage cannot be read: never nag. */
+/**
+ * Nothing is owed to this account here, or nothing more in this launch. True as
+ * well when the phone's storage cannot be read: never nag.
+ */
 export function isClimbLaterIntroSettled(userId: string): boolean {
-  if (seenThisLaunch.has(userId)) {
+  if (seenThisLaunch.has(userId) || (unseenTries.get(userId) ?? 0) >= MAX_UNSEEN_TRIES) {
     return true;
   }
   const store = getStorage();
@@ -60,6 +71,12 @@ export function isClimbLaterIntroSettled(userId: string): boolean {
 export function markClimbLaterIntroSeen(userId: string): void {
   seenThisLaunch.add(userId);
   settle(userId, SEEN);
+}
+
+/** The sheet went before it was on screen. Never stored, so the next launch still owes it. */
+export function noteClimbLaterIntroUnseen(userId: string): void {
+  unseenTries.set(userId, (unseenTries.get(userId) ?? 0) + 1);
+  tellListeners();
 }
 
 /** The account was made after the change: its date need not be read again. */
@@ -89,5 +106,6 @@ export function useClimbLaterIntroSettled(userId: string): boolean {
 export function resetClimbLaterIntroStateForTests(testStorage?: IntroStorage | null): void {
   storage = testStorage;
   seenThisLaunch.clear();
+  unseenTries.clear();
   listeners.clear();
 }

@@ -14,12 +14,16 @@ const sheet = vi.hoisted(() => ({ latest: null as SheetProps | null }));
 const track = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
 const markSeen = vi.hoisted(() => vi.fn());
+const noteUnseen = vi.hoisted(() => vi.fn());
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-router', () => ({ router: { push } }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../lib/analytics', () => ({ track }));
-vi.mock('../../../lib/climb-later/climb-later-intro-state', () => ({ markClimbLaterIntroSeen: markSeen }));
+vi.mock('../../../lib/climb-later/climb-later-intro-state', () => ({
+  markClimbLaterIntroSeen: markSeen,
+  noteClimbLaterIntroUnseen: noteUnseen,
+}));
 vi.mock('../ClimbLaterIntroView', async () => ({
   ClimbLaterIntroView: () => null,
   useClimbLaterIntroTitle: () => 'Favorites are now Climb later',
@@ -91,6 +95,7 @@ it.each<[string, () => void]>([
   expect(isUp()).toBe(false);
   act(() => sheet.latest?.onFullyDismissed());
   expect(onGone).toHaveBeenCalledOnce();
+  expect(noteUnseen).toHaveBeenCalledExactlyOnceWith('ana');
   expect(markSeen).not.toHaveBeenCalled();
   expect(track).not.toHaveBeenCalled();
 });
@@ -108,4 +113,5 @@ it('opens the list once the sheet is gone, and says so once', () => {
     ],
   ]);
   expect(track.mock.calls).toEqual([SHOWN, resolved('see_list')]);
+  expect(noteUnseen).not.toHaveBeenCalled();
 });
