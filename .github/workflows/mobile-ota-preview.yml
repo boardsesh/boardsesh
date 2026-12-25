@@ -1,4 +1,7 @@
 name: Mobile OTA Preview (Per-PR Branch)
+# Identify attempts even when cleanup or a failed handoff never creates a sandbox.
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && format('OTA preview PR #{0}', inputs.pr) || '' }}
 
 # Publishes a PR's JS bundle to its own self-hosted OTA branch `pr-<number>` so
 # anyone on a compatible store / TestFlight binary can load it through Test a PR

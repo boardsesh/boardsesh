@@ -471,7 +471,7 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
   const lines = decided.map(({ pull, decision }) => `PR #${pull}: ${decision.reason}`);
   if (conservativeDispatches > CONSERVATIVE_ALERT_THRESHOLD) {
     lines.push(
-      `${conservativeDispatches} PRs were dispatched for a missing, unreadable, failed or stuck record; previews may not be landing.`,
+      `${conservativeDispatches} PRs were selected for a missing, unreadable, failed or stuck record; previews may not be landing.`,
     );
   }
   return {

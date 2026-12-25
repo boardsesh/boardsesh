@@ -2,8 +2,7 @@ name: DB Migration Renumber
 
 # Rebases ONE pull request onto the current `main`, moves its Drizzle migration to
 # the next free number, proves the result still applies against Postgres, and
-# force-pushes. Fanned out by db-migration-renumber-dispatch.yml whenever a
-# migration lands on main; also the manual re-run button:
+# force-pushes. Request this explicitly when main takes your number:
 #
 #   gh workflow run db-migration-renumber.yml -f pr=3957
 #

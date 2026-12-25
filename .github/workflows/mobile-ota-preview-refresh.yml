@@ -14,15 +14,18 @@ name: Refresh Mobile OTA Previews
 # default-branch publisher; forks still require a fresh maintainer authorization.
 #
 # A red run on a push posts to the Discord deploy channel from `notify`, and so does a
-# green run that dispatched more than 10 PRs for a missing, unreadable, failed or
-# stuck record: previews are then not landing at all (CONSERVATIVE_ALERT_THRESHOLD). The webhook is a
+# green run that found more than 10 PRs with a missing, unreadable, failed or
+# stuck record (CONSERVATIVE_ALERT_THRESHOLD). The webhook is a
 # Production environment secret, so `notify` declares that environment, holds no
-# token scope and runs no checked-out code. Concurrency sits on `plan` rather
+# token scope and runs no checked-out code. Concurrency sits on individual jobs rather
 # than the workflow: a `notify` parked at the environment gate must not hold the
 # refresh lane (docs/operations/production-deploy.md, "The failure mode").
 on:
   push:
     branches: [main]
+  # Re-plan deferred previews even when main goes quiet.
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,7 +35,7 @@ jobs:
   plan:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -67,6 +70,10 @@ jobs:
   dispatch:
     needs: plan
     if: needs.plan.outputs.dispatch != '' && needs.plan.outputs.dispatch != '[]'
+    # Serialize the capacity check and dispatch. A newer pending plan can replace an older one.
+    concurrency:
+      group: mobile-ota-preview-base-dispatch
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -81,7 +88,47 @@ jobs:
             const numbers = JSON.parse(process.env.DISPATCH || '[]');
             if (!Array.isArray(numbers) || !numbers.every((number) => Number.isSafeInteger(number) && number > 0))
               throw new Error('Refresh plan must be a list of PR numbers.');
-            for (const number of numbers) {
+            // A native change can stale every open PR. Until the sandbox writes
+            // its deployment the planner sees the old record on every main push.
+            const limit = 8;
+            // Filtered Actions queries stop at 1,000 even with pagination.
+            // Use closed windows so new dispatches don't shift pages while we read.
+            const runs = [];
+            const windowMs = 6 * 60 * 60 * 1000;
+            const now = Date.now();
+            for (let index = 0; index < 4; index++) {
+              const end = now - index * windowMs;
+              const created = new Date(end - windowMs).toISOString() + '..' + new Date(end).toISOString();
+              const windowRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                ...context.repo, workflow_id: 'mobile-ota-preview.yml',
+                event: 'workflow_dispatch', created, per_page: 100,
+              });
+              if (windowRuns.length >= 1000) throw new Error('Incomplete preview history. Deferring dispatch.');
+              runs.push(...windowRuns);
+            }
+            const active = new Set();
+            const lastAttempt = new Map();
+            for (const run of runs) {
+              const onMain = run.head_branch === context.payload.repository.default_branch;
+              const match = onMain
+                ? /^OTA preview PR #([1-9]\d*)$/.exec(run.display_title)
+                : /^ci-sandbox\/ota-preview\/pr-([1-9]\d*)\/\d+$/.exec(run.head_branch);
+              // Older main dispatches lack PR numbers. Let those handoffs drain.
+              if (!match && onMain && run.status !== 'completed') {
+                core.info('Waiting for legacy preview handoffs. The next refresh will recheck the plan.');
+                return;
+              }
+              if (!match) continue;
+              const pr = Number(match[1]);
+              if (run.status !== 'completed') active.add(pr);
+              lastAttempt.set(pr, Math.max(lastAttempt.get(pr) || 0, Date.parse(run.created_at)));
+            }
+            // Give untried PRs a turn before retrying failed or missing records.
+            const batch = numbers.filter(number => !active.has(number))
+              .sort((left, right) => (lastAttempt.get(left) || 0) - (lastAttempt.get(right) || 0))
+              .slice(0, Math.max(0, limit - active.size));
+            core.info(`Queueing ${batch.length} of ${numbers.length} planned previews with ${active.size} active.`);
+            for (const number of batch) {
               await github.rest.actions.createWorkflowDispatch({ ...context.repo,
                 workflow_id: 'mobile-ota-preview.yml', ref: context.payload.repository.default_branch,
                 inputs: { pr: String(number) },
@@ -118,7 +165,7 @@ jobs:
             content=$(printf '⚠️ **PR preview refresh failed** on `%s` at `%s` (plan: %s, dispatch: %s). Open PR previews may not follow this base until the next push.\n<%s>' \
               "$BRANCH" "${COMMIT_SHA:0:7}" "$PLAN_RESULT" "$DISPATCH_RESULT" "$RUN_URL")
           else
-            content=$(printf '⚠️ **PR preview records need attention**: the refresh on `%s` at `%s` re-dispatched %s PRs whose last preview record is missing, unreadable, failed or stuck. The plan log lists each PR and reason. Check the associated preview runs for GitHub API or publish errors.\n<%s>' \
+            content=$(printf '⚠️ **PR preview records need attention**: the refresh on `%s` at `%s` found %s PRs whose last preview record is missing, unreadable, failed or stuck. The plan log lists each PR and reason. Check the associated preview runs for GitHub API or publish errors.\n<%s>' \
               "$BRANCH" "${COMMIT_SHA:0:7}" "$CONSERVATIVE" "$RUN_URL")
           fi
           jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: []}}' \

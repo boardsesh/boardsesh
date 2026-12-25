@@ -3693,7 +3693,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   runner-hours (5,260 minutes), and 166 were cancelled by the next push. A PR author's own
   preview queued for 15 minutes or more behind them.
   `mobile-ota-preview-refresh.yml` now runs `scripts/mobile-ota-preview-refresh.ts`, which
-  dispatches a PR when one of these is true:
+  selects a PR for a refresh when one of these is true:
   1. The PR has no `pr-preview` deployment for task `ota-preview-pr-<number>`, its payload has no
      valid `otaPreviewBases` (the same check the gate's pin step runs), its latest status is
      `failure` or `error`, or it has sat in `in_progress`, `queued`, `pending` or no status for
@@ -3707,7 +3707,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
        alone for 2 hours while its publish runs, and after that retried at most once per
        12 hours. Each retry's reset re-marks it, so a reset that keeps failing (for example bad
        admin credentials) costs one run per PR per 12 hours. This applies to a marked record
-       whose payload is unreadable too. A PR with no deployment at all is always dispatched.
+       whose payload is unreadable too. A PR with no deployment at all is always eligible.
   2. The deployment uses a historical version-1 dual-base context. It is refreshed to the
      version-2 main-only context, retaining the reset hold while publication is in flight.
   3. A main runtime input changed between the deployment's pinned SHA and the current head.
@@ -3752,19 +3752,27 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   checks out the workflow's own commit (`github.workflow_sha`, sparse `scripts/`, no credentials),
   installs nothing, and holds only read scopes. The `dispatch` job holds `actions: write`, runs no
   checked-out code, and queues the default-branch publisher. If the current bases cannot be read,
-  the run fails instead of dispatching every PR. A PR whose own state cannot be read is dispatched.
+  the run fails instead of dispatching every PR. An unreadable PR record is eligible for refresh.
   Forks, the final historical branch import, and PRs into branches other than main are never dispatched. Fork
   heads keep the explicit maintainer authorization; a base push never authorizes fork code.
   Dispatched runs re-pin the newest bases, recheck that the PR is still open at the same head, and
   reset the branch because the bases changed. Per-PR lanes coalesce pending refreshes, and a PR
   push that replaces a queued refresh still detects changed bases through the gate. There is no
-  global preview runner cap.
+  limit on direct PR previews or individual manual requests.
+  The refresh dispatcher checks the past 24 hours of publisher dispatches before queuing
+  work in four six-hour windows to stay below GitHub’s 1,000-result limit per search.
+  It counts each active PR once across main handoffs and sandbox builds, subtracts that
+  count from a budget of eight and skips those PRs. Main run titles include the PR number
+  so a failed handoff also counts as an attempt. PRs without a recent attempt go first,
+  followed by the oldest attempts. A push to main or
+  the hourly schedule at minute 23 rechecks deferred work against the latest records.
+  This limits automatic refreshes when a native change affects many open PRs at once.
   A failed refresh on a push to main posts to the Discord deploy channel from a
   `notify` job. So does a
-  green run that dispatched more than 10 PRs for a missing, unreadable, failed or stuck record
+  green run that found more than 10 PRs with a missing, unreadable, failed or stuck record
   (`conservative` in the plan output). The plan log names the PRs and their reasons. The
   webhook is a `Production` environment secret, so `notify` declares that environment and holds no
-  token scope. The refresh lane's concurrency group sits on `plan`, not the workflow, so a `notify`
+  token scope. Separate concurrency groups serialize planning and dispatch, so a `notify`
   parked at the environment gate cannot hold it.
   To inspect availability from a laptop, use the fingerprint a native build baked:
   `vp run mobile:ota-surf-doctor -- --platform ios --runtime-version <hash>` (take `<hash>` from that

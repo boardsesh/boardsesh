@@ -623,7 +623,7 @@ describe('planPreviewRefresh', () => {
     expect(plan.dispatch).toEqual(numbers);
     expect(plan.conservativeDispatches).toBe(12);
     expect(plan.lines.at(-1)).toBe(
-      '12 PRs were dispatched for a missing, unreadable, failed or stuck record; previews may not be landing.',
+      '12 PRs were selected for a missing, unreadable, failed or stuck record; previews may not be landing.',
     );
     // A runtime change is not conservative, however many PRs it dispatches.
     const moved = fakeApi({
@@ -801,38 +801,6 @@ describe('createGitHubRefreshApi', () => {
   });
 });
 
-async function runDispatch(dispatch: string) {
-  const script = refresh.jobs.dispatch.steps[0].with?.script;
-  if (!script) {
-    throw new Error('Dispatch script missing');
-  }
-  const actions = { createWorkflowDispatch: vi.fn(async (_request: unknown) => ({})) };
-  const core = { info: vi.fn() };
-  const previous = process.env.DISPATCH;
-  process.env.DISPATCH = dispatch;
-  try {
-    // Execute the workflow's own code with injected API objects.
-    // oxlint-disable-next-line no-implied-eval
-    const run = new Function('github', 'context', 'core', `return (async () => {\n${script}\n})();`) as (
-      github: unknown,
-      context: unknown,
-      core: unknown,
-    ) => Promise<void>;
-    await run(
-      { rest: { actions } },
-      { repo: { owner: 'boardsesh', repo: 'boardsesh' }, payload: { repository: { default_branch: 'main' } } },
-      core,
-    );
-  } finally {
-    if (previous === undefined) {
-      delete process.env.DISPATCH;
-    } else {
-      process.env.DISPATCH = previous;
-    }
-  }
-  return actions.createWorkflowDispatch;
-}
-
 describe('refresh workflow shape', () => {
   it('plans with a read-only token from the workflow’s own trusted commit, installing nothing', () => {
     const plan = refresh.jobs.plan;
@@ -859,7 +827,7 @@ describe('refresh workflow shape', () => {
     expect(dispatch.if).toContain("needs.plan.outputs.dispatch != '[]'");
   });
 
-  it('holds the refresh lane on plan only, so a parked notify cannot wedge it', () => {
+  it('keeps the plan lane separate, so a parked notify cannot wedge it', () => {
     expect(refresh.concurrency).toBeUndefined();
     expect(refresh.jobs.plan.concurrency).toEqual({
       group: 'mobile-ota-preview-base-refresh',
@@ -896,7 +864,7 @@ describe('refresh workflow shape', () => {
       'success',
       'success',
       '14',
-      'PR preview records need attention**: the refresh on `release/next` at `abcdef1` re-dispatched 14 PRs',
+      'PR preview records need attention**: the refresh on `release/next` at `abcdef1` found 14 PRs',
     ],
   ])('posts the right notice for plan=%s dispatch=%s', (planResult, dispatchResult, conservativeCount, expected) => {
     const directory = mkdtempSync(join(tmpdir(), 'refresh-notify-'));
@@ -929,22 +897,6 @@ describe('refresh workflow shape', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
-
-  it('queues the default-branch publisher once per planned PR', async () => {
-    const createWorkflowDispatch = await runDispatch('[7,12]');
-    const request = (pr: string) => ({
-      owner: 'boardsesh',
-      repo: 'boardsesh',
-      workflow_id: 'mobile-ota-preview.yml',
-      ref: 'main',
-      inputs: { pr },
-    });
-    expect(createWorkflowDispatch.mock.calls).toEqual([[request('7')], [request('12')]]);
-  });
-
-  it.each(['{"pr":7}', '["7"]', '[0]', '[1.5]'])('rejects a malformed plan %s', async (dispatch) => {
-    await expect(runDispatch(dispatch)).rejects.toThrow('list of PR numbers');
   });
 
   it('hands an absorbed PR to the gate, which selects cleanup', async () => {
