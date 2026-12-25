@@ -11,7 +11,10 @@ import {
 const MAX_LISTS_DEPTH = 3;
 const LIST_FIELDS: ReadonlySet<string> = new Set(['fields', 'interfaces', 'possibleTypes', 'inputFields']);
 
-/** The limit on an introspection's depth, with the errors of graphql-js's `MaxIntrospectionDepthRule`. */
+/**
+ * The limit on an introspection's depth. In a document without fragment cycles it
+ * gives the errors of graphql-js's `MaxIntrospectionDepthRule`.
+ */
 export function introspectionDepthRule(context: ValidationContext): ASTVisitor {
   const depthOfFragments = new Map<string, number>();
 

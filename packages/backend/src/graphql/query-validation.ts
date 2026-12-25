@@ -14,10 +14,15 @@ import {
 } from 'graphql';
 import type { Plugin } from 'graphql-yoga';
 import { resolveClientIdentity } from '../services/client-usage';
+import { introspectionCostError } from './introspection-cost';
 import { introspectionDepthRule } from './introspection-depth-rule';
 import { documentForMergeRule } from './merge-rule-document';
 import { logRefusedRequest, type RefusedRequest } from './refused-request-log';
 import { MAX_OPERATION_CHARACTERS, MAX_OPERATION_LINES, MAX_OPERATION_TOKENS } from './request-limits';
+import { conflictingFields, firstNodes, shortErrors, withoutLocations } from './validation-errors';
+
+/** Most conflicts an answer names. */
+const MAX_CONFLICTS = 10;
 
 function reportLimitError(context: ValidationContext | null, error: GraphQLError): void {
   if (!context) {
@@ -52,7 +57,8 @@ function isRule(rule: ValidationRule, graphqlRule: ValidationRule): boolean {
 }
 
 /**
- * `engineValidate` with the operation limits. The merge rule's errors come only when there are no others.
+ * `engineValidate` with the operation limits. The cost of an introspection is checked when
+ * nothing else is wrong, and the merge rule runs after that.
  *
  * It uses the engine's function and the engine's own merge rule: graphql-js refuses a schema
  * that another copy of it made, and the web's proofs load a second one.
@@ -63,12 +69,20 @@ function validateWithLimits(engineValidate: Validate): Validate {
     const otherRules = rules
       .filter((rule) => !isRule(rule, OverlappingFieldsCanBeMergedRule))
       .map((rule) => (isRule(rule, MaxIntrospectionDepthRule) ? introspectionDepthRule : rule));
-    const errors = engineValidate(schema, document, [...otherRules, ...operationLimitRules], options, typeInfo);
-    if (errors.length > 0 || !mergeRule) {
-      return errors;
+    const copy = withoutLocations(document);
+    const errors = engineValidate(schema, copy, [...otherRules, ...operationLimitRules], options, typeInfo);
+    if (errors.length > 0) {
+      return shortErrors(errors, firstNodes);
     }
-    // The merge rule needs an otherwise valid document.
-    return engineValidate(schema, documentForMergeRule(document), [mergeRule], options, typeInfo);
+    // These two need an otherwise valid document.
+    const costError = introspectionCostError(schema, document);
+    if (costError || !mergeRule) {
+      return costError ? [costError] : [];
+    }
+    const conflictOptions = { ...options, maxErrors: MAX_CONFLICTS };
+    const conflicts = engineValidate(schema, documentForMergeRule(copy), [mergeRule], conflictOptions, typeInfo);
+    // graphql-js adds one more, which says that it stopped there.
+    return shortErrors(conflicts.slice(0, MAX_CONFLICTS), conflictingFields);
   };
 }
 
