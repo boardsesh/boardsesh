@@ -4,6 +4,7 @@ import {
   type ApiErrorResponse,
   type MeResponse,
 } from '@boardsesh/public-api';
+import { isGoogleProfilePhotoHost } from '../../lib/avatar-url';
 import { staticPathToMediaRedirect } from '../../lib/media-url';
 
 /**
@@ -184,15 +185,16 @@ export function parseBearerAuthorization(header: string | undefined): ParsedBear
  * shares no picture, so it has none.
  */
 const SIGN_IN_PROVIDER_IMAGE_HOSTS: ReadonlyArray<(hostname: string) => boolean> = [
-  (hostname) => /^lh\d+\.googleusercontent\.com$/.test(hostname),
+  isGoogleProfilePhotoHost,
   (hostname) => hostname === 'platform-lookaside.fbsbx.com' || hostname.endsWith('.fbcdn.net'),
 ];
 
 /**
  * Only a URL on our own media host or a sign-in provider's image host, over
- * https, with no credentials and no port. A climber can type any URL into
- * their profile, and an app that fetches avatars on its server must never be
- * pointed at an internal host or its own cloud metadata service.
+ * https, with no credentials and no port. An older profile can hold any URL
+ * (`acceptedAvatarUrl` only checks new ones), and an app that fetches avatars
+ * on its server must never be pointed at an internal host or its own cloud
+ * metadata service.
  */
 function isServableAvatarUrl(candidate: string, mediaBaseUrl: string | null): boolean {
   if (!URL.canParse(candidate)) {
