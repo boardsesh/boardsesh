@@ -141,7 +141,7 @@ function renderShelf(fitting: number, saves: ClimbLaterSave[], totalCount = fitt
     <ClimbsClimbLaterShelf
       board={board}
       userId="ana"
-      fitting={{ scope: 'here', boardInput, angle: 40, climbs: range(fitting).map(climb), totalCount }}
+      fitting={{ boardInput, angle: 40, climbs: range(fitting).map(climb), totalCount }}
       awaitingSight
       {...props}
     />,

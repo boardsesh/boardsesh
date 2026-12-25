@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import {
@@ -13,8 +13,6 @@ export const FITTING_CLIMB_LATER_VIEW: PlaylistClimbsView = { onlyActiveBoard: t
 
 /** The first page of the saved climbs that fit one board, at one angle. */
 export type FittingClimbLater = {
-  /** The climber and board it was read for (`climbLaterShelfScope`). */
-  scope: string;
   /** The board as the request named it, so the player pages the same list. */
   boardInput: SmartPlaylistActiveBoardInput;
   angle: number;
@@ -23,11 +21,6 @@ export type FittingClimbLater = {
   /** Every saved climb that fits, past this page too. */
   totalCount: number;
 };
-
-/** One climber on one board, whatever its angle. */
-export function climbLaterShelfScope(userId: string, board: UserBoard): string {
-  return [userId, board.boardType, board.layoutId, board.sizeId, board.setIds].join('|');
-}
 
 /** The climbs the way they were saved, by the same rule as the rows of the list's own screen. */
 export function asSavedOnBoard(
@@ -43,18 +36,16 @@ export function asSavedOnBoard(
  * through the shared smart-list query, so the offline read, the cached pages and
  * their upkeep are the ones the list's own screen uses.
  *
- * After an angle change the last answer stays until the new one lands, so the
- * shelf does not blink. Another board or climber starts from nothing.
+ * Only ever the answer for this climber, board and angle. An older one could hold
+ * climbs sent since, and its cards would queue at an angle the wall has left.
  */
 export function useFittingClimbLater({
   board,
   userId,
-  scope,
   enabled,
 }: {
   board: UserBoard | null | undefined;
   userId: string | null;
-  scope: string | null;
   enabled: boolean;
 }): { fitting: FittingClimbLater | null; failed: boolean } {
   const boardInput = useMemo<SmartPlaylistActiveBoardInput | undefined>(
@@ -80,22 +71,16 @@ export function useFittingClimbLater({
     activeBoardInput: boardInput,
   });
   const firstPage = enabled && !query.isPlaceholderData ? query.data?.pages[0] : undefined;
-  const answer = useMemo<FittingClimbLater | null>(() => {
-    if (!firstPage || !scope || !board || !boardInput) {
+  const fitting = useMemo<FittingClimbLater | null>(() => {
+    if (!firstPage || !board || !boardInput) {
       return null;
     }
     return {
-      scope,
       boardInput,
       angle: board.angle,
       climbs: asSavedOnBoard(firstPage.climbs as Climb[], board),
       totalCount: firstPage.totalCount,
     };
-  }, [firstPage, scope, board, boardInput]);
-  const [lastAnswer, setLastAnswer] = useState<FittingClimbLater | null>(null);
-  if (answer !== null && answer !== lastAnswer) {
-    setLastAnswer(answer);
-  }
-  const fitting = answer ?? (lastAnswer?.scope === scope ? lastAnswer : null);
+  }, [firstPage, board, boardInput]);
   return { fitting, failed: fitting === null && query.isError };
 }

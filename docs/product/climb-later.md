@@ -183,9 +183,11 @@ Climbs heads its list with up to six saved climbs, once a day, until the climber
 
 The day is used up when half the shelf has been on screen with Climbs in front, not when it is drawn. A visit that goes on only moves `lastSeenAt`, so one that runs past midnight leaves the next day unused. A phone clock moved back is not a visit. All 30-minute figures are guesses.
 
-**When it is judged.** When Climbs gains focus, when the app returns from the background, and when the board or the climber changes. Never in between, so it does not leave for the time while the climber is looking. The time away counts from when they left Climbs, not from when the shelf came up.
+**When it is judged.** When Climbs gains focus, when the app returns from the background, and when the board, its angle or the climber changes. Never in between, so it does not leave for the time while the climber is looking. The time away counts from when they left Climbs, not from when the shelf came up.
 
-**Nothing jumps.** The shelf comes in with the rows. If its climbs arrive later than 600 ms after the rows, or once the list has been scrolled, it waits for the next visit to Climbs, with the answer cached. So on a slow connection the first look of the day can go without it. A board switch draws it with the new board's rows. An angle change keeps the old cards until the new ones are read.
+**Nothing jumps.** The shelf comes in with the rows. If its climbs arrive later than 600 ms after the rows, or when the list is not at its top (`isAtTop` in `use-list-chrome-clearance.ts`), it waits for the next visit to Climbs, with the answer cached. So on a slow connection the first look of the day can go without it. A shelf whose visit is over stays while the list is scrolled down, and goes at the next judgement at the top. That does not make the visit longer.
+
+**Only climbs still saved, at the wall's angle.** The cards are the answer for this climber, board and angle, or nothing. After an angle change the shelf is gone until the new list is read, which counts as landing again, and it stays away when that read fails. When the last fitting climb is sent or taken off, the shelf goes at once. Above scrolled rows that moves them up by the shelf's height, once: keeping the space would leave a hole at the top of the list.
 
 **A name in search** puts it away and it returns when the name is cleared. Filters do not.
 
@@ -193,4 +195,4 @@ The day is used up when half the shelf has been on screen with Climbs in front, 
 
 **The climbs** come from `smartPlaylist(type: CLIMB_LATER)` with `onlyActiveBoard`, the same query, cache and offline read as the list's "Fits my board". They open at the wall's angle and the way round they were saved; "saved at 40°" shows when that angle is another one. With nothing saved, or once hidden, nothing is read. The last tile, **See all**, counts the saves on every board and shows when there are more than the cards.
 
-**With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up.
+**With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up: up to 600 ms with rows on screen, 2 seconds without, and not at all while the saves load with no signal. That happens once per board. After they were let through, a later look for the shelf can bring it up, but does not take them away first.

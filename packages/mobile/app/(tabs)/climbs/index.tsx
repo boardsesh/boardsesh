@@ -312,14 +312,14 @@ function ClimbListInner() {
     onScroll: handleListScroll,
     onCommitLayoutEffect: handleListCommitLayout,
     resetScrollToTop,
+    isAtTop,
   } = useListChromeClearance({
     initialHeight: insets.top + 60,
     topOffset: listTopOffset,
     listRef: climbListRef,
     onScroll: hideOnScroll,
   });
-  // Dedup across pages: the same climb can repeat when a page boundary shifts
-  // between fetches.
+  // Dedup across pages: the same climb can repeat when a page boundary shifts between fetches.
   const visibleClimbs = useMemo(() => {
     const seenUuids = new Set<string>();
     const climbs: Climb[] = [];
@@ -350,7 +350,7 @@ function ClimbListInner() {
       loadedCount: visibleClimbs.length,
       fetchNextPage,
     });
-  const climbsOnboarding = useClimbsOnboarding(activeBoard, visibleClimbs.length, { name, visibleRowsStore });
+  const climbsOnboarding = useClimbsOnboarding(activeBoard, visibleClimbs.length, { name, isAtTop });
   const { showRevealTip, dismissRevealTip } = climbsOnboarding;
   const handleOpenBoardDetail = useCallback(() => {
     openBoardSheet();

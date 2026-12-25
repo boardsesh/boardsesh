@@ -98,11 +98,18 @@ export function useListChromeClearance({
     list?.scrollToOffset({ offset, animated: false });
   }, [listRef]);
 
+  /** Whether the list rests at its top. Read when needed: no scroll event renders anything for it. */
+  const isAtTop = useCallback(() => {
+    const lastScroll = lastScrollRef.current;
+    return lastScroll?.list !== listRef.current || lastScroll.offset <= topOffsetRef.current + TOP_SLACK;
+  }, [listRef]);
+
   return {
     chromeHeight,
     onChromeHeightChange: handleHeightChange,
     onScroll: handleScroll,
     onCommitLayoutEffect: handleCommitLayout,
     resetScrollToTop,
+    isAtTop,
   };
 }

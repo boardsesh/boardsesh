@@ -13,7 +13,6 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { climbLaterShelfShown, climbLaterShelfTapped } from '@boardsesh/analytics';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-model';
-import type { VisibleRowsStore } from '../../components/ClimbListScrollAhead';
 import { track } from '../../lib/analytics';
 import {
   climbLaterShelfTurn,
@@ -33,7 +32,7 @@ import { useAuth } from '../../providers/auth-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useIsOffline } from '../use-is-offline';
 import { useViewerUserId } from '../use-viewer-user-id';
-import { climbLaterShelfScope, useFittingClimbLater, type FittingClimbLater } from './use-fitting-climb-later';
+import { useFittingClimbLater, type FittingClimbLater } from './use-fitting-climb-later';
 
 /**
  * How long after the rows are on screen the shelf may still come in above them.
@@ -43,9 +42,9 @@ import { climbLaterShelfScope, useFittingClimbLater, type FittingClimbLater } fr
 export const CLIMB_LATER_LANDING_MS = 600;
 
 /** With no rows to push down, how long the other prompts wait for the shelf's answer. A guess. */
-export const CLIMB_LATER_ANSWER_MS = 5000;
+export const CLIMB_LATER_ANSWER_MS = 2000;
 
-/** What the last judgement came to, for one climber on one board. */
+/** What the last judgement came to, for one climber on one board at one angle. */
 type Showing = {
   scope: string;
   userId: string;
@@ -55,12 +54,18 @@ type Showing = {
   status: 'waiting' | 'up' | 'lapsed';
   /** Half of it has been on screen. */
   seen: boolean;
+  /** Its visit is over. It stays until the list is back at its top, and leaving Climbs no longer extends the visit. */
+  overstays: boolean;
 };
 
 export type ClimbsClimbLater = {
   /** The shelf heads the list; the first-connect card and the tips wait. */
   visible: boolean;
-  /** Nothing drawn, but the shelf may still turn up, or a name search covers it: the card and tips wait. */
+  /**
+   * Nothing drawn, but the shelf may still turn up, or a name search covers it: the
+   * card and tips wait. Once they were let through on this board, a later look for
+   * the shelf no longer takes them away.
+   */
   pending: boolean;
   /** The climbs to draw, or null with nothing to draw. */
   fitting: FittingClimbLater | null;
@@ -74,24 +79,47 @@ export type ClimbsClimbLater = {
 export type ClimbsListPosition = {
   /** The name typed in search. Any name puts the shelf away. */
   name: string;
-  visibleRowsStore: Pick<VisibleRowsStore, 'getFirst'>;
+  /** Whether the list rests at its top, so nothing on screen moves with what is above the rows. */
+  isAtTop: () => boolean;
 };
 
 const readHasSaves = () => climbLaterStore.getSaves().length > 0;
 
-function judged(previous: Showing | null, next: Pick<Showing, 'scope' | 'userId' | 'turn'>): Showing {
+/** The phone knows there is nothing to put on the shelf. */
+function hasNothingToShow(): boolean {
+  const status = climbLaterStore.getStatus();
+  return status === 'unsupported' || (status === 'ready' && !readHasSaves());
+}
+
+/** One climber on one board, whatever its angle. */
+const boardKeyOf = (userId: string, board: UserBoard) =>
+  [userId, board.boardType, board.layoutId, board.sizeId, board.setIds].join('|');
+
+function judged(
+  previous: Showing | null,
+  next: Pick<Showing, 'scope' | 'userId' | 'turn'>,
+  mayOverstay: boolean,
+): Showing {
   const before = previous?.scope === next.scope ? previous : null;
-  // A shelf that is up stays up while its visit goes on, or until it is seen.
-  if (before?.status === 'up' && next.turn !== null && (next.turn === 'continuing' || !before.seen)) {
-    return { ...before, turn: next.turn };
+  if (before?.status === 'up') {
+    // It stays up while its visit goes on, or until it is seen.
+    if (next.turn !== null && (next.turn === 'continuing' || !before.seen)) {
+      return { ...before, turn: next.turn, overstays: false };
+    }
+    if (mayOverstay) {
+      return { ...before, overstays: true };
+    }
   }
-  return { ...next, status: next.turn === null ? 'lapsed' : 'waiting', seen: false };
+  if (before?.status === 'lapsed' && next.turn === null) {
+    return before;
+  }
+  return { ...next, status: next.turn === null ? 'lapsed' : 'waiting', seen: false, overstays: false };
 }
 
 export function useClimbsClimbLater(
   board: UserBoard | null | undefined,
   climbCount: number,
-  { name, visibleRowsStore }: ClimbsListPosition,
+  { name, isAtTop }: ClimbsListPosition,
 ): ClimbsClimbLater {
   const { t } = useTranslation('common');
   const { showToast } = useToast();
@@ -108,37 +136,48 @@ export function useClimbsClimbLater(
   );
   // Only whether there are any, so a save does not render the Climbs screen again.
   const hasSaves = useSyncExternalStore(climbLaterStore.subscribe, readHasSaves, readHasSaves);
-  const scope = userId && board ? climbLaterShelfScope(userId, board) : null;
+  const boardKey = userId && board ? boardKeyOf(userId, board) : null;
+  // Another angle is another list, with other grades, and its cards open there.
+  const scope = boardKey && board ? `${boardKey}|${board.angle}` : null;
 
   const [showing, setShowing] = useState<Showing | null>(null);
   const current = scope !== null && showing?.scope === scope ? showing : null;
   const { fitting, failed } = useFittingClimbLater({
     board,
     userId,
-    scope,
     // Once it is due, even when it comes too late for this visit: the next one
     // has the answer at hand.
     enabled: !hidden && storeStatus === 'ready' && hasSaves && current !== null && current.turn !== null,
   });
   const totalCount = fitting?.totalCount ?? 0;
 
-  const latest = useRef({ userId, scope, showing, current, isFocused, totalCount });
-  latest.current = { userId, scope, showing, current, isFocused, totalCount };
+  const latest = useRef({ userId, boardKey, scope, showing, current, isFocused, totalCount });
+  latest.current = { userId, boardKey, scope, showing, current, isFocused, totalCount };
+  /** The boards on which the other prompts were let through. They are not taken away again for a wait. */
+  const released = useRef(new Set<string>());
 
   const judge = useCallback(() => {
-    const { userId: viewer, scope: viewerScope } = latest.current;
-    if (!viewer || !viewerScope) {
+    const { userId: viewer, boardKey: viewerBoard, scope: viewerScope } = latest.current;
+    if (!viewer || !viewerBoard || !viewerScope) {
       setShowing(null);
       return;
     }
-    const turn = climbLaterShelfTurn(readClimbLaterShelf(viewer), nowMs());
-    setShowing((previous) => judged(previous, { scope: viewerScope, userId: viewer, turn }));
-  }, []);
+    // Most climbers have nothing saved: no state for them, so no render.
+    if (hasNothingToShow()) {
+      released.current.add(viewerBoard);
+      return;
+    }
+    const record = readClimbLaterShelf(viewer);
+    const turn = climbLaterShelfTurn(record, nowMs());
+    // Rows the climber has scrolled to would jump up by the shelf's height.
+    const mayOverstay = !record.hidden && !isAtTop();
+    setShowing((previous) => judged(previous, { scope: viewerScope, userId: viewer, turn }, mayOverstay));
+  }, [isAtTop]);
 
   /** The visit lasts until the climber last had the shelf's list in front of them. */
   const keepVisit = useCallback(() => {
     const { showing: leaving } = latest.current;
-    if (leaving?.status === 'up' && leaving.seen) {
+    if (leaving?.status === 'up' && leaving.seen && !leaving.overstays) {
       noteClimbLaterShelfSeen(leaving.userId, 'continuing', nowMs());
     }
   }, []);
@@ -182,29 +221,35 @@ export function useClimbsClimbLater(
   );
 
   const isWaiting = current?.status === 'waiting';
-  const nothingToWaitFor =
-    name !== '' || failed || storeStatus === 'unsupported' || (storeStatus === 'ready' && !hasSaves);
+  const nothingToShow = failed || storeStatus === 'unsupported' || (storeStatus === 'ready' && !hasSaves);
   // Before paint again: with the climbs already cached, the shelf is there from
   // the first frame.
   useLayoutEffect(() => {
     const settle = (status: Showing['status']) =>
       setShowing((previous) => (previous === current && previous ? { ...previous, status } : previous));
-    if (current?.status === 'up' && fitting?.climbs.length === 0) {
-      settle('lapsed');
-    }
     if (!isWaiting) {
+      if (current?.status === 'lapsed' && boardKey) {
+        released.current.add(boardKey);
+      }
+      if (current?.status === 'up') {
+        // Gone at once, scrolled or not: a climb that was sent or taken off does not stay for the sake of the rows.
+        if (nothingToShow || fitting?.climbs.length === 0) {
+          settle('lapsed');
+        } else if (boardKey) {
+          released.current.delete(boardKey);
+        }
+      }
       return;
     }
-    if (nothingToWaitFor) {
+    if (nothingToShow || name !== '') {
       settle('lapsed');
       return;
     }
     if (fitting) {
       const savedAt = fitting.climbs.flatMap((climb) => saveOfListedClimb(climb)?.savedAt ?? []);
-      const isAtTop = visibleRowsStore.getFirst() === 0;
-      settle(isAtTop && hasSettledClimbLaterSave(savedAt, nowMs()) ? 'up' : 'lapsed');
+      settle(isAtTop() && hasSettledClimbLaterSave(savedAt, nowMs()) ? 'up' : 'lapsed');
     }
-  }, [current, isWaiting, nothingToWaitFor, fitting, visibleRowsStore]);
+  }, [current, isWaiting, nothingToShow, name, fitting, boardKey, isAtTop]);
 
   const hasRows = climbCount > 0;
   useEffect(() => {
@@ -216,17 +261,18 @@ export function useClimbsClimbLater(
       hasRows ? CLIMB_LATER_LANDING_MS : CLIMB_LATER_ANSWER_MS,
     );
     return () => clearTimeout(timer);
-    // Another board starts its own wait.
+    // Another board or angle starts its own wait.
   }, [isWaiting, hasRows, scope]);
 
   const isUp = current?.status === 'up' && !hidden;
   const visible = isUp && name === '' && fitting !== null && fitting.climbs.length > 0;
 
   const isViewerKnown = isGymViewerResolved(authLoading, isAuthenticated, userId ?? undefined);
-  const mayHaveSaves = storeStatus === 'loading' || (storeStatus === 'ready' && hasSaves);
+  const mayHaveSaves = (storeStatus === 'loading' && !isOffline) || (storeStatus === 'ready' && hasSaves);
+  const isHeld = boardKey !== null && !released.current.has(boardKey);
   // `current` is null for the moment before the first judgement: the first-connect
   // card must not mount, and spend a launch, in that moment.
-  const mayTurnUp = scope !== null && !hidden && mayHaveSaves && (current === null || isWaiting);
+  const mayTurnUp = isHeld && !hidden && mayHaveSaves && (current === null || isWaiting);
   const pending = !visible && (mayTurnUp || isUp || (!!board && !isViewerKnown && !isOffline));
 
   const onSeen = useCallback(() => {
@@ -257,9 +303,13 @@ export function useClimbsClimbLater(
       onPress: () => {
         hapticSelection();
         setClimbLaterShelfHidden(viewer, false);
+        // Climbs was left and opened again in between: that look found it hidden.
+        if (latest.current.isFocused) {
+          judge();
+        }
       },
     });
-  }, [showToast, t]);
+  }, [showToast, t, judge]);
 
   const awaitingSight = visible && isFocused && !current?.seen;
   return useMemo(
