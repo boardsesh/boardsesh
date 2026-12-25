@@ -1,8 +1,8 @@
 # Reporting a beta link
 
 Any signed-in climber can report an Instagram or TikTok link on a climb. An admin looks and decides: it comes
-off, or it stays on. This page covers the backend. Issue
-[#9124](https://github.com/boardsesh/boardsesh/issues/9124).
+off, or it stays on. Admins do that in the app. The way to send a report is on the server, and not in the app yet.
+Issue [#9124](https://github.com/boardsesh/boardsesh/issues/9124).
 
 A link is not a video of ours. The video stays on Instagram or TikTok whatever we do, so all this settles is
 whether Boardsesh points at it. [Videos that climbers post here](video-moderation.md),
@@ -74,6 +74,31 @@ off a link that is gone keeps it off when a sync brings it back.
 After `NOT_THE_CLIMB` later reports on that climb still wait, because they can ask for more. Answering those with
 `LEAVE_ON` leaves the link as it is, and that is off. The reports are then kept as `TAKE_OFF` and that is what the
 reporters hear.
+
+### In the app
+
+The menu › Moderation › **Reported links**. The button is there for global admins, and the server decides who gets an
+answer. One card per video and climb:
+
+- The picture opens the video on Instagram or TikTok. The badge on it says which of the two. The picture stays out of
+  session replays.
+- Beside it are the climb, the board, the name on Instagram or TikTok, "Added by Sam", how many reports wait and since
+  when. "From the board's own list or a deleted account" stands there when nobody can be named: the server can't tell
+  the two apart. "Not on this climb any more" is `isOnClimb`.
+- Each report has the reason in the words it was sent with, the note, who sent it and when, and what was decided.
+- **Decide** has Take it off and Leave it on. For a link that isn't on the climb any more the second one is Close the
+  reports.
+- **Take it off** asks why, in the words that whoever added the link gets to read. The gravest report that waits is
+  picked already. Under the reasons it says "It comes off every climb and stays off", or for the wrong climb "It comes
+  off this climb only". The app always sends the reason that is picked.
+- Off every climb takes every card of that video off the queue at once, also those of other climbs and with reports that
+  the admin didn't see. The server answered all of them.
+- When something else came in meanwhile, or more waits than the card showed, the queue loads again and the card says
+  "Look again, then decide". With no card left a dialog says that nothing was saved, or after a try that failed only that
+  the reports aren't waiting any more. That is the same as for [climbers](climber-reports.md#in-the-app).
+
+The server's `id` of an item is that of its oldest waiting report, so it changes with an answer. The app knows a card by
+its board, climb and video (`linkReviewKey`).
 
 ## How a link stays off
 
@@ -155,6 +180,10 @@ the notice itself, because an app that asks its feed for a field that the server
 
 A link that came with a board's own list was added by nobody, so nobody hears about that one.
 
+In the app a tap on `beta_link_taken_off` asks for the reason and says it in a dialog, with legal@boardsesh.com for
+somebody who doesn't agree. When the link was put back by hand it says "Your link is back on the climb". The two for a
+reporter open the climb, when they can still open it.
+
 ## Who learns what
 
 | | Admins | Who added the link | The reporter | Everybody else |
@@ -188,3 +217,10 @@ The [data export](user-data-exports.md) doesn't have these reports.
 | Notices | `packages/backend/src/services/report-answers/` |
 | Adding it again | `packages/backend/src/graphql/resolvers/ticks/beta-link-insert.ts` |
 | Tests | `beta-link-reports`, `beta-link-report-review`, `beta-link-report-answers` and `beta-link-taken-off` in `packages/backend/src/__tests__` |
+| Queue in the app, `/moderation/links` | `components/link-review/` and `lib/link-review/` in `packages/mobile/src` |
+| Requests, reasons and lists in the app | `lib/link-reports/` in `packages/mobile/src` |
+| The words for a reason in the app | `components/link-reports/use-link-reason-words.ts` in `packages/mobile/src` |
+| What the notices say and do in the app | `components/notifications/report-answer-notice.ts`, `use-explain-link-off.ts` in `packages/mobile/src` |
+
+The queue is drawn without a server in `LinkReports.stories.tsx`:
+`vp run mobile:ios-shots -- --story link-reports--queue` and `--story link-reports--take-off`.
