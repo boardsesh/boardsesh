@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../Avatar', () => ({ Avatar: () => <i data-testid="face" /> }));
 vi.mock('../../Button', () => ({ Button: ({ title }: { title: string }) => <button>{title}</button> }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -70,6 +71,44 @@ describe('a finger on what stands over the video', () => {
     const root = names({ onOpenClimb: () => {}, line: 'Posting', note: 'Almost there' });
     const taken = (words: string) => takesTouch(screen.getByText(words), root);
     expect(['Left Hand First', 'V6 · 40°', 'Posting', 'Almost there'].map(taken)).toEqual([true, true, false, false]);
+  });
+
+  it('opens the gym from the words that name it, and not from beside them or from the note', () => {
+    const onOpen = vi.fn();
+    const onOpenClimb = vi.fn();
+    const place = 'Kilter Fullride · Blochaus';
+    const root = names({ place, gym: { name: 'Blochaus', onOpen }, onOpenClimb, note: 'Only some see this' });
+    const gym = screen.getByRole('button', { name: 'Open Blochaus' });
+    // It is read out with the board in it. As tall as a finger, as wide as its words.
+    expect([gym.textContent, gym.getAttribute('data-value')]).toEqual([place, place]);
+    expect(styleOf(gym)).toMatchObject({ minHeight: 44, alignSelf: 'flex-start' });
+    expect(takesTouch(screen.getByText('Only some see this'), root)).toBe(false);
+    const taking = [...root.querySelectorAll('[data-style]')].filter((each) => takesTouch(each, root));
+    expect(taking.map((each) => each.getAttribute('aria-label'))).toEqual([
+      'Left Hand First, V6 · 40°',
+      'Open Blochaus',
+    ]);
+    fireEvent.click(gym);
+    expect([onOpen.mock.calls.length, onOpenClimb.mock.calls.length]).toEqual([1, 0]);
+    fireEvent.click(screen.getByText('Left Hand First'));
+    expect([onOpen.mock.calls.length, onOpenClimb.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  // Its touch starts 34 points above the line of the scrubber, and the names end 24 above it.
+  it('stays clear of the scrubber with the gym on the last line', () => {
+    const bottomOf = (note: string | null) => {
+      names({ gym: { name: 'Blochaus', onOpen: () => {} }, note });
+      const { marginBottom } = styleOf(screen.getByRole('button', { name: 'Open Blochaus' }));
+      cleanup();
+      return marginBottom ?? 0;
+    };
+    expect(bottomOf(null)).toBeGreaterThanOrEqual(10);
+    expect(bottomOf('Only some see this')).toBe(0);
+  });
+
+  it('has no place to open while it says how the video is doing', () => {
+    names({ line: 'Posting', gym: { name: 'Blochaus', onOpen: () => {} } });
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('is on the video between the buttons on the right', () => {

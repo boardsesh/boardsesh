@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { spacing } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
@@ -24,6 +25,8 @@ export type VideoNamesProps = {
   onOpenClimb: (() => void) | null;
   /** The board and its gym, or only the type of board. */
   place: string | null;
+  /** The gym that a tap on `place` opens. Without one the place is only words. */
+  gym?: { name: string; onOpen: () => void } | null;
   /** How the climber's own is doing, until it is live. It takes the place of `place`. */
   line?: string | null;
   /** More about that line, or about who sees `place`. */
@@ -43,12 +46,15 @@ export function VideoNames({
   climbLine,
   onOpenClimb,
   place,
+  gym,
   line,
   note,
   isWrong = false,
   action,
   follow,
 }: VideoNamesProps) {
+  const { t } = useTranslation('video');
+  const where = line ? null : place;
   const spokenClimb = [climbName, climbLine].filter(Boolean).join(', ');
   const climb = (
     <>
@@ -114,10 +120,30 @@ export function VideoNames({
           {climb}
         </View>
       )}
+      {where && gym ? (
+        <PressableSurface
+          onPress={gym.onOpen}
+          feedback="opacity"
+          accessibilityRole="button"
+          accessibilityLabel={t('player.openGym', { gym: gym.name })}
+          accessibilityValue={{ text: where }}
+          style={[styles.gym, note ? null : styles.last]}
+        >
+          <CompareText
+            variant="footnote"
+            color={storyColors.progress}
+            numberOfLines={2}
+            style={[overVideo.words, styles.quiet, styles.shrinks]}
+          >
+            {where}
+          </CompareText>
+          <Icon name="chevron.right" size={10} weight="semibold" color={storyColors.progress} />
+        </PressableSurface>
+      ) : null}
       <View style={[styles.state, styles.onlyWords]}>
-        {place && !line ? (
+        {where && !gym ? (
           <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
-            {place}
+            {where}
           </CompareText>
         ) : null}
         {line ? (
@@ -147,6 +173,10 @@ const styles = StyleSheet.create({
   state: { gap: spacing[1] },
   onlyWords: { pointerEvents: 'none' },
   climb: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  /** As wide as its words, so a finger beside them is on the video. */
+  gym: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  /** The scrubber takes the last 10 points under the names (`SCRUBBER_ABOVE`). */
+  last: { marginBottom: spacing[3] },
   shrinks: { flexShrink: 1 },
   keeps: { flexShrink: 0 },
   quiet: { opacity: 0.8 },

@@ -399,7 +399,8 @@
     "speedQuarter": "Quarter speed",
     "addToQueue": "Add to queue",
     "inQueue": "In your queue",
-    "openClimb": "Open climb"
+    "openClimb": "Open climb",
+    "openGym": "Open {{gym}}"
   },
   "place": {
     "which": "Which board?",

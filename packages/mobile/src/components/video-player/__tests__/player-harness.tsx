@@ -24,7 +24,10 @@ vi.mock('expo-video', async () => ({
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => <i data-testid="fade" /> }));
 vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
-vi.mock('expo-router', () => ({ router: { push: () => {} }, useIsFocused: () => app.focused }));
+vi.mock('expo-router', () => ({
+  router: { push: (to: unknown) => void app.pushed.push(to) },
+  useIsFocused: () => app.focused,
+}));
 vi.mock('expo-sharing', () => ({ shareAsync: async (uri: string) => void app.shared.push(uri) }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,

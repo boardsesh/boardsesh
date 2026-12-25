@@ -35,6 +35,8 @@ const untouched = () => ({
   answers: [] as boolean[],
   /** Downloads that were asked for. A test ends them by hand. */
   gets: [] as Get[],
+  /** Where the app went from here. */
+  pushed: [] as unknown[],
   isGetting: false,
   compare: null as (() => void) | null,
   reel: null as Record<string, unknown> | null,
@@ -47,6 +49,7 @@ const untouched = () => ({
   screenReader: false,
   /** Whether this phone knows the climb, and the line and place its sheet was opened with. */
   knowsClimb: true,
+  climbSheet: null as { line: string; place: string | null } | null,
   /** What only has an OK. */
   told: [] as string[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
@@ -201,10 +204,10 @@ export const modules = {
       useVideoClimb: (_climb: object, _from: object, isWanted: boolean) => (isWanted && app.knowsClimb ? {} : null),
     },
     sheet: {
-      useClimbSheet: ({ known }: { known: object | null }) => ({
-        open: known ? () => app.done.push('open the climb') : null,
-        sheet: null,
-      }),
+      useClimbSheet: ({ known, line, place }: { known: object | null; line: string; place: string | null }) => {
+        app.climbSheet = { line, place };
+        return { open: known ? () => app.done.push('open the climb') : null, sheet: null };
+      },
     },
   },
   page: {

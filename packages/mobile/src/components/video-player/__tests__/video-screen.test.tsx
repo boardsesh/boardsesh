@@ -6,6 +6,7 @@ import { app, resetApp } from './fake-app';
 import { finger } from './fake-gestures';
 import './player-harness';
 
+import { HOME_WALL, NAMED_BOARD } from '../../../dev/fixtures/videos';
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
@@ -280,6 +281,46 @@ describe('leaving the player', () => {
     expect(closed).toHaveBeenCalledTimes(1);
     render(<VideoScreen id={undefined} onClose={closed} />);
     expect(closed).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('where it was filmed', () => {
+  const GYM = { pathname: '/gyms/[gym]', params: { gym: NAMED_BOARD.gymUuid } };
+
+  it('opens the gym once the player is out of the way', async () => {
+    app.dismissed = 'aborted';
+    await watch({ board: NAMED_BOARD });
+    // The video itself was a push as well.
+    app.pushed = [];
+    expect(text()).toContain('Kilter Fullride · Blochaus');
+    press('Open Blochaus');
+    await settled();
+    expect(app.pushed).toEqual([]);
+    app.dismissed = 'dismissed';
+    press('Open Blochaus');
+    await settled();
+    expect(app.pushed).toEqual([GYM]);
+  });
+
+  it('is in the sheet of the climb as well', async () => {
+    await watch({ board: NAMED_BOARD });
+    expect(app.climbSheet?.place).toBe('Kilter Fullride · Blochaus');
+  });
+
+  it.each([
+    ['no board', null],
+    ['a board without a gym', HOME_WALL],
+    ['a gym without a name', { ...NAMED_BOARD, gymName: ' ' }],
+  ])('has nothing to open for %s', async (_what, filmedOn) => {
+    await watch({ board: filmedOn });
+    expect(buttons().filter((name) => name.startsWith('Open'))).toEqual([]);
+  });
+
+  it('keeps an admin on the report', async () => {
+    const askForLinks = async () => (await app.links()) as never;
+    await watch({ board: NAMED_BOARD }, { climb, board, review: { askForLinks } });
+    expect(text()).toContain('Kilter Fullride · Blochaus');
+    expect(screen.queryByRole('button', { name: 'Open Blochaus' })).toBeNull();
   });
 });
 

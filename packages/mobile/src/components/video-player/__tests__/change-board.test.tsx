@@ -36,6 +36,11 @@ describe('where a video was filmed', () => {
     expect(where()).toBe('Training room · Blochaus / Climbers without access only see Kilter Board');
   });
 
+  it('says nothing of the board on one that was taken down, which nobody else sees', async () => {
+    await open({ ...shownRow(myRow({ board: HOME_WALL })), stage: takenDown('CHECKING') });
+    expect(where()).toBe('This video is hidden while we check a report.');
+  });
+
   it('waits until the server has described one of theirs', async () => {
     app.posts = [post({ status: { kind: 'live' } })];
     await open(shownPost(app.posts[0]));

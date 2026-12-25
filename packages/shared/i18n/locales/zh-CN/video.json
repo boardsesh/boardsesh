@@ -399,7 +399,8 @@
     "speedQuarter": "四分之一速度",
     "addToQueue": "加入队列",
     "inQueue": "已在你的队列中",
-    "openClimb": "打开线路"
+    "openClimb": "打开线路",
+    "openGym": "打开{{gym}}"
   },
   "place": {
     "which": "哪块训练板？",

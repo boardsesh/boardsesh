@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
@@ -11,6 +11,7 @@ import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
+import { gymPageHref } from '../gym-page/gym-page-route';
 import { climbLine } from '../video-compare/climb-line';
 import { FROM_THE_START } from '../video-compare/compare-deck';
 import { CompareGetting } from '../video-compare/ComparePage';
@@ -131,18 +132,20 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   }, [climb, wholeClimb, board, t]);
 
   const dismiss = usePlayerDismissAndWait();
-  const climberId = climber?.id;
-  const openProfile = useMemo(() => {
-    if (!climberId || !onOpenClimberProfile) {
-      return null;
-    }
-    const leave = async () => {
+  /** The player goes first: whatever comes next is under it. */
+  const leaveFor = useCallback(
+    async (then: () => void) => {
       if ((await dismiss()).status === 'dismissed') {
-        onOpenClimberProfile(climberId);
+        then();
       }
-    };
-    return () => void leave();
-  }, [climberId, onOpenClimberProfile, dismiss]);
+    },
+    [dismiss],
+  );
+  const climberId = climber?.id;
+  const openProfile = useMemo(
+    () => (climberId && onOpenClimberProfile ? () => void leaveFor(() => onOpenClimberProfile(climberId)) : null),
+    [climberId, onOpenClimberProfile, leaveFor],
+  );
 
   const name = climber?.displayName?.trim() || t('compare.climber');
   // One of their own that has not reached the server yet does not say whose it is.
@@ -261,6 +264,10 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     // What others see of the board only matters while others see the video.
     const note = own ? own.note : where?.note;
     const startCompare = canPlay && !review ? compare.start : null;
+    const gym = where?.gym;
+    // An admin is in the middle of a queue of reports, and would lose their place in it.
+    const openGym =
+      gym && !review ? { name: gym.name, onOpen: () => void leaveFor(() => router.push(gymPageHref(gym.uuid))) } : null;
     const parts: PageParts = {
       label: isMine ? t('card.yours') : t('card.by', { name }),
       size,
@@ -276,6 +283,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
           climbLine={line}
           onOpenClimb={climbSheet.open}
           place={where?.place ?? null}
+          gym={openGym}
           line={isSaidOnStage ? null : own?.line}
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}

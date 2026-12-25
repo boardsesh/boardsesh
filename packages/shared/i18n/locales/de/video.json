@@ -399,7 +399,8 @@
     "speedQuarter": "Ein Viertel des Tempos",
     "addToQueue": "Zur Warteschlange",
     "inQueue": "In deiner Warteschlange",
-    "openClimb": "Boulder öffnen"
+    "openClimb": "Boulder öffnen",
+    "openGym": "{{gym}} öffnen"
   },
   "place": {
     "which": "Welches Board?",

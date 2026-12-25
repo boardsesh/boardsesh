@@ -399,7 +399,8 @@
     "speedQuarter": "Un quarto della velocità",
     "addToQueue": "Aggiungi alla coda",
     "inQueue": "Nella tua coda",
-    "openClimb": "Apri il blocco"
+    "openClimb": "Apri il blocco",
+    "openGym": "Apri {{gym}}"
   },
   "place": {
     "which": "Quale pannello?",

@@ -399,7 +399,8 @@
     "speedQuarter": "Quart de la vitesse",
     "addToQueue": "Ajouter à la file",
     "inQueue": "Dans ta file",
-    "openClimb": "Ouvrir le bloc"
+    "openClimb": "Ouvrir le bloc",
+    "openGym": "Ouvrir {{gym}}"
   },
   "place": {
     "which": "Quelle board ?",
