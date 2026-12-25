@@ -20,7 +20,9 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
   const [cancelled, setCancelled] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(0);
+  // Only keep descriptors for the three covers shown on the receipt. The files
+  // belong to the archive and never move into UI state.
+  const [receipt, setReceipt] = useState<{ count: number; covers: ReviewClip[] }>();
   const lock = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
@@ -38,7 +40,7 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
       lock.current = true;
       setBusy(true);
       setError(undefined);
-      setSaved(0);
+      setReceipt(undefined);
       try {
         await operation();
       } catch {
@@ -127,7 +129,7 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
       return;
     }
     setError(undefined);
-    setSaved(0);
+    setReceipt(undefined);
     setCurrent(id);
     setScreen('play');
   }, []);
@@ -213,7 +215,7 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
       const remaining = clips.filter((item) => !ready(item));
       setClips(remaining);
       setCurrent(remaining[0]?.id);
-      setSaved(complete.length);
+      setReceipt({ count: complete.length, covers: complete.slice(0, 3) });
       setLast(undefined);
       setScreen('summary');
     }, t('attempts.changeFailed'));
@@ -226,7 +228,8 @@ export function useVideoReview(archive: Archive, focused: boolean, onClose: () =
     busy,
     error,
     progress,
-    saved,
+    saved: receipt?.count ?? 0,
+    covers: receipt?.covers,
     watch,
     finish,
     remove,

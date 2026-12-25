@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
-import { ReviewPlayer } from '../ReviewPlayer';
+import { fitFilm, ReviewPlayer } from '../ReviewPlayer';
 import { ReviewStrip } from '../ReviewStrip';
 
 type Wrapper = { children?: ReactNode };
@@ -238,5 +238,16 @@ describe('review playback', () => {
     expect(name('bulk.position 3 3, attempts.missing, Crown')).toBeTruthy();
     fireEvent.click(name('bulk.position 1 3, bulk.unreviewed'));
     expect(onChoose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('movie framing', () => {
+  it.each([
+    [300, 520, 9 / 16, 292.5, 520],
+    [350, 500, 16 / 9, 350, 196.875],
+    [340, 240, 1, 240, 240],
+    [300, 450, 2 / 3, 300, 450],
+  ])('keeps the whole movie inside %i × %i at ratio %f', (width, height, ratio, shownWidth, shownHeight) => {
+    expect(fitFilm(width, height, ratio)).toEqual({ width: shownWidth, height: shownHeight });
   });
 });

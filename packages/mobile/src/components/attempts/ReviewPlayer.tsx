@@ -1,7 +1,7 @@
 import { PostHogMaskView } from 'posthog-react-native';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { hapticSelection } from '../../lib/haptics';
@@ -13,7 +13,7 @@ import { CompareNotice } from '../video-compare/CompareNotice';
 import { CompareScrubber } from '../video-compare/CompareScrubber';
 import { CompareText } from '../video-compare/CompareText';
 import { PlainVideo } from '../video-compare/PlainVideo';
-import { TransportButton } from '../video-compare/TransportButton';
+import { Icon } from '../Icon';
 import { useOnePlayer } from '../video-compare/use-one-player';
 
 type Props = {
@@ -23,13 +23,14 @@ type Props = {
   initialTime: number;
   onTime: (seconds: number) => void;
   autoPlay: boolean;
+  vertical?: boolean;
 };
 
 const NO_MOVES = [] as const;
 const SPEEDS = [1, 0.5, 0.25] as const;
 
 /** A fresh decoder per recording. Review never asks a provider to fetch a missing file. */
-export function ReviewPlayer(props: Props) {
+export function ReviewPlayer({ rail, ...props }: Props & { rail?: ReactNode }) {
   const { archive, clip } = props;
   const source = archive.current() ? archive.uri(clip.id) : null;
   const { t } = useTranslation('video');
@@ -38,8 +39,11 @@ export function ReviewPlayer(props: Props) {
       {source ? (
         <ReviewSource key={archive.key + clip.id} {...props} source={source} />
       ) : (
-        <CompareNotice failed loading={t('compare.loadingOne')} />
+        <View style={[styles.frame, props.vertical && styles.withRail]}>
+          <CompareNotice failed loading={t('compare.loadingOne')} />
+        </View>
       )}
+      {rail ? <View style={styles.rail}>{rail}</View> : null}
     </View>
   );
 }
@@ -72,6 +76,7 @@ function Recording({
   active,
   onTime,
   autoPlay,
+  vertical,
   source,
   opening,
   recover,
@@ -149,28 +154,32 @@ function Recording({
   const nextRate = SPEEDS[(SPEEDS.findIndex((rate) => rate === view.rate) + 1) % SPEEDS.length];
   return (
     <>
-      <PostHogMaskView style={styles.video}>
+      <FilmFrame clip={clip} vertical={vertical}>
+        <PostHogMaskView style={styles.video}>
+          <PressableSurface
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            feedback="none"
+            style={styles.video}
+            disabled={!available}
+            onPress={toggle}
+          >
+            <PlainVideo player={player} />
+          </PressableSurface>
+          {!playable ? <CompareNotice failed={failed} loading={t('compare.loadingOne')} /> : null}
+        </PostHogMaskView>
+      </FilmFrame>
+      <View style={styles.controls}>
         <PressableSurface
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          feedback="none"
-          style={styles.video}
+          style={styles.play}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? t('compare.pause') : playLabel}
           disabled={!available}
           onPress={toggle}
         >
-          <PlainVideo player={player} />
+          <Icon name={playing ? 'pause.fill' : playIcon} size={20} weight="semibold" color={storyColors.ground} />
         </PressableSurface>
-        {!playable ? <CompareNotice failed={failed} loading={t('compare.loadingOne')} /> : null}
-      </PostHogMaskView>
-      <View style={styles.controls}>
-        <TransportButton
-          icon={playing ? 'pause.fill' : playIcon}
-          label={playing ? t('compare.pause') : playLabel}
-          target={48}
-          disabled={!available}
-          onPress={toggle}
-        />
         <View style={styles.track}>
           {available ? (
             <CompareScrubber
@@ -207,17 +216,60 @@ function Recording({
   );
 }
 
+// Clip the corners of the movie itself, not the empty space around it. Keep
+// every hold visible when a portrait recording and a wide one alternate.
+export function fitFilm(width: number, height: number, ratio: number) {
+  const shownWidth = Math.min(width, height * ratio);
+  return { width: shownWidth, height: shownWidth / ratio };
+}
+
+function FilmFrame({ clip, vertical, children }: { clip: ReviewClip; vertical?: boolean; children: ReactNode }) {
+  const [space, setSpace] = useState<{ width: number; height: number }>();
+  const measure = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    setSpace((previous) => (previous?.width === layout.width && previous.height === layout.height ? previous : layout));
+  }, []);
+  return (
+    <View style={[styles.frame, vertical && styles.withRail]} onLayout={measure}>
+      <View
+        style={[
+          styles.film,
+          space ? fitFilm(space.width, space.height, clip.width / clip.height) : StyleSheet.absoluteFill,
+        ]}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+const transportHeight = 64;
 const styles = StyleSheet.create({
-  player: { flex: 1, minHeight: 190, backgroundColor: storyColors.ground },
+  player: { flex: 1, minHeight: 240 },
+  film: {
+    borderRadius: borderRadius.xl,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    backgroundColor: storyColors.ground,
+  },
+  frame: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  withRail: { marginRight: spacing[16] + spacing[3] },
+  rail: { position: 'absolute', right: 0, top: 0, bottom: transportHeight, width: spacing[16] },
+  play: {
+    width: 48,
+    height: 48,
+    borderRadius: borderRadius.full,
+    backgroundColor: storyColors.progress,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   video: { flex: 1, overflow: 'hidden', borderRadius: borderRadius.lg },
-  controls: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[2] },
+  controls: { minHeight: transportHeight, flexDirection: 'row', alignItems: 'center', paddingTop: spacing[2] },
   track: { flex: 1 },
   speed: {
-    minWidth: 64,
+    minWidth: 48,
     minHeight: 48,
     paddingHorizontal: spacing[2],
     borderRadius: borderRadius.full,
-    backgroundColor: storyColors.chromeFill,
     alignItems: 'center',
     justifyContent: 'center',
   },

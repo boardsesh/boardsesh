@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
 import { PostHogMaskView } from 'posthog-react-native';
 import { memo, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { Attempt } from '../../lib/attempts/types';
 import { openForStill } from '../../lib/climb-videos/video-still';
@@ -24,9 +24,15 @@ function remember(archive: Archive, key: string, frame: VideoThumbnail) {
   cache.set(archive, frames);
 }
 
-type Props = { archive: Archive; attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local'>; compact?: boolean };
+type Props = {
+  archive: Archive;
+  attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local'>;
+  compact?: boolean;
+  style?: StyleProp<ViewStyle>;
+  ambient?: boolean;
+};
 
-export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact }: Props) {
+export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, ambient }: Props) {
   const { systemColors } = useTheme();
   const { id, coverMs, durationMs, local } = attempt;
   const key = id + ':' + coverMs;
@@ -62,18 +68,20 @@ export const AttemptStill = memo(function AttemptStill({ archive, attempt, compa
     };
   }, [archive, id, key, coverMs, durationMs, local]);
   const frame = read?.archive === archive && key === read.key ? read.frame : cache.get(archive)?.get(key);
+  const placeholder = ambient ? null : <Icon name="video" size={22} color={systemColors.secondaryLabel} />;
   return (
-    <PostHogMaskView style={[styles.frame, compact && styles.compact, { backgroundColor: systemColors.fill }]}>
+    <PostHogMaskView style={[styles.frame, compact && styles.compact, { backgroundColor: systemColors.fill }, style]}>
       {local && frame ? (
         <Image
           source={frame}
+          blurRadius={ambient ? 50 : 0}
           recyclingKey={key}
           cachePolicy="none"
           style={StyleSheet.absoluteFill}
           contentFit="cover"
         />
       ) : (
-        <Icon name="video" size={22} color={systemColors.secondaryLabel} />
+        placeholder
       )}
     </PostHogMaskView>
   );

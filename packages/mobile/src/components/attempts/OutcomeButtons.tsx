@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import type { Attempt } from '../../lib/attempts/types';
+import { hapticSelection } from '../../lib/haptics';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -21,7 +22,9 @@ export function OutcomeButtons({ context, outcome, disabled, onMark }: Props) {
       {(['try', 'send'] as const).map((kind) => {
         const title = kind === 'try' ? t('bulk.attempt') : t('bulk.ascent');
         const selected = kind === outcome;
-        const ink = selected ? colors.onFill : colors.label;
+        const highlight = kind === 'send' && !outcome;
+        const foreground = highlight ? colors.onFill : colors.label;
+        const ink = selected ? colors.ground : foreground;
         return (
           <PressableSurface
             key={kind}
@@ -29,18 +32,15 @@ export function OutcomeButtons({ context, outcome, disabled, onMark }: Props) {
             accessibilityLabel={[title, context].filter(Boolean).join(', ')}
             testID={'review-' + kind}
             accessibilityState={{ selected }}
-            onPress={() => onMark(kind)}
+            onPress={() => {
+              hapticSelection();
+              onMark(kind);
+            }}
             disabled={disabled}
-            style={[
-              styles.button,
-              {
-                backgroundColor: selected ? colors.fill : colors.wash,
-                borderColor: selected ? colors.accent : colors.quiet,
-              },
-            ]}
+            style={[styles.button, highlight && styles.send, selected && styles.chosen, disabled && styles.disabled]}
           >
-            <Icon name={kind === 'try' ? 'ascent.attempt' : 'tick'} size={22} color={selected ? ink : colors.accent} />
-            <Text style={styles.label} color={ink} variant="headline">
+            <Icon name={kind === 'try' ? 'refresh' : 'confirm'} size={21} weight="semibold" color={ink} />
+            <Text style={styles.label} color={ink} emphasized variant="headline">
               {title}
             </Text>
           </PressableSurface>
@@ -50,18 +50,21 @@ export function OutcomeButtons({ context, outcome, disabled, onMark }: Props) {
   );
 }
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
   button: {
     flexGrow: 1,
-    flexBasis: 136,
+    flexBasis: 130,
     minHeight: 56,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: spacing[2],
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
+    borderRadius: borderRadius.full,
     padding: spacing[2],
+    backgroundColor: colors.chromeFill,
   },
+  send: { backgroundColor: colors.fill },
+  chosen: { backgroundColor: colors.progress },
+  disabled: { opacity: 0.55 },
   label: { flexShrink: 1 },
 });

@@ -17,15 +17,20 @@ type Props = {
   onChoose: (id: string) => void;
   disabled: boolean;
   compact?: boolean;
+  vertical?: boolean;
 };
 
-const width = 56;
+const railWidth = spacing[16];
+const railStep = 78;
+const stripStep = 56;
 const key = (clip: ReviewClip) => clip.id;
-const layout = (_clips: ArrayLike<ReviewClip> | null | undefined, index: number) => ({
-  length: width,
-  offset: index * width,
+const layoutFor = (length: number) => (_clips: ArrayLike<ReviewClip> | null | undefined, index: number) => ({
+  length,
+  offset: index * length,
   index,
 });
+const railLayout = layoutFor(railStep);
+const stripLayout = layoutFor(stripStep);
 
 /** A bounded window of local posters. AttemptStill shares one serial decoder with the logbook. */
 export const ReviewStrip = memo(function ReviewStrip({
@@ -35,6 +40,7 @@ export const ReviewStrip = memo(function ReviewStrip({
   onChoose,
   disabled,
   compact,
+  vertical = false,
 }: Props) {
   const { t } = useTranslation('video');
   const { brandColors } = useTheme();
@@ -56,8 +62,10 @@ export const ReviewStrip = memo(function ReviewStrip({
       // An outcome alone still needs a destination before it can be saved.
       const needsClimb = !item.missing && item.outcome !== null && !item.project;
       const project = needsClimb ? t('bulk.choose') : item.project?.climbName;
-      const resultIcon = sent ? 'tick.fill' : 'ascent.attempt';
+      const reviewed = !!item.outcome && !!item.project && !item.missing;
+      const resultIcon = sent ? 'tick.fill' : 'refresh';
       const position = t('bulk.position', { index: index + 1, total: clips.length });
+      const poster = vertical ? styles.portrait : styles.square;
       return (
         <PressableSurface
           feedback="opacity"
@@ -70,25 +78,32 @@ export const ReviewStrip = memo(function ReviewStrip({
               onChoose(item.id);
             }
           }}
-          style={styles.tile}
+          style={[styles.tile, vertical ? styles.railTile : styles.stripTile]}
         >
           <View style={[styles.ring, current && styles.current]}>
-            <AttemptStill
-              archive={archive}
-              attempt={{
-                id: item.id,
-                local: !item.missing,
-                durationMs: item.durationMs,
-                coverMs: Math.floor(item.durationMs / 2),
-              }}
-              compact
-            />
+            {item.missing ? (
+              <View style={[poster, styles.missing]}>
+                <Icon name="error" size={22} color={storyColors.error} maxFontSizeMultiplier={1} />
+              </View>
+            ) : (
+              <AttemptStill
+                archive={archive}
+                attempt={{
+                  id: item.id,
+                  local: true,
+                  durationMs: item.durationMs,
+                  coverMs: Math.floor(item.durationMs / 2),
+                }}
+                style={[poster, reviewed && !current && styles.reviewed]}
+                compact
+              />
+            )}
             {item.outcome && !item.missing ? (
               <View style={styles.result}>
                 <Icon
                   name={needsClimb ? 'help' : resultIcon}
-                  size={18}
-                  color={sent && !needsClimb ? brandColors.success : storyColors.label}
+                  size={sent && reviewed ? 18 : 14}
+                  color={sent && reviewed ? brandColors.success : storyColors.label}
                   maxFontSizeMultiplier={1}
                 />
               </View>
@@ -97,7 +112,7 @@ export const ReviewStrip = memo(function ReviewStrip({
         </PressableSurface>
       );
     },
-    [archive, brandColors.success, clips.length, currentId, disabled, onChoose, t],
+    [archive, brandColors.success, clips.length, currentId, disabled, onChoose, t, vertical],
   );
 
   if (!archive.current()) {
@@ -105,34 +120,49 @@ export const ReviewStrip = memo(function ReviewStrip({
   }
   return (
     <FlatList
-      horizontal
+      key={vertical ? 'rail' : 'strip'}
+      horizontal={!vertical}
       ref={list}
       data={clips}
-      style={[styles.list, compact && styles.compact]}
+      style={[styles.list, vertical ? styles.rail : styles.strip, !vertical && compact && styles.compact]}
+      contentContainerStyle={styles.posters}
       keyExtractor={key}
       renderItem={render}
-      getItemLayout={layout}
+      getItemLayout={vertical ? railLayout : stripLayout}
       onLayout={center}
       initialScrollIndex={Math.max(0, selected)}
       initialNumToRender={8}
       maxToRenderPerBatch={5}
       windowSize={3}
       showsHorizontalScrollIndicator={false}
+      showsVerticalScrollIndicator={false}
     />
   );
 });
 
 const styles = StyleSheet.create({
-  list: { flexGrow: 0, flexShrink: 0, height: 64 },
+  list: { flexGrow: 0, flexShrink: 0, alignSelf: 'stretch' },
+  rail: { width: railWidth },
+  strip: { height: 64 },
   compact: { height: 52 },
-  tile: { width, justifyContent: 'center', alignItems: 'center' },
+  posters: { flexGrow: 1, justifyContent: 'center' },
+  tile: { justifyContent: 'center', alignItems: 'center' },
+  railTile: { width: railWidth, height: railStep },
+  stripTile: { width: stripStep, height: '100%' },
+  portrait: { width: 52, height: 64, borderRadius: borderRadius.md },
+  square: { width: 44, height: 44, borderRadius: borderRadius.md },
   ring: { padding: 2, borderWidth: 2, borderColor: 'transparent', borderRadius: borderRadius.lg },
   current: { borderColor: storyColors.accent },
+  missing: { alignItems: 'center', justifyContent: 'center', backgroundColor: storyColors.card },
+  reviewed: { opacity: 0.65 },
   result: {
     position: 'absolute',
-    bottom: 0,
-    right: 0,
-    padding: spacing[1] / 2,
+    bottom: spacing[1],
+    right: spacing[1],
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: borderRadius.full,
     backgroundColor: storyColors.ground,
   },

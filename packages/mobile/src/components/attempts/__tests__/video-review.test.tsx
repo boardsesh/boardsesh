@@ -94,6 +94,27 @@ describe('private video review', () => {
     expect(database.finishReview).toHaveBeenCalledWith(['b']);
     expect(result.current.clips).toEqual([first]);
     expect(database.discardReview).not.toHaveBeenCalled();
+    expect(result.current.covers?.map((item) => item.id)).toEqual(['b']);
+    act(() => result.current.watch(first.id));
+    expect(result.current.covers).toBeUndefined();
+    expect(result.current.saved).toBe(0);
+  });
+
+  it('shows at most three posters and the full count when the batch is saved', async () => {
+    const ready = Array.from({ length: 50 }, (_, index) => ({
+      ...first,
+      id: String(index),
+      outcome: 'try' as const,
+      project,
+    }));
+    const { start } = phone(ready);
+    const { result } = start();
+    await waitFor(() => expect(result.current.screen).toBe('summary'));
+    act(() => result.current.finish());
+    await waitFor(() => expect(result.current.saved).toBe(50));
+    expect(result.current.covers).toEqual(ready.slice(0, 3));
+    expect(result.current.clips).toEqual([]);
+    expect(result.current.canUndo).toBe(false);
   });
 
   it('keeps the current clip on failed writes and excludes missing movies after a rollback', async () => {
