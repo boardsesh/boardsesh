@@ -123,10 +123,8 @@ type ClimbListThumbnailProps = {
  * with rounded corners, using the filled hold style so the lit climb reads as
  * solid dots against the board photo at this small size.
  *
- * Mirror via CSS only — passing `mirrored` to the Rust renderer too
- * would double-flip, and we'd cache two PNGs per climb instead of one.
- * BoardImageNative (the play-view full-size renderer) follows the same
- * pattern.
+ * Mirror with the same physical placements as the player so the thumbnail
+ * can cover the full board while its overlay loads.
  */
 const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   climbUuid,
@@ -165,7 +163,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     backgroundBaseColor,
     artworkIdentity,
     getReadyBoardArtSnapshot,
+    mirrorHoldIds,
   } = useNativeClimbRender({
+    mirrored,
     frames,
     boardName,
     layoutId,
@@ -261,7 +261,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
         backgroundOpacity={backgroundOpacity}
         baseColor={backgroundBaseColor}
         missingBackgroundCount={missingBackgroundCount}
-        mirrored={mirrored}
+        mirrored={mirrored && !mirrorHoldIds}
         recyclingKey={frames}
         // Rendered AND decoded: it is on the layer the frame the row mounts, so a
         // cross-fade from nothing would only put the bare board on screen.

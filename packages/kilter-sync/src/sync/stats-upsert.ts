@@ -1,7 +1,12 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { boardClimbStats } from '@boardsesh/db/schema';
-import { blendedQualityAverageSql, conflictSetChangesRowSql, type ConflictSetEntry } from '@boardsesh/db/queries';
+import { boardClimbs, boardClimbStats } from '@boardsesh/db/schema';
+import {
+  blendedQualityAverageSql,
+  climbOpinionReadsEnabled,
+  conflictSetChangesRowSql,
+  type ConflictSetEntry,
+} from '@boardsesh/db/queries';
 import { commandCountFromResult } from '@boardsesh/db/client';
 
 import { kilterStatsGradeConflictSet } from './stats-grade-conflict';
@@ -27,7 +32,7 @@ export type KilterStatsUpsertRow = {
   angle: number;
   displayDifficulty: number | null;
   difficultyAverage: number | null;
-  /** Grips' own 1-5 quality. Seeds both quality_average and upstream_quality_average. */
+  /** Grips' own 1-5 quality. Only unowned climbs include it in the public average. */
   qualityAverage: number | null;
   faUsername: string | null;
   faAt: string | null;
@@ -59,6 +64,17 @@ export function kilterStatsConflictSet(policy: KilterUpstreamCountPolicy): SetEn
   // Aurora-origin canonicals have no Grips quality (excluded is NULL): keep the
   // stored upstream quality. Kilter-origin canonicals clobber with the Grips value.
   const upstreamQualityAverage = sql`COALESCE(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`;
+  // A Grips alias can resolve to a Boardsesh-created canonical. Only native
+  // votes count there. Before read mode the tick writer uses legacy ascents,
+  // so leave its public average alone even when the manufacturer changes.
+  const ownedQuality = climbOpinionReadsEnabled()
+    ? sql`${boardClimbStats.boardseshQualitySum} / NULLIF(${boardClimbStats.boardseshQualityCount}, 0)`
+    : sql`${boardClimbStats.qualityAverage}`;
+  const catalogQuality = blendedQualityAverageSql({
+    upstreamQualityAverage,
+    boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
+    boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
+  });
   const grade = kilterStatsGradeConflictSet();
   return [
     { column: boardClimbStats.upstreamAscensionistCount, value: resolvedUpstreamCount },
@@ -74,11 +90,8 @@ export function kilterStatsConflictSet(policy: KilterUpstreamCountPolicy): SetEn
     { column: boardClimbStats.upstreamQualityAverage, value: upstreamQualityAverage },
     {
       column: boardClimbStats.qualityAverage,
-      value: blendedQualityAverageSql({
-        upstreamQualityAverage,
-        boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
-        boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
-      }),
+      value: sql`CASE WHEN excluded.climb_uuid IN (SELECT uuid FROM owned_climbs)
+        THEN ${ownedQuality} ELSE ${catalogQuality} END`,
     },
     // Grips quality is natively 1-5, so a written row is always normalized.
     { column: boardClimbStats.qualityNormalized, value: sql`true` },
@@ -152,15 +165,8 @@ export function buildKilterStatsUpsert(
     sql`, `,
   );
   return sql`
-    INSERT INTO ${boardClimbStats} (
-      board_type, climb_uuid, angle, display_difficulty, difficulty_average,
-      quality_average, upstream_quality_average, quality_normalized,
-      fa_username, fa_at, upstream_ascensionist_count, ascensionist_count, upstream_synced_at
-    )
-    SELECT ${KILTER}, incoming.climb_uuid, incoming.angle, incoming.display_difficulty, incoming.difficulty_average,
-           incoming.quality_average, incoming.quality_average, true,
-           incoming.fa_username, incoming.fa_at::timestamp, incoming.upstream_count::bigint,
-           incoming.upstream_count::bigint, ${options.syncedAt}::timestamp
+    WITH incoming AS MATERIALIZED (
+      SELECT ${KILTER}::text AS board_type, ${options.syncedAt}::timestamp AS synced_at, payload.*
       FROM unnest(
         ${sql.param(rows.map((row) => row.climbUuid))}::text[],
         ${sql.param(rows.map((row) => row.angle))}::integer[],
@@ -172,7 +178,25 @@ export function buildKilterStatsUpsert(
         -- these two travel as text[] and are cast per element above.
         ${sql.param(rows.map((row) => row.faAt ?? null))}::text[],
         ${sql.param(rows.map((row) => String(row.upstreamAscensionistCount)))}::text[]
-      ) AS incoming(climb_uuid, angle, display_difficulty, difficulty_average, quality_average, fa_username, fa_at, upstream_count)
+      ) AS payload(climb_uuid, angle, display_difficulty, difficulty_average, quality_average, fa_username, fa_at, upstream_count)
+    ), owned_climbs AS MATERIALIZED (
+      -- One bounded lookup shared by INSERT, the conflict SET and its no-op guard.
+      SELECT uuid FROM ${boardClimbs}
+       WHERE user_id IS NOT NULL
+         AND (board_type, uuid) IN (SELECT board_type, climb_uuid FROM incoming)
+    )
+    INSERT INTO ${boardClimbStats} (
+      board_type, climb_uuid, angle, display_difficulty, difficulty_average,
+      quality_average, upstream_quality_average, quality_normalized,
+      fa_username, fa_at, upstream_ascensionist_count, ascensionist_count, upstream_synced_at
+    )
+    SELECT incoming.board_type, incoming.climb_uuid, incoming.angle, incoming.display_difficulty, incoming.difficulty_average,
+           CASE WHEN incoming.climb_uuid IN (SELECT uuid FROM owned_climbs)
+             THEN NULL ELSE incoming.quality_average END,
+           incoming.quality_average, true,
+           incoming.fa_username, incoming.fa_at::timestamp, incoming.upstream_count::bigint,
+           incoming.upstream_count::bigint, incoming.synced_at
+      FROM incoming
     ON CONFLICT (board_type, climb_uuid, angle) DO UPDATE SET ${assignments}
      WHERE ${kilterStatsConflictWhere(set)}
   `;

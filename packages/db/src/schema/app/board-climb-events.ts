@@ -71,6 +71,10 @@ export const boardClimbEvents = pgTable(
     reportingActorTimeIdx: index('board_climb_events_reporting_actor_time_idx')
       .on(table.boardId, table.userId, table.confirmedAt)
       .where(sql`${table.source} = 'boardsesh' AND ${table.userId} IS NOT NULL`),
+    // Referral qualification follows a climber across boards.
+    climberTimeIdx: index('board_climb_events_climber_time_idx')
+      .on(table.userId, table.confirmedAt)
+      .where(sql`${table.source} = 'boardsesh' AND ${table.userId} IS NOT NULL`),
     // Session recap: every climb on the wall during a session.
     sessionIdx: index('board_climb_events_session_idx').on(table.sessionId),
   }),

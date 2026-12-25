@@ -1,0 +1,153 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { AppState } from 'react-native';
+import type { VideoPlayer } from 'expo-video';
+import type { LinedUpMove } from '@boardsesh/video-compare';
+import type { Opening } from '../video-compare/compare-deck';
+import { PlainVideo } from '../video-compare/PlainVideo';
+import type { Playback } from '../video-compare/use-deck';
+import { useOnePlayer } from '../video-compare/use-one-player';
+import type { UnderFinger } from './use-study';
+import type { Watchable } from './use-watch-source';
+
+const NO_MOVES: readonly LinedUpMove[] = [];
+/** A player that catches its breath for less than this needs no spinner. */
+const PATIENCE_MS = 400;
+
+/** Where they are in the video, and whether it plays. */
+export type WatchPlace = { opening: Opening; runs: boolean };
+/**
+ * Asks the player there is, or what the last one said. A function, because the next player is made
+ * before the last one is gone, and has to start where that one is by then.
+ */
+export type ReadPlace = () => WatchPlace;
+
+function useIsLoading(player: VideoPlayer): boolean {
+  const [isLoading, setLoading] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const listener = player.addListener('statusChange', ({ status }) => {
+      clearTimeout(timer);
+      if (status === 'loading') {
+        timer = setTimeout(() => setLoading(true), PATIENCE_MS);
+      } else {
+        setLoading(false);
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      listener.remove();
+    };
+  }, [player]);
+  return isLoading;
+}
+
+/** What the page around a video needs to know about it. */
+export type LiveVideo = {
+  playback: Playback;
+  isLoading: boolean;
+  /** The still can go. */
+  isShown: boolean;
+};
+
+type WatchPlayerProps = {
+  watchable: Watchable;
+  /** The one in front of them. Another one waits, silent and where it was. */
+  isActive: boolean;
+  isSoundOn: boolean;
+  /** Where to start, and where they are from then on. */
+  place: RefObject<ReadPlace>;
+  finger: RefObject<UnderFinger | null>;
+  /** Null once this player is gone. `place` has the last word from it by then. Has to be stable. */
+  onLive: (video: LiveVideo | null) => void;
+  /** The system took the video away. Mount this again to go on from `place`. */
+  onLost: () => void;
+};
+
+/**
+ * The picture of one hosted video, and the player behind it. It starts by itself, because they tapped a
+ * video to get here, and starts over at the end. The page around it stays while players come and go.
+ */
+export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, onLive, onLost }: WatchPlayerProps) {
+  const { source, seconds, kept, onBroke } = watchable;
+  const [{ opening, runs: startsRunning }] = useState(() => place.current());
+  const { player, deck, timeline, view, ready, failed, lost, playhead } = useOnePlayer(
+    'a',
+    source,
+    { a: seconds, b: 0 },
+    NO_MOVES,
+    opening,
+    kept,
+  );
+
+  const runs = useRef(startsRunning);
+  // After the deck has loaded, which leaves it standing still. That is once more when the player finds
+  // another length than we were told.
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    if (!isActive) {
+      deck.pause();
+    } else if (runs.current && AppState.currentState === 'active') {
+      deck.playOn();
+    }
+  }, [ready, isActive, deck, timeline]);
+  useEffect(() => {
+    // What a page out of sight does is not what they chose.
+    if (ready && isActive) {
+      runs.current = view.phase !== 'paused';
+    }
+  }, [ready, isActive, view.phase]);
+  useEffect(() => {
+    if (view.phase === 'ended' && isActive) {
+      deck.toggle();
+    }
+  }, [view.phase, isActive, deck]);
+
+  // A layout effect, because the deck forgets where it was in an ordinary one.
+  useLayoutEffect(() => {
+    const read = () => {
+      const held = finger.current;
+      const opening = { ...(lost ?? deck.place), rate: held?.rate ?? deck.rate };
+      return { opening, runs: held?.ran ?? runs.current };
+    };
+    place.current = read;
+    return () => {
+      const last = read();
+      place.current = () => last;
+    };
+  }, [deck, lost, place, finger]);
+  useEffect(() => {
+    if (lost) {
+      onLost();
+    }
+  }, [lost, onLost]);
+
+  const hasPlayed = useRef(false);
+  useEffect(() => {
+    if (failed) {
+      onBroke(hasPlayed.current);
+    } else if (ready) {
+      hasPlayed.current = true;
+    }
+  }, [failed, ready, onBroke]);
+
+  useEffect(() => {
+    player.muted = !isSoundOn;
+    // With the sound off their music goes on as it was. With it on, it only steps back a little.
+    player.audioMixingMode = isSoundOn ? 'duckOthers' : 'mixWithOthers';
+  }, [player, isSoundOn]);
+
+  const [isDrawn, setDrawn] = useState(false);
+  const draw = useCallback(() => setDrawn(true), []);
+  const isLoading = useIsLoading(player);
+  const isShown = ready && (isDrawn || view.phase === 'running');
+  const video = useMemo(
+    () => ({ playback: { deck, timeline, view, ready, failed, lost, playhead }, isLoading, isShown }),
+    [deck, timeline, view, ready, failed, lost, playhead, isLoading, isShown],
+  );
+  // Before anything is painted, or the bar would blink from one player to the next. After `place` is told.
+  useLayoutEffect(() => onLive(video), [onLive, video]);
+  useLayoutEffect(() => () => onLive(null), [onLive]);
+  return <PlainVideo player={player} onFirstFrameRender={draw} />;
+}

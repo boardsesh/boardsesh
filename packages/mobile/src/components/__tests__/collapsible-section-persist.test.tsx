@@ -142,6 +142,21 @@ describe('CollapsibleSection persistence', () => {
     expect(getByText(BODY)).toBeTruthy();
   });
 
+  it('says the count after the title, open or folded, to the eye and to a screen reader', () => {
+    const { container, getByRole } = render(
+      createElement(CollapsibleSection, {
+        title: 'Climbers',
+        titleDetail: '16',
+        defaultExpanded: false,
+        children: createElement('span', null, BODY),
+      }),
+    );
+    expect(container.textContent).toContain('Climbers  16');
+    fireEvent.click(getByRole('button', { name: 'Climbers, 16' }));
+    expect(container.textContent).toContain('Climbers  16');
+    expect(getByRole('button', { name: 'Climbers, 16' })).toBeTruthy();
+  });
+
   it('fires onToggle only on a user tap, with the next expanded state', () => {
     // This is the signal the play drawer keys its scroll-into-view off, so it
     // must fire on the tap (and NOT on mount / persisted reconciliation).
@@ -170,6 +185,21 @@ describe('CollapsibleSection body rendering', () => {
   beforeEach(async () => {
     resetSectionExpandStoreForTests();
     (await getMockStorage()).__reset();
+  });
+
+  it('keeps the footer in view while folded, and last while open', () => {
+    const { container, getByRole, getByText, queryByText } = render(
+      createElement(CollapsibleSection, {
+        title: 'Logbook',
+        defaultExpanded: false,
+        footer: createElement('span', null, 'FOOTER'),
+        children: createElement('span', null, BODY),
+      }),
+    );
+    expect(queryByText(BODY)).toBeNull();
+    expect(getByText('FOOTER')).toBeTruthy();
+    fireEvent.click(getByRole('button', { name: 'Logbook' }));
+    expect(container.textContent).toMatch(new RegExp(`${BODY}FOOTER$`));
   });
 
   // Guards the mount/unmount contract of the expanded body. NOTE: Vitest mocks
@@ -207,6 +237,22 @@ describe('CollapsibleSection body rendering', () => {
     );
 
     fireEvent.click(getByTestId('collapsible-section-chevron'));
+    expect(queryByText(BODY)).toBeTruthy();
+  });
+
+  it('drops the summary while open, unless asked to keep it', () => {
+    const section = (keepSummaryWhenExpanded: boolean) =>
+      createElement(CollapsibleSection, {
+        title: 'Logbook',
+        summary: '40° · 2 sends',
+        defaultExpanded: true,
+        keepSummaryWhenExpanded,
+        children: createElement('span', null, BODY),
+      });
+    const { queryByText, rerender } = render(section(false));
+    expect(queryByText('40° · 2 sends')).toBeNull();
+    rerender(section(true));
+    expect(queryByText('40° · 2 sends')).toBeTruthy();
     expect(queryByText(BODY)).toBeTruthy();
   });
 

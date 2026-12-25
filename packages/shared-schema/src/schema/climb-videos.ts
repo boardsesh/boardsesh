@@ -1,0 +1,211 @@
+/**
+ * Beta videos posted to a climb (docs/operations/hosted-beta.md). Everyone who
+ * may see the climb may watch them, unless the climber's account is private.
+ */
+export const climbVideosTypeDefs = /* GraphQL */ `
+  enum ClimbVideoState {
+    "Parts of the file are still missing."
+    UPLOADING
+    "All of the file is there and is being prepared."
+    PROCESSING
+    "Ready to watch."
+    READY
+    FAILED
+    "Deleted. This id never comes back."
+    REMOVED
+  }
+
+  "Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault."
+  enum ClimbVideoFailure {
+    TOO_LONG
+    TOO_LARGE
+    UNREADABLE
+    NO_VIDEO
+    TIMEOUT
+    EXPIRED
+    INTERNAL
+  }
+
+  "What this viewer can do with beta videos right now. Signed out, only watching can be open."
+  type ClimbVideoAccess {
+    "Posting is open to this climber. They may still have to accept the rules first."
+    canPost: Boolean!
+    canWatch: Boolean!
+    "Whether they accepted the rules for videos that count now."
+    rulesAccepted: Boolean!
+    "The version that counts now. Send it with acceptClimbVideoRules."
+    rulesVersion: Int!
+  }
+
+  """
+  A video and where it goes. Times are milliseconds on the clip's own clock. The
+  part that is kept can be 60 seconds, measured generously as 61.
+  """
+  input PostClimbVideoInput {
+    "Made by the phone: a lower-case UUID. The same id with the same input is the same video."
+    id: ID!
+    boardName: String!
+    climbUuid: String!
+    angle: Int!
+    isMirror: Boolean!
+    "Size of the file the phone will send."
+    bytes: Int!
+    "Null is the start of the clip."
+    trimStartMs: Int
+    "Null is the end of the clip."
+    trimEndMs: Int
+    muted: Boolean!
+    "The picture for the cover. Null lets the server choose."
+    coverAtMs: Int
+    """
+    The board in the video. One that does not fit the climb, or that this climber may
+    not use, is saved as none. It is not a part of which video this is: only the first
+    request saves it, and setClimbVideoBoard changes it.
+    """
+    boardUuid: ID
+  }
+
+  "Where the parts go. The links work for a day and give access, so never save them."
+  type ClimbVideoUpload {
+    id: ID!
+    state: ClimbVideoState!
+    "Null unless FAILED."
+    failure: ClimbVideoFailure
+    "Bytes in every part but the last."
+    partSize: Int!
+    "One link per part, in order. Empty once nothing is left to send."
+    urls: [String!]!
+    "Numbers of the parts that arrived, counted from 1."
+    uploadedParts: [Int!]!
+  }
+
+  type ClimbVideoClimber {
+    id: ID!
+    displayName: String
+    avatarUrl: String
+  }
+
+  "Who gets to see the name of a board on a video. Everybody else sees no more than the type of board."
+  enum ClimbVideoBoardViewers {
+    EVERYONE
+    "Climbers with access to the board, such as its followers or those it was shared with."
+    WITH_ACCESS
+    NOBODY
+  }
+
+  "The board in a video, for a viewer who may know."
+  type ClimbVideoBoard {
+    uuid: ID!
+    name: String!
+    "Null when nobody but the climber sees the name."
+    gymUuid: ID
+    gymName: String
+    "Who else sees this name. For the climber: null on somebody else's video."
+    seenBy: ClimbVideoBoardViewers
+  }
+
+  "What a climber can pick from for a video of one climb."
+  type ClimbVideoBoardChoices {
+    """
+    Boards that fit the climb: their own and those they follow, the last used first.
+    Also what they logged it on, and those of alsoBoardUuids that they may use.
+    """
+    boards: [ClimbVideoBoard!]!
+    "The one of their newest log of this climb in the past week. Null when that log has no board."
+    loggedOnUuid: ID
+  }
+
+  "A beta video on a climb. Only its own climber ever sees one that is not READY."
+  type ClimbVideo {
+    id: ID!
+    boardName: String!
+    climbUuid: String!
+    "Null when the viewer can't open the climb, such as an own video on a wall that is private now."
+    climbName: String
+    "The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it."
+    layoutId: Int
+    "The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb."
+    difficulty: String
+    angle: Int!
+    isMirror: Boolean!
+    state: ClimbVideoState!
+    "Null unless FAILED."
+    failure: ClimbVideoFailure
+    isMine: Boolean!
+    climber: ClimbVideoClimber!
+    postedAt: String!
+    "The part that was kept, once the video is READY. So are the sizes, which are of the largest file."
+    durationMs: Int
+    width: Int
+    height: Int
+    hasAudio: Boolean
+    "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
+    posterUrl: String
+    "Where it was filmed. Null when nobody said, or when this viewer may not know."
+    board: ClimbVideoBoard
+    """
+    Only ever true on your own: it names a board that you can't open any more, and others
+    may still see that name. board is null then. setClimbVideoBoard takes it off.
+    """
+    namesLostBoard: Boolean!
+  }
+
+  "Links to one video. They give access until they end, so never save or share them."
+  type ClimbVideoPlayback {
+    "For watching. Adapts to the connection."
+    hlsUrl: String!
+    "One file in the largest size up to 1080, for saving or for playing two videos side by side."
+    mp4Url: String!
+    posterUrl: String!
+    "At least an hour from now. Ask again after it. A video that is deleted or taken down ends its links sooner."
+    expiresAt: String!
+  }
+
+  type ClimbVideoPlaybackItem {
+    "The video that the links are for."
+    id: ID!
+    playback: ClimbVideoPlayback!
+  }
+
+  extend type Query {
+    climbVideoAccess: ClimbVideoAccess!
+    "Videos on a climb: your own that are not ready first, then the newest. At most 50."
+    climbVideos(boardName: String!, climbUuid: String!): [ClimbVideo!]!
+    "A climber's videos in the same order. 50 at a time, at most 100."
+    userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
+    """
+    One video, as the lists give it: also your own that is not ready or is taken down.
+    Null for any other that you can't watch, and that never says why.
+    """
+    climbVideo(id: ID!): ClimbVideo
+    "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
+    climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+    """
+    The links of climbVideoPlayback to several videos, in the order asked for and each video
+    once. One with nothing to watch is left out. More than 10 ids is an error.
+    """
+    climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
+    "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
+    climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
+  }
+
+  extend type Mutation {
+    """
+    Post a video to a climb, or ask how that is going. Send the same input again to
+    get fresh links and the parts that are there. The server finishes the video by
+    itself once the last part arrives. A new video fails with CLIMB_VIDEO_RULES until
+    the climber accepted the rules: show them, then send the same input again.
+    """
+    postClimbVideo(input: PostClimbVideoInput!): ClimbVideoUpload!
+    """
+    The climber read the rules for videos and agrees. Once per version, and true
+    again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
+    counts now: ask climbVideoAccess again.
+    """
+    acceptClimbVideoRules(version: Int!): Boolean!
+    "Delete your video for good. Also true when there is nothing to delete."
+    deleteClimbVideo(id: ID!): Boolean!
+    "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
+    setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+  }
+`;

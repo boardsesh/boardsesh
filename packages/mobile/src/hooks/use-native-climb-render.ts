@@ -24,7 +24,6 @@ import {
   HOLD_STATE_MAP,
   getBoardStrokeWidthMultiplier,
   parseFramesSegments,
-  toFlatFrames,
 } from '@boardsesh/board-constants/hold-states';
 import {
   boardArtGeometryPending,
@@ -34,6 +33,8 @@ import {
   prefetchBoardArtGeometry,
   type BoardArtGeometry,
 } from '@boardsesh/board-art-geometry';
+import { boardSupportsMirroring } from '@boardsesh/board-config';
+import { displayFrames, getMirrorHoldIds } from '../lib/board-render/display-frames';
 import { getBoardRenderData } from '../lib/board-details';
 import { auraGpuRenderWidth } from '../lib/board-render/gpu-render-size';
 import { useGpuFailureStatus } from '../lib/board-render/gpu-failure-store';
@@ -139,15 +140,11 @@ const BOARDSESH_RENDERER_UNAVAILABLE_MESSAGE =
  * <Image> scales it down via contentFit="contain" for small surfaces
  * like the list thumbnail.
  *
- * Note: no `mirrored` input here. Callers (ClimbListThumbnail,
- * BoardImageNative) flip with a CSS scaleX(-1) so a single cached PNG serves
- * both orientations; the renderer config is always pinned to `mirrored: false`.
- * If we ever need true Rust-side mirroring (e.g. for an export pipeline that
- * doesn't go through <Image>), thread it back in, change configBase.mirrored,
- * and restore the cache-key suffix together — don't desync the cache from
- * what gets rendered.
+ * Mirroring changes the lit placements before the PNG cache lookup and GPU
+ * submission. Keep the original frames in the climb's handoff identity.
  */
 type NativeClimbRenderParams = {
+  mirrored?: boolean;
   frames: string;
   boardName: BoardName;
   layoutId: number;
@@ -343,6 +340,7 @@ type NativeClimbRenderParams = {
 };
 
 type NativeClimbRenderResult = {
+  mirrorHoldIds?: ReadonlyMap<number, number>;
   artworkIdentity: ReadyBoardArtIdentity;
   /** Synchronous cache-only lookup; thumbnail fallback requires its exact displayed attempt. */
   getReadyBoardArtSnapshot: (
@@ -1693,11 +1691,7 @@ function getBoardConfig(
       board_width: renderData.boardWidth,
       board_height: renderData.boardHeight,
       output_width: outputWidth,
-      // The view layer mirrors the complete background + overlay stack, so the
-      // renderer stays unmirrored and both orientations reuse one cached image.
-      // Pinned explicitly (a no-op on native, whose serde default is already
-      // false) for older committed WASM artifacts on web that predate the field's
-      // serde default and would otherwise render mirrored.
+      // Frames already name physical placements. Keep older WASM builds explicit too.
       mirrored: false,
       thumbnail: filledStyle,
       // Board-specific default (issue #2202: Grasshopper's busier board photo
@@ -1925,6 +1919,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   const artworkCredentialGeneration = useRef(credentialGeneration).current;
   const {
     frames,
+    mirrored,
     boardName,
     layoutId,
     sizeId,
@@ -1993,16 +1988,18 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     ],
   );
 
-  // Collapse a multi-frame route/circuit string to one static union snapshot —
-  // the same flatten web/backend/share-card static renders already apply via
-  // toFlatFrames (issue #3988). Without this the Rust renderer
-  // (frames_parser.rs) only ever sees frame 0, since it discards everything
-  // after the first comma. Single-frame strings (99.9% of the catalog) hit
-  // toFlatFrames's fast path and come back byte-identical, so cache keys for
-  // the vast majority of climbs are unaffected. Playback's currentFrameOverride
-  // snapshots (PlayDrawer -> SwipeBoardCarousel -> BoardImageNative) are
-  // comma-free, x-free `p{id}r{code}` strings and also pass through unchanged.
-  const flatFrames = useMemo(() => toFlatFrames(frames, boardName), [frames, boardName]);
+  // Parsed set ids, reused by the lazy background initializer and the
+  // background-paths effect. Kept in sync with the strings that feed the keys.
+  const setIdsArray = useMemo(() => setIds.split(',').map(Number).filter(Boolean), [setIds]);
+
+  const mirrorHoldIds = useMemo(() => {
+    if (!mirrored || !boardSupportsMirroring(boardName, layoutId)) {
+      return undefined;
+    }
+    const geometry = getBoardRenderData({ boardName, layoutId, sizeId, setIds: setIdsArray });
+    return geometry ? getMirrorHoldIds(geometry) : undefined;
+  }, [mirrored, boardName, layoutId, sizeId, setIdsArray]);
+  const flatFrames = useMemo(() => displayFrames(frames, boardName, mirrorHoldIds), [frames, boardName, mirrorHoldIds]);
   // Whether there is an overlay to render: lit holds, or the bare wall's veil.
   const rendersOverlay = flatFrames !== '' || bareWall;
 
@@ -2235,10 +2232,6 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     () => buildBoardKey(boardName, layoutId, sizeId, setIds, variant, colorScheme),
     [boardName, layoutId, sizeId, setIds, variant, colorScheme, sprayVersionToken],
   );
-
-  // Parsed set ids, reused by the lazy background initializer and the
-  // background-paths effect. Kept in sync with the strings that feed the keys.
-  const setIdsArray = useMemo(() => setIds.split(',').map(Number).filter(Boolean), [setIds]);
 
   const gpuRenderWidth = auraGpuRenderWidth(gpuCatalogueNative, renderWidth);
   const gpuStaticConfig = useMemo(() => {
@@ -3707,6 +3700,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     gpuWarmKey,
     gpuProcessCold,
     gpuFrames: flatFrames,
+    mirrorHoldIds,
     getReadyBoardArtSnapshot,
     overlayUri,
     overlayCacheKey: currentCacheKey,

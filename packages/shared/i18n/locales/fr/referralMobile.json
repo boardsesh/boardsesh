@@ -1,0 +1,71 @@
+{
+  "title": "Parrainage",
+  "username": "Nom d’utilisateur Boardsesh",
+  "message": "Rejoins ma bande sur Boardsesh ! {{link}}",
+  "qr": "Ton code QR d’invitation",
+  "thanks": "Invitation confirmée",
+  "privacy": "La personne qui t’a invité voit les totaux des inscriptions et de l’activité. Elle ne voit ici ni ton nom ni tes blocs. Si tu es sa seule inscription, elle peut deviner ton activité.",
+  "who": "Qui t’a invité ?",
+  "search": "Cherche un créateur ou saisis le code exact",
+  "unavailable": "Impossible de confirmer l’invitation. Vérifie le nom et réessaie.",
+  "creator": "Choisir @{{handle}}",
+  "claimHint": "Ajoute une invitation dans Réglages dans les 24 h suivant ton inscription. Une fois confirmée, elle est définitive.",
+  "credit": "Confirmer {{name}}",
+  "confirm": "Confirmer l’invitation",
+  "skip": "Passer",
+  "crew": "Ta bande",
+  "target": {
+    "signup": "Inscriptions",
+    "activation": "Actifs",
+    "retention": "De retour"
+  },
+  "unlock": "Les totaux d’activité apparaissent après 5 inscriptions.",
+  "qualification": "Il faut allumer un bloc ou noter un essai ou une croix dans les 7 jours. Le retour compte au moins 24 h plus tard, dans les 28 jours suivant l’inscription.",
+  "achievements": "Succès",
+  "achievement": {
+    "firstInvite": "Première invitation · Inscriptions",
+    "communityBuilder": "La communauté grandit · Invitations qui te rapportent des points",
+    "crewBuilder": "L’équipe se forme · Actifs",
+    "regularCrew": "Les habitués · De retour",
+    "ambassador": "Ambassadeur · Actifs"
+  },
+  "contribution": "Tes invitations sont enregistrées. Les points de contribution ne sont pas encore disponibles.",
+  "contributionFootnote": "Chaque mois, les {{full}} premières personnes que tu invites et qui commencent à grimper te rapportent {{activation}} points chacune, et {{retention}} de plus quand elles reviennent. Les premiers points arrivent {{activationDays}} jours après leur inscription, ceux du retour au bout de {{retentionDays}} jours.",
+  "seeYourPoints": "Voir tes points",
+  "deal": "Partenariat · @{{handle}}",
+  "dealStatus": {
+    "active": "En cours",
+    "scheduled": "À venir",
+    "ended": "Terminé",
+    "expired": "Expiré"
+  },
+  "budget": "{{paid}} versés sur {{budget}}",
+  "milestone": "{{target}} · {{reward}}",
+  "recurring": "{{target}} · {{reward}} tous les {{interval}}, jusqu’à {{limit}}",
+  "bonuses": "Primes",
+  "status": {
+    "pending": "En attente de vérification",
+    "held": "En attente",
+    "approved": "Approuvée",
+    "rejected": "Refusée",
+    "paid": "Versée"
+  },
+  "saved": "Nom d’utilisateur enregistré",
+  "invite": "Invite ta bande",
+  "share": "Partager l’invitation",
+  "taken": "Ce nom est indisponible. Essaie un autre nom ou réessaie plus tard.",
+  "nameHint": "Utilise 7 à 32 lettres (a–z) ou chiffres. Tes anciens liens resteront valides.",
+  "cancel": "Annuler",
+  "save": "Enregistrer",
+  "change": "Changer de nom d’utilisateur",
+  "choose": "Choisis ton nom d’utilisateur",
+  "alerts": "Notifications de parrainage",
+  "alertHint": "Reçois des notifications sur tes succès et tes primes. Modifie tes choix ici à tout moment.",
+  "alert": {
+    "reminders": "Me prévenir à 50 % et à 80 %",
+    "celebrations": "Me prévenir quand j’atteins un objectif"
+  },
+  "permission": "Vérifie les autorisations de notification et réessaie.",
+  "failed": "Impossible de mettre à jour les invitations. Vérifie ta connexion.",
+  "retry": "Réessayer"
+}

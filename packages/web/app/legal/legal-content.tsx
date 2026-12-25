@@ -103,6 +103,19 @@ export default function LegalContent() {
         </Prose>
       </PageSection>
 
+      <PageSection title={t('legal.videos.title')}>
+        <Prose>{t('legal.videos.post')}</Prose>
+        <Prose>
+          {t('legal.videos.takeDown')} {/* i18n-ignore-next-line -- contact email, not translated */}
+          <MuiLink href="mailto:legal@boardsesh.com">legal@boardsesh.com</MuiLink>
+        </Prose>
+        <Prose>
+          <MuiLink component={LocaleLink} href="/video-rules">
+            {t('legal.videos.rulesLink')}
+          </MuiLink>
+        </Prose>
+      </PageSection>
+
       <PageSection title={t('legal.trademark.title')}>
         <Prose>{t('legal.trademark.body')}</Prose>
       </PageSection>

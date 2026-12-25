@@ -140,7 +140,9 @@ query families before loading authors. This recovery runs independently of
 whether the author load succeeds.
 
 The author observer similarly refreshes only Following catalogue queries when
-its snapshot first arrives or changes, together with Crew and climber logs.
+its snapshot first arrives or changes, together with Crew, the crew counts on a climb
+and everyone's logs on a climb. Those logs list everybody, but a private climber only for
+the people they let follow them.
 Equal responses retain their identity through React Query's structural sharing,
 and mounting an observer with cached authors does not refresh these queries.
 Explicit follow/unfollow mutations and offline drain/pull invalidations retain

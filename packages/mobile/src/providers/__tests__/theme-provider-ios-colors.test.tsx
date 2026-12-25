@@ -33,7 +33,7 @@ vi.mock('expo-glass-effect', () => ({
   isGlassEffectAPIAvailable: () => true,
 }));
 
-import { ThemeProvider, useTheme } from '../theme-provider';
+import { AlwaysDark, ThemeProvider, useTheme } from '../theme-provider';
 import { brandAccentDynamic } from '../../theme/colors';
 import { contrastRatioHex, oklch, parseHex } from '../../lib/color-contrast-oracle';
 
@@ -126,6 +126,19 @@ describe('ThemeProvider on iOS Liquid Glass', () => {
     const dark = await renderTheme('dark');
     // ...and the #7855FF fill (never the #9784FF tint) at 20% in dark.
     expect(dark.current.selection.fill).toBe('rgba(120, 85, 255, 0.2)');
+  });
+
+  it('is dark all the way down inside AlwaysDark on a light phone, in colours that ignore the phone', () => {
+    useColorSchemeMock.mockReturnValue('light');
+    const { result } = renderHook(() => useTheme(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ThemeProvider>
+          <AlwaysDark>{children}</AlwaysDark>
+        </ThemeProvider>
+      ),
+    });
+    expect([result.current.colorScheme, result.current.alwaysDark]).toEqual(['dark', true]);
+    expect(result.current.systemColors.label).toMatch(/^#/);
   });
 
   it('routes errors through the adaptive systemRed', async () => {

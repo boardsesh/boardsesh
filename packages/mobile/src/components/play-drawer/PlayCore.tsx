@@ -37,6 +37,8 @@ import {
 import * as GestureHandler from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
+import { openSignIn } from '../../lib/routing/open-sign-in';
+import { useClimbersSheets } from './climbers/use-climbers-sheets';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
@@ -170,6 +172,8 @@ import { nowMs } from '../../lib/clock';
 import { DEFAULT_PLAYER_BUTTONS_POSITION } from '../../lib/player-buttons';
 import { useDrawerDismissGesture } from './use-drawer-dismiss-gesture';
 import { useFullLogbookSheet } from './logbook/use-full-logbook-sheet';
+import { useLogbookNoteSheet } from './logbook/use-logbook-note-sheet';
+import { usePlayTickOpener } from './use-play-tick-opener';
 import { useBetaVideoComposer } from './use-beta-video-composer';
 import { usePushAfterPlayerDismiss } from './use-push-after-player-dismiss';
 import { RestTimerPillHost } from '../queue-control/RestTimerPillHost';
@@ -233,7 +237,6 @@ import { resolvePlayerWallLink } from '../../lib/spray/spray-led-wall-link';
 import { useSprayWallLedsEnabled } from '../../lib/spray/use-spray-wall-leds-enabled';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { hapticSuccess } from '../../lib/haptics';
-import { resolveTickMirror } from '../../lib/queue-mirror-orientation';
 import { usePlayDrawerWakeLock } from './use-play-drawer-wake-lock';
 import { swipeStaysViewOnly } from './play-drawer-navigation';
 import { useLightbulbControl, type LightbulbControl } from '../ble/use-lightbulb-control';
@@ -470,9 +473,6 @@ export function PlayCore({
   const [previewMirrorFlip, setPreviewMirrorFlip] = useState<{ climbUuid: string; mirrored: boolean } | null>(null);
   const [isTickBarActive, setIsTickBarActive] = useState(false);
   const [activeSubDrawer, setActiveSubDrawer] = useState<ActiveSubDrawer>('none');
-  // The climb whose full climber-logs list is open. Keyed on the uuid (like
-  // `previewMirrorFlip`) so moving to another climb closes the sheet without an effect.
-  const [climberLogsClimbUuid, setClimberLogsClimbUuid] = useState<string | null>(null);
   // Composer targets stay pinned while the climber types. A credential change
   // drops them and remounts the composers.
   // Keep the same target for a tick opened from the menu or FAB.
@@ -721,19 +721,11 @@ export function PlayCore({
       visiblePlayDrawerSections({
         sections,
         order: sectionOrder,
-        isAuthenticated,
         boardseshGradeEnabled: drawerGradeSectionEnabled,
         description: displayedClimb?.description,
         boardName: renderBoardConfig.boardName as BoardName,
       }),
-    [
-      sections,
-      sectionOrder,
-      isAuthenticated,
-      drawerGradeSectionEnabled,
-      displayedClimb?.description,
-      renderBoardConfig.boardName,
-    ],
+    [sections, sectionOrder, drawerGradeSectionEnabled, displayedClimb?.description, renderBoardConfig.boardName],
   );
   const firstSectionId = visibleSectionIds[0];
   const hasVisibleSections = sectionsReady && visibleSectionIds.length > 0;
@@ -1110,8 +1102,6 @@ export function PlayCore({
       ? climbGymBoard
       : null;
   const climbOnCrewGymBoard = useCrewGymBoardHeld(crewGymBoardTarget, sessionMemberUserIds);
-  const activeBoardForLoggingRef = useRef(activeBoardForNavigation);
-  activeBoardForLoggingRef.current = activeBoardForNavigation;
   // View options lists the MoonBoard-only Active holds switch on a MoonBoard
   // climb even when the active board is another (a reachable gym board), so
   // the climber can always turn off a section they can see.
@@ -2799,43 +2789,24 @@ export function PlayCore({
 
   const betaComposer = useBetaVideoComposer(displayedClimb, renderBoardConfig, isPreview ? isMirrored : undefined);
 
-  // ⋯ tick: open the drawer's OWN in-tree tick sheet (it stacks above the `/play`
-  // modal) instead of the root LogAscent sheet, which mounts behind `/play` —
-  // presenting it dismisses `/play` and the tick sheet closes on its own. Pin the
-  // climb/board the menu was opened for so a mid-menu queue change can't retarget
-  // it. ⋯ offers no tick row today (the hero button is always there), but the menu
-  // still takes the opener so a row added later can't fall back to the root sheet.
-  const handleOpenTickForClimb = useCallback(
-    (targetClimb: Climb, targetBoardConfig: BoardConfig, source?: { queueItemUuid?: string }) => {
-      resetZoomRef.current?.();
-      const activeBoard = activeBoardForLoggingRef.current;
-      const matchesActiveBoard =
-        activeBoard?.boardType === targetBoardConfig.boardName &&
-        activeBoard.layoutId === targetBoardConfig.layoutId &&
-        activeBoard.sizeId === targetBoardConfig.sizeId &&
-        activeBoard.setIds === targetBoardConfig.setIds &&
-        activeBoard.angle === targetBoardConfig.angle;
-      const resolveIsMirror = () => {
-        if (source) {
-          return source.queueItemUuid;
-        }
-        if (targetClimb.uuid === displayedClimbUuid) {
-          return displayedQueueItemUuid ?? undefined;
-        }
-        return undefined;
-      };
-      setTickTarget({
-        climb: targetClimb,
-        boardConfig: targetBoardConfig,
-        isMirror:
-          !source && isPreview && targetClimb.uuid === displayedClimbUuid
-            ? isMirrored
-            : resolveTickMirror(getQueueSnapshot(), targetClimb, resolveIsMirror(), matchesActiveBoard),
-      });
-      setIsTickBarActive(true);
-    },
-    [setTickTarget, displayedClimbUuid, displayedQueueItemUuid, isPreview, isMirrored, getQueueSnapshot],
-  );
+  // Every way into the player's own tick sheet: ⋯, the tick button, the Logbook card.
+  const {
+    openForClimb: handleOpenTickForClimb,
+    openFromFab: handleTickFabPress,
+    openFromLogbookCard: handleLogTry,
+  } = usePlayTickOpener({
+    displayedClimb,
+    displayedQueueItemUuid,
+    boardConfig: renderBoardConfig,
+    activeBoard: activeBoardForNavigation,
+    isPreview,
+    isMirrored,
+    getQueueSnapshot,
+    analytics: actionsAnalytics,
+    resetZoomRef,
+    setTickTarget,
+    setIsTickBarActive,
+  });
 
   // ⋯ report: open the drawer's OWN in-tree sheet (it stacks above the `/play`
   // modal) instead of the root one, and pin the climb/board the menu was opened
@@ -2890,34 +2861,40 @@ export function PlayCore({
     setAddToPlaylistOpen(false);
   }, []);
 
-  // Logbook card "See full logbook": the virtualised history sheet.
+  // Logbook card "See all 4 logs": the virtualised history sheet.
   // Pinned to the climb it was opened on: a climb change closes it for good.
   const {
     climbUuid: fullLogbookClimbUuid,
     open: handleOpenFullLogbook,
     close: handleCloseFullLogbook,
   } = useFullLogbookSheet(displayedClimbUuid);
-  // Climber logs card: "See all logs" opens the virtualised list; a row opens
-  // that climber's profile; the empty states lead to climber search. Both routes
-  // are plain cards on the root stack, and on iOS a card pushed while the
-  // `/play` modal is up lands beneath it (docs/mobile/mobile-sheets-vs-routes.md), so
-  // they leave through `usePushAfterPlayerDismiss`.
-  const handleOpenClimberLogs = useCallback(() => {
-    setClimberLogsClimbUuid(displayedClimbUuid ?? null);
-  }, [displayedClimbUuid]);
-  const handleCloseClimberLogs = useCallback(() => {
-    setClimberLogsClimbUuid(null);
-  }, []);
+  // Leaving for a plain card on the root stack: on iOS a card pushed while the
+  // `/play` modal is up lands beneath it (docs/mobile/mobile-sheets-vs-routes.md),
+  // so every one of these goes through `usePushAfterPlayerDismiss`.
   const pushAfterPlayerDismiss = usePushAfterPlayerDismiss(dismissPlayerAndWait);
   const handleOpenClimberProfile = useCallback(
-    (userId: string) => {
-      pushAfterPlayerDismiss(() => router.push({ pathname: '/users/[userId]', params: { userId } }));
-    },
+    (userId: string) => pushAfterPlayerDismiss(() => router.push({ pathname: '/users/[userId]', params: { userId } })),
     [pushAfterPlayerDismiss],
   );
-  const handleFindClimbers = useCallback(() => {
-    pushAfterPlayerDismiss(() => router.push('/users/search'));
-  }, [pushAfterPlayerDismiss]);
+  const handleSignIn = useCallback(() => {
+    pushAfterPlayerDismiss(() => (onSignIn ? onSignIn() : openSignIn(router, 'root')));
+  }, [pushAfterPlayerDismiss, onSignIn]);
+  // The Climbers card's full list, and the thread under any log on either card.
+  const climbersSheets = useClimbersSheets({
+    displayedClimb,
+    boardConfig: renderBoardConfig,
+    onOpenProfile: handleOpenClimberProfile,
+    onSignIn: handleSignIn,
+    leaveClimb: pushAfterPlayerDismiss,
+  });
+  // The Logbook card's note composer, its prompt event and Log a try.
+  const noteSheet = useLogbookNoteSheet({
+    displayedClimb,
+    boardConfig: renderBoardConfig,
+    hasSidePanel,
+    onLogTry: handleLogTry,
+    onOpenThread: climbersSheets.openOwnThread,
+  });
   // "Workout done" → See your workout: the Record tab's card, once the player is
   // out of the way (the pane has nothing to dismiss and goes straight there).
   const handleSeeWorkout = useCallback(() => {
@@ -2963,51 +2940,6 @@ export function PlayCore({
   const handleCloseSubDrawer = useCallback(() => {
     setActiveSubDrawer('none');
   }, []);
-
-  // Track only when a climb is displayed: the sheet itself is gated on
-  // `displayedClimb`, and a null climbUuid would pollute the
-  // Dismissed + Saved <= Opened watchdog this event exists to power.
-  const trackTickOpened = useCallback(() => {
-    if (!displayedClimb) {
-      return;
-    }
-    track(SHARED_EVENTS.QuickTickOpened, {
-      ...actionsAnalytics,
-      climbUuid: displayedClimb.uuid,
-      layoutId: layoutId ?? null,
-      source: 'play_fab',
-    });
-  }, [displayedClimb, layoutId, actionsAnalytics]);
-
-  const handleTickFabPress = useCallback(() => {
-    resetZoomRef.current?.();
-    trackTickOpened();
-    if (!displayedClimb) {
-      return;
-    }
-    // Keep the draft tied to its target even if the live queue or privacy changes.
-    setTickTarget({
-      climb: displayedClimb,
-      boardConfig: { boardName, layoutId, sizeId, setIds, angle },
-      isMirror: isPreview
-        ? isMirrored
-        : resolveTickMirror(getQueueSnapshot(), displayedClimb, displayedQueueItemUuid ?? undefined),
-    });
-    setIsTickBarActive(true);
-  }, [
-    trackTickOpened,
-    displayedClimb,
-    boardName,
-    layoutId,
-    sizeId,
-    setIds,
-    angle,
-    setTickTarget,
-    isPreview,
-    isMirrored,
-    getQueueSnapshot,
-    displayedQueueItemUuid,
-  ]);
 
   // Long-press opens the same QuickTickBar as a short press; LogAscentSheet
   // has been retired in favour of a single ticking surface (see PR #2366).
@@ -3380,7 +3312,6 @@ export function PlayCore({
   const ascentCount = displayedClimb?.userAscents ?? 0;
 
   const angleSelectorVisible = activeSubDrawer === 'angleSelector';
-  const climberLogsOpen = climberLogsClimbUuid !== null && climberLogsClimbUuid === displayedClimbUuid;
 
   // The phone split swaps this route for the pane mid-read; the pane picks up the
   // same climb where the climber was, and waits while anything here is open (see
@@ -3394,8 +3325,9 @@ export function PlayCore({
     addToPlaylistOpen ||
     reportClimbOpen ||
     sectionsSettingsOpen ||
-    climberLogsOpen ||
+    climbersSheets.hasOpenSheet ||
     fullLogbookClimbUuid !== null ||
+    noteSheet.target !== null ||
     bleControlVisible;
   const resolveOnEscape = () => {
     if (trackEndCardVisible) {
@@ -3465,9 +3397,15 @@ export function PlayCore({
   const sidePanelClimb = useMemo(
     () =>
       displayedClimb
-        ? { climb: displayedClimb, boardName, layoutId, angle, isMirrored, onOpenFullLogbook: handleOpenFullLogbook }
+        ? {
+            climb: displayedClimb,
+            ...renderBoardConfig,
+            isMirrored,
+            onOpenFullLogbook: handleOpenFullLogbook,
+            logbookCardActions: noteSheet.cardActions,
+          }
         : null,
-    [displayedClimb, boardName, layoutId, angle, isMirrored, handleOpenFullLogbook],
+    [displayedClimb, renderBoardConfig, isMirrored, handleOpenFullLogbook, noteSheet.cardActions],
   );
 
   // The controls region sits under the board, or between the header and the
@@ -3948,9 +3886,8 @@ export function PlayCore({
                                 onFirstSectionToggle={handleFirstSectionToggle}
                                 onAddBetaVideo={isAuthenticated ? betaComposer.openDisplayed : undefined}
                                 onOpenFullLogbook={handleOpenFullLogbook}
-                                onOpenClimberLogs={handleOpenClimberLogs}
-                                onOpenClimberProfile={handleOpenClimberProfile}
-                                onFindClimbers={handleFindClimbers}
+                                logbookCardActions={noteSheet.cardActions}
+                                climbersCardActions={climbersSheets.cardActions}
                               />
                             </NudgeViewport.Provider>
                           </CollapsibleSummaryStyleContext.Provider>
@@ -3985,7 +3922,10 @@ export function PlayCore({
           addBetaVideoOpen={betaComposer.visible}
           addToPlaylistOpen={addToPlaylistOpen}
           fullLogbookClimbUuid={fullLogbookClimbUuid}
-          climberLogsOpen={climberLogsOpen}
+          noteTarget={noteSheet.target}
+          fullLogbookActions={noteSheet.fullLogbookActions}
+          climbersSheets={climbersSheets}
+          isAuthenticated={isAuthenticated}
           reportClimbOpen={reportClimbOpen}
           angleSelectorVisible={angleSelectorVisible}
           isTickBarActive={isTickBarActive}
@@ -4011,8 +3951,7 @@ export function PlayCore({
           handleCloseAddBetaVideo={betaComposer.close}
           handleCloseAddToPlaylist={handleCloseAddToPlaylist}
           handleCloseFullLogbook={handleCloseFullLogbook}
-          handleCloseClimberLogs={handleCloseClimberLogs}
-          handleOpenClimberProfile={handleOpenClimberProfile}
+          handleCloseNote={noteSheet.close}
           handleCloseReportClimb={handleCloseReportClimb}
           handleTickBarDismiss={handleTickBarDismiss}
           handleCloseBleControl={handleCloseBleControl}

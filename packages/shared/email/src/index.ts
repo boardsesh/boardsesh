@@ -5,3 +5,4 @@ export { sendFirstPasswordConfirmationEmail } from './first-password-email';
 export { buildBugReportIssueEmail, sendBugReportIssueEmail } from './bug-report-email';
 export type { BugReportIssueEmail } from './bug-report-email';
 export { sendAccountEmail, accountEmailMessage, type AccountEmailNotice } from './account-email';
+export { verificationInvitation } from './verification-invitation';

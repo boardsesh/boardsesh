@@ -13,6 +13,8 @@ import { timing } from '../theme/animations';
 
 type CollapsibleSectionProps = {
   title: string;
+  /** A quiet word right after the title, open or folded: how many there are. */
+  titleDetail?: string;
   defaultExpanded?: boolean;
   /**
    * When true the section header has no chevron and cannot be collapsed by
@@ -40,6 +42,9 @@ type CollapsibleSectionProps = {
    * Screen readers still hear the title first.
    */
   hideTitleWhenCollapsed?: boolean;
+  /** Keep the summary beside the title while the section is open too. For a section that is open by
+   *  default and whose line is the only part of it on the first screen (the player's Logbook). */
+  keepSummaryWhenExpanded?: boolean;
   /** When this value changes, expanded state resets to `defaultExpanded` without remounting the tree. */
   resetKey?: number;
   /** Optional trailing action rendered in the header (e.g. an Attach button). */
@@ -58,22 +63,27 @@ type CollapsibleSectionProps = {
    *  `defaultExpanded` is then only the first-ever state before the user touches
    *  the section. Omit to keep the section's state ephemeral. */
   persistKey?: string;
+  /** Stays in view under the header while the section is folded, and ends the section while it is open. */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
 export function CollapsibleSection({
   title,
+  titleDetail,
   defaultExpanded = false,
   keepExpanded = false,
   summary,
   summaryAccessibilityLabel,
   hideTitleWhenCollapsed = false,
+  keepSummaryWhenExpanded = false,
   resetKey,
   headerAction,
   onHeaderLayout,
   onExpandedChange,
   onToggle,
   persistKey,
+  footer,
   children,
 }: CollapsibleSectionProps) {
   const { systemColors } = useTheme();
@@ -94,6 +104,7 @@ export function CollapsibleSection({
           {headerAction}
         </View>
         <View style={styles.content}>{children}</View>
+        {footer}
       </View>
     );
   }
@@ -101,16 +112,19 @@ export function CollapsibleSection({
   return (
     <CollapsibleSectionInternal
       title={title}
+      titleDetail={titleDetail}
       defaultExpanded={defaultExpanded}
       summary={summary}
       summaryAccessibilityLabel={summaryAccessibilityLabel}
       hideTitleWhenCollapsed={hideTitleWhenCollapsed}
+      keepSummaryWhenExpanded={keepSummaryWhenExpanded}
       resetKey={resetKey}
       headerAction={headerAction}
       onHeaderLayoutEvent={onHeaderLayout ? handleHeaderLayout : undefined}
       onExpandedChange={onExpandedChange}
       onToggle={onToggle}
       persistKey={persistKey}
+      footer={footer}
     >
       {children}
     </CollapsibleSectionInternal>
@@ -119,23 +133,28 @@ export function CollapsibleSection({
 
 function CollapsibleSectionInternal({
   title,
+  titleDetail,
   defaultExpanded,
   summary,
   summaryAccessibilityLabel,
   hideTitleWhenCollapsed,
+  keepSummaryWhenExpanded,
   resetKey,
   headerAction,
   onHeaderLayoutEvent,
   onExpandedChange,
   onToggle,
   persistKey,
+  footer,
   children,
 }: {
   title: string;
+  titleDetail?: string;
   defaultExpanded: boolean;
   summary?: string | ReactElement | null;
   summaryAccessibilityLabel?: string;
   hideTitleWhenCollapsed: boolean;
+  keepSummaryWhenExpanded: boolean;
   resetKey?: number;
   headerAction?: ReactNode;
   // Internal prop takes the raw LayoutChangeEvent; the public `onHeaderLayout`
@@ -145,6 +164,7 @@ function CollapsibleSectionInternal({
   onExpandedChange?: (expanded: boolean) => void;
   onToggle?: (expanded: boolean) => void;
   persistKey?: string;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const { systemColors } = useTheme();
@@ -206,6 +226,7 @@ function CollapsibleSectionInternal({
     onToggle?.(next);
   }, [expanded, chevronRotation, persistKey, onToggle]);
 
+  const spokenTitle = titleDetail ? `${title}, ${titleDetail}` : title;
   // A summary that draws itself may stand in for the title while collapsed.
   const summaryReplacesTitle = hideTitleWhenCollapsed && !expanded && summary != null && typeof summary !== 'string';
   const summarySlotStyle = summaryReplacesTitle ? styles.summaryRow : styles.summarySlot;
@@ -214,8 +235,8 @@ function CollapsibleSectionInternal({
     transform: [{ rotate: `${chevronRotation.value * 180}deg` }],
   }));
 
-  const renderCollapsedSummary = () => {
-    if (expanded || !summary) {
+  const renderSummary = () => {
+    if ((expanded && !keepSummaryWhenExpanded) || !summary) {
       return null;
     }
     if (typeof summary === 'string') {
@@ -250,16 +271,21 @@ function CollapsibleSectionInternal({
         <PressableSurface
           onPress={toggleExpanded}
           accessibilityRole="button"
-          accessibilityLabel={!expanded && summaryAccessibilityLabel ? `${title}. ${summaryAccessibilityLabel}` : title}
+          accessibilityLabel={
+            !expanded && summaryAccessibilityLabel ? `${spokenTitle}. ${summaryAccessibilityLabel}` : spokenTitle
+          }
           accessibilityState={{ expanded }}
           style={styles.headerPress}
         >
           {summaryReplacesTitle ? null : (
             <Text variant="headline" style={styles.title}>
               {title}
+              {titleDetail ? (
+                <Text variant="headline" tone="secondary" style={styles.titleDetail}>{`  ${titleDetail}`}</Text>
+              ) : null}
             </Text>
           )}
-          {renderCollapsedSummary()}
+          {renderSummary()}
         </PressableSurface>
         {headerAction}
         <PressableSurface
@@ -282,6 +308,7 @@ function CollapsibleSectionInternal({
       {/* Plain View, not a FadeIn/FadeOut Animated.View: inside a FlashList header
           the iOS entering animation settles at ~0 height and paints the body blank. */}
       {expanded && <View style={styles.content}>{children}</View>}
+      {footer}
     </View>
   );
 }
@@ -310,6 +337,9 @@ const styles = StyleSheet.create({
   // the title 0 wide and wrapping "Logbook" one letter per line.
   title: {
     flexShrink: 1,
+  },
+  titleDetail: {
+    fontWeight: '400',
   },
   // Basis 0, so the summary ellipsizes into the spare width instead of
   // squeezing the title. Right-aligned against the chevron, as before.

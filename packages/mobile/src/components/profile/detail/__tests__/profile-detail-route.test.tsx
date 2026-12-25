@@ -10,6 +10,7 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { establishedFacts, PROFILE_STORY_NOW } from '../../../../dev/fixtures/profile-summary-facts';
 import type { ProfileDetailViewProps } from '../ProfileDetailView';
+import { graphqlOperationName } from '../../../../lib/graphql/__tests__/operation-name';
 
 type Climber = { id: string; displayName: string; avatarUrl: null } | null;
 
@@ -29,14 +30,6 @@ const seen = vi.hoisted(() => ({
   titles: [] as unknown[],
   benchmarks: [] as unknown[],
 }));
-
-function operationName(document: unknown): string {
-  if (typeof document === 'string') {
-    return /(?:query|mutation)\s+(\w+)/.exec(document)?.[1] ?? 'unknown';
-  }
-  const definitions = (document as { definitions?: Array<{ name?: { value: string } }> }).definitions;
-  return definitions?.[0]?.name?.value ?? 'unknown';
-}
 
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => state.params,
@@ -68,7 +61,7 @@ vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({
 vi.mock('../../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
     request: async (document: unknown) => {
-      const name = operationName(document);
+      const name = graphqlOperationName(document);
       seen.calls.push(name);
       if (name === 'GetProfileSummary') {
         const data = buildProfileSummary({
@@ -116,6 +109,8 @@ vi.mock('../../../EmptyState', () => ({
   EmptyState: ({ title }: { title: string }) => createElement('p', { 'data-testid': 'placard' }, title),
 }));
 vi.mock('../../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('p', null, 'spinner') }));
+vi.mock('../../../../lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => false }));
+vi.mock('../../../user-blocks/BlockedProfile', () => ({ BlockedProfile: () => createElement('p', null, 'blocked') }));
 vi.mock('../../../Button', () => ({ Button: () => null }));
 vi.mock('../../../OfflineState', () => ({ OfflineState: () => createElement('p', null, 'offline') }));
 vi.mock('../../../OfflineStateView', () => ({ OfflineStateView: () => createElement('p', null, 'offline') }));

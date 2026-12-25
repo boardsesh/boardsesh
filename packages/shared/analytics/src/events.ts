@@ -461,9 +461,8 @@ export const SHARED_EVENTS = {
   // never carried it. The CTA href itself stays UTM-free — attribution is
   // these properties, because the app route has to match the bare pathname.
   ClimbHandoffClicked: 'Climb Handoff Clicked',
-  // The playlist page's sibling of `Climb Handoff Clicked`: a reader on
-  // www's /playlists/{uuid} taps "Open in your browser" (on a phone, the text
-  // link under the store button). Props: {
+  // The playlist page's sibling of `Climb Handoff Clicked`: a reader on www's /playlists/{uuid}
+  // taps "Open in your browser" (on a phone, the text link under the store button). Props: {
   // environment: 'production-web', surface: 'playlist_front_door', boardName
   // (the playlist's board type), layoutId (null for a synced circuit),
   // isPublic, playlistUuid (public playlists only), locale, campaign:
@@ -479,11 +478,12 @@ export const SHARED_EVENTS = {
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',
   LogbookSessionOpened: 'Logbook Session Opened',
-  // Logbook entry mutations — the redesign's edit/delete UX previously had zero baseline telemetry.
-  // Props: { method } for how the mutation was initiated; never the entry's content. Deleted:
-  // 'swipe' | 'sheet' | 'a11y' (three distinct commit paths). Edited: always 'sheet' today — swipe
-  // and the a11y action only OPEN the edit sheet, and the save is committed there, so the
-  // initiation isn't tracked separately.
+  // The play drawer's note prompt and log threads (never the note's text, or whose log): logbook-events.ts.
+  LogbookNotePromptSeen: 'Logbook Note Prompt Seen',
+  LogbookNoteSaved: 'Logbook Note Saved',
+  ClimbLogThreadOpened: 'Climb Log Thread Opened',
+  // Logbook entry mutations. Props: { method } only, never the entry's content. Deleted: 'swipe' |
+  // 'sheet' | 'a11y' (three commit paths). Edited: always 'sheet'; swipe and a11y only OPEN that sheet.
   LogbookEntryEdited: 'Logbook Entry Edited',
   LogbookEntryDeleted: 'Logbook Entry Deleted',
   // Ticks / logbook
@@ -496,7 +496,7 @@ export const SHARED_EVENTS = {
   // — the sheet opening — so one name covered two meanings across platforms.
   //
   // Fired at every explicit tick-sheet open, with a `source` prop: mobile
-  // 'play_fab' | 'climb_actions' | 'queue_bar', web 'climb_actions' |
+  // 'play_fab' | 'logbook_card' | 'climb_actions' | 'queue_bar', web 'climb_actions' |
   // 'logbook_tick_button'. The tab-bar accessory platter's tick also sends
   // `placement` ('regular' | 'inline') beside 'queue_bar'. Gives the invariant Dismissed + Logged <= Opened; a
   // violation means the sheet presented without user intent (the phantom-reopen

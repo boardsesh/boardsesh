@@ -11,6 +11,7 @@ import type { BoardName } from '@boardsesh/shared-schema';
 
 type RecordedRenderParams = {
   frames: string;
+  mirrored: boolean;
   boardName: BoardName;
   layoutId: number;
   sizeId: number;
@@ -42,7 +43,7 @@ vi.mock('../../../hooks/use-native-climb-render', async () => {
 
 const { UpcomingBoardPrefetch } = await import('../UpcomingBoardPrefetch');
 
-const BOARD = { boardName: 'kilter' as BoardName, layoutId: 1, sizeId: 10, setIds: '26,27' };
+const BOARD = { mirrored: false, boardName: 'kilter' as BoardName, layoutId: 1, sizeId: 10, setIds: '26,27' };
 const FIRST = 'p1100r12';
 const SECOND = 'p1200r13';
 const THIRD = 'p1300r12';
@@ -62,6 +63,7 @@ describe('UpcomingBoardPrefetch', () => {
     expect(renderParams.map(({ frames }) => frames)).toEqual([FIRST, SECOND]);
     for (const params of renderParams) {
       expect(params).toMatchObject({
+        mirrored: false,
         boardName: 'kilter',
         layoutId: 1,
         sizeId: 10,

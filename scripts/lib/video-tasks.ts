@@ -1,4 +1,10 @@
 export const videoTasks = {
+  // Hosted beta video on this machine: Worker, storage, queue and FFmpeg encoder
+  // (runbook: docs/operations/hosted-beta.md).
+  'dev:video': {
+    command: 'tsx scripts/dev-video.ts',
+    cache: false,
+  },
   // Homepage showcase video. `video:record` drives the simulators and
   // writes the footage + anchors under .boardsesh/showcase-video/work
   // (runbook: docs/marketing/showcase-video.md); `video:render` renders

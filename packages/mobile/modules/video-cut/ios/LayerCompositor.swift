@@ -1,0 +1,130 @@
+import AVFoundation
+import CoreImage
+
+/// The first frame of an HDR clip, in BT.709.
+///
+/// AVFoundation gives a compositor BT.709 from the second frame on, but the first one as it is stored,
+/// only labelled BT.709. Drawn like that it flashes. AVAssetReader converts the first frame too, and to
+/// the same colours as the rest.
+struct OpeningFrame {
+    let picture: CVPixelBuffer
+    /// When the second frame comes up.
+    let until: CMTime
+
+    /// nil for a clip that is not HDR.
+    static func read(_ track: AVCompositionTrack, of composition: AVComposition) async throws -> OpeningFrame? {
+        guard try await track.load(.mediaCharacteristics).contains(.containsHDRVideo) else { return nil }
+        let reader = try AVAssetReader(asset: composition)
+        let frames = AVAssetReaderTrackOutput(track: track, outputSettings: LayerCompositor.sourceFormat.merging([
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ],
+        ]) { mine, _ in mine })
+        reader.add(frames)
+        reader.startReading()
+        defer { reader.cancelReading() }
+        guard let first = frames.copyNextSampleBuffer(), let picture = CMSampleBufferGetImageBuffer(first) else {
+            throw reader.error ?? VideoCutError.cut("The first frame of the video could not be read")
+        }
+        let second = frames.copyNextSampleBuffer().map(CMSampleBufferGetPresentationTimeStamp)
+        return OpeningFrame(picture: picture, until: second ?? .positiveInfinity)
+    }
+}
+
+/// The whole cut as one instruction for `LayerCompositor`.
+final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
+    let timeRange: CMTimeRange
+    let enablePostProcessing = false
+    /// Layers come and go between two frames of a still picture, so no frame may be reused.
+    let containsTweening = true
+    let requiredSourceTrackIDs: [NSValue]?
+    let passthroughTrackID = kCMPersistentTrackID_Invalid
+
+    fileprivate let track: CMPersistentTrackID
+    fileprivate let clipSize: CGSize
+    fileprivate let toFrame: CGAffineTransform
+    fileprivate let frame: CGSize
+    fileprivate let painter: LayerPainter
+    fileprivate let opening: OpeningFrame?
+
+    /// `toFrame` moves the clip, `clipSize` large as stored, to its place in the finished frame, both from the top left.
+    init(
+        timeRange: CMTimeRange, track: CMPersistentTrackID, clipSize: CGSize, toFrame: CGAffineTransform,
+        frame: CGSize, painter: LayerPainter, opening: OpeningFrame?
+    ) {
+        self.timeRange = timeRange
+        self.track = track
+        requiredSourceTrackIDs = [NSNumber(value: track)]
+        self.clipSize = clipSize
+        self.toFrame = toFrame
+        self.frame = frame
+        self.painter = painter
+        self.opening = opening
+    }
+}
+
+/// Draws the clip in its place and the layers on top.
+///
+/// Not AVVideoCompositionCoreAnimationTool, the usual way to put layers on a video: measured on an
+/// SDR and an HDR clip, it changes the colours of the video itself (pure blue came out as 5, 45, 254)
+/// and of the layers (grey 128 as 135), and takes twice as long.
+final class LayerCompositor: NSObject, AVVideoCompositing {
+    // No colour conversion anywhere: a layer's sRGB numbers go into the video as they are, which is
+    // also what the Android half does. So a sticker is the same whichever phone made the video, and
+    // equals its PNG on every player that shows the stored numbers. Apple's own player reads all
+    // video with a slightly lighter curve, which lifts a middle grey from 128 to 137.
+    private let context = CIContext(options: [
+        .workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false,
+    ])
+    private static let raw: [CIImageOption: Any] = [.colorSpace: NSNull()]
+
+    fileprivate static let sourceFormat: [String: any Sendable] = [
+        kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+        kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `OpeningFrame`.
+    let sourcePixelBufferAttributes: [String: any Sendable]? = sourceFormat
+    let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [
+        kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
+        kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+
+    func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
+
+    func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
+        do {
+            request.finish(withComposedVideoFrame: try compose(request))
+        } catch {
+            request.finish(with: error)
+        }
+    }
+
+    private func compose(_ request: AVAsynchronousVideoCompositionRequest) throws -> CVPixelBuffer {
+        guard let edit = request.videoCompositionInstruction as? LayerInstruction,
+              let source = edit.opening.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
+                ?? request.sourceFrame(byTrackID: edit.track),
+              let output = request.renderContext.newPixelBuffer()
+        else { throw VideoCutError.cut("A frame of the video could not be read") }
+        let bounds = CGRect(origin: .zero, size: edit.frame)
+        // A clip can store more of the picture than players show. `clipSize` is only the part they show.
+        let shown = CVImageBufferGetCleanRect(source)
+        let clip = CIImage(cvPixelBuffer: source, options: Self.raw).cropped(to: shown)
+            .transformed(by: CGAffineTransform(translationX: -shown.minX, y: -shown.minY))
+        // Core Image counts up from the bottom, and a clip may be stored with pixels that are not square.
+        let place = CGAffineTransform(
+            a: edit.clipSize.width / clip.extent.width, b: 0, c: 0, d: -edit.clipSize.height / clip.extent.height,
+            tx: 0, ty: edit.clipSize.height
+        ).concatenating(edit.toFrame).concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height))
+        // Stretched past its edges first, or the outer pixels would blend with nothing and darken.
+        let video = clip.clampedToExtent()
+            .transformed(by: place, highQualityDownsample: true)
+            .cropped(to: clip.extent.applying(place).integral.intersection(bounds))
+            .composited(over: CIImage(color: .black).cropped(to: bounds))
+        let layers = try edit.painter.picture(at: (request.compositionTime - edit.timeRange.start).seconds)
+        let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
+        context.render(image, to: output, bounds: bounds, colorSpace: nil)
+        return output
+    }
+}

@@ -89,6 +89,30 @@ describe('POST /api/auth/resend-verification', () => {
     vi.unstubAllGlobals();
   });
 
+  it('keeps optional invitations behind sign-in with the local writer', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'optional');
+    vi.stubEnv('EMAIL_VERIFICATION_ENABLED', 'false');
+    const delivery = vi.fn();
+    vi.stubGlobal('fetch', delivery);
+    const response = await POST(createRequest({ email: 'test@example.com' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      message: 'If an account exists and needs verification, a verification email will be sent',
+    });
+    expect(delivery).not.toHaveBeenCalled();
+    expect(findAccountsByEmail).not.toHaveBeenCalled();
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('preserves resend when legacy registration still requires a link', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'optional');
+    vi.stubEnv('EMAIL_VERIFICATION_ENABLED', 'true');
+    const response = await POST(createRequest({ email: 'test@example.com' }));
+    expect(response.status).toBe(200);
+    expect(mockSendVerificationEmail).toHaveBeenCalledOnce();
+  });
+
   it.each(['legacy', 'backend-staging'])('uses required verification delivery even in %s mode', async (mode) => {
     vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
@@ -281,7 +305,9 @@ describe('UID resend public adapter', () => {
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
-  it('publishes the same generic response with or without a committed private mail plan', async () => {
+  it.each(['legacy', 'optional'])('honors the backend mail decision with a generic response in %s', async (mode) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
+    vi.stubEnv('EMAIL_VERIFICATION_ENABLED', undefined);
     const noMail = backend({ outcome: 'accepted' });
     let response = await POST(createRequest({ email: 'unrelated@example.com' }));
     expect(response.status).toBe(200);

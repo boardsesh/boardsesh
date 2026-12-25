@@ -5,8 +5,12 @@ import { LogAscentSheet } from '../LogAscentSheet';
 import { PlayDrawerSectionsSheet } from './PlayDrawerSectionsSheet';
 import { AddBetaVideoSheet } from '../AddBetaVideoSheet';
 import { AddToPlaylistSheet } from '../AddToPlaylistSheet';
-import { LogbookFullSheet } from './logbook/LogbookFullSheet';
-import { ClimberLogsSheet } from './ClimberLogsSheet';
+import { LogbookSheets } from './logbook/LogbookSheets';
+import type { FullLogbookActions, LogbookNoteTarget } from './logbook/use-logbook-note-sheet';
+import { EveryoneSheet } from './climbers/EveryoneSheet';
+import { LogThreadSheet } from './climbers/LogThreadSheet';
+import type { ClimbersSheets } from './climbers/use-climbers-sheets';
+import { statsAreFromAnotherSprayAngle } from './spray-stats-angle';
 import { ReportClimbSheet } from '../report-climb/ReportClimbSheet';
 import { AngleSelectorSheet } from './AngleSelectorSheet';
 import { BleControlSheetHost } from '../ble/BleControlSheetHost';
@@ -35,7 +39,13 @@ export type PlayCoreSheetHostsProps = {
   addBetaVideoOpen: boolean;
   addToPlaylistOpen: boolean;
   fullLogbookClimbUuid: string | null;
-  climberLogsOpen: boolean;
+  /** The log whose note is being written; null while the composer is closed. */
+  noteTarget: LogbookNoteTarget | null;
+  /** What the full logbook's rows ask of the player. */
+  fullLogbookActions: FullLogbookActions;
+  /** The Climbers card's full list and the thread under one log. */
+  climbersSheets: ClimbersSheets;
+  isAuthenticated: boolean;
   reportClimbOpen: boolean;
   angleSelectorVisible: boolean;
   isTickBarActive: boolean;
@@ -58,8 +68,7 @@ export type PlayCoreSheetHostsProps = {
   handleCloseAddBetaVideo: () => void;
   handleCloseAddToPlaylist: () => void;
   handleCloseFullLogbook: () => void;
-  handleCloseClimberLogs: () => void;
-  handleOpenClimberProfile: (userId: string) => void;
+  handleCloseNote: () => void;
   handleCloseReportClimb: () => void;
   handleTickBarDismiss: () => void;
   handleCloseBleControl: () => void;
@@ -90,7 +99,10 @@ export function PlayCoreSheetHosts({
   addBetaVideoOpen,
   addToPlaylistOpen,
   fullLogbookClimbUuid,
-  climberLogsOpen,
+  noteTarget,
+  fullLogbookActions,
+  climbersSheets,
+  isAuthenticated,
   reportClimbOpen,
   angleSelectorVisible,
   isTickBarActive,
@@ -111,8 +123,7 @@ export function PlayCoreSheetHosts({
   handleCloseAddBetaVideo,
   handleCloseAddToPlaylist,
   handleCloseFullLogbook,
-  handleCloseClimberLogs,
-  handleOpenClimberProfile,
+  handleCloseNote,
   handleCloseReportClimb,
   handleTickBarDismiss,
   handleCloseBleControl,
@@ -123,8 +134,9 @@ export function PlayCoreSheetHosts({
   const mountAddBetaVideo = useMountedOnFirstOpen(addBetaVideoOpen);
   const mountAddToPlaylist = useMountedOnFirstOpen(addToPlaylistOpen);
   const fullLogbookOpen = fullLogbookClimbUuid !== null;
-  const mountFullLogbook = useMountedOnFirstOpen(fullLogbookOpen);
-  const mountClimberLogs = useMountedOnFirstOpen(climberLogsOpen);
+  const mountLogbookSheets = useMountedOnFirstOpen(fullLogbookOpen || noteTarget !== null);
+  const mountEveryone = useMountedOnFirstOpen(climbersSheets.everyoneOpen);
+  const mountLogThread = useMountedOnFirstOpen(climbersSheets.thread !== null);
   const mountReportClimb = useMountedOnFirstOpen(reportClimbOpen);
   const mountAngleSelector = useMountedOnFirstOpen(angleSelectorVisible);
   const mountLogAscent = useMountedOnFirstOpen(isTickBarActive);
@@ -133,7 +145,7 @@ export function PlayCoreSheetHosts({
   const tickClimb = tickTarget?.climb ?? displayedClimb;
   const tickBoard = tickTarget?.boardConfig.boardName ?? boardName;
   const tickAngle = tickTarget?.boardConfig.angle ?? angle;
-  const otherSprayAngle = tickBoard === 'spray' && tickClimb?.statsAngle != null && tickClimb.statsAngle !== tickAngle;
+  const otherSprayAngle = statsAreFromAnotherSprayAngle(tickBoard, tickClimb, tickAngle);
 
   return (
     <>
@@ -184,29 +196,52 @@ export function PlayCoreSheetHosts({
         />
       )}
 
-      {/* Sub-drawer: the climber's full history on this climb, opened from the
-          Logbook card when it has more than the card shows. Mounted on first open. */}
-      {mountFullLogbook && (
-        <LogbookFullSheet
-          visible={fullLogbookOpen}
-          climbUuid={fullLogbookClimbUuid}
+      {/* Sub-drawers: the climber's full history on this climb, and the note
+          composer for one of its logs, opened from the Logbook card (in the
+          player or in the landscape iPad's panel) or from that history. Keyed on
+          the credential scope: they hold unsaved words. */}
+      {mountLogbookSheets && (
+        <LogbookSheets
+          key={`logbook-${composerCredentialScope}`}
+          fullLogbookClimb={fullLogbookOpen ? (displayedClimb ?? null) : null}
           boardName={boardName as BoardName}
           layoutId={layoutId}
           angle={angle}
-          onClose={handleCloseFullLogbook}
+          noteTarget={noteTarget}
+          fullLogbookActions={fullLogbookActions}
+          boardseshActive={boardseshActive}
+          onCloseFullLogbook={handleCloseFullLogbook}
+          onCloseNote={handleCloseNote}
         />
       )}
 
-      {/* Sub-drawer: every followed climber's logs on this climb, opened from the
-          Climber logs card's "See all logs" row. Mounted on first open. */}
-      {mountClimberLogs && (
-        <ClimberLogsSheet
-          visible={climberLogsOpen}
+      {/* Sub-drawer: everybody who logged this climb, opened from the Climbers
+          card. A log opened from that list has its thread inside this sheet. */}
+      {mountEveryone && (
+        <EveryoneSheet
+          key={`climbers-${composerCredentialScope}`}
+          visible={climbersSheets.everyoneOpen}
           climb={displayedClimb ?? null}
           boardName={boardName}
           angle={angle}
-          onClose={handleCloseClimberLogs}
-          onOpenProfile={handleOpenClimberProfile}
+          isAuthenticated={isAuthenticated}
+          onClose={climbersSheets.closeEveryone}
+          onOpenProfile={climbersSheets.cardActions.onOpenProfile}
+          onSignIn={climbersSheets.cardActions.onSignIn}
+        />
+      )}
+
+      {/* Sub-drawer: one log's likes and replies, opened from the Climbers card
+          or from the climber's own Logbook card. Keyed like the composers: it
+          holds a half-written reply. */}
+      {mountLogThread && (
+        <LogThreadSheet
+          key={`thread-${composerCredentialScope}`}
+          target={climbersSheets.thread}
+          isAuthenticated={isAuthenticated}
+          onClose={climbersSheets.closeThread}
+          onOpenProfile={climbersSheets.cardActions.onOpenProfile}
+          onSignIn={climbersSheets.cardActions.onSignIn}
         />
       )}
 

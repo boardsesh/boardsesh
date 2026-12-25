@@ -12,7 +12,8 @@ export type FeedSocialRowViewProps = {
   isPending?: boolean;
   commentCount: number;
   onVote: () => void;
-  onOpenComments: () => void;
+  /** Left out, the comment button is not drawn. */
+  onOpenComments?: () => void;
   compact?: boolean;
 };
 
@@ -57,20 +58,22 @@ export function FeedSocialRowView({
           </Text>
         )}
       </PressableSurface>
-      <PressableSurface
-        style={[styles.button, compact && styles.buttonCompact]}
-        onPress={onOpenComments}
-        accessibilityRole="button"
-        accessibilityLabel={commentsAccessibilityLabel}
-        feedback="opacity"
-      >
-        <Icon name="comment" size={iconSize} color={systemColors.secondaryLabel} />
-        {commentCount > 0 && (
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {commentCount}
-          </Text>
-        )}
-      </PressableSurface>
+      {onOpenComments && (
+        <PressableSurface
+          style={[styles.button, compact && styles.buttonCompact]}
+          onPress={onOpenComments}
+          accessibilityRole="button"
+          accessibilityLabel={commentsAccessibilityLabel}
+          feedback="opacity"
+        >
+          <Icon name="comment" size={iconSize} color={systemColors.secondaryLabel} />
+          {commentCount > 0 && (
+            <Text variant="footnote" color={systemColors.secondaryLabel}>
+              {commentCount}
+            </Text>
+          )}
+        </PressableSurface>
+      )}
     </View>
   );
 }

@@ -1,0 +1,11 @@
+{
+  "name": "@boardsesh/video-cut-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cuts a local video on the phone, draws pictures onto it and writes an H.264 copy",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "peerDependencies": {
+    "expo-modules-core": "*"
+  }
+}

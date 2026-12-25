@@ -884,9 +884,9 @@ describe('useManagedSheet bridge', () => {
     if (!managed) {
       throw new Error('managed sheet did not mount');
     }
-    const waitForPresentation = managed.waitForPresentation;
-    const sheetId = managed.sheetId;
+    const { waitForPresentation, sheetId, handle } = managed;
     expect(typeof sheetId).toBe('string');
+    expect(handle.sheetId).toBe(sheetId); // what a sheet opened from inside this one names as its parent
     const settled = vi.fn();
     const result = waitForPresentation();
     void result.then(settled);

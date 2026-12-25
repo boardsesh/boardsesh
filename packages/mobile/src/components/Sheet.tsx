@@ -65,6 +65,9 @@ type SheetProps = SheetPresentationOptions & {
   /** Serialization domain. Sheets presented off the same view controller share a
    * group; defaults to the root window VC. */
   presenterGroup?: PresenterGroup;
+  /** Managed id of the sheet this one is mounted inside. It then needs a
+   * `presenterGroup` of its own: one group shows one sheet at a time. */
+  parentSheetId?: string;
   enablePanDownToClose?: boolean;
   // Render the content inside a scrollable container instead of a plain View.
   // Use this for content taller than the sheet.
@@ -146,6 +149,7 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
     onClose,
     onFullyDismissed,
     presenterGroup,
+    parentSheetId,
     enablePanDownToClose = true,
     scrollable = false,
     contentContainerStyle,
@@ -173,6 +177,7 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   const managed = useManagedSheet({
     open: visible,
     group: presenterGroup,
+    parentId: parentSheetId,
     sheetRef,
     onClose,
     onFullyDismissed,

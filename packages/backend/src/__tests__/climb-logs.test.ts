@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { sql } from 'drizzle-orm';
 import type * as GraphQLModule from 'graphql';
 import type { ClimbLogsInput, ConnectionContext } from '@boardsesh/shared-schema';
-import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations/social';
+import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations/climb-logs';
 import * as dbSchema from '@boardsesh/db/schema';
 
 /**
@@ -75,11 +75,11 @@ type Item = {
   comment: string;
   climbedAt: string;
 };
-type Answer = { items: Item[]; cursor: string | null; hasMore: boolean };
+type Answer = { items: Item[]; cursor: string | null; hasMore: boolean; climberCount: number | null };
 type Filters = Omit<ClimbLogsInput, 'boardType' | 'climbUuid'>;
 
 /** What "nothing to show" looks like, whatever the reason. */
-const EMPTY_ANSWER: Answer = { items: [], cursor: null, hasMore: false };
+const EMPTY_ANSWER: Answer = { items: [], cursor: null, hasMore: false, climberCount: 0 };
 
 const ctxFor = (userId: string | null): ConnectionContext =>
   ({

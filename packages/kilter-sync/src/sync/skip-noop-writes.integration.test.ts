@@ -16,12 +16,12 @@
 //   DATABASE_URL=postgres://postgres:password@localhost:5432/main \
 //     vp test run --reporter=agent packages/kilter-sync/src/sync/skip-noop-writes.integration.test.ts
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { rowsFromResult } from '@boardsesh/db/client';
-import { boardClimbs, kilterWallSources } from '@boardsesh/db/schema';
+import { boardClimbs, kilterWallSources, users } from '@boardsesh/db/schema';
 import { boardUuidForSource } from '@boardsesh/location-sync';
 
 import { flushKilterLayoutBatch, loadKilterSelfAliasLower } from './catalog-sync';
@@ -78,6 +78,7 @@ type StatsState = {
   upstream_ascensionist_count: string | null;
   ascensionist_count: string | null;
   quality_average: number | null;
+  upstream_quality_average: number | null;
   tick_graded_at: string | null;
 };
 
@@ -87,7 +88,8 @@ async function statsState(tx: Tx, climbUuid: string): Promise<StatsState> {
     sql`SELECT ctid::text AS ctid, sync_seq::text AS sync_seq, updated_at::text AS updated_at,
                upstream_synced_at::text AS upstream_synced_at,
                upstream_ascensionist_count::text AS upstream_ascensionist_count,
-               ascensionist_count::text AS ascensionist_count, quality_average, tick_graded_at::text AS tick_graded_at
+               ascensionist_count::text AS ascensionist_count, quality_average, upstream_quality_average,
+               tick_graded_at::text AS tick_graded_at
           FROM board_climb_stats WHERE board_type = 'kilter' AND climb_uuid = ${climbUuid} AND angle = 40`,
   );
   if (!state) {
@@ -110,6 +112,64 @@ async function tableExists(tx: Tx, table: string): Promise<boolean> {
 }
 
 describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
+  it.for(['read', 'write'])('keeps owned Kilter stars separate from Grips in %s mode', async (mode, context) => {
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', mode);
+    context.onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    await inRolledBackTransaction(async (tx) => {
+      if (!(await tableExists(tx, 'public.board_climb_stats'))) {
+        context.skip();
+        return;
+      }
+      const owned = `owned-${Date.now()}`;
+      const catalog = `${owned}-catalog`;
+      await tx.insert(users).values({ id: owned, email: `${owned}@example.invalid` });
+      await tx.insert(boardClimbs).values([
+        { uuid: owned, boardType: 'kilter', layoutId: 1, userId: owned },
+        { uuid: catalog, boardType: 'kilter', layoutId: 1 },
+      ]);
+      const rows = (qualityAverage: number | null) =>
+        [owned, catalog].map((climbUuid) => ({
+          climbUuid,
+          angle: 40,
+          displayDifficulty: 20,
+          difficultyAverage: 20,
+          qualityAverage,
+          faUsername: null,
+          faAt: null,
+          upstreamAscensionistCount: 12,
+        }));
+      expect(await upsertKilterStats(tx, rows(4), { policy: 'raise-only' })).toBe(2);
+      expect(await statsState(tx, owned)).toMatchObject({ quality_average: null, upstream_quality_average: 4 });
+      expect((await statsState(tx, catalog)).quality_average).toBe(4);
+
+      // With a stale public value and changed Grips stars, repair derives
+      // only from votes in read mode and preserves legacy stars otherwise.
+      await tx.execute(sql`UPDATE board_climb_stats
+        SET boardsesh_quality_sum = 5, boardsesh_quality_count = 2, quality_average = 3
+        WHERE board_type = 'kilter' AND climb_uuid IN (${owned}, ${catalog}) AND angle = 40`);
+      expect(await upsertKilterStats(tx, rows(5), { policy: 'authoritative' })).toBe(2);
+      expect(await statsState(tx, owned)).toMatchObject({
+        quality_average: mode === 'read' ? 2.5 : 3,
+        upstream_quality_average: 5,
+      });
+      expect((await statsState(tx, catalog)).quality_average).toBeCloseTo(3.25, 10);
+      expect(await upsertKilterStats(tx, rows(5), { policy: 'raise-only' })).toBe(0);
+      expect(await upsertKilterStats(tx, rows(null), { policy: 'authoritative' })).toBe(0);
+
+      // A withdrawn native vote cannot expose the preserved manufacturer stars.
+      await tx.execute(sql`UPDATE board_climb_stats
+        SET boardsesh_quality_sum = NULL, boardsesh_quality_count = 0
+        WHERE board_type = 'kilter' AND climb_uuid = ${owned} AND angle = 40`);
+      expect(await upsertKilterStats(tx, rows(null), { policy: 'raise-only' })).toBe(mode === 'read' ? 1 : 0);
+      expect(await statsState(tx, owned)).toMatchObject({
+        quality_average: mode === 'read' ? null : 3,
+        upstream_quality_average: 5,
+      });
+    });
+  });
+
   it('board_climb_stats: a second identical pass writes 0 rows and leaves sync_seq alone', async (testContext) => {
     await inRolledBackTransaction(async (tx) => {
       if (!(await tableExists(tx, 'public.board_climb_stats'))) {

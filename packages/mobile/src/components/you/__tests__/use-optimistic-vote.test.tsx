@@ -38,7 +38,7 @@ describe('useOptimisticVote', () => {
     expect(result.current.voted).toBe(true);
     expect(result.current.count).toBe(6);
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutate.mock.calls[0][0]).toEqual({ entityType: 'session', entityId: 's1', value: 1 });
+    expect(mutate.mock.calls[0][0]).toEqual({ entityType: 'session', entityId: 's1', value: 1, wantVoted: true });
   });
 
   it('sends value: 1 — never 0 — when un-voting (regression for #3189)', () => {
@@ -53,7 +53,7 @@ describe('useOptimisticVote', () => {
     expect(result.current.voted).toBe(false);
     expect(result.current.count).toBe(4);
     expect(mutate).toHaveBeenCalledTimes(1);
-    expect(mutate.mock.calls[0][0]).toEqual({ entityType: 'session', entityId: 's1', value: 1 });
+    expect(mutate.mock.calls[0][0]).toEqual({ entityType: 'session', entityId: 's1', value: 1, wantVoted: false });
   });
 
   it('pins every wire value across a full none -> voted -> none -> voted transition sequence', () => {
@@ -74,9 +74,10 @@ describe('useOptimisticVote', () => {
     expect(result.current.voted).toBe(true);
 
     expect(mutate).toHaveBeenCalledTimes(3);
-    for (const call of mutate.mock.calls) {
-      expect(call[0]).toEqual({ entityType: 'session', entityId: 's1', value: 1 });
-    }
+    // The wire value never changes; which way the tap was meant travels beside it.
+    expect(mutate.mock.calls.map(([input]) => input as unknown)).toEqual(
+      [true, false, true].map((wantVoted) => ({ entityType: 'session', entityId: 's1', value: 1, wantVoted })),
+    );
   });
 
   it('reconciles to the server summary on success', () => {
@@ -124,5 +125,46 @@ describe('useOptimisticVote', () => {
     // s2's own server state — the s1 optimistic override must be gone.
     expect(result.current.voted).toBe(true);
     expect(result.current.count).toBe(2);
+  });
+
+  it('counts two taps in one frame as one like', () => {
+    // `isPending` only moves on the next render, so both taps read it as false.
+    const { result } = renderHook(() => useOptimisticVote('t1', 5, 0, 'tick'));
+    const { toggle } = result.current;
+    act(() => {
+      toggle();
+      toggle();
+    });
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ voted: true, count: 6 });
+  });
+
+  it('can be tapped again once a failed tap has rolled back', () => {
+    const { result } = renderHook(() => useOptimisticVote('t1', 5, 0, 'tick'));
+    act(() => result.current.toggle());
+    act(() => (mutate.mock.calls[0][1] as VoteOpts).onError(new Error('no signal')));
+    act(() => result.current.toggle());
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives way to newer server state once settled: the same log was unliked in its thread', () => {
+    const { result, rerender } = renderHook(({ up, uv }) => useOptimisticVote('t1', up, uv, 'tick'), {
+      initialProps: { up: 5, uv: 0 },
+    });
+    act(() => result.current.toggle());
+    act(() => (mutate.mock.calls[0][1] as VoteOpts).onSuccess({ upvotes: 6, userVote: 1 }));
+    // The caches take the answer, then the thread's unlike.
+    rerender({ up: 6, uv: 1 });
+    expect(result.current).toMatchObject({ voted: true, count: 6 });
+    rerender({ up: 5, uv: 0 });
+    expect(result.current).toMatchObject({ voted: false, count: 5 });
+  });
+
+  it('holds the tapped state while the props still say what they said before', () => {
+    const { result, rerender } = renderHook(() => useOptimisticVote('t1', 5, 0, 'tick'));
+    act(() => result.current.toggle());
+    act(() => (mutate.mock.calls[0][1] as VoteOpts).onSuccess({ upvotes: 6, userVote: 1 }));
+    rerender();
+    expect(result.current).toMatchObject({ voted: true, count: 6 });
   });
 });

@@ -67,9 +67,12 @@ ownership transfer or strand a queued claim. The two partner mails that must
 arrive throw instead: the developer verification fails the request, and the
 app-connected notice is retried by its worker.
 
-Account verification and password-reset mail is not sent from here. The backend
-plans it (`src/auth/current-store/email-verification.ts`) and the web service
-sends it through `@boardsesh/email`; see [OAuth setup](../auth/oauth-setup.md).
+For [account email verification](../auth/account-email-verification.md), the
+backend delivers the signed-in user's confirmation link through `@boardsesh/email`
+in optional and required modes. A separate [invitation command](../auth/account-email-verification.md#invitation-batches)
+sends the generic website link only when an operator starts a batch. Neither
+uses the gym mailer. The web service still delivers legacy password and
+verification plans through `@boardsesh/email`. See [OAuth setup](../auth/oauth-setup.md).
 
 ## Environment variables
 

@@ -163,6 +163,16 @@ describe('mergeLogbookEntries', () => {
     expect(mergeLogbookEntries(existing, incoming, { refreshEffectiveQuality: false })).toBe(existing);
   });
 
+  it('takes likes and replies from a current answer, and only from a current one', () => {
+    const existing = [make('a')];
+    const incoming = [{ ...make('a'), upvotes: 3, commentCount: 1 }];
+    expect(mergeLogbookEntries(existing, incoming, { refreshEffectiveQuality: true })[0]).toMatchObject({
+      upvotes: 3,
+      commentCount: 1,
+    });
+    expect(mergeLogbookEntries(existing, incoming)).toBe(existing);
+  });
+
   it('can clear a removed synced fallback from an authoritative matching answer', () => {
     const existing = [{ ...make('a'), effectiveQuality: 3 }];
     const incoming = [{ ...make('a'), effectiveQuality: null }];

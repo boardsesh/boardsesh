@@ -2731,6 +2731,97 @@
       "when": 1798015076552,
       "tag": "0389_native_climb_grade_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1798022212852,
+      "tag": "0390_hosted_beta_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1798095957125,
+      "tag": "0391_moonboard_attempt_rating_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1798099823917,
+      "tag": "0392_user_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1798119955693,
+      "tag": "0393_climb_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1798120070310,
+      "tag": "0394_climb_video_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 395,
+      "version": "7",
+      "when": 1798121518953,
+      "tag": "0395_climb_video_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 396,
+      "version": "7",
+      "when": 1798144518610,
+      "tag": "0396_climber_and_beta_link_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 397,
+      "version": "7",
+      "when": 1798165567904,
+      "tag": "0397_user_climb_later",
+      "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1798175796499,
+      "tag": "0398_climb_video_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1798180464254,
+      "tag": "0399_referral_milestones",
+      "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798180627402,
+      "tag": "0400_contribution_points_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798180668636,
+      "tag": "0401_contribution_points_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798180709794,
+      "tag": "0402_contribution_referral_guards",
+      "breakpoints": true
     }
   ]
 }

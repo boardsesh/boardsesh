@@ -276,6 +276,7 @@ export function PrivacySettingsScreen() {
       },
       onOpenFollowRequests: () => openPeople('request'),
       onOpenFollowers: () => openPeople('follower'),
+      onOpenBlockedClimbers: () => openPeople('blocked'),
       onReviewBoards: () => router.push('/boards/manage'),
       onAnalyticsChange: (next) => {
         hapticSelection();

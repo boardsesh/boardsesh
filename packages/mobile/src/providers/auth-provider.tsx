@@ -67,7 +67,7 @@ import {
 import { clearUserData, purgeLocalDataForSignOut, getDatabaseHandle } from '../db';
 import { STORED_USER_ID_QUERY_KEY } from '../hooks/use-current-user-id';
 import { AUTH_TOKEN_QUERY_KEY } from '../lib/graphql/use-auth-token';
-import { clearStoredSprayPhotos } from '../lib/spray/spray-photo-store';
+import { clearAccountFiles, takeBackVideoPosts } from '../lib/account-files';
 import { clearSprayWallPrivateCaches } from '../lib/spray/spray-privacy-cleanup';
 import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/spray/spray-wall-loader';
 import { resetOfflineAccountSettings } from '../offline/account-boundary';
@@ -195,9 +195,10 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   const anonymousSessionIsolatedRef = useRef(false);
   const authenticatedStorageOwnerRef = useRef<UserStorageOwner | null>(null);
   const pendingAuthTransportRestartRef = useRef(false);
-  // The server closes a deleted account's socket within a second, which can force
-  // a sign-out while this device is still running its own deletion cleanup.
-  const accountDeletionSignOutInFlightRef = useRef(false);
+  // The credential generation a confirmed sign-out leaves behind. The server can end that session first:
+  // it rejects a dead token while the queue drains, or closes a deleted account's socket. Whatever then
+  // signs out has the same generation, and owes the climber the full wipe they confirmed.
+  const confirmedSignOutRef = useRef<number | null>(null);
   const remoteInvalidationVersionRef = useRef(0);
   const remoteRevalidationRef = useRef<Promise<void> | null>(null);
   const nativeSessionDegradedRef = useRef(false);
@@ -375,19 +376,17 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
     }
   }, [queryClient]);
 
-  // `purgeOfflineBoards` picks the FULL wipe (downloaded board catalogs included)
-  // over the selective one. Only an explicit, confirmed sign-out asks for it — see
-  // runSignedOutCleanup's option — so a token-refresh glitch can never cost someone
-  // a 271MB Kilter download (issue #3621). setSigningOut bumps the wipe epoch around
-  // either wipe, so in-flight pulls bail before the DELETEs land.
+  // `purgeOfflineBoards` picks the FULL wipe (downloaded board catalogs and the climber's own videos
+  // included) over the selective one. Only a confirmed sign-out asks for it, see runSignedOutCleanup's
+  // option, so a token-refresh glitch can never cost someone a 271MB Kilter download (issue #3621).
+  // setSigningOut bumps the wipe epoch around either wipe, so in-flight pulls bail before the DELETEs land.
   const clearLocalOfflineUserData = useCallback(async (purgeOfflineBoards: boolean) => {
     clearSprayWallPrivateCaches();
     const localDb = getDatabaseHandle();
     if (!localDb) {
-      // No database to clean (init failed, or the file belongs to a newer bundle
-      // and is refused), but the wall photographs are plain files and need none:
-      // see the `finally` below for why they must not outlive a sign-out.
-      clearStoredSprayPhotos();
+      // No database to clean (init failed, or a newer bundle's file is refused), but the
+      // files need none: see the `finally` below for why they must not outlive a sign-out.
+      clearAccountFiles({ keepVideos: !purgeOfflineBoards });
       return;
     }
 
@@ -414,14 +413,12 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         console.warn('[Auth] local offline data cleanup during sign-out failed:', error);
       }
     } finally {
-      // The wall photographs (#5448), in `finally` and NOT after the wipe above.
-      // The database cleanup is the one step here that is expected to fail — a
-      // locked database is the documented case — and a throw there used to jump
-      // straight past this, leaving the previous account's private garage photos
-      // in durable storage on a shared phone. The filesystem wipe does not need
-      // the database to have succeeded, and it is the half that cannot be
-      // recovered later: once `spray_walls` is gone, nothing names the files.
-      clearStoredSprayPhotos();
+      // The wall photographs (#5448), in `finally` and NOT after the wipe above. The database cleanup is the one
+      // step here that is expected to fail (a locked database is the documented case), and a throw there used to
+      // jump straight past this, leaving the previous account's private garage photos in durable storage on a
+      // shared phone. The files are also the half that cannot be recovered later: once `spray_walls` is gone,
+      // nothing names them. A full wipe has taken them once by now; this takes what a sync brought back since.
+      clearAccountFiles({ keepVideos: !purgeOfflineBoards });
       setSigningOut(false);
     }
   }, []);
@@ -433,9 +430,8 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   // clear) — the forced/expiry paths' token is already revoked, so running it
   // here would double-revoke.
   //
-  // `purgeOfflineBoards` is opt-in and defaults to false: only the explicit
-  // `signOut()` passes it, so the forced 401, the expiry and the identity-change
-  // paths keep the downloaded catalogs they always kept.
+  // `purgeOfflineBoards` is opt-in: only a sign-out the climber confirmed asks for it, so the forced 401,
+  // the expiry and the identity-change paths keep the downloaded catalogs they always kept.
   const runSignedOutCleanup = useCallback(
     async (
       transitionEpoch: number,
@@ -447,6 +443,11 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
     ): Promise<boolean> => {
       if (!isAuthTransitionCurrent(transitionEpoch)) {
         return false;
+      }
+      if (purgeOfflineBoards) {
+        // Before the first wait. The session is over, so an app that is closed during this cleanup
+        // starts signed out, and there it can't tell these from the videos an expired session keeps.
+        clearAccountFiles();
       }
       // What the wipe below is about to delete. clearUserData DELETEs
       // pending_mutations wholesale — dead letters included, and those never get
@@ -611,6 +612,10 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       commitVerifiedAuthResult(null);
       updateNativeSessionDegraded(false);
       const exportCredentialGeneration = captureAuthCredentialGeneration();
+      const endsConfirmedSignOut = confirmedSignOutRef.current === exportCredentialGeneration;
+      if (endsConfirmedSignOut) {
+        confirmedSignOutRef.current = null;
+      }
       const previousStorageOwner = Platform.OS === 'web' ? authenticatedStorageOwnerRef.current : undefined;
       if (Platform.OS === 'web' && !forceFullCleanup && anonymousSessionIsolatedRef.current) {
         authStateRef.current = { ...authStateRef.current, isAuthenticated: false };
@@ -642,7 +647,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       let completed: boolean;
       if (needsFullCleanup) {
         completed = await runSignedOutCleanup(transitionEpoch, previousStorageOwner, {
-          purgeOfflineBoards,
+          purgeOfflineBoards: purgeOfflineBoards || endsConfirmedSignOut,
           wasAuthenticated,
         });
       } else {
@@ -1230,7 +1235,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // which never reach this function; a second call is idempotent, so it
       // neither writes the setting nor files a second event.
       setOfflineMode(false, 'sign_out');
-      await drainLocalMutationQueueBestEffort();
+      await Promise.all([drainLocalMutationQueueBestEffort(), takeBackVideoPosts()]);
 
       // A login in this or another tab supersedes the old account's intent. Do
       // not let a delayed queue drain sign out or clean the newer owner.
@@ -1282,10 +1287,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // ownership between SecureStore rejecting and this continuation running.
       const signOutStillOwnsCredentialState = isAuthCredentialGenerationCurrent(isolatedCredentialGeneration);
       if (signOutStillOwnsCredentialState && (signOutPerformed || durableSignOutError)) {
-        // The one call site that asks for the full wipe. This is the deliberate,
-        // confirmed "I'm done on this device" — both 'manual' (behind
-        // useConfirmSignOut's dialog) and 'account_deleted' (behind its own typed
-        // DELETE gate) — so the downloaded catalogs go with the rest of the data.
+        // The deliberate, confirmed "I'm done on this device", both 'manual' (behind useConfirmSignOut's
+        // dialog) and 'account_deleted' (behind its own typed DELETE gate), so the downloaded catalogs go
+        // with the rest of the data.
         await enqueueAuthTransition(() =>
           handleSignedOutTransition(transitionEpoch, true, { purgeOfflineBoards: true }),
         );
@@ -1313,34 +1317,30 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
 
   const signOut = useCallback(
     async (...request: SignOutRequest) => {
-      if (request[0] !== 'account_deleted') {
-        return performSignOut(...request);
-      }
-      accountDeletionSignOutInFlightRef.current = true;
+      const credentialGeneration = request[1]?.credentialGeneration ?? captureAuthCredentialGeneration();
+      confirmedSignOutRef.current = credentialGeneration + 1;
       try {
         return await performSignOut(...request);
       } finally {
-        accountDeletionSignOutInFlightRef.current = false;
+        // Not signed out after all, so this session can still just expire.
+        if (isAuthCredentialGenerationCurrent(credentialGeneration)) {
+          confirmedSignOutRef.current = null;
+        }
       }
     },
     [performSignOut],
   );
 
   const handleForcedSignOut = useCallback(() => {
-    // A forced sign-out during account deletion takes over that sign-out, so it
-    // must run the same full wipe and not report a second Logout.
-    const purgeOfflineBoards = accountDeletionSignOutInFlightRef.current;
-    if (!purgeOfflineBoards) {
+    // One that takes over a confirmed sign-out must not report a second Logout.
+    if (confirmedSignOutRef.current !== captureAuthCredentialGeneration()) {
       track(SHARED_EVENTS.Logout, { method: 'forced' });
     }
     commitVerifiedAuthResult(null);
     const transitionEpoch = beginAuthTransition();
-    // The interceptor already confirmed this credential owner is anonymous.
-    // Serialize its cleanup with session checks so a later login cannot be
-    // erased by the tail of an older asynchronous cleanup.
-    enqueueAuthTransition(() => handleSignedOutTransition(transitionEpoch, true, { purgeOfflineBoards })).catch(
-      reportError,
-    );
+    // The interceptor already confirmed this credential owner is anonymous. Serialize its cleanup with
+    // session checks so a later login cannot be erased by the tail of an older asynchronous cleanup.
+    enqueueAuthTransition(() => handleSignedOutTransition(transitionEpoch, true)).catch(reportError);
   }, [beginAuthTransition, enqueueAuthTransition, handleSignedOutTransition]);
 
   const handleRemoteConfirmedSignOut = useCallback(() => {

@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { accountEmailProofsEnabled, accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailOptional,
+  accountEmailProofsEnabled,
+  accountEmailRequired,
+} from '@boardsesh/db/queries/account-email';
 import {
   WEB_VERIFICATION_DELIVERY_PATH,
   webVerificationDeliverySchema,
@@ -12,8 +16,18 @@ import { applyCorsHeaders } from './cors';
 import { authenticateSessionRequest } from './session-auth';
 import { authenticateIdentityPassword } from '../auth/authority/password-verification';
 import { passwordGuessLimiter } from '../auth/password-guess-limit';
-import { accountEmailSettings, confirmAccountEmail, issueAccountEmail } from '../auth/account-email/requests';
-import { alertPreviousInbox, deliverNotice, limitAccountEmail } from '../auth/account-email/delivery';
+import {
+  accountEmailSettings,
+  accountEmailVerificationStatus,
+  confirmAccountEmail,
+  issueAccountEmail,
+} from '../auth/account-email/requests';
+import {
+  alertPreviousInbox,
+  deliverNotice,
+  limitAccountEmail,
+  verifyCurrentEmail,
+} from '../auth/account-email/delivery';
 import { getTrustedClientIp } from '../utils/client-ip';
 import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
 import { RateLimitError } from '../utils/rate-limiter';
@@ -29,14 +43,17 @@ export const accountEmailEndpoints = [
 
 const locale = z.string().max(64).optional();
 const email = z.string().trim().max(320).email();
+const recipientEmail = z.string().trim().max(320).pipe(emailSchema);
 const requestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('resend'), email, locale }),
+  z.object({ action: z.literal('verification-status') }),
+  z.object({ action: z.literal('verify-current'), email: recipientEmail, locale }),
   z.object({
     action: z.literal('change'),
     // Older native signups accepted malformed addresses. Let their owners correct them.
     email: z.string().trim().min(1).max(320),
     password: z.string().min(1).max(128),
-    newEmail: z.string().trim().max(320).pipe(emailSchema),
+    newEmail: recipientEmail,
     locale,
   }),
   z.object({ action: z.literal('confirm'), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
@@ -112,8 +129,15 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     }
     return reply;
   }
-  const draining = !accountEmailRequired();
-  if (draining && (!accountEmailProofsEnabled() || command.action === 'resend' || command.action === 'change')) {
+  const required = accountEmailRequired();
+  if (!required && (!accountEmailProofsEnabled() || command.action === 'resend' || command.action === 'change')) {
+    return { status: 'disabled' };
+  }
+  if (
+    (command.action === 'verification-status' || command.action === 'verify-current') &&
+    !required &&
+    !accountEmailOptional()
+  ) {
     return { status: 'disabled' };
   }
   if (command.action === 'resend') {
@@ -141,14 +165,20 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
   if (!actor.ok) {
     return actor.status === 503 ? { status: 'unavailable' } : 'unauthorized';
   }
+  if (command.action === 'verification-status') {
+    return accountEmailVerificationStatus(db, actor.userId);
+  }
+  if (command.action === 'verify-current') {
+    return verifyCurrentEmail(db, actor.userId, command.email, command.locale ?? 'en');
+  }
   if (command.action === 'change') {
     return changeEmail(command, actor.userId);
   }
   const settings = await accountEmailSettings(db, actor.userId, command.action === 'cancel');
-  if (draining && settings.status === 'pending') {
+  if (!required && settings.status === 'pending') {
     return { ...settings, canResend: false };
   }
-  return draining && settings.status === 'idle' && !settings.requiresPasswordReset ? { status: 'disabled' } : settings;
+  return !required && settings.status === 'idle' && !settings.requiresPasswordReset ? { status: 'disabled' } : settings;
 }
 
 function limitVisitor(clientKey: string) {

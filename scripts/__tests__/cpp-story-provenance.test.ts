@@ -48,25 +48,33 @@ describe('explicit CPP story provenance', () => {
         writeFileSync(join(root, 'cpp-capture.json'), JSON.stringify(proof));
         expect(resolveCppFrameInput(root, names, proof)).toEqual({ recipes, provenance: { storyCapture: proof } });
         expect(recipes).toHaveLength(9);
+        for (const invalid of [names.slice(1), [...names, 'extra.png']]) {
+          expect(() => resolveCppFrameInput(root, invalid, proof)).toThrow('Incomplete CPP story capture');
+        }
       }
     },
     30_000,
   );
 
-  it('rejects missing, extra and duplicate PNGs without relaxing the recorded inventory', () => {
+  it('rejects duplicate story PNGs and requires the LED scene only for Kilter recordings', () => {
     const { root, capture } = setup('kilter', 'iphone-16-pro');
     const proof = { ...capture, sourceSha256: cppStorySourceSha256() };
     const path = join(root, 'cpp-capture.json');
     const names = capture.captures.map(({ name }) => name + '.png');
     expect(names).not.toContain('04-led.png');
     writeFileSync(path, JSON.stringify(proof));
-    for (const invalid of [names.slice(1), [...names, '04-led.png'], [...names, names[0]]]) {
+    for (const invalid of [
+      [...names, '04-led.png'],
+      [...names, names[0]],
+    ]) {
       expect(() => resolveCppFrameInput(root, invalid, proof)).toThrow('Incomplete CPP story capture');
     }
     const recording = { target: 'kilter', fixtureSha256: 'a'.repeat(64), verified: true };
     writeFileSync(path, JSON.stringify(recording));
     expect(() => resolveCppFrameInput(root, names, proof)).toThrow('Incomplete CPP capture');
     const recorded = cppCaptureNames(readCppPage('kilter'), capture.device);
+    const withoutLed = recorded.filter((name) => name !== '04-led.png');
+    expect(() => resolveCppFrameInput(root, withoutLed, proof)).toThrow('04-led.png');
     expect(resolveCppFrameInput(root, recorded, proof).provenance).toEqual({ fixtureSha256: recording.fixtureSha256 });
   }, 30_000);
 

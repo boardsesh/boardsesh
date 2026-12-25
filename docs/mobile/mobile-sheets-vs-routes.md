@@ -375,8 +375,8 @@ work and native QA before claiming that contract works on Android.
 | `presentation`         | Looks like                                           | Use when                                                                                                                                 | Examples                                                                                                       |
 | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | _(none — pushed)_      | Full-screen, slides in from the side, back-navigable | A deep destination, **or** a full-screen interactive board (pan/pinch) where a modal's pan would fight the gestures                      | session detail; `holds` / `zone` / `setters` filters                                                           |
-| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb** on a regular-width iPad and on Android (see the worked example) |
-| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`** and **New climb** on a phone (each with an opaque backing to read as full-screen) |
+| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb**, **`post-video`** and **`share-video`** on a regular-width iPad and on Android (see the worked example) |
+| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb**, **`post-video`** and **`share-video`** on a phone (each with an opaque backing to read as full-screen) |
 | **`fullScreenModal`**  | Opaque full-screen cover                             | An immersive full-screen flow that is **not** presented over the iOS 26 native tab bar                                                   | no tab-root editing flow; nothing on a phone (`onboarding` moved to `transparentModal` in #5654) |
 
 ### Play drawer section controls
@@ -427,14 +427,14 @@ that key, re-reading it on every settings change, and storing `null` for the def
 a later release's ids still need a home.
 
 Any section can be the peek at the fold, so each says something while collapsed: Active
-holds the climb's holds by role, Logbook your ticks at this angle (plus crew and other angles), Climber logs the crew counts,
+holds the climb's holds by role, Logbook your ticks at this angle (plus crew and other angles), Climbers how many others logged it,
 Setter's notes their first line, Beta Videos a count or "None yet", Boardsesh grade its
 grade, Community the angle with the most sends, Similar climbs the closest match by name
 (or that the board needs downloading). `CollapsibleSection`'s `summary` also takes a React
 node for a line that draws itself. Only the on-screen peek may ask for what its line needs,
 once the climb has settled; a section further down shows a line only from what is cached
-and asks for nothing until the climber scrolls to it. The Climber logs card straight under
-a Logbook peek keeps its head start.
+and asks for nothing until the climber scrolls to it. The Climbers card asks for nothing
+before that either.
 
 The sheet has two tabs, **Below the climb** (these sections) and **Buttons** (the player's buttons, Previous and
 next, and whether the controls sit below or above the board). The buttons, their layout rule, storage and the ⋯
@@ -1006,6 +1006,11 @@ focus. The context is fixed by where the screen is registered.
 
 A screen that can only ever be inside the picker (`addBoardRoute('gym_map')`) names the `boards`
 copy directly.
+
+The moderation pages are root modals without a stack of their own, so the queue of reported climbers
+opens a profile through `app/moderation/climber/[userId].tsx`: a root `modal` of its own around the
+same profile, with Close in front (`modalClose` in `ModerationHeader.tsx`). `/users/[userId]` pushed
+there would be a page sheet too, but with no button to leave it.
 
 Sign-in has no copy: from inside the picker `openSignIn(router, stack)`
 (`src/lib/routing/open-sign-in.ts`) calls `router.dismissTo('/auth/login')`, which pops the picker

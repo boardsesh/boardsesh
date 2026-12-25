@@ -1,14 +1,11 @@
 import { gql } from 'graphql-request';
 import type {
-  PublicUserProfile,
   FollowConnection,
   UserSearchConnection,
   UnifiedSearchConnection,
   FollowingAscentFeedItem,
   FollowingAscentsFeedResult,
   FollowingClimbAscentsSummary,
-  ClimbLogItem,
-  ClimbLogsInput,
   SetterProfile,
   Climb,
 } from '@boardsesh/shared-schema';
@@ -32,20 +29,6 @@ export const UNFOLLOW_USER = gql`
 // ============================================
 // Follow Queries
 // ============================================
-
-export const GET_PUBLIC_PROFILE = gql`
-  query GetPublicProfile($userId: ID!) {
-    publicProfile(userId: $userId) {
-      id
-      displayName
-      avatarUrl
-      instagramUrl
-      followerCount
-      followingCount
-      isFollowedByMe
-    }
-  }
-`;
 
 export const GET_FOLLOWERS = gql`
   query GetFollowers($input: FollowListInput!) {
@@ -204,14 +187,6 @@ export type UnfollowUserMutationResponse = {
   unfollowUser: boolean;
 };
 
-export type GetPublicProfileQueryVariables = {
-  userId: string;
-};
-
-export type GetPublicProfileQueryResponse = {
-  publicProfile: PublicUserProfile | null;
-};
-
 export type GetFollowersQueryVariables = {
   input: { userId: string; limit?: number; offset?: number };
 };
@@ -335,50 +310,6 @@ export type GetFollowingClimbAscentsQueryResponse = {
     items: FollowingClimbAscentItem[];
     hasMore: boolean;
     summary: FollowingClimbAscentsSummary;
-  };
-};
-
-// ============================================
-// Climb Logs (everyone's logs on a specific climb, paged)
-// ============================================
-
-export const GET_CLIMB_LOGS = gql`
-  query GetClimbLogs($input: ClimbLogsInput!) {
-    climbLogs(input: $input) {
-      items {
-        uuid
-        userId
-        userDisplayName
-        userAvatarUrl
-        climbUuid
-        angle
-        isMirror
-        status
-        attemptCount
-        quality
-        effectiveQuality
-        difficulty
-        comment
-        climbedAt
-      }
-      cursor
-      hasMore
-    }
-  }
-`;
-
-export type GetClimbLogsQueryVariables = {
-  input: ClimbLogsInput;
-};
-
-/** ClimbLogItem narrowed to exactly the fields GET_CLIMB_LOGS selects. */
-export type ClimbLogsQueryItem = Omit<ClimbLogItem, 'boardType'>;
-
-export type GetClimbLogsQueryResponse = {
-  climbLogs: {
-    items: ClimbLogsQueryItem[];
-    cursor?: string | null;
-    hasMore: boolean;
   };
 };
 

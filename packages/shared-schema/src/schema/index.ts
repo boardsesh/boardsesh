@@ -1,3 +1,4 @@
+import { referralTypeDefs } from './referrals';
 import { instagramArtworkTypeDefs } from './instagram-artwork';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
@@ -8,12 +9,15 @@ import { sessionTypeDefs } from './session';
 import { boardConfigTypeDefs } from './board-config';
 import { userTypeDefs } from './user';
 import { favoritesTypeDefs } from './favorites';
+import { climbLaterTypeDefs } from './climb-later';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
+import { climbLogsTypeDefs } from './climb-logs';
 import { profileStatsTypeDefs } from './profile-stats';
 import { profileSummaryTypeDefs } from './profile-summary';
 import { profileBenchmarksTypeDefs } from './profile-benchmarks';
 import { playlistsTypeDefs } from './playlists';
+import { smartPlaylistsTypeDefs } from './smart-playlists';
 import { boardEntitiesTypeDefs } from './board-entities';
 import { gymsTypeDefs } from './gyms';
 import { gymKiosksTypeDefs } from './gym-kiosks';
@@ -32,6 +36,12 @@ import { boardPresenceTypeDefs } from './board-presence';
 import { controllerTypeDefs } from './controller';
 import { feedbackTypeDefs } from './feedback';
 import { qaTypeDefs } from './qa';
+import { hostedBetaTypeDefs } from './hosted-beta';
+import { climbVideosTypeDefs } from './climb-videos';
+import { climbVideoReportsTypeDefs } from './climb-video-reports';
+import { climberReportsTypeDefs } from './climber-reports';
+import { betaLinkReportsTypeDefs } from './beta-link-reports';
+import { reportNoticesTypeDefs } from './report-notices';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
 import { syncTypeDefs } from './sync';
@@ -59,13 +69,16 @@ import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
+import { userBlocksTypeDefs } from './user-blocks';
 import { compsTypeDefs } from './comps';
 import { compLiveTypeDefs } from './comp-live';
 import { compEntriesTypeDefs } from './comp-entries';
 import { boardSetupSourceTypeDefs } from './board-setup-source';
 import { gymPicksTypeDefs } from './gym-picks';
+import { contributionsTypeDefs } from './contributions';
 
 export const typeDefs = [
+  referralTypeDefs,
   offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,
@@ -78,13 +91,16 @@ export const typeDefs = [
   boardConfigTypeDefs,
   userTypeDefs,
   favoritesTypeDefs,
+  climbLaterTypeDefs,
   ticksTypeDefs,
   activityFeedTypeDefs,
+  climbLogsTypeDefs,
   profileStatsTypeDefs,
   profileSummaryTypeDefs,
   instagramArtworkTypeDefs,
   profileBenchmarksTypeDefs,
   playlistsTypeDefs,
+  smartPlaylistsTypeDefs,
   boardEntitiesTypeDefs,
   gymsTypeDefs,
   gymKiosksTypeDefs,
@@ -96,6 +112,12 @@ export const typeDefs = [
   newClimbFeedTypeDefs,
   publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
+  hostedBetaTypeDefs,
+  climbVideosTypeDefs,
+  climbVideoReportsTypeDefs,
+  climberReportsTypeDefs,
+  betaLinkReportsTypeDefs,
+  reportNoticesTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
   locationSyncAdminTypeDefs,
@@ -129,9 +151,11 @@ export const typeDefs = [
   newBenchmarksTypeDefs,
   logbookImportTypeDefs,
   logbookSessionsTypeDefs,
+  userBlocksTypeDefs,
   compsTypeDefs,
   compLiveTypeDefs,
   compEntriesTypeDefs,
   gymPicksTypeDefs,
   boardSetupSourceTypeDefs,
+  contributionsTypeDefs,
 ];

@@ -923,7 +923,7 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
         'user-1',
       ]),
     );
-    const feedQueries = ['crewFeed', 'followingClimbLogs', 'climbLogs', 'climbLogsPreview'].map((root) =>
+    const feedQueries = ['crewFeed', 'followingClimbLogs', 'climbLogs'].map((root) =>
       observeCachedQuery(queryClient, [root, 'user-1']),
     );
     const observedQueries = [...ordinaryQueries, ...followingQueries, ...feedQueries];

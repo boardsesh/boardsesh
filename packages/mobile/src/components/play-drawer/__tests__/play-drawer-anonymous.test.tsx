@@ -43,6 +43,7 @@ import { render as renderInitial, act, waitFor } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import { configKey, type ClimbQueueItem, type PlaylistSuggestionSource } from '@boardsesh/queue';
+import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
 const toggleFavorite = vi.hoisted(() => vi.fn());
@@ -451,16 +452,13 @@ vi.mock('../PlayDrawerActionsMenu', () => ({
   },
 }));
 vi.mock('../../AddToPlaylistSheet', () => ({ AddToPlaylistSheet: () => null }));
-// The lost-hold banner and the Remix handoff behind it, stubbed like every
-// other collaborator above. Both reach native modules this suite has no runtime
-// for: the banner through the design-system Button, the handoff through Sentry.
+// The lost-hold banner and the Remix handoff behind it reach native modules this suite has
+// no runtime for: the banner through the design-system Button, the handoff through Sentry.
 vi.mock('../LostHoldsBanner', () => ({ LostHoldsBanner: () => null }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
   useCreateClimbNavigation: () => ({ openRemix: vi.fn(), openEdit: vi.fn(), resetActionGuard: vi.fn() }),
 }));
 vi.mock('../../AddBetaVideoSheet', () => ({ AddBetaVideoSheet: () => null }));
-vi.mock('../logbook/LogbookFullSheet', () => ({ LogbookFullSheet: () => null }));
-vi.mock('../ClimberLogsSheet', () => ({ ClimberLogsSheet: () => null }));
 vi.mock('../../report-climb/ReportClimbSheet', () => ({ ReportClimbSheet: () => null }));
 vi.mock('../../ble/BleControlSheetHost', () => ({
   BleControlSheetHost: (props: Props) => {
@@ -571,7 +569,7 @@ vi.mock('../../../lib/board-details', () => ({
 // those helpers into the render is exactly what this file exists to measure.
 
 const { AccessibilityInfo } = await import('react-native');
-const { PlayDrawer, SHARED_BROWSE_LATCH_RELEASE_MS } = await import('../PlayDrawer');
+const { PlayCore: PlayDrawer, SHARED_BROWSE_LATCH_RELEASE_MS } = await import('../PlayCore');
 const { getSetting, setSetting, resetAllSettings } = await import('../../../settings');
 const { _resetJoinedBrowseNoticeForTests } = await import('../joined-browse-notice');
 const { resetPreviewNotesForTests } = await import('../use-then-signposts');

@@ -100,7 +100,8 @@ describe('resource access compatibility and revocation', () => {
   it('never uses durable participation after explicit resource privacy is installed', async () => {
     mocks.results.push([{ createdByUserId: 'host', isPublic: false }], [{ audience: 'invite_only' }], [], []);
     expect(await canAccessResource('session', 'managed-session', 'viewer')).toBe(false);
-    expect(mocks.select).toHaveBeenCalledTimes(4);
+    // The session, its policy, the grant, the follow and the block check: no read of the participants.
+    expect(mocks.select).toHaveBeenCalledTimes(5);
   });
   it('reads a public session by its own policy, never looking up the boards it names', async () => {
     mocks.results.push([{ createdByUserId: 'host', isPublic: true }], []);

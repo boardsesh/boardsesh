@@ -14,6 +14,18 @@ import {
 type Revert = (branch: string, runtime: string, expectedId: string | number) => Promise<void>;
 
 describe('automatic unlock caller lease', () => {
+  it('checks for an idle maintenance target without reverting a live rollout', async () => {
+    const { run, lease, job, guard } = callerLeaseFixture();
+    run.path = lease.workflowPath = '.github/workflows/mobile-release-ota.yml';
+    lease.runtimes.android = '';
+    job.steps[0].name = lease.stepName = 'Await trusted main unlock before the maintenance publish';
+    await guard();
+    const client = { revertUpdateRollout: vi.fn<Revert>(async () => {}) };
+    await expect(
+      protectUnlockWrites(client, guard).revertUpdateRollout('production', lease.runtimes.ios, 12),
+    ).rejects.toThrow('Active rollout');
+    expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+  });
   it('never writes an automatic request without its lease', async () => {
     const client = { revertUpdateRollout: vi.fn<Revert>(async () => {}) };
     const attempt = async () => {

@@ -103,21 +103,25 @@ describe('credential database target binding', () => {
       AUTH_IDENTITY_DATABASE_CONTRACT: contract,
     };
     expect(() => credentialDatabaseConfiguration(configuration)).toThrow('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
-    expect(credentialDatabaseConfiguration({ ...configuration, ACCOUNT_EMAIL_VERIFICATION: 'required' }).contract).toBe(
-      contract,
-    );
+    for (const mode of ['required', 'optional', 'drain']) {
+      expect(credentialDatabaseConfiguration({ ...configuration, ACCOUNT_EMAIL_VERIFICATION: mode }).contract).toBe(
+        contract,
+      );
+    }
   });
   it.each(['private-registration-v1', 'private-browser-renewal-v1', undefined])(
-    'refuses %s without proof access in required mode',
+    'refuses %s without proof access when recording evidence',
     (contract) => {
-      expect(() =>
-        credentialDatabaseConfiguration({
-          DATABASE_URL: contentUrl,
-          AUTH_IDENTITY_DATABASE_URL: writerUrl,
-          AUTH_IDENTITY_DATABASE_CONTRACT: contract,
-          ACCOUNT_EMAIL_VERIFICATION: 'required',
-        }),
-      ).toThrow('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
+      for (const mode of ['required', 'optional', 'drain']) {
+        expect(() =>
+          credentialDatabaseConfiguration({
+            DATABASE_URL: contentUrl,
+            AUTH_IDENTITY_DATABASE_URL: writerUrl,
+            AUTH_IDENTITY_DATABASE_CONTRACT: contract,
+            ACCOUNT_EMAIL_VERIFICATION: mode,
+          }),
+        ).toThrow('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
+      }
     },
   );
 });

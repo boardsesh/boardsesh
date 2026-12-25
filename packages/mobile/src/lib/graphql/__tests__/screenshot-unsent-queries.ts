@@ -24,6 +24,11 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'AppBugReportMessages',
   'AppWorkout', // Only explicit /w launch links; capture flows never open a partner workout.
   'BetaLinkPreview',
+  // Reports about links: only the admins' queue asks, and a tap on the notice about a link that came off.
+  'BetaLinkReports',
+  'BetaLinkTakenOffReason',
+  // Who a climber blocks: only somebody else's profile and Settings › Privacy ask, and no capture flow opens them.
+  'BlockedUsers',
   'BoardClimbRecentSenders',
   'BoardHistory',
   'BoardHistoryPage',
@@ -39,6 +44,15 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbStatsHistory',
   // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
   'ClimbUpdateReceipt',
+  // Videos on climbs: only behind the hosted-beta flag, off in every capture. The reports are for admins.
+  'ClimbVideoAccess',
+  'ClimbVideoBoards',
+  'ClimbVideoPlayback',
+  'ClimbVideoPostingStops',
+  'ClimbVideoReports',
+  'ClimbVideos',
+  // Reports about climbers: only the admins' queue asks.
+  'ClimberReports',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
@@ -61,6 +75,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetBoardUpcomingComp', // Gym comps (gym-comps flag, off in every capture).
   'GetBoardsBySerialNumbers',
   'GetClimbLogs',
+  // Only a server from before likes and replies on climb logs is asked with this one.
+  'GetClimbLogsWithoutSocial',
   'GetClimbLostHolds',
   'GetClimbProposals',
   'GetComments',
@@ -99,6 +115,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetMyBoardSerialConfigs',
   'GetMyCompEntries', // Gym comps (gym-comps flag, off in every capture).
   'GetMyConnectedApps', // Only Settings › Connected apps; no capture flow opens it.
+  // Only the user drawer's "Your points" row and /contributions; no capture flow opens either.
+  'GetMyContributionHistory',
+  'GetMyContributionStanding',
   'GetMyGyms',
   'GetMyRoles',
   'GetMySprayWallLifecycle',
@@ -209,6 +228,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'SyncSprayWalls',
   // Capture flows never open the nested board picker in the logbook edit sheet.
   'TickBoardOptions',
+  'UserVideos', // Videos on climbs (hosted-beta flag, off in every capture).
 ];
 
 /** Aurora wall feed entries trigger the otherwise unsent grade query. */

@@ -92,7 +92,7 @@ function wins(
   supplier: PgColumn,
   tickUuid: PgColumn,
   field: PgColumn,
-  correction: boolean,
+  correction: boolean | 'new-supplier-only',
 ): SQL {
   const incoming = excluded(clock);
   // REMOVE clears only the affected value and origin. The same provider
@@ -111,7 +111,7 @@ function wins(
       ${origin} IN ('aurora_pull','json_import','moonboard_import')
       AND ${candidate} IS NOT NULL AND (
         ${tickUuid} IS NULL OR ${candidate} > ${tickUuid}
-        OR (${candidate} = ${tickUuid} AND ${excluded(field)} IS DISTINCT FROM ${field})
+        ${correction === true ? sql`OR (${candidate} = ${tickUuid} AND ${excluded(field)} IS DISTINCT FROM ${field})` : sql``}
       )
     )`
     : sql``;
@@ -136,7 +136,9 @@ function merged(column: PgColumn, newer: SQL): SQL {
 }
 
 /** Providers may add their own SET assignments and OR their metadata guard into setWhere. */
-export function climbOpinionConflict({ providerCorrection = false } = {}) {
+export function climbOpinionConflict({
+  providerCorrection = false,
+}: { providerCorrection?: boolean | 'new-supplier-only' } = {}) {
   const stars = wins(
     opinions.ratingUpdatedAt,
     opinions.ratingOrigin,

@@ -91,11 +91,13 @@ export function isFirstPasswordConfirmationUrl(url: string, baseUrl = DEFAULT_AN
 /**
  * Pages where the PostHog SDK is never constructed and nothing is captured:
  * embeds, kiosk (which has its own transport), the partner OAuth pages and
- * the email and first-password confirmation pages.
+ * the email verification and first-password confirmation pages.
  */
 export function isProductAnalyticsFreeUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_URL): boolean {
   const pathname = confirmationPathname(url, baseUrl);
   return (
+    pathname === '/auth/verify-email' ||
+    pathname.startsWith('/auth/verify-email/') ||
     pathname === '/auth/confirm-email' ||
     pathname.startsWith('/auth/confirm-email/') ||
     isEmbedAnalyticsUrl(url, baseUrl) ||

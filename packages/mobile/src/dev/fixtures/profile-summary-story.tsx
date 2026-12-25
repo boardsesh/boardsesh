@@ -18,7 +18,11 @@ import { iconMap } from '../../components/icon-map';
 import type { ProfileScopeSelection } from '../../components/profile/profile-scope-menu';
 import { ProfileScreenView, type ProfileScreenBody } from '../../components/profile/ProfileScreenView';
 import { PrivateProfile } from '../../components/profile/PublicProfileSummaryScreen';
-import type { ProfileSummaryActions, ProfileSummaryShelves } from '../../components/profile/ProfileSummaryContent';
+import type {
+  ProfileSummaryActions,
+  ProfileSummaryContentProps,
+  ProfileSummaryShelves,
+} from '../../components/profile/ProfileSummaryContent';
 import { useProfileScopeMenu } from '../../components/profile/use-profile-scope-menu';
 import { ReadableColumn } from '../../components/ReadableColumn';
 import { UserAvatarToolbarActionView } from '../../components/user-drawer/UserAvatarToolbarActionView';
@@ -40,8 +44,14 @@ import type { ProfileStoryFixture } from './profile-summary-data';
 
 /** What the page under the hero shows. `ready` draws the fixture; the rest are the screen's other states. */
 export type ProfileStoryBody =
-  /** `shelves`: the connected shelves' views, which the page otherwise leaves out. */
-  | { kind: 'ready'; sections?: readonly ProfileSectionId[]; shelves?: ProfileSummaryShelves }
+  /**
+   * `shelves`: the connected shelves' views, which the page otherwise leaves out. `publicPoints`
+   * and `contributionStanding`: another climber's Points shelf and follower-line rung.
+   */
+  | ({ kind: 'ready'; sections?: readonly ProfileSectionId[]; shelves?: ProfileSummaryShelves } & Pick<
+      ProfileSummaryContentProps,
+      'publicPoints' | 'contributionStanding'
+    >)
   | { kind: 'loading' }
   /** `scope`: the scope asked for. Leave it out for a first open with nothing to fall back to. */
   | { kind: 'blocked'; reason: OfflineQueryReason; effectiveOffline: boolean; scope?: ProfileScopeSelection }
@@ -261,6 +271,8 @@ export function ProfileSummaryStory({
         yearRecapPromo: yearCardVisible ? (fixture.yearRecapPromo ?? null) : null,
         recapImportBoard: fixture.recapImportBoard ?? null,
         shelves: body.shelves,
+        publicPoints: body.publicPoints,
+        contributionStanding: body.contributionStanding,
         actions,
         Thumbnail,
       },

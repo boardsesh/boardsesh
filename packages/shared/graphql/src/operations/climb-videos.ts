@@ -1,0 +1,174 @@
+import { gql } from 'graphql-request';
+
+export type {
+  ClimbVideo,
+  ClimbVideoAccess,
+  ClimbVideoBoard,
+  ClimbVideoBoardChoices,
+  ClimbVideoFailure,
+  ClimbVideoPlayback,
+  ClimbVideoPlaybackItem,
+  ClimbVideoState,
+  ClimbVideoUpload,
+  PostClimbVideoInput,
+} from '../generated/graphql';
+
+// Beta videos posted to a climb (docs/operations/hosted-beta.md). An older backend
+// has none of these fields, so an app that asks for them needs the new one live.
+
+export const GET_CLIMB_VIDEO_ACCESS = gql`
+  query ClimbVideoAccess {
+    climbVideoAccess {
+      canPost
+      canWatch
+      postingStopped
+      rulesAccepted
+      rulesVersion
+    }
+  }
+`;
+
+export const CLIMB_VIDEO_FIELDS = gql`
+  fragment ClimbVideoFields on ClimbVideo {
+    id
+    boardName
+    climbUuid
+    climbName
+    layoutId
+    difficulty
+    angle
+    isMirror
+    state
+    failure
+    isMine
+    climber {
+      id
+      displayName
+      avatarUrl
+    }
+    postedAt
+    durationMs
+    width
+    height
+    hasAudio
+    posterUrl
+    removedReason
+    removedUntil
+    appeal
+    board {
+      uuid
+      name
+      gymUuid
+      gymName
+      seenBy
+    }
+    namesLostBoard
+  }
+`;
+
+export const GET_CLIMB_VIDEOS = gql`
+  query ClimbVideos($boardName: String!, $climbUuid: String!) {
+    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+export const GET_USER_VIDEOS = gql`
+  query UserVideos($userId: ID!, $limit: Int, $offset: Int) {
+    userVideos(userId: $userId, limit: $limit, offset: $offset) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** For a video from a notice or a link. Null when there is nothing to show this climber. */
+export const GET_CLIMB_VIDEO = gql`
+  query ClimbVideo($id: ID!) {
+    climbVideo(id: $id) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Ask when somebody presses play, and again once `expiresAt` has passed. */
+export const GET_CLIMB_VIDEO_PLAYBACK = gql`
+  query ClimbVideoPlayback($id: ID!) {
+    climbVideoPlayback(id: $id) {
+      hlsUrl
+      mp4Url
+      posterUrl
+      expiresAt
+    }
+  }
+`;
+
+/** For the videos around the one on the screen, at most 10. What may not be watched is missing from the answer. */
+export const GET_CLIMB_VIDEO_PLAYBACKS = gql`
+  query ClimbVideoPlaybacks($ids: [ID!]!) {
+    climbVideoPlaybacks(ids: $ids) {
+      id
+      playback {
+        hlsUrl
+        mp4Url
+        posterUrl
+        expiresAt
+      }
+    }
+  }
+`;
+
+/** The same input again resumes the upload: fresh links, and the parts that are there. */
+export const POST_CLIMB_VIDEO = gql`
+  mutation PostClimbVideo($input: PostClimbVideoInput!) {
+    postClimbVideo(input: $input) {
+      id
+      state
+      failure
+      partSize
+      urls
+      uploadedParts
+    }
+  }
+`;
+
+/** Send the `rulesVersion` of `GET_CLIMB_VIDEO_ACCESS`, once the climber agreed. */
+export const ACCEPT_CLIMB_VIDEO_RULES = gql`
+  mutation AcceptClimbVideoRules($version: Int!) {
+    acceptClimbVideoRules(version: $version)
+  }
+`;
+
+export const DELETE_CLIMB_VIDEO = gql`
+  mutation DeleteClimbVideo($id: ID!) {
+    deleteClimbVideo(id: $id)
+  }
+`;
+
+/** Which boards a video of this climb can name, and which of them climbers get to see. */
+export const GET_CLIMB_VIDEO_BOARDS = gql`
+  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {
+    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {
+      boards {
+        uuid
+        name
+        gymUuid
+        gymName
+        seenBy
+      }
+      loggedOnUuid
+    }
+  }
+`;
+
+export const SET_CLIMB_VIDEO_BOARD = gql`
+  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {
+    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;

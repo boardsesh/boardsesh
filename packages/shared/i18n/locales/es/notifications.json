@@ -10,6 +10,7 @@
     "manyOne": "{{first}} y 1 más"
   },
   "items": {
+    "referralMilestone": "Has alcanzado una meta con tus invitaciones.",
     "newFollower": "{{actor}} empezó a seguirte",
     "followRequest": "{{actor}} quiere seguirte",
     "commentReplyWithBody": "{{actor}} respondió: \"{{body}}\"",
@@ -102,7 +103,31 @@
     "gymReportOpenedGeneric": "Un escalador señaló un rocódromo que gestionas",
     "gymReportResolvedGeneric": "Se resolvió un rocódromo que reportaste",
     "gymClaimedWithYourBoardGeneric": "Un rocódromo con uno de tus plafones ya lo gestiona su personal",
-    "gymClaimDeniedGeneric": "No pudimos confirmar tu solicitud del rocódromo. Responde a nuestro correo si nos equivocamos."
+    "gymClaimDeniedGeneric": "No pudimos confirmar tu solicitud del rocódromo. Responde a nuestro correo si nos equivocamos.",
+    "climbVideoHidden": "Tu vídeo en {{climb}} está oculto mientras revisamos una denuncia",
+    "climbVideoHiddenGeneric": "Uno de tus vídeos está oculto mientras revisamos una denuncia",
+    "climbVideoTakenDown": "Hemos retirado tu vídeo en {{climb}}",
+    "climbVideoTakenDownGeneric": "Hemos retirado uno de tus vídeos",
+    "climbVideoOffWall": "El dueño del Spraywall ha quitado tu vídeo en {{climb}}",
+    "climbVideoOffWallGeneric": "El dueño de un Spraywall ha quitado tu vídeo",
+    "climbVideoStaysDown": "Lo hemos revisado otra vez: tu vídeo en {{climb}} sigue retirado",
+    "climbVideoStaysDownGeneric": "Lo hemos revisado otra vez: tu vídeo sigue retirado",
+    "climbVideoRestored": "Tu vídeo en {{climb}} vuelve a estar publicado",
+    "climbVideoRestoredGeneric": "Tu vídeo vuelve a estar publicado",
+    "climbVideoReportTakenDown": "Hemos retirado el vídeo que denunciaste en {{climb}}",
+    "climbVideoReportTakenDownGeneric": "Hemos retirado el vídeo que denunciaste",
+    "climbVideoReportLeftUp": "Hemos revisado el vídeo que denunciaste en {{climb}}. Está publicado, pero tú no lo verás",
+    "climbVideoReportLeftUpGeneric": "Hemos revisado el vídeo que denunciaste. Está publicado, pero tú no lo verás",
+    "climbVideoReportGone": "El vídeo que denunciaste en {{climb}} ya no está",
+    "climbVideoReportGoneGeneric": "El vídeo que denunciaste ya no está",
+    "climbVideoReportGeneric": "Hemos revisado el vídeo que denunciaste",
+    "climberReportAnswered": "Hemos revisado tu denuncia sobre una persona. Gracias por avisarnos",
+    "betaLinkTakenOff": "Hemos retirado tu enlace de vídeo en {{climb}}",
+    "betaLinkTakenOffGeneric": "Hemos retirado uno de tus enlaces de vídeo en un bloque",
+    "betaLinkReportTakenOff": "Hemos retirado el enlace que denunciaste en {{climb}}",
+    "betaLinkReportTakenOffGeneric": "Hemos retirado el enlace que denunciaste",
+    "betaLinkReportLeftOn": "Hemos revisado el enlace que denunciaste en {{climb}}. No lo hemos retirado, pero tú no lo verás",
+    "betaLinkReportLeftOnGeneric": "Hemos revisado el enlace que denunciaste. No lo hemos retirado, pero tú no lo verás"
   },
   "followRequest": {
     "approve": "Aprobar",
@@ -143,7 +168,22 @@
     "yearRecapSends_one": "{{count}} encadene",
     "yearRecapSends_other": "{{count}} encadenes",
     "yearRecapDays_one": "{{count}} día",
-    "yearRecapDays_other": "{{count}} días"
+    "yearRecapDays_other": "{{count}} días",
+    "referralTitle": "Tus invitaciones",
+    "referralHalf": "Ya vas por la mitad",
+    "referralNear": "¡Ya casi estás!",
+    "referralSignup_one": "Solo te falta {{count}} registro para alcanzar tu próxima meta.",
+    "referralSignup_other": "Solo te faltan {{count}} registros para alcanzar tu próxima meta.",
+    "referralRemaining": "Te falta muy poco para alcanzar tu próxima meta de invitaciones. Quedan {{count}}.",
+    "referralReached": "Has desbloqueado un logro por tus invitaciones. Descubre el siguiente.",
+    "referralPending": "Has alcanzado una meta. Tu bonificación está pendiente de revisión.",
+    "referralMultiplePending": "Has alcanzado varias metas. Mira qué bonificaciones están pendientes de revisión.",
+    "referralMultiple": "Has alcanzado varias metas con tus invitaciones. Consulta tu progreso.",
+    "referralContributorsHalf": "Ya vas por la mitad de Crea comunidad",
+    "referralContributorsNear": "Ya casi tienes Crea comunidad",
+    "referralContributors_one": "Solo te falta {{count}} invitación más que te dé puntos para conseguir Crea comunidad.",
+    "referralContributors_other": "Solo te faltan {{count}} invitaciones más que te den puntos para conseguir Crea comunidad.",
+    "referralContributorsReached": "Has desbloqueado Crea comunidad. Tus invitaciones ya te dan puntos."
   },
   "setupChange": {
     "now": "Ahora {{setup}}",
@@ -164,6 +204,15 @@
     "boardDeletedBody": "Ya no está para ningún escalador que lo guardó. Tus encadenes registrados siguen en tu registro.",
     "claimDeniedTitle": "No pudimos confirmar tu reclamación",
     "claimDeniedBody": "No pudimos confirmar que gestionas {{gym}}. Responde a nuestro correo si nos equivocamos.",
-    "ok": "Entendido"
+    "ok": "Entendido",
+    "videoGoneTitle": "Este vídeo ya no está",
+    "videoGoneBody": "Se eliminó, así que no queda nada que ver.",
+    "videoNotNowTitle": "Ahora mismo no podemos mostrar este vídeo",
+    "videoNotNowBody": "Inténtalo de nuevo más tarde.",
+    "videoFailedTitle": "No se ha abierto",
+    "videoFailedBody": "Comprueba tu cobertura e inténtalo de nuevo.",
+    "linkOffTitle": "Por qué hemos retirado tu enlace",
+    "linkOffContact": "¿No es así? Escribe a legal@boardsesh.com.",
+    "linkBack": "Tu enlace vuelve a estar en el bloque"
   }
 }

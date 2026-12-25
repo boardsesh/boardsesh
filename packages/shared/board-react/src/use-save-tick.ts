@@ -251,6 +251,8 @@ export function useSaveTick(boardName: BoardName | null) {
         invalidateTickPlaylists(queryClient);
         void queryClient.invalidateQueries({ queryKey: ['localTicks', options.climbUuid] });
         void queryClient.invalidateQueries({ queryKey: ['logbook', boardName, 'fetch'] });
+        // Everyone's logs on the climb: a new log is one more climber on it.
+        void queryClient.invalidateQueries({ queryKey: ['climbLogs'] });
       }
       onTickSaved?.(options.climbUuid, options.angle);
 

@@ -13,7 +13,7 @@ import type {
 import { normaliseSetIds, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
 import { getGradeColor } from '@boardsesh/board-constants';
 import { parseBoardLayerPlacementIds } from '@boardsesh/board-layers';
-import { publicClimbCondition } from '@boardsesh/db/queries';
+import { climbDraftVisibilityCondition, publicClimbCondition } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
@@ -1051,12 +1051,12 @@ export const boardPresenceMutations = {
         .where(
           and(
             eq(dbSchema.boardClimbs.uuid, climbUuid),
+            climbDraftVisibilityCondition(dbSchema.boardClimbs, ctx.userId),
             eq(dbSchema.boardClimbs.boardType, board.boardType),
             eq(dbSchema.boardClimbs.layoutId, Number(board.layoutId)),
           ),
         )
         .limit(1),
-      // Anonymous emitters have no profile — leave the attribution null.
       ctx.userId
         ? db
             .select({

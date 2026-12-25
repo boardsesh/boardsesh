@@ -12,6 +12,8 @@ const sweepBoardArtCache = vi.hoisted(() =>
 );
 const sweepSnapshotLeftovers = vi.hoisted(() => vi.fn(() => Promise.resolve(0)));
 vi.mock('../../lib/sweep-caches', () => ({ sweepBoardArtCache, sweepSnapshotLeftovers }));
+const sweepClipLeftovers = vi.hoisted(() => vi.fn(() => Promise.resolve(0)));
+vi.mock('../../lib/sweep-clip-leftovers', () => ({ sweepClipLeftovers }));
 
 // Capture the interaction callback so a test can decide whether the queue ever
 // drains — a starved queue is the case the fallback timer exists for.
@@ -51,6 +53,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   sweepBoardArtCache.mockClear();
   sweepSnapshotLeftovers.mockClear();
+  sweepClipLeftovers.mockClear();
   interactions.pending.length = 0;
   interactions.scheduleIdleTask.mockClear();
   isBackgrounded.value = false;
@@ -69,6 +72,7 @@ describe('useDiskCacheSweep', () => {
     act(() => interactions.drain());
     expect(sweepBoardArtCache).toHaveBeenCalledWith({ trigger: 'launch' });
     expect(sweepSnapshotLeftovers).toHaveBeenCalledTimes(1);
+    expect(sweepClipLeftovers).toHaveBeenCalledTimes(1);
   });
 
   // A busy JS thread can delay idle work; the launch fallback stays bounded.

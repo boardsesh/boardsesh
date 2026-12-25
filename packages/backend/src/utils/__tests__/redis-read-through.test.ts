@@ -50,6 +50,20 @@ describe('readThroughRedis', () => {
     expect(setMock).toHaveBeenCalledWith('test:v1:key', JSON.stringify({ count: 283 }), 'EX', 600);
   });
 
+  it('lets the loaded value choose its TTL', async () => {
+    const ttlSeconds = (loaded: { complete: boolean }) => (loaded.complete ? 600 : 60);
+    const readFlagged = (key: string, complete: boolean) =>
+      readThroughRedis({ key, ttlSeconds, label: 'Test', load: async () => ({ complete }) });
+
+    await readFlagged('whole', true);
+    await readFlagged('partial', false);
+
+    expect(setMock.mock.calls.map(([key, , , seconds]) => [key, seconds])).toEqual([
+      ['whole', 600],
+      ['partial', 60],
+    ]);
+  });
+
   it('treats a cached zero as a hit', async () => {
     const load = vi.fn(async () => 0);
 

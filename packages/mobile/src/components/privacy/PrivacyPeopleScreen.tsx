@@ -8,7 +8,6 @@ import { Button } from '../Button';
 import { ListRow } from '../ListRow';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { OfflineState } from '../OfflineState';
-import { readableColumnStyle } from '../ReadableColumn';
 import { useTheme } from '../../providers/theme-provider';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
@@ -21,46 +20,22 @@ import {
   usePrivacyFollowAction,
   usePrivacySettings,
 } from '../../lib/graphql/hooks/use-privacy';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
+import { BlockedClimbersScreen } from '../user-blocks/BlockedClimbersScreen';
+import { PeopleCardEdge, PeopleCardRow, PeopleCardSeparator, peoplePage } from './PeopleCard';
 
-/** Which list the page shows: people asking to follow you, or people who do. */
-export type PrivacyPeopleMode = 'request' | 'follower';
+type FollowMode = 'request' | 'follower';
+/** Which list the page shows: people asking to follow you, people who do, or people you blocked. */
+export type PrivacyPeopleMode = FollowMode | 'blocked';
 type PersonAction = 'approve' | 'decline' | 'remove';
 
 interface PrivacyPerson {
   userId: string;
   displayName: string | null;
-  kind: PrivacyPeopleMode;
+  kind: FollowMode;
 }
 
 const personKey = (person: PrivacyPerson) => `${person.kind}:${person.userId}`;
-
-/** The card behind every row: the colour a native grouped form draws its rows on. */
-function CardEdge({ edge }: { edge: 'top' | 'bottom' }) {
-  const { systemColors } = useTheme();
-  return (
-    <View style={styles.gutter}>
-      <View
-        style={[
-          readableColumnStyle,
-          edge === 'top' ? styles.cardTop : styles.cardBottom,
-          { backgroundColor: systemColors.secondaryGroupedBackground },
-        ]}
-      />
-    </View>
-  );
-}
-
-function RowSeparator() {
-  const { systemColors } = useTheme();
-  return (
-    <View style={styles.gutter}>
-      <View style={[readableColumnStyle, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
-        <View style={[styles.separator, { backgroundColor: systemColors.separator }]} />
-      </View>
-    </View>
-  );
-}
 
 const PrivacyPersonRow = memo(function PrivacyPersonRow({
   person,
@@ -75,64 +50,69 @@ const PrivacyPersonRow = memo(function PrivacyPersonRow({
   onAction: (action: PersonAction, person: PrivacyPerson) => void;
 }) {
   const { t } = useTranslation('settings');
-  const { systemColors } = useTheme();
   const name = person.displayName ?? t('privacy.climber');
   return (
-    <View style={styles.gutter}>
-      <View style={[readableColumnStyle, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
-        <ListRow
-          title={name}
-          showSeparator={false}
-          trailing={
-            person.kind === 'request' ? (
-              <View style={styles.actions}>
-                <Button
-                  title={t('privacy.decline')}
-                  accessibilityLabel={t('privacy.declineNamed', { name })}
-                  variant="text"
-                  size="small"
-                  disabled={disabled}
-                  onPress={() => onAction('decline', person)}
-                />
-                <Button
-                  title={t('privacy.approve')}
-                  accessibilityLabel={t('privacy.approveNamed', { name })}
-                  variant="tonal"
-                  size="small"
-                  disabled={disabled}
-                  loading={busy}
-                  onPress={() => onAction('approve', person)}
-                />
-              </View>
-            ) : (
+    <PeopleCardRow>
+      <ListRow
+        title={name}
+        showSeparator={false}
+        trailing={
+          person.kind === 'request' ? (
+            <View style={styles.actions}>
               <Button
-                title={t('privacy.remove')}
-                accessibilityLabel={t('privacy.removeNamed', { name })}
+                title={t('privacy.decline')}
+                accessibilityLabel={t('privacy.declineNamed', { name })}
                 variant="text"
                 size="small"
-                role="destructive"
+                disabled={disabled}
+                onPress={() => onAction('decline', person)}
+              />
+              <Button
+                title={t('privacy.approve')}
+                accessibilityLabel={t('privacy.approveNamed', { name })}
+                variant="tonal"
+                size="small"
                 disabled={disabled}
                 loading={busy}
-                onPress={() => onAction('remove', person)}
+                onPress={() => onAction('approve', person)}
               />
-            )
-          }
-        />
-      </View>
-    </View>
+            </View>
+          ) : (
+            <Button
+              title={t('privacy.remove')}
+              accessibilityLabel={t('privacy.removeNamed', { name })}
+              variant="text"
+              size="small"
+              role="destructive"
+              disabled={disabled}
+              loading={busy}
+              onPress={() => onAction('remove', person)}
+            />
+          )
+        }
+      />
+    </PeopleCardRow>
   );
 });
 
 /**
- * Follow requests or followers, one list per page (`?mode=request|follower`),
+ * Follow requests, followers or blocked climbers, one list per page (`?mode=request|follower|blocked`),
  * opened from the Privacy page.
- *
+ */
+export function PrivacyPeopleScreen() {
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  if (mode === 'blocked') {
+    // Not a privacy setting: it is there for everyone, whatever the server says about those.
+    return <BlockedClimbersScreen />;
+  }
+  return <FollowPeopleScreen mode={mode === 'follower' ? 'follower' : 'request'} />;
+}
+
+/**
  * Answering a request is one tap. Removing a follower asks first: it takes away
  * what they could see, and only they can undo it by asking again.
  */
-export function PrivacyPeopleScreen() {
-  const params = useLocalSearchParams<{ mode?: string }>();
-  const mode: PrivacyPeopleMode = params.mode === 'follower' ? 'follower' : 'request';
+function FollowPeopleScreen({ mode }: { mode: FollowMode }) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   const { scrollBottomPadding } = useBottomChromeMetrics();
@@ -225,13 +205,13 @@ export function PrivacyPeopleScreen() {
 
   const title = mode === 'request' ? t('privacy.requests') : t('privacy.followers');
   const screenOptions = <Stack.Screen options={{ title }} />;
-  const pageStyle = [styles.page, { backgroundColor: systemColors.groupedBackground }];
+  const pageStyle = [peoplePage.page, { backgroundColor: systemColors.groupedBackground }];
 
   if (settings.data && !enabled) {
     return (
       <View style={pageStyle}>
         {screenOptions}
-        <Text variant="body" color={systemColors.secondaryLabel} style={styles.message}>
+        <Text variant="body" color={systemColors.secondaryLabel} style={peoplePage.message}>
           {t('privacy.accountControlsLater')}
         </Text>
       </View>
@@ -247,7 +227,7 @@ export function PrivacyPeopleScreen() {
   }
   if (!settings.data || activeQuery.isPending) {
     return (
-      <View style={[pageStyle, styles.centered]}>
+      <View style={[pageStyle, peoplePage.centered]}>
         {screenOptions}
         <ActivityIndicator />
       </View>
@@ -257,7 +237,7 @@ export function PrivacyPeopleScreen() {
     return (
       <View style={pageStyle}>
         {screenOptions}
-        <Text variant="body" color={systemColors.secondaryLabel} style={styles.message}>
+        <Text variant="body" color={systemColors.secondaryLabel} style={peoplePage.message}>
           {mode === 'request' ? t('privacy.noRequests') : t('privacy.noFollowers')}
         </Text>
       </View>
@@ -271,7 +251,7 @@ export function PrivacyPeopleScreen() {
         data={people}
         renderItem={renderPerson}
         keyExtractor={personKey}
-        ItemSeparatorComponent={RowSeparator}
+        ItemSeparatorComponent={PeopleCardSeparator}
         ListHeaderComponent={
           <>
             {effectiveOffline || actionFailed ? (
@@ -279,17 +259,17 @@ export function PrivacyPeopleScreen() {
                 variant="footnote"
                 color={actionFailed ? systemColors.error : systemColors.secondaryLabel}
                 accessibilityRole={actionFailed ? 'alert' : undefined}
-                style={styles.notice}
+                style={peoplePage.notice}
               >
                 {actionFailed ? t('privacy.followFailed') : t('privacy.offline')}
               </Text>
             ) : null}
-            <CardEdge edge="top" />
+            <PeopleCardEdge edge="top" />
           </>
         }
         ListFooterComponent={
           <>
-            <CardEdge edge="bottom" />
+            <PeopleCardEdge edge="bottom" />
             {isFetchingNextPage ? <ActivityIndicator style={styles.footerSpinner} /> : null}
           </>
         }
@@ -303,24 +283,6 @@ export function PrivacyPeopleScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  centered: { alignItems: 'center', justifyContent: 'center' },
-  gutter: { paddingHorizontal: spacing[4] },
-  cardTop: {
-    height: borderRadius.lg,
-    borderTopLeftRadius: borderRadius.lg,
-    borderTopRightRadius: borderRadius.lg,
-    borderCurve: 'continuous',
-  },
-  cardBottom: {
-    height: borderRadius.lg,
-    borderBottomLeftRadius: borderRadius.lg,
-    borderBottomRightRadius: borderRadius.lg,
-    borderCurve: 'continuous',
-  },
-  separator: { height: StyleSheet.hairlineWidth, marginStart: spacing[4] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  message: { ...readableColumnStyle, paddingHorizontal: spacing[4], paddingTop: spacing[6], textAlign: 'center' },
-  notice: { ...readableColumnStyle, paddingHorizontal: spacing[4], paddingBottom: spacing[2] },
   footerSpinner: { marginTop: spacing[4] },
 });

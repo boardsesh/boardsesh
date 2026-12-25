@@ -815,13 +815,12 @@ export function useManagedSheet({
 
   const handle = useMemo<ManagedSheetHandle>(
     () => ({
+      sheetId: id,
       present: requestOpen,
       dismiss: () => {
         coordinator.setDesiredOpen(id, false);
       },
-      dismissAndWait: () => {
-        return coordinator.dismissAndWait(id);
-      },
+      dismissAndWait: () => coordinator.dismissAndWait(id),
       close: () => {
         coordinator.setDesiredOpen(id, false);
       },

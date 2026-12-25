@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { Query, QueryClient } from '@tanstack/react-query';
 
 // The app does not listen to the backend's `privacyChanged` event (#6406 tracks
 // retiring it server-side). Every read is authorized by the server when it is
@@ -34,16 +34,18 @@ const OWN_CHANGE_UNAFFECTED_QUERY_ROOTS = new Set([
   'qaPreviews',
 ]);
 
+/** Whether what this query knows can be different after the viewer changed who sees whom. */
+export const isTouchedByOwnChange = (query: Pick<Query, 'queryKey'>): boolean =>
+  !OWN_CHANGE_UNAFFECTED_QUERY_ROOTS.has(String(query.queryKey[0]));
+
 /**
  * Refresh the screens a privacy write by this viewer can change: the account
  * switch, an audience, a follower, a follow request or an access grant. The
  * write never narrows what this viewer can read, so nothing is blanked: queries
  * on screen refetch and the rest refetch when they are next shown.
  */
-export function refreshAfterOwnPrivacyChange(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (query) => !OWN_CHANGE_UNAFFECTED_QUERY_ROOTS.has(String(query.queryKey[0])),
-  });
+export function refreshAfterOwnPrivacyChange(queryClient: Pick<QueryClient, 'invalidateQueries'>): Promise<void> {
+  return queryClient.invalidateQueries({ predicate: isTouchedByOwnChange });
 }
 
 let credentialGeneration = 0;

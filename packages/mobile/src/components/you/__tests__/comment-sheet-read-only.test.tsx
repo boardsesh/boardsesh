@@ -17,7 +17,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
 const addComment = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -55,8 +55,17 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('../../Sheet', () => ({
-  Sheet: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) =>
-    createElement('div', null, children, footer),
+  Sheet: ({
+    header,
+    children,
+    footer,
+    snapPoints,
+  }: {
+    header?: ReactNode;
+    children?: ReactNode;
+    footer?: ReactNode;
+    snapPoints?: string[];
+  }) => createElement('div', { 'data-snap-points': snapPoints?.join(',') }, header, children, footer),
 }));
 vi.mock('@expo/ui/community/bottom-sheet', () => ({
   BottomSheetTextInput: () => createElement('input', { 'data-testid': 'comment-input' }),
@@ -71,6 +80,41 @@ vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createEleme
 const { CommentSheet } = await import('../CommentSheet');
 
 const sheetRef = { current: null };
+
+describe('CommentSheet about one log', () => {
+  const thread = {
+    visible: true,
+    entityId: 'log-1',
+    entityType: 'tick' as const,
+    header: createElement('h1', null, 'Replies'),
+    lead: createElement('p', null, 'Heel hook.'),
+    emptyText: 'No replies yet.',
+    onClose: () => {},
+  };
+
+  it('names itself in the top bar, and puts the log over the replies', () => {
+    const { container } = render(<CommentSheet {...thread} />);
+    expect(container.textContent).toMatch(/^RepliesHeel hook\.No replies yet\./);
+    // The title in the body would say it twice.
+    expect(container.textContent).not.toContain('mobile.comments.title');
+  });
+
+  it('opens tall enough for the first reply under the log, and at half height without one', () => {
+    const detents = (element: React.ReactElement) =>
+      render(element).container.querySelector('[data-snap-points]')?.getAttribute('data-snap-points');
+    expect(detents(<CommentSheet {...thread} />)).toBe('90%');
+    expect(detents(<CommentSheet sheetRef={sheetRef} entityId="session-1" onClose={() => {}} />)).toBe('50%,90%');
+  });
+
+  it('makes the sign-in line a way to sign in when there is one', () => {
+    const onSignIn = vi.fn();
+    const { getByRole } = render(
+      <CommentSheet {...thread} canComment={false} signInPrompt="Sign in to reply." onSignIn={onSignIn} />,
+    );
+    fireEvent.click(getByRole('button'));
+    expect(onSignIn).toHaveBeenCalledOnce();
+  });
+});
 
 describe('CommentSheet read-only mode', () => {
   it('swaps the composer for a sign-in prompt when canComment is false', () => {

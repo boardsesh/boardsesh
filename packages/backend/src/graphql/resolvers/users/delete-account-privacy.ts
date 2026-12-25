@@ -1,8 +1,10 @@
-import { and, eq, exists, or, sql } from 'drizzle-orm';
+import { and, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import type { Database } from '../../../db/client';
 import { GraphQLError } from 'graphql';
 import { getPostgresErrorCode } from '../../../utils/postgres-errors';
+import { enqueueClosedAccount } from '../../../services/contribution-points/closed-accounts';
+import { enqueueDeletedAccountReplans } from '../../../services/contribution-points/enqueue';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -56,6 +58,17 @@ export async function withdrawDeletedAccountContent(tx: Transaction, userId: str
   // artifacts.
   await tx.update(schema.boardClimbs).set({ isBoardseshAuthored: true }).where(eq(schema.boardClimbs.userId, userId));
 
+  // Another climber can upload to a shared spray draft. Block new FOR KEY
+  // SHARE reservations before deleteAccount checks for ticks and detaches
+  // clips. Its next READ COMMITTED statement sees any writer we waited for.
+  const climbs = schema.boardClimbs;
+  await tx
+    .select({ uuid: climbs.uuid })
+    .from(climbs)
+    .where(and(eq(climbs.userId, userId), eq(climbs.isDraft, true), isNull(climbs.publishedAt)))
+    .orderBy(climbs.boardType, climbs.uuid)
+    .for('update');
+
   // Personal media URLs remain identifying after creator/tick FKs become NULL.
   // Withdraw them even when currently public; imported vendor beta is untouched.
   await tx
@@ -95,4 +108,12 @@ export async function withdrawDeletedAccountContent(tx: Transaction, userId: str
       target: [schema.contentPrivacy.entityType, schema.contentPrivacy.entityId],
       set: { ownerId: userId, audience: 'only_me', publicConsentRevision: null, updatedAt: new Date() },
     });
+
+  // `deleteAccount` purges this account's logbook_changes rows in the same
+  // transaction, so the contribution worker never sees its ticks go. The key
+  // tells it to drop the account's facts and anonymise its ledger rows.
+  await enqueueClosedAccount(tx, userId);
+  // Before the author FKs clear: the senders of this setter's climbs lose a
+  // setter, and the beta withdrawn above can hand first beta to someone else.
+  await enqueueDeletedAccountReplans(tx, userId);
 }

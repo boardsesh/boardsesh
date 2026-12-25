@@ -1156,7 +1156,7 @@ async function main(): Promise<void> {
   });
 
   console.info(`[dev] Boardsesh Development Orchestrator`);
-  console.info(`[dev] Backend port: ${backendPort}`);
+  console.info(`[dev] Backend: ${origins.publicBackendOrigin}`);
   console.info(`[dev] Web port: ${webPort}`);
   if (expoWebPort !== null) {
     console.info(`[dev] Expo web port: ${expoWebPort}`);

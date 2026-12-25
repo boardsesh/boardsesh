@@ -27,7 +27,7 @@ import { isMoonboardBoardName } from '@boardsesh/board-config';
 import { supportsAuraGpu } from '@boardsesh/board-look';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { getBoardImageMirrored } from '../lib/board-image-mirroring';
-import { toFlatFrames } from '@boardsesh/board-constants/hold-states';
+import { displayFrames } from '../lib/board-render/display-frames';
 import { useNativeClimbRender } from '../hooks/use-native-climb-render';
 import type { BackgroundVariant } from '../lib/background-image-cache';
 import type { BoardRenderSettings } from '../lib/board-render-settings';
@@ -206,9 +206,8 @@ export const GPU_PNG_HEDGE_DELAY_MS = 300;
  * holds-only overlay line up perfectly regardless of native source
  * dimensions.
  *
- * Mirrors via CSS to match the SVG renderer's behavior (background +
- * holds flipped together) — the Rust `mirrored` flag is intentionally
- * not used here, so a single cached PNG serves both orientations.
+ * Mirror by placement so the board photo stays still. Only boards without
+ * a mirror map still need a view transform.
  */
 const BoardImageNative = React.memo(function BoardImageNative({
   readyBoardArt,
@@ -256,11 +255,10 @@ const BoardImageNative = React.memo(function BoardImageNative({
   const gpuFlag = useGpuClimbOverlayEnabled(boardName, layoutId);
   const [gpuFailure, setGpuFailure] = useState<{ configJson: string; frames: string | null } | null>(null);
   const [gpuPaintedConfig, setGpuPaintedConfig] = useState<string | null>(null);
-  // The one PNG cache key this board may render while its GPU request is still
-  // pending: set when that request missed `GPU_PNG_HEDGE_DELAY_MS`.
   const [gpuHedgeCacheKey, setGpuHedgeCacheKey] = useState<string | null>(null);
+  const frameKey = mirrored && frames ? `mirror:${frames}` : frames;
   const gpuFallbackConfigJson =
-    gpuFailure && (gpuFailure.frames === null || gpuFailure.frames === frames) ? gpuFailure.configJson : null;
+    gpuFailure && (gpuFailure.frames === null || gpuFailure.frames === frameKey) ? gpuFailure.configJson : null;
   const gpuSurface =
     gpuFlag &&
     NativeFrameClimbOverlayGPU !== null &&
@@ -287,10 +285,13 @@ const BoardImageNative = React.memo(function BoardImageNative({
     gpuConfigJson = null,
     gpuStatus = gpuConfigJson ? 'ready' : 'unavailable',
     gpuFrames = frames,
+    mirrorHoldIds,
     gpuWarmKey = null,
     gpuProcessCold = false,
   } = useNativeClimbRender({
     frames,
+    // Editors and filters still transform their heatmaps and hit targets together.
+    mirrored: mirrored && !editorSurface && !underOverlay,
     boardName,
     layoutId,
     sizeId,
@@ -315,21 +316,20 @@ const BoardImageNative = React.memo(function BoardImageNative({
     fieldColorOverride,
   });
 
-  const normalizedGpuTransition = useMemo(
-    () =>
-      gpuTransition
-        ? {
-            ...gpuTransition,
-            previousFrames:
-              gpuTransition.previousFrames === null ? null : toFlatFrames(gpuTransition.previousFrames, boardName),
-            nextFrames: gpuTransition.nextFrames === null ? null : toFlatFrames(gpuTransition.nextFrames, boardName),
-            prefetchFrames: gpuTransition.prefetchFrames
-              ?.slice(0, 2)
-              .map((prefetch) => toFlatFrames(prefetch, boardName)),
-          }
-        : undefined,
-    [gpuTransition, boardName],
-  );
+  const flipStack = mirrored && !mirrorHoldIds;
+  const normalizedGpuTransition = useMemo(() => {
+    if (!gpuTransition) {
+      return undefined;
+    }
+    const orient = (source: string) => displayFrames(source, boardName, mirrorHoldIds);
+    const { previousFrames, nextFrames, prefetchFrames } = gpuTransition;
+    return {
+      ...gpuTransition,
+      previousFrames: previousFrames === null ? null : orient(previousFrames),
+      nextFrames: nextFrames === null ? null : orient(nextFrames),
+      prefetchFrames: prefetchFrames?.slice(0, 2).map(orient),
+    };
+  }, [gpuTransition, boardName, mirrorHoldIds]);
   const gpuInstanceId = React.useId();
   const transitionIdentity = normalizedGpuTransition
     ? JSON.stringify([
@@ -437,14 +437,14 @@ const BoardImageNative = React.memo(function BoardImageNative({
         return;
       }
       const frameOnly = failureScope !== 'static';
-      setGpuFailure({ configJson, frames: frameOnly ? frames : null });
+      setGpuFailure({ configJson, frames: frameOnly ? frameKey : null });
       if (!frameOnly) {
         recordGpuConfigFailure(configJson, climbOverlayGpuApiVersion);
       } else if (reason === 'presentation-timeout') {
         recordGpuPresentationTimeout(configJson);
       }
     },
-    [frames],
+    [frameKey],
   );
   const handleGpuReset = useCallback((requestId: string) => {
     setGpuPresented((previous) => (previous === requestId ? null : previous));
@@ -463,7 +463,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
                 boardName={boardName}
                 transition={normalizedGpuTransition}
                 animateEdits={editorSurface}
-                displayMirrored={mirrored ?? false}
+                displayMirrored={flipStack ?? false}
                 onPresented={handleGpuPresented}
                 onFailure={handleGpuFailure}
                 onReset={handleGpuReset}
@@ -480,7 +480,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
       gpuPresented,
       normalizedGpuTransition,
       editorSurface,
-      mirrored,
+      flipStack,
       handleGpuPresented,
       handleGpuFailure,
       handleGpuReset,
@@ -713,16 +713,14 @@ const BoardImageNative = React.memo(function BoardImageNative({
 
   const accessibilitySummary = useBoardAccessibilitySummary(boardName, frames);
 
-  // Reading the credential generation through the store keeps the value stable
-  // for the whole render and re-renders this board when it moves, which is
-  // what drops a displayed overlay that belonged to the previous account.
+  // Never retain the previous direction or another account’s displayed holds.
   const credentialGeneration = useSyncExternalStore(subscribeToCredentialChanges, getCredentialGeneration);
   const retainedOverlayIdentity = useMemo(
     () =>
-      retainDisplayedOverlay && frames
-        ? JSON.stringify([overlayRetainIdentity(boardName, layoutId, sizeId, setIds), frames, credentialGeneration])
+      retainDisplayedOverlay && frameKey
+        ? JSON.stringify([overlayRetainIdentity(boardName, layoutId, sizeId, setIds), frameKey, credentialGeneration])
         : undefined,
-    [retainDisplayedOverlay, frames, boardName, layoutId, sizeId, setIds, credentialGeneration],
+    [retainDisplayedOverlay, frameKey, boardName, layoutId, sizeId, setIds, credentialGeneration],
   );
 
   // One element for both stacks (the bridge and the live board), memoised so
@@ -758,7 +756,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
             overlayLoadKey={overlayLoadKey}
             backgroundPaths={backgroundPaths}
             baseColor={backgroundBaseColor}
-            mirrored={mirrored}
+            mirrored={flipStack}
             suppressOverlayTransition
             underOverlay={underOverlay}
             aboveOverlay={gridLabels}
@@ -796,7 +794,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
             overlayLoadKey={openingArt.overlayLoadKey}
             backgroundPaths={[...openingArt.backgroundPaths]}
             baseColor={openingArt.backgroundBaseColor}
-            mirrored={openingArt.mirrored}
+            mirrored={flipStack}
             suppressOverlayTransition
             aboveOverlay={gridLabels}
             onArtDisplayed={handlePngBridgeDisplayed}
@@ -849,7 +847,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
           backgroundPaths={backgroundPaths}
           baseColor={backgroundBaseColor}
           missingBackgroundCount={missingBackgroundCount}
-          mirrored={mirrored}
+          mirrored={flipStack}
           recyclingKey={recyclingKey}
           // Nothing to wait for when the holds are already rendered and decoded,
           // when there are none to draw, or when no overlay is coming.

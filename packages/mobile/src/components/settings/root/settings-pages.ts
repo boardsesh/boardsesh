@@ -14,6 +14,7 @@ export type SettingsRootPage =
   | 'home'
   | 'discover'
   | 'timers'
+  | 'videos'
   | 'earlyAccess'
   | 'developer';
 
@@ -29,6 +30,7 @@ export const SETTINGS_ROOT_ROUTES = {
   home: '/settings/home',
   discover: '/settings/discover',
   timers: '/settings/timers',
+  videos: '/settings/videos',
   earlyAccess: '/settings/early-access',
   developer: '/settings/developer',
 } as const satisfies Record<SettingsRootPage, `/settings/${string}`>;
@@ -43,6 +45,7 @@ export const SETTINGS_ROOT_ICONS = {
   home: 'home',
   discover: 'discover',
   timers: 'timers',
+  videos: 'videos',
   earlyAccess: 'earlyAccess',
   developer: 'developer',
 } as const satisfies Record<SettingsRootPage, MoreIconName>;
@@ -74,6 +77,8 @@ export function settingsPageTitle(page: SettingsRootPage, t: SettingsTranslate):
       return t('mobile.settings.pages.discover.title');
     case 'timers':
       return t('mobile.settings.pages.timers.title');
+    case 'videos':
+      return t('video:settings.title');
     case 'earlyAccess':
       return t('mobile.settings.pages.earlyAccess.title');
     case 'developer':

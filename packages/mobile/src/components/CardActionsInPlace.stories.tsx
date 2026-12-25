@@ -10,7 +10,6 @@ import { BoardSummaryCardView } from './boards/BoardSummaryCard';
 import { GymClaimCardBlock } from './gym-page/GymPageSections';
 import type { GymPageActions } from './gym-page/GymPageSections';
 import { LocationAskCard } from './location/LocationAskCard';
-import { ClimberLogsFollowNobody } from './play-drawer/ClimberLogsSection';
 import { PlaylistPublishNudgeCardView } from './playlist/PlaylistPublishNudgeCard';
 import { SessionRecapCardView } from './session/SessionRecapCardView';
 import { BoardLinkPromptView } from './you/BoardLinkPrompt';
@@ -107,10 +106,6 @@ function SessionPage() {
           isRestoreError={false}
           board={null}
         />
-      </View>
-      <StoryPageLabel>Climbers: follows nobody</StoryPageLabel>
-      <View style={styles.inset}>
-        <ClimberLogsFollowNobody onFindClimbers={noop} />
       </View>
     </StoryPage>
   );

@@ -130,6 +130,7 @@ export const ClimbLogsInputSchema = z.object({
   sendsOnly: z.boolean().optional().nullable(),
   excludeFollowed: z.boolean().optional().nullable(),
   latestPerClimber: z.boolean().optional().nullable(),
+  likeMe: z.boolean().optional().nullable(),
   limit: z.number().int().min(1).max(50).optional().default(20),
   cursor: z.string().max(512).optional().nullable(),
 });

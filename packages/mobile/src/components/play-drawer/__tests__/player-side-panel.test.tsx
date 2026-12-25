@@ -74,12 +74,28 @@ vi.mock('../QueueListBody', () => ({
     }),
 }));
 vi.mock('../LogbookSection', () => ({
-  LogbookSection: ({ climbUuid, angle }: { climbUuid: string; angle: number }) =>
-    createElement('div', { 'data-testid': 'logbook', 'data-climb': climbUuid, 'data-angle': String(angle) }),
+  LogbookSection: ({
+    climbUuid,
+    angle,
+    cardActions,
+  }: {
+    climbUuid: string;
+    angle: number;
+    cardActions: PlayerSidePanelClimb['logbookCardActions'];
+  }) =>
+    createElement(
+      'div',
+      { 'data-testid': 'logbook', 'data-climb': climbUuid, 'data-angle': String(angle) },
+      createElement('button', { type: 'button', onClick: cardActions.onLogTry }, 'log a try'),
+    ),
 }));
-vi.mock('../BetaVideosSection', () => ({
-  BetaVideosSection: ({ climbUuid }: { climbUuid: string }) =>
-    createElement('div', { 'data-testid': 'beta', 'data-climb': climbUuid }),
+vi.mock('../../video-compare/CompareOffer', () => ({
+  CompareOffer: ({ climb, boardName, angle }: { climb: Climb; boardName: string; angle: number }) =>
+    createElement('div', { 'data-testid': 'compare-offer' }, `${boardName} ${climb.uuid} ${angle}`),
+}));
+vi.mock('../PanelBetaVideos', () => ({
+  PanelBetaVideos: ({ displayed, leaveClimb }: { displayed: PlayerSidePanelClimb; leaveClimb: () => void }) =>
+    createElement('div', { 'data-testid': 'beta', 'data-climb': displayed.climb.uuid, onClick: leaveClimb }),
 }));
 
 import { PlayerSidePanel, type PlayerSidePanelHandle } from '../PlayerSidePanel';
@@ -89,11 +105,15 @@ const displayed: PlayerSidePanelClimb = {
   climb: { uuid: 'climb-1', userAscents: 1, userAttempts: 3 } as Climb,
   boardName: 'kilter',
   layoutId: 1,
+  sizeId: 10,
+  setIds: '1,2',
   angle: 40,
   isMirrored: false,
   onOpenFullLogbook: vi.fn(),
+  logbookCardActions: { onWriteNote: vi.fn(), onNotePromptSeen: vi.fn(), onLogTry: vi.fn() },
 };
 
+const leaveClimb = vi.fn();
 function renderPanel(
   overrides: { displayed?: PlayerSidePanelClimb | null; queueBoard?: typeof queueBoard | null } = {},
 ) {
@@ -107,6 +127,7 @@ function renderPanel(
       onOpenActions: vi.fn(),
       onSuggestionPress: vi.fn(),
       onTickHistory: vi.fn(),
+      leaveClimb,
       ...overrides,
     }),
   );
@@ -143,8 +164,18 @@ describe('PlayerSidePanel', () => {
     expect(body.getAttribute('data-active')).toBe('false');
     expect(body.parentElement?.getAttribute('data-hidden')).toBe('true');
     const logbook = screen.getByTestId('logbook');
+    expect(screen.getByTestId('compare-offer').textContent).toBe('kilter climb-1 40');
     expect(logbook.getAttribute('data-climb')).toBe('climb-1');
     expect(logbook.getAttribute('data-angle')).toBe('40');
+  });
+
+  // The landscape iPad shows the Logbook here alone, so the player's composer
+  // and log sheet have to answer from this copy of the card.
+  it('hands the logbook the player’s note and log actions', () => {
+    renderPanel();
+    tapSegment('logbook');
+    fireEvent.click(screen.getByText('log a try'));
+    expect(displayed.logbookCardActions.onLogTry).toHaveBeenCalledTimes(1);
   });
 
   it('mounts the beta videos only on the Beta segment', () => {
@@ -152,6 +183,8 @@ describe('PlayerSidePanel', () => {
     tapSegment('beta');
     expect(screen.getByTestId('beta').getAttribute('data-climb')).toBe('climb-1');
     expect(screen.queryByTestId('logbook')).toBeNull();
+    fireEvent.click(screen.getByTestId('beta'));
+    expect(leaveClimb).toHaveBeenCalledTimes(1);
     tapSegment('upNext');
     expect(screen.queryByTestId('beta')).toBeNull();
   });

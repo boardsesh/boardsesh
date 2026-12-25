@@ -26,6 +26,7 @@ vi.mock('react-native-mmkv', () => ({
     clearAll: () => {
       mockStorage.clear();
     },
+    getAllKeys: () => [...mockStorage.keys()],
   }),
 }));
 
@@ -142,7 +143,7 @@ async function seedAccountA(): Promise<void> {
 async function ownerStampHandover(userId: string): Promise<string> {
   const ownership = await assertLocalUserDataOwner(db, userId);
   if (ownership === 'mismatch') {
-    await wipePreviousAccountLocalData(db);
+    await wipePreviousAccountLocalData(db, userId);
   }
   if (ownership !== 'ok') {
     await stampLocalUserId(db, userId);
@@ -248,6 +249,17 @@ describe('the owner-stamp recovery when another account signs in', () => {
       enabledScopeKeys: new Set(getSetting('syncEnabledBoards')),
     });
     expect(plan.pin.map((wall) => wall.uuid)).toEqual(['wall-b']);
+  });
+
+  // Posting does not wait for the owner check either.
+  it("takes A's videos off the phone, and leaves the ones B is sending already", async () => {
+    mockStorage.set(`posts:${ACCOUNT_A}`, '[]');
+    mockStorage.set(`posts:${ACCOUNT_B}`, '[]');
+
+    await ownerStampHandover(ACCOUNT_B);
+
+    expect(mockStorage.has(`posts:${ACCOUNT_A}`)).toBe(false);
+    expect(mockStorage.has(`posts:${ACCOUNT_B}`)).toBe(true);
   });
 
   it('leaves everything alone when A signs back in', async () => {

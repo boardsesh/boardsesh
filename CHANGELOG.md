@@ -4,15 +4,68 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
-## 2026-12-24
+## 2026-12-25
+
+### App update
+
+A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Check your match when lining up two tries: play both videos around the move in slow motion, then pick up where you were. ([#9179](https://github.com/boardsesh/boardsesh/pull/9179))
+- Large videos go up faster, and they're a better fit for Instagram Reels. ([#9162](https://github.com/boardsesh/boardsesh/pull/9162))
+- Share a video from your photos to Boardsesh and pick its climb ([#9126](https://github.com/boardsesh/boardsesh/pull/9126))
+  The climb you logged closest to when you filmed it is on top
+- Comments with slurs or threats don't get posted any more. Swearing at the crux is still fine. ([#9159](https://github.com/boardsesh/boardsesh/pull/9159))
+- Stop on the exact frame when you line up two tries: the filmstrips now slide a few seconds at a time instead of squeezing in the whole video. ([#9168](https://github.com/boardsesh/boardsesh/pull/9168))
+- Lining up two tries is easier: mark every move in one go, see them numbered on both videos, and undo a wrong one. ([#9154](https://github.com/boardsesh/boardsesh/pull/9154))
+
+### Fixed
+
+- Android: the app stays open when you post a large video, or compare two, on a phone with less memory. ([#9181](https://github.com/boardsesh/boardsesh/pull/9181))
+- Share a large video to Reels right after posting it, without waiting twice. ([#9152](https://github.com/boardsesh/boardsesh/pull/9152))
+  When Boardsesh does have to make your video first, you see how far it is and can cancel.
+
+## 2026-12-24
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Block a climber from the ⋯ on their profile. You won't see each other's comments or profiles. ([#9120](https://github.com/boardsesh/boardsesh/pull/9120))
+  Settings › Privacy has everyone you blocked, with Unblock.
+- Your logbook on a climb now shows the whole project, day by day ([#9102](https://github.com/boardsesh/boardsesh/pull/9102))
+  Add a note to any old log, not just the newest
+- Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app. ([#9003](https://github.com/boardsesh/boardsesh/pull/9003))
+- Like and reply to any climber's log, right from the climb ([#9098](https://github.com/boardsesh/boardsesh/pull/9098))
+  See everyone who logged a climb, and who climbs like you
+- Say what made it go: add a note to your newest log right from the climb ([#9090](https://github.com/boardsesh/boardsesh/pull/9090))
+- Session invites show whose crew you’re joining and where to get Boardsesh. ([#6086](https://github.com/boardsesh/boardsesh/pull/6086))
+  Join an open session even when everyone’s phone is asleep.
 - New here? Climbs opens on a real board with its most sent climb lit. ([#6080](https://github.com/boardsesh/boardsesh/pull/6080))
   Scroll the top 30, or search a climb by name, before you pick your board.
 
 ### Fixed
 
+- Post beta videos of any size, no trimming in Photos first ([#9136](https://github.com/boardsesh/boardsesh/pull/9136))
+  Large videos get smaller on your phone before they upload, and you see how far along it is
+  You now see when your phone is still getting a video from Photos or iCloud
+- Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published. ([#9114](https://github.com/boardsesh/boardsesh/pull/9114))
+- Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel. ([#9123](https://github.com/boardsesh/boardsesh/pull/9123))
+- Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
+- Importing MoonBoard attempts keeps your newer stars and cleared ratings intact. ([#9099](https://github.com/boardsesh/boardsesh/pull/9099))
+- New MoonBoard 2024 problems show up again, with up-to-date grades and repeats ([#9089](https://github.com/boardsesh/boardsesh/pull/9089))
+- Your stars and grades stay in sync when you import a MoonBoard logbook. Climbs created in Boardsesh keep their own star ratings after a Kilter sync. ([#9085](https://github.com/boardsesh/boardsesh/pull/9085))
+- Your spray wall’s board sheet hides Share and Reset when the wall is hidden. ([#9061](https://github.com/boardsesh/boardsesh/pull/9061))
+- Your recaps now include finished MoonBoard V1 and V2 benchmark grades. ([#8815](https://github.com/boardsesh/boardsesh/pull/8815))
+- Board downloads check for enough room to finish importing. ([#8672](https://github.com/boardsesh/boardsesh/pull/8672))
+  If space runs low, a verified board file can be reused when you retry.
+- TalkBack no longer stops on hidden swipe buttons in your climb lists and Logbook ([#9047](https://github.com/boardsesh/boardsesh/pull/9047))
+  Benchmark and No matching are now read out in words
+- Your year recap and the board look picker close properly again ([#9054](https://github.com/boardsesh/boardsesh/pull/9054))
+- See your spray wall’s name in your Logbook and Progress charts. ([#6035](https://github.com/boardsesh/boardsesh/pull/6035))
 - Your Garmin finds your sessions after an expired login without pairing again. ([#7890](https://github.com/boardsesh/boardsesh/pull/7890))
 - Your queue keeps its order after reconnecting during an app update. ([#7983](https://github.com/boardsesh/boardsesh/pull/7983))
 - Climb-name search keeps every letter you type ([#9045](https://github.com/boardsesh/boardsesh/pull/9045))

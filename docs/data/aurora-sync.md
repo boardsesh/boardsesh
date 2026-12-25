@@ -807,6 +807,7 @@ The old Aurora-operated Kilter app stopped working in March 2026. Climbers can i
 - **Backend endpoint**: `POST /api/aurora-import` streams progress events for web and mobile
 - **Implementation**: `packages/aurora-sync/src/sync/json-import.ts`
 - **Preview parser**: `packages/shared-schema/src/aurora-import.ts`
+- **Errors and limits**: "When an import fails" in [integrations.md](../integrations/integrations.md)
 - **Web UI**: `packages/web/app/components/board-entity/board-credential-card.tsx`,
   rendered by `board-import-prompt.tsx` on `/profile/{id}`.
   Web has no board-accounts settings section any more (W-21, #4440) — full

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   GET_CLIMB_LOGS,
+  GET_CLIMB_LOGS_WITHOUT_SOCIAL,
   type ClimbLogsQueryItem,
   type GetClimbLogsQueryResponse,
   type GetClimbLogsQueryVariables,
@@ -8,53 +9,83 @@ import {
 import type { ClimbLogsInput } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { getHttpClient } from '../client';
-import { climbLogsPreviewQueryKey, climbLogsQueryKey } from '../query-keys';
+import { climbLogsLikeMeQueryKey, climbLogsQueryKey, type ClimbLogsFilters } from '../query-keys';
+import { climbLogsSupport, rememberClimbLogsSupport, supportFromClimbLogsError } from './climb-logs-support';
 
-type ClimbLogsPage = GetClimbLogsQueryResponse['climbLogs'];
+export type ClimbLogsPage = GetClimbLogsQueryResponse['climbLogs'] & {
+  /** The server has no `climbLogs`: this page says nothing about who logged the climb. */
+  unsupported?: true;
+};
 
 const PAGE_SIZE = 20;
-/**
- * A few more than the card shows, so dropping the viewer's own row (the server
- * already does, this is the belt to its braces) still leaves a full card.
- */
-const PREVIEW_SIZE = 6;
+/** The most the server ranks for `likeMe`. It hands them back in one answer, with no cursor. */
+const LIKE_ME_LIMIT = 50;
 const EMPTY_PAGE: ClimbLogsPage = { items: [], cursor: null, hasMore: false };
+const UNSUPPORTED_PAGE: ClimbLogsPage = { ...EMPTY_PAGE, unsupported: true };
 
 /**
- * True when the server does not know `climbLogs` at all: this build reached a
- * backend from before the resolver shipped. GraphQL rejects the whole document
- * in validation, so the message names the field.
- */
-function isUnknownClimbLogsField(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-  return /Cannot query field "climbLogs"|Unknown type "ClimbLogsInput"/.test(error.message);
-}
-
-/**
- * One page of everyone's logs. An older server answers with an empty page
- * rather than an error: the section is extra, and the list above it still
- * works. Every other failure propagates.
+ * One page of everyone's logs.
+ *
+ * An older server gets the document it knows: the logs come back without likes,
+ * replies, shared sends or a climber count, and the caller shows none of those.
+ * A server with no `climbLogs` at all answers with an empty page, marked as such,
+ * rather than an error. What the server said is remembered, so the refused document is not sent
+ * again on the next climb. Every other failure propagates.
  */
 async function requestClimbLogs(input: ClimbLogsInput): Promise<ClimbLogsPage> {
+  const support = climbLogsSupport();
+  // `likeMe` arrived with the social fields. Without them there is nobody to rank.
+  if (support === 'none') {
+    return UNSUPPORTED_PAGE;
+  }
+  if (input.likeMe && support === 'basic') {
+    return EMPTY_PAGE;
+  }
   try {
     const response = await getHttpClient().request<GetClimbLogsQueryResponse, GetClimbLogsQueryVariables>(
-      GET_CLIMB_LOGS,
+      support === 'social' ? GET_CLIMB_LOGS : GET_CLIMB_LOGS_WITHOUT_SOCIAL,
       { input },
     );
     return response.climbLogs;
   } catch (error) {
-    if (isUnknownClimbLogsField(error)) {
-      return EMPTY_PAGE;
+    const refusal = supportFromClimbLogsError(error);
+    // A refusal of the older document over a field it does not ask for would
+    // loop, so only a step down is ever retried.
+    if (refusal === null || (refusal === 'basic' && support === 'basic')) {
+      throw error;
     }
-    throw error;
+    rememberClimbLogsSupport(refusal);
+    return requestClimbLogs(input);
   }
+}
+
+type ClimbLogsArgs = {
+  boardName: string;
+  climbUuid: string | null;
+  /** Only logs at this angle. Left out means every angle. */
+  angle?: number;
+  withNotes: boolean;
+  sendsOnly: boolean;
+  /** Signed out, the logs are readable and nothing in them is the viewer's. */
+  isAuthenticated: boolean;
+  enabled: boolean;
+};
+
+/**
+ * Whose answer this is. Signed in, a read waits for the account id: it scopes
+ * the cache key, so one account's likes never answer for another. Signed out
+ * there is no id to wait for.
+ */
+function useLogsViewer(isAuthenticated: boolean): { viewerId: string | undefined; ready: boolean } {
+  const { userId } = useStoredUserId(isAuthenticated);
+  const viewerId = isAuthenticated ? userId : undefined;
+  return { viewerId, ready: !isAuthenticated || !!viewerId };
 }
 
 /**
  * Everyone's logs on one climb, one row per climber, newest first, a page of 20
- * per end-reach.
+ * per end-reach. Always everybody: the viewer's own log and the people they
+ * follow are in it, and the caller decides what to do with them.
  *
  * Network only, for the same reason as `useFollowingClimbLogs`: other climbers'
  * logs are never synced to the phone, and whether the viewer may see a spray
@@ -63,11 +94,6 @@ async function requestClimbLogs(input: ClimbLogsInput): Promise<ClimbLogsPage> {
  *
  * The filters go to the server, not over the pages on the phone: filtering 20
  * rows down to 3 locally would leave end-reach with a page that adds nothing.
- *
- * Waits for a viewer id on purpose, here and in the preview below. The server
- * answers signed-out callers too, but the card these feed is only mounted for
- * a signed-in climber, and the id scopes the cache key so one account's rows
- * never answer for another. A signed-out card would drop this gate.
  */
 export function useClimbLogs({
   boardName,
@@ -75,22 +101,13 @@ export function useClimbLogs({
   angle,
   withNotes,
   sendsOnly,
-  excludeFollowed,
+  isAuthenticated,
   enabled,
-}: {
-  boardName: string;
-  climbUuid: string | null;
-  /** Only logs at this angle. Left out means every angle. */
-  angle?: number;
-  withNotes: boolean;
-  sendsOnly: boolean;
-  /** Leave out the viewer's own logs and the people they follow. */
-  excludeFollowed: boolean;
-  enabled: boolean;
-}) {
-  const { userId: viewerId } = useStoredUserId(true);
+}: ClimbLogsArgs) {
+  const { viewerId, ready } = useLogsViewer(isAuthenticated);
+  const filters: ClimbLogsFilters = { angle, withNotes, sendsOnly };
   return useInfiniteQuery({
-    queryKey: climbLogsQueryKey(viewerId, boardName, climbUuid, { angle, withNotes, sendsOnly, excludeFollowed }),
+    queryKey: climbLogsQueryKey(viewerId, boardName, climbUuid, filters),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       requestClimbLogs({
@@ -99,45 +116,50 @@ export function useClimbLogs({
         ...(angle === undefined ? {} : { angle }),
         withNotes,
         sendsOnly,
-        excludeFollowed,
         latestPerClimber: true,
         limit: PAGE_SIZE,
         cursor: pageParam,
       }),
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.cursor ?? undefined) : undefined),
-    enabled: enabled && !!viewerId && !!climbUuid,
+    enabled: enabled && ready && !!climbUuid,
     staleTime: 60_000,
   });
 }
 
 /**
- * The newest few logs from everyone but the viewer and the people they follow,
- * at every angle. Feeds the card's fall-through rows when nobody followed has
- * logged the climb.
+ * The climbers on this climb who share the most sends with the viewer, most
+ * shared first, at most 50 and in one answer.
  *
+ * Its own request, so it can be slow or fail without holding up the list. Never
+ * sent signed out (nobody to compare with) or on a spray wall (the server has no
+ * ranking there and would only say so).
  */
-export function useClimbLogsPreview({
+export function useLikeMeClimbLogs({
   boardName,
   climbUuid,
+  angle,
+  withNotes,
+  sendsOnly,
+  isAuthenticated,
   enabled,
-}: {
-  boardName: string;
-  climbUuid: string | null;
-  enabled: boolean;
-}) {
-  const { userId: viewerId } = useStoredUserId(true);
+}: ClimbLogsArgs) {
+  const { viewerId } = useLogsViewer(isAuthenticated);
   return useQuery({
-    queryKey: climbLogsPreviewQueryKey(viewerId, boardName, climbUuid),
+    queryKey: climbLogsLikeMeQueryKey(viewerId, boardName, climbUuid, { angle, withNotes, sendsOnly }),
     queryFn: () =>
       requestClimbLogs({
         boardType: boardName,
         climbUuid: climbUuid!,
-        excludeFollowed: true,
+        ...(angle === undefined ? {} : { angle }),
+        withNotes,
+        sendsOnly,
         latestPerClimber: true,
-        limit: PREVIEW_SIZE,
+        likeMe: true,
+        limit: LIKE_ME_LIMIT,
       }),
-    select: (page) => page.items,
-    enabled: enabled && !!viewerId && !!climbUuid,
+    enabled: enabled && isAuthenticated && !!viewerId && !!climbUuid && boardName !== 'spray',
+    // The ranking is computed on the server per climber and board, and moves
+    // slowly. Likes and replies on these rows are patched in place.
     staleTime: 5 * 60_000,
   });
 }

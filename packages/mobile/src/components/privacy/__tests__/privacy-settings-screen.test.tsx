@@ -525,11 +525,11 @@ describe('People rows', () => {
   it('open the people page in the right mode', () => {
     state.settings.data = { ...SERVER, isPrivate: true };
     renderScreen();
-    row('followRequests', 'nav').onPress();
-    row('followers', 'nav').onPress();
-    expect(state.push.mock.calls).toEqual([
-      [{ pathname: '/settings/privacy-people', params: { mode: 'request' } }],
-      [{ pathname: '/settings/privacy-people', params: { mode: 'follower' } }],
-    ]);
+    for (const key of ['followRequests', 'followers', 'blockedClimbers']) {
+      row(key, 'nav').onPress();
+    }
+    expect(state.push.mock.calls).toEqual(
+      ['request', 'follower', 'blocked'].map((mode) => [{ pathname: '/settings/privacy-people', params: { mode } }]),
+    );
   });
 });

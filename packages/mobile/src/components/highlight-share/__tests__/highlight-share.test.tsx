@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HighlightTarget } from '../../../hooks/use-highlight-share';
+import { hasPickedVideos } from '../../../lib/picked-videos';
 import { calls } from './highlight-share-mocks';
 import HighlightShareSheet from '../HighlightShareSheet';
 import BetaReelLauncher from '../BetaReelLauncher';
@@ -368,6 +369,7 @@ describe('highlight share sheet', () => {
         }),
       );
       expect(calls.pick).toHaveBeenCalledWith(expect.objectContaining({ mediaTypes: ['videos'] }));
+      expect(hasPickedVideos()).toBe(true);
       expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({ style, branded: true });
       expect(JSON.stringify(calls.request.mock.calls)).not.toContain(clip.uri);
       expect(JSON.stringify(calls.request.mock.calls)).not.toContain(stagedUri);

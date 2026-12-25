@@ -17,6 +17,7 @@ import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target'
 import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
+import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
 vi.mock('../use-comp-wall-control', () => ({ useCompWallControl: (model: unknown) => model }));
@@ -448,9 +449,8 @@ vi.mock('../PlayDrawerActionsMenu', () => ({
     return null;
   },
 }));
-// The lost-hold banner and the Remix handoff behind it, stubbed like every
-// other collaborator above. Both reach native modules this suite has no runtime
-// for: the banner through the design-system Button, the handoff through Sentry.
+// The lost-hold banner and the Remix handoff behind it reach native modules this suite has
+// no runtime for: the banner through the design-system Button, the handoff through Sentry.
 vi.mock('../LostHoldsBanner', () => ({ LostHoldsBanner: () => null }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
   useCreateClimbNavigation: () => ({ openRemix: vi.fn(), openEdit: vi.fn(), resetActionGuard: vi.fn() }),
@@ -467,8 +467,6 @@ vi.mock('../../AddToPlaylistSheet', () => ({
     return null;
   },
 }));
-vi.mock('../logbook/LogbookFullSheet', () => ({ LogbookFullSheet: () => null }));
-vi.mock('../ClimberLogsSheet', () => ({ ClimberLogsSheet: () => null }));
 vi.mock('../../report-climb/ReportClimbSheet', () => ({
   ReportClimbSheet: (props: Props) => {
     recorded.pinnedSheets.set('report', props);
@@ -609,7 +607,7 @@ vi.mock('../../../lib/haptics', () => ({
 }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued }));
 
-const { PlayDrawer } = await import('../PlayDrawer');
+const { PlayCore: PlayDrawer } = await import('../PlayCore');
 const { formatRenderBoardLabel } = await import('../../../lib/boards/climb-render-board');
 const { setSetting, resetAllSettings } = await import('../../../settings');
 const { resetWallCleared } = await import('../../ble/wall-cleared-store');

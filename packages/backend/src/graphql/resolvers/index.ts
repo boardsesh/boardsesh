@@ -1,3 +1,4 @@
+import { referralQueries, referralMutations } from './referrals';
 import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
@@ -11,6 +12,7 @@ import {
   privacySubscriptions,
 } from './privacy';
 import { boardShareLinkMutations, boardShareLinkQueries } from './privacy/board-share-links';
+import { userBlockMutations, userBlockProfileFields, userBlockQueries } from './privacy/user-blocks';
 import { notificationDeviceMutations } from './social/notification-devices';
 // eslint-disable-next-line import/no-named-as-default -- `graphql-type-json` exports both default and named `GraphQLJSON`; default is the canonical scalar.
 import GraphQLJSON from 'graphql-type-json';
@@ -36,6 +38,8 @@ import { userMutations } from './users/mutations';
 import { userDataExportQueries, userDataExportMutations } from './users/data-export';
 import { analyticsConsentQueries, analyticsConsentMutations } from './users/analytics-consent';
 import { logbookImportQueries, logbookImportMutations } from './users/logbook-import';
+import { contributionQueries } from './contributions/queries';
+import { contributionStandingFields, publicContributionStandingFields } from './contributions/public-standing';
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
@@ -46,6 +50,8 @@ import { climbFieldResolvers } from './climbs/field-resolvers';
 import { favoriteQueries } from './favorites/queries';
 import { favoriteClimbsQuery } from './favorites/favorite-climbs-query';
 import { favoriteMutations } from './favorites/mutations';
+import { climbLaterQueries } from './climb-later/queries';
+import { climbLaterMutations } from './climb-later/mutations';
 import { discoverablePlaylistFieldResolvers, playlistFieldResolvers, playlistQueries } from './playlists/queries';
 import { playlistMutations } from './playlists/mutations';
 import { sessionQueries } from './sessions/queries';
@@ -131,6 +137,10 @@ import {
 import { partnerWebhookMutations, partnerWebhookQueries } from './oauth-clients/partner-webhooks';
 import { appWorkoutMutations, appWorkoutQueries } from './app-workouts';
 import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/connected-apps';
+import { hostedBetaQueries, hostedBetaMutations } from './beta-videos/hosted';
+import { climbVideoQueries, climbVideoMutations } from './climb-videos';
+import { climberReportQueries, climberReportMutations } from './climber-reports';
+import { betaLinkReportQueries, betaLinkReportMutations } from './beta-link-reports';
 import { betaLinkQueries } from './beta-videos/queries';
 import { instagramBetaImportQueries } from './beta-videos/instagram-beta-import';
 import { syncQueries } from './sync/queries';
@@ -151,6 +161,7 @@ export const resolvers = {
   Query: {
     ...mobileReleaseStatusQueries,
     ...privacyQueries,
+    ...userBlockQueries,
     ...boardShareLinkQueries,
     ...sessionQueries,
     ...partnerSessionHistoryQueries,
@@ -174,8 +185,10 @@ export const resolvers = {
     ...userDataExportQueries,
     ...analyticsConsentQueries,
     ...logbookImportQueries,
+    ...contributionQueries,
     ...favoriteQueries,
     ...favoriteClimbsQuery,
+    ...climbLaterQueries,
     ...playlistQueries,
     ...controllerQueries,
     ...socialFollowQueries,
@@ -187,6 +200,7 @@ export const resolvers = {
     ...socialVoteQueries,
     ...socialBoardQueries,
     ...friendsBoardsQueries,
+    ...referralQueries,
     ...adminBoardQueries,
     ...boardDiscoveryQueries,
     ...communityStatsQueries,
@@ -217,6 +231,10 @@ export const resolvers = {
     ...socialCommunitySettingsQueries,
     ...newClimbSubscriptionResolvers.Query,
     ...betaLinkQueries,
+    ...hostedBetaQueries,
+    ...climbVideoQueries,
+    ...climberReportQueries,
+    ...betaLinkReportQueries,
     ...instagramBetaImportQueries,
     ...boardPresenceResolvers.Query,
     ...integrationQueries,
@@ -238,6 +256,7 @@ export const resolvers = {
   Mutation: {
     ...offlineWriteDeliveryMutations,
     ...privacyMutations,
+    ...userBlockMutations,
     ...boardShareLinkMutations,
     ...sessionMutations,
     ...holdOutlineMutations,
@@ -249,6 +268,10 @@ export const resolvers = {
     ...pushTokenMutations,
     ...queueMutations,
     ...tickMutations,
+    ...hostedBetaMutations,
+    ...climbVideoMutations,
+    ...climberReportMutations,
+    ...betaLinkReportMutations,
     ...climbMutations,
     ...deleteClimbMutations,
     ...userMutations,
@@ -258,6 +281,7 @@ export const resolvers = {
     ...appleAdsAttributionMutations,
     ...activeUsersMutations,
     ...favoriteMutations,
+    ...climbLaterMutations,
     ...playlistMutations,
     ...controllerMutations,
     ...socialFollowMutations,
@@ -265,6 +289,7 @@ export const resolvers = {
     ...socialCommentMutations,
     ...socialVoteMutations,
     ...socialBoardMutations,
+    ...referralMutations,
     ...adminBoardMutations,
     ...socialGymMutations,
     ...gymReportingSettingsMutations,
@@ -323,7 +348,8 @@ export const resolvers = {
 
   ...boardSessionPrivacyResolvers,
   UserBoard: { ...boardSessionPrivacyResolvers.UserBoard, ...userBoardSetupSourceResolvers },
-  PublicUserProfile: privacyProfileFields,
+  PublicUserProfile: { ...privacyProfileFields, ...userBlockProfileFields, ...publicContributionStandingFields },
+  ContributionStanding: contributionStandingFields,
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
   DiscoverablePlaylist: discoverablePlaylistFieldResolvers,

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-// useClimbLogs and useClimbLogsPreview read everyone's logs on a climb. These
-// pin what the list relies on: the filters go to the server, one page per
-// request, a key per filter set and per viewer, network only, and an older
-// server reads as "no rows" rather than as a broken sheet.
+// useClimbLogs and useLikeMeClimbLogs read everyone's logs on a climb. These pin
+// what the card and the list rely on: always everybody, the filters go to the
+// server, one page per request, a key per filter set and per viewer, network
+// only, and an older server gets a document it knows, once, and never an error.
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations';
+import { GET_CLIMB_LOGS, GET_CLIMB_LOGS_WITHOUT_SOCIAL } from '@boardsesh/graphql/operations';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -21,13 +21,9 @@ vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: mocks.viewerId, isLoading: false }),
 }));
 
-import { flattenClimbLogPages, useClimbLogs, useClimbLogsPreview } from '../use-climb-logs';
-import {
-  CLIMB_LOGS_PREVIEW_QUERY_KEY,
-  CLIMB_LOGS_QUERY_KEY,
-  climbLogsPreviewQueryKey,
-  climbLogsQueryKey,
-} from '../../query-keys';
+import { flattenClimbLogPages, useClimbLogs, useLikeMeClimbLogs } from '../use-climb-logs';
+import { climbLogsSupport, rememberClimbLogsSupport, resetClimbLogsSupportForTests } from '../climb-logs-support';
+import { CLIMB_LOGS_QUERY_KEY, climbLogsLikeMeQueryKey, climbLogsQueryKey } from '../../query-keys';
 
 type Page = { items: Array<{ uuid: string }>; cursor: string | null; hasMore: boolean };
 const page = (uuids: string[], cursor: string | null = null): { climbLogs: Page } => ({
@@ -40,11 +36,12 @@ function createHarness() {
   return { client, wrapper };
 }
 
-const ALL_OFF = { withNotes: false, sendsOnly: false, excludeFollowed: true };
+const ALL_OFF = { withNotes: false, sendsOnly: false };
 const listArgs = (overrides: Partial<Parameters<typeof useClimbLogs>[0]> = {}) => ({
   boardName: 'kilter',
   climbUuid: 'c1' as string | null,
   ...ALL_OFF,
+  isAuthenticated: true,
   enabled: true,
   ...overrides,
 });
@@ -56,6 +53,7 @@ async function expectNoRequest() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetClimbLogsSupportForTests();
   mocks.viewerId = 'viewer';
   mocks.request.mockResolvedValue(page(['log-1']));
 });
@@ -65,32 +63,34 @@ afterEach(() => {
 });
 
 describe('climb logs query keys', () => {
-  it('have bare string roots, like the other follow-scoped keys', () => {
+  it('carry the viewer, the climb and everything the server filters on, under one root', () => {
     expect(CLIMB_LOGS_QUERY_KEY).toBe('climbLogs');
-    expect(CLIMB_LOGS_PREVIEW_QUERY_KEY).toBe('climbLogsPreview');
+    expect(climbLogsQueryKey('viewer', 'kilter', 'c1', { angle: 40, withNotes: true, sendsOnly: false })).toEqual([
+      'climbLogs',
+      'viewer',
+      'kilter',
+      'c1',
+      40,
+      true,
+      false,
+    ]);
+    expect(climbLogsQueryKey('viewer', 'kilter', 'c1', { angle: undefined, ...ALL_OFF })).toEqual([
+      'climbLogs',
+      'viewer',
+      'kilter',
+      'c1',
+      null,
+      false,
+      false,
+    ]);
   });
 
-  it('carry the viewer, the climb and everything the server filters on', () => {
-    expect(
-      climbLogsQueryKey('viewer', 'kilter', 'c1', {
-        angle: 40,
-        withNotes: true,
-        sendsOnly: false,
-        excludeFollowed: true,
-      }),
-    ).toEqual(['climbLogs', 'viewer', 'kilter', 'c1', 40, true, false, true]);
-    expect(
-      climbLogsQueryKey('viewer', 'kilter', 'c1', {
-        angle: undefined,
-        withNotes: false,
-        sendsOnly: false,
-        excludeFollowed: false,
-      }),
-    ).toEqual(['climbLogs', 'viewer', 'kilter', 'c1', null, false, false, false]);
-  });
-
-  it('give the preview no angle, so turning the board refetches nothing', () => {
-    expect(climbLogsPreviewQueryKey('viewer', 'kilter', 'c1')).toEqual(['climbLogsPreview', 'viewer', 'kilter', 'c1']);
+  it('keep the ranked answer apart from the list, under the same root so a like reaches both', () => {
+    const filters = { angle: undefined, ...ALL_OFF };
+    const list = climbLogsQueryKey('viewer', 'kilter', 'c1', filters);
+    const ranked = climbLogsLikeMeQueryKey('viewer', 'kilter', 'c1', filters);
+    expect(ranked).not.toEqual(list);
+    expect(ranked[0]).toBe(list[0]);
   });
 
   it.each([
@@ -101,7 +101,6 @@ describe('climb logs query keys', () => {
     ['no angle', ['viewer', 'kilter', 'c1', { angle: undefined, ...ALL_OFF }]],
     ['with notes', ['viewer', 'kilter', 'c1', { angle: 40, ...ALL_OFF, withNotes: true }]],
     ['sends only', ['viewer', 'kilter', 'c1', { angle: 40, ...ALL_OFF, sendsOnly: true }]],
-    ['keeping followed climbers', ['viewer', 'kilter', 'c1', { angle: 40, ...ALL_OFF, excludeFollowed: false }]],
   ] as Array<[string, Parameters<typeof climbLogsQueryKey>]>)('change with %s', (_label, args) => {
     const base = climbLogsQueryKey('viewer', 'kilter', 'c1', { angle: 40, ...ALL_OFF });
     expect(climbLogsQueryKey(...args)).not.toEqual(base);
@@ -122,7 +121,6 @@ describe('useClimbLogs', () => {
         angle: 40,
         withNotes: true,
         sendsOnly: false,
-        excludeFollowed: true,
         latestPerClimber: true,
         limit: 20,
         cursor: null,
@@ -134,12 +132,30 @@ describe('useClimbLogs', () => {
 
   it('leaves the angle out of the request when every angle is wanted', async () => {
     const { wrapper } = createHarness();
-    const { result } = renderHook(() => useClimbLogs(listArgs({ excludeFollowed: false })), { wrapper });
+    const { result } = renderHook(() => useClimbLogs(listArgs()), { wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
     const { input } = mocks.request.mock.calls[0][1] as { input: Record<string, unknown> };
     expect('angle' in input).toBe(false);
-    expect(input.excludeFollowed).toBe(false);
+  });
+
+  // The rule the whole card hangs on: 84% of active climbers follow nobody.
+  it('never asks the server to leave out the people the viewer follows', async () => {
+    const { wrapper } = createHarness();
+    const { result } = renderHook(() => useClimbLogs(listArgs()), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    const { input } = mocks.request.mock.calls[0][1] as { input: Record<string, unknown> };
+    expect('excludeFollowed' in input).toBe(false);
+  });
+
+  it('answers a signed-out reader, who has no account id to wait for', async () => {
+    mocks.viewerId = undefined;
+    const { client, wrapper } = createHarness();
+    const { result } = renderHook(() => useClimbLogs(listArgs({ isAuthenticated: false })), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(client.getQueryCache().getAll()[0].queryKey).not.toContain('viewer');
   });
 
   it('pages with the cursor the server handed back, one page per call', async () => {
@@ -174,7 +190,7 @@ describe('useClimbLogs', () => {
   it.each([
     ['the caller turns it off', { enabled: false }, 'viewer'],
     ['there is no climb', { climbUuid: null }, 'viewer'],
-    ['there is no viewer id', {}, undefined],
+    ['the signed-in account id is not known yet', {}, undefined],
   ] as const)('stays silent when %s', async (_label, overrides, viewerId) => {
     mocks.viewerId = viewerId;
     const { wrapper } = createHarness();
@@ -191,7 +207,7 @@ describe('useClimbLogs', () => {
     const { result } = renderHook(() => useClimbLogs(listArgs()), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.pages).toEqual([{ items: [], cursor: null, hasMore: false }]);
+    expect(result.current.data?.pages).toEqual([{ items: [], cursor: null, hasMore: false, unsupported: true }]);
     expect(result.current.hasNextPage).toBe(false);
   });
 
@@ -204,50 +220,101 @@ describe('useClimbLogs', () => {
   });
 });
 
-describe('useClimbLogsPreview', () => {
-  const previewArgs = { boardName: 'kilter', climbUuid: 'c1', enabled: true };
-
-  it('asks for the newest six from everyone else, at every angle', async () => {
-    mocks.request.mockResolvedValue(page(['log-1', 'log-2']));
-    const { client, wrapper } = createHarness();
-    const { result } = renderHook(() => useClimbLogsPreview(previewArgs), { wrapper });
+describe('useLikeMeClimbLogs', () => {
+  it('asks for the ranking on its own, with no cursor', async () => {
+    const { wrapper } = createHarness();
+    const { result } = renderHook(() => useLikeMeClimbLogs(listArgs()), { wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(result.current.data?.map((log) => log.uuid)).toEqual(['log-1', 'log-2']);
     expect(mocks.request).toHaveBeenCalledWith(GET_CLIMB_LOGS, {
-      input: { boardType: 'kilter', climbUuid: 'c1', excludeFollowed: true, latestPerClimber: true, limit: 6 },
+      input: {
+        boardType: 'kilter',
+        climbUuid: 'c1',
+        withNotes: false,
+        sendsOnly: false,
+        latestPerClimber: true,
+        likeMe: true,
+        limit: 50,
+      },
     });
-    expect(mocks.offlineAwareRequest).not.toHaveBeenCalled();
-    expect(client.getQueryData(['climbLogsPreview', 'viewer', 'kilter', 'c1'])).toBeDefined();
-  });
-
-  it('does not let retired capture flags disable a live preview', async () => {
-    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
-    mocks.request.mockResolvedValue(page(['log-1']));
-    const { wrapper } = createHarness();
-    const { result } = renderHook(() => useClimbLogsPreview(previewArgs), { wrapper });
-    await waitFor(() => expect(result.current.data?.map((log) => log.uuid)).toEqual(['log-1']));
-    expect(mocks.request).toHaveBeenCalledOnce();
   });
 
   it.each([
-    ['the caller turns it off', { enabled: false }, 'viewer'],
-    ['there is no climb', { climbUuid: null }, 'viewer'],
-    ['there is no viewer id', {}, undefined],
-  ] as const)('stays silent when %s', async (_label, overrides, viewerId) => {
+    ['signed out', { isAuthenticated: false }, 'viewer'],
+    ['on a spray wall', { boardName: 'spray' }, 'viewer'],
+    ['before the section is on screen', { enabled: false }, 'viewer'],
+    ['before the account id is known', {}, undefined],
+  ] as const)('is never sent %s', async (_label, overrides, viewerId) => {
     mocks.viewerId = viewerId;
     const { wrapper } = createHarness();
-    renderHook(() => useClimbLogsPreview({ ...previewArgs, ...overrides }), { wrapper });
+    renderHook(() => useLikeMeClimbLogs(listArgs(overrides)), { wrapper });
     await expectNoRequest();
   });
 
-  it('reads a server that does not know the field as no rows', async () => {
-    mocks.request.mockRejectedValue(new Error('Cannot query field "climbLogs" on type "Query".'));
+  it('leaves the list alone when it fails', async () => {
+    mocks.request.mockImplementation((_document: unknown, variables: { input: { likeMe?: boolean } }) =>
+      variables.input.likeMe ? Promise.reject(new Error('timed out')) : Promise.resolve(page(['log-1'])),
+    );
     const { wrapper } = createHarness();
-    const { result } = renderHook(() => useClimbLogsPreview(previewArgs), { wrapper });
+    const { result } = renderHook(() => ({ list: useClimbLogs(listArgs()), ranked: useLikeMeClimbLogs(listArgs()) }), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.ranked.isError).toBe(true));
+    await waitFor(() => expect(result.current.list.data?.pages[0].items).toHaveLength(1));
+    // An ordinary failure says nothing about what the server knows.
+    expect(climbLogsSupport()).toBe('social');
+  });
+});
+
+describe('a server from before likes and replies', () => {
+  const refuses = (message: string) => (document: unknown) =>
+    document === GET_CLIMB_LOGS ? Promise.reject(new Error(message)) : Promise.resolve(page(['log-1']));
+  const documentsSent = () => mocks.request.mock.calls.map(([document]) => document as unknown);
+
+  it.each([
+    ['upvotes', 'Cannot query field "upvotes" on type "ClimbLogItem".'],
+    ['sharedSends', 'Cannot query field "sharedSends" on type "ClimbLogItem".'],
+    ['climberCount', 'Cannot query field "climberCount" on type "ClimbLogsResult".'],
+    ['an escaped field name', '{"errors":[{"message":"Cannot query field \\"userVote\\" on type \\"X\\"."}]}'],
+  ])('that refuses %s is asked again with the older document', async (_label, message) => {
+    mocks.request.mockImplementation(refuses(message));
+    const { wrapper } = createHarness();
+    const { result } = renderHook(() => useClimbLogs(listArgs()), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual([]);
+    expect(result.current.data?.pages[0].items.map((log) => log.uuid)).toEqual(['log-1']);
+    expect(documentsSent()).toEqual([GET_CLIMB_LOGS, GET_CLIMB_LOGS_WITHOUT_SOCIAL]);
+  });
+
+  it('is asked the newer document once, not once per climb', async () => {
+    mocks.request.mockImplementation(refuses('Cannot query field "upvotes" on type "ClimbLogItem".'));
+    const { wrapper } = createHarness();
+    const { result, rerender } = renderHook(({ climbUuid }) => useClimbLogs(listArgs({ climbUuid })), {
+      wrapper,
+      initialProps: { climbUuid: 'c1' },
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    rerender({ climbUuid: 'c2' });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
+
+    expect(documentsSent().filter((document) => document === GET_CLIMB_LOGS)).toHaveLength(1);
+  });
+
+  it('is never asked for a ranking it does not have', async () => {
+    rememberClimbLogsSupport('basic');
+    const { wrapper } = createHarness();
+    const { result } = renderHook(() => useLikeMeClimbLogs(listArgs()), { wrapper });
+
+    await waitFor(() => expect(result.current.data?.items).toEqual([]));
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it('is asked again after a while: a deploy can land while the app stays open', () => {
+    rememberClimbLogsSupport('basic', 1_000);
+    expect(climbLogsSupport(1_000 + 14 * 60_000)).toBe('basic');
+    expect(climbLogsSupport(1_000 + 15 * 60_000)).toBe('social');
   });
 });
 

@@ -13,7 +13,10 @@ type FeedSocialRowProps = {
   /** Server vote for the viewer: 1 = upvoted, else not. */
   userVote: number | null;
   commentCount: number;
-  onOpenComments: (entityId: string) => void;
+  /** Left out where the comments are already on screen: the row is the vote alone. */
+  onOpenComments?: (entityId: string) => void;
+  /** Signed out, a tap on the heart goes here instead of to a vote the server would refuse. */
+  onSignIn?: () => void;
   /** Compact spacing for inline (per-tick) placement. */
   compact?: boolean;
 };
@@ -26,10 +29,15 @@ export function FeedSocialRow({
   userVote,
   commentCount,
   onOpenComments,
+  onSignIn,
   compact = false,
 }: FeedSocialRowProps) {
   const { voted, count, toggle, isPending } = useOptimisticVote(entityId, upvotes, userVote, entityType);
   const onVote = () => {
+    if (onSignIn) {
+      onSignIn();
+      return;
+    }
     if (isPending) {
       return;
     }
@@ -43,7 +51,7 @@ export function FeedSocialRow({
       isPending={isPending}
       commentCount={commentCount}
       onVote={onVote}
-      onOpenComments={() => onOpenComments(entityId)}
+      onOpenComments={onOpenComments ? () => onOpenComments(entityId) : undefined}
       compact={compact}
     />
   );

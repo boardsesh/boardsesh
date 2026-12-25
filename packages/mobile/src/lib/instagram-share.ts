@@ -12,12 +12,26 @@ type InstagramArtwork = {
   caption?: string;
 };
 
+type ReelVideo = {
+  /**
+   * A `file://` copy in our cache directory. The native side refuses anything else.
+   * Meta asks for 3 to 60 seconds, and under 50 MB on iOS, where the whole file goes
+   * through the clipboard. Nothing here checks that, so trim or export first.
+   */
+  videoUri: string;
+  /** A transparent PNG in the same cache. Leave it out to open Reels with the video alone. */
+  stickerUri?: string;
+  /** Plain text for the climber to paste into their Reel caption. */
+  caption?: string;
+};
+
 type InstagramShareModule = {
   isAvailable(action: InstagramEditor): Promise<boolean>;
   save(imageUri: string): Promise<void>;
   // A video means Reel. Stories take a background card or a standalone sticker.
   open(appId: string, imageUri: string, sticker: boolean, videoUri: string | null): Promise<void>;
   openReelWithCaption?(appId: string, imageUri: string, videoUri: string, caption: string): Promise<void>;
+  openReel?(appId: string, videoUri: string, stickerUri: string | null, caption: string | null): Promise<void>;
 };
 
 const native = requireOptionalNativeModule<InstagramShareModule>('BoardseshInstagramShare');
@@ -82,4 +96,22 @@ export async function shareInstagramArtwork({
     return native.openReelWithCaption(instagramAppId, imageUri, videoUri, caption);
   }
   return native.open(instagramAppId, imageUri, sticker, videoUri);
+}
+
+/** False without Instagram, and on store builds from before a Reel could go without a sticker. */
+export async function isReelVideoAvailable(): Promise<boolean> {
+  return typeof native?.openReel === 'function' && isInstagramAvailable('reel');
+}
+
+/**
+ * Opens Instagram's Reels editor with a video. 'opened' doesn't mean posted.
+ * Rejects only when the editor is there but the handoff fails, for example
+ * because the video or sticker can't be read.
+ */
+export async function openReelVideo({ videoUri, stickerUri, caption }: ReelVideo): Promise<'opened' | 'unavailable'> {
+  if (!native?.openReel || !instagramAppId || !(await isInstagramAvailable('reel'))) {
+    return 'unavailable';
+  }
+  await native.openReel(instagramAppId, videoUri, stickerUri ?? null, caption || null);
+  return 'opened';
 }

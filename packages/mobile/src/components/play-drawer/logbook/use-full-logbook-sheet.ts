@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
+import { usePrivacyScopedState } from '../../../hooks/use-privacy-scoped-state';
 
 /**
  * Open/close state for the full-logbook sheet, pinned to the climb it was
@@ -17,7 +18,8 @@ export function useFullLogbookSheet(displayedClimbUuid: string | null | undefine
   open: () => void;
   close: () => void;
 } {
-  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  // Dropped with the account: the history it shows is that climber's own.
+  const [openedFor, setOpenedFor] = usePrivacyScopedState<string>(null);
 
   // Adjust state when a prop changes (the pattern `useLogbook` uses for its
   // board reset), so no render can show the sheet open over another climb.
@@ -27,10 +29,10 @@ export function useFullLogbookSheet(displayedClimbUuid: string | null | undefine
 
   const open = useCallback(() => {
     setOpenedFor(displayedClimbUuid ?? null);
-  }, [displayedClimbUuid]);
+  }, [displayedClimbUuid, setOpenedFor]);
   const close = useCallback(() => {
     setOpenedFor(null);
-  }, []);
+  }, [setOpenedFor]);
 
   return { climbUuid: openedFor === displayedClimbUuid ? openedFor : null, open, close };
 }

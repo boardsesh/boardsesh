@@ -49,20 +49,18 @@ applyGeneratedDevDbEnv();
 dotenv.config({ path: '.env.development.local', override: true });
 
 import * as Sentry from '@sentry/node';
-import { redactOriginProof } from '@boardsesh/consent/origin-proof';
 // Leaf config module — pure env-detection helpers with no side effects and no
 // postgres/driver imports, so pulling it in here can't defeat the OTel patching
 // this file must run before.
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
+// Same rule: pure functions over text, whose only imports are leaves like this one.
+import { redactQueryValuesFromLog } from '@boardsesh/db/client/redact-query-values';
+import { readOnlyCode } from '@boardsesh/db/client/source-lines';
+import { boundedStackParser } from '@boardsesh/db/client/stack-lines';
 // Same rule: a leaf of pure functions and constants, no imports of its own.
 import { BACKEND_TRACE_PROPAGATION_TARGETS, resolveBackendTracesSampleRate } from './lib/sentry-sampling';
-// Same rule again: pure string functions, no imports.
-import { redactRecapSignaturesFromEvent } from './lib/redact-recap-signature';
-
-/** Origin proof and recap share signatures out of everything sent to Sentry. */
-function redactSentryPayload<TEvent>(event: TEvent): TEvent {
-  return redactRecapSignaturesFromEvent(redactOriginProof(event));
-}
+// Same rule again: pure functions over leaves like these.
+import { redactSentryPayload } from './lib/redact-sentry-payload';
 
 // Report only from the *production* environment. Railway prod leaves NODE_ENV
 // unset, so we can't gate on `NODE_ENV === 'production'` (that regressed prod to
@@ -90,13 +88,22 @@ Sentry.init({
   sendDefaultPii: false,
   // `sendDefaultPii` does not cover request bodies. Sign-in and token routes
   // carry passwords and refresh tokens there, so keep bodies out of every event.
-  integrations: [Sentry.requestDataIntegration({ include: { data: false } })],
+  integrations: [
+    Sentry.requestDataIntegration({ include: { data: false } }),
+    readOnlyCode(Sentry.contextLinesIntegration()),
+  ],
+  // Reading a stack happens before every hook, on text that can hold a climber's
+  // own. See db/client/stack-lines.
+  stackParser: boundedStackParser(Sentry.defaultStackParser),
   // Custom headers are still captured with PII off. Keep the origin proof out
-  // of errors, transactions, and independently streamed spans, and the recap
-  // share link's `sig` out of the URLs they copy (lib/redact-recap-signature).
+  // of errors, transactions, and independently streamed spans, the recap share
+  // link's `sig` out of the URLs they copy (lib/redact-recap-signature), and the
+  // values of a failed query out of all of them (db/client/redact-query-values).
   beforeSend: redactSentryPayload,
   beforeSendTransaction: redactSentryPayload,
-  beforeSendSpan: redactSentryPayload,
+  beforeSendSpan: (span) => redactSentryPayload(span),
+  // `enableLogs` is on and logs pass none of the hooks above.
+  beforeSendLog: redactQueryValuesFromLog,
   // Platform-neutral — no RAILWAY_*-style branching. See resolveSentryEnvironment.
   environment: resolveSentryEnvironment(),
   serverName: 'boardsesh-backend',

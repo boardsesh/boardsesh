@@ -655,7 +655,7 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(filters).toHaveLength(21);
+      expect(filters).toHaveLength(22);
       expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
       expect(heads).toContain('favoriteStatus');
@@ -701,7 +701,7 @@ describe('drainMutationQueue', () => {
         expect(heads).toContain('localTicks');
         expect(heads).toContain('favoriteStatus');
         const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
-        expect(keys).toHaveLength(18);
+        expect(keys).toHaveLength(19);
         expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);

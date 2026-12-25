@@ -1,0 +1,90 @@
+import { useCallback, useMemo } from 'react';
+import type { CompareSurface } from '@boardsesh/analytics';
+import type { ComparedClimb, ComparedWith } from '../../lib/video-compare/comparison';
+import { discardVideo } from '../../lib/video-compare/comparison-store';
+import { keepPair } from '../../lib/video-compare/keep-pair';
+import type { PickedVideo } from '../../lib/video-compare/new-comparison';
+import { useGetVideo, type GetVideo } from '../climb-videos/use-get-video';
+import { trackOpened } from './track-opened';
+import { usePickTry } from './use-pick-try';
+
+/** A video that was posted here, to put beside a try from the climber's own photos. */
+export type HostedToCompare = {
+  id: string;
+  climb: ComparedClimb;
+  seconds: number;
+  width: number;
+  height: number;
+  /** Whose it is. `try` for one of their own. */
+  other: ComparedWith;
+};
+
+type CompareHosted = Pick<GetVideo, 'isGetting' | 'cancel'> & { start: (hosted: HostedToCompare) => void };
+
+/**
+ * Picks a try and downloads the video meanwhile, then opens the two. The download is only to watch: it
+ * goes in Compare's own folder, like a reel they saved, and is never shared from there.
+ */
+export function useCompareHosted(
+  owner: string | undefined,
+  generation: number,
+  surface: CompareSurface,
+  onReady: (id: string, lineUp: boolean) => void,
+): CompareHosted {
+  const pickTry = usePickTry();
+  const { isGetting, cancel, get } = useGetVideo(generation);
+
+  const start = useCallback(
+    async ({ id, climb, seconds, width, height, other }: HostedToCompare) => {
+      if (!owner || isGetting) {
+        return;
+      }
+      let picked: Promise<PickedVideo | null> | null = pickTry();
+      const answered = picked.then((mine) => {
+        if (!mine) {
+          cancel();
+        }
+      });
+      await get(
+        id,
+        async (file, stillWanted) => {
+          picked ??= pickTry();
+          const mine = await picked;
+          if (!mine) {
+            file.release(false);
+            return;
+          }
+          // Saving moves the files one by one, so if it fails both have to come again.
+          picked = null;
+          try {
+            const theirs = { uri: file.uri, seconds, width, height, bytes: file.bytes };
+            const kept = await keepPair({ owner, climb, picked: [mine, theirs], other, stillWanted });
+            if (!kept) {
+              discardVideo(mine.uri);
+              return;
+            }
+            const { comparison, restored } = kept;
+            trackOpened(surface, restored ? 'restored' : 'new', comparison);
+            onReady(comparison.id, comparison.moves.length === 0);
+          } catch (error) {
+            discardVideo(mine.uri);
+            throw error;
+          } finally {
+            file.release(false);
+          }
+        },
+        answered,
+      );
+      // They stopped the download, or it never came.
+      const unused = await picked;
+      if (unused) {
+        discardVideo(unused.uri);
+      }
+    },
+    [owner, isGetting, pickTry, cancel, get, surface, onReady],
+  );
+  return useMemo(
+    () => ({ isGetting, cancel, start: (hosted: HostedToCompare) => void start(hosted) }),
+    [isGetting, cancel, start],
+  );
+}

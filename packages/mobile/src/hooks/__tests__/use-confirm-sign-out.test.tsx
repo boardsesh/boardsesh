@@ -67,6 +67,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 import { compTapsWaitingCount } from '../../lib/comps/comp-score-outbox-store';
+import { startWork, stopWork } from '../../lib/video-post/posts-at-work';
 import { useConfirmSignOut } from '../use-confirm-sign-out';
 
 // The hook holds a ref, so it needs a render tree; this drives it as a real
@@ -172,17 +173,16 @@ describe('useConfirmSignOut', () => {
     expect(messageOf()).toContain('mobile.settings.signOut.pendingMessage#3');
   });
 
-  it('says every warning at once: downloads, unsynced changes and comp taps', async () => {
+  it('says every warning at once: downloads, unsynced changes, comp taps and videos', async () => {
     hasDownloadedBoardDataMock.mockResolvedValue(true);
     getOutboxSummaryMock.mockResolvedValue(outbox(1, 0));
     vi.mocked(compTapsWaitingCount).mockReturnValueOnce(3);
-    const { press } = renderConfirmSignOut();
-
-    await press();
-
-    expect(messageOf()).toContain('mobile.settings.signOut.messageOffline');
-    expect(messageOf()).toContain('mobile.settings.signOut.pendingMessage#1');
-    expect(messageOf()).toContain('mobile.settings.signOut.compTapsMessage#3');
+    const setOwner = () => {};
+    startWork({ owner: 'alex', setOwner, takeBack: async () => {}, leftToSend: () => 2 });
+    await renderConfirmSignOut().press();
+    stopWork(setOwner);
+    const said = messageOf().replaceAll('mobile.settings.signOut.', '').split('\n\n');
+    expect(said).toEqual(['messageOffline', 'pendingMessage#1', 'compTapsMessage#3', 'videosMessage#2']);
   });
 
   it('omits the unsynced warning when the queue is empty', async () => {

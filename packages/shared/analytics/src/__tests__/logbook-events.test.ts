@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SHARED_EVENTS } from '../events';
 import {
+  climbLogThreadOpened,
   LOGBOOK_OPEN_SOURCES,
   logbookFilterChanged,
+  logbookNotePromptSeen,
+  logbookNoteSaved,
   logbookOpened,
   logbookSearched,
   logbookSessionOpened,
@@ -70,5 +73,44 @@ describe('logbook events', () => {
       properties: { source: 'summary', own: false, live: false },
     });
     expect(SHARED_EVENTS.LogbookSessionOpened).toBe('Logbook Session Opened');
+  });
+
+  it('pairs the two note events with where, how the log went and how old it was', () => {
+    const log = { surface: 'side_panel', result: 'flash', minutesSinceLog: 12 } as const;
+    expect(logbookNotePromptSeen(log)).toEqual({ name: 'Logbook Note Prompt Seen', properties: log });
+    expect(logbookNoteSaved({ ...log, edited: false })).toEqual({
+      name: 'Logbook Note Saved',
+      properties: { ...log, edited: false },
+    });
+  });
+
+  it('pairs Climb Log Thread Opened with where it opened and whether the log has a note, and nothing about the log', () => {
+    const wider = { surface: 'everyone' as const, hasNote: true, tickUuid: 'log-1', userId: 'climber-1' };
+    expect(climbLogThreadOpened(wider)).toEqual({
+      name: 'Climb Log Thread Opened',
+      properties: { surface: 'everyone', hasNote: true },
+    });
+  });
+
+  it('never carries the note or the climb', () => {
+    const wider = {
+      surface: 'player_card' as const,
+      result: 'send' as const,
+      minutesSinceLog: 0,
+      edited: true,
+      comment: 'Left heel, then go.',
+      climbUuid: 'climb-1',
+    };
+    expect(Object.keys(logbookNotePromptSeen(wider).properties).sort()).toEqual([
+      'minutesSinceLog',
+      'result',
+      'surface',
+    ]);
+    expect(Object.keys(logbookNoteSaved(wider).properties).sort()).toEqual([
+      'edited',
+      'minutesSinceLog',
+      'result',
+      'surface',
+    ]);
   });
 });

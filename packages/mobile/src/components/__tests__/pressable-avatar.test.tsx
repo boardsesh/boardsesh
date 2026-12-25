@@ -56,6 +56,14 @@ describe('PressableAvatar', () => {
     expect(ctrl.push).toHaveBeenCalledWith({ pathname: '/users/[userId]', params: { userId: 'u1' } });
   });
 
+  it('hands the climber to its caller instead, for a sheet that has to close first', () => {
+    const onOpenProfile = vi.fn();
+    const { container } = render(<PressableAvatar userId="u1" name="Alex" uri={null} onOpenProfile={onOpenProfile} />);
+    fireEvent.click(container.querySelector('[data-pressable]') as HTMLButtonElement);
+    expect(onOpenProfile).toHaveBeenCalledExactlyOnceWith('u1');
+    expect(ctrl.push).not.toHaveBeenCalled();
+  });
+
   it('renders a plain, non-interactive avatar when no userId is given', () => {
     const { container } = render(<PressableAvatar name="Ghost" uri={null} size={32} />);
     expect(container.querySelector('[data-pressable]')).toBeNull();

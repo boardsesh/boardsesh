@@ -14,9 +14,9 @@ import {
   boardClimbHolds,
   boardPlacements,
   boardHoles,
-  boardBetaLinks,
   userFavorites,
 } from '../../schema/index';
+import { hasBetaVideoCondition } from '../beta-links';
 import { hasNameQuery, type BoardRouteParams, type ClimbSearchParams } from './types';
 import { realBenchmarkCondition } from './benchmark';
 import { climbRuleConditions } from './climb-rule-filter';
@@ -1038,13 +1038,7 @@ export const createClimbFilters = (
   const betaVideosConditions: SQL[] = [];
 
   if (searchParams.onlyWithBetaVideos) {
-    betaVideosConditions.push(sql`EXISTS (
-      SELECT 1
-      FROM ${boardBetaLinks} bl
-      WHERE bl.board_type = ${params.board_name}
-        AND bl.climb_uuid = ${boardClimbs.uuid}
-        AND bl.is_listed IS NOT FALSE
-    )`);
+    betaVideosConditions.push(hasBetaVideoCondition(params.board_name, boardClimbs.uuid));
   }
 
   // Climb rules (footless, no matching, ...): see ./climb-rule-filter.

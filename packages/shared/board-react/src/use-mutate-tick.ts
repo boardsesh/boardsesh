@@ -60,6 +60,9 @@ export function invalidateTickDependents(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
   void queryClient.invalidateQueries({ queryKey: ['crewFeed'] });
   void queryClient.invalidateQueries({ queryKey: ['betaLinks'] });
+  // Everyone's logs on the climb hold the viewer's own row too: its note, its
+  // grade, and a place in the climber count.
+  void queryClient.invalidateQueries({ queryKey: ['climbLogs'] });
 }
 
 function isLogbookRowsQuery({ queryKey }: { queryKey: readonly unknown[] }): boolean {

@@ -130,6 +130,22 @@ describe('CommentSheet draft across close and reopen', () => {
   });
 });
 
+describe('CommentSheet draft and the thread it belongs to', () => {
+  // The log thread stays mounted while the climber opens one log after another.
+  it('does not carry half a reply over to another log', () => {
+    const onClose = vi.fn();
+    const sheetFor = (entityId: string) => (
+      <CommentSheet visible entityId={entityId} entityType="tick" onClose={onClose} />
+    );
+    const { getByTestId, rerender } = render(sheetFor('log-1'));
+    fireEvent.change(getByTestId('comment-input'), { target: { value: 'for Mika' } });
+    rerender(sheetFor('log-2'));
+    expect((getByTestId('comment-input') as HTMLInputElement).value).toBe('');
+    rerender(sheetFor('log-1'));
+    expect((getByTestId('comment-input') as HTMLInputElement).value).toBe('for Mika');
+  });
+});
+
 describe('CommentSheet submit error handling', () => {
   beforeEach(() => {
     addComment.mutate.mockReset();

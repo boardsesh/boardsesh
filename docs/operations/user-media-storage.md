@@ -2,6 +2,8 @@
 
 Where avatars, gym images, beta-video thumbnails, spray wall photos and user data exports live, and how the backend reaches them.
 
+[Beta videos posted to Boardsesh](hosted-beta.md) use two separate Worker-bound R2 buckets. The thumbnails here belong to external links.
+
 ## The buckets
 
 | Bucket | Handle | Provider | Access | Contents |

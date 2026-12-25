@@ -10,11 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runRefreshClimbGrades, runRefreshClimbNeighbors, type JobDatabase } from '@boardsesh/db/jobs';
 import {
   CLIMB_POPULARITY_REFRESH_QUEUE,
+  MOONBOARD_OPINION_REPAIR_QUEUE,
+  CONTRIBUTION_POINTS_QUEUE,
   PARTNER_OAUTH_SWEEP_QUEUE,
   PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE,
   CRON_JOB_DELETE_AFTER_SECONDS,
   initializeJobQueueSchema,
-  parseWorkerLogin,
   POPULAR_BOARD_CONFIGS_REFRESH_QUEUE,
 } from '@boardsesh/db/job-queue-schema';
 import { BACKGROUND_JOB_QUEUES, BACKGROUND_JOB_RECONCILE_QUEUE } from '@boardsesh/db/background-jobs';
@@ -128,51 +129,48 @@ describe('owner-only queue initialization', () => {
       // Production's ACL reconciler removes the default PUBLIC type grant.
       await owner`REVOKE ALL ON TYPE public.spray_detection_status FROM PUBLIC`;
       await initializeJobQueueSchema(drizzle(owner), undefined, role);
-      const cronQueues = ['__pgboss__send-it', SPRAY_DETECTION_RECONCILE_QUEUE, BACKGROUND_JOB_RECONCILE_QUEUE];
-      const retention = await owner<{ name: string; deletion_seconds: number }[]>`
-        SELECT name, deletion_seconds FROM pgboss.queue WHERE name = ANY(${cronQueues}) ORDER BY name`;
+      const cronQueues = [
+        '__pgboss__send-it',
+        SPRAY_DETECTION_RECONCILE_QUEUE,
+        BACKGROUND_JOB_RECONCILE_QUEUE,
+        CONTRIBUTION_POINTS_QUEUE,
+      ];
+      const retention = await owner<{ name: string; deletion_seconds: number; expire_seconds: number }[]>`
+        SELECT name, deletion_seconds, expire_seconds FROM pgboss.queue WHERE name = ANY(${cronQueues}) ORDER BY name`;
       expect(retention).toHaveLength(cronQueues.length);
       for (const queue of retention) {
         expect(queue.deletion_seconds).toBe(CRON_JOB_DELETE_AFTER_SECONDS);
       }
+      // The contribution points worker stops starting work after 25 minutes; a
+      // shorter expiry would let pg-boss start a second writer beside it.
+      expect(retention.find(({ name }) => name === CONTRIBUTION_POINTS_QUEUE)?.expire_seconds).toBeGreaterThan(25 * 60);
       const [typeGrant] =
         await restricted`SELECT has_type_privilege(current_user, 'public.spray_detection_status', 'USAGE') AS permitted`;
       expect(typeGrant.permitted).toBe(true);
       await expect(restricted`CREATE TABLE public.detector_forbidden (id int)`).rejects.toThrow('permission denied');
       await expect(restricted`CREATE TABLE pgboss.detector_forbidden (id int)`).rejects.toThrow('permission denied');
       await runtime.start();
+      // Exclusive crons: created by the owner, scheduled and requested by the
+      // runtime role. A second request while one is queued is dropped.
+      const exclusiveCrons = [
+        [POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, '17 4 * * *'],
+        [CLIMB_POPULARITY_REFRESH_QUEUE, '23 * * * *'],
+        [MOONBOARD_OPINION_REPAIR_QUEUE, '*/5 * * * *'],
+        [PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, '41 7 * * *'],
+        [PARTNER_OAUTH_SWEEP_QUEUE, '34 * * * *'],
+        [CONTRIBUTION_POINTS_QUEUE, '11 * * * *'],
+      ] as const;
       // Jobs a previous run of this file left queued (it failed half-way, or a
-      // retry reuses the worker database) would make the `exclusive` sends
-      // below come back null.
-      for (const queue of [
-        POPULAR_BOARD_CONFIGS_REFRESH_QUEUE,
-        CLIMB_POPULARITY_REFRESH_QUEUE,
-        PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE,
-        PARTNER_OAUTH_SWEEP_QUEUE,
-        SPRAY_DETECTION_QUEUE,
-      ]) {
+      // retry reuses the worker database) would make those sends come back null.
+      for (const queue of [...exclusiveCrons.map(([queue]) => queue), SPRAY_DETECTION_QUEUE]) {
         await runtime.deleteAllJobs(queue);
       }
       await runtime.schedule(SPRAY_DETECTION_RECONCILE_QUEUE, '* * * * *');
-      // The popular-configs refresh: created by the owner, scheduled and
-      // requested by the runtime role.
-      await runtime.schedule(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, '17 4 * * *', null, { tz: 'UTC' });
-      const refreshId = await runtime.send(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, {});
-      expect(refreshId).toBeTruthy();
-      // `exclusive`: a second request while one is queued is dropped.
-      expect(await runtime.send(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, {})).toBeNull();
-      // The climb-popularity refresh: the same contract, hourly.
-      await runtime.schedule(CLIMB_POPULARITY_REFRESH_QUEUE, '23 * * * *', null, { tz: 'UTC' });
-      expect(await runtime.send(CLIMB_POPULARITY_REFRESH_QUEUE, {})).toBeTruthy();
-      expect(await runtime.send(CLIMB_POPULARITY_REFRESH_QUEUE, {})).toBeNull();
-      // The playlist grade summary refresh: the same contract, daily.
-      await runtime.schedule(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, '41 7 * * *', null, { tz: 'UTC' });
-      expect(await runtime.send(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, {})).toBeTruthy();
-      expect(await runtime.send(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, {})).toBeNull();
-      // The partner OAuth sweep: the same contract, hourly.
-      await runtime.schedule(PARTNER_OAUTH_SWEEP_QUEUE, '34 * * * *', null, { tz: 'UTC' });
-      expect(await runtime.send(PARTNER_OAUTH_SWEEP_QUEUE, {})).toBeTruthy();
-      expect(await runtime.send(PARTNER_OAUTH_SWEEP_QUEUE, {})).toBeNull();
+      for (const [queue, cron] of exclusiveCrons) {
+        await runtime.schedule(queue, cron, null, { tz: 'UTC' });
+        expect(await runtime.send(queue, {})).toBeTruthy();
+        expect(await runtime.send(queue, {})).toBeNull();
+      }
       const id = await runtime.send(SPRAY_DETECTION_QUEUE, { detectionId: randomUUID() });
       expect(id).toBeTruthy();
       const jobs = await runtime.fetch(SPRAY_DETECTION_QUEUE);
@@ -196,18 +194,6 @@ describe('owner-only queue initialization', () => {
       await owner.end();
     }
   }, 30_000);
-});
-
-describe('worker login entries', () => {
-  it('maps a role-prefixed entry to that role and keeps bare logins ledger-only', () => {
-    expect(parseWorkerLogin('batch=boardsesh_worker_batch')).toEqual({
-      login: 'boardsesh_worker_batch',
-      role: 'batch',
-    });
-    expect(parseWorkerLogin('boardsesh_worker_batch')).toEqual({ login: 'boardsesh_worker_batch' });
-    expect(() => parseWorkerLogin('warehouse=boardsesh_worker_batch')).toThrow('Invalid worker role');
-    expect(() => parseWorkerLogin('batch=robert"; DROP')).toThrow('Invalid job queue role');
-  });
 });
 
 const COMMUNITY_RECAP_USER_ID = `${FIXTURE_PREFIX}recap-climber`;

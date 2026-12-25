@@ -82,7 +82,18 @@ export type BackendAnalyticsEvent =
   | 'Board Removed From Gym'
   | 'Board Deleted'
   | 'Board Setup Suggested'
-  | 'Board Setup Change Undone';
+  | 'Board Setup Change Undone'
+  // Videos on a climb (docs/operations/hosted-beta.md#what-to-watch). What
+  // happened, never to which video, on which climb or by whom. `Climb Video
+  // Posted` counts a video once, when its upload starts; it ends as one `Climb
+  // Video Live` or `Climb Video Failed` {reason: a ClimbVideoFailure}, unless its
+  // climber deletes it first. `Climb Video Reported` {reason, hidVideo}; `Climb
+  // Video Taken Down` {reason: what its climber is told, or WALL_OWNER}.
+  | 'Climb Video Posted'
+  | 'Climb Video Live'
+  | 'Climb Video Failed'
+  | 'Climb Video Reported'
+  | 'Climb Video Taken Down';
 
 /**
  * Backend events are operational telemetry sent under legitimate interest, not

@@ -9,6 +9,8 @@ export type ManagedSheetHandle = Pick<
   BottomSheetMethods,
   'present' | 'dismiss' | 'close' | 'forceClose' | 'snapToIndex' | 'snapToPosition' | 'expand' | 'collapse'
 > & {
+  /** The coordinator's id for this sheet: the `parentId` of a sheet mounted inside it. */
+  sheetId: string;
   dismissAndWait: () => Promise<DismissAndWaitResult>;
 };
 

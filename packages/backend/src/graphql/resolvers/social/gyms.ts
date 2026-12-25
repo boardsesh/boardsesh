@@ -22,6 +22,8 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
+import { commentPrivacyCondition } from '../shared/activity-privacy';
+import { countComments } from '../shared/comment-counts';
 import { isFieldSelected, selectedFieldNames } from '../shared/selected-fields';
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { getUserCommunityRoles, hasAdmin, rolesGrantAdminOrLeader } from './roles';
@@ -76,6 +78,8 @@ import {
 } from './board-moderation-events';
 import { onGymDeleted, onGymDetailsEdited, REPORT_FIXING_GYM_FIELDS } from './directory-reports/lifecycle';
 import { gymDeleteBlockedError, gymDeleteBlocker, lockLiveGymForBoardLink } from './gym-delete';
+import { listGymMembers } from './gym-members';
+import { notBlockedCondition } from '../../../services/privacy';
 import { afterCommit, transactionWithAfterCommit } from '../../../db/after-commit';
 import { managedGymImageKey, removeManagedGymImage } from '../../../services/gym-image-storage';
 import { getPostgresErrorCode, isUniqueViolation } from '../../../utils/postgres-errors';
@@ -328,7 +332,7 @@ export async function enrichGym(
     boardVariantsResult,
     memberCountResult,
     followerCountResult,
-    commentCountResult,
+    commentsByGym,
     followCheckResult,
     memberCheckResult,
     viewerRolesResult,
@@ -341,6 +345,7 @@ export async function enrichGym(
         displayName: dbSchema.userProfiles.displayName,
         avatarUrl: dbSchema.userProfiles.avatarUrl,
         holdsClaimOrHandover: ownerHoldsClaimOrHandoverSql(gym),
+        namedToViewer: notBlockedCondition(dbSchema.users.id, authenticatedUserId),
       })
       .from(dbSchema.users)
       .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
@@ -378,16 +383,11 @@ export async function enrichGym(
     db.select({ count: count() }).from(dbSchema.gymFollows).where(eq(dbSchema.gymFollows.gymId, gym.id)),
 
     // Count comments
-    db
-      .select({ count: count() })
-      .from(dbSchema.comments)
-      .where(
-        and(
-          eq(dbSchema.comments.entityType, 'gym'),
-          eq(dbSchema.comments.entityId, gym.uuid),
-          isNull(dbSchema.comments.deletedAt),
-        ),
-      ),
+    countComments(
+      'gym',
+      [gym.uuid],
+      commentPrivacyCondition(authenticatedUserId, dbSchema.comments, { entityType: 'gym', entityId: gym.uuid }),
+    ),
 
     // Check if authenticated user follows this gym
     authenticatedUserId
@@ -414,7 +414,7 @@ export async function enrichGym(
   const ownerInfo = ownerResult[0];
   const memberCount = Number(memberCountResult[0]?.count || 0);
   const followerCount = Number(followerCountResult[0]?.count || 0);
-  const commentCount = Number(commentCountResult[0]?.count || 0);
+  const commentCount = commentsByGym.get(gym.uuid) ?? 0;
   const isFollowedByMe = Number(followCheckResult[0]?.count || 0) > 0;
 
   // Determine membership: owner is always a member with "admin" implied
@@ -471,12 +471,16 @@ export async function enrichGym(
   // and separately checks the viewer's access before accepting any claim.
   const canClaimByDomain = computeCanClaimByDomain(gym);
 
+  // The gym stays open to a climber in a block with its owner, with nobody
+  // named. People who run the gym together keep seeing who owns it.
+  const owner = ownerInfo?.namedToViewer || canEdit ? ownerInfo : undefined;
+
   return {
     uuid: gym.uuid,
     slug: gym.slug,
     ownerId: gym.ownerId,
-    ownerDisplayName: ownerInfo?.displayName || ownerInfo?.name || undefined,
-    ownerAvatarUrl: ownerInfo?.avatarUrl || ownerInfo?.image || undefined,
+    ownerDisplayName: owner?.displayName || owner?.name || undefined,
+    ownerAvatarUrl: owner?.avatarUrl || owner?.image || undefined,
     name: gym.name,
     description: gym.description,
     hours: gym.hours,
@@ -1382,44 +1386,8 @@ export const socialGymQueries = {
       throw new Error('Gym not found');
     }
 
-    const [countResult] = await db
-      .select({ count: count() })
-      .from(dbSchema.gymMembers)
-      .where(eq(dbSchema.gymMembers.gymId, gym.id));
-
-    const totalCount = Number(countResult?.count || 0);
-
-    const members = await db
-      .select({
-        userId: dbSchema.gymMembers.userId,
-        role: dbSchema.gymMembers.role,
-        createdAt: dbSchema.gymMembers.createdAt,
-        displayName: dbSchema.userProfiles.displayName,
-        avatarUrl: dbSchema.userProfiles.avatarUrl,
-        userName: dbSchema.users.name,
-        userImage: dbSchema.users.image,
-      })
-      .from(dbSchema.gymMembers)
-      .leftJoin(dbSchema.users, eq(dbSchema.gymMembers.userId, dbSchema.users.id))
-      .leftJoin(dbSchema.userProfiles, eq(dbSchema.gymMembers.userId, dbSchema.userProfiles.userId))
-      .where(eq(dbSchema.gymMembers.gymId, gym.id))
-      .orderBy(desc(dbSchema.gymMembers.createdAt), dbSchema.gymMembers.id)
-      .limit(limit)
-      .offset(offset);
-
-    const enrichedMembers = members.map((m) => ({
-      userId: m.userId,
-      displayName: m.displayName || m.userName || undefined,
-      avatarUrl: m.avatarUrl || m.userImage || undefined,
-      role: m.role,
-      createdAt: m.createdAt.toISOString(),
-    }));
-
-    return {
-      members: enrichedMembers,
-      totalCount,
-      hasMore: offset + members.length < totalCount,
-    };
+    const hideBlocksOf = viewerId && !(await userCanEditGym(gym, viewerId)) ? viewerId : null;
+    return listGymMembers(gym.id, { limit, offset, hideBlocksOf });
   },
 };
 

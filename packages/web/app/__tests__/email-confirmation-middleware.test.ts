@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER } from '@/app/lib/i18n/config';
 import { config, middleware } from '@/middleware';
 
-describe.each(['confirm-email', 'confirm-first-password'])('browser-only email landing %s', (page) => {
+describe.each(['verify-email', 'confirm-email', 'confirm-first-password'])('browser-only email landing %s', (page) => {
   const path = `/api/links/auth/${page}`;
   it.each([
     ['fr', 'fr'],

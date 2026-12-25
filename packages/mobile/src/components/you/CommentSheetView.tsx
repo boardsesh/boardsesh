@@ -12,11 +12,29 @@ import { Sheet } from '../Sheet';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { InlineSheetError } from '../InlineSheetError';
 import { spacing, borderRadius } from '../../theme/tokens';
+import type { PresenterGroup } from '../../providers/sheet-presentation-provider';
 import { useTheme } from '../../providers/theme-provider';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 export type CommentSheetComment = NonNullable<ReturnType<typeof useComments>['data']>['comments'][number];
 export type CommentSheetViewProps = {
-  sheetRef: RefObject<BottomSheet | null>;
+  sheetRef?: RefObject<BottomSheet | null>;
+  /** Controlled open state, for a caller that does not drive the ref. */
+  visible?: boolean;
+  /** A top bar with the way out. It names the sheet, so the title in the body goes. */
+  header?: ReactNode;
+  /** What the thread is about, above the first comment and scrolling with it. */
+  lead?: ReactNode;
+  /** Stands in for "No comments yet". */
+  emptyText?: string;
+  /** Stands in for "Add a comment". */
+  placeholder?: string;
+  /** Stands in for "Sign in to leave a comment." */
+  signInPrompt?: string;
+  /** Makes the sign-in line a way to sign in. Left out, it is only words. */
+  onSignIn?: () => void;
+  presenterGroup?: PresenterGroup;
+  parentSheetId?: string;
+  onFullyDismissed?: () => void;
   comments: readonly CommentSheetComment[];
   loading: boolean;
   canComment: boolean;
@@ -36,6 +54,16 @@ export type CommentSheetViewProps = {
 };
 export function CommentSheetView({
   sheetRef,
+  visible,
+  header,
+  lead,
+  emptyText,
+  placeholder,
+  signInPrompt,
+  onSignIn,
+  presenterGroup,
+  parentSheetId,
+  onFullyDismissed,
   comments,
   loading,
   canComment,
@@ -57,6 +85,29 @@ export function CommentSheetView({
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
+  const renderSignInPrompt = () => {
+    const prompt = signInPrompt ?? tCommon('comment.signInPrompt');
+    if (!onSignIn) {
+      return (
+        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.signInPrompt}>
+          {prompt}
+        </Text>
+      );
+    }
+    return (
+      <PressableSurface
+        onPress={onSignIn}
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={prompt}
+        style={styles.signInButton}
+      >
+        <Text emphasized variant="subheadline" color={systemColors.accent}>
+          {prompt}
+        </Text>
+      </PressableSurface>
+    );
+  };
   const renderCommentList = () => {
     if (loading) {
       return (
@@ -68,7 +119,7 @@ export function CommentSheetView({
     if (comments.length === 0) {
       return (
         <Text variant="subheadline" style={styles.empty}>
-          {t('mobile.comments.empty')}
+          {emptyText ?? t('mobile.comments.empty')}
         </Text>
       );
     }
@@ -93,8 +144,14 @@ export function CommentSheetView({
   return (
     <Sheet
       ref={sheetRef}
+      visible={visible}
+      header={header}
+      presenterGroup={presenterGroup}
+      parentSheetId={parentSheetId}
+      onFullyDismissed={onFullyDismissed}
       onPresented={onPresented}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // What the thread is about takes the room the first reply needs at half height.
+      snapPoints={lead ? LARGE_SNAP_POINTS : MEDIUM_LARGE_SNAP_POINTS}
       scrollable
       onClose={onClose}
       footer={
@@ -104,7 +161,7 @@ export function CommentSheetView({
             <View style={styles.composer}>
               <BottomSheetTextInput
                 style={[styles.input, { backgroundColor: systemColors.fill, color: systemColors.label }]}
-                placeholder={t('mobile.comments.placeholder')}
+                placeholder={placeholder ?? t('mobile.comments.placeholder')}
                 placeholderTextColor={systemColors.tertiaryLabel}
                 value={draft}
                 onChangeText={onChangeDraft}
@@ -126,15 +183,16 @@ export function CommentSheetView({
             <InlineSheetError message={submitError} visible={errorVisible} scope={errorScope} />
           </View>
         ) : (
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.signInPrompt}>
-            {tCommon('comment.signInPrompt')}
-          </Text>
+          renderSignInPrompt()
         )
       }
     >
-      <Text variant="title3" style={styles.title}>
-        {t('mobile.comments.title')}
-      </Text>
+      {header ? null : (
+        <Text variant="title3" style={styles.title}>
+          {t('mobile.comments.title')}
+        </Text>
+      )}
+      {lead}
       {renderCommentList()}
     </Sheet>
   );
@@ -166,4 +224,5 @@ const createStyles = (textStyles: TypographyScale) =>
     },
     send: { paddingBottom: spacing[2] },
     signInPrompt: { paddingVertical: spacing[2], textAlign: 'center' },
+    signInButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   });

@@ -914,12 +914,12 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
         )}
 
         {/* Draws nothing: warms the renders for the climbs a few swipes ahead
-            while the renderer is idle, so those swipes are cache hits. Not on
-            the stationary GPU board: its swipes never show a PNG, and the GPU
+            while idle. The stationary GPU board skips PNGs and
             prepares its own two climbs ahead (`gpuLookahead`). */}
         {!boardMeasured || stationary ? null : (
           <UpcomingBoardPrefetch
             frames={prefetchFrames}
+            mirrored={mirrored}
             boardName={boardName}
             layoutId={layoutId}
             sizeId={sizeId}

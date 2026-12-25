@@ -1,6 +1,7 @@
 import {
   anonymousOnBoardCondition,
   boardIdentityVisibleCondition,
+  contentVisibilityCondition,
   restrictedBoardMemberIdentityCondition,
   userActivityVisibilityCondition,
 } from '@boardsesh/db/queries';
@@ -12,6 +13,7 @@ export {
   contentVisibilityCondition,
   entityOwnerCondition,
   climbDraftVisibilityCondition,
+  notBlockedCondition,
   resourceAccessCondition,
   resourceLocationCondition,
   sessionBoardLocationCondition,
@@ -20,7 +22,6 @@ import { and, desc, eq, inArray, isNull, ne, not, notExists, or, sql, type SQL, 
 import { GraphQLError } from 'graphql';
 import * as schema from '@boardsesh/db/schema';
 import {
-  canReadContent,
   canReadLocation,
   canReadResource,
   type PrivacySettings,
@@ -29,6 +30,8 @@ import {
   type PrivacyLocationAudience,
 } from '@boardsesh/privacy';
 import { db } from '../db/client';
+import { isShutOutByBlock } from './block-checks';
+import { enqueueContentPrivacyReplan } from './contribution-points/enqueue';
 
 type ViewerId = string | null | undefined;
 export const privacyControlsEnabled = (): boolean => process.env.BOARDSESH_PRIVACY_ENABLED === '1';
@@ -46,16 +49,13 @@ export function effectiveBoardAudience(
   policyAudience: PrivacyResourceAudience | null | undefined,
   board: { isPublic: boolean; isUnlisted: boolean },
 ): PrivacyResourceAudience {
-  const resolveBoardVisibility = () => {
-    if (board.isUnlisted) {
-      return 'unlisted' as const;
-    }
-    if (board.isPublic) {
-      return 'public' as const;
-    }
-    return 'only_me' as const;
-  };
-  return policyAudience ?? resolveBoardVisibility();
+  if (policyAudience) {
+    return policyAudience;
+  }
+  if (board.isUnlisted) {
+    return 'unlisted';
+  }
+  return board.isPublic ? 'public' : 'only_me';
 }
 /**
  * Old full-form booleans may narrow, but cannot replace a newer restricted audience.
@@ -253,31 +253,18 @@ export async function canViewContent(
     return true;
   }
   const [content] = await db
-    .select()
-    .from(schema.contentPrivacy)
+    .select({ entityId: sql<string>`privacy_content_check.entity_id` })
+    .from(sql`(SELECT ${entityId}::text AS entity_id, ${ownerId}::text AS owner_id) privacy_content_check`)
     .where(
-      and(
-        eq(schema.contentPrivacy.entityType, entityType as (typeof schema.contentPrivacy.$inferSelect)['entityType']),
-        eq(schema.contentPrivacy.entityId, entityId),
+      contentVisibilityCondition(
+        sql`${entityType}`,
+        sql`privacy_content_check.entity_id`,
+        sql`privacy_content_check.owner_id`,
+        viewerId,
       ),
     )
     .limit(1);
-  if (!ownerId) {
-    return !content;
-  }
-  const [owner] = await db
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.id, ownerId))
-    .limit(1);
-  if (!owner) {
-    return false;
-  }
-  const [settings, approved] = await Promise.all([getPrivacySettings(ownerId), isApprovedFollower(viewerId, ownerId)]);
-  return canReadContent(settings, content?.ownerId === ownerId ? content : null, {
-    isOwner: false,
-    isApprovedFollower: approved,
-  });
+  return !!content;
 }
 export interface ResourcePrivacyState {
   kind: PrivacyResourceKind;
@@ -382,11 +369,14 @@ async function resourceViewer(
           )
           .limit(1)
       : [];
+  const isOwner = !!viewerId && resource.ownerId === viewerId;
   return {
-    isOwner: !!viewerId && resource.ownerId === viewerId,
+    isOwner,
     isApprovedFollower: !!resource.ownerId && (await isApprovedFollower(viewerId, resource.ownerId, executor)),
     hasApprovedGrant: grant?.status === 'approved' || (!!legacyParticipant && grant?.status !== 'revoked'),
-    hasRevokedGrant: grant?.status === 'revoked',
+    // A block closes a session the way the host removing them would.
+    hasRevokedGrant:
+      grant?.status === 'revoked' || (!isOwner && (await isShutOutByBlock(resource, viewerId, executor))),
     inheritFollowers: resource.inheritFollowers,
   };
 }
@@ -671,7 +661,7 @@ export async function isAnonymousOnBoard(
 }
 
 export type PrivacyExecutor = Pick<typeof db, 'select' | 'insert'>;
-/** Call inside the writer's transaction before publishing any event. */
+/** Call inside the writer's transaction before publishing any event. `tickIsNew`: a tick it just created. */
 export async function setContentPrivacy(
   executor: PrivacyExecutor,
   userId: string,
@@ -679,6 +669,7 @@ export async function setContentPrivacy(
   entityId: string,
   audience: (typeof schema.contentPrivacy.$inferSelect)['audience'],
   privacyRevision: number,
+  tickIsNew = false,
 ): Promise<void> {
   // The flag hides controls; queued publications must still commit their exact
   // audience during rollback. Authorization and stale-public consent stay active.
@@ -711,6 +702,7 @@ export async function setContentPrivacy(
       target: [schema.contentPrivacy.entityType, schema.contentPrivacy.entityId],
       set: settings,
     });
+  await enqueueContentPrivacyReplan(executor, entityType, entityId, tickIsNew);
 }
 export function betaPrivacyEntityId(boardType: string, climbUuid: string, link: string): string {
   return `${boardType}:${climbUuid}:${link}`;

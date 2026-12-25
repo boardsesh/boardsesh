@@ -153,6 +153,15 @@ describe('AuthPageContent — callbackUrl redirect', () => {
   });
 
   describe('when the value is a real return path', () => {
+    it('keeps the invitation return path for both password and provider sign-in', async () => {
+      const returnPath = '/api/links/auth/verify-email';
+      mockSignIn.mockResolvedValueOnce({ ok: true });
+      openLoginPage(callbackQuery(returnPath));
+      expect(socialLoginButtons.mock.lastCall?.[0].callbackUrl).toBe(returnPath);
+      submitLogin();
+      await waitFor(() => expect(localeRouter.push).toHaveBeenCalledWith(returnPath));
+    });
+
     it.each(REAL_RETURN_PATHS)('returns a signed-in visitor to %s', async (returnPath) => {
       sessionState.status = 'authenticated';
       openLoginPage(callbackQuery(returnPath));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { queryKeyMatchesBoardScope, scopedInvalidateFilters } from '../invalidate-keys';
+import { queryKeyMatchesBoardScope, scopedInvalidateFilters, TABLE_INVALIDATE_KEYS } from '../invalidate-keys';
 
 const KILTER_1 = { boardType: 'kilter', layoutId: 1 };
 
@@ -81,4 +81,10 @@ describe('scopedInvalidateFilters', () => {
       expect(scopedInvalidateFilters([head], undefined)).toEqual({ queryKey: [head] });
     }
   });
+});
+
+// A private climber's logs are in a climb's list only for the people they let
+// follow them, so a follow that lands asks for the list again.
+it.each(['user_follows', 'setter_follows'])("a change to %s refreshes everyone's logs on a climb", (table) => {
+  expect(TABLE_INVALIDATE_KEYS[table]).toContainEqual(['climbLogs']);
 });

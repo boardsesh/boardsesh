@@ -23,9 +23,11 @@ type LegacyRepeat = {
 };
 
 // A title is only a veto. Never use punctuation to choose a climb or
-// establish ownership. These punctuation differences occur in the old export.
+// establish ownership. The old export differs from MoonBoard's own names in
+// punctuation and spacing ("BISH, BASH, BOSH!" against "Bish Bash Bosh"), so
+// compare letters and digits only.
 function title(name: string) {
-  return name.replace(/[!#.]/g, '').trim().toLowerCase();
+  return name.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 }
 
 function sharedFingerprints(problems: Iterable<MoonBoardCatalogProblem>) {

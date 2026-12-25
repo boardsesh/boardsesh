@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-vi.mock('../../AccessibleTextInput', async () => {
-  const { TextInput } = await import('react-native');
-  return { AccessibleTextInput: TextInput };
-});
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
   const { Pressable } = await import('react-native');
@@ -13,7 +9,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { createElement, type ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 
@@ -52,12 +48,7 @@ const crewQuery = vi.hoisted(() => ({
   data: undefined as unknown,
 }));
 
-// Everyone else's newest logs, for the Climber logs card's fall-through rows:
-// what it was asked with, and whether the phone has signal.
-const everyoneQuery = vi.hoisted(() => ({
-  calls: [] as Array<{ boardName: string; climbUuid: string | null; enabled: boolean }>,
-  offline: false,
-}));
+const signal = vi.hoisted(() => ({ offline: false }));
 
 // The phone's own snapshot of who the viewer follows.
 const followedAuthors = vi.hoisted(() => ({
@@ -88,29 +79,10 @@ vi.mock('react-i18next', async () => {
     'en-US': (await import('../../../../../shared/i18n/locales/en-US/session.json')).default,
     de: (await import('../../../../../shared/i18n/locales/de/session.json')).default,
   };
-  const lookup = (catalog: unknown, key: string): string | undefined => {
-    let node = catalog;
-    for (const part of key.split('.')) {
-      if (typeof node !== 'object' || node === null) {
-        return undefined;
-      }
-      node = (node as Record<string, unknown>)[part];
-    }
-    return typeof node === 'string' ? node : undefined;
-  };
-  const t = (key: string, opts?: Record<string, unknown>) => {
-    if (!i18n.locale) {
-      return key;
-    }
-    const catalog = catalogs[i18n.locale];
-    const plural = typeof opts?.count === 'number' ? `${key}_${opts.count === 1 ? 'one' : 'other'}` : key;
-    const template = lookup(catalog, plural) ?? lookup(catalog, key) ?? key;
-    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
-      const value = opts?.[name];
-      return typeof value === 'string' || typeof value === 'number' ? `${value}` : '';
-    });
-  };
-  return { useTranslation: () => ({ t }) };
+  const { translateFromCatalog } = await import('./helpers/translate-from-catalog');
+  const t = (key: string, opts?: Record<string, unknown>) =>
+    i18n.locale ? translateFromCatalog(catalogs[i18n.locale], key, opts) : key;
+  return { useTranslation: () => ({ t, i18n: { language: 'en-US' } }) };
 });
 vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
 const logbook = vi.hoisted(() => ({
@@ -134,7 +106,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../hooks/use-deferred-after-interactions', () => ({
   useDeferredAfterInteractions: (active: boolean, resetKey?: string | number) => {
     deferred.calls.push({ active, resetKey });
-    return deferred.ready;
+    return active && deferred.ready;
   },
 }));
 
@@ -147,7 +119,7 @@ vi.mock('../../../lib/section-expand-store', () => ({
   }),
 }));
 
-// Draws the line only while collapsed, as the real header does. Children always
+// Draws the line only while collapsed, or when asked to keep it, as the real header does. Children always
 // render, so the body tests can see what each section is handed.
 vi.mock('../../CollapsibleSection', () => ({
   CollapsibleSection: ({
@@ -157,6 +129,7 @@ vi.mock('../../CollapsibleSection', () => ({
     onHeaderLayout,
     persistKey,
     defaultExpanded = false,
+    keepSummaryWhenExpanded = false,
   }: {
     title: string;
     summary?: string | null;
@@ -164,14 +137,12 @@ vi.mock('../../CollapsibleSection', () => ({
     onHeaderLayout?: (height: number) => void;
     persistKey?: string;
     defaultExpanded?: boolean;
+    keepSummaryWhenExpanded?: boolean;
   }) => {
     onHeaderLayout?.(44);
     const expanded = (persistKey ? expandState.map[persistKey] : undefined) ?? defaultExpanded;
-    return createElement(
-      'section',
-      { 'data-title': title, 'data-summary': expanded ? undefined : (summary ?? undefined) },
-      children,
-    );
+    const line = expanded && !keepSummaryWhenExpanded ? undefined : (summary ?? undefined);
+    return createElement('section', { 'data-title': title, 'data-summary': line, 'data-open': expanded }, children);
   },
 }));
 
@@ -191,11 +162,20 @@ vi.mock('../ActiveHoldsSection', () => ({
   },
 }));
 
+vi.mock('../../climb-videos/use-beta-videos', () => ({
+  useBetaVideos: (_boardName: string, climbUuid: string, enabled?: boolean) => {
+    lineQueries.beta.calls.push({ climbUuid, enabled });
+    return { items: lineQueries.beta.data ?? [], inTheLine: null, isKnown: lineQueries.beta.data !== undefined };
+  },
+}));
+vi.mock('../../climb-videos/use-video-news', () => ({ useVideoNews: () => {} }));
 vi.mock('../BetaVideosSection', () => ({
-  BetaVideosSection: () => createElement('div', { 'data-testid': 'beta-videos' }),
+  BetaVideosSection: ({ leaveClimb }: { leaveClimb?: () => void }) =>
+    createElement('div', { 'data-testid': 'beta-videos', onClick: leaveClimb }),
 }));
 
 const logbookSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../LogbookSection', () => ({
   LogbookSection: (props: Record<string, unknown>) => {
     logbookSection.props = props;
@@ -203,11 +183,17 @@ vi.mock('../LogbookSection', () => ({
   },
 }));
 
-const climberLogsSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
-vi.mock('../ClimberLogsSection', () => ({
-  ClimberLogsSection: (props: Record<string, unknown>) => {
-    climberLogsSection.props = props;
-    return createElement('div', { 'data-testid': 'climber-logs' });
+// Its own suites cover what it reads; here only where it stands and what it is handed.
+const climbersSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../climbers/ClimbersSection', () => ({
+  ClimbersSection: (props: Record<string, unknown> & { onHeaderLayout?: (height: number) => void }) => {
+    climbersSection.props = props;
+    props.onHeaderLayout?.(44);
+    return createElement(
+      'section',
+      { 'data-title': 'mobile.climberLogs.title' },
+      props.bodyReady ? createElement('div', { 'data-testid': 'climbers' }) : null,
+    );
   },
 }));
 
@@ -236,17 +222,9 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     lineQueries.history.calls.push({ climbUuid, enabled: options?.enabled });
     return { data: lineQueries.history.data };
   },
-  useBetaLinks: (_boardName: string, climbUuid: string, enabled?: boolean) => {
-    lineQueries.beta.calls.push({ climbUuid, enabled });
-    return { data: lineQueries.beta.data };
-  },
   useFollowingClimbLogs: (boardName: string, climbUuid: string | null, options?: { enabled?: boolean }) => {
     crewQuery.calls.push({ boardName, climbUuid, enabled: options?.enabled });
     return { data: crewQuery.data };
-  },
-  useClimbLogsPreview: (args: { boardName: string; climbUuid: string | null; enabled: boolean }) => {
-    everyoneQuery.calls.push(args);
-    return { data: undefined };
   },
 }));
 
@@ -257,7 +235,7 @@ vi.mock('../../../lib/graphql/hooks/use-similar-climbs', () => ({
   },
 }));
 
-vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => everyoneQuery.offline }));
+vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => signal.offline }));
 
 vi.mock('../../../hooks/use-climb-settled', () => ({
   useClimbSettled: (active: boolean, climbUuid: string) => {
@@ -273,11 +251,11 @@ vi.mock('../../../lib/graphql/hooks/use-followed-authors', () => ({
   },
 }));
 
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ gradeFormat: 'v_grade' }),
-}));
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v_grade' }) }));
 
 import { DeferredSections } from '../DeferredSections';
+import type { ClimbersCardActions } from '../climbers/use-climbers-sheets';
+import { crewAnswer } from './helpers/crew-answer';
 import { PlaybackFrameContext } from '../playback-frame-context';
 import {
   DEFAULT_PLAY_DRAWER_SECTIONS,
@@ -304,9 +282,7 @@ type RenderOptions = {
   onOpenFullLogbook?: () => void;
   boardName?: BoardName;
   handlers?: {
-    onOpenClimberLogs?: () => void;
-    onOpenClimberProfile?: (userId: string) => void;
-    onFindClimbers?: () => void;
+    climbersCardActions?: ClimbersCardActions;
   };
 };
 
@@ -348,11 +324,10 @@ describe('DeferredSections', () => {
     crewQuery.gateCalls = [];
     crewQuery.calls = [];
     crewQuery.data = undefined;
-    everyoneQuery.calls = [];
-    everyoneQuery.offline = false;
+    signal.offline = false;
     followedAuthors.result = { data: undefined, isError: false };
     followedAuthors.calls = [];
-    climberLogsSection.props = null;
+    climbersSection.props = null;
     expandState.map = {};
     expandState.loaded = true;
   });
@@ -361,27 +336,29 @@ describe('DeferredSections', () => {
     vi.unstubAllEnvs();
   });
 
-  it('hands the Logbook card the board angle and the full-logbook opener', () => {
+  it('fills in the first-screen Logbook card before any scroll, with the angle and the full-logbook opener', () => {
     const onOpenFullLogbook = vi.fn();
-    renderSections({ onOpenFullLogbook });
+    deferred.ready = true;
+    renderSections({ onOpenFullLogbook, contentEnabled: false });
 
     expect(logbookSection.props).toMatchObject({ climbUuid: 'climb-1', angle: 40, onOpenFullLogbook });
   });
 
-  it('keeps the Logbook eager (the scroll hint) while heavier sections wait for scroll and interaction readiness', () => {
+  it('shows only the Logbook header (the scroll hint) while every body waits for scroll and interaction readiness', () => {
     renderSections({ contentEnabled: false });
 
-    expect(screen.getByTestId('logbook')).not.toBeNull();
+    expect(document.querySelector('section')?.getAttribute('data-title')).toBe('mobile.logbook.title');
+    expect(screen.queryByTestId('logbook')).toBeNull();
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(screen.queryByTestId('community')).toBeNull();
     expect(screen.queryByTestId('similar-climbs')).toBeNull();
-    expect(deferred.calls.at(-1)).toEqual({ active: false, resetKey: 'climb-1' });
+    expect(deferred.calls[0]).toEqual({ active: false, resetKey: 'climb-1' });
   });
 
   it('still waits for the interaction defer after the content is requested', () => {
     renderSections({ contentEnabled: true });
 
-    expect(screen.getByTestId('logbook')).not.toBeNull();
+    expect(screen.queryByTestId('logbook')).toBeNull();
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(deferred.calls.at(-1)).toEqual({ active: true, resetKey: 'climb-1' });
   });
@@ -449,11 +426,15 @@ describe('DeferredSections', () => {
       expect(sectionTitles(container)).toContain('mobile.setterNotes.title');
     });
 
-    it('keeps the Logbook first and puts the notes directly after it', () => {
+    it('keeps the Logbook first and puts the notes after the Climbers card', () => {
       deferred.ready = true;
       const { container } = renderSections({ contentEnabled: true, description: 'Match the rail, then send.' });
 
-      expect(sectionTitles(container).slice(0, 2)).toEqual(['mobile.logbook.title', 'mobile.setterNotes.title']);
+      expect(sectionTitles(container).slice(0, 3)).toEqual([
+        'mobile.logbook.title',
+        'mobile.climberLogs.title',
+        'mobile.setterNotes.title',
+      ]);
     });
 
     it('leaves the Logbook first when there are no notes to show', () => {
@@ -489,204 +470,77 @@ describe('DeferredSections', () => {
     });
   });
 
-  describe('the Climber logs card', () => {
+  describe('the Climbers card', () => {
     function sectionTitles(container: HTMLElement): string[] {
       return [...container.querySelectorAll('section')].map((node) => node.getAttribute('data-title') ?? '');
     }
-    const follows = (...userIds: string[]) => ({
-      data: { users: userIds.map((userId) => ({ userId })) },
-      isError: false,
-    });
 
-    it('does not exist for a signed-out visitor, and asks for nothing', () => {
+    it('is there for a signed-out visitor too: anybody may read what climbers wrote', () => {
       deferred.ready = true;
       crewQuery.settled = true;
-      followedAuthors.result = follows('friend');
-      const { container } = renderSections({ contentEnabled: true });
-
-      expect(screen.queryByTestId('climber-logs')).toBeNull();
-      expect(sectionTitles(container)).not.toContain('mobile.climberLogs.title');
-      expect(crewQuery.calls.every((call) => call.enabled === false)).toBe(true);
-    });
-
-    it('sends no request for an account that follows nobody, and still shows the card', () => {
-      auth.isAuthenticated = true;
-      deferred.ready = true;
-      crewQuery.settled = true;
-      followedAuthors.result = follows();
       renderSections({ contentEnabled: true });
 
-      expect(crewQuery.calls.every((call) => call.enabled === false)).toBe(true);
-      expect(climberLogsSection.props).toMatchObject({
-        climbUuid: 'climb-1',
-        boardName: 'kilter',
-        angle: 40,
-        followState: 'none',
-        settled: true,
-      });
+      expect(screen.getByTestId('climbers')).not.toBeNull();
+      expect(climbersSection.props).toMatchObject({ isAuthenticated: false, viewerHasLogged: false });
     });
 
-    it('hands the card the settle gate, so a climb swiped past sends nothing from it either', () => {
+    it('is the same card whoever the viewer follows: no follow state reaches it', () => {
       auth.isAuthenticated = true;
+      deferred.ready = true;
+      crewQuery.settled = true;
+      followedAuthors.result = { data: { users: [] }, isError: false };
+      renderSections({ contentEnabled: true });
+
+      expect(climbersSection.props).toMatchObject({ climb: { uuid: 'climb-1' }, boardName: 'kilter', angle: 40 });
+      expect(Object.keys(climbersSection.props ?? {})).not.toContain('followState');
+    });
+
+    it('is handed the settle gate, so a climb swiped past sends nothing from it', () => {
       deferred.ready = true;
       crewQuery.settled = false;
-      followedAuthors.result = follows();
       renderSections({ contentEnabled: true });
+      expect(climbersSection.props).toMatchObject({ settled: false });
 
-      expect(climberLogsSection.props).toMatchObject({ followState: 'none', settled: false });
+      crewQuery.settled = true;
+      renderSections({ contentEnabled: true });
+      expect(climbersSection.props).toMatchObject({ settled: true });
     });
 
-    it("hands the card the climb's grade id, or null for a grade it cannot read", () => {
-      auth.isAuthenticated = true;
-      deferred.ready = true;
-      followedAuthors.result = follows();
+    it('waits for the scroll gate like every section below the fold', () => {
+      crewQuery.settled = true;
+      renderSections({ contentEnabled: false });
+      expect(climbersSection.props).toBeNull();
+    });
 
+    it("is handed the climb's grade id, or null for a grade it cannot read", () => {
+      deferred.ready = true;
       renderSections({ contentEnabled: true, climbOverrides: { difficulty: '6a/V3' } });
-      expect(climberLogsSection.props?.climbGradeId).toEqual(expect.any(Number));
+      expect(climbersSection.props?.climbGradeId).toEqual(expect.any(Number));
 
       renderSections({ contentEnabled: true, climbOverrides: { difficulty: 'project' } });
-      expect(climberLogsSection.props?.climbGradeId).toBeNull();
+      expect(climbersSection.props?.climbGradeId).toBeNull();
     });
 
-    it('waits for the open animation and the dwell before asking', () => {
-      auth.isAuthenticated = true;
-      crewQuery.settled = false;
-      followedAuthors.result = follows('friend');
-      renderSections({ contentEnabled: false });
-
-      expect(crewQuery.gateCalls.at(-1)).toEqual({ active: true, climbUuid: 'climb-1' });
-      expect(crewQuery.calls.at(-1)).toEqual({ boardName: 'kilter', climbUuid: 'climb-1', enabled: false });
-    });
-
-    it('asks once settled even before the first scroll, so the Logbook line above the fold can mention crew', () => {
-      auth.isAuthenticated = true;
-      crewQuery.settled = true;
-      followedAuthors.result = follows('friend');
-      renderSections({ contentEnabled: false });
-
-      expect(crewQuery.calls.at(-1)?.enabled).toBe(true);
-      // The card itself still waits for the scroll gate like every below-fold section.
-      expect(screen.queryByTestId('climber-logs')).toBeNull();
-    });
-
-    // The request counts themselves are pinned against the real hooks in
-    // climber-logs-request-counts.test.tsx; these cover the rule's inputs.
-    describe("everyone else's newest logs, for the card's fall-through rows", () => {
-      const crewAnswered = (climberCount: number) => ({
-        items: [],
-        hasMore: false,
-        summary: { climberCount, senderCount: 0, byAngle: [] },
-      });
-      const arrangeSettled = (snapshot: typeof followedAuthors.result, crewData?: unknown) => {
-        auth.isAuthenticated = true;
-        crewQuery.settled = true;
-        followedAuthors.result = snapshot;
-        crewQuery.data = crewData;
-      };
-
-      it.each([
-        ['an account that follows nobody', () => arrangeSettled(follows())],
-        ['once the server says nobody followed logged it', () => arrangeSettled(follows('friend'), crewAnswered(0))],
-        [
-          'once the server says so, with no follow snapshot to go on',
-          () => arrangeSettled({ data: undefined, isError: true }, crewAnswered(0)),
-        ],
-      ])('asks before the first scroll mounts the card: %s', (_label, arrange) => {
-        arrange();
-        renderSections({ contentEnabled: false });
-
-        expect(screen.queryByTestId('climber-logs')).toBeNull();
-        // The card's own read uses the same arguments, so one request serves both.
-        expect(everyoneQuery.calls.at(-1)).toEqual({ boardName: 'kilter', climbUuid: 'climb-1', enabled: true });
-      });
-
-      it.each([
-        ['while the followed-climbers answer is still out', () => arrangeSettled(follows('friend'))],
-        ['when somebody followed has logged the climb', () => arrangeSettled(follows('friend'), crewAnswered(2))],
-        [
-          'when the follow snapshot failed and the server has not answered',
-          () => arrangeSettled({ data: undefined, isError: true }),
-        ],
-        [
-          // A cached "nobody logged it" answer must not stand in for a snapshot.
-          'while the follow snapshot is still loading',
-          () => arrangeSettled({ data: undefined, isError: false }, crewAnswered(0)),
-        ],
-        [
-          'on a climb only swiped past',
-          () => {
-            arrangeSettled(follows());
-            crewQuery.settled = false;
-          },
-        ],
-        [
-          'with no signal',
-          () => {
-            arrangeSettled(follows());
-            everyoneQuery.offline = true;
-          },
-        ],
-        [
-          'for a signed-out visitor',
-          () => {
-            arrangeSettled(follows());
-            auth.isAuthenticated = false;
-          },
-        ],
-      ])('asks for nothing %s', (_label, arrange) => {
-        deferred.ready = true;
-        arrange();
-        renderSections({ contentEnabled: true });
-
-        expect(everyoneQuery.calls.every((call) => call.enabled === false)).toBe(true);
-      });
-    });
-
-    it('only reads the follow snapshot, and holds a missing one back until the climb has settled', () => {
-      auth.isAuthenticated = true;
-      crewQuery.settled = false;
-      const view = renderSections({ contentEnabled: false });
-      expect(followedAuthors.calls.at(-1)).toEqual({ loadWhenMissing: false });
-      view.unmount();
-
-      crewQuery.settled = true;
-      renderSections({ contentEnabled: false });
-      expect(followedAuthors.calls.at(-1)).toEqual({ loadWhenMissing: true });
-    });
-
-    it('never loads the follow snapshot for a signed-out visitor', () => {
-      crewQuery.settled = true;
-      renderSections({ contentEnabled: true });
-
-      expect(followedAuthors.calls.every((call) => !call.loadWhenMissing)).toBe(true);
-    });
-
-    it('neither asks nor shows the card while the follow snapshot is still loading', () => {
+    it.each([
+      ['a send in the list counts', { userAscents: 1 }, [], true],
+      ['tries in the list', { userAttempts: 2 }, [], true],
+      [
+        'a log at another angle, from the logbook',
+        {},
+        [{ climb_uuid: 'climb-1', angle: 45, status: 'send', tries: 1, climbed_at: '2026-01-01T00:00:00Z' }],
+        true,
+      ],
+      ['nothing at all', {}, [], false],
+    ])('knows whether the viewer has logged the climb: %s', (_label, climbOverrides, entries, expected) => {
       auth.isAuthenticated = true;
       deferred.ready = true;
-      crewQuery.settled = true;
-      followedAuthors.result = { data: undefined, isError: false };
-      renderSections({ contentEnabled: true });
-
-      expect(crewQuery.calls.at(-1)?.enabled).toBe(false);
-      expect(screen.queryByTestId('climber-logs')).toBeNull();
-    });
-
-    it('asks the server when the follow snapshot failed, and tells the card it does not know', () => {
-      auth.isAuthenticated = true;
-      deferred.ready = true;
-      crewQuery.settled = true;
-      followedAuthors.result = { data: undefined, isError: true };
-      renderSections({ contentEnabled: true });
-
-      expect(crewQuery.calls.at(-1)?.enabled).toBe(true);
-      expect(climberLogsSection.props).toMatchObject({ followState: 'unknown' });
+      logbook.entries = entries;
+      renderSections({ contentEnabled: true, climbOverrides });
+      expect(climbersSection.props?.viewerHasLogged).toBe(expected);
     });
 
     it('sits directly under the Logbook, above the setter notes and Beta Videos', () => {
-      auth.isAuthenticated = true;
       deferred.ready = true;
-      followedAuthors.result = follows('friend');
       const { container } = renderSections({ contentEnabled: true, description: 'Match the rail, then send.' });
 
       expect(sectionTitles(container).slice(0, 4)).toEqual([
@@ -697,48 +551,87 @@ describe('DeferredSections', () => {
       ]);
     });
 
-    it('hands the card the three openers', () => {
-      auth.isAuthenticated = true;
+    it('is handed its ways out', () => {
       deferred.ready = true;
-      followedAuthors.result = follows('friend');
-      const handlers = { onOpenClimberLogs: vi.fn(), onOpenClimberProfile: vi.fn(), onFindClimbers: vi.fn() };
-      renderSections({ contentEnabled: true, handlers });
-
-      expect(climberLogsSection.props).toMatchObject({
-        onSeeAll: handlers.onOpenClimberLogs,
-        onPressClimber: handlers.onOpenClimberProfile,
-        onFindClimbers: handlers.onFindClimbers,
-      });
-    });
-
-    it('summarises the collapsed card from the server counts', () => {
-      expandState.map = { climberLogs: false };
-      i18n.locale = 'en-US';
-      auth.isAuthenticated = true;
-      deferred.ready = true;
-      followedAuthors.result = follows('friend');
-      crewQuery.data = { items: [], hasMore: false, summary: { climberCount: 5, senderCount: 4, byAngle: [] } };
-      const { container } = renderSections({ contentEnabled: true });
-
-      expect(container.querySelector('[data-title="Climber logs"]')?.getAttribute('data-summary')).toBe(
-        '5 you follow · 4 sent',
-      );
+      const go = vi.fn();
+      const leaveClimb = vi.fn();
+      const climbersCardActions = { onSeeAll: go, onOpenThread: go, onOpenProfile: go, onSignIn: go, leaveClimb };
+      renderSections({ contentEnabled: true, handlers: { climbersCardActions } });
+      expect(climbersSection.props?.actions).toBe(climbersCardActions);
+      fireEvent.click(screen.getByTestId('beta-videos'));
+      expect(leaveClimb).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe('the crew mention on the collapsed Logbook line', () => {
-    const crewAnswer = (sendersAt40: number) => ({
-      items: [],
-      hasMore: false,
-      summary: {
-        climberCount: 5,
-        senderCount: 4,
-        byAngle: [
-          { angle: 40, climberCount: 4, senderCount: sendersAt40 },
-          { angle: 45, climberCount: 2, senderCount: 2 },
-        ],
-      },
+  // Logs from the climbers the viewer follows, for the crew clause on the Logbook line.
+  describe('the followed-climbers read', () => {
+    const follows = (...userIds: string[]) => ({
+      data: { users: userIds.map((userId) => ({ userId })) },
+      isError: false,
     });
+
+    it('is never sent signed out', () => {
+      crewQuery.settled = true;
+      followedAuthors.result = follows('friend');
+      renderSections({ contentEnabled: true });
+
+      expect(crewQuery.calls.every((call) => call.enabled === false)).toBe(true);
+      expect(followedAuthors.calls.every((call) => !call.loadWhenMissing)).toBe(true);
+    });
+
+    it('is never sent for an account that follows nobody', () => {
+      auth.isAuthenticated = true;
+      crewQuery.settled = true;
+      followedAuthors.result = follows();
+      renderSections({ contentEnabled: true });
+
+      expect(crewQuery.calls.every((call) => call.enabled === false)).toBe(true);
+    });
+
+    it('waits for the open animation and the dwell', () => {
+      auth.isAuthenticated = true;
+      crewQuery.settled = false;
+      followedAuthors.result = follows('friend');
+      renderSections({ contentEnabled: false });
+
+      expect(crewQuery.gateCalls.at(-1)).toEqual({ active: true, climbUuid: 'climb-1' });
+      expect(crewQuery.calls.at(-1)).toEqual({ boardName: 'kilter', climbUuid: 'climb-1', enabled: false });
+    });
+
+    it('goes out once settled, before the first scroll: the Logbook line above the fold needs it', () => {
+      auth.isAuthenticated = true;
+      crewQuery.settled = true;
+      followedAuthors.result = follows('friend');
+      renderSections({ contentEnabled: false });
+
+      expect(crewQuery.calls.at(-1)?.enabled).toBe(true);
+    });
+
+    it('waits while the follow snapshot is loading, and asks the server when that failed', () => {
+      auth.isAuthenticated = true;
+      crewQuery.settled = true;
+      followedAuthors.result = { data: undefined, isError: false };
+      renderSections({ contentEnabled: true }).unmount();
+      expect(crewQuery.calls.at(-1)?.enabled).toBe(false);
+
+      followedAuthors.result = { data: undefined, isError: true };
+      renderSections({ contentEnabled: true });
+      expect(crewQuery.calls.at(-1)?.enabled).toBe(true);
+    });
+
+    it('holds a missing follow snapshot back until the climb has settled', () => {
+      auth.isAuthenticated = true;
+      crewQuery.settled = false;
+      renderSections({ contentEnabled: false }).unmount();
+      expect(followedAuthors.calls.at(-1)).toEqual({ loadWhenMissing: false });
+
+      crewQuery.settled = true;
+      renderSections({ contentEnabled: false });
+      expect(followedAuthors.calls.at(-1)).toEqual({ loadWhenMissing: true });
+    });
+  });
+
+  describe('the crew mention on the Logbook line', () => {
     const logged = { userAscents: 2, userAttempts: 3 };
     const sentAt45 = { climb_uuid: 'climb-1', angle: 45, status: 'send', tries: 1, climbed_at: '2026-01-01T00:00:00Z' };
 
@@ -753,6 +646,14 @@ describe('DeferredSections', () => {
       i18n.locale = 'en-US';
       auth.isAuthenticated = true;
       logbook.entries = [sentAt45];
+    });
+
+    // The first screen shows the header alone, so the line may not wait for a fold or a body.
+    it.each(['true', 'false'])('stays on while open is %s', (open) => {
+      expandState.map = open === 'true' ? {} : { logbook: false };
+      renderSections();
+      expect(document.querySelector('section')?.getAttribute('data-open')).toBe(open);
+      expect(logbookSummary()).toContain('40° · 2 sends');
     });
 
     it('reads exactly as before when there is no crew to mention', () => {
@@ -825,7 +726,6 @@ describe('DeferredSections visibility preferences', () => {
     flags.boardseshGrade = true;
     crewQuery.settled = true;
     crewQuery.calls = [];
-    everyoneQuery.calls = [];
     followedAuthors.calls = [];
     followedAuthors.result = { data: { users: [] }, isError: false };
     boardseshGradeQuery.calls = [];
@@ -928,7 +828,6 @@ describe('DeferredSections visibility preferences', () => {
       true,
     );
     expect(crewQuery.calls.every(({ enabled }) => !enabled)).toBe(true);
-    expect(everyoneQuery.calls).toHaveLength(0);
     expect(followedAuthors.calls.every(({ loadWhenMissing }) => !loadWhenMissing)).toBe(true);
   });
   it('mounts the selected body once scrolling and interaction gates open', () => {
@@ -945,16 +844,14 @@ describe('DeferredSections visibility preferences', () => {
     expect(logbook.calls.every(({ boardName }) => boardName === null)).toBe(true);
     expect(boardseshGradeQuery.calls.every(({ enabled }) => !enabled)).toBe(true);
     expect(crewQuery.calls.every(({ enabled }) => !enabled)).toBe(true);
-    expect(everyoneQuery.calls).toHaveLength(0);
   });
-  it('preserves crew reads for visible Logbook while suppressing hidden everyone-log prefetch', () => {
+  it('keeps the crew read for a visible Logbook when the Climbers card is hidden', () => {
     followedAuthors.result = { data: { users: [{ userId: 'friend' }] }, isError: false };
     renderSections({ sections: { ...DEFAULT_PLAY_DRAWER_SECTIONS, climberLogs: false } });
     expect(crewQuery.calls.at(-1)?.enabled).toBe(true);
     expect(logbook.calls.at(-1)?.boardName).toBe('kilter');
-    expect(everyoneQuery.calls).toHaveLength(0);
   });
-  it('an eligible Climber logs header can measure before the followed snapshot arrives', () => {
+  it('a Climbers header first in line can measure before its body mounts', () => {
     followedAuthors.result = { data: undefined, isError: false };
     const onFirstSectionHeaderLayout = vi.fn();
     const { container } = renderSections({
@@ -963,7 +860,7 @@ describe('DeferredSections visibility preferences', () => {
     });
     expect(container.querySelector('[data-title="mobile.climberLogs.title"]')).not.toBeNull();
     expect(onFirstSectionHeaderLayout).toHaveBeenCalledWith(44);
-    expect(screen.queryByTestId('climber-logs')).toBeNull();
+    expect(screen.queryByTestId('climbers')).toBeNull();
   });
   it('empty notes alone leave no container or scroll hint', () => {
     const { container } = renderSections({
@@ -1022,7 +919,6 @@ describe('DeferredSections visibility preferences', () => {
       });
       expect(logbook.calls.every(({ boardName }) => boardName === null)).toBe(true);
       expect(boardseshGradeQuery.calls.every(({ enabled }) => !enabled)).toBe(true);
-      expect(everyoneQuery.calls).toHaveLength(0);
       expect(screen.getByTestId('similar-climbs')).not.toBeNull();
     });
   });
@@ -1061,8 +957,7 @@ describe('collapsed lines, and what each section may ask for', () => {
     crewQuery.settled = true;
     crewQuery.calls = [];
     crewQuery.data = undefined;
-    everyoneQuery.calls = [];
-    everyoneQuery.offline = false;
+    signal.offline = false;
     followedAuthors.result = { data: { users: [{ userId: 'friend' }] }, isError: false };
     logbook.calls = [];
     boardseshGradeQuery.calls = [];
@@ -1137,7 +1032,7 @@ describe('collapsed lines, and what each section may ask for', () => {
   });
 
   it('Beta Videos as the peek with no signal ask for nothing and show no line', () => {
-    everyoneQuery.offline = true;
+    signal.offline = true;
     const { container } = renderSections({ order: first('betaVideos') });
     expect(lineQueries.beta.calls.length).toBeGreaterThan(0);
     expect(lineQueries.beta.calls.every(({ enabled }) => !enabled)).toBe(true);
@@ -1152,7 +1047,7 @@ describe('collapsed lines, and what each section may ask for', () => {
 
   it.each([
     ['on a climb only swiped past', () => (crewQuery.settled = false)],
-    ['with no signal', () => (everyoneQuery.offline = true)],
+    ['with no signal', () => (signal.offline = true)],
   ])('Beta Videos as the peek ask for nothing %s', (_label, arrange) => {
     arrange();
     renderSections({ order: first('betaVideos') });
@@ -1217,7 +1112,6 @@ describe('collapsed lines, and what each section may ask for', () => {
     renderSections({ order, description: 'Left hand first.' });
     expect(logbook.calls.every(({ boardName }) => boardName === null)).toBe(true);
     expect(crewQuery.calls.every(({ enabled }) => !enabled)).toBe(true);
-    expect(everyoneQuery.calls).toHaveLength(0);
     expect(lineQueries.beta.calls.every(({ enabled }) => !enabled)).toBe(true);
     expect(lineQueries.history.calls.every(({ enabled }) => !enabled)).toBe(true);
     expect(boardseshGradeQuery.calls.every(({ enabled }) => !enabled)).toBe(true);

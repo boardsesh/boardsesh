@@ -43,6 +43,7 @@ export type MoreIconName =
   | 'home'
   | 'discover'
   | 'timers'
+  | 'videos'
   | 'earlyAccess'
   | 'developer'
   | 'export'
