@@ -42,6 +42,15 @@ A row keeps the uuid the client sent, even a duplicate's. The phone's copy, the 
 
 A remove deletes every duplicate of the climb the climber has saved. Each leaves its own tombstone.
 
+Phones have no table of duplicates, so `syncClimbLater` names the canonical climb in `canonical_climb_uuid`. It is null when the save is not a duplicate's, and when a MoonBoard chain of duplicates never ends. Pulled ticks carry the same canonical uuid, which is how a phone matches a send to the save. An app that does not know the field drops it and pulls the rest.
+
+**A duplicate linked later does not send the row again.** The save itself has not changed, so its `updated_at` and the phones' cursors stay where they are. The server's own list is right at once. A phone that already has the row learns the new link when the climb is saved again, or when it downloads the climber's data afresh. Until then, on its offline copy:
+
+- A save that has become a duplicate's shows under the uuid that was saved, and a send pulled from the server, which names the canonical climb, does not take it off.
+- A save whose duplicate moved to another climb is still matched to the old one. A send of the old climb after the save hides it there.
+
+No save is deleted by this, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
+
 ## The API
 
 Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a signed-in climber and acts on their own list.
@@ -116,22 +125,21 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way.
 
+**Order.** All Climb later taps run one after another, whatever climb they are on: into SQLite (`runOrderedToggle`), and to the server where there is no outbox (`writeOverNetwork`). A remove takes duplicates off as well, so it can name another uuid than the save tapped right after it. In a line per uuid, a retry of the remove could run after that save and lose it.
+
 **A full list.** The server refuses a new climb past its limit with `CLIMB_LATER_FULL`. No retry can change that, so the phone drops the save instead of setting it aside: the queue entry and the row go, and the button goes back (`mutation-queue/dropped-write.ts`). `toggle(source, onFailure)` hears `full`, or `failed` when a write was lost. With the outbox, `full` arrives when the queue is sent, which can be hours after a save made with no signal. After a restart in between, the climb goes and nobody is told.
 
 **How many are held.** The limit counts climbs sent since, which the list leaves out. `useClimbLaterHeldCount()` gives that number, so the list screen can offer Clear list when the list looks empty. It is worked out from SQLite. When the list came from `myClimbLater`, which leaves those saves out, it is null, and that is not zero.
 
 **A clock years behind.** The server refuses a `savedAt` before 2016. The phone leaves such a time out (`sendableSavedAt`) and the server uses its own. Until that is pulled back, the save stays whatever has been sent, and a pulled row does not replace a waiting tap.
 
-**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`).
+**A pulled page does not undo a tap.** While a write for a climb is `pending`, a pulled row for it is dropped unless it is newer than that write (`sync/climb-later-rows.ts`). A row for a duplicate is held against a waiting remove of the climb it stands for too, since this phone may never have pulled that duplicate.
 
 **Reads.** One component that renders nothing keeps the store filled (`ClimbLaterLoader`). It reads again when a session starts, when the database opens after a first read gave up on it, and when a tick changes. A read from before the session is ignored. Ticks are only read when something is held.
 
 **A send** takes a climb off without a request. The list is worked out again from SQLite whenever `['localTicks']` is refreshed, which every logged, edited, deleted or pulled tick does. `myClimbLater` is deliberately not refreshed by a tick. A tick that went straight to the server tells the store itself (`noteTick`).
 
-**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing the climb on any of its rows takes off every save of it, up to the time of the newest, in the store and in SQLite (`getSavesOf`, `removeClimbLaterLocal`). The outbox gets one remove for each uuid, because the pull and the readers match a waiting write to a row by its uuid. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, read from `syncClimbLater`. The resolver does not send that column yet. Until it does, for a save of a duplicate read from SQLite:
-
-- only the tapped row reads as saved, not the climb the server shows;
-- a send takes it off when it is logged, and it comes back once that tick is pulled, because pulled ticks name the climb the server shows.
+**Duplicates.** A save keeps the uuid of the row that was tapped, and both that row and the climb the server shows for it read as saved. Removing the climb on any of its rows takes off every save of it, up to the time of the newest, in the store and in SQLite (`getSavesOf`, `removeClimbLaterLocal`). The outbox gets one remove for each uuid, because the pull and the readers match a waiting write to a row by its uuid. `myClimbLater` names only the climb the server shows, so the phone matches an entry to what was tapped by the time of the save (`nameSavesAsTapped`). In SQLite the link is `canonical_climb_uuid`, pulled from `syncClimbLater` ([what it says, and when it is out of date](#duplicates-of-a-climb)). A save made here has no link until it has been sent and pulled back. Until then only the tapped row reads as saved, not the climb the server shows.
 
 Known limits:
 
