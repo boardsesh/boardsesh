@@ -109,6 +109,27 @@ describe('useScrub', () => {
     expect(onSeek.mock.calls).toEqual([[0], [30], [0], [60]]);
   });
 
+  it('goes to the move a tap is on, and drags past it', () => {
+    const onMark = vi.fn<(index: number) => void>();
+    const onSeek = vi.fn<(to: number) => void>();
+    renderHook(() => useScrub({ width: 360, total: 60, stops: [], marks: [10, 30], onMark, onSeek }));
+    fingers.tap.onEnd({ x: 184 });
+    expect(onMark).toHaveBeenLastCalledWith(1);
+    expect(onSeek).not.toHaveBeenCalled();
+    fingers.pan.onStart({ x: 184 });
+    expect(onSeek.mock.lastCall?.[0]).toBeCloseTo(184 / 6);
+    fingers.tap.onEnd({ x: 240 });
+    expect(onSeek).toHaveBeenLastCalledWith(40);
+    expect(onMark).toHaveBeenCalledOnce();
+  });
+
+  it('lets go when the phone takes the touch away', () => {
+    const { onRelease } = scrub();
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onFinalize({}, false);
+    expect(onRelease).toHaveBeenCalledOnce();
+  });
+
   it('lets go only of what it took hold of', () => {
     const { onRelease } = scrub();
     fingers.pan.onFinalize({}, false);

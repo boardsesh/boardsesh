@@ -96,11 +96,11 @@ vi.mock('../CompareVideo', () => ({
 }));
 vi.mock('../CompareNames', () => ({ CompareNames: () => null }));
 vi.mock('../LineUpStrips', () => ({
-  LineUpStrips: ({ onSeek }: { onSeek: Record<'a' | 'b', (to: number) => void> }) => (
+  LineUpStrips: ({ seek }: { seek: Record<'a' | 'b', (to: number) => void> }) => (
     <button
       onClick={() => {
-        onSeek.a(12);
-        onSeek.b(15);
+        seek.a(12);
+        seek.b(15);
       }}
     >
       stop both
@@ -128,6 +128,15 @@ vi.mock('../../SheetTopBar', () => ({
       <button onClick={trailing.onPress}>{trailing.label}</button>
     </div>
   ),
+}));
+vi.mock('../LineUpScrubber', () => ({ LineUpScrubber: () => null }));
+vi.mock('../../BottomActionBar', () => ({
+  BottomActionBar: ({ actions }: { actions: { title: string; onPress: () => void }[] }) =>
+    actions.map(({ title, onPress }) => (
+      <button key={title} onClick={onPress}>
+        {title}
+      </button>
+    )),
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
@@ -335,9 +344,13 @@ describe('CompareScreen', () => {
     // The same players, moved one by one.
     fireEvent.click(screen.getByText('stop both'));
     expect([newest('mine.mov').currentTime, newest('theirs.mp4').currentTime]).toEqual([12, 15]);
-    fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'lineUp.here' }));
     expect(phone.writes.at(-1)).toMatchObject({ moves: [{ at: { a: 5, b: 7 } }, { id: 'new', at: { a: 12, b: 15 } }] });
     expect(phone.tracked).toEqual([['Compare Move Lined Up', { mode: 'split', moves: 2 }]]);
+    // Still lining up, until the climber is done.
+    expect(screen.getByRole('heading', { name: 'lineUp.title' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'actions.done' }));
+    expect(phone.tracked).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'running' })).toBeTruthy();
     expect(players).toHaveLength(2);
@@ -351,7 +364,7 @@ describe('CompareScreen', () => {
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'readyToPlay');
     fireEvent.click(screen.getByText('stop both'));
-    fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.done' }));
     expect(screen.queryByText('stop both')).toBeNull();
   });
 

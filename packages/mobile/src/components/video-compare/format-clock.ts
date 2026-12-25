@@ -7,8 +7,14 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** 0:07.4, for telling frames apart. */
+/** 0:07.4 */
 export function formatMoment(seconds: number): string {
   const tenths = Math.max(0, Math.round(seconds * 10));
   return `${formatClock(Math.floor(tenths / 10))}.${tenths % 10}`;
+}
+
+/** 0:07.43. A frame lasts about three hundredths, so every step of one shows. */
+export function formatFrame(seconds: number): string {
+  const hundredths = Math.max(0, Math.round(seconds * 100));
+  return `${formatClock(Math.floor(hundredths / 100))}.${String(hundredths % 100).padStart(2, '0')}`;
 }

@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -14,8 +14,9 @@ import type { VideoPlayer } from 'expo-video';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from './CompareText';
-import { formatMoment } from './format-clock';
+import { formatFrame } from './format-clock';
 import { FRAME_SECONDS, lastFrameOf } from './frames';
+import { MovePin } from './MovePin';
 import { StripArrow } from './StripArrow';
 import { STRIP_HEIGHT, stillsAcross, StripStills } from './StripStills';
 import { useScrub } from './use-scrub';
@@ -32,7 +33,13 @@ type VideoStripProps = {
   aspect: number;
   flipped: boolean;
   at: number;
+  /** The lined-up moves in this video, in order. */
+  pins: readonly number[];
+  /** Numbers of the ones the spot on screen can't be next to. */
+  clashes: readonly number[];
   onSeek: (to: number) => void;
+  onPin: (index: number) => void;
+  onHold: (isHeld: boolean) => void;
 };
 
 /** One video as a row of stills, to stop it on an exact frame. */
@@ -43,7 +50,11 @@ export const VideoStrip = memo(function VideoStrip({
   aspect,
   flipped,
   at,
+  pins,
+  clashes,
   onSeek,
+  onPin,
+  onHold,
 }: VideoStripProps) {
   const { t } = useTranslation('video');
   const [width, setWidth] = useState(0);
@@ -56,7 +67,32 @@ export const VideoStrip = memo(function VideoStrip({
   const now = useRef(at);
   now.current = at;
   const seek = useCallback((to: number) => onSeek(Math.min(last, Math.max(0, to))), [last, onSeek]);
-  const gesture = useScrub({ width, total: seconds, stops: NO_STOPS, follow: place, onSeek: seek });
+  const isHeld = useRef(false);
+  const grab = useCallback(() => {
+    isHeld.current = true;
+    onHold(true);
+  }, [onHold]);
+  const release = useCallback(() => {
+    isHeld.current = false;
+    onHold(false);
+  }, [onHold]);
+  const gesture = useScrub({
+    width,
+    total: seconds,
+    stops: NO_STOPS,
+    marks: pins,
+    onMark: onPin,
+    follow: place,
+    onGrab: grab,
+    onSeek: seek,
+    onRelease: release,
+  });
+  // The scrubber below moves this strip too. Under a finger it is already ahead of the seeks.
+  useEffect(() => {
+    if (!isHeld.current) {
+      place.value = at;
+    }
+  }, [at, place]);
   const nudge = useCallback(
     (by: number) => {
       const to = Math.min(last, Math.max(0, now.current + by));
@@ -66,14 +102,26 @@ export const VideoStrip = memo(function VideoStrip({
     },
     [last, place, onSeek],
   );
+  /** The moment, and between which moves it is, for whoever can't see the pins. */
+  const spoken = useCallback(
+    (moment: number) => {
+      const passed = pins.filter((pin) => pin <= moment).length;
+      if (pins.length === 0) {
+        return formatFrame(moment);
+      }
+      const where = passed === 0 ? t('lineUp.beforeFirst') : t('lineUp.afterMove', { number: passed });
+      return `${formatFrame(moment)}, ${where}`;
+    },
+    [pins, t],
+  );
   const step = useCallback(
     ({ nativeEvent }: AccessibilityActionEvent) => {
       nudge(nativeEvent.actionName === 'increment' ? 0.5 : -0.5);
       if (Platform.OS === 'ios') {
-        AccessibilityInfo.announceForAccessibility(formatMoment(now.current));
+        AccessibilityInfo.announceForAccessibility(spoken(now.current));
       }
     },
-    [nudge],
+    [nudge, spoken],
   );
   const playheadStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: seconds > 0 ? (place.value / seconds) * width : 0 }],
@@ -86,7 +134,7 @@ export const VideoStrip = memo(function VideoStrip({
           {name}
         </CompareText>
         <CompareText variant="footnote" numeric color={storyColors.secondaryLabel}>
-          {formatMoment(at)}
+          {formatFrame(at)}
         </CompareText>
       </View>
       <View style={styles.row}>
@@ -99,12 +147,20 @@ export const VideoStrip = memo(function VideoStrip({
             accessibilityRole="adjustable"
             accessibilityLabel={t('lineUp.moment', { name })}
             // VoiceOver reads a value before a step has changed it, so on iOS the announcement says it instead.
-            accessibilityValue={Platform.OS === 'ios' ? undefined : { text: formatMoment(at) }}
+            accessibilityValue={Platform.OS === 'ios' ? undefined : { text: spoken(at) }}
             accessibilityActions={ACTIONS}
             onAccessibilityAction={step}
           >
             <StripStills stills={stills} count={count} flipped={flipped} />
             <Animated.View style={[styles.playhead, playheadStyle]} />
+            {pins.map((pin, index) => (
+              <MovePin
+                key={pin}
+                number={index + 1}
+                left={seconds > 0 ? (pin / seconds) * width : 0}
+                clashes={clashes.includes(index + 1)}
+              />
+            ))}
           </View>
         </GestureDetector>
         <StripArrow

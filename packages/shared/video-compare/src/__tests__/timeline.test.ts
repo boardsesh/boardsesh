@@ -4,12 +4,14 @@ import {
   cameraMoved,
   GHOST_AT_REST,
   ghostAt,
+  guessAt,
   loopAround,
   matchingTime,
   mirrorGhosts,
-  placeMove,
+  moveOn,
   playheadFor,
   playheadForBoth,
+  settleMove,
   timesAt,
   usableMoves,
   type LinedUpMove,
@@ -93,27 +95,86 @@ describe('loopAround', () => {
   });
 });
 
-describe('placeMove', () => {
+describe('settleMove', () => {
   const placed = [move('hold', 10, 10), move('top', 14, 20)];
+  const ids = (moves: readonly LinedUpMove[]) => moves.map(({ id }) => id);
 
   it('keeps moves in order', () => {
-    const result = placeMove(placed, move('start', 1, 2));
-    expect(result.ok && result.moves.map((each) => each.id)).toEqual(['start', 'hold', 'top']);
+    const { moves, replaced } = settleMove(placed, move('start', 1, 2));
+    expect(ids(moves)).toEqual(['start', 'hold', 'top']);
+    expect(replaced).toEqual([]);
   });
 
-  it('replaces the move being fixed', () => {
-    const result = placeMove(placed, move('hold', 11, 9));
-    expect(result.ok && result.moves).toEqual([move('hold', 11, 9), move('top', 14, 20)]);
+  it('changes the move with the same id', () => {
+    const { moves, replaced } = settleMove(placed, move('hold', 11, 9));
+    expect(moves).toEqual([move('hold', 11, 9), move('top', 14, 20)]);
+    expect(replaced).toEqual([]);
   });
 
-  it('names the move it would cross', () => {
-    expect(placeMove(placed, move('new', 12, 8))).toEqual({ ok: false, clash: placed[0], reason: 'order' });
-    expect(placeMove(placed, move('new', 15, 15))).toEqual({ ok: false, clash: placed[1], reason: 'order' });
+  it('takes the place of a move that is later in one video and earlier in the other', () => {
+    expect(settleMove(placed, move('new', 12, 8))).toEqual({
+      moves: [move('new', 12, 8), placed[1]],
+      replaced: [placed[0]],
+    });
+    expect(ids(settleMove(placed, move('new', 15, 15)).replaced)).toEqual(['top']);
   });
 
-  it('refuses a move on top of another one in either video', () => {
-    expect(placeMove(placed, move('new', 10.1, 14))).toEqual({ ok: false, clash: placed[0], reason: 'close' });
-    expect(placeMove(placed, move('new', 12, 10))).toEqual({ ok: false, clash: placed[0], reason: 'close' });
+  it('takes the place of a move right beside it in either video', () => {
+    expect(ids(settleMove(placed, move('new', 10.1, 14)).replaced)).toEqual(['hold']);
+    expect(ids(settleMove(placed, move('new', 12, 10)).replaced)).toEqual(['hold']);
+  });
+
+  it('takes the place of every move it clashes with', () => {
+    const { moves, replaced } = settleMove([...placed, move('end', 15, 25)], move('new', 16, 5));
+    expect(ids(moves)).toEqual(['new']);
+    expect(ids(replaced)).toEqual(['hold', 'top', 'end']);
+  });
+
+  it('puts the right match in the place of an older one that was wrong', () => {
+    // Lined up on 0:14 against 0:15.5, when both climbers were there at 0:12.6 and 0:17.1.
+    const before = [move('one', 3, 5), move('two', 8, 12), move('wrong', 14, 15.5), move('four', 20, 26)];
+    const { moves, replaced } = settleMove(before, move('right', 12.6, 17.1));
+    expect(ids(moves)).toEqual(['one', 'two', 'right', 'four']);
+    expect(ids(replaced)).toEqual(['wrong']);
+  });
+});
+
+describe('moveOn', () => {
+  it('finds a move only when both videos are on it', () => {
+    const moves = [move('hold', 10, 10), move('top', 14, 20)];
+    expect(moveOn(moves, { a: 14.1, b: 19.9 })?.id).toBe('top');
+    expect(moveOn(moves, { a: 14.1, b: 18 })).toBeUndefined();
+  });
+});
+
+describe('guessAt', () => {
+  const timeline = buildTimeline({ seconds: { a: 20, b: 30 }, moves: [move('hold', 5, 8), move('top', 7, 18)] });
+  // On this clock the hold is at 8 and the top at 18.
+
+  it('puts nobody at a move early, unlike the clock that plays', () => {
+    expect(timesAt(timeline, 13)).toEqual({ a: 7, b: 13 });
+    expect(guessAt(timeline, 13)).toEqual({ a: 6, b: 13 });
+  });
+
+  it('is on a lined-up move exactly when the clock is', () => {
+    expect(guessAt(timeline, 8)).toEqual({ a: 5, b: 8 });
+    expect(guessAt(timeline, 18)).toEqual({ a: 7, b: 18 });
+  });
+
+  it('counts the same seconds before the first move and after the last', () => {
+    expect(guessAt(timeline, 6)).toEqual({ a: 3, b: 6 });
+    expect(guessAt(timeline, 1)).toEqual({ a: 0, b: 1 });
+    expect(guessAt(timeline, 21)).toEqual({ a: 10, b: 21 });
+  });
+
+  it('finds the way back to the clock', () => {
+    for (const playhead of [0, 6, 8, 13, 17.5, 18, 25]) {
+      expect(playheadForBoth(timeline, guessAt(timeline, playhead))).toBeCloseTo(playhead);
+    }
+  });
+
+  it('copes with videos that have no length', () => {
+    expect(guessAt(buildTimeline({ seconds: { a: 0, b: 0 }, moves: [] }), 3)).toEqual({ a: 0, b: 0 });
   });
 });
 

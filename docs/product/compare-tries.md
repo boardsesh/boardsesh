@@ -18,7 +18,7 @@ back out. Keep it that way.
 | Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
 | Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
 | One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
-| The Line up step | `use-line-up.ts`, `LineUpStrips.tsx`, `VideoStrip.tsx` |
+| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `VideoStrip.tsx`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
 | The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
 | Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
@@ -136,6 +136,28 @@ them out on two expo-video players. Things that are easy to break:
 - A new timeline stops both videos. Flipping one changes only the ghost's place, so the timeline is
   rebuilt only when a moment changes.
 - The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
+
+## Lining up
+
+The step stays open until the climber is done, so a whole climb takes one visit. **The scrubber moves both
+videos, a strip moves only its own.** Lined-up moves have the same number on both strips and the scrubber,
+and a tap on a number goes there.
+
+- **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
+  nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
+  because lining up is a quick repeated commit. Close and Done are in the top bar.
+- **The newest match wins.** Climbers don't go backwards, so a move that is later in one video and earlier in
+  the other, or within `CLOSEST_MOVES` of another, can't stand next to it. `settleMove` takes the old one out.
+  We say so before the tap (never while a finger is dragging) and Undo brings it back. Refusing the new one
+  was a dead end: the older one is just as likely to be wrong.
+- **Each move is saved as it is lined up.** Done also keeps what was moved by hand and not lined up yet, then
+  plays on from there. Close and Android's Back leave only that out. Undo goes back one tap.
+- **A new spot is a guess** (`guessAt`): between two moves both climbers are the same share of the way there.
+  The clock that plays has the faster one wait at the move instead, and starting from that put the new move
+  on top of the old one.
+- **A match by hand counts for the scrubber right away** (`useLineUpCourse`), so scrubbing on without lining up
+  keeps the two together.
+- Don't lower `CLOSEST_MOVES`: older app versions drop moves that are closer when they read a pair.
 
 A phone that can't decode two videos falls back to one climber at a time, on the same clock.
 Switching climbers stays on the same move.

@@ -4,13 +4,18 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mirrorGhosts, type GhostPlacement, type LinedUpMove } from '@boardsesh/video-compare';
 
+const { made, back } = vi.hoisted(() => ({ made: { count: 0 }, back: new Set<() => boolean>() }));
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
-  BackHandler: { addEventListener: () => ({ remove: () => {} }) },
+  BackHandler: {
+    addEventListener: (_event: string, listener: () => boolean) => {
+      back.add(listener);
+      return { remove: () => back.delete(listener) };
+    },
+  },
 }));
 vi.mock('react-native-reanimated', async () => (await import('./fake-reanimated')).reanimated);
 vi.mock('expo-video', async () => (await import('./fake-video')).expoVideo);
-const { made } = vi.hoisted(() => ({ made: { count: 0 } }));
 vi.mock('expo-crypto', () => ({
   randomUUID: () => {
     made.count += 1;
@@ -34,10 +39,16 @@ const MOVES = [move('one', 5, LOW), move('two', 10, HIGH)];
 
 /** Both videos loaded and lined up on `first`, with the moves kept like the screen keeps them. */
 function start(first: LinedUpMove[], seconds = STATED) {
+  const lined = vi.fn();
+  const onFinish = vi.fn<(count: number) => void>();
   const { result } = renderHook(() => {
     const [moves, setMoves] = useState(first);
+    const onLinedUp = (next: LinedUpMove[]) => {
+      lined(next.length);
+      setMoves(next);
+    };
     const synced = useSyncedPlayers(SOURCES, seconds, moves, FROM_THE_START);
-    return { moves, setMoves, synced, ...useLineUp(synced, setMoves) };
+    return { moves, setMoves, synced, ...useLineUp(synced, { onLinedUp, onMoves: setMoves, onFinish }) };
   });
   /** Both players say they are where they were sent. */
   const land = () => act(() => players.forEach((player) => player.emit('timeUpdate')));
@@ -54,130 +65,304 @@ function start(first: LinedUpMove[], seconds = STATED) {
     }
     return result.current.lineUp;
   };
-  const stopBothOn = (at: number) => {
-    act(() => lineUp().seek.a(at));
-    act(() => lineUp().seek.b(at));
+  const open = () => act(() => result.current.open());
+  const stopOn = (a: number, b = a) => {
+    act(() => lineUp().seek.a(a));
+    act(() => lineUp().seek.b(b));
   };
-  return { result, land, go, lineUp, stopBothOn };
+  const save = () => act(() => lineUp().save());
+  const ids = () => result.current.moves.map(({ id }) => id);
+  return { result, land, go, lineUp, open, stopOn, save, ids, lined, onFinish };
 }
 const spots = () => [newest('mine.mov').currentTime, newest('theirs.mp4').currentTime];
 
 beforeEach(() => {
   players.length = 0;
   made.count = 0;
+  back.clear();
 });
 afterEach(cleanup);
 
-describe('lining up a move', () => {
-  it('gives a new move the ghost of where it is, not of where the step was opened', () => {
-    const { result, go, lineUp, stopBothOn } = start(MOVES);
-    go(1);
-    act(() => result.current.open());
-    stopBothOn(7.5);
-    const halfway = { x: 0.15, y: 0.05, scale: 1.1, turn: 2.5 };
-    expect(result.current.synced.ghost.get()).toEqual(halfway);
-    act(() => lineUp().save());
-    expect(result.current.moves[1]).toEqual({ id: 'new 1', at: { a: 7.5, b: 7.5 }, ghost: halfway });
-
-    go(1);
-    act(() => result.current.open());
-    stopBothOn(15);
-    act(() => lineUp().save());
-    expect(result.current.moves.at(-1)?.ghost).toEqual(HIGH);
+describe('lining up one move after the other', () => {
+  it('stays open, so five moves take one visit', () => {
+    const { result, open, stopOn, save, lineUp, lined } = start([]);
+    open();
+    [2, 5, 8, 11, 14].forEach((at, index) => {
+      act(() => lineUp().seekBoth(at));
+      expect(lineUp()).toMatchObject({ number: null, changed: false });
+      stopOn(at, at + 1);
+      save();
+      expect(lineUp()).toMatchObject({
+        number: index + 1,
+        changed: false,
+        done: { did: 'linedUp', number: index + 1 },
+      });
+    });
+    expect(result.current.moves.map(({ at }) => at)).toEqual([2, 5, 8, 11, 14].map((a) => ({ a, b: a + 1 })));
+    expect(new Set(result.current.moves.map(({ id }) => id)).size).toBe(5);
+    expect(lined.mock.calls).toEqual([[1], [2], [3], [4], [5]]);
   });
 
-  it('goes by the climber who is still moving, not by the one who waits', () => {
+  it('starts without anything in the way when one climber waits at a move', () => {
     const slower: LinedUpMove[] = [
       { id: 'one', at: { a: 5, b: 5 }, ghost: LOW },
       { id: 'two', at: { a: 7, b: 15 }, ghost: HIGH },
     ];
-    const { result, go, lineUp } = start(slower, { a: 20, b: 30 });
+    const { result, go, lineUp, open, save, ids } = start(slower, { a: 20, b: 30 });
     go(10);
+    expect(spots()).toEqual([7, 10]);
     const shown = result.current.synced.ghost.get();
-    expect(shown.x).toBeCloseTo(0.15);
-    act(() => result.current.open());
-    expect(lineUp().draft.at).toEqual({ a: 7, b: 10 });
+    open();
+    expect(lineUp()).toMatchObject({ at: { a: 6, b: 10 }, clashes: [] });
+    expect(spots()).toEqual([6, 10]);
     expect(result.current.synced.ghost.get()).toEqual(shown);
-    act(() => lineUp().seek.a(6));
-    act(() => lineUp().save());
-    expect(result.current.moves[1]).toMatchObject({ at: { a: 6, b: 10 }, ghost: shown });
+    save();
+    expect(ids()).toEqual(['one', 'new 1', 'two']);
   });
 
-  it('leaves the ghost where fingers put it, wherever the videos go next', () => {
-    const { result, go, lineUp, stopBothOn } = start(MOVES);
+  it('replaces the move that is in the way, and brings it back with Undo', () => {
+    const { result, open, stopOn, save, lineUp, ids } = start(MOVES);
+    open();
+    // Before the second move in one video, after it in the other.
+    stopOn(8, 12);
+    expect(lineUp()).toMatchObject({ number: null, clashes: [2] });
+    // The move it replaces lends its ghost.
+    expect(result.current.synced.ghost.get()).toEqual(HIGH);
+    save();
+    expect(ids()).toEqual(['one', 'new 1']);
+    expect(result.current.moves[1]).toEqual({ id: 'new 1', at: { a: 8, b: 12 }, ghost: HIGH });
+    expect(lineUp()).toMatchObject({ number: 2, clashes: [], done: { did: 'replaced', numbers: [2] } });
+
+    act(() => lineUp().undo());
+    expect(result.current.moves).toEqual(MOVES);
+    // Back to the spot that was not lined up yet, so nothing is lost either way.
+    expect(lineUp()).toMatchObject({ at: { a: 8, b: 12 }, number: null, changed: true, clashes: [2], done: null });
+  });
+
+  it('says nothing about a move in the way until the finger lifts', () => {
+    const { open, stopOn, lineUp } = start(MOVES);
+    open();
+    act(() => lineUp().onHold(true));
+    stopOn(8, 12);
+    expect(lineUp().clashes).toEqual([]);
+    act(() => lineUp().onHold(false));
+    expect(lineUp().clashes).toEqual([2]);
+  });
+
+  it('changes a move, and takes that back', () => {
+    const { result, go, open, stopOn, save, lineUp } = start(MOVES);
+    go(10);
+    open();
+    expect(lineUp()).toMatchObject({ number: 2, changed: false });
+    stopOn(8, 12);
+    expect(result.current.synced.ghost.get()).toEqual(HIGH);
+    expect(lineUp()).toMatchObject({ number: 2, changed: true, clashes: [] });
+    save();
+    expect(result.current.moves).toEqual([MOVES[0], { ...MOVES[1], at: { a: 8, b: 12 } }]);
+    expect(lineUp().done).toMatchObject({ did: 'changed', number: 2 });
+    act(() => lineUp().undo());
+    expect(result.current.moves).toEqual(MOVES);
+    expect(spots()).toEqual([8, 12]);
+  });
+
+  it('removes a move where it stands, and brings it back', () => {
+    const { result, open, lineUp, save, ids, lined } = start(MOVES);
+    open();
+    act(() => lineUp().goToMove(1));
+    expect(spots()).toEqual([10, 10]);
+    act(() => lineUp().remove());
+    expect(ids()).toEqual(['one']);
+    expect(lineUp()).toMatchObject({ at: { a: 10, b: 10 }, number: null, done: { did: 'removed' } });
+    act(() => lineUp().undo());
+    expect(result.current.moves).toEqual(MOVES);
+    expect(lineUp().number).toBe(2);
+    expect(lined).not.toHaveBeenCalled();
+
+    // Lining up the same spot again makes a move of its own.
+    act(() => lineUp().remove());
+    save();
+    expect(ids()).toEqual(['one', 'new 3']);
+  });
+});
+
+describe('the scrubber that moves both videos', () => {
+  it('lands on a lined-up move, and on a new spot everywhere else', () => {
+    const { open, lineUp } = start(MOVES);
+    open();
+    act(() => lineUp().seekBoth(10.05));
+    expect(lineUp()).toMatchObject({ number: 2, at: { a: 10, b: 10 } });
+    act(() => lineUp().seekBoth(7));
+    expect(lineUp()).toMatchObject({ number: null, at: { a: 7, b: 7 } });
+    act(() => lineUp().seekBoth(99));
+    expect(spots()).toEqual([20 - FRAME_SECONDS, 20 - FRAME_SECONDS]);
+  });
+
+  it('keeps two videos together that were matched by hand but not lined up', () => {
+    const { result, open, stopOn, lineUp } = start([]);
+    open();
+    stopOn(3, 8);
+    expect(lineUp().course.dots).toEqual([]);
+    const { playhead, course } = lineUp();
+    expect(playhead.get()).toBe(8);
+    act(() => lineUp().seekBoth(12));
+    expect(spots()).toEqual([7, 12]);
+    act(() => lineUp().seekBoth(14));
+    expect(spots()).toEqual([9, 14]);
+    // Its own clock has not moved along with the drag.
+    expect(lineUp().course).toBe(course);
+    expect(result.current.moves).toEqual([]);
+  });
+
+  it('keeps a dot for every lined-up move, whatever was matched by hand', () => {
+    const { open, stopOn, lineUp } = start(MOVES);
+    open();
+    stopOn(12, 15);
+    expect(lineUp().course.dots).toEqual([5, 10]);
+    stopOn(2, 4);
+    // The start of the climb is a second later in one video, and so is everything after it.
+    expect(lineUp().course.dots).toEqual([7, 12]);
+    act(() => lineUp().seekBoth(12));
+    expect(lineUp().number).toBe(2);
+  });
+});
+
+describe('the ghost of a move', () => {
+  it('goes where the moves around it put it', () => {
+    const { result, open, stopOn, save } = start(MOVES);
+    open();
+    stopOn(7.5);
+    const halfway = { x: 0.15, y: 0.05, scale: 1.1, turn: 2.5 };
+    expect(result.current.synced.ghost.get()).toEqual(halfway);
+    save();
+    expect(result.current.moves[1]).toEqual({ id: 'new 1', at: { a: 7.5, b: 7.5 }, ghost: halfway });
+  });
+
+  it('stays where fingers put it, for that move only', () => {
+    const { result, open, stopOn, save, lineUp } = start(MOVES);
     const byHand = { x: -0.2, y: 0, scale: 0.8, turn: 12 };
-    go(1);
-    act(() => result.current.open());
+    open();
     act(() => {
       lineUp().onPlace();
       result.current.synced.ghost.value = byHand;
     });
-    stopBothOn(7);
+    stopOn(7);
     expect(result.current.synced.ghost.get()).toEqual(byHand);
-    act(() => lineUp().save());
+    save();
     expect(result.current.moves[1].ghost).toEqual(byHand);
-
-    // Placed for that move only. The next one starts from the moves around it again.
-    go(1);
-    act(() => result.current.open());
-    stopBothOn(15);
+    act(() => lineUp().seekBoth(15));
     expect(result.current.synced.ghost.get()).toEqual(HIGH);
   });
 
-  it('keeps the ghost of a move whose moment changes', () => {
-    const { result, go, lineUp } = start(MOVES);
-    go(10);
-    act(() => result.current.open());
-    expect(lineUp().changing).toBe(2);
-    act(() => lineUp().seek.a(8));
-    act(() => lineUp().seek.b(12));
-    expect(result.current.synced.ghost.get()).toEqual(HIGH);
-    act(() => lineUp().save());
-    expect(result.current.moves).toEqual([MOVES[0], { ...MOVES[1], at: { a: 8, b: 12 } }]);
+  it('comes back by Undo as it was placed', () => {
+    const { result, open, save, lineUp } = start(MOVES);
+    const byHand = { x: -0.2, y: 0, scale: 0.8, turn: 12 };
+    open();
+    act(() => lineUp().goToMove(0));
+    act(() => {
+      lineUp().onPlace();
+      result.current.synced.ghost.value = byHand;
+    });
+    expect(lineUp()).toMatchObject({ number: 1, changed: true });
+    save();
+    expect(result.current.moves[0].ghost).toEqual(byHand);
+    act(() => lineUp().goToMove(1));
+    act(() => lineUp().undo());
+    expect(result.current.moves).toEqual(MOVES);
+    expect(result.current.synced.ghost.get()).toEqual(byHand);
   });
+});
 
-  it('plays on at the speed it had', () => {
-    const { result, land, go, lineUp } = start(MOVES);
+describe('leaving', () => {
+  it('keeps what is on screen on Done, and plays on from there at the speed it had', () => {
+    const { result, land, open, stopOn, lineUp, onFinish } = start(MOVES);
     act(() => result.current.synced.deck.setRate(0.5));
-    go(7);
-    act(() => result.current.open());
-    act(() => lineUp().save());
+    open();
+    stopOn(7);
+    act(() => lineUp().finish());
     land();
+    expect(result.current.lineUp).toBeNull();
+    expect(result.current.moves).toHaveLength(3);
+    expect(onFinish).toHaveBeenCalledWith(3);
+    expect(spots()).toEqual([7, 7]);
     expect(result.current.synced.view).toMatchObject({ phase: 'running', rate: 0.5 });
     expect(players.map(({ playbackRate }) => playbackRate)).toEqual([0.5, 0.5]);
   });
 
-  it('goes back to the same moment on Cancel, paused and still looping', () => {
-    const { result, land, go, lineUp, stopBothOn } = start(MOVES);
+  it('lines up nothing on Done where nothing was moved', () => {
+    const { result, open, lineUp, lined, onFinish } = start(MOVES);
+    open();
+    act(() => lineUp().seekBoth(7));
+    act(() => lineUp().finish());
+    expect(result.current.moves).toEqual(MOVES);
+    expect(lined).not.toHaveBeenCalled();
+    expect(onFinish).toHaveBeenCalledWith(2);
+  });
+
+  it('goes back to the same moment on Close, paused and still looping', () => {
+    const { result, land, go, lineUp, open, stopOn } = start(MOVES);
     go(7);
     act(() => result.current.synced.deck.toggleLoop());
     land();
     act(() => result.current.synced.deck.toggle());
-    act(() => result.current.open());
-    stopBothOn(18);
-    act(() => lineUp().cancel());
+    open();
+    stopOn(18);
+    act(() => lineUp().close());
     expect(result.current.synced.view).toMatchObject({ phase: 'paused', loop: [5, 10] });
     expect(spots()).toEqual([7, 7]);
     expect(result.current.moves).toEqual(MOVES);
   });
 
-  it('ignores a drag along a strip that is still on its way when the step closes', () => {
-    const { result, go, lineUp } = start(MOVES);
+  it('keeps the moves that were lined up before Close, and the frame it was opened on', () => {
+    const { result, go, lineUp, open, stopOn, save, ids } = start([]);
+    go(12);
+    open();
+    stopOn(3, 8);
+    save();
+    act(() => lineUp().seek.a(19));
+    act(() => lineUp().close());
+    expect(ids()).toEqual(['new 1']);
+    expect(result.current.synced.view.phase).toBe('paused');
+    // Lined up five seconds apart now, so one of the two is where it was.
+    expect(spots()[1] - spots()[0]).toBeCloseTo(5);
+    expect(spots()).toContain(12);
+  });
+
+  it('takes Back on Android for Close, and the next Back for the screen', () => {
+    const { result, open, stopOn } = start(MOVES);
+    open();
+    stopOn(7);
+    let handled = false;
+    act(() => {
+      handled = [...back][0]();
+    });
+    expect(handled).toBe(true);
+    expect(result.current.lineUp).toBeNull();
+    expect(result.current.moves).toEqual(MOVES);
+    expect(back.size).toBe(0);
+  });
+
+  it('ignores a drag that is still on its way when the step closes', () => {
+    const { result, go, open, lineUp } = start(MOVES);
     go(7);
-    act(() => result.current.open());
-    const { seek, cancel } = lineUp();
-    act(cancel);
-    act(() => seek.a(13));
+    open();
+    const { seek, seekBoth, goToMove, close } = lineUp();
+    act(close);
+    act(() => {
+      seek.a(13);
+      seekBoth(13);
+      goToMove(1);
+    });
     expect(spots()).toEqual([7, 7]);
     expect(result.current.lineUp).toBeNull();
   });
 
-  it('stops on the last frame, and stays there after saving', () => {
-    const { result, land, go, lineUp } = start([]);
+  it('stops on the last frame, and stays there after Done', () => {
+    const { result, land, go, open, lineUp, save } = start([]);
     go(20);
-    act(() => result.current.open());
+    open();
     expect(spots()).toEqual([20 - FRAME_SECONDS, 20 - FRAME_SECONDS]);
-    act(() => lineUp().save());
+    save();
+    act(() => lineUp().finish());
     land();
     expect(result.current.synced.view.phase).toBe('paused');
     expect(newest('mine.mov').currentTime).toBeCloseTo(20 - FRAME_SECONDS);

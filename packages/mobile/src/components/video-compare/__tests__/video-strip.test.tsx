@@ -49,7 +49,9 @@ vi.mock('react-native-gesture-handler', () => ({
 }));
 vi.mock('expo-image', () => ({ Image: () => <i data-testid="still" /> }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, { name }: { name: string }) => `${key} ${name}` }),
+  useTranslation: () => ({
+    t: (key: string, values: Record<string, unknown> = {}) => [key, ...Object.values(values)].join(' '),
+  }),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
@@ -79,11 +81,24 @@ function fakePlayer(load: (at: number) => Promise<unknown[]> = async (at) => [st
   const generateThumbnailsAsync = vi.fn(([at]: number[]) => load(at));
   return { player: { generateThumbnailsAsync } as unknown as VideoPlayer, generateThumbnailsAsync };
 }
-async function show(at: number) {
+const PINS = [6, 12];
+async function show(at: number, pins: readonly number[] = []) {
   const onSeek = vi.fn<(to: number) => void>();
   const { player } = fakePlayer();
   const strip = (moment: number) => (
-    <VideoStrip name="Sam" player={player} seconds={20} aspect={1} flipped={false} at={moment} onSeek={onSeek} />
+    <VideoStrip
+      name="Sam"
+      player={player}
+      seconds={20}
+      aspect={1}
+      flipped={false}
+      at={moment}
+      pins={pins}
+      clashes={[]}
+      onSeek={onSeek}
+      onPin={() => {}}
+      onHold={() => {}}
+    />
   );
   const { rerender } = render(strip(at));
   await act(async () => {});
@@ -131,7 +146,7 @@ describe('VideoStrip', () => {
     const { onSeek } = await show(8);
     fireEvent.click(screen.getByText('swipe up'));
     expect(onSeek).toHaveBeenLastCalledWith(8.5);
-    expect(phone.said).toEqual(['0:08.5']);
+    expect(phone.said).toEqual(['0:08.50']);
     expect(screen.getByLabelText('lineUp.moment Sam').dataset.value).toBeUndefined();
   });
 
@@ -142,7 +157,26 @@ describe('VideoStrip', () => {
     expect(onSeek).toHaveBeenLastCalledWith(7.5);
     move(7.5);
     expect(phone.said).toEqual([]);
-    expect(screen.getByLabelText('lineUp.moment Sam').dataset.value).toBe('0:07.5');
+    expect(screen.getByLabelText('lineUp.moment Sam').dataset.value).toBe('0:07.50');
+  });
+});
+
+describe('the lined-up moves on a strip', () => {
+  it('numbers them', async () => {
+    await show(8, PINS);
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('says between which ones a moment is', async () => {
+    phone.os = 'android';
+    const { move } = await show(8, PINS);
+    const value = () => screen.getByLabelText('lineUp.moment Sam').dataset.value;
+    expect(value()).toBe('0:08.00, lineUp.afterMove 1');
+    move(3);
+    expect(value()).toBe('0:03.00, lineUp.beforeFirst');
+    move(12);
+    expect(value()).toBe('0:12.00, lineUp.afterMove 2');
   });
 });
 
