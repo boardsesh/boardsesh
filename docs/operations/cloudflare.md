@@ -1919,6 +1919,31 @@ browser app share the choice. Embeds show no banner and send no product
 analytics; kiosks show no banner and use minimal operational telemetry.
 
 
+### Site icon and web app manifest
+
+www answers `/favicon.ico`, `/icon.png` and `/manifest.webmanifest` with
+`Cache-Control: public, max-age=86400`, so browsers and Cloudflare may each keep
+them for a day. The rule is in `packages/web/config/site-icon-headers.mjs`,
+which `next.config.mjs` adds to its `headers()`.
+
+- `.ico` and `.png` are on Cloudflare's
+  [default list of cached extensions](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/),
+  so the header is all the edge needs.
+- `.webmanifest` is not on that list. Without a cache rule that names the path,
+  only browsers keep the manifest.
+- A request with an `rsc` header does not get this `Cache-Control`. Next answers
+  `RSC: 1` with a 307 to `?_rsc`, and with a lifetime on it Cloudflare could keep
+  that redirect under the URL of the file. A cache rule for one of these paths
+  needs the same exclusion as the HTML rules:
+  `not (any(http.request.headers["rsc"][*] != ""))`.
+- The icon's link tag has a content hash in its query, so a new icon is a new
+  URL. A plain `/favicon.ico`, `/icon.png` and the manifest are at most a day
+  behind a deploy. To replace Cloudflare's copy sooner, purge the URL in the
+  dashboard: Caching, Configuration, Custom Purge.
+- A manifest from an earlier deploy keeps working. The icons it names have
+  permanent URLs on the static asset host; see
+  [static-assets.md](static-assets.md#recovery-and-retention).
+
 ### Anonymous marketing HTML (#8140)
 
 The `boardsesh:www-marketing-html-edge-cache` rule uses the exact paths in

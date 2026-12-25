@@ -58,6 +58,15 @@ Sentry.init({
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
   sendDefaultPii: false,
 
+  // All the default integrations except `BrowserSession`. That one is for release
+  // health, the share of visits to a web release without an error. It opens a
+  // session on every page view and every client-side navigation and closes the
+  // one before it, which is two requests each time, with or without an error. No
+  // alert, script or runbook here uses the web number. Errors, the 10% traces
+  // and logs come from other integrations and stay.
+  integrations: (defaultIntegrations) =>
+    defaultIntegrations.filter((integration) => integration.name !== 'BrowserSession'),
+
   // Browser page loads and client-side navigations. `browserTracingIntegration`
   // is already in @sentry/nextjs's client defaults (its `getDefaultIntegrations`
   // pushes it unless `__SENTRY_TRACING__` is explicitly false), so setting a
