@@ -42,7 +42,7 @@
   },
   "lineUp": {
     "title": "Allinea i movimenti",
-    "hint": "Ferma i due video sullo stesso movimento.",
+    "hint": "Fai scorrere ogni striscia fino allo stesso movimento.",
     "hintGhost": "Fermali sullo stesso movimento. Poi trascina il video trasparente finché le prese non combaciano.",
     "here": "Allinea qui",
     "linedUp": "Allineato",

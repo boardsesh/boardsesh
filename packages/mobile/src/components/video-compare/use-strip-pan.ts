@@ -58,6 +58,8 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
   const spot = useSharedValue(at * SECOND);
   const phase = useSharedValue(STILL);
   const from = useSharedValue(0);
+  /** This touch stopped a coasting strip, which is all it is for. */
+  const caught = useSharedValue(false);
   const isMoving = useRef(false);
   const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; to: number | null } | null>(null);
 
@@ -168,7 +170,8 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
     const drag = Gesture.Pan()
       .activeOffsetX([-4, 4])
       .onBegin(() => {
-        if (phase.value === COASTING) {
+        caught.value = phase.value === COASTING;
+        if (caught.value) {
           phase.value = CAUGHT;
           cancelAnimation(spot);
         }
@@ -210,14 +213,15 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
       });
     const tap = Gesture.Tap().onEnd(({ x, y }) => {
       const places = marks.map((time) => time * SECOND);
-      const mark = y <= MARK_DEPTH ? nearestStop(places, spot.value + x - width / 2, PIN_REACH) : -1;
+      const isOnMark = y <= MARK_DEPTH && !caught.value;
+      const mark = isOnMark ? nearestStop(places, spot.value + x - width / 2, PIN_REACH) : -1;
       if (mark !== -1) {
         runOnJS(hapticSelection)();
         runOnJS(onMark)(mark);
       }
     });
     return Gesture.Race(drag, tap);
-  }, [width, last, frame, marks, still, onMark, grab, rest, spot, phase, from]);
+  }, [width, last, frame, marks, still, onMark, grab, rest, spot, phase, from, caught]);
 
   return { gesture, spot, goTo };
 }

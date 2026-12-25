@@ -166,13 +166,16 @@ describe('a flick', () => {
   });
 
   it('stops under the next touch, right where it is', () => {
-    const { spot, onSeek, onHold, drag, lift } = strip();
+    const { spot, onSeek, onHold, onMark, drag, lift } = strip();
     drag(-64);
     lift(-600);
     spot.value = 12.52 * SECOND;
     fingers.pan.onBegin({});
     fingers.pan.onFinalize({});
     expect(onSeek).toHaveBeenLastCalledWith(mid(12.5));
+    // Also on a pin: the touch was for the strip.
+    fingers.tap.onEnd({ x: 120, y: 10 });
+    expect(onMark).not.toHaveBeenCalled();
     expect(onHold).toHaveBeenLastCalledWith(false);
   });
 

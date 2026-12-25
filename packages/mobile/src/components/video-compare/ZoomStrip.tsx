@@ -14,7 +14,7 @@ import type { VideoPlayer } from 'expo-video';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from './CompareText';
-import { formatFrame } from './format-clock';
+import { formatClock, formatFrame } from './format-clock';
 import { frameSecondsOf, lastFrameOf } from './frames';
 import { MovePin } from './MovePin';
 import { StripArrow } from './StripArrow';
@@ -23,7 +23,8 @@ import { StripTiles } from './StripTiles';
 import { useSpokenPlace } from './use-spoken-place';
 import { SECOND, useStripPan } from './use-strip-pan';
 
-const LINE = 3;
+/** With its dark edges, which keep it visible on a pale wall. */
+const LINE = 5;
 const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 
 type ZoomStripProps = {
@@ -109,7 +110,7 @@ export const ZoomStrip = memo(function ZoomStrip({
           {name}
         </CompareText>
         <CompareText variant="footnote" numeric color={storyColors.secondaryLabel}>
-          {formatFrame(at)}
+          {`${formatFrame(at)} / ${formatClock(seconds)}`}
         </CompareText>
       </View>
       <View style={styles.row}>
@@ -180,6 +181,8 @@ const styles = StyleSheet.create({
     bottom: -4,
     width: LINE,
     borderRadius: LINE / 2,
+    borderWidth: 1,
+    borderColor: storyColors.ground,
     backgroundColor: storyColors.progress,
   },
 });

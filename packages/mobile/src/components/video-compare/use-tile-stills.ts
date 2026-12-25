@@ -7,6 +7,9 @@ const NONE: Stills = new Map();
 /** Kept as long as the player, so lining up again doesn't read them again. */
 const kept = new WeakMap<VideoPlayer, Stills>();
 
+/** One frame that can't be read says little about the next. This many in a row do. */
+const GIVES_UP_AFTER = 3;
+
 type TileStills = {
   player: VideoPlayer;
   count: number;
@@ -39,16 +42,17 @@ export function useTileStills({ player, count, tileSeconds, height, middle, reac
       setRead({ player, stills });
     };
     const load = async () => {
-      for (let step = 0; step <= 2 * reach && current; step += 1) {
+      let failures = 0;
+      for (let step = 0; step <= 2 * reach && current && failures < GIVES_UP_AFTER; step += 1) {
         // 0, 1, -1, 2, -2 and so on.
         const index = middle + (step % 2 === 0 ? -step / 2 : (step + 1) / 2);
         if (index < 0 || index >= count || kept.get(player)?.has(index)) {
           continue;
         }
-        const [still] = await player.generateThumbnailsAsync([(index + 0.5) * tileSeconds], {
-          maxWidth: size * 2,
-          maxHeight: size,
-        });
+        const [still] = await player
+          .generateThumbnailsAsync([(index + 0.5) * tileSeconds], { maxWidth: size * 2, maxHeight: size })
+          .catch(() => []);
+        failures = still ? 0 : failures + 1;
         // Also when the line has moved on since: it is there now.
         if (still) {
           keep(index, still);
@@ -56,7 +60,7 @@ export function useTileStills({ player, count, tileSeconds, height, middle, reac
       }
     };
     // The strip still moves through the video without its pictures.
-    load().catch(() => {});
+    void load();
     return () => {
       current = false;
     };

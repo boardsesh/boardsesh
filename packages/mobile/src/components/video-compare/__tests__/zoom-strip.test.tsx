@@ -260,11 +260,19 @@ describe('the stills around the line', () => {
     expect([...result.current.keys()].sort((one, other) => one - other)).toEqual([13, 14, 15, 16, 17]);
   });
 
+  it('go on past one that can not be read', async () => {
+    const { player } = fakePlayer(async (at) => (at === 5.5 ? Promise.reject(new Error('unreadable')) : [still(at)]));
+    const { result } = renderHook(() => useTileStills(reading(player)));
+    await act(async () => {});
+    expect([...result.current.keys()]).toEqual([6, 4, 7, 3]);
+  });
+
   it('stay away on a video that can not be read', async () => {
-    const { player } = fakePlayer(() => Promise.reject(new Error('unreadable')));
+    const { player, generateThumbnailsAsync } = fakePlayer(() => Promise.reject(new Error('unreadable')));
     const { result } = renderHook(() => useTileStills(reading(player)));
     await act(async () => {});
     expect(result.current.size).toBe(0);
+    expect(generateThumbnailsAsync).toHaveBeenCalledTimes(3);
   });
 });
 

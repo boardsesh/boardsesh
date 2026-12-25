@@ -12,6 +12,8 @@ import { useTileStills } from './use-tile-stills';
 const NARROWEST = 24;
 /** Points of strip to read stills for on either side of the line. */
 const READ_AROUND = 1800;
+/** Between tiles, so a strip can be seen moving before its stills are there. */
+const GAP = 1;
 /** Half strips drawn on either side of the line. One is on screen, the rest is there before a flick is. */
 const DRAWN_AROUND = 3;
 
@@ -68,7 +70,7 @@ export const StripTiles = memo(function StripTiles({
       <Tile
         key={index}
         left={left}
-        width={Math.min(tileWidth, seconds * SECOND - left)}
+        width={Math.min(tileWidth - GAP, seconds * SECOND - left)}
         still={stills.get(index)}
         flipped={flipped}
       />
