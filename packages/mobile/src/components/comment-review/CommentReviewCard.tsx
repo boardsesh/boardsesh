@@ -100,7 +100,12 @@ export const CommentReviewCard = memo(function CommentReviewCard({
   const waitingHere = waitingOnCard(reports);
 
   return (
-    <ReviewCard readAs={`${item.commentUuid}:${item.upTo}`} state={state} isWorking={isWorking} choices={choices}>
+    <ReviewCard
+      readAs={`${item.commentUuid}:${item.upTo}:${postingStopped}`}
+      state={state}
+      isWorking={isWorking}
+      choices={choices}
+    >
       <ReviewedClimber
         climber={author}
         waitingReports={waitingReports}

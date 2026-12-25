@@ -170,6 +170,34 @@ const pick = (choice: string) => fireEvent.click(screen.getByRole('button', { na
 beforeEach(() => void decided.mockClear());
 afterEach(cleanup);
 
+/** The three queues that can stop a climber from posting, and one where another admin just did. */
+const stopped = [
+  <CommentReviewCard
+    {...people}
+    item={commentReviewItem({ postingStopped: true })}
+    isOpening={false}
+    onOpenPlace={nothing}
+    onRemove={nothing}
+    onKeep={decided}
+  />,
+  <ClimberReviewCard
+    {...people}
+    item={climberReviewItem({ postingStopped: true })}
+    onDealtWith={nothing}
+    onNothingToDo={decided}
+  />,
+  <VideoReviewCard
+    {...shared}
+    item={reviewItem({ postingStopped: true })}
+    onWatch={nothing}
+    onTakeDown={nothing}
+    onLeaveUp={decided}
+  />,
+].map((card, index) => {
+  const { queue, choice, read } = [queues[0]!, queues[1]!, queues[3]!][index]!;
+  return { queue, choice, read, card };
+});
+
 describe.each([
   ['iOS', IosMenu],
   ['Android', AndroidMenu],
@@ -199,6 +227,15 @@ describe.each([
       expect(decided.mock.calls).toEqual([[again.item]]);
     });
   });
+});
+
+it.each(stopped)('decides nothing in $queue once another admin stopped them from posting', ({ choice, read, card }) => {
+  menu.AppMenu = IosMenu;
+  const { rerender } = render(read.card);
+  openMenu();
+  rerender(card);
+  pick(choice);
+  expect(decided).not.toHaveBeenCalled();
 });
 
 it('decides for VoiceOver, which opens the iOS menu without a touch', () => {
