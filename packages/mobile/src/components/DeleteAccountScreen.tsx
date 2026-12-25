@@ -1,3 +1,4 @@
+import { useArchive } from '../lib/attempts/use-archive';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { AccessibleTextInput as TextInput } from './AccessibleTextInput';
 import { useTypographyStyles, type TypographyScale } from '../hooks/use-typography-styles';
@@ -69,6 +70,7 @@ export function DeleteAccountScreen() {
   // disabled until the auth provider unmounts this screen (redirect to login).
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const archive = useArchive();
   const infoQuery = useDeleteAccountInfo();
   const deleteAccount = useDeleteAccount();
 
@@ -170,6 +172,11 @@ export function DeleteAccountScreen() {
         contentContainerStyle={[styles.container, { paddingBottom: scrollBottomPadding + spacing[4] + keyboardHeight }]}
         keyboardShouldPersistTaps="handled"
       >
+        {archive ? (
+          <Text variant="body" accessibilityRole="alert">
+            {t('video:storage.account')}
+          </Text>
+        ) : null}
         {infoQuery.isLoading ? (
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footer}>
             {t('deleteAccount.dialog.checking')}

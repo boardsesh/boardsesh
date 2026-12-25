@@ -1,3 +1,4 @@
+import { ManageAttempts } from './ManageAttempts';
 import { FlashList } from '@shopify/flash-list';
 import { useIsFocused } from 'expo-router';
 import { PostHogMaskView } from 'posthog-react-native';
@@ -67,6 +68,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     void run(async () => {
       const { saved, total } = await importAttempts(archive, project);
       if (saved > 0) {
+        setSelected([]);
         setFilters({ thisLog: project.tickUuid !== null });
       }
       if (saved < total) {
@@ -90,10 +92,12 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const attach = useCallback(
     (tickUuid: string | null) => {
       void run(async () => {
-        for (const clip of selected) {
-          const session = tickUuid && tickUuid === project.tickUuid && project.sessionId;
-          await archive.update(clip.id, { tickUuid, ...(session ? { sessionId: session } : {}) });
-        }
+        const sessionId = tickUuid && tickUuid === project.tickUuid ? project.sessionId : null;
+        await archive.attach(
+          selected.map((clip) => clip.id),
+          tickUuid,
+          sessionId,
+        );
         setSelected([]);
         setAttaching(false);
       }, t('attempts.changeFailed'));
@@ -204,6 +208,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                       if (!working.current) {
                         setProblem(undefined);
                         setFilters({ thisLog: project.tickUuid !== null });
+                        setSelected([]);
                         setCamera(true);
                       }
                     }}
@@ -217,7 +222,15 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                   testID="import-attempts"
                 />
               </View>
-              <Filters angles={angles} fromLog={project.tickUuid !== null} filters={filters} setFilters={setFilters} />
+              <Filters
+                angles={angles}
+                fromLog={project.tickUuid !== null}
+                filters={filters}
+                setFilters={(nextFilters) => {
+                  setSelected([]);
+                  setFilters(nextFilters);
+                }}
+              />
             </View>
           }
           ListEmptyComponent={
@@ -244,6 +257,9 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                 />
               ) : null}
             </View>
+            {!busy ? (
+              <ManageAttempts archive={archive} selected={selected} run={run} clear={() => setSelected([])} />
+            ) : null}
             {selected.length <= 2 && !busy ? <AttemptCompare selected={selected} /> : null}
           </ScrollView>
         ) : null}

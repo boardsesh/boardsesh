@@ -717,7 +717,7 @@
     "cloud": "Cloud only",
     "both": "Device and cloud",
     "missing": "File missing",
-    "shared": "Shared",
+    "shared": "Submitted for beta",
     "linked": "In logbook",
     "private": "Your videos stay private until you choose to share. Select two to compare.",
     "angles": "All angles",
@@ -764,5 +764,21 @@
     "empty": "No other climber has posted beta for this climb yet.",
     "deleteBody": "The moves you lined up and any downloaded beta will go. Your private attempts stay in your library.",
     "missing": "Try selecting these videos again in My attempts. Check your connection for videos in your cloud."
+  },
+  "storage": {
+    "count": "Videos",
+    "provider": "Personal storage",
+    "projects": "By project",
+    "amount": "{{number}} · {{local}} here · {{cloud}} in personal storage",
+    "local": "Private videos are excluded from device backups. Export them before uninstalling.",
+    "review": "Open a project and select its send to review which tries to keep.",
+    "keepSelected": "Keep sends and selected tries",
+    "keepAll": "Keep everything",
+    "remove": "Delete from library",
+    "removeBody": "Permanently delete {{number}} device-only videos ({{size}})? Camera roll, synced videos and posted copies stay untouched.",
+    "removeFailed": "No more videos could be removed. Check which copies are on this device only.",
+    "export": "Export original",
+    "exportBody": "The original includes everything outside your trim and any recorded sound. Choose a private destination.",
+    "account": "Export private videos in Settings → Videos first. Deleting this account locks its library. Personal cloud files stay with your provider."
   }
 }

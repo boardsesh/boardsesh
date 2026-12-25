@@ -1,3 +1,5 @@
+import { parseTickTime } from '@boardsesh/profile-stats';
+import { attemptDate } from './attempt-view';
 import { PostHogMaskView } from 'posthog-react-native';
 import type { TFunction } from 'i18next';
 import { memo, useContext, useEffect, useMemo, useState } from 'react';
@@ -40,19 +42,28 @@ export const LogEntry = memo(function LogEntry({ ascent }: { ascent: LogbookGrou
     sessionId: ascent.sessionId ?? null,
     tickUuid: grouped ? null : ascent.uuid,
   };
-  return <Entry archive={archive} project={project} grouped={grouped ? ascent.groupItems : undefined} />;
+  return (
+    <Entry
+      archive={archive}
+      project={project}
+      climbedAt={ascent.climbedAt}
+      grouped={grouped ? ascent.groupItems : undefined}
+    />
+  );
 });
 
 function Entry({
   archive,
   project,
   grouped,
+  climbedAt,
 }: {
   archive: Archive;
   project: AttemptProject;
   grouped?: LogbookGroupUnit[];
+  climbedAt?: string;
 }) {
-  const { t } = useTranslation('video');
+  const { t, i18n } = useTranslation('video');
   const { brandColors, systemColors } = useTheme();
   const revision = useArchiveRevision();
   const { boardName, climbUuid, tickUuid } = project;
@@ -90,7 +101,16 @@ function Entry({
   return (
     <PostHogMaskView>
       <PressableSurface
-        accessibilityLabel={[title, project.climbName, location].filter(Boolean).join(', ')}
+        accessibilityLabel={[
+          title,
+          project.climbName,
+          climbedAt && attemptDate(parseTickTime(climbedAt).valueOf(), i18n.language),
+          t('compare.angle', { angle: project.angle }),
+          project.isMirror && t('attempts.mirror'),
+          location,
+        ]
+          .filter(Boolean)
+          .join(', ')}
         onPress={() => archive.current() && openAttempts(project, archive.owner)}
         style={styles.row}
         testID="open-my-attempts"

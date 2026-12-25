@@ -47,7 +47,7 @@ export function CompareControls({
         looping={view.loop !== null}
         disabled={!ready}
         onToggle={deck.toggle}
-        onNudge={deck.nudge}
+        onNudge={deck.stepFrame}
         onRate={(rate) => {
           deck.setRate(rate);
           onRateChange?.(rate);

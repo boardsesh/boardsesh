@@ -717,7 +717,7 @@
     "cloud": "Nur in der Cloud",
     "both": "Gerät und Cloud",
     "missing": "Datei fehlt",
-    "shared": "Geteilt",
+    "shared": "Als Beta eingereicht",
     "linked": "Im Routenbuch",
     "private": "Deine Videos bleiben privat, bis du sie teilst. Wähle zwei zum Vergleichen aus.",
     "angles": "Alle Winkel",
@@ -764,5 +764,21 @@
     "empty": "Für diesen Boulder hat noch niemand sonst eine Beta gepostet.",
     "deleteBody": "Die abgestimmten Züge und die heruntergeladene Beta werden gelöscht. Deine privaten Versuche bleiben in deiner Mediathek.",
     "missing": "Wähle die Videos unter „Meine Versuche“ erneut aus. Prüfe bei Videos in der Cloud deine Verbindung."
+  },
+  "storage": {
+    "count": "Videos",
+    "provider": "Persönlicher Speicher",
+    "projects": "Nach Projekt",
+    "amount": "{{number}} · {{local}} hier · {{cloud}} im eigenen Speicher",
+    "local": "Private Videos fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
+    "review": "Öffne ein Projekt und wähle die Begehung aus, um Versuche zu behalten.",
+    "keepSelected": "Begehungen und Auswahl behalten",
+    "keepAll": "Alle behalten",
+    "remove": "Aus der Mediathek löschen",
+    "removeBody": "{{number}} nur lokal gespeicherte Videos ({{size}}) endgültig löschen? Galerie, synchronisierte Videos und Beiträge bleiben erhalten.",
+    "removeFailed": "Keine weiteren Videos gelöscht. Prüfe, welche nur auf diesem Gerät sind.",
+    "export": "Original exportieren",
+    "exportBody": "Das Original enthält auch weggeschnittene Teile und den aufgenommenen Ton. Wähle ein privates Ziel.",
+    "account": "Exportiere deine privaten Videos unter Einstellungen → Videos. Nach dem Löschen ist die Mediathek gesperrt. Cloud-Dateien bleiben bei deinem Anbieter."
   }
 }

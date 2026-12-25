@@ -717,7 +717,7 @@
     "cloud": "Solo en la nube",
     "both": "Dispositivo y nube",
     "missing": "Falta el archivo",
-    "shared": "Compartido",
+    "shared": "Propuesto como beta",
     "linked": "En el logbook",
     "private": "Tus vídeos son privados hasta que decidas compartirlos. Elige dos para compararlos.",
     "angles": "Todos los ángulos",
@@ -764,5 +764,21 @@
     "empty": "Aún no hay vídeos de beta de otras personas para este bloque.",
     "deleteBody": "Se borrarán los movimientos alineados y la beta descargada. Tus intentos privados seguirán en tu biblioteca.",
     "missing": "Vuelve a elegir los vídeos en Mis intentos. Comprueba la conexión si están en la nube."
+  },
+  "storage": {
+    "count": "Vídeos",
+    "provider": "Almacenamiento personal",
+    "projects": "Por proyecto",
+    "amount": "{{number}} · {{local}} aquí · {{cloud}} en tu espacio",
+    "local": "Los vídeos privados se excluyen de las copias de seguridad del dispositivo. Expórtalos antes de desinstalar la app.",
+    "review": "Abre un proyecto y selecciona el encadene para elegir qué intentos guardar.",
+    "keepSelected": "Conservar encadenes e intentos seleccionados",
+    "keepAll": "Conservar todo",
+    "remove": "Eliminar de la biblioteca",
+    "removeBody": "¿Eliminar para siempre {{number}} vídeos solo de este dispositivo ({{size}})? Se conservan la galería, los vídeos sincronizados y las publicaciones.",
+    "removeFailed": "No se pudieron eliminar más vídeos. Comprueba cuáles están solo en este dispositivo.",
+    "export": "Exportar original",
+    "exportBody": "El original incluye todo lo recortado y el sonido grabado. Elige un destino privado.",
+    "account": "Primero exporta tus vídeos privados en Ajustes → Vídeos. Eliminar tu cuenta bloquea la biblioteca. Tu proveedor conserva los archivos en la nube."
   }
 }
