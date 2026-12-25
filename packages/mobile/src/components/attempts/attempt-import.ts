@@ -29,7 +29,7 @@ export async function saveTake(archive: Destination, project: AttemptProject, ur
 }
 
 export async function importAttempts(archive: Destination, project: AttemptProject) {
-  const picked = await pickVideos(10);
+  const picked = await pickVideos(10, { isWanted: () => archive.current() });
   // A camera-roll video can be years older than the active board session.
   const target = project.tickUuid ? project : { ...project, sessionId: null };
   try {
@@ -57,7 +57,7 @@ export async function importForReview(
   progress: (index: number, total: number) => void,
   active: () => boolean,
 ) {
-  const picked = await pickVideos(50);
+  const picked = await pickVideos(50, { isWanted: () => active() && archive.current() });
   const imported = new Set<string>();
   try {
     for (const [index, { uri }] of picked.entries()) {

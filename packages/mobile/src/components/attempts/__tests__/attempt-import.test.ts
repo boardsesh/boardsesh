@@ -46,7 +46,7 @@ describe('Saving recordings and imports', () => {
     picker.inspect.mockResolvedValueOnce(measured).mockResolvedValueOnce('unreadable');
     const log = { ...project, sessionId: 'old', tickUuid: 'tick' };
     expect(await importAttempts(archive, log)).toEqual({ saved: 2, total: 3 });
-    expect(picker.pick).toHaveBeenCalledWith(10);
+    expect(picker.pick).toHaveBeenCalledWith(10, { isWanted: expect.any(Function) });
     expect(archive.importVideo).toHaveBeenCalledTimes(2);
     expect(archive.importVideo).toHaveBeenLastCalledWith(
       log,
@@ -95,6 +95,23 @@ describe('Saving recordings and imports', () => {
 });
 
 describe('Selecting recordings for review', () => {
+  it('cancels queued picker requests on account switch or when leaving review', async () => {
+    const active = vi.fn().mockReturnValue(true);
+    picker.pick.mockResolvedValue([]);
+    await importAttempts(archive, project);
+    await importForReview({ ...archive, importForReview: vi.fn() }, vi.fn(), active);
+    const projectWanted = picker.pick.mock.calls[0][1].isWanted;
+    const reviewWanted = picker.pick.mock.calls[1][1].isWanted;
+    expect(projectWanted()).toBe(true);
+    expect(reviewWanted()).toBe(true);
+    active.mockReturnValue(false);
+    expect(reviewWanted()).toBe(false);
+    active.mockReturnValue(true);
+    archive.current.mockReturnValue(false);
+    expect(projectWanted()).toBe(false);
+    expect(reviewWanted()).toBe(false);
+  });
+
   it('retains an unknown filming time, handles a corrupt middle file and leaves originals alone', async () => {
     const stage = vi.fn().mockResolvedValueOnce({ id: 'one' }).mockResolvedValueOnce({ id: 'two' });
     const progress = vi.fn();
@@ -105,7 +122,7 @@ describe('Selecting recordings for review', () => {
       { uri: 'file:///library/last' },
     ]);
     const result = await importForReview({ ...archive, importForReview: stage }, progress, () => true);
-    expect(picker.pick).toHaveBeenCalledWith(50);
+    expect(picker.pick).toHaveBeenCalledWith(50, { isWanted: expect.any(Function) });
     expect(result).toEqual({ total: 3, imported: new Set(['one', 'two']) });
     expect(stage.mock.calls[0][0].recordedAt).toBeUndefined();
     expect(stage.mock.calls[1][0].recordedAt).toBe(1000);
