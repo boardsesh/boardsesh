@@ -7,6 +7,7 @@ import { db } from '../db/client';
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { socialCommentSubscriptions } from '../graphql/resolvers/social/comment-subscriptions';
 import { insertComment, socialCommentMutations } from '../graphql/resolvers/social/comments';
+import { en } from '../services/comment-filter/lists/en';
 import { acceptRules } from '../services/hosted-beta/rules';
 import { signedOut, viewer } from './helpers/climb-video-world';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
@@ -102,6 +103,17 @@ describe('comments on a video', () => {
     await expect(edit(uuid, 'Changed', newcomer)).rejects.toMatchObject(rules);
     // Reading asks for nothing.
     await expect(thread(id, newcomer)).resolves.toEqual(['Nice']);
+  });
+
+  it('go through the word filter, a new one and an edit, on a video that takes comments', async () => {
+    const id = await world.addVideo();
+    const { uuid } = await comment(id, as('stranger'), 'Nice');
+    // From the list, so that this file says nothing itself.
+    const refused = `Well climbed, ${en.refused[0]}`;
+    const words = refusedWith('COMMENT_WORDS_REFUSED');
+    await expect(comment(id, as('stranger'), refused)).rejects.toMatchObject(words);
+    await expect(edit(uuid, refused, as('stranger'))).rejects.toMatchObject(words);
+    await expect(written(id)).resolves.toEqual(['Nice']);
   });
 
   it('are closed to a climber who may not post any more', async () => {
