@@ -1,5 +1,5 @@
-// A leaf of pure functions with no imports, so `instrument.ts` can load it
-// before the OTel patching without pulling a driver in (same rule as `config`).
+// A leaf of pure functions, so `instrument.ts` can load it before the OTel
+// patching without pulling a driver in (same rule as `config`).
 //
 // Takes the values a query was called with out of everything sent to Sentry
 // (#9156) and leaves the SQL with its `$1` placeholders, which is what a failed
@@ -13,6 +13,8 @@
 // - Node, when the driver is handed the wrong type: `Received type number (42)`.
 //
 // The unsure case always loses text rather than keeping a value.
+
+import { redactExceptions } from './redact-exceptions';
 
 const REDACTED = '[redacted]';
 
@@ -36,9 +38,10 @@ const WORDING_AFTER_VALUE = 'out of range for type';
  * Quoted text Postgres prints after one of these words is the name of a thing in
  * the schema or the server. Any other quoted text is treated as a value. `near`
  * is a token of the SQL, but only at the end: elsewhere it can quote an input.
+ * `"x" is not a view` names a relation when that is the whole message.
  */
 const QUOTED_NAME =
-  /\b(?:aggregate|class|collation|column|constraint|cursor|database|encoding|extension|family|field|file|function|index|language|operator|parameter|partition|policy|portal|procedure|publication|record|reference|relation|role|savepoint|schema|segment|sequence|server|slot|statement|subscription|table|tablespace|trigger|type|user|view|window) "[\w$./-]{1,128}"|\bnear "[^"]{1,128}"$/g;
+  /\b(?:aggregate|class|collation|column|constraint|cursor|database|encoding|extension|family|field|file|function|index|language|operator|parameter|partition|policy|portal|privileges of the|procedure|publication|record|reference|relation|role|savepoint|schema|segment|sequence|server|slot|statement|subscription|table|table name|tablespace|trigger|type|user|view|window) "[\w$./-]{1,128}"|\bnear "[^"]{1,128}"$|^"[\w$./-]{1,128}"(?= is not an? (?:index|materialized view|sequence|table|view)$)/g;
 
 const KEY = 'Key (';
 const KEY_VALUES = ')=(';
@@ -159,32 +162,45 @@ export function redactQueryValues(text: string): string {
 
 type Rewrite = (text: string) => string;
 
+/** The part of Sentry's `EventHint` that has the live errors behind an event. */
+export type ErrorHint = { originalException?: unknown; syntheticException?: unknown };
+
 /** Bounds a cause chain with a cycle in it. Sentry itself links at most five. */
 const MAX_LINKED_ERRORS = 20;
+
+/** Every error an event can have been made from. */
+function linkedErrorsOf({ originalException, syntheticException }: ErrorHint): Array<Record<string, unknown>> {
+  const linkedErrors = new Set<Record<string, unknown>>();
+  const link = (candidate: unknown) => {
+    if (typeof candidate === 'object' && candidate !== null && linkedErrors.size < MAX_LINKED_ERRORS) {
+      linkedErrors.add(candidate as Record<string, unknown>);
+    }
+  };
+  [originalException, syntheticException].forEach(link);
+  // The loop also visits what is linked on the way.
+  for (const linkedError of linkedErrors) {
+    const { cause, originalError, errors } = linkedError;
+    // Sentry takes the first error out of a plain object that was captured.
+    const attached = linkedError instanceof Error ? errors : Object.values(linkedError);
+    [cause, originalError, ...(Array.isArray(attached) ? attached : [])].forEach(link);
+  }
+  return [...linkedErrors];
+}
 
 /**
  * The generic rewrite, plus the exact messages of the driver errors behind this
  * event. Knowing the error is Postgres's own covers any wording it has, wherever
  * the message was copied to, not only the ones `DRIVER_WORDING` lists.
  */
-function rewriteFor(originalException: unknown): Rewrite {
+function rewriteFor(linkedErrors: Array<Record<string, unknown>>): Rewrite {
   const driverMessages: Array<{ raw: string; safe: string }> = [];
-  const linkedErrors: unknown[] = [originalException];
-  for (let index = 0; index < linkedErrors.length && index < MAX_LINKED_ERRORS; index += 1) {
-    const linkedError = linkedErrors[index];
-    if (typeof linkedError !== 'object' || linkedError === null) {
-      continue;
-    }
-    const { message, cause, originalError, errors } = linkedError as Record<string, unknown>;
-    if (typeof message === 'string' && isDriverError(linkedError as Record<string, unknown>)) {
+  for (const linkedError of linkedErrors) {
+    const { message } = linkedError;
+    if (typeof message === 'string' && isDriverError(linkedError)) {
       const safe = redactDriverText(message, 'whole');
       if (safe !== message) {
         driverMessages.push({ raw: message, safe });
       }
-    }
-    linkedErrors.push(cause, originalError);
-    if (Array.isArray(errors)) {
-      linkedErrors.push(...errors.slice(0, MAX_LINKED_ERRORS));
     }
   }
   if (driverMessages.length === 0) {
@@ -251,7 +267,7 @@ function isPlainContainer(value: object): boolean {
  * Rewrite every string under `node` in place. Only plain objects and arrays are
  * walked: class instances (Sentry scopes) are never sent. Stack frames hold our
  * own source lines and paths, and Sentry groups on them, so they stay as they
- * are; `redactException` takes out the ones a value was mistaken for.
+ * are; `redactExceptions` takes out the ones a value was mistaken for.
  */
 function redactInPlace(node: object, rewrite: Rewrite, seen: WeakSet<object>): void {
   if (seen.has(node) || !isPlainContainer(node)) {
@@ -270,69 +286,6 @@ function redactInPlace(node: object, rewrite: Rewrite, seen: WeakSet<object>): v
     } else if (typeof value === 'object' && value !== null && key !== 'stacktrace') {
       redactInPlace(value, rewrite, seen);
     }
-  }
-}
-
-type StackFrame = { filename?: unknown; function?: unknown; lineno?: unknown };
-type EventException = { value?: unknown; stacktrace?: { frames?: unknown } };
-
-const SOURCE_PATH = /^(?:\/|node:|[A-Za-z]:[\\/]|[a-z][\w.+-]*:\/\/)/i;
-const UNNAMED_FUNCTIONS = new Set<unknown>([undefined, '?', '<anonymous>']);
-
-function decodeEscapes(escapes: string): string {
-  try {
-    return decodeURI(escapes);
-  } catch {
-    return escapes;
-  }
-}
-
-/**
- * Sentry reads the stack as text and takes any line with `at ` in it for a frame.
- * The message is in that text, so a value such as `see you at me@example.com`
- * becomes a frame with the address as its file name. This tells those frames
- * from real ones: `removed` is the text that was just taken out of the message.
- */
-function framesWithoutValues(frames: StackFrame[], removed: string, kept: string): StackFrame[] {
-  // The parser unwraps `(error: …)` and decodes file names, so look for every spelling.
-  const spellings = [removed, removed.replace(/\(error: (.*)\)/g, '$1')].flatMap((spelling) => [
-    spelling,
-    spelling.replace(/(?:%[0-9a-f]{2})+/gi, decodeEscapes),
-  ]);
-  const wasRemoved = (text: unknown) =>
-    typeof text === 'string' && spellings.some((spelling) => spelling.includes(text));
-  return frames.filter((frame) => {
-    const { filename, function: functionName, lineno } = frame;
-    if (typeof filename === 'string' && SOURCE_PATH.test(filename)) {
-      return !wasRemoved(filename);
-    }
-    if (!UNNAMED_FUNCTIONS.has(functionName) && wasRemoved(functionName)) {
-      return false;
-    }
-    if (filename === undefined || filename === '<anonymous>') {
-      return true;
-    }
-    // Not a file, so a line of the message. The SQL's own lines may stay.
-    return lineno === undefined && typeof filename === 'string' && kept.includes(filename);
-  });
-}
-
-function redactException(exception: EventException, rewrite: Rewrite): void {
-  const { value, stacktrace } = exception;
-  if (typeof value !== 'string') {
-    return;
-  }
-  const kept = rewrite(value);
-  if (kept === value) {
-    return;
-  }
-  exception.value = kept;
-  if (stacktrace && Array.isArray(stacktrace.frames)) {
-    let firstChange = 0;
-    while (value[firstChange] === kept[firstChange]) {
-      firstChange += 1;
-    }
-    stacktrace.frames = framesWithoutValues(stacktrace.frames as StackFrame[], value.slice(firstChange), kept);
   }
 }
 
@@ -372,23 +325,22 @@ function withoutText<TEvent extends object>(event: TEvent): TEvent {
 
 /**
  * Sentry `beforeSend` / `beforeSendTransaction` / `beforeSendSpan` step. Edits
- * the event in place and hands it back; tags, fingerprint and real stack frames
- * are left alone, so events group as they did.
+ * the event in place and hands it back. Real stack frames are left alone, and tags
+ * and fingerprints change only when a value is in one, so events group as they did.
  *
  * Never throws. A throw here would drop the event, and Sentry then reports the
  * thrown error without calling `beforeSend` again.
  */
-export function redactQueryValuesFromEvent<TEvent>(event: TEvent, hint?: { originalException?: unknown }): TEvent {
+export function redactQueryValuesFromEvent<TEvent>(event: TEvent, hint?: ErrorHint): TEvent {
   if (typeof event !== 'object' || event === null) {
     return event;
   }
   try {
-    const rewrite = rewriteFor(hint?.originalException);
+    const linkedErrors = linkedErrorsOf(hint ?? {});
+    const rewrite = rewriteFor(linkedErrors);
     const { exception } = event as { exception?: { values?: unknown } };
     if (Array.isArray(exception?.values)) {
-      for (const linkedException of exception.values as EventException[]) {
-        redactException(linkedException, rewrite);
-      }
+      redactExceptions(exception.values, linkedErrors, rewrite);
     }
     redactInPlace(event, rewrite, new WeakSet());
     return event;

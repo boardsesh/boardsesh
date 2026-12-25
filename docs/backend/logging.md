@@ -90,7 +90,8 @@ Rules behind it:
 
 - **When unsure, text goes.** The cut is at the first `params:`, because a value can contain newlines and `params:` too. SQL that has `params:` in a literal loses its tail. Quoted text in a Postgres message counts as a value unless it follows a word such as `column` or `constraint`. Any other Postgres detail, the context and the internal query are dropped whole.
 - **An attached error counts too.** Sentry copies an error's own fields into `extra`, contexts, breadcrumbs and log attributes, so `params`, `detail` and `where` are recognised by the shape of the object.
-- **Stack frames can come out of a value.** Sentry reads the stack as text, message included, and takes `see you at me@example.com` for a frame. Those frames are dropped. Real ones stay as they are, so issues group as before.
+- **Stack frames can come out of a value.** Sentry reads the stack as text, message included, and takes `see you at me@example.com` for a frame. The live error behind the event decides which frames are real: one stays when it is printed behind the message in the error's own stack, or in the SQL that is kept. So `Promise.all (index 1)` stays, and issues group as before. An event with a value but no live error (`captureEvent` by hand) loses its frames.
+- **The time has to grow in line with the text.** The hooks run synchronously, on text a climber can send: an import body goes up to 200 MB. A pattern that rescans the text from every match stops the whole replica. `redact-exceptions.test.ts` times the hook on long values made to provoke that, so add the new wording there when you add a pattern.
 - **It never throws.** If redaction itself fails, the event goes out without its text, as `Query value redaction failed`.
 - **The process logs are not covered.** `logger.error(message, err)` still prints the full error to stdout.
 

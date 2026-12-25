@@ -206,29 +206,15 @@ describe('redactQueryValuesFromEvent', () => {
     expect(event.extra.logMessage).toBe('x: "[redacted]" is not a valid thing');
   });
 
-  it('drops frames read out of a value and keeps the SQL lines and real frames', () => {
-    const comment = `see you at ${email}\n    at climb (/home/climber%20one/notes.txt:4:2)\nmeet at gym (native)\nat (error: /box/9) ${userId}`;
-    const { message } = new DrizzleQueryError('select\n  created_at = $1', [comment]);
-    const frames = [
-      { filename: 'node:internal/process/task_queues', function: 'processTicksAndRejections', lineno: 105 },
-      { filename: '<anonymous>', function: 'Array.map' },
-      { filename: '/app/packages/backend/src/graphql/yoga.ts', function: 'handle', lineno: 12, colno: 3 },
-    ];
-    const sqlFrame = { filename: '= $1', function: '?' };
-    const valueFrames = [
-      { filename: email, function: '?' },
-      { filename: '/home/climber one/notes.txt', function: 'climb', lineno: 4, colno: 2 },
-      { filename: '= $1', function: 'gym' },
-      { filename: 'rejoined by the parser', function: '?' },
-      { filename: `/box/9 ${userId}`, function: '?' },
-    ];
-    const event = {
-      exception: {
-        values: [{ type: 'Error', value: message, stacktrace: { frames: [...frames, ...valueFrames, sqlFrame] } }],
-      },
-    };
-    redactQueryValuesFromEvent(event);
-    expect(event.exception.values[0].stacktrace.frames).toEqual([...frames, sqlFrame]);
+  it.each([
+    'table name "ticks" specified more than once',
+    '"board_stats" is not a materialized view',
+    'remaining connection slots are reserved for roles with privileges of the "pg_use_reserved_connections" role',
+  ])('keeps the name in "%s"', (message) => {
+    const event = { exception: { values: [{ type: 'PostgresError', value: message }] } };
+    const originalException = Object.assign(new Error(message), { code: '42809', severity: 'ERROR' });
+    redactQueryValuesFromEvent(event, { originalException });
+    expect(event.exception.values[0].value).toBe(message);
   });
 
   it('survives cycles and never edits a class instance', () => {
