@@ -15,14 +15,20 @@ export const ALL_OF_IT: VideoLayout = { fit: 'fit', focusX: 0.5, focusY: 0.5 };
 /** Cutting off less than this share of a clip is nothing anyone sees, and thin black bars are. */
 const NEARLY = 0.02;
 
+const isLikeFrame = (aspect: number) => Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
+
+/**
+ * Whether a video fills a phone held upright, which one on a climb has to. The size is the one it is watched
+ * at, after rotation. The encoder has the same rule for the real file (`infra/video/encoder/source.py`).
+ */
+export const isFullScreenPortrait = ({ width, height }: Size): boolean => isLikeFrame(width / height);
+
 /**
  * A clip in the shape of the frame fills it. Any other shows whole, with room for stickers around it. An
  * untouched clip goes to Instagram as it was picked, so nothing here may cut a part off by itself.
  */
-export const defaultLayout = (aspect: number): VideoLayout => {
-  const isLikeFrame = Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
-  return isLikeFrame ? { ...ALL_OF_IT, fit: 'fill' } : ALL_OF_IT;
-};
+export const defaultLayout = (aspect: number): VideoLayout =>
+  isLikeFrame(aspect) ? { ...ALL_OF_IT, fit: 'fill' } : ALL_OF_IT;
 
 /** How a clip of this width over height sits in the frame. */
 export const layoutOf = ({ layout }: Pick<VideoEdit, 'layout'>, aspect: number): VideoLayout =>

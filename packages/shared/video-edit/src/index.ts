@@ -6,6 +6,7 @@ export {
   defaultLayout,
   DESIGN_FRAME,
   drawingOf,
+  isFullScreenPortrait,
   layoutOf,
   onTopOf,
   placeVideo,

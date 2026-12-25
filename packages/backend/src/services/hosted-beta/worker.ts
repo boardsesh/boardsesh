@@ -42,7 +42,7 @@ const serviceUnavailable = () =>
 async function askWorker<T>(
   id: string,
   action: Action,
-  body: { sizeBytes: number; edit?: VideoEdit } | { etags: string[] } | null,
+  body: { sizeBytes: number; edit?: VideoEdit; portraitOnly?: true } | { etags: string[] } | null,
   responseSchema: z.ZodType<T>,
 ): Promise<T | null> {
   const unavailable = serviceUnavailable();
@@ -91,12 +91,15 @@ export async function beginUpload(id: string, bytes: number) {
   return { id, partSize: PART_BYTES, urls: upload.partUrls };
 }
 
-/** Start or resume. Null when the Worker holds this id for another file, or was told to forget it. */
+/**
+ * Start or resume a video on a climb, which has to be 9:16. Null when the Worker holds this id for another file, or
+ * was told to forget it.
+ */
 export function beginEditedUpload(id: string, bytes: number, edit: VideoEdit) {
   return askWorker(
     id,
     'begin',
-    { sizeBytes: bytes, edit },
+    { sizeBytes: bytes, edit, portraitOnly: true },
     z.object({
       partUrls: partUrls(bytes),
       uploadedParts: z.array(z.number().int().min(1).max(partCount(bytes))),

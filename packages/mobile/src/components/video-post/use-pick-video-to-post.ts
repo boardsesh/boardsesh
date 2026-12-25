@@ -7,6 +7,7 @@ import { discardVideo } from '../../lib/video-compare/comparison-store';
 import { usableVideo } from '../../lib/video-compare/new-comparison';
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { MAX_BYTES } from '../../lib/video-post/video-post';
+import { shapeProblem, type ShapeProblem } from '../../lib/video-post/video-shape';
 import { useConfirm } from '../../providers/dialog-provider';
 import { pickVideos } from '../video-compare/pick-videos';
 import { openPostVideo } from './open-post-video';
@@ -15,7 +16,7 @@ import type { VideoPostTarget } from './video-post-target';
 /** After this the climber is told why it can take so long. */
 export const LONG_AFTER_MS = 5_000;
 
-type PickFailure = 'unreadable' | 'too-large' | 'error';
+type PickFailure = ShapeProblem | 'unreadable' | 'too-large' | 'error';
 
 /** Once through the picker. Resolves what went wrong, or null: also when the climber picked nothing. */
 async function pickOnce(target: VideoPostTarget, account: number): Promise<PickFailure | null> {
@@ -34,6 +35,11 @@ async function pickOnce(target: VideoPostTarget, account: number): Promise<PickF
     const bytes = keptVideos.sizeOf(asset.uri);
     if (!video || !bytes) {
       return 'unreadable';
+    }
+    // Before the size: trimming it would not help.
+    const wrongShape = shapeProblem(video);
+    if (wrongShape) {
+      return wrongShape;
     }
     // A build that can cut makes a smaller copy of it when it is posted.
     if (bytes > MAX_BYTES && !isVideoCutAvailable()) {
@@ -89,6 +95,16 @@ export function usePickVideoToPost() {
           isAuthCredentialGenerationCurrent(account) &&
           (await confirm({
             ...{
+              sideways: {
+                title: t('post.portraitTitle'),
+                message: t('post.sidewaysBody'),
+                confirmLabel: t('post.pickAnother'),
+              },
+              'not-portrait': {
+                title: t('post.portraitTitle'),
+                message: t('post.notPortraitBody'),
+                confirmLabel: t('post.pickAnother'),
+              },
               unreadable: { title: t('post.unreadable'), confirmLabel: t('post.pickAnother') },
               'too-large': {
                 title: t('post.tooLargeTitle'),

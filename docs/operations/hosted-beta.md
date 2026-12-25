@@ -49,7 +49,8 @@ introducing public sharing or a shared cache.
 | `poster.jpg`, `poster-small.jpg` | The cover at full size, and at 400 pixels on the short side |
 
 - Sizes are the short side: 360, 720 and 1080, never upscaled, with a long side up to 1920.
-  Portrait, landscape and square all work.
+  The encoder can do portrait, landscape and square. A video on a climb has to be
+  [full-screen portrait](#full-screen-portrait-only).
 - Every size has a keyframe each second and a constant 30 fps. A source of 48 fps or more
   keeps 60 fps on its largest size.
 - The MP4s hold the same encoded video as the HLS segments. There is no second encode.
@@ -70,10 +71,32 @@ for a failed one. Clips encoded before this existed have neither `media` nor MP4
 |---|---|
 | `too_long` | More than 61 seconds kept, or a source over 30 minutes. Up to 61 is accepted and cut at 60, because an exact cut measures a little longer |
 | `too_large` | Over 250 MiB, over 4096 pixels on a side or over 8.8 megapixels |
-| `unreadable` | Broken, not MP4 or MOV, not H.264 or HEVC, under 128 pixels, stretched pixels or over 480 fps |
+| `unreadable` | Broken, not MP4 or MOV, not H.264 or HEVC, under 128 pixels, stretched pixels or over 480 fps. A video on a climb that isn't [full-screen portrait](#full-screen-portrait-only) |
 | `no_video` | No video track, or a cut with no picture in it |
 | `timeout` | Seven minutes of encoding were not enough. Another attempt would not be either |
 | `internal` | Four attempts failed, or the stored upload had the wrong size |
+
+### Full-screen portrait only
+
+A video on a climb is 9:16, give or take 2% (#9141), so that it fills a phone held upright. 3:4, square, landscape
+and 9:19.5 are refused. There is no crop tool. Pilot clips and Compare tries take any shape.
+
+| Where | What happens |
+|---|---|
+| Right after picking, `use-pick-video-to-post.ts` | What a climber meets: why, and **Pick another**. `shapeProblem()` in `lib/video-post/video-shape.ts` decides |
+| The encoder, `require_portrait()` in `source.py` | The rule. It measures the real file |
+
+- Both go by the size after rotation. The phone's picker reads it from its own copy of the video, on both systems, and
+  fails when the file doesn't say. A size of zero is "We can't read that video", never "filmed sideways".
+- The app's sum is `isFullScreenPortrait()` in `@boardsesh/video-edit`, with the 2% of the editor's layout. The
+  encoder has a copy, and `hosted-beta-worker.test.ts` fails when the two differ.
+- The encoder allows two pixels more on each edge. A phone sends a smaller copy of a large file, with both edges cut
+  down to an even number: 1101x1920 passes in the app and arrives as 1080x1882.
+- `postClimbVideo` sends `portraitOnly` with `begin`, and the Durable Object keeps it for the encoder. A pilot clip
+  begins without it. So does a video that began before the Worker knew the rule: it goes on in any shape. An older
+  Worker ignores the field, so the backend can be out first.
+- The reason is `unreadable`, because apps from before the rule have words for that one: "We can't read this video.
+  Pick another."
 
 ### Videos on a climb
 
@@ -328,7 +351,8 @@ screen below adds to it.
   picked video over, which takes a minute for a long one or one in iCloud, the line above the videos and the
   **Filmed it?** row say so (`use-getting-words.ts`). After 5 seconds they also say why. The words take the
   place of others and the row keeps its height, so nothing under it moves when somebody cancels the picker. Only
-  the explanation can make a row taller, at a large text size or without a signal.
+  the explanation can make a row taller, at a large text size or without a signal. A video that isn't
+  [full-screen portrait](#full-screen-portrait-only) is turned down here, before the Post screen opens.
   "Already posted a reel?" under the videos opens a small sheet to paste a link.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
@@ -426,7 +450,8 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
   on Instagram, so there even an untouched name and grade is drawn in.
 - **The layout** starts on Fill only for a video in the shape of the frame, give or take 2%. Any other starts on
   Fit, because an untouched video goes to Instagram as it was picked, and the editor must not show it cut off
-  when it isn't. Picking Fill for a 3:4 video is a change, and is drawn.
+  when it isn't. Picking Fill for a 3:4 video is a change, and is drawn. The picker lets only the first kind
+  through now (#9141), so for a new video this tab moves 2% at most.
 - **Fingers** move stickers on the UI thread. React hears of a drag when it starts and when it ends. Every drag,
   pinch and turn has buttons too, and a screen reader gets them as named actions on the sticker.
 - **Undo** goes back to how the editor was opened, and opens the tab of what it took back. Quick taps on one
@@ -872,8 +897,8 @@ The owner decides about the two that are missing before step 6 of
 
 1. With the flag off, check a climb's Beta Videos and its **+**, the profile shelf and See all. They
    show links and add links, as before.
-2. Enable one tester. Post a portrait video larger than 8 MiB. Leave the app and come back, and follow its
-   card until it is live.
+2. Enable one tester. Pick a video that was filmed sideways: the app says so and offers the picker again. Then
+   post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed and with a cover from the middle. The line under the bar counts up. Cancel once,
    go to another app once, then let it finish. The cover on the climb is the picture that was picked. Share it to
    Instagram as well.
