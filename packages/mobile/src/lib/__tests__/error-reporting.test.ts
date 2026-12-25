@@ -32,6 +32,10 @@ class BrowserBackendConsumerError extends Error {
 const mockedCaptureToSentry = vi.mocked(captureToSentry);
 const mockedAddBreadcrumbToSentry = vi.mocked(addBreadcrumbToSentry);
 
+// What a failed request is by the time it leaves (graphql/without-request.test.ts has the whole of that).
+const failed = (why: string): unknown => expect.objectContaining({ message: `GraphQL request failed: ${why}` });
+const groupOf = (why: string) => ['graphql-request-failed', 'unknown', why];
+
 afterEach(() => {
   mockedCaptureToSentry.mockClear();
   mockedAddBreadcrumbToSentry.mockClear();
@@ -128,9 +132,10 @@ describe('reportHandledError', () => {
       },
     });
     reportHandledError(insertFailed, { tags: { source: 'react-query', kind: 'mutation' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(insertFailed, {
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed('BETA_LINK_INSERT_FAILED'), {
       level: 'error',
       tags: { source: 'react-query', kind: 'mutation' },
+      fingerprint: groupOf('BETA_LINK_INSERT_FAILED'),
     });
   });
 
@@ -190,9 +195,10 @@ describe('reportHandledError', () => {
       },
     });
     reportHandledError(unusable, { tags: { source: 'react-query', kind: 'mutation' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(unusable, {
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed('BOARD_DUPLICATE_CONFIG'), {
       level: 'error',
       tags: { source: 'react-query', kind: 'mutation' },
+      fingerprint: groupOf('BOARD_DUPLICATE_CONFIG'),
     });
   });
 
@@ -209,9 +215,10 @@ describe('reportHandledError', () => {
       },
     });
     reportHandledError(rateLimited, { tags: { source: 'react-query', kind: 'query' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(rateLimited, {
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed('RATE_LIMITED'), {
       level: 'warning',
       tags: { source: 'react-query', kind: 'query', rate_limited: true },
+      fingerprint: groupOf('RATE_LIMITED'),
     });
   });
 
@@ -236,8 +243,10 @@ describe('reportHandledError', () => {
     expect(mockedCaptureToSentry).not.toHaveBeenCalled();
     expect(observeReport).not.toHaveBeenCalled();
     reportError(rateLimited);
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(rateLimited, undefined);
-    expect(observeReport).toHaveBeenCalledWith(rateLimited);
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed('RATE_LIMITED'), {
+      fingerprint: groupOf('RATE_LIMITED'),
+    });
+    expect(observeReport).toHaveBeenCalledWith(failed('RATE_LIMITED'));
     resetObserveRuntimeForTests();
   });
 
@@ -267,9 +276,10 @@ describe('reportHandledError', () => {
       },
     };
     reportHandledError(mixedError);
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(mixedError, {
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed('RATE_LIMITED'), {
       level: 'warning',
       tags: { rate_limited: true },
+      fingerprint: groupOf('RATE_LIMITED'),
     });
     expect(mockedAddBreadcrumbToSentry).not.toHaveBeenCalled();
   });
@@ -288,7 +298,8 @@ describe('reportHandledError', () => {
       },
     });
     reportHandledError(validationFailed, { tags: { source: 'react-query', kind: 'query' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(validationFailed, {
+    const message = 'GRAPHQL_VALIDATION_FAILED: Cannot query field "otaPreviewChannels" on type "Query".';
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed(message), {
       level: 'warning',
       tags: { source: 'react-query', kind: 'query', schema_mismatch: true },
       fingerprint: ['graphql-validation-failed', 'Cannot query field "otaPreviewChannels" on type "Query".'],
@@ -436,36 +447,17 @@ describe('reportHandledError', () => {
     });
   });
 
-  it('reports an HTTP error at error level', () => {
-    const serverError = Object.assign(new Error('Internal Server Error'), { response: { status: 500 } });
+  it.each([
+    ['a server error', { status: 500 }, 'status 500'],
+    ['an HTTP error', { status: 400 }, 'status 400'],
+    ['a nested GraphQL status', { errors: [{ message: 'invalid input', extensions: { code: 400 } }] }, '400'],
+  ])('reports %s at error level, even when its message resembles NSURL prose', (_what, response, why) => {
+    const serverError = Object.assign(new Error('The connection has timed out unexpectedly.'), { response });
     reportHandledError(serverError, { tags: { source: 'react-query', kind: 'mutation' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(serverError, {
+    expect(mockedCaptureToSentry).toHaveBeenCalledWith(failed(why), {
       level: 'error',
       tags: { source: 'react-query', kind: 'mutation' },
-    });
-  });
-
-  it('reports an HTTP error even when its message resembles NSURL prose', () => {
-    const serverError = Object.assign(new Error('The connection has timed out unexpectedly.'), {
-      response: { status: 400 },
-    });
-    reportHandledError(serverError, { tags: { source: 'react-query', kind: 'mutation' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(serverError, {
-      level: 'error',
-      tags: { source: 'react-query', kind: 'mutation' },
-    });
-  });
-
-  it('reports a nested GraphQL status even when its message resembles NSURL prose', () => {
-    const serverError = Object.assign(new Error('The connection has timed out unexpectedly.'), {
-      response: {
-        errors: [{ message: 'invalid input', extensions: { code: 400 } }],
-      },
-    });
-    reportHandledError(serverError, { tags: { source: 'react-query', kind: 'mutation' } });
-    expect(mockedCaptureToSentry).toHaveBeenCalledWith(serverError, {
-      level: 'error',
-      tags: { source: 'react-query', kind: 'mutation' },
+      fingerprint: groupOf(why),
     });
   });
 
