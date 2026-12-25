@@ -168,6 +168,7 @@ vi.mock('../../db/use-offline-schema-ready', () => ({ useOfflineSchemaReady: () 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
   AccessibilityInfo: { announceForAccessibility: () => {} },
+  Platform: { OS: 'ios' },
   Pressable: () => null,
   View: () => null,
   StyleSheet: {

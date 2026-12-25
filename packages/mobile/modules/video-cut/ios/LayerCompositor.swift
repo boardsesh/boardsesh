@@ -1,20 +1,26 @@
 import AVFoundation
 import CoreImage
 
-/// The first frame of an HDR clip, in BT.709.
+/// The first frame of an HDR clip, in BT.709. It comes up at the start, or behind the opening.
 ///
 /// AVFoundation gives a compositor BT.709 from the second frame on, but the first one as it is stored,
 /// only labelled BT.709. Drawn like that it flashes. AVAssetReader converts the first frame too, and to
 /// the same colours as the rest.
-struct OpeningFrame {
+struct FirstFrame {
     let picture: CVPixelBuffer
     /// When the second frame comes up.
     let until: CMTime
 
+    /// Frame times are rounded to the file's own clock, so allow for less than half a frame.
+    private static let clockSlack = CMTime(value: 1, timescale: 2_000)
+
     /// nil for a clip that is not HDR.
-    static func read(_ track: AVCompositionTrack, of composition: AVComposition) async throws -> OpeningFrame? {
+    static func read(
+        _ track: AVCompositionTrack, of composition: AVComposition, at start: CMTime
+    ) async throws -> FirstFrame? {
         guard try await track.load(.mediaCharacteristics).contains(.containsHDRVideo) else { return nil }
         let reader = try AVAssetReader(asset: composition)
+        reader.timeRange = CMTimeRange(start: start, end: composition.duration)
         let frames = AVAssetReaderTrackOutput(track: track, outputSettings: LayerCompositor.sourceFormat.merging([
             AVVideoColorPropertiesKey: [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -25,43 +31,51 @@ struct OpeningFrame {
         reader.add(frames)
         reader.startReading()
         defer { reader.cancelReading() }
-        guard let first = frames.copyNextSampleBuffer(), let picture = CMSampleBufferGetImageBuffer(first) else {
+        var first: CVPixelBuffer?
+        while let sample = frames.copyNextSampleBuffer() {
+            guard let picture = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let time = CMSampleBufferGetPresentationTimeStamp(sample)
+            // A reader may begin with what was on screen just before.
+            if let first, time > start + clockSlack { return FirstFrame(picture: first, until: time) }
+            first = picture
+        }
+        guard let first else {
             throw reader.error ?? VideoCutError.cut("The first frame of the video could not be read")
         }
-        let second = frames.copyNextSampleBuffer().map(CMSampleBufferGetPresentationTimeStamp)
-        return OpeningFrame(picture: picture, until: second ?? .positiveInfinity)
+        return FirstFrame(picture: first, until: .positiveInfinity)
     }
 }
 
-/// The whole cut as one instruction for `LayerCompositor`.
+/// A stretch of the cut for `LayerCompositor`: the clip with its layers, or the opening before it.
 final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
     let timeRange: CMTimeRange
     let enablePostProcessing = false
     /// Layers come and go between two frames of a still picture, so no frame may be reused.
     let containsTweening = true
+    /// None for the opening: it covers the whole frame.
     let requiredSourceTrackIDs: [NSValue]?
     let passthroughTrackID = kCMPersistentTrackID_Invalid
 
-    fileprivate let track: CMPersistentTrackID
+    fileprivate let track: CMPersistentTrackID?
     fileprivate let clipSize: CGSize
     fileprivate let toFrame: CGAffineTransform
     fileprivate let frame: CGSize
     fileprivate let painter: LayerPainter
-    fileprivate let opening: OpeningFrame?
+    fileprivate let first: FirstFrame?
 
     /// `toFrame` moves the clip, `clipSize` large as stored, to its place in the finished frame, both from the top left.
     init(
-        timeRange: CMTimeRange, track: CMPersistentTrackID, clipSize: CGSize, toFrame: CGAffineTransform,
-        frame: CGSize, painter: LayerPainter, opening: OpeningFrame?
+        timeRange: CMTimeRange, track: CMPersistentTrackID?, clipSize: CGSize, toFrame: CGAffineTransform,
+        frame: CGSize, painter: LayerPainter, first: FirstFrame?
     ) {
         self.timeRange = timeRange
         self.track = track
-        requiredSourceTrackIDs = [NSNumber(value: track)]
+        requiredSourceTrackIDs = track.map { [NSNumber(value: $0)] } ?? []
         self.clipSize = clipSize
         self.toFrame = toFrame
         self.frame = frame
         self.painter = painter
-        self.opening = opening
+        self.first = first
     }
 }
 
@@ -84,7 +98,7 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
         kCVPixelBufferMetalCompatibilityKey as String: true,
     ]
-    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `OpeningFrame`.
+    // Without a claim to HDR support AVFoundation hands over HDR clips as BT.709, all but `FirstFrame`.
     let sourcePixelBufferAttributes: [String: any Sendable]? = sourceFormat
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
@@ -103,11 +117,27 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
 
     private func compose(_ request: AVAsynchronousVideoCompositionRequest) throws -> CVPixelBuffer {
         guard let edit = request.videoCompositionInstruction as? LayerInstruction,
-              let source = edit.opening.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
-                ?? request.sourceFrame(byTrackID: edit.track),
               let output = request.renderContext.newPixelBuffer()
-        else { throw VideoCutError.cut("A frame of the video could not be read") }
+        else { throw VideoCutError.cut("A frame of the video could not be drawn") }
         let bounds = CGRect(origin: .zero, size: edit.frame)
+        let black = CIImage(color: .black).cropped(to: bounds)
+        let video = try edit.track.map {
+            try clip(from: $0, of: edit, for: request, in: bounds).composited(over: black)
+        } ?? black
+        let layers = try edit.painter.picture(at: request.compositionTime.seconds)
+        let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
+        context.render(image, to: output, bounds: bounds, colorSpace: nil)
+        return output
+    }
+
+    /// The clip in its place.
+    private func clip(
+        from track: CMPersistentTrackID, of edit: LayerInstruction,
+        for request: AVAsynchronousVideoCompositionRequest, in bounds: CGRect
+    ) throws -> CIImage {
+        guard let source = edit.first.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
+            ?? request.sourceFrame(byTrackID: track)
+        else { throw VideoCutError.cut("A frame of the video could not be read") }
         // A clip can store more of the picture than players show. `clipSize` is only the part they show.
         let shown = CVImageBufferGetCleanRect(source)
         let clip = CIImage(cvPixelBuffer: source, options: Self.raw).cropped(to: shown)
@@ -118,13 +148,8 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
             tx: 0, ty: edit.clipSize.height
         ).concatenating(edit.toFrame).concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height))
         // Stretched past its edges first, or the outer pixels would blend with nothing and darken.
-        let video = clip.clampedToExtent()
+        return clip.clampedToExtent()
             .transformed(by: place, highQualityDownsample: true)
             .cropped(to: clip.extent.applying(place).integral.intersection(bounds))
-            .composited(over: CIImage(color: .black).cropped(to: bounds))
-        let layers = try edit.painter.picture(at: (request.compositionTime - edit.timeRange.start).seconds)
-        let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
-        context.render(image, to: output, bounds: bounds, colorSpace: nil)
-        return output
     }
 }

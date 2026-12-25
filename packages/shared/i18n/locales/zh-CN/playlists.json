@@ -204,7 +204,7 @@
         "description": "你保存下来、以后再来爬的线路。",
         "empty": {
           "title": "还没有留待稍后的线路",
-          "supporting": "在 Beta 视频上点按“稍后攀爬”，线路会留在这里，直到你完攀。",
+          "supporting": "从 Beta 视频或别人的完攀记录中保存线路。它会留在这里，直到你完攀。",
           "sentTitle": "你保存的线路都已完攀",
           "sentSupporting": "删除完攀记录后，对应线路会回到这里。",
           "notOnPhoneTitle": "你保存的线路不在这部手机上",

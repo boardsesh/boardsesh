@@ -23,13 +23,16 @@ import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
 import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair';
+import { startContributionPoints } from './services/contribution-points/worker';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
+import { startReferralSweep } from './services/referrals/sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
 import { startHostedBetaCleanup } from './services/hosted-beta/lifecycle';
 import { startCompStaleSweep } from './services/comp-stale-sweep';
 import { startCompLogbookWorker } from './services/comp-logbook/worker';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
+import { startContributionPointsFlagRefresh } from './services/contribution-points/read-flag';
 import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
 import { startPlaylistGradeSummaryRefresh } from './services/playlist-grade-summary-refresh';
 import { startPartnerOAuthSweep } from './services/partner-oauth-sweep';
@@ -85,6 +88,11 @@ async function main() {
   // without waiting starts: the server's mutations and the push worker
   // (services/directory-reports-flag.ts). Kept warm from here on. Never throws.
   await startDirectoryReportsFlagRefresh();
+  // The same for `contribution-points`: Codex's referral writes read it
+  // without waiting (contributors). Also `contribution-points-public` and
+  // `contribution-points-public-signed-out`, kept warm the same way, so a
+  // profile that selects the public rung rarely waits on PostHog for them.
+  await startContributionPointsFlagRefresh();
   // One line saying whether new partner app registration starts open or
   // paused, and why (services/partner-registration-flag.ts). Never throws.
   await logPartnerRegistrationStateAtBoot();
@@ -111,6 +119,11 @@ async function main() {
   await startMoonBoardOpinionRepair(jobQueue).catch(() => {
     logger.error('[MoonBoardOpinions] Could not register the repair job');
   });
+  // Not fatal: without the worker no contribution points are written; its cursor
+  // waits, and the next replica that registers it catches up from there.
+  await startContributionPoints(jobQueue).catch((error: unknown) => {
+    logger.error('[ContributionPoints] Could not register the worker', { error });
+  });
   // Not fatal: without the sweep, reports wait for the next replica that
   // registers it: no reminders, no hand-off to the admin queue, no digest.
   await startDirectoryReportSweep(jobQueue).catch((error: unknown) => {
@@ -120,6 +133,9 @@ async function main() {
   // push until a replica registers it. The imports themselves are unaffected.
   await startLogbookArrivalSweep(jobQueue).catch((error: unknown) => {
     logger.error('[LogbookArrival] Could not register the sweep job', { error });
+  });
+  await startReferralSweep(jobQueue).catch((error: unknown) => {
+    logger.error('Could not schedule referral progress checks', { error });
   });
   // Not fatal: without it no year recap push goes out until a replica registers it.
   await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {

@@ -111,6 +111,7 @@ afterEach(async () => {
   // Synthetic board — tear down every table we seed (FK-safe order).
   await db.execute(sql`DELETE FROM boardsesh_ticks WHERE board_type = ${BOARD}`);
   await db.execute(sql`DELETE FROM board_beta_links WHERE board_type = ${BOARD}`);
+  await db.execute(sql`DELETE FROM contribution_dirty WHERE group_key LIKE ${`beta:${BOARD}:%`}`);
   await db.execute(sql`DELETE FROM board_climb_holds WHERE board_type = ${BOARD}`);
   await db.execute(sql`DELETE FROM board_climb_stats WHERE board_type = ${BOARD}`);
   await db.execute(sql`DELETE FROM board_climb_stats_history WHERE board_type = ${BOARD}`);
@@ -251,6 +252,10 @@ describe('aurora import — #3540 clear preserves Boardsesh-owned data', () => {
     expect(list).toHaveLength(1);
     expect(list[0]?.link).toBe('https://instagram.example/boardsesh-beta');
     expect(list[0]?.createdBy).toBe(OWNER_ID);
+    // The cleared upstream row competed for first beta on u1 (#8409), so the climb is replanned.
+    expect(
+      await scalar(sql`SELECT count(*)::int AS n FROM contribution_dirty WHERE group_key = ${`beta:${BOARD}:u1`}`),
+    ).toBe(1);
   });
 
   it('self-heals boardsesh_ascensionist_count from surviving ticks after clear + upstream-only reinsert', async () => {

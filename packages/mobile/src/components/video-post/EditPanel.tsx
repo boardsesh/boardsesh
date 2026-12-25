@@ -21,7 +21,10 @@ export type EditPlayback = {
   canPlay: boolean;
   playhead: SharedValue<number>;
   toggle: () => void;
+  /** In front of the trim is the board before the video, while that shows. */
   look: (atMs: number, isDone: boolean) => void;
+  /** Whether a board that goes before the video plays along. */
+  showCard: (isOn: boolean) => void;
 };
 
 type EditPanelProps = {

@@ -260,18 +260,25 @@ climber's doing.
 
 ### Watching videos on a climb
 
-`climbVideos` lists the videos on a climb, `userVideos` those of one climber, and
-`climbVideoPlayback` gives the links to one. With the watching switch off, the lists are empty and there are
-no links. Beta links, `betaLinks` and the pilot screens are not affected.
+| Query | Gives |
+|---|---|
+| `climbVideos` | The videos on a climb |
+| `userVideos` | Those of one climber |
+| `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
+| `climbVideoPlayback(id)` | The links to one |
+| `climbVideoPlaybacks(ids)` | The links to at most 10, for a player that swipes. No app screen uses it yet |
 
-One condition decides who may watch, for the lists and for the links: `climbVideoWatchableCondition`
+With the watching switch off, the lists are empty, `climbVideo` is null and there are no links. Beta links,
+`betaLinks` and the pilot screens are not affected.
+
+One condition decides who may watch, for all five: `climbVideoWatchableCondition`
 in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
 
 | Video | Who may watch |
 |---|---|
 | Of a normal account | Everyone who can open the climb |
 | Of a private account | Approved followers |
-| On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name and the grade of the climb, to delete it |
+| On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name, the layout and the grade of the climb, to delete it |
 | On a climb that is hidden, unlisted, a draft or withdrawn | Its climber. On a spray wall, drafts are shared with everyone who can see the wall |
 | Being checked or taken down (`hidden_at`) | Its climber. Admins see it in their queue only |
 | Reported by the viewer | Everyone else as above. Never again the climber who reported it |
@@ -282,10 +289,16 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
   or a follower counts from then on. **Links that are out keep working until they end**, at most two
   hours, except after a delete or a take-down.
 - `climbVideoPlayback` gives the same `CLIMB_VIDEO_UNAVAILABLE` for a video that is private, one that
-  failed and one that never was.
+  failed and one that never was. `climbVideo` is null and `climbVideoPlaybacks` leaves the video out, for the same
+  reasons and also without saying which. An id that is no video id counts as one that never was. More than 10 ids
+  is an error, before anything is looked up.
+- A climber gets their own video from `climbVideo` in every state, also failed or taken down, as in the lists.
+- `layoutId` on a video is the climb's, so the app can open the climb from a profile without having that board on
+  the phone. For a Spraywall it is the wall. It is null when the viewer can't open the climb, like the name.
 - A list is one database query, and one more for the boards when a video in it has one. The backend signs the
-  links itself, so no list and no link waits for the Worker.
-- The two lists together answer 300 times a minute, and `climbVideoPlayback` 120 times. That is per account, or per
+  links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
+- The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
+  `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
   IP address for somebody who is signed out, so all signed-out phones at one gym can share it. It keeps
   the database free. It doesn't stop somebody from collecting videos that are public anyway: the signature is for all
   files of one video, so the link to a cover opens the video too.
@@ -389,15 +402,34 @@ screen below adds to it.
   without a signal still shows the ways in. Every way out of the account deletes it.
 - **Ways in.** **+** on Beta Videos opens the phone's own picker, with no sheet before it. The Logbook
   row gets **Add video** for 7 days after a log. ⋯ → **Add beta video** on a climb goes to the picker too,
-  from any list. For whoever can't post here, both still open the sheet for links. While the phone hands the
-  picked video over, which takes a minute for a long one or one in iCloud, the line above the videos and the
-  **Filmed it?** row say so (`use-getting-words.ts`). After 5 seconds they also say why. The words take the
-  place of others and the row keeps its height, so nothing under it moves when somebody cancels the picker. Only
-  the explanation can make a row taller, at a large text size or without a signal. A video that isn't
-  [full-screen portrait](#full-screen-portrait-only) is turned down here, before the Post screen opens.
+  from any list. For whoever can't post here, both still open the sheet for links.
   "Already posted a reel?" under the videos opens a small sheet to paste a link. A video shared from
   Photos opens **Which climb?** first
   ([Sharing a video to Boardsesh](../product/instagram-stories-sharing.md#sharing-a-video-to-boardsesh)).
+- **Getting the video.** The phone hands a video over once all of it is copied, which takes a minute for a long
+  one or one in iCloud (#9185). So the Post screen opens before the picker does, and the picker closes on it
+  (`pickVideoToPost`, `use-pick-video-to-post.ts`). It says what the phone is doing, has **Cancel**, and goes on
+  into Post when the video is there. The phone doesn't say how far it is, so there is no percentage.
+  - The screen is see-through until the picker covers it, so whoever goes back in the picker is on the climb
+    and saw nothing else. The phone doesn't say when its picker is there or gone: `behind-the-picker.ts` has the
+    times that stand in for that. On an iPhone the picker is full screen here, because a card can be pulled down
+    to see what is under it.
+  - Until then the mini player, the pills and the board art under it have to stay too. Whatever goes by the route
+    to know what a climber sees asks `useSegmentsInSight()` (`lib/see-through-screen.ts`) instead of
+    `useSegments()`.
+  - The picker can't open first and the screen under it later. iOS closes a picker for any screen that opens, and
+    never tells whoever waits for it. So another screen on top of this one ends the pick on an iPhone.
+  - The copy can't be stopped. After **Cancel**, signing out or a video shared from Photos it goes on, and its file
+    is deleted when it comes.
+  - Android opens its picker from the same line that it copies in, so a picker asked for during a copy comes up
+    after it, wherever the climber is by then. Every pick waits for its place in that line first, and then for the
+    app to be in front (`pickerIsFree` in `video-compare/pick-videos.ts`). The Post screen says so after a second.
+    A pick from Compare is dropped when its screen goes away meanwhile. One that starts from a dialog of a
+    screen that is gone already still opens.
+  - Android can restart the app's screen behind its picker. That pick never gets an answer, and expo-image-picker
+    turns the next one down at once. `pickVideos` asks once more then.
+  - A video that isn't [full-screen portrait](#full-screen-portrait-only), can't be read or is too large is turned
+    down here, with **Pick another**.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
   **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It
@@ -519,6 +551,14 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
 - **The board** is always on top, so nothing covers the climb. A video has at most one. There is none on a
   Spraywall, because that art is someone's own wall. Grade and angle have a line of their own, and get
   smaller before they would be cut.
+- **The board before the video** (#9186). "Before" is a time only the board has. It then fills the screen for 1, 2,
+  3 or 5 seconds, drawn as in the player by `BoardCard`, and the video and its sound start after it. The
+  sticker keeps its place for when it goes back on the video. Only `canOpenVideo()` offers it: a store build
+  that has the exporter but not `openWith` shows the other three times.
+  - The preview plays it on Stickers, Text and Layout. No player has footage for it, so `useCardClock` keeps the
+    time there. The playhead is in front of the trim meanwhile, from the start minus the card.
+  - It makes the copy longer: `drawnLength()`. A video of 59 to 60 seconds then no longer fits in Reels. Nothing
+    is cut off for that. The editor and Post say to trim it, and On its way offers the video without it.
 - **An untouched first sticker** is not drawn into the video. It goes to Instagram as a sticker that can still
   be moved there, as before. `onTopOf()` decides that. A Spraywall, a draft and a hidden climb have no sticker
   on Instagram, so there even an untouched name and grade is drawn in.
@@ -535,7 +575,9 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
   the screen. Cancel, closing the screen and another account all stop the work and take its files.
 - **Reading an old edit.** An edit from before the editor has no layers and no layout, and reads as it did.
   `parseVideoEdit()` refuses one with a sticker or a layout it can't make sense of. A layer that a newer
-  version wrote is kept as it is, and drawing it fails rather than leaving it out.
+  version wrote is kept as it is, and drawing it fails rather than leaving it out. No sticker is ever stored
+  today: the queue has the clean edit, and the editor's own is only in memory. A bundle from before "Before"
+  would refuse such an edit, not draw it without the board.
 
 Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the footage:
 `vp run mobile:ios-shots -- --story video-editor--several`.
@@ -584,9 +626,9 @@ the video over in memory: the route holds an id and nothing else, so an old link
   bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are Compare and
   the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
   picture and then the names move into it. It starts over at the end.
-- **Speed** is always in the bar: 1×, ¾, ½ and ¼, one tap each. Next to it are the sound and the time. Paused
+- **Speed** is always in the bar: 2×, 1×, ¾, ½ and ¼, one tap each, and never moves. Next to it are the sound and the time. Paused
   or slower than 1×, play, one frame back, one frame forward and the loop take their place. Compare keeps
-  its own bar with three speeds.
+  its own bar, with one button that goes through 2×, 1×, ½ and ¼.
 - **Nothing in front of a move.** Slower than 1×, the names, the fade and the buttons on the right go away.
   They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at
   once. While a screen reader is on they stay, because it can only find what is on the screen.
@@ -1067,6 +1109,10 @@ halfway. To stop those too:
 **Video Server Deploy** by hand, then change it on Railway. The links end when the Worker has the new
 key. A deploy that starts by itself takes a changed secret along too, so don't leave one on GitHub for later. Nobody can watch until the backend has it too. Uploads and removals go on. Do the same when the
 key may have leaked. For one video, delete it.
+
+**Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
+the admins' queue in apps that already ask for it (`board` and `layoutId` so far). Fix it forward, or roll
+the app update back first and the backend after it.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder

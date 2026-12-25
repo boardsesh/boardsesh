@@ -126,7 +126,6 @@ describe('the stories of the video cards', () => {
   it.each([
     ['visitor', '50°1:11Morgan'],
     ['no-picture', '0:24Morgan'],
-    ['getting', 'Getting your video from Photos'],
     ['queued', 'Yours is next up.'],
     ['posting', 'Posting yours, 43%'],
     ['paused', 'Paused'],
@@ -149,7 +148,7 @@ describe('the stories of the video cards', () => {
 describe('the stories of the player', () => {
   it.each([
     ['playing', '0:07 / 0:24'],
-    ['slow', '7 of 24go to 91×'],
+    ['slow', '7 of 24go to 92×1×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
     ['climb', 'Put on board'],

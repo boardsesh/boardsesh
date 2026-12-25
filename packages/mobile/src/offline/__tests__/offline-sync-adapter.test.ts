@@ -165,6 +165,7 @@ const trackMock = vi.fn();
 vi.mock('../../lib/analytics', () => ({ track: (...args: unknown[]) => trackMock(...args) }));
 
 import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { answered } from '../../lib/graphql/__tests__/helpers/failing-server';
 import { getUserStartedDownloads, rememberDownloadTrigger, takeDownloadTrigger, setSetting } from '../../settings';
 import {
   __resetDownloadKeepAwakeForTests,
@@ -435,7 +436,8 @@ describe('dead-letter binding', () => {
   it('reports to Sentry with the original error as cause and to analytics without the idempotency key', async () => {
     await drainMutationQueue(db, queryClient, graphqlFetch);
     const options = drainMutationQueueCore.mock.calls[0][3] as DrainOptions;
-    const info = deadLetterInfo();
+    // More words than analytics gets, so a cut would hide that they are from a failed request.
+    const info = deadLetterInfo({ error: await answered([{ message: 'Kim said so '.repeat(40) }]) });
 
     options.onMutationDeadLettered?.(info);
 
@@ -451,10 +453,8 @@ describe('dead-letter binding', () => {
       retryCount: 2,
       status: 400,
       queuedForMs: 90_000,
-      error: 'Bad Request',
+      error: 'GraphQL ReportClimber failed: status 200',
     });
-    const [, trackedProps] = trackMock.mock.calls[0] as [string, Record<string, unknown>];
-    expect(trackedProps).not.toHaveProperty('idempotencyKey');
   });
 
   it('runs telemetry even when the caller supplies its own handler', async () => {

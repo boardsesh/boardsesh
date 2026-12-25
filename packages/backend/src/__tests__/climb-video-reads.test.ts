@@ -63,6 +63,7 @@ describe('a list of climb videos', () => {
       ...on,
       id,
       climbName: 'Climb ' + on.climbUuid,
+      layoutId: 1,
       difficulty: '6c/V5',
       angle: 40,
       isMirror: true,
@@ -86,15 +87,16 @@ describe('a list of climb videos', () => {
     await expect(onClimb(climber())).resolves.toEqual([{ ...video, isMine: true }]);
   });
 
-  it('keeps the name and grade of a climb from a climber who lost the wall', async () => {
+  it('keeps the name, the layout and the grade of a climb from a climber who lost the wall', async () => {
     const onWall = await world.addClimb(world.onWall);
     await db
       .insert(schema.boardClimbStats)
       .values({ boardType: 'spray', climbUuid: onWall.climbUuid, angle: 40, displayDifficulty: 20 });
     await world.addVideo(onWall);
-    const named = { climbName: 'Climb ' + onWall.climbUuid, difficulty: '6c/V5' };
+    const named = { climbName: 'Climb ' + onWall.climbUuid, layoutId: world.onWall.layoutId, difficulty: '6c/V5' };
     await expect(onProfile({}, viewer(world.people.member))).resolves.toMatchObject([named]);
-    await expect(onProfile({}, climber())).resolves.toMatchObject([{ climbName: null, difficulty: null }]);
+    const unnamed = { climbName: null, layoutId: null, difficulty: null };
+    await expect(onProfile({}, climber())).resolves.toMatchObject([unnamed]);
     await world.letOnWall([world.people.owner]);
     await expect(onProfile({}, climber())).resolves.toMatchObject([named]);
   });

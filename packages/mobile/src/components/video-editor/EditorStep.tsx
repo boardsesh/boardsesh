@@ -3,9 +3,10 @@ import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
-import { isSameEdit, LONGEST_MS, SHORTEST_MS, trimLength } from '@boardsesh/video-edit';
+import { cardOf, drawnLength, isSameEdit, LONGEST_MS, SHORTEST_MS, trimLength } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { isOnlyForInstagram, type EditorTab } from '../../lib/video-edit/editor-tabs';
+import { isTooLongForReels } from '../../lib/video-post/reel-plan';
 import { spacing } from '../../theme/tokens';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
@@ -47,6 +48,8 @@ export type EditorStepProps = {
   tabs: readonly EditorTab[];
   /** This build can draw on a video. Without it the video shows the way Boardsesh gets it. */
   canDraw: boolean;
+  /** It can also put the board before the video. */
+  canOpen: boolean;
   /** What the logbook says they sent it in, or null. */
   tries: number | null;
   /** The video, filling whatever it is put in, and its stills for the strip. */
@@ -66,6 +69,7 @@ export function EditorStep({
   playback,
   tabs,
   canDraw,
+  canOpen,
   tries,
   video,
   stills,
@@ -130,7 +134,9 @@ export function EditorStep({
   );
   const panel = {
     trim: () => strip('trim'),
-    stickers: () => <StickersPanel edit={edit} tools={tools} hasBoard={climb.board !== null} tries={tries} />,
+    stickers: () => (
+      <StickersPanel edit={edit} tools={tools} hasBoard={climb.board !== null} tries={tries} canOpen={canOpen} />
+    ),
     text: () => <TextPanel edit={edit} tools={tools} />,
     layout: () => <LayoutPanel edit={edit} read={read} aspect={aspect} tools={tools} />,
     cover: () => strip('cover'),
@@ -139,9 +145,14 @@ export function EditorStep({
     if (tab === 'cover') {
       return t('post.coverNote');
     }
+    const drawnMs = drawnLength(edit);
+    // On Trim too: that is where it can be made to fit.
+    if (cardOf(edit) && isTooLongForReels(drawnMs)) {
+      return t('post.tooLongWithBoard');
+    }
     if (isOnlyForInstagram(tab)) {
       // Only a clip that was this short to begin with. The handles stop before that.
-      return trimLength(edit) < SHORTEST_MS ? t('editor.tooShort') : t('editor.onlyInstagram');
+      return drawnMs < SHORTEST_MS ? t('editor.tooShort') : t('editor.onlyInstagram');
     }
     const length = { kept: formatClock(trimLength(edit) / 1000), whole: formatClock(clipMs / 1000) };
     return clipMs > LONGEST_MS ? `${t('post.length', length)} · ${t('post.long')}` : t('post.length', length);
@@ -182,7 +193,13 @@ export function EditorStep({
               </PostVideo>
             )}
           </View>
-          <EditorTransport editor={editor} playback={playback} onUndo={tools.undo} onRedo={tools.redo} />
+          <EditorTransport
+            editor={editor}
+            playback={playback}
+            cardMs={tools.cardMs}
+            onUndo={tools.undo}
+            onRedo={tools.redo}
+          />
           <View style={styles.panel}>{panel()}</View>
           <View style={[styles.note, { height: NOTE_LINES * NOTE_LINE * noteScale }]} testID="editor-note">
             <CompareText

@@ -32,6 +32,7 @@ const { phone } = vi.hoisted(() => ({
 }));
 type HostProps = { children?: ReactNode };
 vi.mock('react-native', () => ({
+  AppState: { currentState: 'active' },
   View: ({ children }: HostProps) => <div>{children}</div>,
   Platform: {
     get OS() {
@@ -49,6 +50,7 @@ vi.mock('react-i18next', () => {
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' },
+  getPendingResultAsync: async () => null,
   launchImageLibraryAsync: async ({ selectionLimit }: { selectionLimit: number }) => {
     phone.limits.push(selectionLimit);
     const assets = await (phone.picks.shift() ?? null);
@@ -101,16 +103,9 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, selection: {} }),
 }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
+type Menu = { accessibilityLabel: string; actions: { label: string }[]; onSelectIndex: (index: number) => void };
 vi.mock('../../AppMenu', () => ({
-  AppMenu: ({
-    accessibilityLabel,
-    actions,
-    onSelectIndex,
-  }: {
-    accessibilityLabel: string;
-    actions: { label: string }[];
-    onSelectIndex: (index: number) => void;
-  }) => (
+  AppMenu: ({ accessibilityLabel, actions, onSelectIndex }: Menu) => (
     <button aria-label={accessibilityLabel} onClick={() => onSelectIndex(0)}>
       {actions.map(({ label }) => label).join()}
     </button>
@@ -430,7 +425,8 @@ describe('Compare with this reel', () => {
   it('reads out nothing when the climber comes back without a video', async () => {
     await openSheet();
     await press(step('theirs'));
-    expect(phone.limits).toEqual([1]);
+    // An answer this fast is asked for once more, because Android can turn a picker down by itself.
+    expect(phone.limits).toEqual([1, 1]);
     expect(live()).toEqual([]);
   });
 

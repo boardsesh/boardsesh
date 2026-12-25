@@ -7,6 +7,7 @@ export type {
   ClimbVideoBoardChoices,
   ClimbVideoFailure,
   ClimbVideoPlayback,
+  ClimbVideoPlaybackItem,
   ClimbVideoState,
   ClimbVideoUpload,
   PostClimbVideoInput,
@@ -33,6 +34,7 @@ export const CLIMB_VIDEO_FIELDS = gql`
     boardName
     climbUuid
     climbName
+    layoutId
     difficulty
     angle
     isMirror
@@ -82,6 +84,16 @@ export const GET_USER_VIDEOS = gql`
   ${CLIMB_VIDEO_FIELDS}
 `;
 
+/** For a video from a notice or a link. Null when there is nothing to show this climber. */
+export const GET_CLIMB_VIDEO = gql`
+  query ClimbVideo($id: ID!) {
+    climbVideo(id: $id) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
 /** Ask when somebody presses play, and again once `expiresAt` has passed. */
 export const GET_CLIMB_VIDEO_PLAYBACK = gql`
   query ClimbVideoPlayback($id: ID!) {
@@ -90,6 +102,21 @@ export const GET_CLIMB_VIDEO_PLAYBACK = gql`
       mp4Url
       posterUrl
       expiresAt
+    }
+  }
+`;
+
+/** For the videos around the one on the screen, at most 10. What may not be watched is missing from the answer. */
+export const GET_CLIMB_VIDEO_PLAYBACKS = gql`
+  query ClimbVideoPlaybacks($ids: [ID!]!) {
+    climbVideoPlaybacks(ids: $ids) {
+      id
+      playback {
+        hlsUrl
+        mp4Url
+        posterUrl
+        expiresAt
+      }
     }
   }
 `;

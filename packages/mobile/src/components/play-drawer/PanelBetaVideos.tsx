@@ -31,7 +31,7 @@ export function PanelBetaVideos({ displayed, leaveClimb }: PanelBetaVideosProps)
           <Text variant="headline" color={systemColors.label} style={styles.title} accessibilityRole="header">
             {t('mobile.betaVideos.title')}
           </Text>
-          <AddVideoButton label={video('offer.addVideo')} isPicking={addVideo.isPicking} onPress={addVideo.press} />
+          <AddVideoButton label={video('offer.addVideo')} onPress={addVideo} />
         </View>
       ) : null}
       <BetaVideosSection {...board} climb={climb} isMirrored={isMirrored} leaveClimb={leaveClimb} />

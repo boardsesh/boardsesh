@@ -21,6 +21,15 @@ export const isKnownAngle = ({ boardName, angle }: z.infer<typeof ClipSchema>) =
 // The phone makes the id. The Worker only knows ids in lower case.
 export const ClimbVideoIdSchema = z.uuid('Invalid video id').lowercase('Invalid video id');
 
+/**
+ * Each video once. An id that is no video id is left out like any other that nobody can
+ * watch, because one bad id is no reason to refuse the rest.
+ */
+export const PlaybackIdsSchema = z
+  .array(z.string())
+  .max(10, 'At most 10 videos at once')
+  .transform((ids) => [...new Set(ids)].filter((id) => ClimbVideoIdSchema.safeParse(id).success));
+
 // Lenient on purpose: a board nobody can read is no board, not a refused video.
 const BoardUuid = z.string().max(100).nullish().catch(null);
 

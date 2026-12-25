@@ -45,9 +45,11 @@ vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => false,
+  isVideoOpeningAvailable: () => false,
   cutVideo: (_request: VideoCutRequest, { signal, onProgress }: Required<VideoCutOptions>) =>
     new Promise((resolve, reject) => {
       const end = (code: string | null) =>

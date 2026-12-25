@@ -43,6 +43,16 @@ describe('an error around a failed request', () => {
     expect(outer.errors[1].cause).toMatchObject({ message: CLEAN });
   });
 
+  it('is cleaned where Sentry looks, also when it is in there once more, too deep to look', () => {
+    const inBoth = new Error('Tick 3', { cause: refusal });
+    let deep: Error = inBoth;
+    for (let above = 0; above < 7; above += 1) {
+      deep = new Error('above', { cause: deep });
+    }
+    const outer = withoutRequest(new AggregateError([inBoth], 'Two failed', { cause: deep })) as AggregateError;
+    expect(allOf(outer.errors[0])).not.toMatch(PRIVATE);
+  });
+
   it('is also cleaned when only its words were made from it', () => {
     expect(cleaned(new Error(refusal.message)).message).toBe(CLEAN);
     expect(cleaned(new Error(`Sync failed: ${refusal.message}`)).message).toBe(`Sync failed: ${CLEAN}`);
@@ -71,6 +81,65 @@ describe('an error around a failed request', () => {
     expect(frames(clean.cause)).toEqual(frames(refusal));
     expect(frames(clean).length).toBeGreaterThan(1);
   });
+
+  it('has no request left in its stack when the message was changed after it was made', async () => {
+    const [cut, replaced] = await Promise.all([refusedWith('FORBIDDEN'), refusedWith('FORBIDDEN')]);
+    const request = cut.message.slice(cut.message.indexOf('{"response":'));
+    // The stack is written when somebody first reads it, here and on a phone.
+    expect([cut.stack, replaced.stack]).toEqual(Array(2).fill(expect.stringContaining(request)));
+    cut.message = cut.message.slice(0, -request.length);
+    replaced.message = 'Could not save';
+    expect([cleaned(cut).message, cleaned(replaced).message]).toEqual(
+      Array(2).fill('GraphQL ReportClimber failed: FORBIDDEN'),
+    );
+    const wrapper = new Error(`Sync failed: ${refusal.message}`);
+    expect(wrapper.stack).toContain(request.slice(0, 12));
+    wrapper.message = 'Sync failed';
+    const clean = cleaned(wrapper);
+    expect(clean.message).toBe('Sync failed');
+    expect(clean.stack).toContain('\n    at ');
+  });
+
+  it.each(['FORBIDDEN', 'response', 'input', 'note', 'Error', '{', 'x'])(
+    'has none of it either when the new message is a word of the request: %s',
+    async (word) => {
+      const failed = await refusedWith('FORBIDDEN');
+      const wrapper = new Error(`Sync failed: ${failed.message}`);
+      const overSocket = new GraphQLOperationError([{ message: `${word}\n${NOTE} ${word}\n${NOTE}` }], 'Join');
+      for (const error of [failed, wrapper, overSocket]) {
+        const frames = (error.stack ?? '').split('\n').filter((line) => line.startsWith('    at '));
+        expect(frames.length).toBeGreaterThan(0);
+        error.message = word;
+        expect((cleaned(error).stack ?? '').split('\n').slice(1)).toEqual(frames);
+      }
+    },
+  );
+
+  it('keeps every line that says where, and no line of the message that looks like one', () => {
+    const where = '\n    at join (app.js:1:2)\n    ... skipping 40 frames\n    at drain (app.js:3:4)';
+    const withStack = (message: string, stack: string) =>
+      Object.assign(new GraphQLOperationError([{ message }], 'JoinSession'), { stack });
+    const climbers = `No\n    at ${NOTE}`;
+    const clean = 'GraphQLOperationError: GraphQL JoinSession failed: no code';
+    expect(cleaned(withStack(climbers, `Error: ${climbers}${where}`)).stack).toBe(`${clean}${where}`);
+    expect(cleaned(withStack(climbers, `Error: ${climbers}`)).stack).toBe(clean);
+    expect(cleaned(withStack(climbers, `Error: ${climbers}${where}\nCaused by: x`)).stack).toBe(
+      `${clean}${where}\nCaused by: x`,
+    );
+    // Safari has its own way to write them, without the message.
+    expect(cleaned(withStack(climbers, 'join@app.js:1:2')).stack).toBe('join@app.js:1:2');
+  });
+
+  it.each(['\n    at x'.repeat(20_000), '\n'.repeat(100_000), `\n at ${' '.repeat(100_000)}`])(
+    'takes no time on a very long stack: %#',
+    (lines) => {
+      const long = Object.assign(new Error('changed', { cause: refusal }), { stack: `Error: a${lines}\nend` });
+      const start = performance.now();
+      cleaned(long);
+      // It was seconds with one pattern for all the lines.
+      expect(performance.now() - start).toBeLessThan(500);
+    },
+  );
 
   it('is the same error when no request is in it, also when it goes round in a circle', () => {
     const plain = new AggregateError([new Error('one')], 'plain', { cause: new Error('two') });

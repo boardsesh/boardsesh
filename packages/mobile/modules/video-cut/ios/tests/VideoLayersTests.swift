@@ -33,6 +33,8 @@ private struct Colour: Equatable {
 /// The decoded frames of a finished file, as they are stored.
 private struct Frames {
     private(set) var pictures: [CVPixelBuffer] = []
+    /// When each one comes up.
+    private(set) var times: [Double] = []
 
     init(_ url: URL) async throws {
         let asset = AVURLAsset(url: url)
@@ -44,7 +46,9 @@ private struct Frames {
         reader.add(output)
         reader.startReading()
         while let sample = output.copyNextSampleBuffer() {
-            if let picture = CMSampleBufferGetImageBuffer(sample) { pictures.append(picture) }
+            guard let picture = CMSampleBufferGetImageBuffer(sample) else { continue }
+            pictures.append(picture)
+            times.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
         }
     }
 
@@ -233,6 +237,138 @@ func testLayers() async throws {
         _ = try await cut(clip, 0, 1, frame: VideoFrame(width: 241, height: 320, fills: true, focus: .zero), [])
     }
     expect(odd == "ERR_FRAME", "an odd frame gave \(odd)")
+    let left = try FileManager.default.contentsOfDirectory(atPath: output.path).count
+    expect(left == kept, "a refused cut left a file behind")
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
+/// Where the sound of a file begins, where it can first be heard and where it was last heard, in seconds.
+private func heardSound(_ url: URL) async throws -> (begins: Double, first: Double, last: Double) {
+    let asset = AVURLAsset(url: url)
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: try await asset.loadTracks(withMediaType: .audio)[0], outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1,
+        AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+        AVLinearPCMIsNonInterleaved: false,
+    ])
+    reader.add(output)
+    reader.startReading()
+    var (begins, first, last): (Double?, Double?, Double?) = (nil, nil, nil)
+    while let sample = output.copyNextSampleBuffer() {
+        guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
+        let start = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+        begins = begins ?? start
+        var levels = [Int16](repeating: 0, count: CMBlockBufferGetDataLength(block) / 2)
+        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: levels.count * 2, destination: &levels)
+        for (index, level) in levels.enumerated() where abs(Int(level)) > 1_000 {
+            let time = start + Double(index) / 48_000
+            first = first ?? time
+            last = time
+        }
+    }
+    return (begins ?? .infinity, first ?? .infinity, last ?? .infinity)
+}
+
+/// A picture before the clip. It adds its time in front, and the clip and its sound start behind it.
+func testOpening() async throws {
+    let folder = try scratchFolder("opening")
+    let output = folder.appendingPathComponent("video-cut")
+    // Square, in an upright frame of 240 x 320: black above and below it.
+    let card = try makeSticker(in: folder, name: "a card #1.png")
+    let clip = try await makeClip(in: folder, sound: true)
+
+    func cut(_ source: URL, _ start: Double, _ end: Double, behind seconds: Double, picture: URL? = nil,
+             muted: Bool = false, frame: VideoFrame? = nil, layers: [VideoLayer] = []) async throws -> (Frames, URL) {
+        let request = VideoCutRequest(
+            sourceUri: source.absoluteString, start: start, end: end, muted: muted, sourceRoots: [folder],
+            outputFolder: output, maxBytes: roomyLimit, frame: frame, layers: layers,
+            opening: VideoOpening(imageUri: (picture ?? card).absoluteString, seconds: seconds))
+        let result = try await VideoCutJob().run(request) { _ in }
+        let length = seconds + end - start
+        expect(abs(result.seconds - length) < 0.01, "\(length) seconds became \(result.seconds)")
+        return (try await Frames(result.url), result.url)
+    }
+    func expectCard(_ frames: Frames, _ index: Int) {
+        for (x, y, want) in [(0.125, 0.5, Colour.grey), (0.375, 0.5, .violet), (0.625, 0.5, .white.half(over: .black)),
+                             (0.5, 0.05, .black), (0.5, 0.95, .black)] {
+            let got = frames.colour(index, x, y)
+            expect(got.isNear(want), "the opening at frame \(index), \(x), \(y) is \(got), not \(want)")
+        }
+    }
+
+    // From the middle of frame 37 up to the start of frame 75, so 38 frames. The opening is longer than that.
+    let sticker = VideoLayer(imageUri: card.absoluteString, center: CGPoint(x: 0.25, y: 0.2), width: 0.2,
+                             rotationDegrees: 0, start: 0.5, end: 0.65)
+    let everywhere = VideoLayer(imageUri: card.absoluteString, center: CGPoint(x: 0.75, y: 0.2), width: 0.2,
+                                rotationDegrees: 0, start: -1, end: nil)
+    let (frames, url) = try await cut(clip, 1.25, 2.5, behind: 2, layers: [sticker, everywhere])
+    let lead = frames.pictures.count - 38
+    expect(lead > 30, "\(frames.pictures.count) frames leave \(lead) for the opening")
+    expect(abs(frames.times[lead] - 2) < 0.002, "the clip starts at \(frames.times[lead])")
+    expect(frames.times[0] < 0.002, "the opening starts at \(frames.times[0])")
+    for index in 0..<lead {
+        expectCard(frames, index)
+        let gap = frames.times[index + 1] - frames.times[index]
+        expect(gap > 0 && gap < 0.05, "frame \(index) of the opening stays up for \(gap)")
+    }
+    for index in 0..<38 {
+        let video = Colour.clip(37 + index)
+        for (x, y, want) in [(0.5, 0.05, video), (0.5, 0.9, video), (0.675, 0.2, .grey),
+                             (0.175, 0.2, (16..<20).contains(index) ? .grey : video)] {
+            let got = frames.colour(lead + index, x, y)
+            expect(got.isNear(want), "frame \(index) behind the opening at \(x), \(y) is \(got), not \(want)")
+        }
+    }
+
+    // Silence that is really in the file: other apps may ignore an edit list that only says so.
+    let sound = try await heardSound(url)
+    expect(sound.begins < 0.05, "the sound track begins at \(sound.begins)")
+    expect(abs(sound.first - 2) < 0.03, "the sound is heard from \(sound.first)")
+    expect(abs(sound.last - 3.25) < 0.06, "the sound is heard up to \(sound.last)")
+
+    // Without sound, in a frame of another shape, right from the start of the clip.
+    let landscape = VideoFrame(width: 640, height: 360, fills: false, focus: .zero)
+    let (muted, mutedUrl) = try await cut(clip, 0, 1, behind: 1, muted: true, frame: landscape)
+    let tracks = try await AVURLAsset(url: mutedUrl).loadTracks(withMediaType: .audio).count
+    expect(tracks == 0, "the muted cut has sound")
+    let start = muted.pictures.count - 30
+    expect(abs(muted.times[start] - 1) < 0.002, "the muted clip starts at \(muted.times[start])")
+    expect(muted.colour(start - 1, 0.05, 0.5).isNear(.black) && muted.colour(start - 1, 0.28, 0.5).isNear(.grey),
+           "the opening does not fit the frame")
+    expect(muted.colour(start, 0.5, 0.5).isNear(.clip(0)), "the clip opens on \(muted.colour(start, 0.5, 0.5))")
+
+    // Frame 29 stays up from 1 s to 3 s, and the cut ends on it.
+    let still = try await makeClip(in: folder, sound: true, frames: Array(0..<30) + Array(90..<120))
+    let (held, _) = try await cut(still, 0, 2.5, behind: 2)
+    expect(held.pictures.count == 135, "a still behind an opening has \(held.pictures.count) frames")
+    expectCard(held, 59)
+    for index in 0..<75 {
+        let got = held.colour(60 + index, 0.5, 0.5)
+        expect(got.isNear(.clip(min(index, 29))), "a still behind an opening is \(got) at frame \(index)")
+    }
+
+    // The first frame of an HDR clip has the colours of the rest.
+    let hdr = try await makeClip(in: folder, sound: false, colour: [
+        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
+        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
+    ])
+    for start in [0, 3.25] {
+        let (bright, _) = try await cut(hdr, start, start + 0.5, behind: 1)
+        guard let first = bright.times.firstIndex(where: { $0 > 0.998 }) else { return expect(false, "no clip at all") }
+        expectCard(bright, first - 1)
+        expect(bright.colour(first, 0.5, 0.05).isNear(bright.colour(first + 1, 0.5, 0.05), within: 3),
+               "an HDR clip opens on \(bright.colour(first, 0.5, 0.05)), then \(bright.colour(first + 1, 0.5, 0.05))")
+        expect(!bright.colour(first, 0.375, 0.5).isNear(.violet), "the opening is still up when the HDR clip starts")
+    }
+
+    let kept = try FileManager.default.contentsOfDirectory(atPath: output.path).count
+    let missing = folder.appendingPathComponent("missing.png")
+    let gone = await code { _ = try await cut(clip, 0, 1, behind: 2, picture: missing) }
+    expect(gone == "ERR_LAYER", "a missing picture gave \(gone)")
+    for seconds in [0, -1, 10.5, .nan] {
+        let got = await code { _ = try await cut(clip, 0, 1, behind: seconds) }
+        expect(got == "ERR_LAYER", "an opening of \(seconds) seconds gave \(got)")
+    }
     let left = try FileManager.default.contentsOfDirectory(atPath: output.path).count
     expect(left == kept, "a refused cut left a file behind")
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())

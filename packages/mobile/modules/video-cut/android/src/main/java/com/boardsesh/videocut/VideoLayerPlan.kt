@@ -58,14 +58,22 @@ internal data class VideoLayer(
     val width: Double,
     /** Clockwise. */
     val rotationDegrees: Double,
-    /** Seconds from the start of the cut. The layer is gone in the frame at `end`, null keeps it to the last frame. */
+    /** Seconds from where the clip starts. The layer is gone in the frame at `end`, null keeps it to the last frame. */
     val start: Double,
     val end: Double?,
+    /**
+     * Shows all of the picture, as large as fits, with black around it and nothing of the video. It has no
+     * use for a place, a size or a turn.
+     */
+    val coversFrame: Boolean = false,
 ) {
     fun isShown(timeUs: Long): Boolean {
         val seconds = timeUs / 1_000_000.0
         return seconds >= start - CLOCK_SLACK && seconds < (end ?: Double.POSITIVE_INFINITY) - CLOCK_SLACK
     }
+
+    /** The same layer on a clip that starts `lead` seconds into the finished video. Never before the clip. */
+    fun later(lead: Double) = copy(start = max(0.0, start) + lead, end = end?.plus(lead))
 
     private companion object {
         /** Frame times are rounded to the file's own clock, so allow for less than half a frame. */

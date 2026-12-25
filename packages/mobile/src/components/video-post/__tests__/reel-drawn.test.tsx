@@ -54,7 +54,15 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   },
 }));
 
-import { addSticker, cleanEdit, defaultEdit, editOfCut, newSticker, type VideoEdit } from '@boardsesh/video-edit';
+import {
+  addSticker,
+  changeSticker,
+  cleanEdit,
+  defaultEdit,
+  editOfCut,
+  newSticker,
+  type VideoEdit,
+} from '@boardsesh/video-edit';
 import { VideoCutError } from '../../../../modules/video-cut/src';
 import type { DrawClip, KeptClip } from '../use-reel-clip';
 import { useReelShare } from '../use-reel-share';
@@ -79,14 +87,14 @@ const draw: DrawClip = (from, edit, { signal, onProgress }) =>
     making.push({ from, edit, signal, progress: onProgress, done, fail: reject });
   });
 
-async function open(edit = WHOLE, kept: KeptClip | null = null) {
+async function open(edit = WHOLE, kept: KeptClip | null = null, clipMs = 19_000) {
   const view = renderHook(() =>
     useReelShare({
       target,
       pickedUri: 'picked.mov',
       kept,
       edit,
-      clipMs: 19_000,
+      clipMs,
       bytes: 100,
       generation: 1,
       startsWith: 'none',
@@ -163,6 +171,28 @@ describe('a video with everything drawn into it', () => {
     expect(making[1].edit).toEqual({ ...edit, trim: { startMs: 0, endMs: 16_000 }, coverAtMs: 3_000 });
   });
 
+  it('does not go when the board before it makes it too long, but the video without it still can', async () => {
+    const long = addSticker(defaultEdit(90_000), newSticker('board', { kind: 'board' }));
+    const { now, share } = await open(changeSticker(long, 'board', { show: 'before' }), null, 90_000);
+    expect(now().plan.fit).toBe('too-long-with-board');
+    await share();
+    expect([making, phone.opened]).toEqual([[], []]);
+    await act(async () => now().drawn?.sharePlain?.());
+    expect([now().plan.fit, phone.opened]).toMatchObject(['ok', [{ videoUri: 'cut.mp4' }]]);
+  });
+
+  it('can not go without the board when that is what makes it long enough, and can still be tried again', async () => {
+    const short = addSticker(defaultEdit(2_500), newSticker('board', { kind: 'board' }));
+    const { now, share } = await open(changeSticker(short, 'board', { show: 'before' }), null, 2_500);
+    expect([now().plan.fit, now().drawn]).toEqual(['ok', { sharePlain: null }]);
+    await share();
+    await act(async () => making[0].fail(new Error('codec')));
+    expect([now().failure, now().plan.fit, now().drawn]).toEqual(['drawing', 'ok', { sharePlain: null }]);
+    await share();
+    await act(async () => making[1].done());
+    expect([now().hasOpened, phone.opened]).toMatchObject([true, [{ videoUri: 'drawn-2.mp4' }]]);
+  });
+
   it('stops when the screen goes', async () => {
     const { share, unmount } = await open();
     await share();
@@ -193,7 +223,7 @@ describe('when the stickers can not be put on', () => {
     const { now, share } = await open(edit);
     await share();
     await act(async () => making[0].fail(new Error('codec')));
-    await act(async () => now().drawn?.sharePlain());
+    await act(async () => now().drawn?.sharePlain?.());
     expect(phone.opened).toMatchObject([{ videoUri, stickerUri: undefined }]);
     expect([phone.cuts, now().failure, now().drawn]).toEqual([cuts, null, undefined]);
     // From here on it is a video like any other, with Instagram's own stickers to pick from.

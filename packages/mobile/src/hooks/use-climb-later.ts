@@ -1,6 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
 import type { ClimbLaterSource } from '@boardsesh/analytics';
-import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import {
   toggleClimbLater,
   type ClimbLaterFailure,
@@ -8,6 +7,7 @@ import {
   type ClimbLaterTarget,
   type OnClimbLaterFailure,
 } from '../lib/climb-later/climb-later-session';
+import { useClimbLaterSave } from './use-climb-later-saves';
 
 export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
@@ -32,8 +32,6 @@ export type UseClimbLaterResult = {
   toggle: (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) => ClimbLaterTap | null;
 };
 
-const noSubscription = () => () => {};
-
 /**
  * One climb's Climb later button. Cheap enough for every row of a list: a map
  * read and one subscription, and the row renders again only when its own climb
@@ -48,15 +46,7 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
   const angle = climb?.angle ?? null;
   const mirror = climb?.isMirror ?? false;
 
-  const subscribe = useCallback(
-    (listener: () => void) =>
-      boardType && climbUuid ? climbLaterStore.subscribeToClimb({ boardType, climbUuid }, listener) : noSubscription(),
-    [boardType, climbUuid],
-  );
-  const readSave = (): ClimbLaterSave | undefined =>
-    boardType && climbUuid ? climbLaterStore.getSave({ boardType, climbUuid }) : undefined;
-  const save = useSyncExternalStore(subscribe, readSave, readSave);
-  const status = useSyncExternalStore(subscribe, climbLaterStore.getStatus, climbLaterStore.getStatus);
+  const { save, isReady } = useClimbLaterSave(climb);
 
   const toggle = useCallback(
     (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) =>
@@ -68,7 +58,7 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
 
   return {
     isSaved: save !== undefined,
-    isReady: status === 'ready' && !!boardType && !!climbUuid,
+    isReady,
     savedAngle: save?.angle ?? null,
     isMirror: save?.isMirror ?? false,
     toggle,

@@ -39,6 +39,7 @@ vi.mock('expo-router', () => ({ router: { push: () => {} }, useIsFocused: () => 
 vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [] }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: { children?: ReactNode }) => children }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({ VideoCutError: Error, isVideoCutAvailable: () => true }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),
@@ -57,7 +58,10 @@ vi.mock('../../../lib/instagram-share', () => ({
   isBetaReelAvailable: async () => true,
 }));
 vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }));
-vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => phone.canDraw }));
+vi.mock('../../../lib/video-edit/exporter', () => ({
+  canDrawOnVideo: () => phone.canDraw,
+  canOpenVideo: () => phone.canDraw,
+}));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   useVideoPost: () => phone.post,
   useVideoPosts: () => [],
@@ -277,6 +281,24 @@ describe('what Instagram gets', () => {
     });
   });
 
+  it('starts with the board when they put it before the video, and says when that is too long for Reels', async () => {
+    await open({}, 90);
+    await tap('Edit');
+    goTo('Stickers');
+    await tap('Board');
+    fireEvent.click(screen.getByRole('radio', { name: 'Before' }));
+    await tap('Done');
+    expect(says(/With the board first it’s over 60 seconds.*Trim the video a little/)).toBe(true);
+    phone.reel = { plan: { cut: true, extra: 'none', fit: 'too-long-with-board' }, drawn: { sharePlain: () => {} } };
+    expect(await post()).toEqual({ startsWith: 'none', isDrawn: true });
+    // It is posted, and that one has no board. For Instagram it can still go without.
+    expect(phone.posted[0].edit).toMatchObject({ layers: [] });
+    expect(says(/With the board first it’s over 60 seconds.*You can share it without your stickers/)).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Share to Reels' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Share without them' })).toBeTruthy();
+  });
+
   describe('for a climb on a spray wall, which has no sticker there to move around', () => {
     it('is a copy with the name and grade in it, also when nobody touched that', async () => {
       await open(null);
@@ -379,6 +401,14 @@ describe('making that copy', () => {
     drawn.sharePlain.mockClear();
     await tap('Share without them');
     expect(drawn.sharePlain).toHaveBeenCalledOnce();
+  });
+
+  it('offers only another try when the plain video is too short for Reels', async () => {
+    await follow({ drawn: { sharePlain: null }, failure: 'drawing' });
+    expect([says(/ready for Instagram/), says(/share it without them/)]).toEqual([true, false]);
+    expect(screen.queryByRole('button', { name: 'Share without them' })).toBeNull();
+    await tap('Try again');
+    expect(share).toHaveBeenCalled();
   });
 });
 

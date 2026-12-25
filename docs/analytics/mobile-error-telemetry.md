@@ -198,6 +198,8 @@ event, as before.
 | Uncaught errors, in Observe and in React Native's own handler | `keepRequestsOutOfUncaughtErrors()` |
 | Uncaught errors, unhandled rejections and direct `captureToSentry` calls, in Sentry | `beforeSend` (`lib/sentry-before-send.ts`) |
 | Breadcrumbs, console lines among them | `beforeBreadcrumb` (same file) |
+| Texts of errors in product analytics | `before_send` (`lib/posthog-client.ts`), and `errorTextForAnalytics` where the text is cut |
+| Session replay | `captureLog: false` (same file): on Android the phone's log holds every `console.error` |
 
 It follows `cause` and the `errors` of an `AggregateError`, and also reads the
 websocket's `GraphQLOperationError`. Over HTTP it finds the message anywhere in a text
@@ -207,7 +209,9 @@ with it after a colon and a space, and when the failed request is the reported e
 cause or one of its `errors`.
 
 Cleaning never throws. An error or an extra that can't be read, because a getter throws for
-instance, goes out as `Error report could not be cleaned`.
+instance, goes out as `Error report could not be cleaned`. The checks that run before it
+read the message as well. When `message` itself throws, `reportError` throws that at its
+caller, and nothing is sent.
 
 **What JavaScript can't reach.** A render error that no boundary catches goes from React
 straight to React Native's fatal handler. The JavaScript event is clean, the text of the

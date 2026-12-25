@@ -1,3 +1,5 @@
+import { useFeatureFlag } from '../providers/feature-flag-context';
+import { referralUrl } from '@boardsesh/shared-schema/referrals';
 import { useCallback, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +26,7 @@ import { spacing, borderRadius } from '../theme/tokens';
 
 type ShareAppSheetProps = {
   onDismiss: () => void;
+  referralName?: string;
 };
 
 const QR_SIZE = 200;
@@ -50,12 +53,15 @@ function initialStore(): StorePlatform {
  * A QR holds one URL, so the store is a toggle. It opens on the store this phone
  * uses, the likeliest match for a crew member's phone; one tap flips it.
  */
-export function ShareAppSheet({ onDismiss }: ShareAppSheetProps) {
+export function ShareAppSheet({ onDismiss, referralName }: ShareAppSheetProps) {
   const { t } = useTranslation('common');
   const { systemColors } = useTheme();
   const { showToast } = useToast();
   const [store, setStore] = useState<StorePlatform>(initialStore);
-  const storeUrl = storeUrlForAppShare(store);
+  const storeLabel =
+    store === 'android' ? t('mobile.about.shareApp.qrLabelAndroid') : t('mobile.about.shareApp.qrLabelIos');
+  const shortLinks = useFeatureFlag('short-share-links') === true;
+  const storeUrl = referralName ? referralUrl(referralName, shortLinks) : storeUrlForAppShare(store);
 
   // Toast texts come in translated: a link copy and a message copy say different things.
   // On web expo-clipboard resolves `false` rather than rejecting when the copy is blocked.
@@ -70,21 +76,27 @@ export function ShareAppSheet({ onDismiss }: ShareAppSheetProps) {
 
   const handleCopyLink = useCallback(() => {
     hapticSelection();
-    track(APP_SHARE_ACTION_EVENT, { action: 'copy-link', store } satisfies AppShareActionProperties);
+    if (!referralName) {
+      track(APP_SHARE_ACTION_EVENT, { action: 'copy-link', store } satisfies AppShareActionProperties);
+    }
     void copyToClipboard(storeUrl, {
       copied: t('mobile.about.shareApp.copied'),
       failed: t('mobile.about.shareApp.copyFailed'),
     });
-  }, [copyToClipboard, store, storeUrl, t]);
+  }, [copyToClipboard, store, storeUrl, t, referralName]);
 
   const handleShare = useCallback(() => {
     hapticSelection();
-    track(APP_SHARE_ACTION_EVENT, { action: 'share', store } satisfies AppShareActionProperties);
-    // The share message carries both stores: whoever receives it picks theirs.
-    const message = t('mobile.about.shareApp.message', {
-      iosUrl: storeUrlForAppShare('ios'),
-      androidUrl: storeUrlForAppShare('android'),
-    });
+    if (!referralName) {
+      track(APP_SHARE_ACTION_EVENT, { action: 'share', store } satisfies AppShareActionProperties);
+    }
+    // Personal invitations select the store on the recipient’s device.
+    const message = referralName
+      ? t('referralMobile:message', { link: storeUrl })
+      : t('mobile.about.shareApp.message', {
+          iosUrl: storeUrlForAppShare('ios'),
+          androidUrl: storeUrlForAppShare('android'),
+        });
     const messageToasts = {
       copied: t('mobile.about.shareApp.messageCopied'),
       failed: t('mobile.about.shareApp.messageCopyFailed'),
@@ -102,7 +114,7 @@ export function ShareAppSheet({ onDismiss }: ShareAppSheetProps) {
       }
       void copyToClipboard(message, messageToasts);
     });
-  }, [copyToClipboard, store, t]);
+  }, [copyToClipboard, store, t, referralName, storeUrl]);
 
   return (
     <ModalSheet
@@ -114,28 +126,28 @@ export function ShareAppSheet({ onDismiss }: ShareAppSheetProps) {
       header={<SheetTopBar title={t('mobile.about.shareApp.title')} leading={{ kind: 'close', onPress: onDismiss }} />}
     >
       <Text variant="footnote" color={systemColors.label} style={styles.subtitle}>
-        {t('mobile.about.shareApp.body')}
+        {referralName ? storeUrl : t('mobile.about.shareApp.body')}
       </Text>
 
-      <View style={styles.storeToggle}>
-        <SegmentedControl
-          options={[
-            { key: 'ios', label: t('mobile.about.shareApp.appStore') },
-            { key: 'android', label: t('mobile.about.shareApp.googlePlay') },
-          ]}
-          selectedKey={store}
-          onSelect={setStore}
-          accessibilityLabel={t('mobile.about.shareApp.storeToggleLabel')}
-        />
-      </View>
+      {!referralName && (
+        <View style={styles.storeToggle}>
+          <SegmentedControl
+            options={[
+              { key: 'ios', label: t('mobile.about.shareApp.appStore') },
+              { key: 'android', label: t('mobile.about.shareApp.googlePlay') },
+            ]}
+            selectedKey={store}
+            onSelect={setStore}
+            accessibilityLabel={t('mobile.about.shareApp.storeToggleLabel')}
+          />
+        </View>
+      )}
 
       <View
         style={styles.qrTile}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={
-          store === 'android' ? t('mobile.about.shareApp.qrLabelAndroid') : t('mobile.about.shareApp.qrLabelIos')
-        }
+        accessibilityLabel={referralName ? t('referralMobile:qr') : storeLabel}
       >
         <QRCode value={storeUrl} size={QR_SIZE} backgroundColor={QR_TILE_BACKGROUND} />
       </View>

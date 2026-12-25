@@ -204,7 +204,7 @@
         "description": "I blocchi che hai salvato per tornarci.",
         "empty": {
           "title": "Niente salvato per dopo",
-          "supporting": "Tocca «Più tardi» su un video della beta. Il blocco ti aspetta qui finché non lo chiudi.",
+          "supporting": "Salva un blocco da un video della beta o dalla ripetizione di qualcuno. Resta qui finché non lo chiudi tu.",
           "sentTitle": "Hai chiuso tutti i blocchi che avevi salvato",
           "sentSupporting": "Se elimini una ripetizione, il suo blocco torna qui.",
           "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono",
