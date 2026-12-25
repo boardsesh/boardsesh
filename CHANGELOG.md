@@ -60,6 +60,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Tap Cancel while your Instagram video is being made, and the app stays quick ([#9249](https://github.com/boardsesh/boardsesh/pull/9249))
 - If we can't finish your sign-in, we ask you to try again. ([#9255](https://github.com/boardsesh/boardsesh/pull/9255))
 - Climbs you published in Boardsesh stay published when you import your Kilter or Tension logbook again ([#9258](https://github.com/boardsesh/boardsesh/pull/9258))
 - What you're writing under a comment on the website stays when somebody else comments. ([#9238](https://github.com/boardsesh/boardsesh/pull/9238))
