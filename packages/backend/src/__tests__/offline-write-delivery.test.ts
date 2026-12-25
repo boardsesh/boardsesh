@@ -59,12 +59,12 @@ describe('backend offline write evidence boundary', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it('preserves an explicit pre-write rejection', async () => {
+  it.each(['CLIMB_NOT_FOUND', 'CLIMB_LATER_FULL'])('preserves an explicit pre-write rejection: %s', async (code) => {
     const { response, record } = await runMutation('mutation { saveTick(uuid: "tick") }', () => {
-      throw new GraphQLError('unknown climb', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+      throw new GraphQLError('refused', { extensions: { code } });
     });
     expect(response.errors).toHaveLength(1);
-    expect(record).toHaveBeenCalledWith(expect.objectContaining({ accepted: false, rejectionCode: 'CLIMB_NOT_FOUND' }));
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ accepted: false, rejectionCode: code }));
   });
 
   it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(

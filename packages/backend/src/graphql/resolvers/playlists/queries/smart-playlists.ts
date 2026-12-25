@@ -43,12 +43,22 @@ import {
   type PlaylistPage,
   type PlaylistViewSource,
 } from '../helpers/playlist-view';
+import {
+  fetchUserMeta,
+  naturalRankSql,
+  smartRowsViewSource,
+  viewResult,
+  type LogbookPlaylistType,
+  type SmartPlaylistMeta,
+  type SmartPlaylistPage,
+  type SmartPlaylistType,
+} from '../helpers/smart-list-view';
+import { climbLaterViewSource } from '../../climb-later/smart-list';
 
-// Logbook-derived smart playlists (computed from the user's own ticks).
-export type LogbookPlaylistType = 'FIVE_STARS' | 'MOST_REPEATED' | 'PROJECTS' | 'LIKED_CLIMBS';
-// Catalog-derived recommendations (computed for the user's board) share the
-// same query envelope but a different candidate source.
-type SmartPlaylistType = LogbookPlaylistType | RecommendationType | 'CREATED_CLIMBS';
+export type { LogbookPlaylistType };
+
+/** The lists `mySmartPlaylistCounts` counts. */
+type SmartPlaylistCountType = Exclude<SmartPlaylistType, 'CLIMB_LATER'>;
 
 type SmartPlaylistInput = ActiveBoardFields & {
   type: SmartPlaylistType;
@@ -61,7 +71,7 @@ type SmartPlaylistInput = ActiveBoardFields & {
   sizeId?: number;
   angle?: number;
   /**
-   * Sort and filters (#6651), on the logbook types only: a recommendation is
+   * Sort and filters (#6651), on the logbook types and Climb later: a recommendation is
    * already ranked for the climber and rejects one. Omitted means the list's own
    * order, unfiltered, and exactly the queries this resolver ran before views
    * existed. The active* fields are the board its active-board filters read.
@@ -69,23 +79,6 @@ type SmartPlaylistInput = ActiveBoardFields & {
   view?: PlaylistClimbViewInput;
   page?: number;
   pageSize?: number;
-};
-
-type SmartPlaylistMeta = {
-  type: SmartPlaylistType;
-  userId: string;
-  userName: string;
-  userAvatar: string | null;
-  climbCount: number;
-};
-
-type SmartPlaylistPage = {
-  meta: SmartPlaylistMeta;
-  climbs: Climb[];
-  totalCount: number;
-  /** Only under a filtering view: the list's count with no view filter applied. */
-  unfilteredCount?: number | null;
-  hasMore: boolean;
 };
 
 type SmartClimbRef = ClimbRef;
@@ -373,22 +366,6 @@ async function countSmartClimbRefs(
 // Fresh on a Kilter, 2.1–2.8 s per filtered page on the dev DB.
 // ---------------------------------------------------------------------------
 
-/** The alias the view queries read a smart list's rows under. */
-const SMART_ROWS = 'smart_refs';
-
-function smartRowsColumn(column: 'climb_uuid' | 'board_type' | 'natural_rank'): SQL {
-  return sql`${sql.identifier(SMART_ROWS)}.${sql.identifier(column)}`;
-}
-
-/**
- * The list's own order as a 1-based rank over every row, with ties broken on
- * the row key like the paged queries above, which a view must have for OFFSET
- * paging to neither repeat nor skip a row.
- */
-function naturalRankSql(order: SQL) {
-  return sql<number>`ROW_NUMBER() OVER (ORDER BY ${order})`.as('natural_rank');
-}
-
 /**
  * A logbook type's rows as `(climb_uuid, board_type, natural_rank)`: the same
  * WHERE, GROUP BY and HAVING as `selectSmartClimbRefs`, unpaged, ranked by the
@@ -469,97 +446,21 @@ function logbookRowsSql(
 }
 
 /**
- * A logbook list under a view. A row on the active board's type displays, and
- * sorts and filters, at the active angle, the angle the app reads its live
- * stats at; any other row at its most-ascended angle, as without a view. The
- * active-board filters read the request's active* board. The hydrator's own visibility rules
- * (the draft rule and the spray-wall rule) apply before paging, so a row it
- * would drop never takes a page slot or a place in the counts: under a view,
- * `totalCount` is the rows a client can page through. Exported for the EXPLAIN
- * harness (`playlist-climbs-view-explain.test.ts`).
+ * A logbook list under a view (`smartRowsViewSource`). Under one, `totalCount` is
+ * the rows a client can page through. Exported for the EXPLAIN harness
+ * (`playlist-climbs-view-explain.test.ts`).
  */
 export function logbookViewSource(
   type: LogbookPlaylistType,
   input: Pick<SmartPlaylistInput, 'userId' | 'boardName'> & ActiveBoardFields,
   viewerUserId: string | null | undefined,
 ): PlaylistViewSource {
-  const climbs = UNIFIED_TABLES.climbs;
-  const rowsSql = logbookRowsSql(type, input.userId, input.boardName, viewerUserId);
-  const activeBoard = activeBoardFromFields(input);
-  const { activeAngle } = input;
-  return {
-    rows: sql`(${rowsSql}) AS ${sql.identifier(SMART_ROWS)}`,
-    climbJoin: and(
-      eq(climbs.boardType, smartRowsColumn('board_type')),
-      eq(climbs.uuid, smartRowsColumn('climb_uuid')),
-    )!,
-    where: and(
-      not(unavailableCatalogClimbCondition()),
-      climbDraftVisibilityCondition(
-        { boardType: climbs.boardType, userId: climbs.userId, isDraft: climbs.isDraft },
-        viewerUserId,
-      ),
-      sprayClimbVisibilityCondition({ boardType: climbs.boardType, layoutId: climbs.layoutId }, viewerUserId ?? null),
-    ),
-    refColumns: {
-      climbUuid: sql<string>`${smartRowsColumn('climb_uuid')}`,
-      playlistAngle: sql<number | null>`NULL::int`,
-    },
-    // What the app shows: a climb on the active board's type at the wall angle
-    // (the row reads its live stats there), any other at its most-ascended
-    // angle. The sort and the grade filters read the same angle, so the order
-    // matches the grade on the row (`allBoardsScope`'s rule, with no stored angle).
-    preferredAngle:
-      activeBoard != null && activeAngle != null
-        ? sql`CASE WHEN ${climbs.boardType} = ${activeBoard.boardName} THEN ${activeAngle}::int ELSE NULL::int END`
-        : null,
-    activeBoard,
-    order: naturalRankOrder(smartRowsColumn('natural_rank')),
-    hydrateOptions: (items) => allBoardsHydrateOptions(input, items),
-  };
-}
-
-/**
- * The meta and page of a list under a view. The hero count is the list's,
- * before the view's filters, on page 0, the page clients read the meta from;
- * `unfilteredCount` is computed for page 0 only, so later pages of a filtering
- * view fall back to the filtered count.
- */
-function viewResult(meta: Omit<SmartPlaylistMeta, 'climbCount'>, viewPage: PlaylistPage): SmartPlaylistPage {
-  return {
-    meta: { ...meta, climbCount: viewPage.unfilteredCount ?? viewPage.totalCount },
-    climbs: viewPage.climbs,
-    totalCount: viewPage.totalCount,
-    unfilteredCount: viewPage.unfilteredCount ?? null,
-    hasMore: viewPage.hasMore,
-  };
+  return smartRowsViewSource(logbookRowsSql(type, input.userId, input.boardName, viewerUserId), input, viewerUserId);
 }
 
 /** Cap deep pagination for recommendation types — they run heavy catalog joins,
  * so we don't let an authenticated user page past this offset. */
 const MAX_RECOMMENDATION_OFFSET = 500;
-
-/** Display name + avatar for the playlist hero, or null if the user is gone. */
-async function fetchUserMeta(userId: string): Promise<{ userName: string; userAvatar: string | null } | null> {
-  const [user] = await db
-    .select({
-      name: dbSchema.users.name,
-      image: dbSchema.users.image,
-      displayName: dbSchema.userProfiles.displayName,
-      avatarUrl: dbSchema.userProfiles.avatarUrl,
-    })
-    .from(dbSchema.users)
-    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id))
-    .where(eq(dbSchema.users.id, userId))
-    .limit(1);
-  if (!user) {
-    return null;
-  }
-  return {
-    userName: user.displayName || user.name || 'Climber',
-    userAvatar: user.avatarUrl || user.image || null,
-  };
-}
 
 /**
  * Smart playlist query. Logbook types (FIVE_STARS, …) obey account and tick
@@ -580,13 +481,16 @@ export const smartPlaylist = async (
   await applyRateLimit(ctx, 60, 'smartPlaylist');
   const parsedInput = validateInput(GetSmartPlaylistInputSchema, input, 'input');
   const view = parsedInput.view;
-  // Views are for the four logbook lists. A view on a recommendation is
+  // Views are for the four logbook lists and Climb later. A view on a recommendation is
   // rejected after the `smartPlaylist` charge above but before the view bucket
   // and any database work, as a client-input verdict the app can branch on.
   if (view && (isRecommendationType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
-    throw new GraphQLError('Sort and filters are only available on Liked, Five Stars, Projects and Most repeated', {
-      extensions: { code: 'BAD_USER_INPUT' },
-    });
+    throw new GraphQLError(
+      'Sort and filters are only available on Liked, Five Stars, Projects, Most repeated and Climb later',
+      {
+        extensions: { code: 'BAD_USER_INPUT' },
+      },
+    );
   }
   // A view sorts the whole list before it pages, so it is also charged to the
   // playlist views' bucket, shared with `playlistClimbs` so switching lists
@@ -633,6 +537,19 @@ export const smartPlaylist = async (
         climbCount: result.totalCount,
       },
     };
+  }
+
+  // Climb later is the climber's own, whatever their privacy settings. Answer
+  // everyone else before any lookup, so it says nothing about who has one.
+  if (input.type === 'CLIMB_LATER') {
+    const meta = { type: input.type, userId: input.userId, userName: 'Climber', userAvatar: null };
+    if (!viewerUserId || viewerUserId !== input.userId) {
+      return { meta: { ...meta, climbCount: 0 }, climbs: [], totalCount: 0, hasMore: false };
+    }
+    const source = climbLaterViewSource(viewerUserId, parsedInput);
+    const viewPage = await fetchPlaylistView(source, view ?? {}, page, pageSize, viewerUserId);
+    const owner = await fetchUserMeta(viewerUserId);
+    return viewResult({ ...meta, ...owner }, viewPage);
   }
 
   // Catalog-derived recommendations are owner-private: they expose the user's
@@ -853,13 +770,14 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
 /**
  * Climb counts for the current user's smart playlists, used to render
  * the cards on the library page: `smartPlaylistCountsSql`, then the
- * recommendation cards.
+ * recommendation cards. Never CLIMB_LATER: installed apps read this list, and
+ * one that predates that type has no card for it. `myClimbLater` counts it.
  */
 export const mySmartPlaylistCounts = async (
   _: unknown,
   __: unknown,
   ctx: ConnectionContext,
-): Promise<Array<{ type: SmartPlaylistType; count: number }>> => {
+): Promise<Array<{ type: SmartPlaylistCountType; count: number }>> => {
   requireAuthenticated(ctx);
   const userId = ctx.userId!;
 
@@ -870,25 +788,25 @@ export const mySmartPlaylistCounts = async (
   // BOARDSESH-AK).
   return withSerialPlan(db, async (tx) => {
     const linkedMappings = await readUserClimbMappings(userId, tx);
-    const result = await tx.execute<{ type: SmartPlaylistType; count: number }>(
+    const result = await tx.execute<{ type: SmartPlaylistCountType; count: number }>(
       smartPlaylistCountsSql(userId, linkedMappings),
     );
 
     // db.execute returns either an iterable of rows directly or `{ rows }`
     // depending on the underlying postgres client; normalise here.
     const rows = (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows) as
-      | Array<{ type: SmartPlaylistType; count: number }>
+      | Array<{ type: SmartPlaylistCountType; count: number }>
       | undefined;
     if (!rows) {
       return [];
     }
 
-    const byType = new Map<SmartPlaylistType, number>();
+    const byType = new Map<SmartPlaylistCountType, number>();
     for (const row of rows) {
       byType.set(row.type, Number(row.count ?? 0));
     }
 
-    const counts: Array<{ type: SmartPlaylistType; count: number }> = [
+    const counts: Array<{ type: SmartPlaylistCountType; count: number }> = [
       { type: 'FIVE_STARS', count: byType.get('FIVE_STARS') ?? 0 },
       { type: 'MOST_REPEATED', count: byType.get('MOST_REPEATED') ?? 0 },
       { type: 'PROJECTS', count: byType.get('PROJECTS') ?? 0 },

@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "对齐动作",
     "hint": "滑动每条胶片，让两段视频停在同一个动作上。",
+    "hintZoom": "滑动每条胶片，让两段视频停在同一个动作上。双指张合可缩放视频。",
     "hintGhost": "让两段视频停在同一个动作上，再拖动半透明的视频，直到岩点重合。",
     "here": "在这里对齐",
     "linedUp": "已对齐",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "已替换 {{count}} 个动作",
     "closeHint": "已对齐的动作会保留。",
     "bothVideos": "两段视频的时刻",
+    "playMatch": "慢速播放这一段",
+    "stopMatch": "停止播放",
     "beforeFirst": "在动作 1 之前",
     "afterMove": "在动作 {{number}} 之后",
     "atStart": "从开头对齐",

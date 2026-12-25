@@ -37,8 +37,8 @@ export function useSyncedPlayers(
   moves: readonly LinedUpMove[],
   opening: Opening,
 ): SyncedPlayers {
-  const a = useVideoPlayer(sources.a, preparePlayer);
-  const b = useVideoPlayer(sources.b, preparePlayer);
+  const a = useVideoPlayer(sources.a, (made) => preparePlayer(made, sources.a));
+  const b = useVideoPlayer(sources.b, (made) => preparePlayer(made, sources.b));
   const players = useMemo(() => ({ a, b }), [a, b]);
 
   const ghost = useSharedValue<GhostPlacement>(GHOST_AT_REST);
