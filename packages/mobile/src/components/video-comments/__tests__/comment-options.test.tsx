@@ -84,6 +84,17 @@ describe('Delete', () => {
     expect([counted, isThere(OWN), server.asked.length]).toEqual([[-1, 'taken back'], true, 2]);
     expect(server.asked[1].title).toBe('That didn’t delete. Try again.');
   });
+
+  it('has it back before the list was asked for again', async () => {
+    const { wait, end } = held();
+    server.take = wait;
+    server.answers = [true];
+    await openComments();
+    await pressOn(OWN, 'Delete');
+    server.read = held().wait;
+    await end(breaks());
+    expect(isThere(OWN)).toBe(true);
+  });
 });
 
 describe('Remove from your video', () => {

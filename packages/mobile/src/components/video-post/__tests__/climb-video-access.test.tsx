@@ -55,7 +55,9 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   },
 }));
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
+import { videoCommentCounts } from '../../../lib/climb-videos/video-comment-counts';
 import { videoLikes } from '../../../lib/climb-videos/video-likes';
+import { goneComments } from '../../../lib/comments/gone-comments';
 import { useClimbVideoAccess } from '../use-climb-video-access';
 
 const NO_ACCESS: ClimbVideoAccess = {
@@ -190,5 +192,12 @@ describe('useClimbVideoAccess', () => {
     await videoLikes.wish('one', true, { liked: false, count: 0 }, async () => ({ liked: true, count: 1 }));
     clearAccountScopedCaches();
     expect(videoLikes.get('one')).toBeUndefined();
+  });
+
+  it('takes along how many comments a video has, and which of them were reported', () => {
+    videoCommentCounts.change('one', 1, 0)(true);
+    goneComments.hide(['a']);
+    clearAccountScopedCaches();
+    expect([videoCommentCounts.get('one'), goneComments.get().size]).toEqual([undefined, 0]);
   });
 });

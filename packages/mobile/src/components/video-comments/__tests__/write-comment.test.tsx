@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   breaks,
@@ -51,7 +51,12 @@ describe('writing a comment', () => {
     server.write = wait;
     await openComments();
     await types('Once');
-    await press('Post');
+    // Twice before the button knows, and once after.
+    const button = screen.getByRole('button', { name: 'Post' });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
     await press('Post');
     await end();
     expect([server.written.length, counted]).toEqual([1, [1, 'kept']]);
@@ -140,5 +145,16 @@ describe('a comment that does not go up', () => {
     server.account = 2;
     await end(breaks());
     expect(said()).toBeNull();
+  });
+
+  it('shows nobody else a comment that went up after they signed out', async () => {
+    const { wait, end } = held();
+    server.write = wait;
+    await openComments();
+    await types('My words');
+    await press('Post');
+    server.account = 2;
+    await end();
+    expect(lines().some((line) => line.includes('My words'))).toBe(false);
   });
 });

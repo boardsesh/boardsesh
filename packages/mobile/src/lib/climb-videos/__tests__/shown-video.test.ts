@@ -7,7 +7,7 @@ import { myRow, post, row, UPLOADING } from './fixture';
 
 describe('a video as a card shows it', () => {
   it("is what the server says about someone else's", () => {
-    expect(shownRow(row({ likeCount: 12, viewerLiked: true }))).toEqual({
+    expect(shownRow(row({ likeCount: 12, viewerLiked: true, commentCount: 3 }))).toEqual({
       id: 'video-1',
       board: null,
       namesLostBoard: false,
@@ -27,6 +27,7 @@ describe('a video as a card shows it', () => {
       hasAudio: true,
       posterUrl: 'https://videos/video-1.jpg?signed',
       like: { liked: true, count: 12 },
+      commentCount: 3,
       post: null,
     });
   });
