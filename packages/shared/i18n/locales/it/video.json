@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Allinea i movimenti",
     "hint": "Fai scorrere ogni striscia fino allo stesso movimento.",
+    "hintZoom": "Fai scorrere ogni striscia fino allo stesso movimento. Pizzica un video per ingrandirlo.",
     "hintGhost": "Fermali sullo stesso movimento. Poi trascina il video trasparente finché le prese non combaciano.",
     "here": "Allinea qui",
     "linedUp": "Allineato",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} movimenti sostituiti",
     "closeHint": "I movimenti che hai allineato restano.",
     "bothVideos": "Momento nei due video",
+    "playMatch": "Riproduci questo momento al rallentatore",
+    "stopMatch": "Ferma la riproduzione",
     "beforeFirst": "prima del movimento 1",
     "afterMove": "dopo il movimento {{number}}",
     "atStart": "Allineati all’inizio",
@@ -473,13 +476,19 @@
     "noteNeeded": "Dicci cosa non va (minimo 10 caratteri)",
     "alsoBlock": "Blocca anche {{name}}",
     "alsoBlockUnknown": "Blocca anche questa persona",
-    "whoSees": "Lo controlla il team di Boardsesh. {{name}} non saprà che la segnalazione è tua.",
-    "whoSeesUnknown": "Lo controlla il team di Boardsesh. Questa persona non saprà che la segnalazione è tua.",
+    "whoSees": "Il team di Boardsesh controlla la segnalazione. {{name}} non saprà che è tua.",
+    "whoSeesUnknown": "Il team di Boardsesh controlla la segnalazione. Questa persona non saprà che è tua.",
     "sent": "Grazie. Non vedrai più questo video.",
     "wasGone": "Questo video non c’è già più.",
     "blockFailed": "Non siamo riusciti a bloccare.",
     "busy": "Sono tante segnalazioni in una volta. Riprova più tardi.",
     "failed": "La segnalazione non è partita. Riprova."
+  },
+  "linkReport": {
+    "reason": {
+      "spam": "Spam o pubblicità"
+    },
+    "wasSpam": "È spam o pubblicità."
   },
   "rules": {
     "title": "Prima di pubblicare",
@@ -566,6 +575,23 @@
     "changed": "È arrivato qualcosa di nuovo. Riguarda, poi decidi.",
     "failed": "Non è stato salvato. Riprova.",
     "gone": "Chi l’ha pubblicato ha eliminato questo video.",
+    "tooLate": "Queste segnalazioni non sono più in attesa.",
+    "notSaved": "Non è stato salvato nulla.",
+    "links": {
+      "title": "Link segnalati",
+      "empty": "Nessun link in attesa",
+      "addedBy": "Aggiunto da {{name}}",
+      "fromBoard": "Dalla lista del pannello o da un account eliminato",
+      "notHere": "Non è più su questo blocco",
+      "open": "Apri su {{site}}",
+      "takeOff": "Rimuovi",
+      "leaveOn": "Lascialo sul blocco",
+      "tookOff": "Rimosso",
+      "leftOn": "Lasciato sul blocco",
+      "why": "Perché viene rimosso?",
+      "everywhere": "Viene rimosso da tutti i blocchi e non torna.",
+      "thisClimb": "Viene rimosso solo da questo blocco."
+    },
     "climbers": {
       "title": "Persone segnalate",
       "empty": "Nessuna persona in attesa",
@@ -574,9 +600,7 @@
       "dealtWith": "Risolto",
       "nothing": "Non serve fare nulla",
       "what": "Che cosa hai fatto?",
-      "whoReads": "Lo leggono solo gli admin.",
-      "tooLate": "Queste segnalazioni non sono più in attesa.",
-      "notSaved": "Non è stato salvato nulla."
+      "whoReads": "Lo leggono solo gli admin."
     }
   }
 }

@@ -1078,11 +1078,15 @@
     "offline": "Connect to unblock someone."
   },
   "reportClimber": {
+    "action": "Report {{name}}",
+    "actionUnknown": "Report this climber",
+    "title": "Report climber",
     "reason": {
       "nameOrPicture": "A name or picture that isn't OK",
       "bullying": "Bullying or threats",
       "pretending": "Pretending to be someone else",
       "other": "Something else"
-    }
+    },
+    "sent": "Thanks. We'll look into it."
   }
 }

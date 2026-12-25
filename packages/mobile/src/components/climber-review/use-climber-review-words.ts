@@ -5,18 +5,13 @@ import type {
   ClimberReportDecision,
   ClimberReportReason,
 } from '../../lib/user-reports/climber-report-requests';
+import { useClimberReportWords } from '../user-reports/use-climber-report-words';
 
 /** What the queue says about reports on a climber. A report is in the words it was sent with. */
 export function useClimberReviewWords() {
   const { t } = useTranslation('video');
-  const { t: settings } = useTranslation('settings');
+  const { reasons: reported } = useClimberReportWords();
   return useMemo(() => {
-    const reported: Record<ClimberReportReason, string> = {
-      NAME_OR_PICTURE: settings('reportClimber.reason.nameOrPicture'),
-      BULLYING: settings('reportClimber.reason.bullying'),
-      PRETENDING: settings('reportClimber.reason.pretending'),
-      OTHER: settings('reportClimber.reason.other'),
-    };
     const decisions: Record<ClimberReportDecision, string> = {
       DEALT_WITH: t('review.climbers.dealtWith'),
       NOTHING_TO_DO: t('review.climbers.nothing'),
@@ -31,5 +26,5 @@ export function useClimberReviewWords() {
         ...(pictureChanged ? [t('review.climbers.pictureChanged')] : []),
       ],
     };
-  }, [t, settings]);
+  }, [t, reported]);
 }
