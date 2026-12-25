@@ -113,6 +113,17 @@ describe('the order', () => {
     await expect(atLevel()).resolves.toEqual(['V3', 'V7', '35 degrees', '45 degrees']);
   });
 
+  it('goes on without a grade that is not a number', async () => {
+    const { post, log, grade, feed } = world;
+    await grade(await post('V7'), 23);
+    const broken = await world.addClimb({ layoutId: 8 });
+    await grade(broken, NaN);
+    await log(broken, 'send');
+    await expect(feed()).resolves.toEqual([['V7', 'YOUR_LAYOUT']]);
+    await log(await world.addClimb({ layoutId: 8 }), 'send', 40, 22);
+    await expect(feed()).resolves.toEqual([['V7', 'YOUR_LEVEL']]);
+  });
+
   it('puts whatever they watched after everything they have not, in the same groups', async () => {
     const { post, log, feedNames } = world;
     const tried = await post('tried and watched');
