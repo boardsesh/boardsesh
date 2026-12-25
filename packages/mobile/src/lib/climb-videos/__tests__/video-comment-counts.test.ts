@@ -40,6 +40,30 @@ describe('videoCommentCounts', () => {
     expect(counts.get('v')).toBe(0);
   });
 
+  it('follows a refreshed list for a video nobody touched here, and tells the screens once', () => {
+    const counts = createVideoCommentCounts();
+    const heard = vi.fn();
+    counts.subscribe(heard);
+    const rows = [
+      { id: 'v', commentCount: 4 },
+      { id: 'w', commentCount: 2 },
+    ];
+    counts.hear(rows, counts.now());
+    expect([counts.get('v'), counts.get('w'), heard.mock.calls.length]).toEqual([4, 2, 1]);
+    counts.hear(rows, counts.now());
+    expect(heard).toHaveBeenCalledTimes(1);
+    counts.hear([{ id: 'v', commentCount: 6 }], counts.now());
+    expect(counts.get('v')).toBe(6);
+  });
+
+  it('goes with the list that was asked for last, whichever comes first', () => {
+    const counts = createVideoCommentCounts();
+    const [first, second] = [counts.now(), counts.now()];
+    counts.hear([{ id: 'v', commentCount: 6 }], second);
+    counts.hear([{ id: 'v', commentCount: 4 }], first);
+    expect(counts.get('v')).toBe(6);
+  });
+
   it('lets no list in while something is on its way', () => {
     const counts = createVideoCommentCounts();
     const written = counts.change('v', 1, 4);

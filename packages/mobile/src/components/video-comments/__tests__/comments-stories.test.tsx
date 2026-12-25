@@ -67,7 +67,7 @@ describe('the stories of the comments', () => {
     ['replies-failed', 'Failed to load replies'],
     ['own', 'Delete'],
     ['on-your-video', 'Remove from your video'],
-    ['deleted', '[deleted]'],
+    ['deleted', 'This comment is gone.'],
     ['typing', 'Add 0:07'],
     ['replying', 'Replying to Robin'],
     ['refused', 'Change the words and try again.'],

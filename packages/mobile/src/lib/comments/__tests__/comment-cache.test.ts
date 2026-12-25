@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { Comment } from '@boardsesh/shared-schema';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { putIn, refreshAfterRemoval, repliesKey, takeOut, threadKey } from '../comment-cache';
+import { putIn, refreshCounts, repliesKey, takeOut, threadKey } from '../comment-cache';
 
 const on = { entityType: 'climb_video', entityId: 'v' } as const;
 const comment = (uuid: string, more: Partial<Comment> = {}): Comment =>
@@ -40,6 +40,24 @@ describe('takeOut', () => {
     expect(uuids(sheet())).toEqual(['a', 'b']);
   });
 
+  it('puts back only the one that failed, and not another one that went meanwhile', async () => {
+    const putBack = await takeOut(client, on, comment('b'));
+    await takeOut(client, on, comment('a1', { parentCommentUuid: 'a' }));
+    await takeOut(client, on, comment('c'));
+    putIn(client, on, comment('new'));
+    putBack();
+    expect([uuids(thread()), replies(), thread()?.[1].replyCount]).toEqual([['new', 'a', 'b'], [], 0]);
+  });
+
+  it('puts the words back in an empty place, and the reply under its comment', async () => {
+    const putBackReply = await takeOut(client, on, comment('a1', { parentCommentUuid: 'a' }));
+    putBackReply();
+    expect([uuids(replies()), thread()?.[0].replyCount]).toEqual([['a1'], 1]);
+    const putBack = await takeOut(client, on, comment('a', { replyCount: 1 }));
+    putBack();
+    expect(thread()?.[0]).toMatchObject({ uuid: 'a', isDeleted: false, body: 'a says', replyCount: 1 });
+  });
+
   it('leaves an empty place over the replies', async () => {
     await takeOut(client, on, comment('a', { replyCount: 1 }));
     expect(thread()?.[0]).toMatchObject({ uuid: 'a', isDeleted: true, body: null, replyCount: 1 });
@@ -68,11 +86,11 @@ describe('putIn', () => {
   });
 });
 
-describe('refreshAfterRemoval', () => {
+describe('refreshCounts', () => {
   it('asks again for the thread and the feeds that count it', () => {
     client.setQueryData(['activityFeed'], {});
     client.setQueryData(['sessionGroupedFeed'], {});
-    refreshAfterRemoval(client, on);
+    refreshCounts(client, on, -1);
     const isOld = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated;
     expect([threadKey(on), repliesKey(on, 'a'), ['activityFeed'], ['sessionGroupedFeed']].map(isOld)).toEqual([
       true,

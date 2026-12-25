@@ -886,8 +886,12 @@ sheet can't do that on either platform (read in the version we have, SDK 58):
 
 This is for something that plays or moves behind it. Any other list of comments stays in `CommentSheet`. A panel like
 this has to do by itself what a sheet gets for free: Android's Back, the keyboard, the escape gesture and the first
-focus of a screen reader. `CommentsPanel.tsx` has all four. Sheets that open from it (a report, the rules) are
-ordinary ones.
+focus of a screen reader. `CommentsPanel.tsx` has all four, and `use-video-comments.tsx` sends a screen
+reader back to the button afterwards. Sheets that open from it (a report, the rules) are ordinary ones.
+
+The rules sheet is not rendered in the panel but beside the page (`sheet` of `useVideoComments`). The panel can go at any
+moment, with the video, and then the sheet has to get `visible={false}` and slide away. When the tree around an open
+sheet unmounts, nothing tells the native sheet to close.
 
 ## A map inside a sheet
 

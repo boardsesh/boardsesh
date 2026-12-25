@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
@@ -31,6 +31,12 @@ describe('the button for comments', () => {
   it('counts short, and tells a screen reader the whole number', async () => {
     await watch(withComments(1234));
     expect([rail(), has('1234 comments')]).toEqual(['Like1.2k', true]);
+  });
+
+  it('follows a list that comes in while they watch', async () => {
+    await watch(withComments(3));
+    act(() => videoCommentCounts.hear([{ id: 'video-1', commentCount: 9 }], videoCommentCounts.now()));
+    expect(has('9 comments')).toBe(true);
   });
 
   it('is not there while comments are not open to them', async () => {
@@ -96,6 +102,14 @@ describe('a video with its comments open', () => {
     expect([app.votes, screen.queryByTestId('like-burst')]).toEqual([[], null]);
     press('close the comments');
     expect(finger.listening('swipe')).toBe(1);
+  });
+
+  it('closes them when the video is no longer theirs to see', async () => {
+    await open();
+    app.isReported = true;
+    // Anything that draws the page again.
+    press('one more comment');
+    expect([panel(), has('4 comments')]).toEqual([null, false]);
   });
 
   it('counts at once, and back when it did not save', async () => {

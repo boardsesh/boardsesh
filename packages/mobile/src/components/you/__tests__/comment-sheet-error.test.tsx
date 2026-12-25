@@ -21,7 +21,14 @@ vi.mock('../../../lib/auth-store', () => ({
 vi.mock('../../../lib/connectivity/connectivity-store', () => ({
   getConnectivitySnapshot: () => ({ effectiveOffline: false }),
 }));
-vi.mock('../../../lib/comments/comment-cache', () => ({ putIn: () => {}, refreshThread: () => {} }));
+vi.mock('../../../lib/comments/comment-cache', () => ({
+  putIn: () => {},
+  refreshThread: () => {},
+  refreshCounts: () => {},
+  commentsHere: () => [],
+  hasNewest: () => true,
+}));
+vi.mock('../../../lib/comments/comment-requests', () => ({ readComments: async () => ({ comments: [] }) }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
@@ -103,6 +110,9 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 }));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+}));
+vi.mock('posthog-react-native', () => ({
+  PostHogMaskView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('div', null) }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));

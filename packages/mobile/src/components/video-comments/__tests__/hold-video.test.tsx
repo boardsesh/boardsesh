@@ -53,6 +53,15 @@ describe('a video that has to wait', () => {
     expect(did).toEqual(['pause']);
   });
 
+  it('stays still when they started it meanwhile and stopped it again', () => {
+    const { rerender } = hold(true, playing('running'));
+    for (const phase of ['paused', 'running', 'paused'] as const) {
+      rerender({ isHeld: true, playback: playing(phase) });
+    }
+    rerender({ isHeld: false, playback: playing('paused') });
+    expect(did).toEqual(['pause']);
+  });
+
   it('goes on when what held it is gone altogether', () => {
     const { rerender, unmount } = hold(true, playing('running'));
     rerender({ isHeld: true, playback: playing('paused') });

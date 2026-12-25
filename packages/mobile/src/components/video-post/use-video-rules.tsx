@@ -89,5 +89,5 @@ export function useVideoRules({ about = 'post', nested }: VideoRulesOptions = {}
       />
     </Suspense>
   ) : null;
-  return { rulesAccepted: access.rulesAccepted, ask, sheet, isOpen: asked !== null };
+  return { rulesAccepted: access.rulesAccepted, ask, close, sheet, isOpen: asked !== null };
 }

@@ -15,20 +15,23 @@ type Known = {
 export function createVideoCommentCounts() {
   const known = new Map<string, Known>();
   const listeners = new Set<() => void>();
-  /** Counts answers, to tell which of two is the newer one. */
+  /** Goes up with every question and every answer here, to tell which of two is the newer one. */
   let clock = 0;
+  const tell = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
   const update = (video: Known) => {
     video.shown = Math.max(
       0,
       [...video.underway.values()].reduce((sum, by) => sum + by, video.settled),
     );
-    for (const listener of listeners) {
-      listener();
-    }
+    tell();
   };
 
   return {
-    /** Nothing for a video whose comments nobody touched here: then its own count is right. */
+    /** Nothing for a video that was in no list yet: then its own count is right. */
     get: (id: string): number | undefined => known.get(id)?.shown,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -56,30 +59,34 @@ export function createVideoCommentCounts() {
       };
     },
     /** The moment to give to `hear`, taken when a list is asked for. */
-    now: () => clock,
+    now: () => {
+      clock += 1;
+      return clock;
+    },
     /**
-     * What a list says. One that was asked for before the last answer here is older news. While something is on
-     * its way nobody knows whether the list has it already, so that one waits for the next list.
+     * What a list says, also about a video nobody touched here: the player keeps the one it was opened with. A list
+     * that was asked for before the last answer is older news. While something is on its way nobody knows whether
+     * the list has it already, so that one waits for the next list.
      */
     hear(rows: readonly { id: string; commentCount?: number | null }[], askedAt: number) {
+      let isNews = false;
       for (const { id, commentCount } of rows) {
-        const video = known.get(id);
         const count = commentCount ?? 0;
-        if (video && video.underway.size === 0 && video.heardAt <= askedAt && video.settled !== count) {
-          clock += 1;
-          video.heardAt = clock;
-          video.settled = count;
-          update(video);
+        const video = known.get(id);
+        if (!video || (video.underway.size === 0 && video.heardAt <= askedAt)) {
+          isNews ||= video?.shown !== count;
+          known.set(id, { settled: count, underway: new Map(), shown: count, heardAt: askedAt });
         }
+      }
+      if (isNews) {
+        tell();
       }
     },
     /** For the next account. */
     clear() {
       if (known.size > 0) {
         known.clear();
-        for (const listener of listeners) {
-          listener();
-        }
+        tell();
       }
     },
   };

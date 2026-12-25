@@ -90,6 +90,8 @@ const untouched = () => ({
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
   /** Whether this climber can read and write comments at all. */
   commentsOpen: false,
+  /** They reported the video, so it is out of their sight. */
+  isReported: false,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
   /** What the watch history got, and for which account. */
   watched: [] as { look: Look; account: number }[],
@@ -295,7 +297,7 @@ export const modules = {
       seeWhy: () => app.done.push('see why'),
       seeRules: () => app.done.push('see the rules'),
       working: null,
-      isHidden: false,
+      isHidden: app.isReported,
       isCovered: false,
       sheets: null,
     }),

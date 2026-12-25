@@ -30,7 +30,10 @@ const untouched = () => ({
   told: [] as string[],
   toldSentry: [] as unknown[],
   blocked: [] as string[],
+  /** What the numbers on a log were told. */
+  logCounts: [] as unknown[][],
   isOffline: false,
+  commentsOpen: true,
   screenReader: false,
   keyboard: 0,
   account: 1,
@@ -147,7 +150,9 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     },
   }),
 }));
-vi.mock('../../../lib/graphql/hooks/tick-social-cache', () => ({ patchTickSocial: () => {} }));
+vi.mock('../../../lib/graphql/hooks/tick-social-cache', () => ({
+  patchTickSocial: (_client: object, ...change: unknown[]) => void server.logCounts.push(change),
+}));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: () => {}, hapticSelection: () => {} }));
 vi.mock('../../../lib/user-blocks/blocked-users', () => ({
   block: async (_client: object, { id }: { id: string }) => {
@@ -171,14 +176,38 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../gym-directory/panel-keyboard', () => ({ useKeyboardOverlap: () => server.keyboard }));
 vi.mock('../../video-post/use-video-rules', () => ({
-  useVideoRules: ({ about }: { about: string }) => ({
-    ask: (onAgreed: () => void) => {
-      server.sent.push(['rules', about]);
-      server.agree = onAgreed;
+  useVideoRules: ({ about }: { about: string }) => {
+    const [isOpen, setOpen] = useState(false);
+    return {
+      ask: (onAgreed: () => void) => {
+        server.sent.push(['rules', about]);
+        setOpen(true);
+        server.agree = () => {
+          setOpen(false);
+          onAgreed();
+        };
+      },
+      close: () => setOpen(false),
+      sheet: isOpen ? <i data-testid="rules" /> : null,
+      isOpen,
+    };
+  },
+}));
+vi.mock('../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ commentsOpen: server.commentsOpen }),
+}));
+vi.mock('../../../lib/climb-videos/video-comment-counts', () => ({
+  videoCommentCounts: {
+    get: () => undefined,
+    subscribe: () => () => {},
+    change: (_id: string, by: number) => {
+      counted.push(by);
+      return (isDone: boolean) => void counted.push(isDone ? 'kept' : 'taken back');
     },
-    sheet: null,
-    isOpen: false,
-  }),
+  },
+}));
+vi.mock('expo-router', () => ({
+  router: { push: ({ params }: { params: { userId: string } }) => void profiles.push(params.userId) },
 }));
 vi.mock('../../AccessibleTextInput', () => ({
   AccessibleTextInput: ({ ref, value, placeholder, maxLength, onChangeText, onFocus, onBlur }: InputProps) => (
@@ -263,9 +292,10 @@ import { CompareDeck, FROM_THE_START, viewAt } from '../../video-compare/compare
 import type { Playback } from '../../video-compare/use-deck';
 import { native, resetNative } from '../../video-post/__tests__/fake-native';
 import { pageLayout } from '../../video-player/page-layout';
+import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { goneComments } from '../../../lib/comments/gone-comments';
-import { CommentsPanel, type CommentDraft } from '../CommentsPanel';
 import { useCommentsStage } from '../use-comments-stage';
+import { useVideoComments } from '../use-video-comments';
 
 type InputProps = {
   ref?: Ref<HTMLTextAreaElement>;
@@ -295,34 +325,33 @@ type ReportProps = {
 };
 
 /** The video under the comments, 24 seconds long. */
-export const video = { phase: 'running' as 'running' | 'paused', at: 7, did: [] as string[], redraw: () => {} };
+export const video = {
+  phase: 'running' as 'running' | 'paused',
+  at: 7,
+  isThere: true,
+  isActive: true,
+  did: [] as string[],
+  redraw: () => {},
+};
 /** How far the number of comments moved, and what came back for it. */
 export const counted: (number | 'taken back' | 'kept')[] = [];
 export const profiles: string[] = [];
 let client = new QueryClient();
-let draft: { current: CommentDraft };
 
 export function resetComments() {
   Object.assign(server, untouched());
-  Object.assign(video, { phase: 'running', at: 7, did: [] });
+  Object.assign(video, { phase: 'running', at: 7, isThere: true, isActive: true, did: [] });
   resetNative();
   goneComments.clear();
   counted.length = 0;
   profiles.length = 0;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  draft = { current: { body: '', replyTo: null } };
 }
 
 const NOBODY = { onClock: () => {}, onView: () => {} };
-const ON = { entityType: 'climb_video', entityId: 'video-1' } as const;
-const countBy = (by: number) => {
-  counted.push(by);
-  return (isDone: boolean) => void counted.push(isDone ? 'kept' : 'taken back');
-};
-const openProfile = (id: string) => void profiles.push(id);
+const atOnce = (then: () => void) => then();
 
 function Page({ isMine }: { isMine: boolean }) {
-  const [isOpen, setOpen] = useState(true);
   const [, setDrawn] = useState(0);
   video.redraw = () => setDrawn((count) => count + 1);
   const deck = useMemo(() => {
@@ -347,28 +376,23 @@ function Page({ isMine }: { isMine: boolean }) {
     ready: true,
   } as Playback;
   const page = pageLayout(native.window, { top: 47, bottom: 34, left: 0, right: 0 }, { width: 720, height: 1280 });
-  const { frameStyle, panel } = useCommentsStage(
-    isOpen
-      ? (stage) => (
-          <CommentsPanel
-            stage={stage}
-            video={{ isMine }}
-            on={ON}
-            draft={draft}
-            countBy={countBy}
-            onOpenProfile={openProfile}
-            onClosed={() => setOpen(false)}
-          />
-        )
-      : null,
-    page,
-    playback,
-  );
+  const { button, open, sheet } = useVideoComments({
+    video: { id: 'video-1', isMine, commentCount: 3 } as ShownVideo,
+    canComment: video.isThere,
+    isActive: video.isActive,
+    leave: atOnce,
+  });
+  const { frameStyle, panel } = useCommentsStage(open, page, playback);
   return (
     <>
       <i data-testid="video" data-style={JSON.stringify(frameStyle)} />
       {panel}
-      <button onClick={() => setOpen(true)}>open the comments</button>
+      {sheet}
+      {button ? (
+        <button ref={button.ref as Ref<HTMLButtonElement>} onClick={button.onPress}>
+          open the comments
+        </button>
+      ) : null}
     </>
   );
 }
@@ -385,7 +409,7 @@ export async function openComments({ isMine = false } = {}) {
       <Page isMine={isMine} />
     </QueryClientProvider>,
   );
-  await settled();
+  await press('open the comments');
   return view;
 }
 export const press = async (name: string | RegExp, role = 'button') => {
@@ -429,6 +453,10 @@ export function held() {
 export const refused = (code: string) => async () => {
   const errors = [{ message: 'no', extensions: { code } }];
   throw Object.assign(new Error('no'), { response: { status: 200, errors } });
+};
+/** An error the server has only words for. */
+export const says = (message: string) => async () => {
+  throw Object.assign(new Error(message), { response: { status: 200, errors: [{ message }] } });
 };
 export const breaks = async () => {
   throw new Error('no');

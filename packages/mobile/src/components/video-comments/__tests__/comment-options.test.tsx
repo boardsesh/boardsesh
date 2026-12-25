@@ -85,6 +85,27 @@ describe('Delete', () => {
     expect(server.asked[1].title).toBe('That didn’t delete. Try again.');
   });
 
+  it('takes a second one away while the first is still on its way', async () => {
+    const { wait, end } = held();
+    server.take = wait;
+    server.answers = [true, true];
+    server.comments = [
+      comment({ uuid: 'a', userId: 'me', body: 'One' }),
+      comment({ uuid: 'b', userId: 'me', body: 'Two' }),
+    ];
+    await openComments();
+    await pressOn('One', 'Delete');
+    await pressOn('Two', 'Delete');
+    expect([server.sent, lines()]).toEqual([
+      [
+        ['delete', 'a'],
+        ['delete', 'b'],
+      ],
+      [],
+    ]);
+    await end();
+  });
+
   it('has it back before the list was asked for again', async () => {
     const { wait, end } = held();
     server.take = wait;

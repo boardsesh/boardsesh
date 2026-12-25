@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
@@ -12,41 +12,51 @@ import type { Comment } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import type { CommentDraftStore } from '../../lib/comments/comment-draft';
 import type { CommentedOn } from '../../lib/comments/comment-requests';
 import { withTime } from '../../lib/comments/comment-times';
 import { hapticLight } from '../../lib/haptics';
 import { useCommentActions, type CountBy } from '../comments/use-comment-actions';
 import { useCommentTroubleWords } from '../comments/use-comment-trouble-words';
-import { useWriteComment } from '../comments/use-write-comment';
+import type { useWriteComment } from '../comments/use-write-comment';
 import { useKeyboardOverlap } from '../gym-directory/panel-keyboard';
 import { formatClock } from '../video-compare/format-clock';
+import { isVideoSeen } from './comments-layout';
 import { CommentsPanelView } from './CommentsPanelView';
 import { useCommentThread } from './use-comment-thread';
 import type { CommentsStage } from './use-comments-stage';
 import { useHoldVideo } from './use-hold-video';
 import { usePanelHeight } from './use-panel-height';
 
-/** What they were writing. It outlives the panel, so closing it loses nothing. */
-export type CommentDraft = { body: string; replyTo: Comment | null };
-
 type CommentsPanelProps = {
   stage: CommentsStage;
   video: Pick<ShownVideo, 'isMine'>;
   on: CommentedOn;
-  draft: RefObject<CommentDraft>;
+  /** These two outlive the panel, so closing it loses nothing and sends nothing twice. */
+  draft: CommentDraftStore;
+  write: ReturnType<typeof useWriteComment>;
   countBy: CountBy;
   onOpenProfile: (userId: string) => void;
   onClosed: () => void;
 };
 
 /** Everything about the comments on one video, while they are open. */
-export function CommentsPanel({ stage, video, on, draft, countBy, onOpenProfile, onClosed }: CommentsPanelProps) {
+export function CommentsPanel({
+  stage,
+  video,
+  on,
+  draft,
+  write,
+  countBy,
+  onOpenProfile,
+  onClosed,
+}: CommentsPanelProps) {
   const { t } = useTranslation('common');
   const { layout, shown, playback } = stage;
   const { userId: viewerId } = useStoredUserId(true);
   const keyboard = useKeyboardOverlap();
   const height = usePanelHeight({ layout, shown, keyboard, onClosed });
-  const { close } = height;
+  const { close, setTall, settled } = height;
   useEffect(() => {
     // Android's Back closes these before the player.
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -58,25 +68,19 @@ export function CommentsPanel({ stage, video, on, draft, countBy, onOpenProfile,
 
   const thread = useCommentThread(on);
   const { act, sheets, isOpen: isReporting } = useCommentActions({ on, countBy });
-  const { send, isSending, trouble, clearTrouble, sheet, isAskingRules } = useWriteComment({
-    on,
-    isOpen: true,
-    countBy,
-  });
-
+  const { send, isSending, trouble, clearTrouble, isAskingRules } = write;
   const troubleWords = useCommentTroubleWords(trouble);
 
-  const [body, setBody] = useState(draft.current.body);
-  const [replyTo, setReplyTo] = useState(draft.current.replyTo);
-  useEffect(() => {
-    draft.current = { body, replyTo };
-  }, [draft, body, replyTo]);
+  const { body, replyTo } = useSyncExternalStore(draft.subscribe, draft.get, draft.get);
   const input = useRef<TextInputInstance>(null);
   const [isTyping, setTyping] = useState(false);
-  const reply = useCallback((comment: Comment) => {
-    setReplyTo(comment);
-    input.current?.focus();
-  }, []);
+  const reply = useCallback(
+    (comment: Comment) => {
+      draft.answer(comment);
+      input.current?.focus();
+    },
+    [draft],
+  );
   const { openReplies } = thread;
   const submit = () => {
     const words = body.trim();
@@ -87,9 +91,10 @@ export function CommentsPanel({ stage, video, on, draft, countBy, onOpenProfile,
     // One level deep: an answer to a reply goes under the comment that one answers.
     const parentCommentUuid = replyTo ? (replyTo.parentCommentUuid ?? replyTo.uuid) : undefined;
     send({ body: words, ...(parentCommentUuid ? { parentCommentUuid } : {}) }, () => {
-      setBody('');
-      setReplyTo(null);
-      Keyboard.dismiss();
+      draft.takeOut({ body, replyTo });
+      if (!draft.get().body) {
+        Keyboard.dismiss();
+      }
       if (parentCommentUuid) {
         openReplies(parentCommentUuid);
       }
@@ -98,7 +103,18 @@ export function CommentsPanel({ stage, video, on, draft, countBy, onOpenProfile,
 
   // A screen reader and a video that talks don't go together.
   const isRead = useScreenReaderEnabled();
-  const { goTo } = useHoldVideo(isTyping || isReporting || isAskingRules || isRead, playback);
+  // Nor should one play that nobody can see.
+  const isUnseen = !isVideoSeen(settled, layout);
+  const { goTo } = useHoldVideo(isTyping || isReporting || isAskingRules || isRead || isUnseen, playback);
+  const showAt = useCallback(
+    (seconds: number) => {
+      goTo(seconds);
+      if (isUnseen) {
+        setTall(false);
+      }
+    },
+    [goTo, isUnseen, setTall],
+  );
   const title = useRef<ViewInstance>(null);
   useEffect(() => {
     if (!isRead) {
@@ -121,12 +137,12 @@ export function CommentsPanel({ stage, video, on, draft, countBy, onOpenProfile,
       viewerId,
       hasTheVideo: video.isMine,
       videoSeconds,
-      onGoTo: goTo,
+      onGoTo: showAt,
       onReply: reply,
       onAct: act,
       onOpenProfile,
     }),
-    [viewerId, video.isMine, videoSeconds, goTo, reply, act, onOpenProfile],
+    [viewerId, video.isMine, videoSeconds, showAt, reply, act, onOpenProfile],
   );
   const replyName = replyTo?.userDisplayName?.trim();
   const answers = replyName ? t('comment.replyingTo', { name: replyName }) : t('comment.replyingToUnknown');
@@ -154,18 +170,17 @@ export function CommentsPanel({ stage, video, on, draft, countBy, onOpenProfile,
           trouble: troubleWords,
           isSending,
           onChange: (next) => {
-            setBody(next);
+            draft.write(next);
             clearTrouble();
           },
-          onStopReplying: () => setReplyTo(null),
-          onAddTime: () => stands && setBody((now) => withTime(now, stands)),
+          onStopReplying: () => draft.answer(null),
+          onAddTime: () => stands && draft.write(withTime(body, stands)),
           onSend: submit,
           onFocus: () => setTyping(true),
           onBlur: () => setTyping(false),
         }}
       />
       {sheets}
-      {sheet}
     </>
   );
 }

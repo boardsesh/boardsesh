@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import type { BottomSheet } from '../sheet-presentation';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { PostHogMaskView } from 'posthog-react-native';
 import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from '../AccessibleBottomSheetTextInput';
 import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
 import type { useComments } from '../../lib/graphql/hooks';
@@ -16,6 +17,8 @@ import type { PresenterGroup } from '../../providers/sheet-presentation-provider
 import { useTheme } from '../../providers/theme-provider';
 import { LONGEST_COMMENT } from '../../lib/comments/longest-comment';
 import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+/** How wide `renderAvatar` makes it. */
+export const AVATAR = 32;
 export type CommentSheetComment = NonNullable<ReturnType<typeof useComments>['data']>['comments'][number];
 export type CommentSheetViewProps = {
   sheetRef?: RefObject<BottomSheet | null>;
@@ -210,7 +213,8 @@ export function CommentSheetView({
         </Text>
       )}
       {lead}
-      {renderCommentList()}
+      {/* Nobody reads what people wrote in a recording of the app. The field has its own mask. */}
+      <PostHogMaskView>{renderCommentList()}</PostHogMaskView>
       {children}
     </Sheet>
   );
@@ -227,7 +231,8 @@ const createStyles = (textStyles: TypographyScale) =>
       paddingHorizontal: spacing[4],
       paddingVertical: spacing[2],
     },
-    deleted: { paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
+    /** Without a face, but in line with the names. */
+    deleted: { paddingLeft: spacing[4] + AVATAR + spacing[3], paddingRight: spacing[4], paddingVertical: spacing[2] },
     commentBody: { flex: 1, gap: 2 },
     commentMeta: { flexDirection: 'row', alignItems: 'baseline', gap: spacing[2] },
     commentName: { fontWeight: '600' },

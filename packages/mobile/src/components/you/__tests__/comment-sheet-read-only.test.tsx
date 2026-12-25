@@ -77,6 +77,9 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
+vi.mock('posthog-react-native', () => ({
+  PostHogMaskView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+}));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('div', null) }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('div', null) }));

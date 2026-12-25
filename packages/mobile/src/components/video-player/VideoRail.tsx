@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { formatCount } from '../../lib/format-climb-stats';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
@@ -22,6 +22,8 @@ export type RailButton = {
   onPress: () => void;
   /** Only for what can be on or off. On is red. */
   selected?: boolean;
+  /** To send a screen reader back to it. */
+  ref?: Ref<ViewInstance>;
 };
 
 const inFull = (label: string, count?: number) => (count === undefined ? label : `${label}, ${count}`);
@@ -30,9 +32,10 @@ const inFull = (label: string, count?: number) => (count === undefined ? label :
 export function VideoRail({ buttons, children }: { buttons: readonly RailButton[]; children?: ReactNode }) {
   return (
     <View style={styles.rail}>
-      {buttons.map(({ key, icon, label, count, spoken, onPress, selected }) => (
+      {buttons.map(({ key, icon, label, count, spoken, onPress, selected, ref }) => (
         <PressableSurface
           key={key}
+          ref={ref}
           onPress={onPress}
           feedback="opacity"
           accessibilityRole="button"

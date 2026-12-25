@@ -80,6 +80,10 @@ export function moveVideo(shown: number, { isBeside, half, video }: CommentsLayo
   };
 }
 
+/** Whether there is a video to look at over comments that stand at this height. At 90% there isn't. */
+export const isVideoSeen = (height: number, layout: CommentsLayout): boolean =>
+  moveVideo(height, layout).opacity >= 0.5;
+
 /** Where a finger leaves it: the nearest of the two heights, or closed. `speed` is in points a second, down is more. */
 export function landing(shown: number, speed: number, half: number, most: number): 'closed' | 'half' | 'most' {
   'worklet';

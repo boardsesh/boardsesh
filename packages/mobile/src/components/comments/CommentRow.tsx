@@ -47,7 +47,7 @@ export const CommentRow = memo(function CommentRow({
   const { userId, userDisplayName, userAvatarUrl, body, createdAt, isDeleted } = comment;
   if (isDeleted) {
     return (
-      <View style={styles.row}>
+      <View style={[styles.row, styles.reply]}>
         <Text variant="subheadline" tone="secondary">
           {t('comment.deleted')}
         </Text>
@@ -97,7 +97,7 @@ const REPLY_SLOP = { bottom: 12, left: 12, right: 24 };
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing[3], paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
-  /** Under the words of the comment it answers. */
+  /** Under the words of the comment it answers. An empty place has no face, and starts there as well. */
   reply: { paddingLeft: spacing[4] + AVATAR + spacing[3] },
   words: { flex: 1, gap: 2 },
   who: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[2] },

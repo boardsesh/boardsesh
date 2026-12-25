@@ -14,22 +14,63 @@ export const repliesKey = (on: CommentedOn, commentUuid: string) =>
 
 type Client = Pick<QueryClient, 'cancelQueries' | 'getQueriesData' | 'setQueryData' | 'invalidateQueries'>;
 type Page = { comments: readonly Comment[] };
-type Change = (comments: readonly Comment[]) => readonly Comment[];
+type Change = (comments: readonly Comment[], page: number) => readonly Comment[];
 
 const isPage = (value: unknown): value is Page =>
   typeof value === 'object' && value !== null && Array.isArray((value as Page).comments);
 
-function changed(answer: unknown, change: Change): unknown {
+function changed(answer: unknown, change: Change, page = 0): unknown {
   if (isPage(answer)) {
-    return { ...answer, comments: change(answer.comments) };
+    return { ...answer, comments: change(answer.comments, page) };
   }
   const { pages } = (answer ?? {}) as { pages?: unknown };
-  return Array.isArray(pages) ? { ...(answer as object), pages: pages.map((page) => changed(page, change)) } : answer;
+  return Array.isArray(pages)
+    ? { ...(answer as object), pages: pages.map((each, index) => changed(each, change, index)) }
+    : answer;
+}
+
+const listsIn = (answer: unknown): (readonly Comment[])[] => {
+  if (isPage(answer)) {
+    return [answer.comments];
+  }
+  const { pages } = (answer ?? {}) as { pages?: unknown };
+  return Array.isArray(pages) ? pages.filter(isPage).map(({ comments }) => comments) : [];
+};
+
+/** Everything of this thread that the phone has, replies too. */
+export const commentsHere = (client: Pick<QueryClient, 'getQueriesData'>, on: CommentedOn): readonly Comment[] =>
+  client.getQueriesData<unknown>({ queryKey: commentsKey(on) }).flatMap(([, answer]) => listsIn(answer).flat());
+
+/** Whether the phone has the first of the comments, or of the replies to one. */
+export const hasNewest = (
+  client: Pick<QueryClient, 'getQueryData'>,
+  on: CommentedOn,
+  parentCommentUuid: string | null,
+): boolean =>
+  (parentCommentUuid ? [repliesKey(on, parentCommentUuid)] : [threadKey(on), commentsKey(on)]).some(
+    (queryKey) => listsIn(client.getQueryData<unknown>(queryKey)).length > 0,
+  );
+
+/** `now` with the comment where it stood in `was`. */
+function putBackIn(now: readonly Comment[], was: readonly Comment[], comment: Comment): readonly Comment[] {
+  const { uuid, parentCommentUuid } = comment;
+  const at = was.findIndex((each) => each.uuid === uuid);
+  if (at < 0) {
+    return now.map((each) => (each.uuid === parentCommentUuid ? { ...each, replyCount: each.replyCount + 1 } : each));
+  }
+  const emptied = now.find((each) => each.uuid === uuid);
+  if (emptied) {
+    return now.map((each) => (each === emptied ? { ...was[at], replyCount: emptied.replyCount } : each));
+  }
+  // Under the nearest of the ones it stood under that is still there.
+  const above = new Set(was.slice(0, at).map((each) => each.uuid));
+  const place = now.findLastIndex((each) => above.has(each.uuid)) + 1;
+  return [...now.slice(0, place), was[at], ...now.slice(place)];
 }
 
 /**
  * Takes a comment out of what this phone has, the way the server will: with replies under it, it leaves an empty
- * place. Resolves how to put it back.
+ * place. Resolves how to put it back. That leaves alone what changed meanwhile, like another one that went.
  */
 export async function takeOut(client: Client, on: CommentedOn, comment: Comment): Promise<() => void> {
   const { uuid, parentCommentUuid } = comment;
@@ -49,7 +90,10 @@ export async function takeOut(client: Client, on: CommentedOn, comment: Comment)
   }
   return () => {
     for (const [key, answer] of before) {
-      client.setQueryData(key, answer);
+      const was = listsIn(answer);
+      client.setQueryData(key, (now: unknown) =>
+        changed(now, (comments, page) => putBackIn(comments, was[page] ?? [], comment)),
+      );
     }
   };
 }
@@ -84,12 +128,12 @@ export function refreshThread(client: Pick<QueryClient, 'invalidateQueries'>, on
   }
 }
 
-/** A comment went, so everything that shows it or counts it is old. */
-export function refreshAfterRemoval(client: QueryClient, on: CommentedOn): void {
+/** Comments came or went, so everything that shows them or counts them is old. Less than 0 for ones that went. */
+export function refreshCounts(client: QueryClient, on: CommentedOn, by: number): void {
   refreshThread(client, on);
   void client.invalidateQueries({ queryKey: ['activityFeed'] });
   void client.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
   if (on.entityType === 'tick') {
-    patchTickSocial(client, on.entityId, { addedReplies: -1 });
+    patchTickSocial(client, on.entityId, { addedReplies: by });
   }
 }

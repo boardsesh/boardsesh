@@ -244,7 +244,8 @@ export const PagedVideo = memo(function PagedVideo({
   }, [seen, video, filmedOn, namesLostBoard]);
   const isSocial = isLive && source.kind !== 'gone' && !review;
   const like = useLikeVideo({ video, canLike: isSocial, isActive, leave });
-  const comments = useVideoComments({ video, canComment: isSocial, isActive, leave });
+  const isHidden = trust.isHidden || isGone;
+  const comments = useVideoComments({ video, canComment: isSocial && !isHidden, isActive, leave });
   const menu = useVideoMenu({
     isMine,
     climberName: name,
@@ -405,7 +406,6 @@ export const PagedVideo = memo(function PagedVideo({
         </VideoRail>
       ),
     };
-    const isHidden = trust.isHidden || isGone;
     const mayShow = mayPlay && !isCovered && !isHidden;
     // Under the sheet they report it with there is nothing to say yet.
     const noticeOfHidden = trust.isCovered ? null : { words: t('player.gone') };
@@ -432,6 +432,7 @@ export const PagedVideo = memo(function PagedVideo({
     <>
       {page()}
       {trust.sheets}
+      {comments.sheet}
       {climbSheet.sheet}
       {boardChange.sheet}
     </>

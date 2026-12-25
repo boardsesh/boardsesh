@@ -13,6 +13,7 @@ import {
   pressOn,
   refused,
   resetComments,
+  says,
   server,
   settled,
   types,
@@ -102,6 +103,17 @@ describe('a comment that does not go up', () => {
     ['where comments are off', refused('CLIMB_VIDEO_COMMENTS_OFF'), 'Comments on videos are off right now.'],
     ['from somebody who can’t post', refused('CLIMB_VIDEO_POSTING_STOPPED'), 'You can’t comment on videos right now.'],
     ['too soon after the last ones', refused('RATE_LIMITED'), 'That was a lot at once. Try again in a minute.'],
+    ['on a video that is gone', says('Content not available'), 'You can’t comment on this any more.'],
+    [
+      'under a comment that is gone',
+      says('Parent comment not found'),
+      'That comment is gone, so you can’t reply to it.',
+    ],
+    [
+      'under a comment that was deleted',
+      says('Cannot reply to a deleted comment'),
+      'That comment is gone, so you can’t reply to it.',
+    ],
     ['for no reason we know', breaks, "Couldn't post your comment. Give it another go."],
   ])('%s says why, and keeps the words', async (_what, write, words) => {
     server.write = write;

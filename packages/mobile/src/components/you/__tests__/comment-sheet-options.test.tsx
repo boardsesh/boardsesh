@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocialEntityType } from '@boardsesh/shared-schema';
 import {
   field,
+  held,
   press,
   refused,
   resetComments,
@@ -84,9 +85,36 @@ describe('the sheet for comments', () => {
     expect(field().value).toBe('My words');
   });
 
+  it('keeps what they type while the last one is on its way', async () => {
+    const { wait, end } = held();
+    server.write = wait;
+    await open('tick');
+    await types('First');
+    await press('Post');
+    await types('First and more');
+    await end();
+    expect(field().value).toBe('and more');
+  });
+
+  it('counts a log’s comments down when one is reported, with the replies under it', async () => {
+    server.comments = [{ ...theirs, replyCount: 2 }];
+    await open('tick');
+    await press('Report comment');
+    await press('Spam');
+    expect(server.logCounts).toEqual([['one', { addedReplies: -3 }]]);
+  });
+
+  it('keeps what people wrote out of recordings of the app', async () => {
+    await open('tick');
+    expect(screen.getByTestId('masked').textContent).toContain('Nice one');
+  });
+
   it('leaves an empty place for one that was deleted', async () => {
     server.comments = [comment({ isDeleted: true, body: null })];
     await open('tick');
-    expect([screen.queryByRole('group'), document.body.textContent?.includes('[deleted]')]).toEqual([null, true]);
+    expect([screen.queryByRole('group'), document.body.textContent?.includes('This comment is gone.')]).toEqual([
+      null,
+      true,
+    ]);
   });
 });

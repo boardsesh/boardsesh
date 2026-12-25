@@ -2,6 +2,7 @@ import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState 
 import type { BottomSheet } from '../sheet-presentation';
 import type { Comment, SocialEntityType } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
+import { leftOf } from '../../lib/comments/comment-draft';
 import { useGoneComments } from '../../lib/comments/gone-comments';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { commentActions, type CommentAction } from '../comments/comment-actions';
@@ -16,7 +17,7 @@ import { PressableAvatar } from '../PressableAvatar';
 import { useComments } from '../../lib/graphql/hooks';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { hapticLight } from '../../lib/haptics';
-import { CommentSheetView, type CommentSheetComment, type CommentSheetViewProps } from './CommentSheetView';
+import { AVATAR, CommentSheetView, type CommentSheetComment, type CommentSheetViewProps } from './CommentSheetView';
 
 type CommentSheetProps = Pick<
   CommentSheetViewProps,
@@ -102,9 +103,12 @@ export function CommentSheet({
     }
     nameParent();
     hapticLight();
-    // The draft only goes once the comment lands. When it does not, the text stays in the composer.
+    // The draft only goes once the comment lands, without what they typed after it. When it does not land, the text
+    // stays in the composer.
     send({ body, ...(privacy.publication ? { privacy: privacy.publication } : {}) }, () =>
-      setTyped((current) => (current?.entityId === entityId ? null : current)),
+      setTyped((current) =>
+        current?.entityId === entityId ? { entityId, body: leftOf(current.body, draft) } : current,
+      ),
     );
   };
   const onAct = useCallback(
@@ -128,7 +132,7 @@ export function CommentSheet({
         userId={comment.userId}
         uri={comment.userAvatarUrl}
         name={comment.userDisplayName}
-        size={32}
+        size={AVATAR}
         onOpenProfile={onOpenProfile}
       />
     ),

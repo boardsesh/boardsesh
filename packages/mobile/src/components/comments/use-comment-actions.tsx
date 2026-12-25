@@ -5,7 +5,7 @@ import type { Comment } from '@boardsesh/shared-schema';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useTell } from '../../hooks/use-tell';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { refreshAfterRemoval, refreshThread, takeOut } from '../../lib/comments/comment-cache';
+import { refreshCounts, refreshThread, takeOut } from '../../lib/comments/comment-cache';
 import {
   deleteComment,
   removeCommentFromVideo,
@@ -54,7 +54,8 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
   const { effectiveOffline } = useConnectivity();
   const generation = useAuthGeneration();
 
-  const isTaking = useRef(false);
+  /** The ones that are being taken away. Another one doesn't have to wait for them. */
+  const taking = useRef(new Set<string>());
   const take = async (action: 'delete' | 'remove', comment: Comment) => {
     const account = captureAuthCredentialGeneration();
     const name = comment.userDisplayName?.trim();
@@ -94,7 +95,7 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
       try {
         await (action === 'delete' ? deleteComment : removeCommentFromVideo)(comment.uuid);
         settle?.(true);
-        refreshAfterRemoval(client, on);
+        refreshCounts(client, on, -1);
         return;
       } catch (error) {
         reportHandledError(error, { tags: { source: 'comment', op: action } });
@@ -133,7 +134,9 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
     },
     refresh: () => {
       settleReport.current?.(true);
-      refreshThread(client, on);
+      if (reported) {
+        refreshCounts(client, on, -1 - reported.comment.replyCount);
+      }
     },
     climber: reported && authorOf(reported.comment),
     onSent: () => {},
@@ -163,10 +166,10 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
         setToBlock(authorOf(comment));
         break;
       default:
-        if (!isTaking.current) {
-          isTaking.current = true;
+        if (!taking.current.has(comment.uuid)) {
+          taking.current.add(comment.uuid);
           await take(action, comment);
-          isTaking.current = false;
+          taking.current.delete(comment.uuid);
         }
     }
   };

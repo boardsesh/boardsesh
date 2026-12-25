@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { pageLayout } from '../../video-player/page-layout';
-import { commentsLayout, heightOf, landing, moveVideo } from '../comments-layout';
+import { commentsLayout, heightOf, isVideoSeen, landing, moveVideo } from '../comments-layout';
 
 const SCREENS = {
   iphone: [402, 874, 62, 34],
   se: [375, 667, 20, 0],
   android: [412, 915, 36, 24],
+  androidLowBar: [412, 915, 24, 24],
   duoOpen: [867, 620, 24, 20],
   ipadUpright: [834, 1194, 24, 20],
   ipadWide: [1194, 834, 24, 20],
@@ -73,6 +74,18 @@ describe('where the comments go', () => {
       expect(now.opacity).toBeLessThanOrEqual(1);
       expect(now.opacity).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it('has no video to look at any more at 90% of a phone or an upright iPad', () => {
+    const isSeen = (name: Screen, height: 'half' | 'most') => isVideoSeen(on(name).layout[height], on(name).layout);
+    expect(names.filter((name) => !isSeen(name, 'half'))).toEqual([]);
+    expect(names.filter((name) => !isSeen(name, 'most'))).toEqual([
+      'iphone',
+      'se',
+      'android',
+      'androidLowBar',
+      'ipadUpright',
+    ]);
   });
 
   it('is under the clock before it gets small, on a phone that is too short for the page', () => {

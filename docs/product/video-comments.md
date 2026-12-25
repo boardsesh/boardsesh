@@ -147,7 +147,7 @@ comment is stripped of its values first (`utils/query-errors.ts`).
 The app's error tracking gets the operation and the code, not the comment
 ([what a report says about a failed request](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)).
 That part came with an app update, so a phone on an older one doesn't have it yet. www sends no failed comment
-anywhere. The list of comments is masked in the app's session recordings.
+anywhere. Every list of comments is masked in the app's session recordings.
 
 ## In the app
 
@@ -166,26 +166,36 @@ A part of the player, not the native sheet. Why is in
   buttons. With 320 points or more of black beside it (an iPad on its side, an open Duo) the comments stand there and
   the video only moves aside.
 - **It stays on this video.** The pages don't turn while it is open.
-- **The video waits** while they type, while a report or the rules are open, and as long as a screen reader is on. It
-  goes on after that, unless it stood still before.
-- What they typed is kept until they leave the page, also when they close the panel.
+- **The video waits** while they type, while a report or the rules are open, as long as a screen reader is on, and at 90%,
+  where there is nothing left to see of it. It goes on after that, unless it stood still before or they stopped it
+  themselves meanwhile.
+- What they typed is kept until they leave the page, also when they close the panel. A comment that is on its way goes on
+  without the panel: what went up is out of the field when they come back, and a refusal is there with its words.
+- When the video goes, or they report it, the panel goes too, and the rules with it.
 - 20 comments at a time, newest first. Replies are closed until they ask, and then the 100 newest are there, oldest
   first. An answer to a reply goes under the same comment.
 
 ### Times
 
-"0:07" in a comment is a link, when the video is that long. It jumps there and pauses. Nothing is stored about it
-(`lib/comments/comment-times.ts`). While the video stands still a button **Add 0:07** puts that time in the comment.
+"0:07" in a comment is a link, when the video is that long. It jumps there and pauses, and at 90% the panel
+goes back to half height to show it. Nothing is stored about it (`lib/comments/comment-times.ts`). While the video stands
+still a button **Add 0:07** puts that time in the comment.
 
 ### When it doesn't send
 
 The text stays in the field, and a line above it says why: the words, comments that are off, an account that was
-stopped, too many at once, no signal. For `CLIMB_VIDEO_RULES` the rules open as **Before you comment**, and after
-**Agree** the same comment is sent. www says the same things, without the rules: a video has no comments there.
+stopped, too many at once, no signal, a video or a comment that is gone. For those last two the server has no code, so
+`readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts` and `comment-target.ts`. For
+`CLIMB_VIDEO_RULES` the rules open as **Before you comment**, and after **Agree** the same comment is sent. www says the same things, without the rules: a video has no comments there.
+
+**An answer that gets lost** looks like a failure, while the comment may be up. So the app reads the newest 20 and looks
+for a new one of theirs with the same words in the same place. If it is there, it counts as sent. When the phone can't
+look either, it says that it failed, and looks again before it sends the same words a second time
+(`lib/comments/lost-answer.ts`). All comments go through this.
 
 ### The ⋯
 
-The same one for comments on logs, sessions, playlists and videos.
+The same one for comments on videos, logs, sessions, playlists, climbs, boards and gyms.
 
 | | Who sees it | What it does |
 |---|---|---|
@@ -196,8 +206,9 @@ The same one for comments on logs, sessions, playlists and videos.
 
 ### The number
 
-It follows at once on every screen that has the video, and goes back when the request fails.
-`videoCommentCounts` works like the one for likes: a list that was asked for before the last answer is older news.
+It follows at once on every screen that has the video, and goes back when the request fails. A list that is refreshed
+updates it too, also in a player that is open. `videoCommentCounts` keeps what the lists say: one that was asked for
+before the last answer is older news.
 
 Stories: `video-comments--*` in the story index of a development build.
 
