@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
-import { CLEAR_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
+import { ADD_CLIMB_LATER, CLEAR_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
 import type { SmartPlaylistResult } from '@boardsesh/graphql/operations/playlists';
 
 const mocks = vi.hoisted(() => ({
@@ -161,6 +161,21 @@ describe('Clear list', () => {
     expect(mocks.clearLocal).not.toHaveBeenCalled();
     expect(listed()).toEqual(['one', 'two', 'three']);
     expect(climbLaterStore.getSaves()).toHaveLength(3);
+  });
+
+  it('goes out behind a save that is still on its way to the server', async () => {
+    mocks.database = null;
+    let answerSave: (reply: object) => void = () => undefined;
+    mocks.request.mockImplementationOnce(() => new Promise((resolve) => (answerSave = resolve)));
+    const tap = putOnClimbLater(saveOf('new', 13), 'list');
+    const cleared = clearClimbLater();
+    const sent = () => mocks.request.mock.calls.map(([query]) => query);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sent()).toEqual([ADD_CLIMB_LATER]);
+    answerSave({});
+    await Promise.all([tap?.saved, cleared]);
+    expect(sent()).toEqual([ADD_CLIMB_LATER, CLEAR_CLIMB_LATER]);
+    expect(listed()).toEqual([]);
   });
 
   it('leaves the next account alone when the climber switched meanwhile', async () => {

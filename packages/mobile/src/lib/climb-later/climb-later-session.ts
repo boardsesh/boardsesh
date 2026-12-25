@@ -333,9 +333,12 @@ export async function clearClimbLater(): Promise<void> {
   const now = new Date().toISOString();
   const newestSave = climbLaterStore.getSaves()[0]?.savedAt ?? now;
   const savedBefore = newestSave > now ? newestSave : now;
-  await getHttpClient().request<ClearClimbLaterMutationResponse, ClearClimbLaterMutationVariables>(CLEAR_CLIMB_LATER, {
-    savedBefore,
-  });
+  // Behind the taps that go straight to the server: a save that arrived after the clear would stay.
+  await writeOverNetwork(session, () =>
+    getHttpClient().request<ClearClimbLaterMutationResponse, ClearClimbLaterMutationVariables>(CLEAR_CLIMB_LATER, {
+      savedBefore,
+    }),
+  );
   if (activeSession !== session) {
     return;
   }
