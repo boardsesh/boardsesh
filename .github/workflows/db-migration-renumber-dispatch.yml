@@ -1,19 +1,13 @@
 name: DB Migration Renumber Dispatch
 
-# When a migration lands on `main`, every other open migration PR is stranded: they
-# all appended to the same `_journal.json` tail, so they go from MERGEABLE to
-# CONFLICTING the instant one of them merges. This fans out a renumber run for each
-# one, so the queue drains instead of serializing behind whoever merged first.
+# Manual batch only. A migration merge used to rebase every colliding PR,
+# triggering fresh CI on each push. Use db-migration-renumber.yml for one PR.
 #
 # Uses GITHUB_TOKEN, not the App token: `workflow_dispatch` is the documented
 # exception to "events triggered by GITHUB_TOKEN don't create a workflow run", so
 # `actions: write` is all this needs. Only the force-push in the worker needs the App.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'packages/db/drizzle/**'
   workflow_dispatch:
 
 permissions:
@@ -24,8 +18,7 @@ permissions:
 concurrency:
   group: db-migration-renumber-dispatch
   # Queue, never cancel. Cancelling a fan-out mid-loop would silently drop every PR
-  # it hadn't reached yet, and they would stay stranded until the *next* migration
-  # merge. A queued second run is cheap — it re-scans and skips anything already
+  # it hadn't reached yet. A queued second run re-scans and skips anything already
   # renumbered, because it only acts on real collisions.
   cancel-in-progress: false
 

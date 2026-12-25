@@ -176,6 +176,8 @@ export type BleAdapterOptions = {
   enableAndroidConnectRetry?: boolean;
   /** A native iOS timeout may retry only while the original request still owns the board. */
   canRetryConnection?: () => boolean;
+  /** Cancel only the pending native iOS retry, before it can relight the board. */
+  retrySignal?: AbortSignal;
   /** Internal best-effort phase callback; never alters transport behavior. */
   onDiagnosticPhase?: (phase: string, attributes?: DiagnosticAttributes) => void;
 };
