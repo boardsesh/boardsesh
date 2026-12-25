@@ -395,7 +395,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: December 24, 2026",
+    "lastUpdated": "Last updated: December 25, 2026",
     "intro1": "Boardsesh is an open-source app for controlling climbing training boards (Kilter, Tension, MoonBoard) over Bluetooth. This policy explains what data we collect, why, and what we do with it.",
     "intro2ProductAnalytics": "The short version: we collect only what we need to make the app work. We do not sell your data, there are no ads in Boardsesh, and we do not share data with data brokers. We do advertise Boardsesh on Reddit and Instagram, and on our website analytics includes measuring those ads with Meta and Reddit, as described below.",
     "collect": {
@@ -404,6 +404,8 @@
       "accountBody": "When you create an account, we store your email address and username. Your email is used for authentication. Your username is displayed on your profile and visible to other users in sessions and social features.",
       "activityLabel": "Climb activity.",
       "activityBody": "When you log a send or attempt, we store the climb details, grade, date, and any notes you add. This powers your logbook and progression tracking.",
+      "watchedLabel": "Videos you watch.",
+      "watchedBody": "When you are signed in, we remember which climb videos you watched and when, under our legitimate interest in showing you ones you haven’t seen. Only if you chose to allow analytics, we also remember how you watched: how far you got, for how long, whether you replayed it or slowed it down, and whether you opened the climb or put it on your board. If you turn analytics off, we delete those details. You can turn all of this off or clear it at any time in the app’s settings, and turning it off clears it too. The climber who posted a video never sees who watched it. We delete what we remember about a video 180 days after you last watched it.",
       "locationLabel": "Location.",
       "locationBody": "If you grant location permission, we use your approximate location to help you discover nearby sessions. We do not track your location in the background or store location history.",
       "productAnalyticsLabel": "Product analytics.",

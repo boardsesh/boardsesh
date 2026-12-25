@@ -395,7 +395,7 @@
   },
   "privacy": {
     "title": "Politique de confidentialité",
-    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 25 décembre 2026",
     "intro1": "Boardsesh est une app open source pour piloter les boards d'entraînement (Kilter, Tension, MoonBoard) en Bluetooth. Cette politique explique quelles données nous collectons, pourquoi, et ce que nous en faisons.",
     "intro2ProductAnalytics": "La version courte : nous collectons uniquement ce qui est nécessaire au fonctionnement de l'app. Nous ne vendons pas vos données, il n'y a pas de publicité dans Boardsesh, et nous ne partageons pas vos données avec des courtiers en données. Nous faisons de la pub pour Boardsesh sur Reddit et Instagram, et sur notre site les statistiques incluent la mesure de ces pubs avec Meta et Reddit, comme expliqué plus bas.",
     "collect": {
@@ -404,6 +404,8 @@
       "accountBody": "Quand tu crées un compte, nous conservons ton adresse e-mail et ton nom d’utilisateur. Ton e-mail sert à l’authentification. Ton nom d’utilisateur figure sur ton profil et est visible par les autres dans les sessions et les fonctions sociales.",
       "activityLabel": "Activité de grimpe.",
       "activityBody": "Quand vous enregistrez une croix ou un essai, nous stockons les détails du bloc, la cotation, la date et les notes que vous ajoutez. Cela alimente votre carnet et le suivi de progression.",
+      "watchedLabel": "Vidéos que tu regardes.",
+      "watchedBody": "Quand tu es connecté·e, nous retenons quelles vidéos de blocs tu as regardées et quand, au titre de notre intérêt légitime à te montrer celles que tu n’as pas encore vues. Seulement si tu as choisi d’autoriser les statistiques, nous retenons aussi comment tu les as regardées : jusqu’où, combien de temps, si tu as rejoué la vidéo ou si tu l’as mise au ralenti, et si tu as ouvert le bloc ou si tu l’as allumé sur ta board. Si tu désactives les statistiques, nous supprimons ces détails. Tu peux désactiver tout cela ou l’effacer à tout moment dans les paramètres de l’app, et le désactiver l’efface aussi. La personne qui a publié une vidéo ne voit jamais qui l’a regardée. Nous supprimons ce que nous retenons d’une vidéo 180 jours après la dernière fois que tu l’as regardée.",
       "locationLabel": "Localisation.",
       "locationBody": "Si tu autorises la localisation, nous utilisons ta position approximative pour te proposer des sessions à proximité. Nous ne suivons pas ta position en arrière-plan et ne conservons pas d’historique de localisation.",
       "productAnalyticsLabel": "Analytique produit.",

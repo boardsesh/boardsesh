@@ -63,6 +63,17 @@ describe('privacy policy, videos on climbs', () => {
   });
 });
 
+describe('privacy policy, videos on climbs you watch', () => {
+  it('says what is remembered, what needs analytics, how to stop it and that nobody else sees it', async () => {
+    render(await PrivacyPolicyPage());
+    expect(screen.getByText(/we remember which climb videos you watched and when/)).toBeTruthy();
+    expect(screen.getByText(/Only if you chose to allow analytics, we also remember how you watched/)).toBeTruthy();
+    expect(screen.getByText(/turn all of this off or clear it at any time in the app’s settings/)).toBeTruthy();
+    expect(screen.getByText(/The climber who posted a video never sees who watched it/)).toBeTruthy();
+    expect(screen.getByText(/180 days after you last watched it/)).toBeTruthy();
+  });
+});
+
 describe('privacy policy, board accounts and payment availability', () => {
   it('names the operator and explains saved credentials and one-way imports', async () => {
     render(await PrivacyPolicyPage());

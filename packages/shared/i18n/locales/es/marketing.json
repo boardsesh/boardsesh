@@ -395,7 +395,7 @@
   },
   "privacy": {
     "title": "Política de Privacidad",
-    "lastUpdated": "Última actualización: 24 de diciembre de 2026",
+    "lastUpdated": "Última actualización: 25 de diciembre de 2026",
     "intro1": "Boardsesh es una app de código abierto para controlar plafones de entrenamiento de escalada (Kilter, Tension, MoonBoard) por Bluetooth. Esta política explica qué datos recogemos, por qué y qué hacemos con ellos.",
     "intro2ProductAnalytics": "Resumen rápido: solo recogemos lo necesario para que la app funcione. No vendemos tus datos, no hay anuncios en Boardsesh y no compartimos datos con brokers de datos. Sí anunciamos Boardsesh en Reddit e Instagram, y en nuestra web la analítica incluye medir esos anuncios con Meta y Reddit, como explicamos más abajo.",
     "collect": {
@@ -404,6 +404,8 @@
       "accountBody": "Cuando creas una cuenta, guardamos tu correo y tu nombre de usuario. El correo se usa para la autenticación. Tu nombre de usuario aparece en tu perfil y es visible para otros usuarios en las sesiones y funciones sociales.",
       "activityLabel": "Actividad de escalada.",
       "activityBody": "Cuando registras un encadene o un intento guardamos los detalles del bloque, el grado, la fecha y las notas que añadas. Esto alimenta tu logbook y el seguimiento de progresión.",
+      "watchedLabel": "Vídeos que ves.",
+      "watchedBody": "Cuando tienes la sesión iniciada, recordamos qué vídeos de bloques viste y cuándo, por nuestro interés legítimo en mostrarte los que aún no has visto. Solo si elegiste permitir la analítica, recordamos también cómo los viste: hasta dónde llegaste, cuánto tiempo, si repetiste el vídeo o lo pusiste a cámara lenta, y si abriste el bloque o lo pusiste en tu plafón. Si desactivas la analítica, borramos esos detalles. Puedes desactivar todo esto o borrarlo cuando quieras en los ajustes de la app, y al desactivarlo también se borra. Quien publicó un vídeo nunca ve quién lo ha visto. Borramos lo que recordamos de un vídeo 180 días después de la última vez que lo viste.",
       "locationLabel": "Ubicación.",
       "locationBody": "Si concedes permiso de ubicación, usamos tu ubicación aproximada para ayudarte a descubrir sesiones cercanas. No rastreamos tu ubicación en segundo plano ni guardamos un historial.",
       "productAnalyticsLabel": "Analítica de producto.",
