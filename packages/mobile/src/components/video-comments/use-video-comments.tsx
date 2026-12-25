@@ -9,6 +9,7 @@ import { videoCommentCounts } from '../../lib/climb-videos/video-comment-counts'
 import { createCommentDraft } from '../../lib/comments/comment-draft';
 import { useWriteComment } from '../comments/use-write-comment';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
+import type { CommentsAt } from '../video-player/open-video';
 import type { RailButton } from '../video-player/VideoRail';
 import { commentsButton } from './comments-button';
 import { CommentsPanel } from './CommentsPanel';
@@ -20,6 +21,8 @@ type VideoCommentsOptions = {
   canComment: boolean;
   /** The page in front of them. */
   isActive: boolean;
+  /** They came for a comment: open on it, as soon as the comments can be. Read once. */
+  startAt?: CommentsAt | null;
   /** Closes the player first, for another screen. */
   leave: (then: () => void) => void;
 };
@@ -28,7 +31,7 @@ type VideoCommentsOptions = {
  * The comments on one video: the button on the rail, and what it opens. What they wrote and are sending is kept
  * here, because the comments can close before it has arrived.
  */
-export function useVideoComments({ video, canComment, isActive, leave }: VideoCommentsOptions): {
+export function useVideoComments({ video, canComment, isActive, startAt = null, leave }: VideoCommentsOptions): {
   button: RailButton | null;
   /** For the page, while they are open. The page can't be swiped away then. */
   open: OpenComments | null;
@@ -40,7 +43,10 @@ export function useVideoComments({ video, canComment, isActive, leave }: VideoCo
   const { commentsOpen } = useClimbVideoAccess();
   const { id, isMine, commentCount: listed } = video;
   const count = useVideoCommentCount(video);
-  const [wantsOpen, setWantsOpen] = useState(false);
+  const [at, setAt] = useState(startAt);
+  const [wantsOpen, setWantsOpen] = useState(at !== null);
+  // At a cold start nobody knows yet whether the comments are on. Until then the wish stands.
+  const isWaiting = useRef(at !== null);
   const canOpen = canComment && commentsOpen;
   const isOpen = wantsOpen && canOpen && isActive;
 
@@ -51,12 +57,17 @@ export function useVideoComments({ video, canComment, isActive, leave }: VideoCo
   const write = useWriteComment({ on, isOpen: true, mayAsk: isOpen, countBy });
   const { closeRules } = write;
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      isWaiting.current = false;
+    } else if (!isWaiting.current || !isActive) {
+      isWaiting.current = false;
+      // Not to that comment again.
+      setAt(null);
       // Also when the video went, or its page did. It doesn't come back with those.
       setWantsOpen(false);
       closeRules();
     }
-  }, [isOpen, closeRules]);
+  }, [isOpen, isActive, closeRules]);
 
   // A screen reader goes on from the button that opened them.
   const button = useRef<ViewInstance>(null);
@@ -92,6 +103,7 @@ export function useVideoComments({ video, canComment, isActive, leave }: VideoCo
       ? (stage) => (
           <CommentsPanel
             stage={stage}
+            at={at}
             video={{ isMine }}
             on={on}
             draft={draft}

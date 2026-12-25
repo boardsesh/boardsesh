@@ -124,7 +124,8 @@ export const PagedVideo = memo(function PagedVideo({
 
   const { climb: wholeClimb, board, leaveClimb, review } = opened;
   // Not again when they swipe back to it.
-  const whyFirst = opened.whyFirst && !hasTurned && shown.id === opened.video.id;
+  const isFirst = !hasTurned && shown.id === opened.video.id;
+  const whyFirst = opened.whyFirst && isFirst;
   const { place } = seen;
   const [lastSeen] = useState(() => seen.video.current);
   const { video, follow } = useWatchedVideo(lastSeen);
@@ -245,7 +246,8 @@ export const PagedVideo = memo(function PagedVideo({
   const isSocial = isLive && source.kind !== 'gone' && !review;
   const like = useLikeVideo({ video, canLike: isSocial, isActive, leave });
   const isHidden = trust.isHidden || isGone;
-  const comments = useVideoComments({ video, canComment: isSocial && !isHidden, isActive, leave });
+  const startAt = isFirst ? opened.commentsAt : null;
+  const comments = useVideoComments({ video, canComment: isSocial && !isHidden, isActive, startAt, leave });
   const menu = useVideoMenu({
     isMine,
     climberName: name,

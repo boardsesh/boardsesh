@@ -10,8 +10,10 @@ const PAGE = 20;
 const MOST_REPLIES = 100;
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
 
-const whatIsHere = (results: UseQueryResult<CommentPage>[]): Replies[] =>
-  results.map(({ data, isError }) => ({ comments: data?.comments, hasFailed: isError }));
+const whatIsHere = (results: UseQueryResult<CommentPage>[]): { replies: Replies[]; isAskingReplies: boolean } => ({
+  replies: results.map(({ data, isError }) => ({ comments: data?.comments, hasFailed: isError })),
+  isAskingReplies: results.some(({ isFetching }) => isFetching),
+});
 
 export type ThreadStatus = 'loading' | 'failed' | 'offline' | 'ready';
 
@@ -19,19 +21,20 @@ export type ThreadStatus = 'loading' | 'failed' | 'offline' | 'ready';
 export function useCommentThread(on: CommentedOn) {
   const client = useQueryClient();
   const gone = useGoneComments();
-  const { data, isError, isPending, isPaused, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
-    useInfiniteQuery({
-      queryKey: threadKey(on),
-      queryFn: ({ pageParam }) => readComments(on, null, PAGE, pageParam),
-      initialPageParam: 0,
-      getNextPageParam: ({ hasMore }, pages) =>
-        hasMore ? pages.reduce((sum, { comments }) => sum + comments.length, 0) : undefined,
-      // Somebody who opens the comments wants the ones from just now.
-      staleTime: 0,
-    });
+  const thread = useInfiniteQuery({
+    queryKey: threadKey(on),
+    queryFn: ({ pageParam }) => readComments(on, null, PAGE, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: ({ hasMore }, pages) =>
+      hasMore ? pages.reduce((sum, { comments }) => sum + comments.length, 0) : undefined,
+    // Somebody who opens the comments wants the ones from just now.
+    staleTime: 0,
+  });
+  const { data, isError, isPending, isPaused, isFetching, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
+    thread;
   const [open, setOpen] = useState(NOTHING_OPEN);
   const opened = useMemo(() => [...open], [open]);
-  const replies = useQueries({
+  const { replies, isAskingReplies } = useQueries({
     queries: opened.map((uuid) => ({
       queryKey: repliesKey(on, uuid),
       queryFn: () => readComments(on, uuid, MOST_REPLIES, 0),
@@ -74,6 +77,10 @@ export function useCommentThread(on: CommentedOn) {
     status: status(),
     hasMore: hasNextPage,
     isLoadingMore: isFetchingNextPage,
+    /** Comments or replies are on their way, also ones that are here already. */
+    isAsking: isFetching || isAskingReplies,
+    /** The last request for comments didn't get any. The ones from before stay. */
+    hasFailed: isError,
     loadMore: useCallback(() => void fetchNextPage(), [fetchNextPage]),
     tryAgain: useCallback(() => void refetch(), [refetch]),
     openReplies,

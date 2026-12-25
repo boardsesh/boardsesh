@@ -477,7 +477,16 @@
     "clearWatchedTitle": "Löschen, was du angesehen hast?",
     "clearWatchedBody": "Wir vergessen alle Videos, die du bis jetzt angesehen hast. Das lässt sich nicht rückgängig machen.",
     "watchedCleared": "Wir haben gelöscht, was du angesehen hast.",
-    "watchedNotCleared": "Das wurde nicht gelöscht. Versuch es noch einmal."
+    "watchedNotCleared": "Das wurde nicht gelöscht. Versuch es noch einmal.",
+    "notices": "Benachrichtigungen",
+    "noticesLikes": "Likes für meine Videos",
+    "noticesComments": "Kommentare zu meinen Videos und Antworten an mich",
+    "noticesPush": "Push bei Kommentaren und Antworten",
+    "noticesWhy": "Die ersten beiden gelten für die Glocke in der App. Ein Push zitiert nie den Kommentar, und Likes schicken nie einen.",
+    "noticesCommentsFirst": "Schalte zuerst Kommentare und Antworten ein.",
+    "noticesPhoneOff": "Benachrichtigungen von Boardsesh sind auf diesem Handy aus.",
+    "noticesAllow": "Benachrichtigungen erlauben",
+    "noticesOpenSettings": "Einstellungen öffnen"
   },
   "report": {
     "title": "Video melden",

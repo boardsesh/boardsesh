@@ -156,6 +156,13 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return climb
         ? { textI18nKey: 'items.commentOnClimb', params: { actor, climb } }
         : { textI18nKey: 'items.commentOnClimbGeneric', params: { actor } };
+    case 'comment_on_climb_video':
+      if (commentBody) {
+        return { textI18nKey: 'items.commentOnClimbVideoWithBody', params: { actor, body: commentBody } };
+      }
+      return climb
+        ? { textI18nKey: 'items.commentOnClimbVideo', params: { actor, climb } }
+        : { textI18nKey: 'items.commentOnClimbVideoGeneric', params: { actor } };
     case 'comment_on_session':
       return commentBody
         ? { textI18nKey: 'items.commentOnSessionWithBody', params: { actor, body: commentBody } }

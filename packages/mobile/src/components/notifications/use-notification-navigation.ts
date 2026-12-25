@@ -19,7 +19,7 @@ import { explainDirectoryNotice } from './explain-directory-notice';
 import { isAboutClimbOutOfReach } from './report-answer-notice';
 import { useExplainLinkOff } from './use-explain-link-off';
 import { useOpenVideoNotice } from './use-open-video-notice';
-import { isVideoNoticeType } from './video-notice';
+import { videoNoticeOf } from './video-notice';
 import { aboutBoardHref, reviewBoardReportsHref } from '../../lib/boards/about-board-href';
 import { useActivateBoard } from '../../lib/boards/use-activate-board';
 import { fetchBoardByUuid } from '../../lib/graphql/hooks/fetch-board-by-uuid';
@@ -75,6 +75,8 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  *   the climb when it is. One about a video they reported opens the climb: that
  *   video is never on their screens again.
  * - A like on the climber's video opens that video, or its climb when the video can't be watched.
+ * - A comment on the climber's video, or a reply to theirs under any video, opens that video with
+ *   the comments up at that comment.
  * - `climber_report_answered` opens the profile of the climber they reported.
  * - `beta_link_taken_off` says in a dialog why their link came off. The two about
  *   a link they reported open the climb.
@@ -284,19 +286,10 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
-      if (isVideoNoticeType(notification.type) && notification.type !== 'climb_video_report_resolved') {
+      const videoNotice = videoNoticeOf(notification, () => openClimb(notification));
+      if (videoNotice) {
         const tapGeneration = tapGenerationRef.current;
-        openVideoNotice(notification, () => tapGeneration !== tapGenerationRef.current);
-        return;
-      }
-
-      if (notification.type === 'vote_on_climb_video') {
-        const tapGeneration = tapGenerationRef.current;
-        openVideoNotice(
-          notification,
-          () => tapGeneration !== tapGenerationRef.current,
-          () => openClimb(notification),
-        );
+        openVideoNotice(videoNotice, () => tapGeneration !== tapGenerationRef.current);
         return;
       }
 

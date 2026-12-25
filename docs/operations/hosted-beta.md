@@ -267,7 +267,7 @@ climber's doing.
 |---|---|
 | `climbVideos` | The videos on a climb |
 | `userVideos` | Those of one climber |
-| `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
+| `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link |
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). No app screen uses it yet |
@@ -773,10 +773,9 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   Save video, **Ask us to look again** once, and Delete now. While we check a report it says only that, not
   what was reported. When the video is put back while they read it, the sheet goes and a dialog says so.
 - **A notice about their own video** opens the same sheet with the video as it is now, never as it was when
-  the notice went out. The list of a climb stops at 50, so one that isn't in it is looked for in the list of
-  all their videos. Only then the app says "This video is gone". With watching switched off the server gives
-  empty lists, and the app says "We can't show this video right now" instead. The page with the rules says
-  to email us then.
+  the notice went out: the app asks for that one video (`climbVideo`). When there is none, it says "This video is
+  gone". With watching switched off the server has no answer either, and the app says "We can't show this video
+  right now" instead. The page with the rules says to email us then.
 - **A notice about a report** says what became of it, also without the climb's name. The server leaves that
   out when the climb is on the wall of somebody they blocked. "It's up" is said and not "It stays up", because
   it can come after "We took down", when an appeal was right.
@@ -1164,7 +1163,8 @@ key may have leaked. For one video, delete it.
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
 the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
 the app update back first and the backend after it. Below the version that added a type of notice, as
-`comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Switch comments off and fix it forward.
+`comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Switch comments off and fix it forward. The app's inbox also asks for `commentUuid` and
+`parentCommentUuid`, so below the version that has those it breaks for everybody.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder

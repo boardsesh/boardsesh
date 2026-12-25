@@ -171,7 +171,11 @@ vi.mock('../../../providers/dialog-provider', () => ({
       void server.told.push(title),
 }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: {}, sheet: { handleStyle: {}, corners: null } }),
+  useTheme: () => ({
+    systemColors: { tertiaryFill: 'marked' },
+    brandColors: {},
+    sheet: { handleStyle: {}, corners: null },
+  }),
   AlwaysDark: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('../../gym-directory/panel-keyboard', () => ({ useKeyboardOverlap: () => server.keyboard }));
@@ -291,6 +295,7 @@ vi.mock('../../TextAction', async () => (await import('../../video-player/__test
 import { CompareDeck, FROM_THE_START, viewAt } from '../../video-compare/compare-deck';
 import type { Playback } from '../../video-compare/use-deck';
 import { native, resetNative } from '../../video-post/__tests__/fake-native';
+import type { CommentsAt } from '../../video-player/open-video';
 import { pageLayout } from '../../video-player/page-layout';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { goneComments } from '../../../lib/comments/gone-comments';
@@ -351,7 +356,8 @@ export function resetComments() {
 const NOBODY = { onClock: () => {}, onView: () => {} };
 const atOnce = (then: () => void) => then();
 
-function Page({ isMine }: { isMine: boolean }) {
+type PageProps = { isMine?: boolean; startAt?: CommentsAt };
+function Page({ isMine = false, startAt }: PageProps) {
   const [, setDrawn] = useState(0);
   video.redraw = () => setDrawn((count) => count + 1);
   const deck = useMemo(() => {
@@ -380,6 +386,7 @@ function Page({ isMine }: { isMine: boolean }) {
     video: { id: 'video-1', isMine, commentCount: 3 } as ShownVideo,
     canComment: video.isThere,
     isActive: video.isActive,
+    startAt,
     leave: atOnce,
   });
   const { frameStyle, panel } = useCommentsStage(open, page, playback);
@@ -403,13 +410,21 @@ export const settled = () =>
     // React Query hands over its answers in a timer.
     await new Promise((resolve) => setTimeout(resolve));
   });
-export async function openComments({ isMine = false } = {}) {
-  const view = render(
+const drawPage = (props: PageProps) =>
+  render(
     <QueryClientProvider client={client}>
-      <Page isMine={isMine} />
+      <Page {...props} />
     </QueryClientProvider>,
   );
+export async function openComments(props: PageProps = {}) {
+  const view = drawPage(props);
   await press('open the comments');
+  return view;
+}
+/** They tapped a notice about a comment. */
+export async function comeFor(commentUuid: string | null, parentCommentUuid: string | null = null) {
+  const view = drawPage({ startAt: { commentUuid, parentCommentUuid } });
+  await settled();
   return view;
 }
 export const press = async (name: string | RegExp, role = 'button') => {

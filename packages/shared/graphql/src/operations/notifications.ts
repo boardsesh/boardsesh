@@ -83,6 +83,8 @@ export const GET_GROUPED_NOTIFICATIONS = gql`
         sprayResetOfWallUuid
         ${DIRECTORY_NOTICE_FIELDS}
         ${CLIMB_VIDEO_NOTICE_FIELDS}
+        commentUuid
+        parentCommentUuid
         isRead
         createdAt
       }

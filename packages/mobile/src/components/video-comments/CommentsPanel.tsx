@@ -21,15 +21,19 @@ import { useCommentTroubleWords } from '../comments/use-comment-trouble-words';
 import type { useWriteComment } from '../comments/use-write-comment';
 import { useKeyboardOverlap } from '../gym-directory/panel-keyboard';
 import { formatClock } from '../video-compare/format-clock';
+import type { CommentsAt } from '../video-player/open-video';
 import { isVideoSeen } from './comments-layout';
 import { CommentsPanelView } from './CommentsPanelView';
 import { useCommentThread } from './use-comment-thread';
 import type { CommentsStage } from './use-comments-stage';
+import { useGoToComment } from './use-go-to-comment';
 import { useHoldVideo } from './use-hold-video';
 import { usePanelHeight } from './use-panel-height';
 
 type CommentsPanelProps = {
   stage: CommentsStage;
+  /** The comment they came for. */
+  at: CommentsAt | null;
   video: Pick<ShownVideo, 'isMine'>;
   on: CommentedOn;
   /** These two outlive the panel, so closing it loses nothing and sends nothing twice. */
@@ -43,6 +47,7 @@ type CommentsPanelProps = {
 /** Everything about the comments on one video, while they are open. */
 export function CommentsPanel({
   stage,
+  at,
   video,
   on,
   draft,
@@ -67,6 +72,7 @@ export function CommentsPanel({
   }, [close]);
 
   const thread = useCommentThread(on);
+  const { found, stop } = useGoToComment(at, thread);
   const { act, sheets, isOpen: isReporting } = useCommentActions({ on, countBy });
   const { send, isSending, trouble, clearTrouble, isAskingRules } = write;
   const troubleWords = useCommentTroubleWords(trouble);
@@ -155,6 +161,8 @@ export function CommentsPanel({
         keyboard={keyboard}
         titleRef={title}
         rows={thread.rows}
+        goTo={found}
+        onScrolled={stop}
         status={thread.status}
         hasMore={thread.hasMore}
         isLoadingMore={thread.isLoadingMore}

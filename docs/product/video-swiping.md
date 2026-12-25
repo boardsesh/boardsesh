@@ -14,7 +14,7 @@ The list they came from, in the order of its cards. Never another climb, and nev
 | --- | --- | --- |
 | A climb, card or **See why** | The climb's other hosted videos | "That's every video on Left Hand First", **Add video**, the Instagram and TikTok links |
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
-| A notice about their own video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
+| A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
 
 - **`openVideo({ video, list })`** takes the list and says where it is from. The player starts where `video` is in
@@ -159,6 +159,7 @@ that is the heart's job. Who may like what, and what the server does with it, is
 - A screen reader hears "Like, 12 likes" or "Remove like, 13 likes", with the whole number. The button is its double
   tap. With Reduce Motion the heart fades in and out and does not grow.
 - **The notice** "Sam liked your video on Left Hand First" opens the video, or its climb when it can't be watched.
+  Notices about [comments](video-comments.md#from-a-notice) open it with the comments up.
 
 ## Comments
 
@@ -197,6 +198,7 @@ for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber
 **Settings › Videos** has **Remember what I watched** and **Clear what I watched**, for whoever can watch. Off clears
 too, and the question before it says so. The line under them says what is kept for this account now: which videos and
 when, or also how. When it is not how, it says that and leaves it there.
+Under that are the [switches for notices](video-comments.md#what-a-climber-can-switch-off).
 
 ## Without seeing it, or without motion
 

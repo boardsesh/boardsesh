@@ -15,7 +15,9 @@ import { MoreForm } from '../../MoreForm';
 import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
 import { useComparisons } from '../../video-compare/use-comparisons';
+import { buildNoticesSection } from './notices-section';
 import { useEditorSettings } from './use-editor-settings';
+import { useVideoNotices } from './use-video-notices';
 import { useVideosPage, type VideosPage } from './use-videos-page';
 import { useWatching } from './use-watching';
 import { buildVideosModel } from './videos-model';
@@ -48,6 +50,7 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
   const editor = useEditorSettings();
   const watching = useWatching(watches);
+  const notices = useVideoNotices(adds || watches);
 
   const onOfferChange = useCallback(
     (shown: boolean) => {
@@ -136,12 +139,14 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
       sections: [
         // Whether somebody wants their watch history kept is nobody's business, so no `Setting Changed` for it.
         ...(watches ? [buildWatchingSection(t, watching)] : []),
+        // Not reported either, and gone while the server says nothing about them.
+        ...(notices ? [buildNoticesSection(t, notices)] : []),
         ...logbook,
         // The editor's rows report their own changes, so they stay out of what does that for the others.
         ...(adds ? editor : []),
         ...saved,
       ],
     };
-  }, [model, editor, adds, watches, watching, t]);
+  }, [model, editor, adds, watches, watching, notices, t]);
   return <MoreForm model={whole} />;
 }

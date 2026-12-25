@@ -34,6 +34,8 @@ type Look = {
   hasMore?: boolean;
   /** Of `ASKED`. */
   replies?: Replies;
+  /** The one a notice brought them to. */
+  goTo?: string;
   /** Under a video of theirs. */
   isMine?: boolean;
   isTall?: boolean;
@@ -88,6 +90,7 @@ function Panel({ stage, look }: { stage: CommentsStage; look: Look }) {
       height={{ settled, isTall, setTall, close: noop, gesture }}
       keyboard={keyboard}
       rows={status === 'ready' ? rows : []}
+      goTo={look.goTo}
       status={status}
       hasMore={hasMore}
       isLoadingMore={false}
@@ -168,6 +171,10 @@ const stories: StoryModule = {
     none: open('No comments yet', { comments: [] }),
     many: open('Many', { hasMore: true }),
     replies: open('With the replies to one open', { isTall: true, replies: { comments: ANSWERS, hasFailed: false } }),
+    fromNotice: open('Opened from a notice, at the reply it is about', {
+      goTo: ANSWERS[0].uuid,
+      replies: { comments: ANSWERS, hasFailed: false },
+    }),
     repliesFailed: open('Replies that did not load', { replies: { comments: undefined, hasFailed: true } }),
     own: open('Their own on top: Delete in its menu', {
       comments: [MINE, ...COMMENTS.filter((each) => each !== MINE)],

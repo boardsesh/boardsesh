@@ -12,10 +12,20 @@ const app = vi.hoisted(() => ({
   pushed: [] as unknown[],
   read: [] as string[],
   alerts: [] as string[],
+  bodies: [] as (string | undefined)[],
+  /** What happened to the open sheets and the player, in order. */
+  happened: [] as string[],
 }));
-const server = vi.hoisted(() => ({ climbVideos: vi.fn(), userVideos: vi.fn(), climbVideoAccess: vi.fn() }));
+const server = vi.hoisted(() => ({ climbVideo: vi.fn(), climbVideos: vi.fn(), climbVideoAccess: vi.fn() }));
 
-vi.mock('react-native', () => ({ Alert: { alert: (title: string) => app.alerts.push(title) } }));
+vi.mock('react-native', () => ({
+  Alert: {
+    alert: (title: string, body?: string) => {
+      app.alerts.push(title);
+      app.bodies.push(body);
+    },
+  },
+}));
 vi.mock('expo-router', () => {
   const router = { push: (href: unknown) => app.pushed.push(href) };
   return { useRouter: () => router };
@@ -35,7 +45,6 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: { boardType: 'kilter', angle: 45, layoutId: 8, sizeId: 25, setIds: '1,20' } }),
   getActiveBoardWriteGeneration: () => 0,
 }));
-vi.mock('../../../lib/local-user-id', () => ({ readLocalUserId: async () => 'alex' }));
 vi.mock('../../../lib/open-climb-in-play-drawer', () => ({
   openClimbInPlayDrawer: ({ climbUuid }: { climbUuid: string }) => app.climbs.push(climbUuid),
 }));
@@ -46,7 +55,17 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useClimbModerationEnabled: () => true,
   useDirectoryReportsEnabled: () => true,
 }));
-vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => app.opened.push(toWatch) }));
+vi.mock('../../../providers/sheet-presentation-provider', () => {
+  const dismissAllAndWait = async () => void app.happened.push('sheets closed');
+  return { useSheetPresentation: () => ({ dismissAllAndWait }) };
+});
+vi.mock('../../video-player/open-video', () => ({
+  openVideo: ({ leaveClimb: _leave, ...toWatch }: { leaveClimb: unknown }) => {
+    app.happened.push('video opened');
+    app.opened.push(toWatch);
+  },
+}));
+vi.mock('../use-leave-player-below', () => ({ useLeavePlayerBelow: () => () => {} }));
 vi.mock('../use-explain-link-off', () => ({ useExplainLinkOff: () => () => {} }));
 
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
@@ -55,7 +74,8 @@ import { shouldRetryQuery } from '../../../lib/graphql/query-retry';
 import { useNotificationNavigation } from '../use-notification-navigation';
 import { VIDEO_NOTICE_TYPES, type VideoNoticeType } from '../video-notice';
 
-const notice = (type: VideoNoticeType | 'vote_on_climb_video', changes: object = {}) =>
+type Type = VideoNoticeType | 'vote_on_climb_video' | 'comment_on_climb_video' | 'comment_reply';
+const notice = (type: Type, changes: object = {}) =>
   ({
     uuid: type,
     type,
@@ -91,11 +111,20 @@ function notifications(queries: NonNullable<QueryClientConfig['defaultOptions']>
 }
 
 beforeEach(() => {
-  Object.assign(app, { account: 1, opened: [], climbs: [], pushed: [], read: [], alerts: [] });
+  Object.assign(app, {
+    account: 1,
+    opened: [],
+    climbs: [],
+    pushed: [],
+    read: [],
+    alerts: [],
+    bodies: [],
+    happened: [],
+  });
+  server.climbVideo.mockReset();
+  server.climbVideo.mockResolvedValue(DOWN);
   server.climbVideos.mockReset();
   server.climbVideos.mockResolvedValue([DOWN]);
-  server.userVideos.mockReset();
-  server.userVideos.mockResolvedValue([]);
   server.climbVideoAccess.mockReset();
   server.climbVideoAccess.mockResolvedValue({ canWatch: true });
 });
@@ -108,30 +137,36 @@ describe('a tap on a notice about their own video', () => {
     const { result } = notifications();
     result.current(notice(type));
     await settled();
-    expect(server.climbVideos).toHaveBeenCalledWith('kilter', 'climb-1');
+    expect([server.climbVideo.mock.calls, server.climbVideos.mock.calls]).toEqual([
+      [['video-1']],
+      [['kilter', 'climb-1']],
+    ]);
     const video = expect.objectContaining({ id: 'video-1', stage: expect.objectContaining({ because: 'ABUSE' }) });
     const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat' };
     expect(app.opened).toEqual([{ video, list: { videos: [video], from }, whyFirst: true }]);
     expect([app.climbs, app.pushed, app.read]).toEqual([[], [], [type]]);
+    expect(app.happened).toEqual(['sheets closed', 'video opened']);
     // The player starts from the same answer.
     expect(client.getQueryData(climbVideosKey(1, 'kilter', 'climb-1'))).toEqual([DOWN]);
   });
 
-  it('finds one that newer videos pushed off the end of the climb’s list', async () => {
-    server.climbVideos.mockResolvedValue(others(50));
-    server.userVideos.mockResolvedValueOnce(others(100)).mockResolvedValueOnce([...others(3), DOWN]);
+  it.each<[string, () => void]>([
+    ['newer ones pushed it off the climb’s list', () => server.climbVideos.mockResolvedValue(others(50))],
+    ['the climb’s list does not come', () => server.climbVideos.mockRejectedValue(new Error('no'))],
+    ['the notice does not name the climb', () => {}],
+  ])('still opens it when %s', async (why, happens) => {
+    happens();
     const { result } = notifications();
-    result.current(notice('climb_video_taken_down'));
+    result.current(notice('climb_video_taken_down', why.includes('name') ? { climbUuid: null } : {}));
     await settled();
-    expect(server.userVideos.mock.calls).toEqual([
-      ['alex', 100, 0],
-      ['alex', 100, 100],
+    expect([app.opened, app.alerts]).toEqual([
+      [expect.objectContaining({ video: expect.objectContaining({ id: 'video-1' }) })],
+      [],
     ]);
-    expect([app.opened.length, app.alerts]).toEqual([1, []]);
   });
 
-  it('never calls it deleted while they can’t watch videos: then both lists are empty', async () => {
-    server.climbVideos.mockResolvedValue([]);
+  it('never calls it deleted while they can’t watch videos: then it has no answer', async () => {
+    server.climbVideo.mockResolvedValue(null);
     server.climbVideoAccess.mockResolvedValue({ canWatch: false });
     const { result } = notifications();
     result.current(notice('climb_video_taken_down'));
@@ -140,15 +175,16 @@ describe('a tap on a notice about their own video', () => {
   });
 
   it('says so when they deleted it since', async () => {
-    server.climbVideos.mockResolvedValue([myRow({ id: 'another' })]);
+    server.climbVideo.mockResolvedValue(null);
     const { result } = notifications();
     result.current(notice('climb_video_hidden'));
     await settled();
     expect([app.opened, app.alerts]).toEqual([[], ['This video is gone']]);
+    expect(app.happened).toEqual([]);
   });
 
   it('says so when it could not be asked for', async () => {
-    server.climbVideos.mockRejectedValue(new Error('offline'));
+    server.climbVideo.mockRejectedValue(new Error('offline'));
     const { result } = notifications();
     result.current(notice('climb_video_hidden'));
     await settled();
@@ -156,7 +192,7 @@ describe('a tap on a notice about their own video', () => {
   });
 
   it('says so at once when the signal is lost on the way, and opens nothing when it is back', async () => {
-    server.climbVideos.mockImplementationOnce(async () => {
+    server.climbVideo.mockImplementationOnce(async () => {
       onlineManager.setOnline(false);
       throw new TypeError('Network request failed');
     });
@@ -185,7 +221,7 @@ describe('a tap on a notice about their own video', () => {
 
   it.each(LEAVING)('says nothing when the answer fails after %s', async (_what, happens) => {
     let fail = () => {};
-    server.climbVideos.mockImplementation(
+    server.climbVideo.mockImplementation(
       () => new Promise((_resolve, reject) => (fail = () => reject(new Error('no')))),
     );
     const page = notifications();
@@ -196,38 +232,32 @@ describe('a tap on a notice about their own video', () => {
     await settled();
     expect([app.opened, app.alerts]).toEqual([[], []]);
   });
-
-  it('does nothing without the climb it is on', async () => {
-    const { result } = notifications();
-    result.current(notice('climb_video_hidden', { climbUuid: null }));
-    await settled();
-    expect(server.climbVideos).not.toHaveBeenCalled();
-  });
 });
 
 describe('a tap on a like on their video', () => {
   const like = (changes?: object) => notice('vote_on_climb_video', { actorCount: 1, ...changes });
 
   it('opens that video in the player', async () => {
-    server.climbVideos.mockResolvedValue([...others(2), myRow()]);
+    server.climbVideo.mockResolvedValue(myRow());
     const { result } = notifications();
     result.current(like());
     await settled();
     const video = expect.objectContaining({ id: 'video-1' });
     expect(app.opened).toEqual([expect.objectContaining({ video })]);
+    expect(app.opened[0]).not.toHaveProperty('commentsAt');
     expect([app.climbs, app.alerts, app.read]).toEqual([[], [], ['vote_on_climb_video']]);
   });
 
   it.each<[string, () => void]>([
-    ['they deleted it since', () => server.climbVideos.mockResolvedValue([])],
+    ['they deleted it since', () => server.climbVideo.mockResolvedValue(null)],
     [
       'they can’t watch videos right now',
       () => {
-        server.climbVideos.mockResolvedValue([]);
+        server.climbVideo.mockResolvedValue(null);
         server.climbVideoAccess.mockResolvedValue({ canWatch: false });
       },
     ],
-    ['the server can’t be reached', () => server.climbVideos.mockRejectedValue(new Error('offline'))],
+    ['the server can’t be reached', () => server.climbVideo.mockRejectedValue(new Error('offline'))],
   ])('opens the climb, and says nothing, when %s', async (_why, happens) => {
     happens();
     const { result } = notifications();
@@ -238,7 +268,7 @@ describe('a tap on a like on their video', () => {
 
   it('opens neither when the answer fails after they left the page', async () => {
     let fail = () => {};
-    server.climbVideos.mockImplementation(
+    server.climbVideo.mockImplementation(
       () => new Promise((_resolve, reject) => (fail = () => reject(new Error('no')))),
     );
     const { result, unmount } = notifications();
@@ -251,7 +281,7 @@ describe('a tap on a like on their video', () => {
   });
 
   it('opens neither once they tapped another row', async () => {
-    server.climbVideos.mockResolvedValue([]);
+    server.climbVideo.mockResolvedValue(null);
     const { result } = notifications();
     result.current(like());
     result.current(like({ climbUuid: null }));
@@ -260,12 +290,72 @@ describe('a tap on a like on their video', () => {
   });
 });
 
+const COMMENTS: [string, GroupedNotification, object][] = [
+  [
+    'a comment on their video',
+    notice('comment_on_climb_video', { actorCount: 1, commentUuid: 'comment-1' }),
+    { commentUuid: 'comment-1', parentCommentUuid: null },
+  ],
+  [
+    'a reply to what they wrote',
+    notice('comment_reply', { actorCount: 1, commentUuid: 'reply-1', parentCommentUuid: 'comment-1' }),
+    { commentUuid: 'reply-1', parentCommentUuid: 'comment-1' },
+  ],
+  [
+    'a comment that has gone since',
+    notice('comment_on_climb_video', { actorCount: 1 }),
+    { commentUuid: null, parentCommentUuid: null },
+  ],
+];
+
+describe('a tap on a notice about a comment', () => {
+  it.each(COMMENTS)('opens the video at %s', async (_what, row, commentsAt) => {
+    server.climbVideo.mockResolvedValue(myRow());
+    const { result } = notifications();
+    result.current(row);
+    await settled();
+    expect(server.climbVideo).toHaveBeenCalledWith('video-1');
+    expect(app.opened).toEqual([
+      expect.objectContaining({ video: expect.objectContaining({ id: 'video-1' }), commentsAt }),
+    ]);
+    expect(app.opened[0]).not.toHaveProperty('whyFirst');
+    expect([app.climbs, app.pushed, app.alerts, app.read]).toEqual([[], [], [], [row.uuid]]);
+  });
+
+  it.each([
+    ['is gone, or not for them to see', null],
+    ['was taken down', DOWN],
+    ['is still being prepared again', myRow({ state: 'PROCESSING' })],
+  ])('says it is gone and opens nothing when the video %s', async (_why, row) => {
+    server.climbVideo.mockResolvedValue(row);
+    for (const [, notification] of COMMENTS) {
+      Object.assign(app, { alerts: [], bodies: [] });
+      const { result, unmount } = notifications();
+      result.current(notification);
+      await settled();
+      expect([app.opened, app.climbs, app.pushed, app.happened]).toEqual([[], [], [], []]);
+      expect([app.alerts, app.bodies]).toEqual([
+        ['This video is gone'],
+        ["It was deleted or taken down, or you can't see it any more."],
+      ]);
+      unmount();
+    }
+  });
+
+  it('never opens a video for a reply about something else', async () => {
+    const { result } = notifications();
+    result.current(notice('comment_reply', { entityType: 'climb', entityId: 'climb-1', actorCount: 1 }));
+    await settled();
+    expect([server.climbVideo.mock.calls, app.opened]).toEqual([[], []]);
+  });
+});
+
 describe('a tap on what became of a report', () => {
   it('opens the climb and never the video, which they do not see any more', async () => {
     const { result } = notifications();
     result.current(notice('climb_video_report_resolved'));
     await settled();
-    expect([app.climbs, app.opened, server.climbVideos.mock.calls.length]).toEqual([['climb-1'], [], 0]);
+    expect([app.climbs, app.opened, server.climbVideo.mock.calls.length]).toEqual([['climb-1'], [], 0]);
   });
 
   it('opens nothing when they can not open the climb any more', async () => {

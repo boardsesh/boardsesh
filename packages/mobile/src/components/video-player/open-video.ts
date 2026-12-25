@@ -12,6 +12,9 @@ export type VideosFrom =
 
 export type VideoList = { videos: readonly ShownVideo[]; from: VideosFrom };
 
+/** Where the comments open: at this comment, under the one it answers. At the top without one. */
+export type CommentsAt = { commentUuid: string | null; parentCommentUuid: string | null };
+
 /** A video and what the page it was opened from knows about it. */
 export type VideoToWatch = {
   video: ShownVideo;
@@ -30,6 +33,8 @@ export type VideoToWatch = {
   leaveClimb?: (push: () => void) => void;
   /** Straight to why it was taken down, with the video under it. */
   whyFirst?: boolean;
+  /** With its comments up, for a notice about one of them. */
+  commentsAt?: CommentsAt;
   /** For an admin who checks reports: where the links come from, and nothing to do with it but watch. */
   review?: { askForLinks: AskForLinks };
 };

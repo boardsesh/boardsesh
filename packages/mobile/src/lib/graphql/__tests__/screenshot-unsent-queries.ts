@@ -45,8 +45,10 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
   'ClimbUpdateReceipt',
   // Videos on climbs: only behind the hosted-beta flag, off in every capture. The reports are for admins.
+  'ClimbVideo',
   'ClimbVideoAccess',
   'ClimbVideoBoards',
+  'ClimbVideoNotificationSettings',
   'ClimbVideoPlayback',
   'ClimbVideoPlaybacks',
   'ClimbVideoPostingStops',

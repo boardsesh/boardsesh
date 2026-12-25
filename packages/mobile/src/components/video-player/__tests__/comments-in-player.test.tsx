@@ -3,6 +3,7 @@ import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
+import { list } from './fake-list';
 import { AWAY, has, player, plays, press, settled, SHOWN, startOver, watch, words } from './watching';
 
 import { takenDown } from '../../../dev/fixtures/videos';
@@ -64,6 +65,34 @@ describe('the button for comments', () => {
   it('is not there for an admin who is looking at a report', async () => {
     await watch(withComments(3), { review: {} as never });
     expect(rail()).toBe('');
+  });
+});
+
+describe('coming from a notice about a comment', () => {
+  const commentsAt = { commentUuid: 'comment-1', parentCommentUuid: null };
+
+  it('opens the comments at that comment, without a tap', async () => {
+    await watch(withComments(3), { commentsAt });
+    expect(panel()?.dataset.at).toBe('comment-1');
+  });
+
+  it('does not open them again when they swipe back to it, nor on another video', async () => {
+    const first = withComments(3);
+    const videos = [first, ...['two', 'three', 'four'].map((id) => ({ ...first, id }))];
+    const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: null } as const;
+    await watch(first, { commentsAt, list: { videos, from } });
+    expect(screen.getAllByRole('region', { hidden: true })).toHaveLength(1);
+    press('close the comments');
+    // Far enough for its page to go.
+    await list.dragsTo(3);
+    expect(panel()).toBeNull();
+    await list.dragsTo(0);
+    expect(panel()).toBeNull();
+  });
+
+  it('has nothing to open on a video that nobody else can watch', async () => {
+    await watch({ ...shownRow(myRow()), stage: takenDown('ABUSE') }, { commentsAt });
+    expect(panel()).toBeNull();
   });
 });
 

@@ -477,7 +477,16 @@
     "clearWatchedTitle": "清除你看过的记录？",
     "clearWatchedBody": "我们会忘记你到目前为止看过的所有视频。此操作无法撤销。",
     "watchedCleared": "已清除你看过的记录。",
-    "watchedNotCleared": "没能清除，请重试。"
+    "watchedNotCleared": "没能清除，请重试。",
+    "notices": "通知",
+    "noticesLikes": "我的视频收到的点赞",
+    "noticesComments": "我的视频收到的评论和给我的回复",
+    "noticesPush": "评论和回复的推送",
+    "noticesWhy": "前两项对应应用内的铃铛。推送不会引用评论内容，点赞也不会触发推送。",
+    "noticesCommentsFirst": "请先开启评论和回复。",
+    "noticesPhoneOff": "这部手机已关闭 Boardsesh 的通知。",
+    "noticesAllow": "允许通知",
+    "noticesOpenSettings": "打开设置"
   },
   "report": {
     "title": "举报视频",

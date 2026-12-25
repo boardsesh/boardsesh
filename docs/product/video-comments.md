@@ -78,8 +78,8 @@ The feed of everybody's comments, the feeds of followers, Discord and the pages 
 
 ## Notices
 
-Issue [#9147](https://github.com/boardsesh/boardsesh/issues/9147). The app has no words for the first type and no
-switches for the settings yet.
+Issue [#9147](https://github.com/boardsesh/boardsesh/issues/9147). What a tap on one does is
+[further down](#from-a-notice).
 
 | Type | To | About |
 |---|---|---|
@@ -89,10 +89,10 @@ switches for the settings yet.
 Nobody gets two for one comment. When both are the same person, it is the reply.
 
 - **What it carries.** `entityId` is the video. `commentUuid` and `parentCommentUuid` say where in the thread, and the
-  climb is with it. The apps that are out open that climb, or for a reply the sheet they have for any comments. The
+  climb is with it. Older apps open that climb, or for a reply the sheet they have for any comments. The
   climb has no name or holds when the receiver may not open it. The inbox groups by video, and a group is about its newest comment.
-- **An app may ask for `commentUuid` and `parentCommentUuid` only after this backend is live.** An older one refuses
-  the whole inbox for a field it doesn't know.
+- **The app's inbox asks for `commentUuid` and `parentCommentUuid`.** A backend from before those refuses the whole inbox
+  for a field it doesn't know, so never roll it back below them.
 - **Who gets none.** Whoever wrote the comment, anybody across a block, and anybody who may not read the comment or
   watch the video. It is the rule of the inbox itself (`notificationPrivacyCondition`), asked before the notice is
   written, so the two can't differ.
@@ -121,8 +121,8 @@ number is the comments since the last push for that video that are still there a
 - **Asked again right before each try to send it**: everything above, the settings and the switch. A push whose notice
   they have read by then isn't sent.
 
-`data` holds `type`, `notificationUuid`, `videoId`, `commentUuid` and `parentCommentUuid`. An app that doesn't know the
-type just opens.
+`data` holds `type`, `notificationUuid`, `videoId`, `commentUuid` and `parentCommentUuid`, and not whom it was for. An app
+that doesn't know the type just opens.
 
 ### What a climber can switch off
 
@@ -138,6 +138,11 @@ every flag off.
 
 `input` takes only what changes, so two phones don't undo each other. A setting is about what comes after it: the
 notices that are in the inbox stay.
+
+The switches are under **Settings › Videos**, for whoever can watch or add videos, once the server has said how they are.
+A switch goes back when it wasn't saved. The one for the push is off and can't move while comments are off, and is as it
+was when they are on again. When the phone itself lets no push through, a line under it says so, with a button that asks
+the phone, or opens its settings when it can't be asked any more. The account's choice is saved whatever the phone says.
 
 ## What the server logs
 
@@ -210,7 +215,25 @@ It follows at once on every screen that has the video, and goes back when the re
 updates it too, also in a player that is open. `videoCommentCounts` keeps what the lists say: one that was asked for
 before the last answer is older news.
 
-Stories: `video-comments--*` in the story index of a development build.
+### From a notice
+
+A tap in the inbox and a tap on a push do the same (`use-open-video-notice.ts`). The video opens with the comments up,
+at that comment, on another background. For a reply its thread is open.
+
+- **It looks for the comment** down to 10 pages, and stops when they scroll themselves. When the comment is gone, the
+  comments are just open. It happens once: when they close the comments, or swipe away and back, those start at the top.
+- **The video can't be watched any more**, or is hidden or taken down: a dialog says "This video is gone", and nothing
+  else opens. That is also what it says on one of their own, which has no comments then. When watching is off for them it
+  says "We can't show this video right now".
+- **A push waits** until somebody is signed in. It doesn't say whom it was for, so the app looks first. A comment on a video
+  opens only for the climber who posted that video. A reply opens only when its notice is among the newest 50 of whoever is
+  signed in. Otherwise it says "We can't open this".
+- **A push can come over anything.** Sheets that are up are closed first, because the player would open under them. Over the
+  climb's player it opens on top, and that one is closed when they go on to a climber's profile.
+- **A like** opens its video without the comments, or the climb.
+
+Stories: `video-comments--*`, `video-notices--rows` and `video-notice-settings--*` in the story index of a development
+build.
 
 ## Where it is
 
@@ -226,4 +249,8 @@ Stories: `video-comments--*` in the story index of a development build.
 | The panel and the button | `packages/mobile/src/components/video-comments/` |
 | The ⋯, sending, one comment, for every kind of comment | `packages/mobile/src/components/comments/`, `packages/mobile/src/lib/comments/` |
 | The number | `packages/mobile/src/lib/climb-videos/video-comment-counts.ts` |
+| What a tap on a notice opens | `packages/mobile/src/components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
+| The same for a push | `packages/mobile/src/notifications/video-comment-push.ts`, `use-open-pushed-video.ts` |
+| Going to the comment | `packages/mobile/src/components/video-comments/use-go-to-comment.ts` |
+| The switches | `packages/mobile/src/components/settings/videos/use-video-notices.ts`, `notices-section.ts` |
 | www | `packages/web/app/components/social/` |

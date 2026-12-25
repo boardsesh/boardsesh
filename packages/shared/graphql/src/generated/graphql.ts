@@ -23043,6 +23043,8 @@ export type GetGroupedNotificationsQuery = {
       sprayWallUuid?: string | null;
       sprayVersionId?: string | null;
       sprayResetOfWallUuid?: string | null;
+      commentUuid?: string | null;
+      parentCommentUuid?: string | null;
       isRead: boolean;
       createdAt: string;
       actors: Array<{
@@ -35388,6 +35390,8 @@ export const GetGroupedNotificationsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'sprayWallUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'sprayVersionId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'sprayResetOfWallUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'commentUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'parentCommentUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isRead' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
                     ],

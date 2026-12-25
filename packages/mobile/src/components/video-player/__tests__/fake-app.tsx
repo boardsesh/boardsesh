@@ -304,8 +304,8 @@ export const modules = {
   },
   /** The comments on a video, with a row of buttons for what they do to the player. They have a test of their own. */
   comments: {
-    CommentsPanel: ({ video, on, countBy, onOpenProfile, onClosed }: ComponentProps<typeof CommentsPanel>) => (
-      <section aria-label={`Comments on ${on.entityId}${video.isMine ? ', theirs' : ''}`}>
+    CommentsPanel: ({ at, video, on, countBy, onOpenProfile, onClosed }: ComponentProps<typeof CommentsPanel>) => (
+      <section aria-label={`Comments on ${on.entityId}${video.isMine ? ', theirs' : ''}`} data-at={at?.commentUuid}>
         <button onClick={() => countBy(1)}>one more comment</button>
         <button onClick={() => countBy(1)(false)}>one that fails</button>
         <button onClick={() => onOpenProfile('user-3')}>face in the comments</button>

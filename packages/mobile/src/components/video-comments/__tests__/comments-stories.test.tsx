@@ -64,6 +64,7 @@ describe('the stories of the comments', () => {
     ['none', 'No comments yet'],
     ['many', 'Show more'],
     ['replies', 'Hide replies'],
+    ['from-notice', 'Thanks! Going up tonight.'],
     ['replies-failed', 'Failed to load replies'],
     ['own', 'Delete'],
     ['on-your-video', 'Remove from your video'],

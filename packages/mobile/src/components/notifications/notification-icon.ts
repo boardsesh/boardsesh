@@ -26,6 +26,7 @@ export function notificationIconName(type: NotificationType): IconName {
     case 'comment_reply':
     case 'comment_on_tick':
     case 'comment_on_climb':
+    case 'comment_on_climb_video':
     case 'comment_on_session':
     case 'comment_on_playlist':
     case 'comment_on_board':

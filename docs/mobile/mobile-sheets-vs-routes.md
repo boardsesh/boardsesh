@@ -210,6 +210,11 @@ same sheet share the outcome. The promise resolves with `{ status: 'dismissed' }
 settle (or the platform ceiling), and `{ status: 'aborted' }` if the sheet unregisters during the
 handoff. Stop the follow-up action on `aborted`; the owning surface has gone away.
 
+A page that opens from outside, over whatever is on the screen, calls `dismissAllAndWait()` of
+`useSheetPresentation()` first: a push about a comment opens the video player, and that would present
+under a sheet, where nobody sees it. It closes every sheet that is up, waits until they are gone, and tells
+their owners through `onDisplaced`, or they would open again later.
+
 The BLE device picker keeps its session mounted with `closing: true` after both
 manual and automatic selection. `DevicePickerSheet` waits for dismissal before
 calling `handleClosed` to remove that session. Clearing the session on a device

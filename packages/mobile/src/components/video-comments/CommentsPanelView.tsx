@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   StyleSheet,
   View,
@@ -6,7 +6,7 @@ import {
   type LayoutChangeEvent,
   type ViewInstance,
 } from 'react-native';
-import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { PostHogMaskView } from 'posthog-react-native';
@@ -28,6 +28,9 @@ import type { ThreadRow } from './thread-rows';
 import type { ThreadStatus } from './use-comment-thread';
 import type { usePanelHeight } from './use-panel-height';
 
+/** Frames that a list gets to be ready to scroll. */
+const TRIES = 10;
+
 export type CommentsPanelViewProps = {
   layout: CommentsLayout;
   shown: SharedValue<number>;
@@ -36,6 +39,10 @@ export type CommentsPanelViewProps = {
   keyboard: number;
   titleRef?: Ref<ViewInstance>;
   rows: readonly ThreadRow[];
+  /** The comment they came for, which is in `rows` by then. */
+  goTo?: string | null;
+  /** A finger moved the list. */
+  onScrolled?: () => void;
   status: ThreadStatus;
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -62,6 +69,8 @@ export function CommentsPanelView({
   keyboard,
   titleRef,
   rows,
+  goTo = null,
+  onScrolled,
   status,
   hasMore,
   isLoadingMore,
@@ -94,14 +103,42 @@ export function CommentsPanelView({
     setComposerHeight(nativeEvent.layout.height);
   }, []);
 
+  const list = useRef<FlashListRef<ThreadRow>>(null);
+  const latestRows = useRef(rows);
+  latestRows.current = rows;
+  useEffect(() => {
+    if (goTo === null) {
+      return;
+    }
+    let frame = 0;
+    const goThere = (triesLeft: number) => {
+      frame = requestAnimationFrame(() => {
+        const index = latestRows.current.findIndex(({ key }) => key === goTo);
+        if (index > 0) {
+          // Not at the very top, so that what it answers shows too. The lower half can be below the screen.
+          list.current?.scrollToIndex({ index, animated: false, viewPosition: 0.2 }).catch(() => {
+            // It refuses until it has measured itself.
+            if (triesLeft > 0) {
+              goThere(triesLeft - 1);
+            }
+          });
+        }
+      });
+    };
+    goThere(TRIES);
+    return () => cancelAnimationFrame(frame);
+  }, [goTo]);
+  const mark = useMemo(() => ({ backgroundColor: systemColors.tertiaryFill }), [systemColors.tertiaryFill]);
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<ThreadRow>) =>
       item.kind === 'comment' ? (
-        <CommentRow {...row} comment={item.comment} isReply={item.isReply} />
+        <View style={item.key === goTo ? mark : null}>
+          <CommentRow {...row} comment={item.comment} isReply={item.isReply} />
+        </View>
       ) : (
         <RepliesRow of={item.of} count={item.count} state={item.state} onToggle={onToggleReplies} />
       ),
-    [row, onToggleReplies],
+    [row, goTo, mark, onToggleReplies],
   );
   const says = (words: string, action: ReactNode = null) => (
     <View style={styles.says}>
@@ -183,6 +220,7 @@ export function CommentsPanelView({
       {/* Nobody reads what people wrote in a recording of the app. The field has its own mask. */}
       <PostHogMaskView style={styles.list}>
         <FlashList
+          ref={list}
           data={rows}
           renderItem={renderItem}
           keyExtractor={keyOf}
@@ -191,6 +229,7 @@ export function CommentsPanelView({
           ListFooterComponent={more()}
           contentContainerStyle={{ paddingBottom: below }}
           scrollIndicatorInsets={{ bottom: below }}
+          onScrollBeginDrag={onScrolled}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         />

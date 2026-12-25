@@ -4,6 +4,7 @@
 import {
   ACCEPT_CLIMB_VIDEO_RULES,
   DELETE_CLIMB_VIDEO,
+  GET_CLIMB_VIDEO,
   GET_CLIMB_VIDEO_ACCESS,
   GET_CLIMB_VIDEO_BOARDS,
   GET_CLIMB_VIDEO_PLAYBACK,
@@ -99,6 +100,14 @@ export async function userVideos(userId: string, limit: number, offset: number):
     offset,
   });
   return hear(answer.userVideos);
+}
+
+/** Null when there is nothing to show this climber, whatever the reason. Their own is there in every state. */
+export async function climbVideo(id: string): Promise<ClimbVideo | null> {
+  const hear = listening();
+  const answer = await getHttpClient().request<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
+  hear(answer.climbVideo ? [answer.climbVideo] : []);
+  return answer.climbVideo;
 }
 
 /** Every reason why this one can't be watched gives the same error. */

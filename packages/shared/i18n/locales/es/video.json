@@ -477,7 +477,16 @@
     "clearWatchedTitle": "¿Borrar lo que has visto?",
     "clearWatchedBody": "Olvidamos todos los vídeos que has visto hasta ahora. No se puede deshacer.",
     "watchedCleared": "Se ha borrado lo que has visto.",
-    "watchedNotCleared": "No se ha borrado. Inténtalo de nuevo."
+    "watchedNotCleared": "No se ha borrado. Inténtalo de nuevo.",
+    "notices": "Notificaciones",
+    "noticesLikes": "Me gusta en mis vídeos",
+    "noticesComments": "Comentarios en mis vídeos y respuestas a los míos",
+    "noticesPush": "Notificación push de comentarios y respuestas",
+    "noticesWhy": "Los dos primeros son para la campana de la app. Una notificación push nunca cita el comentario, y los me gusta nunca envían una.",
+    "noticesCommentsFirst": "Activa primero los comentarios y las respuestas.",
+    "noticesPhoneOff": "Las notificaciones de Boardsesh están desactivadas en este teléfono.",
+    "noticesAllow": "Permitir notificaciones",
+    "noticesOpenSettings": "Abrir Ajustes"
   },
   "report": {
     "title": "Denunciar vídeo",

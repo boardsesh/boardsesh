@@ -477,7 +477,16 @@
     "clearWatchedTitle": "Clear what you watched?",
     "clearWatchedBody": "We forget every video you’ve watched up to now. You can’t undo this.",
     "watchedCleared": "What you watched is cleared.",
-    "watchedNotCleared": "That didn’t clear. Try again."
+    "watchedNotCleared": "That didn’t clear. Try again.",
+    "notices": "Notifications",
+    "noticesLikes": "Likes on my videos",
+    "noticesComments": "Comments on my videos and replies to me",
+    "noticesPush": "Push for comments and replies",
+    "noticesWhy": "The first two are for the bell in the app. A push never quotes the comment, and likes never send one.",
+    "noticesCommentsFirst": "Turn on comments and replies first.",
+    "noticesPhoneOff": "Notifications are off for Boardsesh on this phone.",
+    "noticesAllow": "Allow notifications",
+    "noticesOpenSettings": "Open Settings"
   },
   "report": {
     "title": "Report video",

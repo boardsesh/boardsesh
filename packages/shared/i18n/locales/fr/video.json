@@ -477,7 +477,16 @@
     "clearWatchedTitle": "Effacer ce que tu as regardé ?",
     "clearWatchedBody": "Nous oublions toutes les vidéos que tu as regardées jusqu’ici. Tu ne peux pas revenir en arrière.",
     "watchedCleared": "Ce que tu as regardé est effacé.",
-    "watchedNotCleared": "Rien n’a été effacé. Réessaie."
+    "watchedNotCleared": "Rien n’a été effacé. Réessaie.",
+    "notices": "Notifications",
+    "noticesLikes": "J’aime sur mes vidéos",
+    "noticesComments": "Commentaires sur mes vidéos et réponses aux miens",
+    "noticesPush": "Notification push des commentaires et réponses",
+    "noticesWhy": "Les deux premiers concernent la cloche dans l’app. Une notification push ne cite jamais le commentaire, et un j’aime n’en déclenche jamais.",
+    "noticesCommentsFirst": "Active d’abord les commentaires et les réponses.",
+    "noticesPhoneOff": "Les notifications de Boardsesh sont désactivées sur ce téléphone.",
+    "noticesAllow": "Autoriser les notifications",
+    "noticesOpenSettings": "Ouvrir les réglages"
   },
   "report": {
     "title": "Signaler la vidéo",

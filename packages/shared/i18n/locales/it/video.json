@@ -477,7 +477,16 @@
     "clearWatchedTitle": "Cancellare cosa hai guardato?",
     "clearWatchedBody": "Dimentichiamo tutti i video che hai guardato finora. Non puoi annullare.",
     "watchedCleared": "Cancellato. Non ricordiamo più cosa hai guardato.",
-    "watchedNotCleared": "Non è stato cancellato. Riprova."
+    "watchedNotCleared": "Non è stato cancellato. Riprova.",
+    "notices": "Notifiche",
+    "noticesLikes": "Mi piace sui miei video",
+    "noticesComments": "Commenti ai miei video e risposte ai miei",
+    "noticesPush": "Notifica push per commenti e risposte",
+    "noticesWhy": "I primi due valgono per la campanella nell’app. Una notifica push non cita mai il commento, e i mi piace non ne mandano mai.",
+    "noticesCommentsFirst": "Attiva prima commenti e risposte.",
+    "noticesPhoneOff": "Le notifiche di Boardsesh sono disattivate su questo telefono.",
+    "noticesAllow": "Consenti le notifiche",
+    "noticesOpenSettings": "Apri Impostazioni"
   },
   "report": {
     "title": "Segnala il video",
