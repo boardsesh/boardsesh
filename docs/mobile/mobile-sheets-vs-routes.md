@@ -1010,7 +1010,8 @@ copy directly.
 The moderation pages are root modals without a stack of their own, so the queue of reported climbers
 opens a profile through `app/moderation/climber/[userId].tsx`: a root `modal` of its own around the
 same profile, with Close in front (`modalClose` in `ModerationHeader.tsx`). `/users/[userId]` pushed
-there would be a page sheet too, but with no button to leave it.
+there would be a page sheet too, but with no button to leave it. The queue of reported comments does the
+same for a session and a gym (`app/moderation/session/[sessionId].tsx` and `app/moderation/gym/[gym].tsx`).
 
 Sign-in has no copy: from inside the picker `openSignIn(router, stack)`
 (`src/lib/routing/open-sign-in.ts`) calls `router.dismissTo('/auth/login')`, which pops the picker

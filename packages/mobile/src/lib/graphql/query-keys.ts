@@ -174,3 +174,6 @@ export const recentBetaLinksQueryKey = (limit: number, boardType: string | null,
 export const NEW_BENCHMARKS_FOR_ME_QUERY_KEY = 'newBenchmarksForMe';
 export const newBenchmarksForMeQueryKey = (viewerId: string, boardUuid: string | null, perBoard: number) =>
   [NEW_BENCHMARKS_FOR_ME_QUERY_KEY, viewerId, boardUuid, perBoard] as const;
+
+/** Whether the viewer is an admin (`useIsAdmin`). The queues of reports ask again when the server turns them away. */
+export const PROFILE_ADMIN_FLAG_QUERY_KEY = ['profileAdminFlag'] as const;

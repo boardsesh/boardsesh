@@ -155,7 +155,7 @@ nothing. The reports somebody made stay without their name, and so do the answer
 | Sending one in the app | `components/user-reports/` and `lib/user-reports/` in `packages/mobile/src` |
 | What it shares with the report on a video | `components/report-problem/ReportSheet.tsx` and `use-report.ts` in `packages/mobile/src` |
 | Queue in the app, `/moderation/climbers` | `components/climber-review/` and `lib/climber-review/` in `packages/mobile/src` |
-| What it shares with the queue for [links](beta-link-reports.md) | `lib/moderation/` and `components/moderation/` in `packages/mobile/src` |
+| What it shares with the queues for [links](beta-link-reports.md) and [comments](comment-reports.md) | `lib/moderation/` and `components/moderation/` in `packages/mobile/src` |
 | Requests of the app | `lib/user-reports/climber-report-requests.ts` in `packages/mobile/src` |
 | What the notice says in the app | `components/notifications/report-answer-notice.ts` in `packages/mobile/src` |
 

@@ -26,6 +26,7 @@ vi.mock('react-native', async () => {
   return { ...reactNative, RefreshControl };
 });
 vi.mock('expo-router', () => ({ router: { push: (href: unknown) => app.pushed.push(href) } }));
+vi.mock('posthog-react-native', () => ({ PostHogMaskView: 'div' }));
 vi.mock('@shopify/flash-list', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.FlashList);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => app.account }));

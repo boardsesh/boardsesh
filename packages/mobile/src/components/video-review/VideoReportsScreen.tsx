@@ -3,15 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
 import { shownRow } from '../../lib/climb-videos/shown-video';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
-import { useIsAdmin } from '../../lib/graphql/hooks/use-is-admin';
 import type { ClimbVideoDecision, ClimbVideoPostingStop } from '../../lib/video-post/climb-video-report-requests';
 import type { ClimbVideoReportReason } from '../../lib/video-post/climb-video-requests';
 import { askForReviewLinks, type ReviewItem } from '../../lib/video-review/review-queue';
 import { usePostingStops, useVideoDecisions, useVideoReviewQueue } from '../../lib/video-review/use-video-review';
-import { EmptyState } from '../EmptyState';
 import { useChangePosting } from '../moderation/use-change-posting';
 import { useQueueDecisions } from '../moderation/use-queue-decisions';
-import { QueueLoading, useQueuePlacard } from '../moderation/use-queue-placard';
+import { useQueueGate } from '../moderation/use-queue-gate';
+import { useQueuePlacard } from '../moderation/use-queue-placard';
 import { openVideo } from '../video-player/open-video';
 import { TakeDownSheet } from './TakeDownSheet';
 import { VideoReportsView, type ReviewRow } from './VideoReportsView';
@@ -31,8 +30,7 @@ export function VideoReportsScreen() {
   const { t } = useTranslation('video');
   const { effectiveOffline } = useConnectivity();
   const tell = useTell();
-  // The server has the last word.
-  const { isAdmin: canReview, isLoading: isAsking } = useIsAdmin();
+  const { canReview, closed } = useQueueGate();
   const queue = useVideoReviewQueue(canReview);
   const { items, refetch, hasNextPage, isFetchingNextPage, isRefetching, fetchNextPage } = queue;
   const { stops, refetch: refetchStops, ...stopped } = usePostingStops(canReview);
@@ -91,11 +89,8 @@ export function VideoReportsScreen() {
     () => items.map((item) => ({ item, state: states.get(item.video.id) ?? 'idle' })),
     [items, states],
   );
-  if (isAsking) {
-    return <QueueLoading />;
-  }
-  if (!canReview) {
-    return <EmptyState size="screen" icon="lock" title={t('review.adminsOnly')} />;
+  if (closed) {
+    return closed;
   }
   const state = takingDown && states.get(takingDown.video.id);
   return (

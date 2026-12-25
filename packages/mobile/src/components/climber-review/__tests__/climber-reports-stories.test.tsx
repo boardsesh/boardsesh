@@ -7,6 +7,7 @@ vi.mock('react-native', async () => {
   const { reactNative } = await import('../../video-post/__tests__/fake-native');
   return { ...reactNative, RefreshControl: () => null };
 });
+vi.mock('posthog-react-native', () => ({ PostHogMaskView: 'div' }));
 vi.mock('@shopify/flash-list', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.FlashList);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({ useUnsavedSheetGuard: () => ({}) }));

@@ -527,6 +527,7 @@
     "empty": "No videos waiting",
     "adminsOnly": "Only admins can see this.",
     "loadFailed": "The reports didn’t load.",
+    "notYet": "Our server can’t show this yet. Try again later.",
     "up": "On the climb now",
     "hidden": "Hidden while we check",
     "offWall": "The wall’s owner took it off",
@@ -534,7 +535,7 @@
     "count_one": "{{count}} report",
     "count_other": "{{count}} reports",
     "since": "Came in {{when}}",
-    "stopped": "{{name}} can’t post videos",
+    "stopped": "{{name}} can’t post videos or comment on them",
     "stops": "Can’t post videos",
     "appeal": "{{name}} asks for another look",
     "decide": "Decide",
@@ -545,7 +546,7 @@
     "close": "Close the reports",
     "stop": "Stop {{name}} posting",
     "stopTitle": "Stop {{name}} posting?",
-    "stopBody": "Videos that are up stay up.",
+    "stopBody": "Videos and comments that are up stay up.",
     "stopConfirm": "Stop posting",
     "allow": "Let {{name}} post",
     "allowShort": "Let them post",
@@ -584,6 +585,42 @@
       "nothing": "Nothing to do",
       "what": "What did you do?",
       "whoReads": "Only admins read this."
+    },
+    "comments": {
+      "title": "Reported comments",
+      "empty": "No comments waiting",
+      "on": {
+        "climb_video": "On a video",
+        "climb": "On a climb",
+        "tick": "On a log",
+        "session": "On a session",
+        "playlist_climb": "On a playlist",
+        "board": "On a board",
+        "gym": "On a gym",
+        "proposal": "On a proposal",
+        "comment": "On a comment",
+        "other": "On something else"
+      },
+      "opens": "Opens it",
+      "noVideo": "You can’t watch this video",
+      "noVideoBody": "It can be hidden, deleted or blocked.",
+      "repliesTo": "Reply to: {{words}}",
+      "gone": "Not there any more",
+      "saidThen": "Said then: {{words}}",
+      "counted": "In the first {{count}} reports",
+      "reason": {
+        "abuse": "Hate, threats or bullying",
+        "sexual": "Nudity or sex",
+        "childOrPrivate": "About a child, or private details",
+        "spam": "Spam",
+        "other": "Something else"
+      },
+      "remove": "Remove",
+      "keep": "Keep",
+      "removed": "Removed",
+      "kept": "Kept",
+      "removeTitle": "Remove this comment?",
+      "removeBody": "It goes for everyone, for good. Replies to it stay, and nobody is told."
     }
   }
 }

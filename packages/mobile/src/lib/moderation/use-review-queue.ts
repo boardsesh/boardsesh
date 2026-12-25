@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useRef } from 'react';
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { reportHandledError } from '../error-reporting';
 import { withoutRequest } from '../graphql/without-request';
+import { PROFILE_ADMIN_FLAG_QUERY_KEY } from '../graphql/query-keys';
 import { changePages } from './change-pages';
 
 const PAGE_SIZE = 20;
@@ -34,8 +35,16 @@ export type ReviewQueue<Item extends Reported> = {
 
 const itemsOf = <Item>(data: QueueData<Item> | undefined) => (data?.pages ?? []).flatMap(({ items }) => items);
 
+/**
+ * Somebody can lose their admin rights while the page is open, and the server says so in words, without a code. So
+ * anything that fails asks who they are again, and the page closes itself when they are no admin.
+ */
+const askWhoTheyAre = (client: QueryClient) =>
+  void client.invalidateQueries({ queryKey: PROFILE_ADMIN_FLAG_QUERY_KEY });
+
 /** The queue, longest waiting first, a page at a time. Nothing of it is kept once the page is closed. */
 export function useReviewQueue<Item extends Reported>({ name, load, keyOf }: ReviewQueue<Item>, isAllowed: boolean) {
+  const client = useQueryClient();
   const generation = useAuthGeneration();
   const queue = useInfiniteQuery({
     queryKey: [name, generation],
@@ -46,7 +55,12 @@ export function useReviewQueue<Item extends Reported>({ name, load, keyOf }: Rev
     gcTime: 0,
     staleTime: 0,
   });
-  const { data } = queue;
+  const { data, isError } = queue;
+  useEffect(() => {
+    if (isError) {
+      askWhoTheyAre(client);
+    }
+  }, [isError, client]);
   // What was answered can be reported again before the next page comes in.
   const items = useMemo(() => [...new Map(itemsOf(data).map((item) => [keyOf(item), item])).values()], [data, keyOf]);
   return { ...queue, items };
@@ -104,6 +118,7 @@ export function useQueueAnswers<Item extends Reported>({ name, keyOf, changedCod
           return failed.current.has(key) ? 'unsure' : 'gone';
         }
         failed.current.add(key);
+        askWhoTheyAre(client);
         reportHandledError(withoutRequest(error), { tags: { source, op: 'review' } });
         return 'failed';
       }

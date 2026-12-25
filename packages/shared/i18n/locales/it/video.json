@@ -527,6 +527,7 @@
     "empty": "Nessun video in attesa",
     "adminsOnly": "Solo gli admin possono vederlo.",
     "loadFailed": "Le segnalazioni non sono state caricate.",
+    "notYet": "Il nostro server non può ancora mostrarlo. Riprova più tardi.",
     "up": "Ora è sul blocco",
     "hidden": "Nascosto mentre controlliamo",
     "offWall": "L’ha tolto il proprietario della Spraywall",
@@ -534,7 +535,7 @@
     "count_one": "{{count}} segnalazione",
     "count_other": "{{count}} segnalazioni",
     "since": "Arrivato {{when}}",
-    "stopped": "{{name}} non può pubblicare video",
+    "stopped": "{{name}} non può pubblicare né commentare video",
     "stops": "Non possono pubblicare video",
     "appeal": "{{name}} chiede un altro controllo",
     "decide": "Decidi",
@@ -545,7 +546,7 @@
     "close": "Chiudi le segnalazioni",
     "stop": "Impedisci a {{name}} di pubblicare",
     "stopTitle": "Impedire a {{name}} di pubblicare?",
-    "stopBody": "I video già online restano.",
+    "stopBody": "I video e i commenti già online restano.",
     "stopConfirm": "Impedisci di pubblicare",
     "allow": "Lascia pubblicare {{name}}",
     "allowShort": "Lascia pubblicare",
@@ -584,6 +585,42 @@
       "nothing": "Non serve fare nulla",
       "what": "Che cosa hai fatto?",
       "whoReads": "Lo leggono solo gli admin."
+    },
+    "comments": {
+      "title": "Commenti segnalati",
+      "empty": "Nessun commento in attesa",
+      "on": {
+        "climb_video": "Su un video",
+        "climb": "Su un blocco",
+        "tick": "Su una salita",
+        "session": "Su una session",
+        "playlist_climb": "Su una playlist",
+        "board": "Su un pannello",
+        "gym": "Su una palestra",
+        "proposal": "Su una proposta",
+        "comment": "Su un commento",
+        "other": "Altrove"
+      },
+      "opens": "Apre la pagina",
+      "noVideo": "Non puoi guardare questo video",
+      "noVideoBody": "Può essere nascosto, eliminato o bloccato.",
+      "repliesTo": "Risponde a: {{words}}",
+      "gone": "Non c’è più",
+      "saidThen": "Allora diceva: {{words}}",
+      "counted": "Nelle prime {{count}} segnalazioni",
+      "reason": {
+        "abuse": "Odio, minacce o bullismo",
+        "sexual": "Nudità o sesso",
+        "childOrPrivate": "Su un minore, o dati privati",
+        "spam": "Spam",
+        "other": "Altro"
+      },
+      "remove": "Togli",
+      "keep": "Lascialo",
+      "removed": "Tolto",
+      "kept": "Lasciato",
+      "removeTitle": "Togliere questo commento?",
+      "removeBody": "Sparisce per tutti e non torna. Le risposte restano e nessuno viene avvisato."
     }
   }
 }
