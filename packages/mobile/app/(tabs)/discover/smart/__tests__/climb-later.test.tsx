@@ -303,7 +303,7 @@ describe('Remove from Climb later', () => {
     act(() => listView().entryRows!.onRemove(TENSION_CLIMB));
     const onFailure = mocks.takeOff.mock.calls[0][2];
     onFailure('failed');
-    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.failed', 'error');
+    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.notRemoved', 'error');
     onFailure('full');
     expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.full', 'error');
   });
