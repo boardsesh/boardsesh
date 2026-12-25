@@ -399,7 +399,8 @@ removes `Cookie`, `Authorization` and `Referer` before forwarding requests under
 trigger a second browser request carrying domain cookies or a private referring
 page, so the rule covers the destination as well.
 
-On these three hosts, a cache rule applies to GET and HEAD under `/_next/static/`.
+On these three hosts, a cache rule applies to GET and HEAD under `/_next/static/`
+(it also covers the [web app manifest](#site-icon-and-web-app-manifest) of www).
 It respects origin headers for immutable files and the no-store redirect for a
 file missing from the current image. It runs after the general assets rule and
 sets the edge TTL to `-1` for HTTP 400–599 so a failed fetch can be retried
@@ -1922,25 +1923,29 @@ analytics; kiosks show no banner and use minimal operational telemetry.
 ### Site icon and web app manifest
 
 www answers `/favicon.ico`, `/icon.png` and `/manifest.webmanifest` with
-`Cache-Control: public, max-age=86400`, so browsers and Cloudflare may each keep
-them for a day. The rule is in `packages/web/config/site-icon-headers.mjs`,
+`Cache-Control: public, max-age=86400`, so browsers and Cloudflare may keep them
+for a day. That is one day in total: Cloudflare passes on the age of its copy,
+and the browser subtracts it. The rule is in `packages/web/config/site-icon-headers.mjs`,
 which `next.config.mjs` adds to its `headers()`.
 
 - `.ico` and `.png` are on Cloudflare's
   [default list of cached extensions](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/),
   so the header is all the edge needs.
-- `.webmanifest` is not on that list. Without a cache rule that names the path,
-  only browsers keep the manifest.
+- `.webmanifest` is not on that list, so the cache rule
+  `boardsesh:next-static-edge-cache` names `/manifest.webmanifest` on www. It
+  shares the rule for `/_next/static/` because the Free plan has ten cache rules
+  and all ten are in use. The rule is in `infra/cloudflare/next-static-cache.ts`.
 - A request with an `rsc` header does not get this `Cache-Control`. Next answers
   `RSC: 1` with a 307 to `?_rsc`, and with a lifetime on it Cloudflare could keep
-  that redirect under the URL of the file. A cache rule for one of these paths
-  needs the same exclusion as the HTML rules:
-  `not (any(http.request.headers["rsc"][*] != ""))`.
+  that redirect under the URL of the file. The rule for the manifest leaves
+  these requests out as well, and a rule for another of these paths must do the
+  same: `not (any(http.request.headers["rsc"][*] != ""))`.
 - The link tag of `/favicon.ico` has a content hash in its query, so a new
   favicon is a new URL. The link tags of `/icon.png` and the manifest have none,
   so those two and a plain `/favicon.ico` are at most a day behind a deploy. To
   replace Cloudflare's copy sooner, purge the URL in the dashboard: Caching,
-  Configuration, Custom Purge.
+  Configuration, Custom Purge. A browser that has the old file keeps it until
+  its day is over.
 - A manifest from an earlier deploy keeps working. The icons it names have
   permanent URLs on the static asset host; see
   [static-assets.md](static-assets.md#recovery-and-retention).
