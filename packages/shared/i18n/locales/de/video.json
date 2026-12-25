@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Züge abgleichen",
     "hint": "Schieb jeden Streifen, bis beide beim gleichen Zug sind.",
+    "hintZoom": "Schieb jeden Streifen, bis beide beim gleichen Zug sind. Mit zwei Fingern zoomen.",
     "hintGhost": "Halte beide beim gleichen Zug an. Zieh dann das durchsichtige Video, bis die Griffe aufeinanderliegen.",
     "here": "Hier abgleichen",
     "linedUp": "Abgeglichen",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} Züge ersetzt",
     "closeHint": "Die abgeglichenen Züge bleiben erhalten.",
     "bothVideos": "Moment in beiden Videos",
+    "playMatch": "Diese Stelle in Zeitlupe abspielen",
+    "stopMatch": "Wiedergabe stoppen",
     "beforeFirst": "vor Zug 1",
     "afterMove": "nach Zug {{number}}",
     "atStart": "Am Start abgeglichen",

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
+import { ClientError } from 'graphql-request';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +13,9 @@ const app = vi.hoisted(() => ({
   asked: [] as string[],
   told: [] as string[],
   sentry: [] as unknown[],
+  errors: [] as unknown[],
   blockTrouble: null as string | null,
+  blockTakes: null as Promise<void> | null,
 }));
 
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
@@ -21,11 +24,15 @@ vi.mock('../../../lib/auth-store', () => ({
   isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
 }));
 vi.mock('../../../lib/error-reporting', () => ({
-  reportHandledError: (_error: unknown, about: unknown) => app.sentry.push(about),
+  reportHandledError: (error: unknown, about: unknown) => {
+    app.sentry.push(about);
+    app.errors.push(error);
+  },
 }));
 vi.mock('../../../lib/user-blocks/blocked-users', () => ({
   block: async (_client: unknown, { id }: { id: string }) => {
     app.happened.push(`block ${id}`);
+    await app.blockTakes;
     return app.blockTrouble;
   },
 }));
@@ -48,8 +55,8 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
 );
 
-function open(changes: Partial<Options> = {}) {
-  const { result } = renderHook(
+function openPage(changes: Partial<Options> = {}) {
+  const page = renderHook(
     () =>
       useReport<'BULLYING'>({
         generation: 1,
@@ -62,9 +69,10 @@ function open(changes: Partial<Options> = {}) {
       }),
     { wrapper },
   );
-  act(() => result.current.open());
-  return result;
+  act(() => page.result.current.open());
+  return page;
 }
+const open = (changes?: Partial<Options>) => openPage(changes).result;
 const settled = (run: () => void) => act(async () => run());
 const failing = async () => {
   throw new Error('offline');
@@ -80,7 +88,8 @@ function held() {
 }
 
 beforeEach(() => {
-  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], blockTrouble: null });
+  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], errors: [] });
+  Object.assign(app, { blockTrouble: null, blockTakes: null });
   onSent.mockClear();
 });
 
@@ -102,6 +111,20 @@ describe('a report that hides nothing', () => {
     expect(result.current.state).toEqual({ kind: 'writing', trouble: 'failed' });
     expect(app.sentry).toEqual([{ tags: { source: 'climber', op: 'report' } }]);
     expect([app.asked, onSent.mock.calls]).toEqual([[], []]);
+  });
+
+  it('tells Sentry nothing of what they wrote, or about whom', async () => {
+    const answer = { status: 200, errors: [{ message: 'no', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] };
+    const request = { query: 'mutation', variables: { userId: 'sam', note: report.note } };
+    const result = open({
+      send: async () => {
+        throw new ClientError(answer as never, request);
+      },
+    });
+    await settled(() => result.current.send(report));
+    const [error] = app.errors as Error[];
+    expect(error.message).toBe('GraphQL request failed: INTERNAL_SERVER_ERROR');
+    expect(JSON.stringify([error, error.stack])).not.toMatch(/sam|comment/);
   });
 
   it('tells the page whether they are blocked now, also when the sheet is gone', async () => {
@@ -140,6 +163,13 @@ describe('a report that hides nothing', () => {
     expect(result.current.state).toEqual({ kind: 'writing', trouble: null });
   });
 
+  it('starts empty after a sheet that went with its account, and that nobody closed', async () => {
+    const result = open({ send: failing });
+    await settled(() => result.current.send(report));
+    act(() => result.current.open());
+    expect(result.current.state).toEqual({ kind: 'writing', trouble: null });
+  });
+
   it('is sent once, and is still on its way when they come back to it', async () => {
     const { send, end } = held();
     const result = open({ send });
@@ -153,6 +183,43 @@ describe('a report that hides nothing', () => {
     await end();
     expect(result.current.state).toMatchObject({ kind: 'sent' });
     expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['arrived', () => {}],
+    [
+      'failed',
+      () => {
+        throw new Error('offline');
+      },
+    ],
+  ])('is not in the sheet of the next account, also when it %s after they sent one', async (_how, result) => {
+    const ends: (() => void)[] = [];
+    const send = async (_reason: string, note: string | null) => {
+      app.happened.push(`send ${note}`);
+      await new Promise<void>((resolve) => ends.push(resolve));
+      if (note === report.note) {
+        result();
+      }
+    };
+    const { result: hook, rerender } = renderHook(
+      ({ generation }) =>
+        useReport<'BULLYING'>({ generation, source: 'climber', send, troubleOf: () => 'failed', climber: SAM, onSent }),
+      { wrapper, initialProps: { generation: 1 } },
+    );
+    act(() => hook.current.open());
+    await settled(() => hook.current.send(report));
+    app.account = 2;
+    rerender({ generation: 2 });
+    act(() => hook.current.open());
+    expect(hook.current.state).toEqual({ kind: 'writing', trouble: null });
+    await settled(() => hook.current.send({ ...report, note: 'Theirs.' }));
+    expect(app.happened).toEqual(['send In every comment.', 'send Theirs.']);
+    await settled(() => ends[0]());
+    expect(hook.current.state).toEqual({ kind: 'sending' });
+    await settled(() => ends[1]());
+    expect(hook.current.state).toEqual({ kind: 'sent', wasGone: false, block: 'not-asked' });
+    expect([app.asked, app.told, onSent.mock.calls]).toEqual([[], [], []]);
   });
 
   it('asks about too many at once in other words than about one that failed', async () => {
@@ -176,6 +243,21 @@ describe('the block that goes with it', () => {
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: false, block: 'not-asked' });
   });
 
+  it.each([
+    ['tells the one who asked for it, wherever they are now', 1, ['The block didn’t go through.']],
+    ['tells nobody else, when the account signed out', 2, []],
+  ])('failing after the page is gone %s', async (_who, account, told) => {
+    let end = () => {};
+    Object.assign(app, { blockTrouble: 'failed', blockTakes: new Promise<void>((resolve) => (end = resolve)) });
+    const { result, unmount } = openPage();
+    await settled(() => result.current.send({ ...report, alsoBlock: true }));
+    expect(app.happened.at(-1)).toBe('block sam');
+    app.account = account;
+    unmount();
+    await settled(() => end());
+    expect(app.told).toEqual(told);
+  });
+
   it('can be tried until it works, once at a time, without a second report', async () => {
     app.blockTrouble = 'failed';
     const result = open({ send: failing, troubleOf: () => 'gone' });
@@ -186,6 +268,9 @@ describe('the block that goes with it', () => {
     });
     expect(app.happened).toEqual(['block sam', 'block sam']);
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'failed' });
+    act(() => result.current.blockAgain());
+    expect(result.current.state).toEqual({ kind: 'blocking', wasGone: true });
+    await settled(() => {});
     app.blockTrouble = null;
     await settled(() => result.current.blockAgain());
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'blocked' });
