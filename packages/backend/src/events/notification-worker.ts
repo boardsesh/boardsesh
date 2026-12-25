@@ -32,7 +32,7 @@ import {
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import crypto from 'crypto';
 import { isBlockedBetween } from '../services/block-checks';
-import { enrichVideoLikes } from '../services/hosted-beta/likes';
+import { enrichVideoLikesAndReplies } from '../services/hosted-beta/likes';
 import { canViewUserActivity } from '../services/privacy';
 import { canReadSocialEntity, canSeeActorOnEntity } from '../graphql/resolvers/shared/activity-privacy';
 
@@ -568,7 +568,7 @@ export class NotificationWorker {
 
     // Enrich for real-time delivery
     const enriched = await this.enrichNotification(uuid, storedActorId, type, entityType, entityId, commentUuid);
-    await enrichVideoLikes([enriched], recipientId);
+    await enrichVideoLikesAndReplies([enriched], recipientId);
 
     // Push to connected WS clients via PubSub
     pubsub.publishNotificationEvent(recipientId, { notification: enriched });

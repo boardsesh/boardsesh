@@ -2446,6 +2446,11 @@ export type ClimbVideo = {
   climbName?: Maybe<Scalars['String']['output']>;
   climbUuid: Scalars['String']['output'];
   climber: ClimbVideoClimber;
+  /**
+   * How many comments and replies this viewer can read under it. 0 while commentsOpen is
+   * false. Read them with comments: entityType climb_video, and the id.
+   */
+  commentCount: Scalars['Int']['output'];
   /** The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb. */
   difficulty?: Maybe<Scalars['String']['output']>;
   /** The part that was kept, once the video is READY. So are the sizes, which are of the largest file. */
@@ -2492,6 +2497,11 @@ export type ClimbVideoAccess = {
   /** Posting is open to this climber. They may still have to accept the rules first. */
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
+  /**
+   * Comments on videos are on for this viewer. Signed out they can be read and not
+   * written. Whoever writes one has to accept the rules first, as for a video.
+   */
+  commentsOpen: Scalars['Boolean']['output'];
   /** An admin stopped this climber posting. canPost is false too. */
   postingStopped: Scalars['Boolean']['output'];
   /** Whether they accepted the rules for videos that count now. */
@@ -7830,6 +7840,12 @@ export type Mutation = {
   removeClimbFromPlaylist: Scalars['Boolean']['output'];
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
+  /**
+   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
+   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+   * for a comment that isn't on a video of yours.
+   */
+  removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
   removeCompEntrant: CompSetup;
   /** Remove a judge. Hosts only. */
@@ -9149,6 +9165,11 @@ export type MutationRemoveClimbFromPlaylistArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRemoveClimbVideoFromWallArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveCommentFromClimbVideoArgs = {
+  commentUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -16516,7 +16537,12 @@ export type SmartPlaylistType =
 export type SocialEntityType =
   | 'board'
   | 'climb'
-  /** A video on a climb, by its id. It takes likes and no downvotes, and no comments yet. */
+  /**
+   * A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+   * replies to those but not to a reply. addComment and updateComment on one can fail with
+   * CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+   * again) and CLIMB_VIDEO_POSTING_STOPPED.
+   */
   | 'climb_video'
   | 'comment'
   | 'gym'
@@ -21911,6 +21937,7 @@ export type ClimbVideoResolvers<
   climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climber?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   difficulty?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   durationMs?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   failure?: Resolver<Maybe<ResolversTypes['ClimbVideoFailure']>, ParentType, ContextType>;
@@ -21938,6 +21965,7 @@ export type ClimbVideoAccessResolvers<
 > = ResolversObject<{
   canPost?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canWatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  commentsOpen?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postingStopped?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   rulesAccepted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   rulesVersion?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -25249,6 +25277,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRemoveClimbVideoFromWallArgs, 'id'>
+  >;
+  removeCommentFromClimbVideo?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveCommentFromClimbVideoArgs, 'commentUuid'>
   >;
   removeCompEntrant?: Resolver<
     ResolversTypes['CompSetup'],

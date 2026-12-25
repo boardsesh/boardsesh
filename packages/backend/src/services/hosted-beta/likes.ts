@@ -14,13 +14,13 @@ import { lockAccounts } from '../lock-accounts';
 import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
 
-// Likes on a video (docs/operations/hosted-beta.md, "Likes"). They are votes on the
+// Likes on a video (docs/operations/hosted-beta.md, "Likes on a video"). They are votes on the
 // social entity `climb_video`, whose id is the video's id. The vote itself is written
 // where all of them are, in graphql/resolvers/social/votes.ts.
 
 /**
- * Finds the video only while this climber may like it. That is who may watch it, and
- * then also not its own climber once it is hidden or taken down.
+ * Finds the video only while this climber may like it or comment on it. That is who may
+ * watch it, and then also not its own climber once it is hidden or taken down.
  */
 export function likeableVideoQuery(database: Pick<typeof db, 'select'>, videoId: string, userId: string | null) {
   return database
@@ -37,8 +37,8 @@ export function likeableVideoQuery(database: Pick<typeof db, 'select'>, videoId:
 }
 
 /**
- * Holds a video that this climber may like until the vote is written. Without it a
- * like could land after `forgetVideo` deleted the others, and stay for ever.
+ * Holds a video that this climber may like until the vote or the comment is written.
+ * Without it one could land after `forgetVideo` deleted the others, and stay for ever.
  */
 export async function lockLikeableVideo(tx: DbTransaction, videoId: string, userId: string) {
   // The account before the video, like every other write here. See `lockAccounts`.
@@ -60,15 +60,17 @@ export const videoLikeFields = (viewerId: string | null) => ({
     : sql<boolean>`false`,
 });
 
-type LikeNotice = NoticeClimbFields & { type: string; entityId?: string | null };
+type SocialNotice = NoticeClimbFields & { type: string; entityType?: string | null; entityId?: string | null };
 
 /**
- * Adds the climb to the notices about a like among these notifications or groups. An
- * app that doesn't know the type opens the climb with it.
+ * Adds the climb to the notices about a like or a reply on a video among these
+ * notifications or groups. An app that can't open the video opens the climb with it.
  */
-export async function enrichVideoLikes(targets: LikeNotice[], recipientId: string) {
+export async function enrichVideoLikesAndReplies(targets: SocialNotice[], recipientId: string) {
+  const isOnVideo = ({ type, entityType }: SocialNotice) =>
+    type === 'vote_on_climb_video' || (type === 'comment_reply' && entityType === 'climb_video');
   const holders = targets.flatMap((holder) =>
-    holder.type === 'vote_on_climb_video' && holder.entityId ? [{ holder, videoId: holder.entityId }] : [],
+    isOnVideo(holder) && holder.entityId ? [{ holder, videoId: holder.entityId }] : [],
   );
   if (holders.length === 0) {
     return;

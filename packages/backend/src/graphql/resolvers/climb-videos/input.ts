@@ -31,6 +31,8 @@ export const PlaybackIdsSchema = z
   .max(10, 'At most 10 videos at once')
   .transform((ids) => [...new Set(ids)].filter((id) => ClimbVideoIdSchema.safeParse(id).success));
 
+export const CommentUuidSchema = z.uuid('Invalid comment id');
+
 // Lenient on purpose: a board nobody can read is no board, not a refused video.
 const BoardUuid = z.string().max(100).nullish().catch(null);
 

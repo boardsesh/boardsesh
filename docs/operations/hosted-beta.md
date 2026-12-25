@@ -185,14 +185,15 @@ rules as any other viewer.
 
 ### Switches
 
-Videos on a climb have two PostHog flags and one environment variable above them. Everything is off until
+Videos on a climb have three PostHog flags and one environment variable above them. Everything is off until
 somebody turns it on, and off again when there is no answer.
 
 | Switch | Decides |
 |---|---|
-| `HOSTED_BETA_ENABLED` | Both, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
+| `HOSTED_BETA_ENABLED` | All of them, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
 | `climb-video-posting` | Who can post. Asked on every `postClimbVideo`, also for a video that is halfway |
 | `climb-video-watching` | Who can watch. Asked on every list, for every playback link and for every like |
+| `climb-video-comments` | Who can read and write [comments](../product/video-comments.md). Watching has to be on for them too |
 
 The backend asks two questions (`packages/backend/src/services/hosted-beta/switches.ts`):
 
@@ -208,13 +209,13 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
 - When PostHog doesn't answer, "on for everyone" holds for one more minute and is off after that. Testers are
   off within the minute. Videos come back by themselves with PostHog.
 - `FEATURE_FLAG_OVERRIDES` on the backend goes before PostHog. `climb-video-posting=false` stops posting and
-  `climb-video-watching=false` stops watching, for everybody. Without `=false` the name opens it for everybody,
+  `climb-video-watching=false` stops watching, for everybody. `climb-video-comments=false` closes the comments only. Without `=false` the name opens it for everybody,
   signed out too. A change needs a restart of the backend, not new code.
 - At 100% a condition that leaves somebody out does nothing, because the first question is yes for everybody. Stop
   one climber posting with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins).
 
 **These never ask for a switch**, so they work with everything off: `deleteClimbVideo`, `reportClimbVideo`,
-`appealClimbVideo`, `removeClimbVideoFromWall`, `setClimbVideoBoard`, the admins' queue and its links,
+`appealClimbVideo`, `removeClimbVideoFromWall`, `removeCommentFromClimbVideo`, `setClimbVideoBoard`, the admins' queue and its links,
 `acceptClimbVideoRules`, the switch for [what a climber watched](#what-a-climber-watched) and clearing it, deleting
 an account and the cleanup job. With watching off, climbers don't see their own videos in a list
 either. They can still delete the ones their phone knows, or delete their account. For any other the rules on www
@@ -224,7 +225,7 @@ A phone can't tell a switch that is off from any other `CLIMB_VIDEO_UNAVAILABLE`
 
 ### The rules
 
-Before a first video a climber agrees to the rules on
+Before a first video, or a first comment on one, a climber agrees to the rules on
 [www.boardsesh.com/video-rules](https://www.boardsesh.com/video-rules). Google Play wants that before anybody
 can post.
 
@@ -235,7 +236,8 @@ can post.
   time. The rows go with the account.
 - **To change the rules**, change the text in all languages. Raise the version in the same change when climbers
   have to agree to something new, and everybody is asked again before their next video. A better word doesn't
-  need that.
+  need that. An app that is out already sends the number the server names, so it keeps working.
+- Version 2, of 25 December 2026, added comments.
 - A video that the server already has can go on under the version of its day.
 
 ### Limits
@@ -296,7 +298,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 - A climber gets their own video from `climbVideo` in every state, also failed or taken down, as in the lists.
 - `layoutId` on a video is the climb's, so the app can open the climb from a profile without having that board on
   the phone. For a Spraywall it is the wall. It is null when the viewer can't open the climb, like the name.
-- A list is one database query, likes included, and one more for the boards when a video in it has one. The backend signs the
+- A list is one database query, likes included, one more for the boards when a video in it has one, and one for the comments when those are on. The backend signs the
   links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
 - The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
   `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
@@ -346,8 +348,7 @@ The app sends it with the same `vote` mutation as a like on a log: once to like,
   shows its general line and opens the climb. Nobody hears about their own like, or across a block.
 - **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again, however
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
-- **Comments** use the same entity, but nobody can write one yet: `addComment` refuses `climb_video`. Neither
-  the feed of everybody's comments nor the feeds of followers will ever show one.
+- **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
 
 When the row of a video goes, `forgetVideo` deletes its likes, its comments, their likes and the notices about them
 first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
@@ -946,7 +947,7 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
 1. **Before anything opens.** The owner has approved the [rules](#the-rules), the terms and the privacy text on www.
    The app version that is in the stores can show the rules, report a video and block a climber. It can't report a
    climber yet, which Google asks for (#9121): the owner has decided whether that can wait. The
-   [store forms](#store-forms-a-proposal) are sent. Both flags are off, or don't exist yet.
+   [store forms](#store-forms-a-proposal) are sent. The flags are off, or don't exist yet.
 2. **Turn on `HOSTED_BETA_ENABLED`**, if the pilot hasn't already. That opens nothing on a climb. Check
    `{ climbVideoAccess { canPost canWatch rulesVersion } }`: false, false and the version on www.
 3. **Watching, for testers.** Make a boolean flag `climb-video-watching` in PostHog that is on for a list of
@@ -962,7 +963,9 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
    before posting, so that whoever posts can also see it.
 6. **Posting, for everybody.** 10%, then 50%, then 100%, with a day or more in between. Go on when
    [the numbers](#what-to-watch) are quiet.
-7. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
+7. **Comments**, once the app in the stores can show, report and remove them. A flag `climb-video-comments`, first for
+   testers and then for everybody, as in steps 3 and 5. `{ climbVideoAccess { commentsOpen } }` says whether it is on.
+8. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
    in `packages/web/app/(site)/video-rules/page.tsx` and in all six `marketing.json` files. The version of the rules
    stays the same.
 
@@ -995,8 +998,9 @@ Next to those, at least once a day while a step is new:
 |---|---|---|
 | New videos | Turn `climb-video-posting` off in PostHog | A minute |
 | Watching | Turn `climb-video-watching` off in PostHog | A minute for lists and new links. **Links that are out play on for up to two hours**. Climbers lose the list of their own videos too, so expect [emails](#somebody-asks-us-to-delete-a-video) |
-| Either, while PostHog is down or wrong | `climb-video-posting=false` or `climb-video-watching=false` in `FEATURE_FLAG_OVERRIDES` | A restart of the backend |
-| Both, and the pilot | `HOSTED_BETA_ENABLED=false` | A restart of the backend |
+| Comments on videos | Turn `climb-video-comments` off in PostHog. It deletes none, and they are back when it is on again | A minute |
+| Any of these, while PostHog is down or wrong | `climb-video-posting=false`, `climb-video-watching=false` or `climb-video-comments=false` in `FEATURE_FLAG_OVERRIDES` | A restart of the backend |
+| All of them, and the pilot | `HOSTED_BETA_ENABLED=false` | A restart of the backend |
 | One climber | `setClimbVideoPosting` | At once |
 | One video, with its links | Report it, then take it down in the queue | At once |
 | Every link that is out | [A new playback key](#recovery-and-rollback) | One run of [the deploy workflow](#how-the-video-server-deploys) by hand |

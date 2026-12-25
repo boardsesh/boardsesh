@@ -2443,6 +2443,11 @@ export type ClimbVideo = {
   climbName?: Maybe<Scalars['String']['output']>;
   climbUuid: Scalars['String']['output'];
   climber: ClimbVideoClimber;
+  /**
+   * How many comments and replies this viewer can read under it. 0 while commentsOpen is
+   * false. Read them with comments: entityType climb_video, and the id.
+   */
+  commentCount: Scalars['Int']['output'];
   /** The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb. */
   difficulty?: Maybe<Scalars['String']['output']>;
   /** The part that was kept, once the video is READY. So are the sizes, which are of the largest file. */
@@ -2489,6 +2494,11 @@ export type ClimbVideoAccess = {
   /** Posting is open to this climber. They may still have to accept the rules first. */
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
+  /**
+   * Comments on videos are on for this viewer. Signed out they can be read and not
+   * written. Whoever writes one has to accept the rules first, as for a video.
+   */
+  commentsOpen: Scalars['Boolean']['output'];
   /** An admin stopped this climber posting. canPost is false too. */
   postingStopped: Scalars['Boolean']['output'];
   /** Whether they accepted the rules for videos that count now. */
@@ -7827,6 +7837,12 @@ export type Mutation = {
   removeClimbFromPlaylist: Scalars['Boolean']['output'];
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
+  /**
+   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
+   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+   * for a comment that isn't on a video of yours.
+   */
+  removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
   removeCompEntrant: CompSetup;
   /** Remove a judge. Hosts only. */
@@ -9146,6 +9162,11 @@ export type MutationRemoveClimbFromPlaylistArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRemoveClimbVideoFromWallArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveCommentFromClimbVideoArgs = {
+  commentUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -16513,7 +16534,12 @@ export type SmartPlaylistType =
 export type SocialEntityType =
   | 'board'
   | 'climb'
-  /** A video on a climb, by its id. It takes likes and no downvotes, and no comments yet. */
+  /**
+   * A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+   * replies to those but not to a reply. addComment and updateComment on one can fail with
+   * CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+   * again) and CLIMB_VIDEO_POSTING_STOPPED.
+   */
   | 'climb_video'
   | 'comment'
   | 'gym'
@@ -19896,6 +19922,7 @@ export type ClimbVideoReportsQuery = {
         namesLostBoard: boolean;
         likeCount: number;
         viewerLiked: boolean;
+        commentCount: number;
         climber: {
           __typename?: 'ClimbVideoClimber';
           id: string;
@@ -19997,6 +20024,7 @@ export type ClimbVideoAccessQuery = {
     __typename?: 'ClimbVideoAccess';
     canPost: boolean;
     canWatch: boolean;
+    commentsOpen: boolean;
     postingStopped: boolean;
     rulesAccepted: boolean;
     rulesVersion: number;
@@ -20028,6 +20056,7 @@ export type ClimbVideoFieldsFragment = {
   namesLostBoard: boolean;
   likeCount: number;
   viewerLiked: boolean;
+  commentCount: number;
   climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
   board?: {
     __typename?: 'ClimbVideoBoard';
@@ -20071,6 +20100,7 @@ export type ClimbVideosQuery = {
     namesLostBoard: boolean;
     likeCount: number;
     viewerLiked: boolean;
+    commentCount: number;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20116,6 +20146,7 @@ export type UserVideosQuery = {
     namesLostBoard: boolean;
     likeCount: number;
     viewerLiked: boolean;
+    commentCount: number;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20159,6 +20190,7 @@ export type ClimbVideoQuery = {
     namesLostBoard: boolean;
     likeCount: number;
     viewerLiked: boolean;
+    commentCount: number;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20234,6 +20266,12 @@ export type DeleteClimbVideoMutationVariables = Exact<{
 
 export type DeleteClimbVideoMutation = { __typename?: 'Mutation'; deleteClimbVideo: boolean };
 
+export type RemoveCommentFromClimbVideoMutationVariables = Exact<{
+  commentUuid: Scalars['ID']['input'];
+}>;
+
+export type RemoveCommentFromClimbVideoMutation = { __typename?: 'Mutation'; removeCommentFromClimbVideo: boolean };
+
 export type ClimbVideoBoardsQueryVariables = Exact<{
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
@@ -20288,6 +20326,7 @@ export type SetClimbVideoBoardMutation = {
     namesLostBoard: boolean;
     likeCount: number;
     viewerLiked: boolean;
+    commentCount: number;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -25466,6 +25505,7 @@ export const ClimbVideoFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
           { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
           { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -28314,6 +28354,7 @@ export const ClimbVideoReportsDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
           { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
           { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -28620,6 +28661,7 @@ export const ClimbVideoAccessDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'canPost' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'canWatch' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentsOpen' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'rulesAccepted' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'rulesVersion' } },
@@ -28732,6 +28774,7 @@ export const ClimbVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
           { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
           { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -28848,6 +28891,7 @@ export const UserVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
           { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
           { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -28944,6 +28988,7 @@ export const ClimbVideoDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
           { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
           { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -29162,6 +29207,39 @@ export const DeleteClimbVideoDocument = {
     },
   ],
 } as unknown as DocumentNode<DeleteClimbVideoMutation, DeleteClimbVideoMutationVariables>;
+export const RemoveCommentFromClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RemoveCommentFromClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'removeCommentFromClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'commentUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RemoveCommentFromClimbVideoMutation, RemoveCommentFromClimbVideoMutationVariables>;
 export const ClimbVideoBoardsDocument = {
   kind: 'Document',
   definitions: [
@@ -29339,6 +29417,7 @@ export const SetClimbVideoBoardDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
           { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
           { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },

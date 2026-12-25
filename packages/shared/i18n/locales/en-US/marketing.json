@@ -345,8 +345,8 @@
   },
   "videoRules": {
     "title": "Video rules",
-    "version": "Version {{version}}, December 24, 2026",
-    "intro": "You can post a video to a climb on Boardsesh. You agree to these rules once, before your first video. If there is something new to agree to, we ask you again before your next one.",
+    "version": "Version {{version}}, December 25, 2026",
+    "intro": "You can post a video to a climb on Boardsesh, and comment on videos. You agree to these rules once, before your first video or comment. If there is something new to agree to, we ask you again before your next one.",
     "opening": "We're opening videos to a few climbers at a time, so you may not see them in your app yet.",
     "post": {
       "title": "What to post",
@@ -372,6 +372,13 @@
       "remove": "You can delete your video whenever you want. If somebody saved a copy, we can't delete that one.",
       "contact": "Can't find your video in the app? Email us from the address of your account, and we delete it for you:"
     },
+    "comments": {
+      "title": "Comments",
+      "read": "Everyone who can watch a video can read the comments on it.",
+      "rules": "No sexual content, hate, threats or bullying, no private details, and no ads or spam. We take down comments that break this.",
+      "remove": "You can delete your own comment whenever you want. The climber who posted the video can take any comment off it.",
+      "report": "In the app you can report a comment. You won't see that comment again, and an admin looks at it. We don't tell the climber who wrote it who reported it."
+    },
     "report": {
       "title": "Report a video",
       "how": "In the app you can report a video that breaks these rules, or one you're in without having agreed. You won't see that video again.",
@@ -384,7 +391,7 @@
       "tell": "We take it down and tell you why.",
       "again": "You can ask us once to look again.",
       "delete": "We delete it 30 days after taking it down. If you asked us to look again, we keep it at least until we've answered.",
-      "stop": "If it is serious, or it happens again, we can stop you posting videos.",
+      "stop": "If it is serious, or it happens again, we can stop you posting videos and commenting on them.",
       "wall": "The owner of a spray wall can take your video off their wall. That is up to them, so we can't put it back. We delete it 30 days later."
     },
     "rights": {

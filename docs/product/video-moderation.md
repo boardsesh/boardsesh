@@ -156,7 +156,7 @@ count.
 1. `climbVideoReports` has the video that waits longest first, with the reports on it, at most 50 of them. The
    playback links in it work for a hidden video too.
 2. `resolveClimbVideoReports` answers everything that waits for one video at once.
-3. `setClimbVideoPosting` stops a climber posting, or allows it again. `climbVideoPostingStops` lists who is stopped.
+3. `setClimbVideoPosting` stops a climber posting videos and [commenting on them](video-comments.md), or allows both again. `climbVideoPostingStops` lists who is stopped.
    Their videos stay up. Posting answers `CLIMB_VIDEO_POSTING_STOPPED`. An upload whose links are out
    [still lands](../operations/hosted-beta.md#recovery-and-rollback), so look at their latest videos too.
 

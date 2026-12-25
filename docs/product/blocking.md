@@ -102,7 +102,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
 | Liking a video | Yes: refused as on a private item | Shared rule (`climbVideoWatchableCondition`) in `services/hosted-beta/likes.ts` |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
-| Comment counts on logs, gyms and proposals | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
+| Comment counts on logs, gyms, proposals and videos | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
 | Writing a comment, a reply or a vote | Yes: refused as on a private item | Shared rule (`canReadSocialEntity`) |
 | Playlists by author, search, discovery, creators, by link, followed, pinned, gym picks | Yes, also for an editor or viewer of the list. Their role stays, so lifting the block opens it again | Shared rule (`privacy/playlists.ts`) |
 | Saving gym picks | Yes: a pick its editor cannot see because of a block stays, for the climbers who can | `readPicksBehindBlock` in `social/gym-picks-read.ts` |
@@ -148,6 +148,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | `user-blocks-people.test.ts` | Profiles, lists of people, search, setters, following |
 | `climb-video-viewers.test.ts` | Videos on a climb and on a private wall, on a profile and by their link, from both sides |
 | `climb-video-likes.test.ts`, `climb-video-like-notices.test.ts` | Liking a video, the count, and the notice from both writers and in the inbox |
+| `climb-video-comments.test.ts` | Comments and replies on a video, and their count, from both sides |
 | `user-blocks-content.test.ts` | Logs, profile statistics, beta, playlists, proposals, feeds, leaderboards |
 | `user-blocks-conversations.test.ts` | Comments, votes, the inbox, the worker and the inline writer |
 | `user-blocks-comment-counts.test.ts` | Every comment count against the thread behind it, and replies under a hidden comment |

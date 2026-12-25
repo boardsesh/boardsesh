@@ -21,7 +21,7 @@ import { isHideProposalEvent, notifiesWithoutActor, resolveNotificationActor } f
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import { logger } from '../utils/logger';
 import { userIdsNotBlockedWith } from '../services/block-checks';
-import { enrichVideoLikes } from '../services/hosted-beta/likes';
+import { enrichVideoLikesAndReplies } from '../services/hosted-beta/likes';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
 
@@ -429,7 +429,7 @@ async function writeInlineNotification(
     isRead: false,
     createdAt: new Date().toISOString(),
   };
-  await enrichVideoLikes([notification], recipientId);
+  await enrichVideoLikesAndReplies([notification], recipientId);
   pubsub.publishNotificationEvent(recipientId, { notification });
 }
 
