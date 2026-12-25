@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { climbVideoEntityId, climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
   boardClimbs,
@@ -14,6 +15,7 @@ import type { DbTransaction } from '../../db/after-commit';
 import { lockAccounts } from '../lock-accounts';
 import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
+import { areCommentsOpenFor } from './switches';
 
 // Likes on a video (docs/operations/hosted-beta.md, "Likes on a video"). They are votes on the
 // social entity `climb_video`, whose id is the video's id. The vote itself is written
@@ -61,22 +63,34 @@ export const videoLikeFields = (viewerId: string | null) => ({
     : sql<boolean>`false`,
 });
 
-type SocialNotice = NoticeClimbFields & { type: string; entityType?: string | null; entityId?: string | null };
+type SocialNotice = NoticeClimbFields & {
+  uuid: string;
+  type: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  commentBody?: string | null;
+  commentUuid?: string | null;
+  parentCommentUuid?: string | null;
+};
 
 /**
- * Adds the climb to the notices about a like or a reply on a video among these
- * notifications or groups. The apps that are out open the climb for a like, and the
- * sheet they have for any comments for a reply.
+ * Adds the climb to the notices about a like or a comment on a video among these
+ * notifications or groups, and which comment it is. The apps that are out open the climb
+ * for a like, and the sheet they have for any comments for a reply. The words go while
+ * comments are switched off for the receiver.
  */
-export async function enrichVideoLikesAndReplies(targets: SocialNotice[], recipientId: string) {
-  const isOnVideo = ({ type, entityType }: SocialNotice) =>
-    type === 'vote_on_climb_video' || (type === 'comment_reply' && entityType === 'climb_video');
+export async function enrichVideoSocialNotices(targets: SocialNotice[], recipientId: string) {
+  const isAboutComment = ({ type, entityType }: SocialNotice) =>
+    type === 'comment_on_climb_video' || (type === 'comment_reply' && entityType === 'climb_video');
   const holders = targets.flatMap((holder) =>
-    isOnVideo(holder) && holder.entityId ? [{ holder, videoId: holder.entityId }] : [],
+    (holder.type === 'vote_on_climb_video' || isAboutComment(holder)) && holder.entityId
+      ? [{ holder, videoId: holder.entityId }]
+      : [],
   );
   if (holders.length === 0) {
     return;
   }
+  await addComments(targets.filter(isAboutComment), recipientId);
   const rows = await db
     .select({ id: videos.id, climbUuid: videos.climbUuid, boardName: videos.boardName, climb: noticeClimbColumns })
     .from(videos)
@@ -99,6 +113,34 @@ export async function enrichVideoLikesAndReplies(targets: SocialNotice[], recipi
     const row = byId.get(videoId);
     if (row) {
       setNoticeClimb(holder, row.boardName, row.climbUuid, row.climb);
+    }
+  }
+}
+
+async function addComments(notices: SocialNotice[], recipientId: string) {
+  if (notices.length === 0) {
+    return;
+  }
+  const parent = alias(comments, 'answered_comment');
+  const rows = await db
+    .select({ noticeUuid: notifications.uuid, commentUuid: comments.uuid, parentCommentUuid: parent.uuid })
+    .from(notifications)
+    .innerJoin(comments, eq(comments.id, notifications.commentId))
+    .leftJoin(parent, eq(parent.id, comments.parentCommentId))
+    .where(
+      inArray(
+        notifications.uuid,
+        notices.map(({ uuid }) => uuid),
+      ),
+    );
+  const byNotice = new Map(rows.map((row) => [row.noticeUuid, row]));
+  const mayRead = await areCommentsOpenFor(recipientId);
+  for (const notice of notices) {
+    const found = byNotice.get(notice.uuid);
+    notice.commentUuid = found?.commentUuid;
+    notice.parentCommentUuid = found?.parentCommentUuid;
+    if (!mayRead) {
+      notice.commentBody = undefined;
     }
   }
 }

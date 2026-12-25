@@ -21,8 +21,8 @@ import { commentPrivacyCondition } from './comment-privacy';
 import {
   alwaysShownCondition,
   boardAccessNoticeCondition,
-  likeStandsCondition,
   NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE,
+  socialNoticeStandsCondition,
 } from './notification-feed-types';
 import {
   contentVisibilityCondition,
@@ -472,7 +472,7 @@ export function notificationPrivacyCondition(
     boardAccessNoticeCondition(notification, viewerId),
     and(
       notInArray(notification.type, [...NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE]),
-      likeStandsCondition(notification),
+      socialNoticeStandsCondition(notification),
       or(
         isNull(notification.actorId),
         and(

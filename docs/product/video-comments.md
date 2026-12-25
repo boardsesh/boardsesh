@@ -78,9 +78,66 @@ The feed of everybody's comments, the feeds of followers, Discord and the pages 
 
 ## Notices
 
-A reply sends `comment_reply` to the author of the comment, as everywhere, and only while they can watch the video.
-It carries the climb. The apps that are out open the sheet they have for any comments with it. The climber who posted the video hears of no comment yet: that and the push are
-[#9147](https://github.com/boardsesh/boardsesh/issues/9147).
+Issue [#9147](https://github.com/boardsesh/boardsesh/issues/9147). The app has no words for the first type and no
+switches for the settings yet.
+
+| Type | To | About |
+|---|---|---|
+| `comment_on_climb_video` | The climber who posted the video | Any comment or reply on it by somebody else |
+| `comment_reply` | The author of a comment | A reply to it |
+
+Nobody gets two for one comment. When both are the same person, it is the reply.
+
+- **What it carries.** `entityId` is the video. `commentUuid` and `parentCommentUuid` say where in the thread, and the
+  climb is with it. The apps that are out open that climb, or for a reply the sheet they have for any comments. The
+  climb has no name or holds when the receiver may not open it. The inbox groups by video, and a group is about its newest comment.
+- **An app may ask for `commentUuid` and `parentCommentUuid` only after this backend is live.** An older one refuses
+  the whole inbox for a field it doesn't know.
+- **Who gets none.** Whoever wrote the comment, anybody across a block, and anybody who may not read the comment or
+  watch the video. It is the rule of the inbox itself (`notificationPrivacyCondition`), asked before the notice is
+  written, so the two can't differ.
+- **When it goes.** With the comment, however it was taken away, with its author's account, with a block, and while the
+  video is hidden or taken down: there is no thread to open then. A like stays through that.
+- **The switch.** While comments are off for the receiver, nothing new is written or pushed. What they heard before
+  stays in the inbox without the words. Without a usable answer from PostHog they count as off, and that notice or push
+  isn't tried again.
+
+### The push
+
+Both types send one, and nothing else about a video does. Neither does a reply on anything but a video.
+
+The title is the name of the climb, or "New on a climb video" when the receiver may not open it. The body says who:
+"Sam commented on your video", "3 new comments on your video", "Sam replied to you". **Never what they wrote.** The
+number is the comments since the last push for that video that are still there and unread.
+
+- **One for a video in an hour, and five in a day**, for each climber, both types together. These are the last 60
+  minutes and the last 24 hours, not a clock hour or a calendar day. What comes in between is in the inbox only.
+- The hour runs from when a push goes out. One that couldn't be sent within an hour of its notice is dropped, so after
+  an outage they don't arrive together.
+- Several phones count as one. Without a phone to send to nothing is counted. A push that is queued stays counted,
+  also when the comment is removed or read before it goes out.
+- The counts are rows in `climb_video_comment_pushes`, at most five for a climber. A lock on the climber in the
+  database keeps the count right with several backends and comments at the same moment.
+- **Asked again right before each try to send it**: everything above, the settings and the switch. A push whose notice
+  they have read by then isn't sent.
+
+`data` holds `type`, `notificationUuid`, `videoId`, `commentUuid` and `parentCommentUuid`. An app that doesn't know the
+type just opens.
+
+### What a climber can switch off
+
+`climbVideoNotificationSettings` reads it and `setClimbVideoNotificationSettings(input)` changes it. All three are on
+until somebody switches one off. They are saved with the account (`climb_video_notification_settings`), and work with
+every flag off.
+
+| Field | Decides |
+|---|---|
+| `likes` | Likes on their videos, in the inbox |
+| `comments` | Comments on their videos and replies to theirs, in the inbox. Off means no push either |
+| `commentPushes` | The push for the same |
+
+`input` takes only what changes, so two phones don't undo each other. A setting is about what comes after it: the
+notices that are in the inbox stay.
 
 ## What the server logs
 
@@ -151,7 +208,10 @@ Stories: `video-comments--*` in the story index of a development build.
 | Who may comment | `packages/backend/src/graphql/resolvers/social/comment-target.ts`, `climb-videos/access.ts` |
 | The count, and the climber who posted | `packages/backend/src/graphql/resolvers/climb-videos/comments.ts` |
 | Taking one away | `packages/backend/src/graphql/resolvers/social/comment-removal.ts` |
-| Tests | `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks` and `comment-late-events` in `packages/backend/src/__tests__` |
+| Notices | `packages/backend/src/services/hosted-beta/comment-notices.ts`, and what still stands in `graphql/resolvers/shared/notification-feed-types.ts` |
+| The push and its limits | `packages/backend/src/services/hosted-beta/comment-push.ts` |
+| The settings | `packages/backend/src/services/hosted-beta/notification-settings.ts` |
+| Tests | `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks`, `comment-late-events`, `climb-video-comment-notices` and `climb-video-comment-pushes` in `packages/backend/src/__tests__` |
 | The panel and the button | `packages/mobile/src/components/video-comments/` |
 | The ⋯, sending, one comment, for every kind of comment | `packages/mobile/src/components/comments/`, `packages/mobile/src/lib/comments/` |
 | The number | `packages/mobile/src/lib/climb-videos/video-comment-counts.ts` |

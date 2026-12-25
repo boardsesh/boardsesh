@@ -9,8 +9,9 @@ import { effectiveSendVNumber } from '@boardsesh/board-constants/grade-conversio
 export function buildUserSendGradesByBoardSql(userId: string): SQL {
   // Many sends are logged without a personal difficulty; fall back to the
   // community consensus grade at the tick's angle so those sends still count.
+  // Some synced grades are NaN, which Postgres can't turn into an int.
   return sql`
-    SELECT t.board_type, MAX(COALESCE(t.difficulty, ROUND(s.display_difficulty)::int))::int AS max_difficulty
+    SELECT t.board_type, MAX(COALESCE(t.difficulty, ROUND(NULLIF(s.display_difficulty, 'NaN'::float8))::int))::int AS max_difficulty
     FROM boardsesh_ticks t
     LEFT JOIN board_climb_stats s
       ON s.board_type = t.board_type AND s.climb_uuid = t.climb_uuid AND s.angle = t.angle

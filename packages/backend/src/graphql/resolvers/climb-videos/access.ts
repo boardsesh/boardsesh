@@ -3,9 +3,8 @@ import { GraphQLError } from 'graphql';
 import { climbVideoPostingStops } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
-import { canSignPlayback } from '../../../services/hosted-beta/playback-links';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
-import { commentsSwitch, postingSwitch, watchingSwitch } from '../../../services/hosted-beta/switches';
+import { areCommentsOpenFor, isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
 
 const refusals = {
   /** Not for this climber, or not on this climb. */
@@ -38,13 +37,8 @@ export async function isPostingOpen(ctx: ConnectionContext): Promise<boolean> {
   return viewerId !== null && (await postingSwitch.isOnFor(viewerId));
 }
 
-/** Without a key for the links there is nothing to watch, so say so. */
-export const canWatch = async (ctx: ConnectionContext) =>
-  canSignPlayback() && (await watchingSwitch.isOnFor(viewerOf(ctx)));
-
-/** Reading and writing comments on videos. Without watching there is nothing to talk about. */
-export const areCommentsOpen = async (ctx: ConnectionContext) =>
-  (await canWatch(ctx)) && (await commentsSwitch.isOnFor(viewerOf(ctx)));
+export const canWatch = (ctx: ConnectionContext) => isWatchingOpenFor(viewerOf(ctx));
+export const areCommentsOpen = (ctx: ConnectionContext) => areCommentsOpenFor(viewerOf(ctx));
 
 /** What a climber needs before they write on a video, or change what they wrote there. */
 export async function requireVideoCommenting(ctx: ConnectionContext, userId: string) {

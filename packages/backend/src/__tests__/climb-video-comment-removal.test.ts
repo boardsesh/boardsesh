@@ -158,18 +158,21 @@ describe('who hears of a comment on a video', () => {
   it.each([
     ['the worker', (event: SocialEvent) => work(event)],
     ['the backend itself, without Redis', publishSocialEvent],
-  ] as const)('%s tells the writer of a reply, with the climb, and nobody else', async (_writer, send) => {
-    const id = await world.addVideo();
-    const { stranger, follower, owner } = world.people;
-    const first = await writeComment(id, stranger);
-    const reply = await writeComment(id, follower, 'Me too', first.id);
-    await send(replied(id, reply.uuid, first.uuid, follower));
-    await expect(heard(stranger)).resolves.toEqual([
-      { type: 'comment_reply', entityType: 'climb_video', commentBody: 'Me too', climbUuid: world.on.climbUuid },
-    ]);
-    // The climber who posted it hears in a later step (#9147).
-    await expect(heard(owner)).resolves.toEqual([]);
-  });
+  ] as const)(
+    '%s tells who is answered of the reply, with the climb, and the climber who posted the video of a comment',
+    async (_writer, send) => {
+      const id = await world.addVideo();
+      const { stranger, follower, owner } = world.people;
+      const first = await writeComment(id, stranger);
+      const reply = await writeComment(id, follower, 'Me too', first.id);
+      await send(replied(id, reply.uuid, first.uuid, follower));
+      await expect(heard(stranger)).resolves.toEqual([
+        { type: 'comment_reply', entityType: 'climb_video', commentBody: 'Me too', climbUuid: world.on.climbUuid },
+      ]);
+      // The climber who posted it hears of a comment on it.
+      await expect(heard(owner)).resolves.toMatchObject([{ type: 'comment_on_climb_video', commentBody: 'Me too' }]);
+    },
+  );
 
   it('tells nobody who may not watch it now, and hides what they heard before', async () => {
     const [open, closed] = [await world.addVideo(), await world.addVideo()];

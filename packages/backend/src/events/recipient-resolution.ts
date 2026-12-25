@@ -4,6 +4,7 @@ import { entityOwnerIdsQuery, NON_HUMAN_USER_IDS, type OwnedEntityType } from '@
 import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { NotificationType } from '@boardsesh/db/schema';
+import { readVideoNotificationSettings } from '../services/hosted-beta/notification-settings';
 
 export type RecipientInfo = {
   recipientId: string;
@@ -15,16 +16,16 @@ export type RecipientInfo = {
  * item's entity type. Typed over every owned entity type, so a type added to
  * the owner table fails typecheck here until it has a notification. A comment's
  * own author is an exception: they hear about replies through `comment_reply`.
- * The climber who posted a video hears of no comment yet (#9147). A proposal has
- * no owner, so it is not here.
+ * A proposal has no owner, so it is not here.
  */
-const COMMENT_ON_OWNED_ITEM: Record<Exclude<OwnedEntityType, 'comment' | 'climb_video'>, NotificationType> = {
+const COMMENT_ON_OWNED_ITEM: Record<Exclude<OwnedEntityType, 'comment'>, NotificationType> = {
   tick: 'comment_on_tick',
   session: 'comment_on_session',
   climb: 'comment_on_climb',
   playlist_climb: 'comment_on_playlist',
   board: 'comment_on_board',
   gym: 'comment_on_gym',
+  climb_video: 'comment_on_climb_video',
 };
 const commentOnOwnedItemType = new Map<string, NotificationType>(Object.entries(COMMENT_ON_OWNED_ITEM));
 
@@ -141,8 +142,13 @@ export async function resolveVoteRecipients(entityType: string, entityId: string
   }
 
   if (entityType === 'climb_video') {
-    const ownerIds = await resolveEntityOwnerIds(entityType, entityId);
-    return ownerIds.map((recipientId) => ({ recipientId, notificationType: 'vote_on_climb_video' }));
+    const recipients: RecipientInfo[] = [];
+    for (const recipientId of await resolveEntityOwnerIds(entityType, entityId)) {
+      if ((await readVideoNotificationSettings(recipientId)).likes) {
+        recipients.push({ recipientId, notificationType: 'vote_on_climb_video' });
+      }
+    }
+    return recipients;
   }
 
   return [];

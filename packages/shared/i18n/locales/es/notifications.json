@@ -169,7 +169,11 @@
     "yearRecapSends_one": "{{count}} encadene",
     "yearRecapSends_other": "{{count}} encadenes",
     "yearRecapDays_one": "{{count}} día",
-    "yearRecapDays_other": "{{count}} días"
+    "yearRecapDays_other": "{{count}} días",
+    "videoCommentTitle": "Novedades en un vídeo",
+    "videoCommentBody": "{{name}} comentó en tu vídeo",
+    "videoCommentsBody": "{{count}} comentarios nuevos en tu vídeo",
+    "videoReplyBody": "{{name}} te respondió"
   },
   "setupChange": {
     "now": "Ahora {{setup}}",

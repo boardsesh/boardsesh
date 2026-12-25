@@ -181,6 +181,33 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     playback: ClimbVideoPlayback!
   }
 
+  "Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it."
+  enum ClimbVideoFeedReason {
+    "They tried the climb and never sent it."
+    TRIED
+    "They follow the climber."
+    FOLLOWED
+    "On their layout, within 5 degrees of the angle asked for and around what they send."
+    YOUR_LEVEL
+    YOUR_LAYOUT
+    YOUR_BOARD_TYPE
+  }
+
+  type ClimbVideoFeedItem {
+    video: ClimbVideo!
+    reason: ClimbVideoFeedReason!
+  }
+
+  "One page of videos on many climbs (docs/product/video-feed.md)."
+  type ClimbVideoFeed {
+    items: [ClimbVideoFeedItem!]!
+    "For the next page. Null on the last one."
+    endCursor: String
+    hasMore: Boolean!
+    "Enough is posted on this type of board for a place on Home. With false there are no items."
+    openForHome: Boolean!
+  }
+
   extend enum SocialEntityType {
     """
     A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
@@ -189,6 +216,17 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     again) and CLIMB_VIDEO_POSTING_STOPPED.
     """
     climb_video
+  }
+
+  # Not in the main list, because the app has no words for it yet and its test wants
+  # them for every type there. Move it with those words (#9147).
+  extend enum NotificationType {
+    """
+    To the climber who posted a video: somebody commented on it, or replied to a comment
+    there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+    in the notification, and commentUuid says which comment.
+    """
+    comment_on_climb_video
   }
 
   extend type Query {
@@ -209,6 +247,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     once. One with nothing to watch is left out. More than 10 ids is an error.
     """
     climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
+    """
+    Videos on climbs of one type of board, for this viewer: what they haven't watched
+    first. The order is made with the first page and stays as it was then. At most 20 at a
+    time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+    layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+    """
+    climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
     "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
     climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }

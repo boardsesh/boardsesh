@@ -64,4 +64,7 @@ export const recentMigrationsSQL = `
   ${migration('0400_climb_video_watches')};
   DROP TABLE IF EXISTS comment_reports;
   ${migration('0402_comment_reports')};
+  ${migration('0403_climb_video_feed_index')};
+  DROP TABLE IF EXISTS climb_video_comment_pushes, climb_video_notification_settings;
+  ${withoutEnumChanges(migration('0404_climb_video_comment_notices'))};
 `;
