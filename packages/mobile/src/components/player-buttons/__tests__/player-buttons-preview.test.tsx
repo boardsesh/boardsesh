@@ -2,6 +2,7 @@
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 
 const previewTheme = vi.hoisted(() => ({
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
@@ -70,6 +71,7 @@ import { DEFAULT_PLAYER_BUTTONS } from '../../../lib/player-buttons';
 
 afterEach(() => {
   cleanup();
+  climbLaterStore.reset();
   previewTheme.variant = 'liquidGlass';
   previewTheme.scheme = 'dark';
 });
@@ -181,5 +183,21 @@ describe('PlayerButtonsPreview', () => {
     };
     const screen = preview({ buttons: allOff, previousNext: false });
     expect(icons(screen.container)).toEqual(['tick.fill', 'lightbulb']);
+  });
+
+  // #6002: signed out, and on a server without it, the player has no such button.
+  it('draws Climb later only while the list is ready, and gives its place to the next button until then', () => {
+    const buttons = {
+      order: ['climbLater' as const, ...DEFAULT_PLAYER_BUTTONS.order.filter((id) => id !== 'climbLater')],
+      visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: true },
+    };
+    const notReady = preview({ buttons });
+    expect(icons(notReady.container)).toEqual(['angle', 'favorite', 'tick.fill', 'share', 'queue', 'lightbulb']);
+    expect(notReady.getByTestId('player-buttons-preview').getAttribute('aria-label')).not.toContain('climbLater.title');
+    cleanup();
+    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
+    const ready = preview({ buttons });
+    expect(icons(ready.container)[0]).toBe('save');
+    expect(ready.getByTestId('player-buttons-preview').getAttribute('aria-label')).toContain('climbLater.title');
   });
 });

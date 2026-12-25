@@ -517,8 +517,7 @@ describe('PlayDrawerActionBar', () => {
   });
 
   it('hands the wall button the model, and says the tap and the hold came from the button', () => {
-    const onWallControlPress = vi.fn();
-    const onWallControlLongPress = vi.fn();
+    const [onWallControlPress, onWallControlLongPress] = [vi.fn(), vi.fn()];
     const { container } = render(
       createElement(PlayDrawerActionBar, {
         ...baseProps,
@@ -530,9 +529,10 @@ describe('PlayDrawerActionBar', () => {
     const wallControl = container.querySelector('[data-wall-control]') as HTMLElement;
     expect(wallControl.dataset).toMatchObject({ wallControl: 'lit', holder: 'self', compact: 'false' });
     fireEvent.click(wallControl);
+    expect(onWallControlPress).toHaveBeenCalledExactlyOnceWith('button');
+    expect(onWallControlLongPress).not.toHaveBeenCalled();
     fireEvent.contextMenu(wallControl);
-    expect(onWallControlPress).toHaveBeenCalledWith('button');
-    expect(onWallControlLongPress).toHaveBeenCalledWith('button');
+    expect(onWallControlLongPress).toHaveBeenCalledExactlyOnceWith('button');
   });
 
   it('moves the hairline to the bottom edge above the board', () => {

@@ -156,8 +156,10 @@ describe.each([
     expect(toggle).toHaveBeenCalledOnce();
     expect(pressWall).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('wall-button'));
-    fireEvent.contextMenu(screen.getByTestId('wall-button'));
     expect(pressWall).toHaveBeenCalledExactlyOnceWith('button');
+    expect(holdWall).not.toHaveBeenCalled();
+    fireEvent.contextMenu(screen.getByTestId('wall-button'));
+    expect(pressWall).toHaveBeenCalledOnce();
     expect(holdWall).toHaveBeenCalledExactlyOnceWith('button');
     expect(toggle).toHaveBeenCalledOnce();
   });
@@ -183,6 +185,18 @@ describe.each([
     bar({ miniPlayerMirrors, climbLater: climbLater('besideWall'), workoutOutcome });
     expect(screen.getByTestId('fell-sent')).toBeTruthy();
     expect(beside()).toBeNull();
+  });
+
+  it('keeps Previous on ⏮ and Next on ⏭ beside the wall button in a timed block', () => {
+    const [onPrevClick, onNextClick] = [vi.fn(), vi.fn()];
+    const workoutOutcome = {} as BarProps['workoutOutcome'];
+    bar({ miniPlayerMirrors, workoutOutcome, previousNext: true, onPrevClick, onNextClick });
+    fireEvent.click(screen.getByTestId('play-drawer-previous'));
+    expect(onPrevClick).toHaveBeenCalledOnce();
+    expect(onNextClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('play-drawer-next'));
+    expect(onPrevClick).toHaveBeenCalledOnce();
+    expect(onNextClick).toHaveBeenCalledOnce();
   });
 
   it('has one wide button in the row without a wall button', () => {
@@ -216,10 +230,18 @@ describe('the bookmark', () => {
     expect(violet).not.toBe('grey');
   });
 
-  it('says Saved on the wide button once it is', () => {
-    saved.value = true;
-    bar({ showLightbulb: false, hasWall: false, climbLater: climbLater('alone') });
-    expect(screen.getByTestId('player-climb-later-wide').textContent).toBe('climbLater.saved');
+  it('says Saved on the wide button once it is, and is called what it shows', () => {
+    for (const [isSaved, words] of [
+      [false, 'climbLater.title'],
+      [true, 'climbLater.saved'],
+    ] as const) {
+      saved.value = isSaved;
+      bar({ showLightbulb: false, hasWall: false, climbLater: climbLater('alone') });
+      const wide = screen.getByTestId('player-climb-later-wide');
+      expect(wide.textContent).toBe(words);
+      expect(wide.getAttribute('aria-label')).toBe(words);
+      cleanup();
+    }
   });
 
   it("is the climber's own button instead once they turn that on", () => {

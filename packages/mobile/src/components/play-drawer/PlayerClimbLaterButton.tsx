@@ -23,7 +23,7 @@ function useClimbLaterButton({ target, toggle }: PlayerClimbLater) {
   return {
     isSaved,
     onPress: toggle,
-    // The name stays the same; `selected` says whether the climb is on the list.
+    // An icon keeps this name; `selected` says whether the climb is on the list.
     label: t('climbLater.title'),
     hint: isSaved ? undefined : t('climbLater.hint'),
   };
@@ -57,13 +57,14 @@ export function PlayerClimbLaterBookmark({ climbLater, isWide = false }: ClimbLa
   const { brandColors, systemColors } = useTheme();
   const { isSaved, onPress, label, hint } = useClimbLaterButton(climbLater);
   const ink = isSaved ? systemColors.label : brandColors.primaryStrong;
+  // The wide button is called what it shows, so Voice Control finds it by those words.
   const words = isSaved ? t('climbLater.saved') : label;
   return (
     <PressableSurface
       testID={isWide ? 'player-climb-later-wide' : 'player-climb-later-beside'}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={isWide ? words : label}
       accessibilityHint={hint}
       accessibilityState={{ selected: isSaved }}
       android_ripple={androidRipple(brandColors.primaryStrong)}
