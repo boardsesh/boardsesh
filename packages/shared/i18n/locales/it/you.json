@@ -583,7 +583,8 @@
       },
       "edit": {
         "sections": "Modifica sezioni",
-        "description": "Scegli cosa mostra il tuo profilo e in che ordine."
+        "description": "Scegli cosa mostra il tuo profilo e in che ordine.",
+        "footnote": "Nascondere una sezione cambia solo quello che vedi tu."
       },
       "detail": {
         "emptyTitle": "Ancora niente",

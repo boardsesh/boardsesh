@@ -7,6 +7,20 @@
     "explainA11y": "Cómo funcionan los puntos",
     "signedOutTitle": "Inicia sesión para ver tus puntos"
   },
+  "shelf": {
+    "seeAllA11y": "Ver todos tus puntos",
+    "title": "Puntos",
+    "captionPublic": "Se muestra en tu perfil",
+    "captionPrivate": "Solo lo ves tú",
+    "earnPoints": "Los encadenes, las valoraciones y los vídeos de beta suman puntos",
+    "firstRungProgress_one": "{{points}} punto · {{remaining}} para llegar",
+    "firstRungProgress_other": "{{points}} puntos · {{remaining}} para llegar",
+    "rungA11y_one": "Peldaño {{rung}}, {{points}} punto, {{remaining}} para el peldaño {{next}}. Abre tus puntos.",
+    "rungA11y_other": "Peldaño {{rung}}, {{points}} puntos, {{remaining}} para el peldaño {{next}}. Abre tus puntos.",
+    "firstRungA11y_one": "Primer peldaño a los {{first}} puntos, {{points}} punto, {{remaining}} para llegar. Abre tus puntos.",
+    "firstRungA11y_other": "Primer peldaño a los {{first}} puntos, {{points}} puntos, {{remaining}} para llegar. Abre tus puntos.",
+    "firstRungEmptyA11y": "Primer peldaño a los {{first}} puntos. Los encadenes, las valoraciones y los vídeos de beta suman puntos. Abre tus puntos."
+  },
   "standing": {
     "rung": "Peldaño {{rung}}",
     "firstRung": "Primer peldaño a los {{points}} puntos",

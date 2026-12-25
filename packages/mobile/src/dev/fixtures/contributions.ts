@@ -2,7 +2,7 @@
 // GraphQL shape, so the stories run the same view model the screen does.
 // Climb holds are the story board's real Kilter frames; names are made up.
 
-import { FIRST_RUNG_AT, LIFETIME_PERIOD } from '@boardsesh/contribution-points';
+import { FIRST_RUNG_AT, LIFETIME_PERIOD, rungFor } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 
@@ -46,8 +46,11 @@ const CRIMPY = storyClimb(0, 'Crimpy Boi');
 const SLAB = storyClimb(1, 'Slab Daddy');
 const UNDERCLING = storyClimb(4, 'Undercling Ave');
 
+/** 260 points: Rung 4 on the provisional ladder, 240 short of Rung 5. */
+const STORY_RUNG = rungFor(260);
+
 /**
- * Rung 4 (250) on the provisional ladder; the parts add up to the total.
+ * Rung 4 on the provisional ladder; the parts add up to the total.
  * `pointsThisMonth` is December's live groups, as the server counts it: invite
  * points are never in a month (standing.ts), whenever an invite landed.
  */
@@ -58,9 +61,9 @@ export const STORY_STANDING: ContributionStanding = {
   helpPoints: 64,
   communityPoints: 20,
   pointsThisMonth: 79,
-  rung: 4,
-  rungFloor: 250,
-  nextRungAt: 500,
+  rung: STORY_RUNG.rung,
+  rungFloor: STORY_RUNG.floor,
+  nextRungAt: STORY_RUNG.next,
 };
 
 const DECEMBER: ContributionHistoryGroup[] = [
@@ -184,6 +187,15 @@ export const STORY_EMPTY_STANDING: ContributionStanding = {
   rung: null,
   rungFloor: null,
   nextRungAt: FIRST_RUNG_AT,
+};
+
+/** Below the first rung with a few points: "12 points · 13 to go". */
+export const STORY_NEW_CLIMBER_STANDING: ContributionStanding = {
+  ...STORY_EMPTY_STANDING,
+  lifetimePoints: 12,
+  climbingPoints: 7,
+  helpPoints: 5,
+  pointsThisMonth: 12,
 };
 
 /** "Now" for the month headings, so a capture always reads "December" and "November". */

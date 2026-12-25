@@ -180,16 +180,21 @@ export function withSectionVisible<Id extends string>(
   return { ...layout, visible: { ...layout.visible, [sectionId]: visible } };
 }
 
-/** Show all (`true`) or Hide all (`false`). The order stays as it is. */
+/**
+ * Show all (`true`) or Hide all (`false`). The order stays as it is.
+ * `isIncluded` leaves a section's switch alone, such as a row the sheet does not list.
+ */
 export function withAllSectionsVisible<Id extends string>(
   layout: SectionLayout<Id>,
   visible: boolean,
+  isIncluded: (sectionId: Id) => boolean = () => true,
 ): SectionLayout<Id> {
-  if (layout.order.every((sectionId) => layout.visible[sectionId] === visible)) {
+  const included = layout.order.filter(isIncluded);
+  if (included.every((sectionId) => layout.visible[sectionId] === visible)) {
     return layout;
   }
   const nextVisible: Record<Id, boolean> = { ...layout.visible };
-  for (const sectionId of layout.order) {
+  for (const sectionId of included) {
     nextVisible[sectionId] = visible;
   }
   return { ...layout, visible: nextVisible };

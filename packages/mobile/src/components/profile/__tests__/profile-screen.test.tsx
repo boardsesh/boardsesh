@@ -11,6 +11,7 @@ import { establishedFacts, PROFILE_STORY_NOW } from '../../../dev/fixtures/profi
 import type { OfflineQueryInput } from '../../../hooks/use-offline-query-state';
 import type { ProfileScreenBody } from '../ProfileScreenView';
 import type { UseProfileScopeMenuInput } from '../use-profile-scope-menu';
+import { graphqlOperationName } from '../../../lib/graphql/__tests__/operation-name';
 
 const net = vi.hoisted(() => ({ offline: false }));
 const flags = vi.hoisted(() => ({ logbookImport: true }));
@@ -38,14 +39,6 @@ const screen = vi.hoisted(() => ({
   },
 }));
 
-function operationName(document: unknown): string {
-  if (typeof document === 'string') {
-    return /(?:query|mutation)\s+(\w+)/.exec(document)?.[1] ?? 'unknown';
-  }
-  const definitions = (document as { definitions?: Array<{ name?: { value: string } }> }).definitions;
-  return definitions?.[0]?.name?.value ?? 'unknown';
-}
-
 function summaryData(): ProfileSummaryData {
   const data = buildProfileSummary({
     facts: establishedFacts(),
@@ -60,7 +53,7 @@ function summaryData(): ProfileSummaryData {
 vi.mock('../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
     request: async (document: unknown) => {
-      const name = operationName(document);
+      const name = graphqlOperationName(document);
       server.calls.push(name);
       switch (name) {
         case 'GetProfileSummary':
@@ -86,6 +79,8 @@ vi.mock('../../../lib/graphql/client', () => ({
           return { userAscentsFeed: { items: [], hasMore: false, totalCount: 0 } };
         case 'GetSessionGroupedFeed':
           return { sessionGroupedFeed: { sessions: [], hasMore: false, cursor: null } };
+        case 'GetMyContributionStanding':
+          return { myContributionStanding: null };
         default:
           throw new Error(`unexpected request ${name}`);
       }
@@ -155,6 +150,8 @@ vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
 vi.mock('../../you/ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
 vi.mock('../../you/ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../benchmarks/ProfileBenchmarksShelf', () => ({ ProfileBenchmarksShelf: () => null }));
+vi.mock('../points/ProfilePointsShelf', () => ({ ProfilePointsShelf: () => null }));
+vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({ FollowButton: () => null }));
 vi.mock('../ProfileCreatedClimbsRow', () => ({ ProfileCreatedClimbsRow: () => null }));
 vi.mock('../ProfileSectionsSheet', () => ({ ProfileSectionsSheet: () => null }));
@@ -207,14 +204,16 @@ const readyContent = () => {
   return body.content;
 };
 const menuInput = () => screen.menu as UseProfileScopeMenuInput;
+const queryWrapper = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
+  function QueryWrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
 
 function renderScreen(
   mode: 'self' | 'other' = 'self',
   client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } }),
 ) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+  const wrapper = queryWrapper(client);
   return { ...render(<ProfileScreen userId="climber-1" mode={mode} topInset={0} />, { wrapper }), wrapper };
 }
 
@@ -243,14 +242,15 @@ afterEach(() => {
 });
 
 describe('ProfileScreen', () => {
-  it('asks for the summary, the follow counts and one page of each feed on open, and nothing else', async () => {
+  it('asks for the summary, the follow counts, your points and one page of each feed on open, and nothing else', async () => {
     renderScreen();
     expect(lastBody().kind).toBe('loading');
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    await waitFor(() => expect(server.calls).toHaveLength(4));
+    await waitFor(() => expect(server.calls).toHaveLength(5));
 
     expect([...server.calls].sort()).toEqual([
+      'GetMyContributionStanding',
       'GetProfileSummary',
       'GetPublicProfile',
       'GetSessionGroupedFeed',
@@ -298,13 +298,21 @@ describe('ProfileScreen', () => {
     expect(createdClimbs).toBeUndefined();
   });
 
-  it('asks nothing for hidden Logbook and Sessions cards', async () => {
+  it('asks nothing for hidden Logbook, Sessions and Points cards', async () => {
     profileSectionsStore.setVisible('logbook', false);
     profileSectionsStore.setVisible('sessions', false);
+    profileSectionsStore.setVisible('points', false);
     renderScreen();
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect([...server.calls].sort()).toEqual(['GetProfileSummary', 'GetPublicProfile']);
+  });
+
+  it("does not read your points standing, or hand over your Points shelf, on someone else's profile", async () => {
+    renderScreen('other');
+    await waitFor(() => expect(readyContent().shelves?.points).toBeUndefined());
+    await waitFor(() => expect(server.calls).toHaveLength(4));
+    expect(server.calls).not.toContain('GetMyContributionStanding');
   });
 
   it.each<[string, ProfileScopeRequest]>([
@@ -350,11 +358,7 @@ describe('ProfileScreen', () => {
 
   it('opens the Logbook screen on the scope on screen from the card and the bar button, counting nothing itself', async () => {
     const handle = createRef<ProfileScreenHandle>();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        {children}
-      </QueryClientProvider>
-    );
+    const wrapper = queryWrapper();
     render(<ProfileScreen ref={handle} userId="climber-1" mode="self" topInset={0} />, { wrapper });
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     readyContent().actions.onSeeAllLogbook?.();
@@ -383,11 +387,7 @@ describe('ProfileScreen', () => {
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect(readyContent().identity).toBeUndefined();
     unmount();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        {children}
-      </QueryClientProvider>
-    );
+    const wrapper = queryWrapper();
     render(<ProfileScreen userId="climber-1" mode="self" identityInHero currentUserId="climber-1" topInset={0} />, {
       wrapper,
     });
@@ -411,7 +411,7 @@ describe('ProfileScreen', () => {
     renderScreen();
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    await waitFor(() => expect(server.calls).toHaveLength(4));
+    await waitFor(() => expect(server.calls).toHaveLength(5));
     expect(readyContent().importHint).toBeNull();
     expect(screen.auroraAsked).toBe(0);
     expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);

@@ -7,6 +7,20 @@
     "explainA11y": "Comment marchent les points",
     "signedOutTitle": "Connecte-toi pour voir tes points"
   },
+  "shelf": {
+    "seeAllA11y": "Voir tous tes points",
+    "title": "Points",
+    "captionPublic": "Visible sur ton profil",
+    "captionPrivate": "Visible par toi seulement",
+    "earnPoints": "Les croix, les notes et les vidéos de beta rapportent des points",
+    "firstRungProgress_one": "{{points}} point · encore {{remaining}}",
+    "firstRungProgress_other": "{{points}} points · encore {{remaining}}",
+    "rungA11y_one": "Échelon {{rung}}, {{points}} point, encore {{remaining}} pour l'échelon {{next}}. Ouvre tes points.",
+    "rungA11y_other": "Échelon {{rung}}, {{points}} points, encore {{remaining}} pour l'échelon {{next}}. Ouvre tes points.",
+    "firstRungA11y_one": "Premier échelon à {{first}} points, {{points}} point, encore {{remaining}}. Ouvre tes points.",
+    "firstRungA11y_other": "Premier échelon à {{first}} points, {{points}} points, encore {{remaining}}. Ouvre tes points.",
+    "firstRungEmptyA11y": "Premier échelon à {{first}} points. Les croix, les notes et les vidéos de beta rapportent des points. Ouvre tes points."
+  },
   "standing": {
     "rung": "Échelon {{rung}}",
     "firstRung": "Premier échelon à {{points}} points",

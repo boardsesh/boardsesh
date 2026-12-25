@@ -1,3 +1,7 @@
+// The Profile summary over fixtures. For the largest text sizes, capture `points-large-text` with the
+// simulator's text size at its accessibility maximum (AX5): the Points rows wrap, never cut off.
+import type { ContributionStanding } from '@boardsesh/graphql/operations';
+import { STORY_EMPTY_STANDING, STORY_NEW_CLIMBER_STANDING, STORY_STANDING } from '../../dev/fixtures/contributions';
 import {
   EMPTY,
   ESTABLISHED,
@@ -8,8 +12,11 @@ import {
 } from '../../dev/fixtures/profile-summary-data';
 import { ProfileSummaryStory, type ProfileStoryBody } from '../../dev/fixtures/profile-summary-story';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
-import type { StoryModule } from '../../dev/stories/types';
+import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import { PROFILE_SECTION_IDS } from '../../lib/profile-sections';
 import { GradePyramidCard } from './GradePyramidCard';
+import { ProfilePointsShelfView } from './points/ProfilePointsShelfView';
+import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 // The same climber once the card is closed anywhere, or with `logbook-import-onboarding` off.
@@ -22,6 +29,58 @@ const OFFLINE_ON_A_YEAR: ProfileStoryBody = {
   effectiveOffline: true,
   scope: { period: 'year', month: null, year: 2025, boardType: null },
 };
+
+// Story only: Points sits right under Top sends so the shot shows it on the first screen. It ships after Logbook.
+const POINTS_MOVED_UP = [
+  'topSends',
+  'points',
+  ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'topSends' && sectionId !== 'points'),
+] as const;
+const noop = () => {};
+
+/** The typical Profile with the Points shelf, from the Your points fixtures. */
+function PointsShelfStory({
+  standing,
+  isPrivate = false,
+  visibleToOthers = false,
+  ...controls
+}: StoryRenderControls & {
+  standing: ContributionStanding;
+  isPrivate?: boolean;
+  visibleToOthers?: boolean;
+}) {
+  const shelves = {
+    points: (
+      <ProfilePointsShelfView
+        standing={standing}
+        isPrivate={isPrivate}
+        visibleToOthers={visibleToOthers}
+        onOpen={noop}
+      />
+    ),
+  };
+  return (
+    <ProfileSummaryStory
+      fixture={TYPICAL_WITHOUT_CARD}
+      body={{ kind: 'ready', sections: POINTS_MOVED_UP, shelves }}
+      {...controls}
+    />
+  );
+}
+
+/** The shelf at each progress line, for the largest text sizes: every row wraps instead of cutting off. */
+function PointsShelfSizes() {
+  return (
+    <StoryPage ground="plain">
+      <StoryPageLabel>Rung 4 at 260 points</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_STANDING} onOpen={noop} />
+      <StoryPageLabel>12 points, below the first rung</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_NEW_CLIMBER_STANDING} onOpen={noop} />
+      <StoryPageLabel>No points yet</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_EMPTY_STANDING} onOpen={noop} />
+    </StoryPage>
+  );
+}
 
 /** The two chart cards on their own, at the extremes of the data. */
 function ChartSizes() {
@@ -134,6 +193,51 @@ const stories: StoryModule = {
           {...controls}
         />
       ),
+    },
+    points: {
+      name: 'Points shelf, Rung 4 at 260 points (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} {...controls} />,
+    },
+    pointsNewClimber: {
+      name: 'Points shelf, 12 points: first rung line (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_NEW_CLIMBER_STANDING} {...controls} />,
+    },
+    pointsEmpty: {
+      name: 'Points shelf, no points yet: what earns points (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} {...controls} />,
+    },
+    pointsVisibleToOthers: {
+      name: 'Points shelf, once visitors see your rung: Shown on your profile (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} visibleToOthers {...controls} />,
+    },
+    pointsLargeText: {
+      name: 'Points shelf at every progress line: shoot at the largest text size (AX5)',
+      render: () => <PointsShelfSizes />,
+    },
+    pointsPrivate: {
+      name: 'Points shelf, private account: only you see it (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} isPrivate {...controls} />,
+    },
+    editSections: {
+      name: 'Edit sections: the Points row and what hiding changes',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <ProfileSectionsSheet visible onClose={noop} pointsAvailable onPresented={onReady} />,
     },
     charts: {
       name: 'Grade pyramid and weekly bars at the extremes',

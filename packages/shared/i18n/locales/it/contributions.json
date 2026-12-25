@@ -7,6 +7,20 @@
     "explainA11y": "Come funzionano i punti",
     "signedOutTitle": "Accedi per vedere i tuoi punti"
   },
+  "shelf": {
+    "seeAllA11y": "Vedi tutti i tuoi punti",
+    "title": "Punti",
+    "captionPublic": "Visibile sul tuo profilo",
+    "captionPrivate": "Lo vedi solo tu",
+    "earnPoints": "Blocchi chiusi, valutazioni e video della beta ti danno punti",
+    "firstRungProgress_one": "{{points}} punto · ancora {{remaining}}",
+    "firstRungProgress_other": "{{points}} punti · ancora {{remaining}}",
+    "rungA11y_one": "Piolo {{rung}}, {{points}} punto, ancora {{remaining}} al piolo {{next}}. Apre i tuoi punti.",
+    "rungA11y_other": "Piolo {{rung}}, {{points}} punti, ancora {{remaining}} al piolo {{next}}. Apre i tuoi punti.",
+    "firstRungA11y_one": "Primo piolo a {{first}} punti, {{points}} punto, ancora {{remaining}}. Apre i tuoi punti.",
+    "firstRungA11y_other": "Primo piolo a {{first}} punti, {{points}} punti, ancora {{remaining}}. Apre i tuoi punti.",
+    "firstRungEmptyA11y": "Primo piolo a {{first}} punti. Blocchi chiusi, valutazioni e video della beta ti danno punti. Apre i tuoi punti."
+  },
   "standing": {
     "rung": "Piolo {{rung}}",
     "firstRung": "Primo piolo a {{points}} punti",
