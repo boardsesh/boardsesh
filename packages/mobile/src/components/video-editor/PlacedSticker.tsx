@@ -63,7 +63,8 @@ export const PlacedSticker = memo(function PlacedSticker({
   const { nameOf, shows } = useStickerNames();
   const spokenPlace = useSpokenPlace();
   const nudges = useNudgeNames();
-  const shown = shownDuring(show, trim);
+  // The board before the video is not on it, and `PlacedCard` shows that one.
+  const shown = show === 'before' ? trim : shownDuring(show, trim);
   const perPoint = perDesignPoint(frame);
 
   const at = useAnimatedStyle(() => {

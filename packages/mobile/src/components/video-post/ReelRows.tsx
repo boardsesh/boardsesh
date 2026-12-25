@@ -51,6 +51,7 @@ function useReelLine({ state, plan, drawn }: ReelShare): string | null {
       'old-app': t('sent.oldApp'),
       'too-short': t('sent.tooShort'),
       'too-long': t('sent.tooLong'),
+      'too-long-with-board': t('sent.tooLongWithBoard'),
     }[obstacle];
   }
   if (drawn) {
@@ -77,7 +78,9 @@ export const ReelRows = memo(function ReelRows({
   const { brandColors } = useTheme();
   const { state, choices, choice, choose, stickerImage, plan, failure, hasOpened, isSharing, share, making, drawn } =
     reel;
-  const canShare = reelObstacle(state, plan) === null;
+  const obstacle = reelObstacle(state, plan);
+  const canShare = obstacle === null;
+  const sharePlain = drawn?.sharePlain ?? null;
   const line = useReelLine(reel);
   const names: Record<StickerChoice, string> = {
     beta: t('sent.stickerBoard'),
@@ -93,12 +96,14 @@ export const ReelRows = memo(function ReelRows({
     }
     return {
       clip: t('sent.clipFailed'),
-      drawing: t('sent.drawFailed'),
+      drawing: sharePlain ? t('sent.drawFailed') : t('sent.clipFailed'),
       'phone-full': t('sent.reason.phoneFull'),
       instagram: t('reel.unopened'),
     }[failure];
   };
-  const wrong = canShare ? problem() : null;
+  /** It is posted, so nobody can trim it any more. Without the board, and the rest, it still goes. */
+  const isTooLong = obstacle === 'too-long-with-board' && sharePlain !== null;
+  const wrong = canShare || isTooLong ? problem() : null;
   // Also when it was on its way without the stickers: until Instagram has it, both are still possible.
   const isStuck = canShare && drawn !== undefined && failure !== null;
   return (
@@ -130,10 +135,12 @@ export const ReelRows = memo(function ReelRows({
           {wrong}
         </Text>
       ) : null}
-      {isStuck ? (
+      {isStuck || isTooLong ? (
         <InsetGroupedList>
-          <InsetGroupedActionRow icon="refresh" label={t('sent.tryAgain')} onPress={share} />
-          <InsetGroupedActionRow icon="instagram" label={t('sent.sharePlain')} onPress={drawn.sharePlain} />
+          {isStuck ? <InsetGroupedActionRow icon="refresh" label={t('sent.tryAgain')} onPress={share} /> : null}
+          {sharePlain ? (
+            <InsetGroupedActionRow icon="instagram" label={t('sent.sharePlain')} onPress={sharePlain} />
+          ) : null}
         </InsetGroupedList>
       ) : null}
       <InsetGroupedList>

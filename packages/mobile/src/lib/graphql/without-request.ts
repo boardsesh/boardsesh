@@ -101,20 +101,42 @@ function cleanWrapper(error: Error, depth: number, known: CleanByDepth): Error {
   return withNameAndStackOf(error, cleanErrors === undefined ? clean : Object.assign(clean, { errors: cleanErrors }));
 }
 
-/** The stack still says where it was thrown. Its first line is the message once more, so that part is the clean one. */
+/** The stack still says where it was thrown. It starts with the message once more, so that part is the clean one. */
 function withNameAndStackOf(error: object, clean: Error): Error {
   const { name, message, stack } = error as { name?: unknown; message?: unknown; stack?: unknown };
   if (typeof name === 'string' && name !== clean.name) {
     clean.name = name;
   }
   if (typeof stack === 'string') {
-    const at = typeof message === 'string' && message !== '' ? stack.indexOf(message) : -1;
+    const frames = framesOf(stack, typeof message === 'string' ? message : '');
     clean.stack =
-      at === -1
-        ? textWithoutRequest(stack)
-        : `${clean.name}: ${clean.message}${stack.slice(at + (message as string).length)}`;
+      frames === null ? textWithoutRequest(stack) : `${clean.name}: ${clean.message}${textWithoutRequest(frames)}`;
   }
   return clean;
+}
+
+// Hermes leaves the middle of a deep one out: `    ... skipping 40 frames`.
+const FRAME = /^\s+(?:at|\.\.\.) /;
+
+/**
+ * The lines of a stack that say where. The text is written when somebody first reads it, so in front of them can be an
+ * older message than the one the error has now, and that one can be a word of it. Null when there are none, as in
+ * Safari, which writes them another way and no message.
+ */
+function framesOf(stack: string, message: string): string | null {
+  const at = stack.indexOf(message);
+  // A message can have lines that look like one of these.
+  const rest = at === -1 ? stack : stack.slice(at + message.length);
+  // Line by line, up from the end: one pattern for all of them takes seconds on a long text.
+  const lines = rest.trimEnd().split('\n');
+  let first = lines.length;
+  while (first > 1 && FRAME.test(lines[first - 1])) {
+    first -= 1;
+  }
+  if (first < lines.length) {
+    return `\n${lines.slice(first).join('\n')}`;
+  }
+  return at === -1 || message === '' ? null : rest;
 }
 
 /** Pairs the words of an error with those of its clean one, and the same for every error inside it. */

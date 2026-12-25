@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { useTranslation } from 'react-i18next';
 import {
   addSticker,
+  cardOf,
   changeSticker,
   coverTime,
   layoutOf,
@@ -27,11 +28,12 @@ import type { EditPlayback } from '../video-post/EditPanel';
 import type { VideoEditor } from '../video-post/use-video-edit';
 import type { StageActions } from './EditorStage';
 import { nudgeSticker } from './sticker-geometry';
+import { useCardInPreview } from './use-card-in-preview';
 import { usePartNames } from './use-part-names';
 import { useStickerNames } from './use-sticker-names';
 
 /** What the first row under the video holds: the stickers to pick from, or buttons for the chosen one. */
-export type StickerRow = 'pick' | 'emoji' | 'tries' | 'adjust';
+export type StickerRow = 'pick' | 'emoji' | 'tries' | 'adjust' | 'length';
 /** What the climber sent it in when the logbook doesn't say. The buttons beside it are one tap away. */
 const LIKELY_TRIES = 2;
 const NO_WORDS: { text: string; look: TextLook } = { text: '', look: 'white' };
@@ -48,6 +50,15 @@ type EditorToolsInput = {
 };
 
 const find = (edit: VideoEdit, id: string | null) => stickersOf(edit).find((sticker) => sticker.id === id) ?? null;
+/** What a sticker opens: the board before the video its length, and any other the stickers there are. */
+const rowOf = ({ content }: Sticker): StickerRow => (content.show === 'before' ? 'length' : 'pick');
+/** A row for a sticker goes when the sticker does, and when it shows somewhere else. Undo does both. */
+function rowFor(row: StickerRow, chosen: Sticker | null): StickerRow {
+  if (!chosen) {
+    return row === 'emoji' ? row : 'pick';
+  }
+  return (row === 'adjust' && rowOf(chosen) === 'length') || row === 'length' ? rowOf(chosen) : row;
+}
 const homeOf = ({ kind }: Sticker): EditorTab => (kind === 'text' ? 'text' : 'stickers');
 
 /** Which tab is open, which sticker is chosen, and everything that can be done to it. */
@@ -72,6 +83,7 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       look(coverTime(read()), true);
     }
   }, [look, read]);
+  const cardMs = useCardInPreview(tab, editor, playback);
   const chosen = find(edit, chosenId);
   const writer = find(edit, writing);
   const written = writer?.kind === 'text' ? writer.content : NO_WORDS;
@@ -84,8 +96,16 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
   };
   /** Stands still at the start of when a sticker shows, unless it shows already. */
   const showItsTime = (sticker: Sticker, always = false) => {
-    const { startMs, endMs } = shownDuring(sticker.content.show, read().trim);
+    const { trim } = read();
+    const { show } = sticker.content;
     const now = playback.playhead.get();
+    if (show === 'before') {
+      if (always || now >= trim.startMs) {
+        playback.look(trim.startMs - (cardOf(read())?.ms ?? 0), true);
+      }
+      return;
+    }
+    const { startMs, endMs } = shownDuring(show, trim);
     if (always || now < startMs || now > endMs) {
       playback.look(startMs, true);
     }
@@ -103,7 +123,7 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
     hapticSelection();
     goTo(homeOf(sticker));
     setChosen(sticker.id);
-    setRow('pick');
+    setRow(rowOf(sticker));
     showItsTime(sticker);
   };
   /** False when there was no room for it. */
@@ -207,8 +227,11 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
     tab,
     openTab,
     chosen,
-    /** A row for a sticker goes when the sticker does, also when undo took it away. */
-    row: chosen || row === 'emoji' ? row : ('pick' as const),
+    /** The chosen one is the board before the video. It fills the screen, so it can't be moved. */
+    isCard: chosen?.content.show === 'before',
+    /** How long the board shows before the video on this tab, 0 when it doesn't. */
+    cardMs,
+    row: rowFor(row, chosen),
     openRow: setRow,
     stageActions,
     /** Puts one on the video, or goes to the one that is there. */
@@ -241,8 +264,15 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       if (chosen) {
         hapticSelection();
         changeChosen({ show }, `show ${show}`);
-        showItsTime({ ...chosen, content: { ...chosen.content, show } } as Sticker, true);
+        const timed = { ...chosen, content: { ...chosen.content, show } } as Sticker;
+        setRow(rowOf(timed));
+        showItsTime(timed, true);
       }
+    },
+    /** How long the board stays up before the video. The preview follows. */
+    setCardLength: (beforeMs: number) => {
+      hapticSelection();
+      changeChosen({ beforeMs }, `length ${beforeMs}`);
     },
     setLook: (look: TextLook) => changeChosen({ look }, `look ${look}`),
     remove: () => {

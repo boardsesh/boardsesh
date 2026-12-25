@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { EmptyState } from '../EmptyState';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import type { ReviewState } from '../moderation/use-queue-decisions';
+import type { QueuePages } from '../moderation/use-queue-pages';
 import { PeopleActionRow } from '../privacy/PeopleActionRow';
 import { PeopleCardEdge, PeopleCardRow, PeopleCardSeparator } from '../privacy/PeopleCard';
 import { readableColumnStyle } from '../ReadableColumn';
@@ -42,24 +43,19 @@ const Column = ({ children }: { children: ReactNode }) => (
   </View>
 );
 
-export type VideoReportsViewProps = ReviewActions & {
-  rows: readonly ReviewRow[];
-  /** Climbers who can't post. */
-  stops: readonly ClimbVideoPostingStop[];
-  hasMoreStops: boolean;
-  isLoadingStops: boolean;
-  /** Whose posting is being changed. */
-  busyClimberId: string | null;
-  isOffline: boolean;
-  isRefreshing: boolean;
-  isLoadingMore: boolean;
-  /** In place of the cards: loading, or why there are none. Null for an empty queue. */
-  placard: ReactElement | null;
-  onRefresh: () => void;
-  onEndReached: () => void;
-  onMoreStops: () => void;
-  onAllowPosting: (climber: ClimbVideoPostingStop['climber']) => void;
-};
+export type VideoReportsViewProps = ReviewActions &
+  QueuePages & {
+    rows: readonly ReviewRow[];
+    /** Climbers who can't post. */
+    stops: readonly ClimbVideoPostingStop[];
+    hasMoreStops: boolean;
+    isLoadingStops: boolean;
+    /** Whose posting is being changed. */
+    busyClimberId: string | null;
+    isOffline: boolean;
+    onMoreStops: () => void;
+    onAllowPosting: (climber: ClimbVideoPostingStop['climber']) => void;
+  };
 
 /** Every video with a report or an appeal that waits for an admin, and under them who can't post. */
 export function VideoReportsView({
@@ -87,7 +83,7 @@ export function VideoReportsView({
   const list = useMemo<ListItem[]>(
     () => [
       ...(rows.length === 0 ? [{ kind: 'placard' } as const] : rows.map((row) => ({ kind: 'review', row }) as const)),
-      ...(isLoadingMore ? [{ kind: 'loading' } as const] : []),
+      ...(isLoadingMore && rows.length > 0 ? [{ kind: 'loading' } as const] : []),
       ...(hasStops
         ? [
             { kind: 'stops-title' } as const,

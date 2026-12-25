@@ -16,8 +16,9 @@ export type RequestFailure = {
 };
 
 const REFUSED_VALUE = '" got invalid value ';
-// The end of graphql-js's line about a variable. A value stands before it with its own quotes escaped, so what
-// matches here was written by graphql-js, and holds names from the schema only.
+// The end of graphql-js's line about a variable. The value stands before it, and a quote in a text of ours is escaped
+// there, so what matches here was written by graphql-js and holds names from the schema only. The value of an enum is
+// repeated without that, but the app sends those from a list of its own.
 const REFUSED_FIELD =
   /; (Field "\w+" (?:is not defined by type "\w+"|of required type "[\w[\]!]+" was not provided))\.(?: Did you mean [\w", ]+\?)?$/;
 const REFUSED_PLACE = / at "([\w.[\]]+)"; /;

@@ -13,13 +13,20 @@ import type { EditPlayback } from '../video-post/EditPanel';
 import type { VideoEditor } from '../video-post/use-video-edit';
 import { EditorIconButton } from './EditorIconButton';
 
-type EditorTransportProps = { editor: VideoEditor; playback: EditPlayback; onUndo: () => void; onRedo: () => void };
+type EditorTransportProps = {
+  editor: VideoEditor;
+  playback: EditPlayback;
+  /** The board before the video counts along: this long, or 0 where it doesn't show. */
+  cardMs: number;
+  onUndo: () => void;
+  onRedo: () => void;
+};
 
-/** Whole seconds since the start of what is kept. React hears of it once a second, not on every frame. */
-function useElapsed(playhead: SharedValue<number>, start: SharedValue<number>): number {
+/** Whole seconds since the start of what is kept, or of the board before it. React hears of it once a second, not on every frame. */
+function useElapsed(playhead: SharedValue<number>, start: SharedValue<number>, cardMs: number): number {
   const [elapsed, setElapsed] = useState(0);
   useAnimatedReaction(
-    () => Math.max(0, Math.floor((playhead.value - start.value) / 1000)),
+    () => Math.max(0, Math.floor((playhead.value - start.value + cardMs) / 1000)),
     (now, before) => {
       if (now !== before) {
         runOnJS(setElapsed)(now);
@@ -33,13 +40,14 @@ function useElapsed(playhead: SharedValue<number>, start: SharedValue<number>): 
 export const EditorTransport = memo(function EditorTransport({
   editor,
   playback,
+  cardMs,
   onUndo,
   onRedo,
 }: EditorTransportProps) {
   const { t } = useTranslation('video');
   const { edit, places, toggleSound, canUndo, canRedo } = editor;
   const { isPlaying, canPlay, playhead, toggle } = playback;
-  const elapsed = useElapsed(playhead, places.start);
+  const elapsed = useElapsed(playhead, places.start, cardMs);
   const pressSound = useCallback(() => {
     hapticSelection();
     toggleSound();
@@ -55,7 +63,7 @@ export const EditorTransport = memo(function EditorTransport({
         />
       </View>
       <CompareText variant="subheadline" numeric color={storyColors.label} numberOfLines={1}>
-        {`${formatClock(elapsed)} / ${formatClock(trimLength(edit) / 1000)}`}
+        {`${formatClock(elapsed)} / ${formatClock((trimLength(edit) + cardMs) / 1000)}`}
       </CompareText>
       <View style={[styles.side, styles.trailing]}>
         <View style={styles.pair}>

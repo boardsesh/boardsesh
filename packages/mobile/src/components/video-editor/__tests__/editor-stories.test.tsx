@@ -16,6 +16,7 @@ describe('the stories of the editor', () => {
     ['stickers', 'Stickers', 'Tap a sticker on the video to change it.'],
     ['chosen', 'Stickers', 'Whole video'],
     ['adjust', 'Stickers', 'Whole video'],
+    ['before', 'Stickers', '0:00 / 0:26'],
     ['several', 'Text', 'Left foot stays on'],
     ['tries', 'Stickers', 'Sent in 6'],
     ['text', 'Text', 'Add text'],
@@ -40,5 +41,5 @@ describe('the stories of the editor', () => {
     }
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(12));
+  it('covers every story in the file', () => expect(registry).toHaveLength(13));
 });
