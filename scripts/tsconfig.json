@@ -109,6 +109,7 @@
     "mobile-ota-preview-refresh.ts",
     "mobile-ota-preview-refresh.test.ts",
     "mobile-ota-preview-refresh-capacity.test.ts",
+    "mobile-ota-preview-refresh-stacks.test.ts",
     "__tests__/mobile-ota-preview*.test.ts",
     "__tests__/mobile-store-creatives-workflow.test.ts",
     "marketing-video*.ts",

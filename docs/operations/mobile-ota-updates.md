@@ -3595,8 +3595,14 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
 - **Skipped runtimes do not retain older revisions.** A new revision whose candidates all conflict
   or fail compatibility leaves no older preview available. Partial successes serve only the current
   revision. A same-revision retry can retain its already published variants with the same bases.
-- **One PR entry, one pinned main baseline.** Every preview replays only the PR's delta
-  onto pinned latest `origin/main`. No contributor branch is rewritten. A conflict stops that
+- **One preview per stack tip.** For open PRs in this repository, including drafts,
+  a PR whose branch is the base of another open PR skips preview builds. Each tip
+  of a stack rooted at `main` checks mobile inputs across the stack and replays
+  the tip's cumulative diff against pinned `origin/main`. Restack after pushing a
+  lower PR so the tip contains its latest changes. A standalone PR keeps its own diff.
+  The publisher checks again on dispatch and sandbox handoff. Lower layers skip
+  the PR-only boot check because they have no new receipt. Close cleanup still runs.
+  No contributor branch is rewritten. A conflict stops that
   candidate, and a native fingerprint delta skips that platform. Both compatible platforms
   publish to `pr-<number>` and the installed app sees its matching runtime. New deployment
   payloads use `otaPreviewBases` version 2 with main and source-PR base identity only.
@@ -3753,7 +3759,9 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   installs nothing, and holds only read scopes. The `dispatch` job holds `actions: write`, runs no
   checked-out code, and queues the default-branch publisher. If the current bases cannot be read,
   the run fails instead of dispatching every PR. An unreadable PR record is eligible for refresh.
-  Forks, the final historical branch import, and PRs into branches other than main are never dispatched. Fork
+  Only standalone PRs into main and the tips of open stacks rooted at main are eligible.
+  When a child closes, the next refresh checks the newly exposed tip for missed mobile
+  changes. Forks and the final historical branch import are never dispatched. Fork
   heads keep the explicit maintainer authorization; a base push never authorizes fork code.
   Dispatched runs re-pin the newest bases, recheck that the PR is still open at the same head, and
   reset the branch because the bases changed. Per-PR lanes coalesce pending refreshes, and a PR

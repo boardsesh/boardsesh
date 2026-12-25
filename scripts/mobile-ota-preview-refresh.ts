@@ -3,15 +3,9 @@
 /**
  * Decides which open PR previews a push to `main` makes stale.
  *
- * A published preview variant exists only where the replayed PR resolved the
- * same runtimeVersion as its pinned base (`mobile-ota-preview-candidates.ts`
- * publishes with OTA_EXPECT_RUNTIME_VERSION set to that baseline). So the
- * runtime a preview serves for a target and platform is the runtime of that
- * target at the SHA its deployment payload records (`otaPreviewBases`). A base
- * push makes the preview stale for testers only when it changes that runtime.
- * An unrelated base
- * commit leaves every preview offered to the same installed binaries, and the
- * PR's next push picks the commit up.
+ * A preview serves the runtime of its pinned base (otaPreviewBases). Refresh
+ * only stack tips, including a newly exposed tip whose head moved while
+ * covered by another PR. Unrelated base changes leave the same runtime usable.
  *
  * Runtime identity is read from git objects, not by resolving the fingerprint:
  * the object ids of every native input at both SHAs are compared. Equal ids mean
@@ -24,6 +18,7 @@
 
 import { createHash } from 'node:crypto';
 import { isNativeAppAffecting as affectsMobilePreview } from './lib/app-build-inputs.mjs';
+import { comparisonChangesApp, mainPreviewStacks, previewPull, type RefreshPull } from './lib/ota-preview-stacks.mjs';
 import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -367,17 +362,12 @@ function runtimeDecision(current: BaseHeads, recorded: BaseHeads): RefreshDecisi
   return { dispatch: false, reason: 'unchanged runtime, skipped' };
 }
 
-export interface RefreshPull {
-  number: number;
-  headRef: string;
-  headSha: string;
-  headRepository: string | null;
-  baseRef: string;
-}
+export type { RefreshPull };
 
 export interface RefreshApi {
   openPulls(): Promise<RefreshPull[]>;
   pullFiles(pull: number): Promise<string[]>;
+  appChanged(before: string, after: string): Promise<boolean>;
   /** null when the branch does not exist. */
   branchHead(branch: string): Promise<string | null>;
   latestPreview(pull: number): Promise<PreviewRecord>;
@@ -399,9 +389,9 @@ export const CONSERVATIVE_ALERT_THRESHOLD = 10;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export async function planPreviewRefresh(api: RefreshApi, repository: string, now = Date.now()): Promise<RefreshPlan> {
-  const pulls = (await api.openPulls()).filter(
-    (pull) => pull.headRepository === repository && pull.baseRef === 'main' && pull.headRef !== 'release/next',
-  );
+  const open = (await api.openPulls()).filter((pull) => pull.headRepository === repository);
+  const stacks = mainPreviewStacks(open, repository);
+  const pulls = open.filter((pull) => stacks.get(pull.number)?.length);
   if (pulls.length === 0) {
     return {
       dispatch: [],
@@ -419,9 +409,24 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
   const pending: Array<{ pull: number; headSha: string; record: PreviewRecord }> = [];
   for (const pull of pulls) {
     try {
-      const files = await api.pullFiles(pull.number);
+      const files = (await Promise.all(stacks.get(pull.number)!.map((number) => api.pullFiles(number)))).flat();
       if (files.some((filePath) => affectsMobilePreview(filePath))) {
-        pending.push({ pull: pull.number, headSha: pull.headSha, record: await api.latestPreview(pull.number) });
+        const record = await api.latestPreview(pull.number);
+        // A lower PR may have moved while hidden. Preserve verified reuse after docs-only pushes.
+        if (record.kind === 'found' && record.bases.version === 2 && ['success', 'inactive'].includes(record.status)) {
+          const previous = record.recent[0]?.sha;
+          if (
+            record.bases.sourceBaseRef !== 'main' ||
+            (previous && previous !== pull.headSha && (await api.appChanged(previous, pull.headSha)))
+          ) {
+            decided.push({
+              pull: pull.number,
+              decision: { dispatch: true, reason: 'stack preview is stale, refreshing' },
+            });
+            continue;
+          }
+        }
+        pending.push({ pull: pull.number, headSha: pull.headSha, record });
         continue;
       }
       // A base can absorb a PR's last mobile change without moving its head.
@@ -604,27 +609,13 @@ export function createGitHubRefreshApi(options: {
   };
   return {
     async openPulls() {
-      return (await paged('/pulls?state=open')).map((input) => {
-        const pull = objectRecord(input, 'Pull request');
-        const head = objectRecord(pull.head, 'Pull request head');
-        const headRepository = head.repo ? objectRecord(head.repo, 'Head repository').full_name : null;
-        const base = objectRecord(pull.base, 'Pull request base');
-        if (
-          !Number.isSafeInteger(pull.number) ||
-          typeof head.ref !== 'string' ||
-          typeof head.sha !== 'string' ||
-          typeof base.ref !== 'string'
-        ) {
-          throw new Error('Pull request is malformed.');
-        }
-        return {
-          number: pull.number as number,
-          headRef: head.ref,
-          headSha: head.sha,
-          headRepository: typeof headRepository === 'string' ? headRepository : null,
-          baseRef: base.ref,
-        };
-      });
+      return (await paged('/pulls?state=open')).map(previewPull);
+    },
+    async appChanged(before, after) {
+      if (!FULL_SHA.test(before) || !FULL_SHA.test(after)) {
+        return true;
+      }
+      return comparisonChangesApp(await rest(`/compare/${before}...${after}?per_page=1`));
     },
     async pullFiles(pull) {
       const files = await paged(`/pulls/${pull}/files`);

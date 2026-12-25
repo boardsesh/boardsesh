@@ -275,6 +275,7 @@ jobs:
               - 'scripts/lib/expo-web-inputs.*'
               - 'scripts/mobile-ota-preview-reuse*'
               - 'scripts/mobile-ota-preview-refresh*'
+              - 'scripts/lib/ota-preview-stacks.*'
               - 'scripts/mobile-ota-preview-base-context.test.ts'
               - 'scripts/mobile-ota-publish-workflow.test.ts'
               - 'scripts/production-deploy-changes*'
@@ -1048,6 +1049,7 @@ jobs:
             scripts/lib/expo-web-inputs.test.ts \
             scripts/mobile-ota-preview-reuse.test.ts \
             scripts/mobile-ota-preview-refresh.test.ts scripts/mobile-ota-preview-refresh-capacity.test.ts \
+            scripts/mobile-ota-preview-refresh-stacks.test.ts \
             scripts/mobile-ota-preview-base-context.test.ts \
             scripts/mobile-ota-publish-workflow.test.ts \
             scripts/__tests__/pr-test-plan-workflow.test.ts \
