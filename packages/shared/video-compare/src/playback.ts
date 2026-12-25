@@ -7,11 +7,11 @@ const END_SLACK = 0.08;
 const OVERSHOOT = 0.12;
 /** After a seek, reports further away than this are left over from before it. Players land within a millisecond. */
 const SEEK_REACH = 0.02;
-/** Between moves, a climber this far ahead stands still until the gap is down to `CAUGHT_UP`. */
+/** Between moves, a climber this far ahead stands still until the gap is down to `CAUGHT_UP`. At normal speed. */
 const TOO_FAR_AHEAD = 0.3;
 const CAUGHT_UP = 0.1;
 const SHORTEST_LOOP = 0.2;
-/** A report that comes late is late by the clock on the wall, and a faster video gets further in that time. */
+/** A late report or a slow start takes as long at any speed, and a faster video gets further in that time. */
 const stretch = (rate: number) => Math.max(1, rate);
 
 export type PlaybackState = {
@@ -234,7 +234,9 @@ function heldUp(leg: Leg, before: PlaybackState, state: PlaybackState, side: Sid
     // On the way to where they wait anyway is no reason. Anywhere else, both start together.
     return heading < stopOf(leg, state.loop).times[other] - INSTANT;
   }
-  const allowed = before.going[side] ? TOO_FAR_AHEAD : CAUGHT_UP;
+  // A player that waited falls behind again by the time it takes to start, which is more video at a higher speed.
+  // Without room for that, the two would stop for each other in turn, all the way through.
+  const allowed = (before.going[side] ? TOO_FAR_AHEAD : CAUGHT_UP) * stretch(state.rate);
   return before.going[other] && !arrived(leg, state, other) && aheadBy(leg, state, side) > allowed;
 }
 

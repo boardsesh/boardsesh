@@ -128,18 +128,25 @@ describe('two players', () => {
     expect(pair.players.a.at).toBeGreaterThan(14);
   });
 
-  it.each([1, 2])('lets nobody get further ahead between moves at %d×', (rate) => {
-    const even = { a: 60, b: 60 };
-    const pair = new FakePair(buildTimeline({ seconds: even, moves: [] }), {
-      seconds: even,
-      latency: { a: 0, b: 0.25 },
-    });
-    pair.send({ type: 'rate', rate });
-    pair.send({ type: 'play' });
-    pair.run(5);
-    expect(Math.abs(pair.players.a.at - pair.players.b.at)).toBeLessThan(0.3);
-    expect(pair.players.a.playing && pair.players.b.playing).toBe(true);
-  });
+  it.each([1, 2])(
+    'settles after a hiccup when players start slowly, instead of stopping them in turn, at %d×',
+    (rate) => {
+      const even = { a: 80, b: 80 };
+      const pair = new FakePair(buildTimeline({ seconds: even, moves: [] }), {
+        seconds: even,
+        latency: { a: 0.2, b: 0.2 },
+      });
+      pair.send({ type: 'rate', rate });
+      pair.send({ type: 'play' });
+      pair.run(2);
+      pair.players.b.at -= 0.6;
+      pair.run(4);
+      pair.log.length = 0;
+      pair.run(20);
+      expect(pair.log).toEqual([]);
+      expect(Math.abs(pair.players.a.at - pair.players.b.at)).toBeLessThan(0.3 * rate);
+    },
+  );
 
   it('closes the gap when one climber falls behind between moves', () => {
     const even = { a: 30, b: 30 };
