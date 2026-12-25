@@ -49,7 +49,11 @@ Phones have no table of duplicates, so `syncClimbLater` names the canonical clim
 - A save that has become a duplicate's shows under the uuid that was saved, and a send pulled from the server, which names the canonical climb, does not take it off.
 - A save whose duplicate moved to another climb is still matched to the old one. A send of the old climb after the save hides it there.
 
-No save is deleted by this, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
+The change itself deletes no save, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. A later remove can take off too much, though: when a duplicate has moved to another climb, a remove from a phone that still has the old link can also take off a save of the climb it moved to, if that save is no newer than the one removed.
+
+A duplicate's link can also be deleted upstream, as the Kilter sync does. If the duplicate has no climb row of its own, the save then drops off the server's list while its row stays, and a phone that pulled it earlier keeps the old link.
+
+Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
 
 ## The API
 
