@@ -235,11 +235,15 @@ describe('Settings › Videos, what they watched', () => {
       return true;
     };
     await open();
-    await act(async () => toggle().onValueChange(false));
-    expect(app.happened).toEqual([]);
+    // The next account's own answer may arrive meanwhile, and says "phone on".
+    const changes = () => app.happened.filter((what) => what !== 'phone on');
+    const [off, clear] = [toggle().onValueChange, clearButton()?.onPress];
+    await act(async () => off(false));
+    expect(changes()).toEqual([]);
     app.generation = 1;
-    await act(async () => clearButton()?.onPress());
-    expect(app.happened).toEqual([]);
+    await act(async () => clear?.());
+    expect(changes()).toEqual([]);
+    expect(app.asked).toHaveLength(2);
   });
 
   it('never shows one account’s answer to the next', async () => {
