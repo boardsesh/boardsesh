@@ -343,7 +343,7 @@ export const userMutations = {
 
     let deletedWallIds: number[] = [];
     let previewBoardIds: number[] = [];
-    let pictureRemovalQueued = false;
+    let removePictureNow = false;
     try {
       await retryAccountDeletion(
         async () => {
@@ -376,6 +376,7 @@ export const userMutations = {
               if (!deletionSubject) {
                 // Already deleted and committed: report success and write nothing.
                 previewBoardIds = [];
+                removePictureNow = false;
                 return;
               }
             }
@@ -439,10 +440,9 @@ export const userMutations = {
             // Erase the account's PostHog person once this deletion commits. The
             // job rides this transaction (a savepoint, so a queue failure cannot
             // abort the deletion); the PostHog call happens later, with retries.
-            // docs/analytics/analytics-consent.md, "Erasure".
+            // docs/analytics/analytics-consent.md, "Erasure". The profile picture goes the same way.
             await enqueuePosthogPersonDeletion(tx, { distinctId: userId, reason: 'account_deleted' });
-            // The profile picture goes the same way.
-            pictureRemovalQueued = await queueAccountPictureRemoval(tx, userId);
+            removePictureNow = !(await queueAccountPictureRemoval(tx, userId));
 
             // The users delete cascades into every partner app this account
             // registered, and from each app into its climbers' connections, consent
@@ -504,7 +504,7 @@ export const userMutations = {
       throw accountDeletionUnavailable();
     }
 
-    await finishAccountDeletion({ userId, previewBoardIds, deletedWallIds, pictureRemovalQueued });
+    await finishAccountDeletion({ userId, previewBoardIds, deletedWallIds, removePictureNow });
 
     return true;
   },

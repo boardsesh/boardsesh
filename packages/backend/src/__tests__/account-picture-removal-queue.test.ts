@@ -10,6 +10,7 @@ import {
   ACCOUNT_PICTURE_REMOVAL_QUEUE_OPTIONS,
   initializeJobQueueSchema,
 } from '@boardsesh/db/job-queue-schema';
+import { stubRuntime } from './helpers/runtime-environment';
 
 /**
  * When the removal of a deleted account's picture is queued, against a running
@@ -34,6 +35,27 @@ vi.mock('../storage/s3', async (importOriginal) => ({
   deleteFromS3: async (_bucket: string, key: string) => {
     bucket.keys.delete(key);
   },
+}));
+
+// Staged deletion of an account whose deletion already committed: its subject is
+// gone. The checks around it are covered in auth/current-store/__tests__/account-deletion.test.ts.
+const staged = vi.hoisted(() => ({ on: false }));
+vi.mock('../auth/current-store/authority-configuration', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../auth/current-store/authority-configuration')>();
+  return {
+    ...actual,
+    currentStoreAccountDeletionConfiguration: () =>
+      staged.on ? { mode: 'reserved-staging', authority: {} } : actual.currentStoreAccountDeletionConfiguration(),
+  };
+});
+vi.mock('../auth/current-store/account-deletion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../auth/current-store/account-deletion')>()),
+  captureAccountDeletionCommand: () => ({}),
+  lockReservedDeletionSubject: async () => undefined,
+}));
+vi.mock('../auth/authority/account-deletion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../auth/authority/account-deletion')>()),
+  beginIdentityAccountDeletion: async () => ({ command: {} }),
 }));
 
 const { db } = await import('../db/client');
@@ -144,9 +166,21 @@ describe('queueing', () => {
 
     expect(await accountExists(userId)).toBe(false);
     expect(errorLog).toHaveBeenCalledWith(
-      expect.stringContaining('profile picture was not removed'),
+      expect.stringContaining('nothing will retry'),
       expect.objectContaining({ userId }),
     );
+  });
+
+  it('leaves the picture to the first request when a deletion is repeated', async () => {
+    staged.on = true;
+    try {
+      const userId = randomUUID();
+      await expect(deleteAccount(userId)).resolves.toBe(true);
+      expect(await removals(userId)).toEqual([]);
+      expect(bucket.listed).toBe(0);
+    } finally {
+      staged.on = false;
+    }
   });
 });
 
@@ -180,7 +214,10 @@ describe('the queue', () => {
 describe('the worker', { timeout: 60_000 }, () => {
   beforeAll(async () => {
     await requireJobQueue().deleteAllJobs(ACCOUNT_PICTURE_REMOVAL_QUEUE);
-    await startAccountPictureRemoval(requireJobQueue(), { pollingIntervalSeconds: 0.5 });
+    // Only a production backend registers the worker.
+    stubRuntime();
+    await expect(startAccountPictureRemoval(requireJobQueue(), { pollingIntervalSeconds: 0.5 })).resolves.toBe(true);
+    vi.unstubAllEnvs();
   });
   afterAll(async () => {
     await requireJobQueue().offWork(ACCOUNT_PICTURE_REMOVAL_QUEUE, { wait: true });

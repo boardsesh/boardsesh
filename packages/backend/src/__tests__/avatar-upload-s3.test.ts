@@ -149,6 +149,36 @@ describe('avatar upload S3 path (write-first, clean-after)', () => {
     }
   });
 
+  it('also checks for a deleted account when a write failed, once the other writes have ended', async () => {
+    validateTokenMock.mockResolvedValue({ userId: USER_ID });
+    isS3ConfiguredMock.mockReturnValue(true);
+    let landLastWrite: (() => void) | undefined;
+    const lastWrite = new Promise<void>((resolve) => (landLastWrite = resolve));
+    uploadToS3Mock.mockImplementation(async (_bucket: string, _body: Buffer, key: string) => {
+      if (key.includes(`@${ALLOWED_IMAGE_SIZES[0]}.`)) {
+        throw new Error('S3 unavailable');
+      }
+      if (key.includes(`@${ALLOWED_IMAGE_SIZES[1]}.`)) {
+        await lastWrite;
+      }
+    });
+
+    const { baseUrl, server } = await startAvatarServer();
+    try {
+      const response = await uploadJpegAvatar(baseUrl);
+
+      expect(response.status).toBe(500);
+      // One size is still on its way: a check now would miss it.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(removeLatePictureMock).not.toHaveBeenCalled();
+      landLastWrite?.();
+      await vi.waitFor(() => expect(removeLatePictureMock).toHaveBeenCalledExactlyOnceWith(USER_ID));
+    } finally {
+      uploadToS3Mock.mockReset();
+      await closeServer(server);
+    }
+  });
+
   it('rejects an empty upload before writing variants or deleting existing objects', async () => {
     validateTokenMock.mockResolvedValue({ userId: USER_ID });
     isS3ConfiguredMock.mockReturnValue(true);

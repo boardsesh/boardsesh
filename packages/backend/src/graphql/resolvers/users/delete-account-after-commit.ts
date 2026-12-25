@@ -1,5 +1,5 @@
 import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
-import { removeAccountPicture } from '../../../services/account-picture-removal';
+import { removeAccountPictureWithoutJob } from '../../../services/account-picture-removal';
 import { publishBoardQueuePreviewTombstoneForBoard } from '../../../services/board-queue-preview-tombstone';
 import { logger } from '../../../utils/logger';
 import { purgeDeletedSprayWallPhotos } from '../board/spray-wall-moderation';
@@ -8,8 +8,8 @@ type DeletedAccount = {
   userId: string;
   previewBoardIds: number[];
   deletedWallIds: number[];
-  /** False when the job that deletes the profile picture could not be queued with the deletion. */
-  pictureRemovalQueued: boolean;
+  /** True when the job that deletes the profile picture could not be queued with the deletion. */
+  removePictureNow: boolean;
 };
 
 /**
@@ -21,7 +21,7 @@ export async function finishAccountDeletion({
   userId,
   previewBoardIds,
   deletedWallIds,
-  pictureRemovalQueued,
+  removePictureNow,
 }: DeletedAccount): Promise<void> {
   invalidateGymAndWallDirectories();
   for (const boardId of previewBoardIds) {
@@ -43,13 +43,8 @@ export async function finishAccountDeletion({
       logger.warn('Account deleted; spray photo purge remains pending', { wallIds: deletedWallIds, error });
     }
   }
-  // Normally a queued job deletes the picture, with retries. Without one, this
-  // single try is all there is, so a failure is an error for an operator.
-  if (!pictureRemovalQueued) {
-    try {
-      await removeAccountPicture(userId);
-    } catch (error) {
-      logger.error('Account deleted; its profile picture was not removed and nothing will retry', { userId, error });
-    }
+  // Normally a queued job deletes the picture, with retries. This single try logs its own failure.
+  if (removePictureNow) {
+    await removeAccountPictureWithoutJob(userId);
   }
 }

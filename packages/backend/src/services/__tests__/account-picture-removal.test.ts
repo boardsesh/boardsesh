@@ -1,18 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { PgBoss } from 'pg-boss';
+import { ACCOUNT_PICTURE_REMOVAL_QUEUE } from '@boardsesh/db/job-queue-schema';
+import { stubRuntime } from '../../__tests__/helpers/runtime-environment';
 
 const stored = vi.hoisted(() => ({
   keys: new Set<string>(),
   configured: true,
   publicBaseUrl: 'https://media.example.test' as string | null,
   failDelete: false,
+  hangs: false,
   steps: [] as string[],
 }));
 
 vi.mock('../../storage/s3', () => ({
   isS3Configured: () => stored.configured,
   getMediaPublicBaseUrl: () => stored.publicBaseUrl,
-  listS3Objects: async (bucket: string, prefix: string) =>
-    [...stored.keys].filter((key) => bucket === 'media' && key.startsWith(prefix)).map((key) => ({ key })),
+  listS3Objects: async (bucket: string, prefix: string) => {
+    if (stored.hangs) {
+      await new Promise(() => undefined);
+    }
+    return [...stored.keys].filter((key) => bucket === 'media' && key.startsWith(prefix)).map((key) => ({ key }));
+  },
   deleteFromS3: async (_bucket: string, key: string) => {
     if (stored.failDelete) {
       throw new Error('synthetic storage failure');
@@ -23,7 +31,9 @@ vi.mock('../../storage/s3', () => ({
 }));
 
 const { accountAvatarKeys } = await import('../../storage/account-avatars');
-const { removeAccountPicture } = await import('../account-picture-removal');
+const { removeAccountPicture, removeAccountPictureWithoutJob, startAccountPictureRemoval } =
+  await import('../account-picture-removal');
+const { logger } = await import('../../utils/logger');
 
 const USER_ID = '33333333-3333-4333-8333-333333333333';
 const purge = vi.fn<typeof fetch>();
@@ -37,6 +47,7 @@ beforeEach(() => {
   stored.configured = true;
   stored.publicBaseUrl = 'https://media.example.test';
   stored.failDelete = false;
+  stored.hangs = false;
   stored.steps = [];
   purge.mockReset();
   purge.mockImplementation(async () => {
@@ -49,6 +60,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -102,26 +115,106 @@ describe('removeAccountPicture', () => {
     expect(purge).not.toHaveBeenCalled();
   });
 
-  it.each([401, 404, 502])('fails when the purge answers %i', async (status) => {
+  it.each([401, 404, 502])('fails when the purge answers %i, with the files already deleted', async (status) => {
     purge.mockResolvedValueOnce(new Response(null, { status }));
     await expect(removeAccountPicture(USER_ID)).rejects.toThrow(`HTTP ${status}`);
+    expect(stored.keys.size).toBe(0);
   });
 
-  it('skips the purge when the pictures have no public address of their own', async () => {
+  it('without a public address it purges in production only, where older copies can still be cached', async () => {
     stored.publicBaseUrl = null;
     await removeAccountPicture(USER_ID);
     expect(stored.keys.size).toBe(0);
     expect(purge).not.toHaveBeenCalled();
+
+    stubRuntime();
+    await removeAccountPicture(USER_ID);
+    expect(purge).toHaveBeenCalledOnce();
   });
 
+  // The production backend runs with NODE_ENV unset, and stubRuntime() repeats that.
   it.each([
-    ['the media bucket', () => (stored.configured = false)],
-    ['the purge secret', () => vi.stubEnv('REVALIDATE_SECRET', undefined)],
-  ])('without %s it fails in production and has nothing to do in development', async (_missing, arrange) => {
+    ['the media bucket', () => (stored.configured = false), /media bucket/],
+    ['the purge secret', () => vi.stubEnv('REVALIDATE_SECRET', undefined), /REVALIDATE_SECRET/],
+  ])('without %s it fails in production, but not in development', async (_missing, arrange, message) => {
     arrange();
     await expect(removeAccountPicture(USER_ID)).resolves.toBeUndefined();
-    vi.stubEnv('NODE_ENV', 'production');
-    await expect(removeAccountPicture(USER_ID)).rejects.toThrow();
+    stubRuntime();
+    await expect(removeAccountPicture(USER_ID)).rejects.toThrow(message);
     expect(purge).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeAccountPictureWithoutJob', () => {
+  it('removes the picture', async () => {
+    await removeAccountPictureWithoutJob(USER_ID);
+    expect(stored.keys.size).toBe(0);
+    expect(purge).toHaveBeenCalledOnce();
+  });
+
+  it('logs a failure with the account instead of throwing', async () => {
+    const errorLog = vi.spyOn(logger, 'error').mockReturnValue(logger);
+    stored.failDelete = true;
+
+    await expect(removeAccountPictureWithoutJob(USER_ID)).resolves.toBeUndefined();
+
+    expect(errorLog).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('nothing will retry'), {
+      userId: USER_ID,
+      error: expect.objectContaining({ message: 'synthetic storage failure' }),
+    });
+  });
+
+  it('stops waiting after ten seconds when storage never answers', async () => {
+    vi.useFakeTimers();
+    const errorLog = vi.spyOn(logger, 'error').mockReturnValue(logger);
+    stored.hangs = true;
+    let done = false;
+    const removal = removeAccountPictureWithoutJob(USER_ID).then(() => (done = true));
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await removal;
+
+    expect(errorLog).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('nothing will retry'),
+      expect.objectContaining({ userId: USER_ID }),
+    );
+  });
+});
+
+describe('startAccountPictureRemoval', () => {
+  function fakeQueue() {
+    const work = vi.fn(async () => 'worker-id');
+    return { work, boss: { work } as unknown as PgBoss };
+  }
+
+  it.each([
+    ['a development backend on the production database', { NODE_ENV: 'development' }, 'info'],
+    ['a preview backend', { SENTRY_ENVIRONMENT: 'preview' }, 'info'],
+    ['a production backend without the media bucket', {}, 'error'],
+  ] as const)('registers no worker on %s, so the jobs wait', async (_backend, runtime, level) => {
+    stubRuntime(runtime);
+    stored.configured = level === 'info';
+    const log = vi.spyOn(logger, level).mockReturnValue(logger);
+    const { work, boss } = fakeQueue();
+
+    await expect(startAccountPictureRemoval(boss)).resolves.toBe(false);
+
+    expect(work).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('jobs wait'), expect.any(Object));
+  });
+
+  it('works the queue one job at a time on a production backend with the media bucket', async () => {
+    stubRuntime();
+    const { work, boss } = fakeQueue();
+
+    await expect(startAccountPictureRemoval(boss)).resolves.toBe(true);
+
+    expect(work).toHaveBeenCalledExactlyOnceWith(
+      ACCOUNT_PICTURE_REMOVAL_QUEUE,
+      expect.objectContaining({ batchSize: 1, localConcurrency: 1, includeMetadata: true }),
+      expect.any(Function),
+    );
   });
 });
