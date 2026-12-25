@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
+import * as appSchema from '@boardsesh/db/schema/app';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   BACKEND_ONLY_AUTH_TABLES,
@@ -65,6 +66,39 @@ describe('backend-owned authentication state', () => {
       ],
     });
     expect(plan.sql).toContain('REVOKE ALL ON SEQUENCE "public"."partner_app_cap_audit_id_seq"');
+    expect(plan.sql).not.toContain('GRANT USAGE ON SEQUENCE');
+    expect(plan.rollbackSql).not.toContain('GRANT USAGE ON SEQUENCE');
+  });
+
+  it('keeps every contribution points table and its serial sequences away from the web role', () => {
+    const contributionTables = Object.values(appSchema as Record<string, unknown>)
+      .filter((exported): exported is PgTable => is(exported, PgTable))
+      .map((table) => getTableName(table))
+      .filter((name) => name.startsWith('contribution_'))
+      .sort();
+    expect(contributionTables).toEqual([
+      'contribution_dirty',
+      'contribution_overrides',
+      'contribution_points',
+      'contribution_send_blockers',
+      'contribution_state',
+      'contribution_tick_facts',
+      'contribution_totals',
+    ]);
+    expect(BACKEND_ONLY_AUTH_TABLES).toEqual(expect.arrayContaining(contributionTables));
+    const sequences = [
+      { name: 'contribution_points_id_seq', sequenceOwner: 'contribution_points' },
+      { name: 'contribution_dirty_seq_seq', sequenceOwner: 'contribution_dirty' },
+    ];
+    const plan = fencePlan({
+      schemas: ['public'],
+      owners: ['boardsesh_owner'],
+      routines: [],
+      relations: sequences.map((sequence) => ({ schema: 'public', kind: 'S', columns: [], ...sequence })),
+    });
+    for (const { name } of sequences) {
+      expect(plan.sql).toContain(`REVOKE ALL ON SEQUENCE "public"."${name}" FROM PUBLIC, "boardsesh_web";`);
+    }
     expect(plan.sql).not.toContain('GRANT USAGE ON SEQUENCE');
     expect(plan.rollbackSql).not.toContain('GRANT USAGE ON SEQUENCE');
   });

@@ -34,9 +34,11 @@ export type ClimbFact = {
 };
 
 /**
- * One `contribution_tick_facts` row: a native tick of any status, or a
- * non-native send kept as a first-send blocker. Kilter-detached ticks are
- * never facts (`isContributionFactTick`).
+ * A tick as the planners see it: a native tick of any status from
+ * `contribution_tick_facts`, or a non-native send that blocks a first send.
+ * Only native ticks are facts. Blockers come from `contribution_send_blockers`
+ * or a live read of `boardsesh_ticks`, and only they carry a non-native
+ * `origin`. Kilter-detached ticks are neither (`isContributionFactTick`).
  */
 export type TickFact = {
   /** `boardsesh_ticks.id`: the last tie-break of both tick orders. */
