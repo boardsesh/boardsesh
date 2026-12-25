@@ -2794,6 +2794,13 @@
       "when": 1798175796499,
       "tag": "0398_climb_video_board",
       "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1798176589514,
+      "tag": "0399_climb_video_likes",
+      "breakpoints": true
     }
   ]
 }
