@@ -1143,6 +1143,14 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vp test run --project scripts scripts/__tests__/better-auth-boundary.test.ts scripts/__tests__/ci-auth-mirror-workflow.test.ts scripts/__tests__/ci-auth-web-proof-workflow.test.ts scripts/__tests__/ci-auth-compatibility-workflow.test.ts scripts/__tests__/ci-credential-writer-workflow.test.ts scripts/__tests__/ci-auth-fence-workflow.test.ts --maxWorkers=2 --reporter=agent
 
+      # No path gate and no `--changed`, for the same reason as the step above:
+      # this spec also finds its files with `git ls-files`. #9238 added three web
+      # tests that name next-auth, went green here and turned main red.
+      - name: next-auth-ratchet (no new file references NextAuth)
+        id: next-auth-ratchet
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vp test run --project scripts scripts/__tests__/next-auth-import-ratchet.test.ts --reporter=agent
+
       # Last on purpose: `vp run codegen` rewrites generated files in the
       # working tree, and no earlier guard should see that.
       #
