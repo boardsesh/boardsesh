@@ -12,6 +12,17 @@ import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
 
+const GAP = spacing[1];
+/** Air above and below the line of the climb. */
+const CLIMB_AIR = 3;
+/**
+ * The lines stand closer together than two fingers, so where the place is a button it takes a finger up to the
+ * words of the climb, and the climb from there up. Below it there is only room over a note: under the names the
+ * scrubber starts (`SCRUBBER_ABOVE`). All of it is inside the names, or Android would not hear it.
+ */
+const UP_TO_CLIMB = GAP + CLIMB_AIR;
+const OVER_NOTE = 19;
+
 export type VideoNamesProps = {
   /** How the page names them. "You" for the climber's own. */
   name: string;
@@ -55,6 +66,7 @@ export function VideoNames({
 }: VideoNamesProps) {
   const { t } = useTranslation('video');
   const where = line ? null : place;
+  const gymThere = where ? gym : null;
   const spokenClimb = [climbName, climbLine].filter(Boolean).join(', ');
   const climb = (
     <>
@@ -74,6 +86,16 @@ export function VideoNames({
         </CompareText>
       ) : null}
     </>
+  );
+  const whereWords = (
+    <CompareText
+      variant="footnote"
+      color={storyColors.progress}
+      numberOfLines={1}
+      style={[overVideo.words, styles.quiet, styles.shrinks]}
+    >
+      {where}
+    </CompareText>
   );
   return (
     <View style={styles.names}>
@@ -107,7 +129,7 @@ export function VideoNames({
         <PressableSurface
           onPress={onOpenClimb}
           feedback="opacity"
-          hitSlop={{ top: spacing[2], bottom: spacing[1] }}
+          hitSlop={{ top: spacing[2] + CLIMB_AIR, bottom: gymThere ? 0 : UP_TO_CLIMB }}
           accessibilityRole="button"
           accessibilityLabel={spokenClimb}
           style={styles.climb}
@@ -120,63 +142,53 @@ export function VideoNames({
           {climb}
         </View>
       )}
-      {where && gym ? (
+      {gymThere ? (
         <PressableSurface
-          onPress={gym.onOpen}
+          onPress={gymThere.onOpen}
           feedback="opacity"
+          hitSlop={{ top: UP_TO_CLIMB, bottom: note ? OVER_NOTE : 0 }}
           accessibilityRole="button"
-          accessibilityLabel={t('player.openGym', { gym: gym.name })}
-          accessibilityValue={{ text: where }}
-          style={[styles.gym, note ? null : styles.last]}
+          accessibilityLabel={t('player.openGym', { gym: gymThere.name })}
+          accessibilityValue={{ text: where ?? '' }}
+          style={styles.gym}
         >
-          <CompareText
-            variant="footnote"
-            color={storyColors.progress}
-            numberOfLines={2}
-            style={[overVideo.words, styles.quiet, styles.shrinks]}
-          >
-            {where}
-          </CompareText>
+          {whereWords}
           <Icon name="chevron.right" size={10} weight="semibold" color={storyColors.progress} />
         </PressableSurface>
       ) : null}
-      <View style={[styles.state, styles.onlyWords]}>
-        {where && !gym ? (
-          <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
-            {where}
-          </CompareText>
-        ) : null}
-        {line ? (
-          <CompareText
-            variant="footnote"
-            color={isWrong ? storyColors.error : storyColors.progress}
-            style={overVideo.words}
-          >
-            {line}
-          </CompareText>
-        ) : null}
-        {note ? (
-          <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
-            {note}
-          </CompareText>
-        ) : null}
-      </View>
+      {where && !gymThere ? <View style={styles.onlyWords}>{whereWords}</View> : null}
+      {line || note ? (
+        <View style={[styles.state, styles.onlyWords]}>
+          {line ? (
+            <CompareText
+              variant="footnote"
+              color={isWrong ? storyColors.error : storyColors.progress}
+              style={overVideo.words}
+            >
+              {line}
+            </CompareText>
+          ) : null}
+          {note ? (
+            <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
+              {note}
+            </CompareText>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   // A finger between the buttons, or on plain words, is on the video.
-  names: { gap: spacing[1], pointerEvents: 'box-none' },
+  names: { gap: GAP, pointerEvents: 'box-none' },
   climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'box-none' },
   who: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'none' },
-  state: { gap: spacing[1] },
+  state: { gap: GAP },
   onlyWords: { pointerEvents: 'none' },
-  climb: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  /** As wide as its words, so a finger beside them is on the video. */
-  gym: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  /** The scrubber takes the last 10 points under the names (`SCRUBBER_ABOVE`). */
-  last: { marginBottom: spacing[3] },
+  climb: { marginVertical: CLIMB_AIR, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  /** The room of its words and no more: beside them a finger is on the video, and the names stand where they do without a gym. */
+  gym: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   shrinks: { flexShrink: 1 },
   keeps: { flexShrink: 0 },
   quiet: { opacity: 0.8 },

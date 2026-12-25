@@ -236,5 +236,9 @@ export const modules = {
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
   },
-  compareText: { CompareText: ({ children }: { children: ReactNode }) => <span>{children}</span> },
+  compareText: {
+    CompareText: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) => (
+      <span data-lines={numberOfLines}>{children}</span>
+    ),
+  },
 };

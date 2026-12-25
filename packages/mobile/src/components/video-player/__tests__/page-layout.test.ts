@@ -62,6 +62,13 @@ describe('one page', () => {
     expect([video.width, video.height, room.top, namesOnVideo]).toEqual([402, (402 * 16) / 9, 62, true]);
   });
 
+  it('has the names 8 points above the end of the rail, on the video and beside it', () => {
+    for (const [size, insets] of [IPHONE, IPAD_WIDE]) {
+      const { names, rail } = pageLayout(size, insets, UPRIGHT);
+      expect(names.bottom - rail.bottom).toBe(8);
+    }
+  });
+
   it('goes up behind the clock on a short phone before the video gets smaller', () => {
     const { room, video } = pageLayout(...SMALL, UPRIGHT);
     expect(room.top).toBe(0);

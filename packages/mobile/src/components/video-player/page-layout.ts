@@ -16,6 +16,8 @@ const WIDEST_NAMES = 420;
 const EDGE = 16;
 /** Keeps the last line and the climb's picture clear of the finger on the scrubber. */
 const ABOVE_SCRUBBER = 24;
+/** The names stand a little higher: their last line can be a button, and has to be out of the scrubber's reach. */
+const NAMES_UP = 8;
 
 type Placed = { left: number; width: number; bottom: number };
 
@@ -65,11 +67,11 @@ export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null):
   const names = () => {
     if (namesFit) {
       const beside = Math.min(WIDEST_NAMES, margin - 2 * EDGE);
-      return { left: videoLeft - EDGE - beside, width: beside, bottom };
+      return { left: videoLeft - EDGE - beside, width: beside, bottom: bottom + NAMES_UP };
     }
     const from = videoLeft + EDGE;
     const until = railFits ? videoRight - EDGE : railLeft - EDGE / 2;
-    return { left: from, width: Math.min(WIDEST_NAMES, until - from), bottom };
+    return { left: from, width: Math.min(WIDEST_NAMES, until - from), bottom: bottom + NAMES_UP };
   };
   const barWidth = Math.min(width, railFits ? WIDEST_BAR : Math.max(WIDEST_BAR, video.width));
   const barHeight = screen.height - insets.bottom - roomBottom;

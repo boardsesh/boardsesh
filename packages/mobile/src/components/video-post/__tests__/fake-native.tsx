@@ -102,6 +102,7 @@ const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsP
 
 type Pressed = {
   children?: ReactNode;
+  hitSlop?: unknown;
   style?: Style | readonly Style[];
   accessibilityLabel?: string;
   accessibilityValue?: { text: string };
@@ -115,6 +116,7 @@ type Pressed = {
 /** A right click is a long press, and the pointer going away is the finger leaving. */
 export const Pressable = ({
   children,
+  hitSlop,
   style,
   accessibilityLabel,
   accessibilityValue,
@@ -129,6 +131,7 @@ export const Pressable = ({
     role={accessibilityRole}
     aria-label={accessibilityLabel}
     data-style={JSON.stringify(flat(style))}
+    data-slop={hitSlop ? JSON.stringify(hitSlop) : undefined}
     data-value={accessibilityValue?.text}
     aria-checked={accessibilityState?.checked}
     aria-selected={accessibilityState?.selected}
