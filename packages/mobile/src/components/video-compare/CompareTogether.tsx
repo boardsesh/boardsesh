@@ -141,7 +141,13 @@ export function CompareTogether({
         bar
       )}
       {lineUp ? (
-        <LineUpHint mode={mode} clashes={lineUp.clashes} done={lineUp.done} undo={lineUp.undo} />
+        <LineUpHint
+          mode={mode}
+          isFirst={lineUp.moves.length === 0}
+          clashes={lineUp.clashes}
+          done={lineUp.done}
+          undo={lineUp.undo}
+        />
       ) : (
         <View style={compareStyles.choice}>
           <SegmentedControl
@@ -176,7 +182,7 @@ export function CompareTogether({
             at={lineUp.at}
             moves={lineUp.moves}
             clashes={lineUp.clashes}
-            isHeld={lineUp.isHeld}
+            isBusy={lineUp.isHeld || lineUp.isPlaying}
             onStrip={lineUp.onStrip}
             seek={lineUp.seek}
             goToMove={lineUp.goToMove}

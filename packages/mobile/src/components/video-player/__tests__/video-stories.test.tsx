@@ -152,10 +152,10 @@ describe('the stories of the player', () => {
     ['slow', '7 of 24go to 91×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
-    ['climb', 'playView.wallControl.putOnBoard'],
+    ['climb', 'Put on board'],
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
-    ['paused', 'Report videoBlock Morgan'],
+    ['paused', 'Report videoReport MorganBlock Morgan'],
     ['at-gym', '40°Kilter Fullride · BlochausCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
     ['yours-no-board', '40°Kilter BoardCompare'],
@@ -188,7 +188,7 @@ describe('the stories of the player', () => {
       true,
       true,
     ]);
-    expect(has('climb-other-board', 'putOnBoard')).toBe(false);
+    expect(has('climb-other-board', 'Put on board')).toBe(false);
     expect([has('playing', 'Compare'), has('posting', 'Compare'), has('gone', 'Compare')]).toEqual([
       true,
       false,

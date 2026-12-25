@@ -1078,11 +1078,15 @@
     "offline": "Connettiti per sbloccare qualcuno."
   },
   "reportClimber": {
+    "action": "Segnala {{name}}",
+    "actionUnknown": "Segnala questa persona",
+    "title": "Segnala una persona",
     "reason": {
       "nameOrPicture": "Un nome o una foto fuori luogo",
       "bullying": "Bullismo o minacce",
       "pretending": "Si spaccia per qualcun altro",
       "other": "Altro"
-    }
+    },
+    "sent": "Grazie. Ci daremo un'occhiata."
   }
 }

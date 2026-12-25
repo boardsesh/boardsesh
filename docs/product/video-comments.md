@@ -31,6 +31,9 @@ for its own climber, and neither has one that isn't ready.
   the [rules for its author](privacy.md).
 - **One level of replies.** A reply answers a comment, not another reply: that is `BAD_USER_INPUT`. The app sends the
   comment at the top as `parentCommentUuid`.
+- **No comments on a comment.** Elsewhere a comment can be an `entityId` itself. For a comment on a video that is
+  "Content not available" to write and an empty list to read, because the switch, the stop and the rules go by the
+  video.
 
 What a write is refused with, in the order they are checked:
 
@@ -62,10 +65,12 @@ isn't counted either, because the thread has no place for it. One query for a wh
 All three do the same thing (`social/comment-removal.ts`), for comments on everything else too:
 
 - With replies under it, the comment stays as an empty place and the replies stay under it. Without any it is gone.
-- Its words leave the inboxes and the feeds, and an open thread drops it live.
+- Its words leave the inboxes and the feeds, and an open thread drops it live. An event about it that runs late, or
+  twice, writes nothing (`events/standing-comment.ts`), and the inbox and the feed look again when they are read.
 
 When a video or an account goes, its comments go with it. `deleteVideoSocialRows` in
-`services/hosted-beta/likes.ts` does that for a video, because nothing in the database links the two.
+`services/hosted-beta/likes.ts` does that for a video, because nothing in the database links the two. It locks the
+comments first, in the order of their ids, and then deletes the notices: the same way round as for one comment.
 
 ## Where a comment on a video never shows
 
@@ -74,7 +79,7 @@ The feed of everybody's comments, the feeds of followers, Discord and the pages 
 ## Notices
 
 A reply sends `comment_reply` to the author of the comment, as everywhere, and only while they can watch the video.
-It carries the climb. The climber who posted the video hears of no comment yet: that and the push are
+It carries the climb. The apps that are out open the sheet they have for any comments with it. The climber who posted the video hears of no comment yet: that and the push are
 [#9147](https://github.com/boardsesh/boardsesh/issues/9147).
 
 ## What the server logs
@@ -90,4 +95,4 @@ installed app sends the request that failed to our error tracking, with the word
 | Who may comment | `packages/backend/src/graphql/resolvers/social/comment-target.ts`, `climb-videos/access.ts` |
 | The count, and the climber who posted | `packages/backend/src/graphql/resolvers/climb-videos/comments.ts` |
 | Taking one away | `packages/backend/src/graphql/resolvers/social/comment-removal.ts` |
-| Tests | `climb-video-comments` and `climb-video-comment-removal` in `packages/backend/src/__tests__` |
+| Tests | `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks` and `comment-late-events` in `packages/backend/src/__tests__` |

@@ -23,6 +23,11 @@ export const moderationScreens = [
     options={{ presentation: 'modal', headerShown: true }}
   />,
   <Stack.Screen
+    key="moderation/links"
+    name="moderation/links"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
+  <Stack.Screen
     key="moderation/climbers"
     name="moderation/climbers"
     options={{ presentation: 'modal', headerShown: true }}

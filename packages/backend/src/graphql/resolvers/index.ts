@@ -47,6 +47,8 @@ import { climbFieldResolvers } from './climbs/field-resolvers';
 import { favoriteQueries } from './favorites/queries';
 import { favoriteClimbsQuery } from './favorites/favorite-climbs-query';
 import { favoriteMutations } from './favorites/mutations';
+import { climbLaterQueries } from './climb-later/queries';
+import { climbLaterMutations } from './climb-later/mutations';
 import { discoverablePlaylistFieldResolvers, playlistFieldResolvers, playlistQueries } from './playlists/queries';
 import { playlistMutations } from './playlists/mutations';
 import { sessionQueries } from './sessions/queries';
@@ -183,6 +185,7 @@ export const resolvers = {
     ...logbookImportQueries,
     ...favoriteQueries,
     ...favoriteClimbsQuery,
+    ...climbLaterQueries,
     ...playlistQueries,
     ...controllerQueries,
     ...socialFollowQueries,
@@ -276,6 +279,7 @@ export const resolvers = {
     ...appleAdsAttributionMutations,
     ...activeUsersMutations,
     ...favoriteMutations,
+    ...climbLaterMutations,
     ...playlistMutations,
     ...controllerMutations,
     ...socialFollowMutations,

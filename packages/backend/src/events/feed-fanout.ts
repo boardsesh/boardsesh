@@ -5,6 +5,7 @@ import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { and, eq, or } from 'drizzle-orm';
 import { buildFeedItemMetadata, feedCommentUuid } from './feed-metadata';
+import { standingComment } from './standing-comment';
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import { sprayWallMayAnnounceByLayout } from '../graphql/resolvers/shared/spray-wall-announce';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
@@ -336,16 +337,7 @@ async function buildCommentMetadata(event: SocialEvent): Promise<Record<string, 
     return null;
   }
 
-  const [comment] = await db
-    .select({
-      body: dbSchema.comments.body,
-      entityType: dbSchema.comments.entityType,
-      entityId: dbSchema.comments.entityId,
-    })
-    .from(dbSchema.comments)
-    .where(eq(dbSchema.comments.uuid, commentUuid))
-    .limit(1);
-
+  const comment = await standingComment(commentUuid);
   if (!comment) {
     return null;
   }
