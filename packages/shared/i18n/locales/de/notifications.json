@@ -125,8 +125,8 @@
     "betaLinkTakenOffGeneric": "Wir haben einen deiner Video-Links bei einem Boulder entfernt",
     "betaLinkReportTakenOff": "Wir haben den Link entfernt, den du bei {{climb}} gemeldet hast",
     "betaLinkReportTakenOffGeneric": "Wir haben den Link entfernt, den du gemeldet hast",
-    "betaLinkReportLeftOn": "Wir haben den Link geprüft, den du bei {{climb}} gemeldet hast. Er ist noch da, aber du siehst ihn nicht",
-    "betaLinkReportLeftOnGeneric": "Wir haben den Link geprüft, den du gemeldet hast. Er ist noch da, aber du siehst ihn nicht"
+    "betaLinkReportLeftOn": "Wir haben den Link geprüft, den du bei {{climb}} gemeldet hast. Wir haben ihn nicht entfernt, aber du siehst ihn nicht mehr",
+    "betaLinkReportLeftOnGeneric": "Wir haben den Link geprüft, den du gemeldet hast. Wir haben ihn nicht entfernt, aber du siehst ihn nicht mehr"
   },
   "followRequest": {
     "approve": "Bestätigen",

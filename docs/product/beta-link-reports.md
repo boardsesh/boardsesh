@@ -71,6 +71,10 @@ came in since. Off everywhere is the most we can do about a video, so there is n
 `isOnClimb` is false when the link went from the climb since, or is off already. It can still be answered. Taking
 off a link that is gone keeps it off when a sync brings it back.
 
+`LEAVE_ON` for a link that is gone only closes its reports. They are kept as `LEAVE_ON`, because nobody took it off and
+a sync can bring it back. Its reporters get the same notice as for a link that is on. So that one says "We didn't take
+it off, but you won't see it", and never that the link is still there.
+
 After `NOT_THE_CLIMB` later reports on that climb still wait, because they can ask for more. Answering those with
 `LEAVE_ON` leaves the link as it is, and that is off. The reports are then kept as `TAKE_OFF` and that is what the
 reporters hear.
@@ -169,7 +173,7 @@ In the feed, and live in an open app. There is no push. An app that doesn't know
 | Type | Who gets it |
 |---|---|
 | `beta_link_report_taken_off` | Everybody whose report got that answer |
-| `beta_link_report_left_on` | The same |
+| `beta_link_report_left_on` | The same. It says that we didn't take the link off, not that it is on: it can be gone |
 | `beta_link_taken_off` | Whoever added the link, on every climb where it came off. Not when they reported it themselves: they get the first one |
 
 None of them has an actor. `entityId` is `board:climb:link` and there is no entity type. The feed adds the climb, and
@@ -192,7 +196,7 @@ reporter open the climb, when they can still open it.
 | Who reported, how many, the notes | Yes | Never | Never | Never |
 | That it came off | Yes | Yes | Yes | When they try to add it |
 | Why | Yes | Yes | Never | Whether it only is the wrong climb |
-| That it stays on | Yes | Never | Yes | Never |
+| That we didn't take it off | Yes | Never | Yes | Never |
 
 The log says which video, on which climb, and for what reason, never who reported it. Nothing is counted in analytics.
 The [data export](user-data-exports.md) doesn't have these reports.
@@ -219,7 +223,7 @@ The [data export](user-data-exports.md) doesn't have these reports.
 | Tests | `beta-link-reports`, `beta-link-report-review`, `beta-link-report-answers` and `beta-link-taken-off` in `packages/backend/src/__tests__` |
 | Queue in the app, `/moderation/links` | `components/link-review/` and `lib/link-review/` in `packages/mobile/src` |
 | Requests, reasons and lists in the app | `lib/link-reports/` in `packages/mobile/src` |
-| The words for a reason in the app | `components/link-reports/use-link-reason-words.ts` in `packages/mobile/src` |
+| The words for a reason in the app | `components/link-reports/use-link-reason-words.ts` in `packages/mobile/src`. Those that a video has too are in `components/report-problem/use-reason-words.ts` |
 | What the notices say and do in the app | `components/notifications/report-answer-notice.ts`, `use-explain-link-off.ts` in `packages/mobile/src` |
 
 The queue is drawn without a server in `LinkReports.stories.tsx`:

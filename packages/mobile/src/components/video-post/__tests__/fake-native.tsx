@@ -103,6 +103,7 @@ const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsP
 type Pressed = {
   children?: ReactNode;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   accessibilityRole?: string;
   accessibilityState?: { checked?: boolean; selected?: boolean };
   disabled?: boolean;
@@ -114,6 +115,7 @@ type Pressed = {
 export const Pressable = ({
   children,
   accessibilityLabel,
+  accessibilityHint,
   accessibilityRole = 'button',
   accessibilityState,
   disabled,
@@ -124,6 +126,7 @@ export const Pressable = ({
   <button
     role={accessibilityRole}
     aria-label={accessibilityLabel}
+    title={accessibilityHint}
     aria-checked={accessibilityState?.checked}
     aria-selected={accessibilityState?.selected}
     disabled={disabled}

@@ -125,8 +125,8 @@
     "betaLinkTakenOffGeneric": "We took one of your video links off a climb",
     "betaLinkReportTakenOff": "We took off the link you reported on {{climb}}",
     "betaLinkReportTakenOffGeneric": "We took off the link you reported",
-    "betaLinkReportLeftOn": "We checked the link you reported on {{climb}}. It's still on, but you won't see it",
-    "betaLinkReportLeftOnGeneric": "We checked the link you reported. It's still on, but you won't see it"
+    "betaLinkReportLeftOn": "We checked the link you reported on {{climb}}. We didn't take it off, but you won't see it",
+    "betaLinkReportLeftOnGeneric": "We checked the link you reported. We didn't take it off, but you won't see it"
   },
   "followRequest": {
     "approve": "Approve",

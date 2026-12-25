@@ -191,11 +191,12 @@ describe('a link in the queue', () => {
     expect(text()).not.toContain('Not on this climb any more');
   });
 
-  it('can be from the board’s own list, or of somebody who left', async () => {
-    server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem({ addedBy: null, postedBy: null })]));
+  it('can be from the board’s own list, or of somebody who left or has no name', async () => {
+    const nameless = { ...beside, addedBy: { id: 'nameless', displayName: ' ', avatarUrl: null } };
+    server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem({ addedBy: null, postedBy: null }), nameless]));
     await open();
-    expect(text()).toContain('KilterFrom the board’s own list or a deleted account');
-    expect(text()).not.toContain('@');
+    expect(text()).toContain('KilterFrom the board’s own list or a deleted account1 report');
+    expect(text()).toContain('@kaiAdded by Climber1 report');
   });
 
   it('can be gone from its climb, and the climb can be gone too', async () => {
@@ -216,19 +217,24 @@ describe('a link in the queue', () => {
     expect(picture.getAttribute('src')).toMatch(/^https:\/\/api\.test\/static\/beta\/one\.jpg\?size=/);
   });
 
-  it('opens on Instagram or TikTok, whichever it is on', async () => {
-    server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem(), beside]));
+  it('opens on Instagram or TikTok, whichever it is on, and says which card it is', async () => {
+    const unknown = { ...elsewhere, climbName: null, postedBy: null };
+    server.betaLinkReports.mockResolvedValue(
+      pageOf([linkReviewItem(), beside, elsewhere, { ...unknown, boardType: 'tension' }]),
+    );
     await open();
-    for (const [site, icon] of [
-      ['Instagram', 'instagram'],
-      ['TikTok', 'tiktok'],
+    for (const [name, site, icon] of [
+      ['Left Hand First, @morganclimbs', 'Instagram', 'instagram'],
+      ['Left Hand First, @kai', 'TikTok', 'tiktok'],
+      ['Floats Your Boat, @morganclimbs', 'Instagram', 'instagram'],
+      ['Unknown climb', 'Instagram', 'instagram'],
     ]) {
-      const picture = screen.getByRole('link', { name: `Open on ${site}` });
+      const picture = screen.getByRole('link', { name, description: `Open on ${site}` });
       expect(within(picture).getByTestId(`icon ${icon}`)).toBeDefined();
       picture.click();
       await settled();
     }
-    expect([app.opened, app.told]).toEqual([[REEL, beside.link], []]);
+    expect([app.opened, app.told]).toEqual([[REEL, beside.link, elsewhere.link, elsewhere.link], []]);
   });
 
   it.each([
@@ -281,11 +287,14 @@ describe('leave it on', () => {
   it('has to wait for another look when somebody was first', async () => {
     server.resolveBetaLinkReports.mockRejectedValueOnce(refused(CHANGED));
     await open();
-    // Its oldest report has an answer now, so on the server it is another item.
-    server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem({ reports: [betaLinkReport({ id: '7' })] })]));
+    // Its oldest report has an answer now, so on the server it is another item. And a sync wrote its address anew.
+    const reports = [betaLinkReport({ id: '7' })];
+    server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem({ link: elsewhere.link, reports })]));
     await tap('Leave it on');
     expect(text()).toContain('Something new came in. Look again, then decide.');
-    expect(app.reported).toEqual([]);
+    expect([app.reported, app.told]).toEqual([[], []]);
+    // They can have taken it off.
+    expect(listsAreOld()).toEqual([true, true]);
     await tap('Leave it on');
     expect(server.resolveBetaLinkReports).toHaveBeenLastCalledWith(expect.objectContaining({ upTo: '7' }));
     expect(text()).toContain('No links waiting');
@@ -297,6 +306,22 @@ describe('leave it on', () => {
     server.betaLinkReports.mockResolvedValue(pageOf([]));
     await tap('Leave it on');
     expect(app.told).toEqual(['These reports aren’t waiting any more. Nothing was saved.']);
+    expect(listsAreOld()).toEqual([true, true]);
+  });
+
+  it('is locked while it saves', async () => {
+    server.betaLinkReports.mockResolvedValue(pageOf([linkReviewItem(), beside]));
+    const late = onItsWay();
+    server.resolveBetaLinkReports.mockReturnValueOnce(late.answer);
+    await open();
+    const isLocked = () =>
+      screen
+        .getAllByRole<HTMLButtonElement>('button', { name: /^(Take it off|Leave it on)$/ })
+        .map((each) => each.disabled);
+    await decideOn(0, 'Leave it on');
+    expect(isLocked()).toEqual([true, true, false, false]);
+    await late.arrive(true);
+    expect(isLocked()).toEqual([false, false]);
   });
 
   it('says so when it did not save', async () => {
@@ -428,6 +453,18 @@ describe('take it off', () => {
     server.betaLinkReports.mockResolvedValue(pageOf([]));
     await tap('Take it off', sheet());
     expect([app.told, screen.queryByRole('dialog')]).toEqual([['These reports aren’t waiting any more.'], null]);
+    expect(listsAreOld()).toEqual([true, true]);
+  });
+
+  it('says nothing about the last try when the sheet is opened again', async () => {
+    server.resolveBetaLinkReports.mockRejectedValue(new Error('offline'));
+    await open();
+    await tap('Take it off');
+    await tap('Take it off', sheet());
+    await tap('cancel', sheet());
+    expect(text()).toContain('That didn’t save. Try again.');
+    await tap('Take it off');
+    expect(text()).not.toContain('That didn’t save.');
   });
 
   it('is locked while it saves, and without a connection', async () => {

@@ -131,8 +131,9 @@ describe('the answer to a report about a link', () => {
     ],
     [
       'beta_link_report_left_on',
-      "We checked the link you reported on Floats Your Boat. It's still on, but you won't see it",
-      "We checked the link you reported. It's still on, but you won't see it",
+      // Also for a link that was gone when an admin closed its reports, so it may not say that it is on.
+      "We checked the link you reported on Floats Your Boat. We didn't take it off, but you won't see it",
+      "We checked the link you reported. We didn't take it off, but you won't see it",
     ],
   ] as const)('%s says what became of it, also without a climb', (type, onClimb, without) => {
     expect([says(notice(type, ON_A_CLIMB)), says(notice(type))]).toEqual([onClimb, without]);

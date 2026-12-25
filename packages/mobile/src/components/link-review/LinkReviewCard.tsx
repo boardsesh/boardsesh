@@ -82,6 +82,8 @@ export const LinkReviewCard = memo(function LinkReviewCard({
     return isOnClimb ? t('review.links.fromBoard') : null;
   };
   const added = whoAdded();
+  const climb = climbName ?? session('mobile.queue.unknownClimb');
+  const poster = postedBy ? `@${postedBy}` : null;
   const secondary = systemColors.secondaryLabel;
 
   return (
@@ -92,16 +94,18 @@ export const LinkReviewCard = memo(function LinkReviewCard({
           picture={picture}
           onPress={() => onOpen(item)}
           accessibilityRole="link"
-          accessibilityLabel={t('review.links.open', { site: siteOf(link) })}
+          // Read out before the words beside it, so it says which card this is.
+          accessibilityLabel={[climb, poster].filter(Boolean).join(', ')}
+          accessibilityHint={t('review.links.open', { site: siteOf(link) })}
         >
           {platform ? <VideoCardCorner at="leading" size="default" icon={platform.icon} /> : null}
         </VideoCardFace>
         <View style={styles.about}>
-          <Text variant="headline">{climbName ?? session('mobile.queue.unknownClimb')}</Text>
+          <Text variant="headline">{climb}</Text>
           <Text variant="footnote" color={secondary}>
             {formatBoardDisplayName(boardType)}
           </Text>
-          {postedBy ? <Text variant="footnote">{`@${postedBy}`}</Text> : null}
+          {poster ? <Text variant="footnote">{poster}</Text> : null}
           {added ? <Text variant="footnote">{added}</Text> : null}
           {isOnClimb ? null : <Text variant="footnote">{t('review.links.notHere')}</Text>}
           <Text variant="footnote" color={secondary}>

@@ -125,8 +125,8 @@
     "betaLinkTakenOffGeneric": "Hemos retirado uno de tus enlaces de vídeo en un bloque",
     "betaLinkReportTakenOff": "Hemos retirado el enlace que denunciaste en {{climb}}",
     "betaLinkReportTakenOffGeneric": "Hemos retirado el enlace que denunciaste",
-    "betaLinkReportLeftOn": "Hemos revisado el enlace que denunciaste en {{climb}}. Sigue ahí, pero tú no lo verás",
-    "betaLinkReportLeftOnGeneric": "Hemos revisado el enlace que denunciaste. Sigue ahí, pero tú no lo verás"
+    "betaLinkReportLeftOn": "Hemos revisado el enlace que denunciaste en {{climb}}. No lo hemos retirado, pero tú no lo verás",
+    "betaLinkReportLeftOnGeneric": "Hemos revisado el enlace que denunciaste. No lo hemos retirado, pero tú no lo verás"
   },
   "followRequest": {
     "approve": "Aprobar",

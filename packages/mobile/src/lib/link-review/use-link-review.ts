@@ -27,20 +27,22 @@ export function useLinkDecision() {
   const client = useQueryClient();
   const { answer } = useQueueAnswers(QUEUE);
   return useCallback(
-    (seen: BetaLinkReviewItem, decision: BetaLinkDecision, reason: BetaLinkReportReason | null) => {
+    async (seen: BetaLinkReviewItem, decision: BetaLinkDecision, reason: BetaLinkReportReason | null) => {
       const { boardType, climbUuid, link, upTo } = seen;
       const isSameVideo = (other: BetaLinkReviewItem) => betaLinkIdentity(other.link) === betaLinkIdentity(link);
-      return answer(
+      const trouble = await answer(
         seen,
-        async () => {
-          await resolveBetaLinkReports({ boardType, climbUuid, link, decision, upTo, reason });
-          if (decision === 'TAKE_OFF') {
-            refreshBetaLinks(client);
-          }
-        },
+        () => resolveBetaLinkReports({ boardType, climbUuid, link, decision, upTo, reason }),
         // The server then answers every report of the video, also those from other climbs.
         reason !== null && comesOffEverywhere(reason) ? isSameVideo : undefined,
       );
+      // When somebody was first it can be off too, whatever this admin decided. That can also have been an earlier
+      // try of theirs that got no answer.
+      const canBeOff = trouble === null ? decision === 'TAKE_OFF' : trouble !== 'failed';
+      if (canBeOff) {
+        refreshBetaLinks(client);
+      }
+      return trouble;
     },
     [answer, client],
   );
