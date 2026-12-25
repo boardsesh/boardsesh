@@ -14,30 +14,6 @@ private func recordNativeBleBreadcrumb(_ phase: String, operationId: String) {
     #endif
 }
 
-struct BoardBleScanResult {
-    let deviceId: String
-    let name: String?
-    let rssi: Int
-    /// Service UUIDs from the advertisement packet. The JS layer filters scan
-    /// results by these (plus name patterns) now that the scan itself runs
-    /// unfiltered — a native service-UUID filter would hide MoonBoard
-    /// controllers, which don't reliably advertise the UART service UUID.
-    let serviceUuids: [String]
-    /// Advertisement manufacturer-specific data, lowercase hex. Captured for
-    /// PostHog reconnaissance: newer Kilter-built boxes advertise a bare name
-    /// with no `#serial@apiLevel` suffix, so the serial / LED generation may
-    /// ride here (or in `serviceData`) instead. `nil` when the packet carries
-    /// none. We parse nothing from it yet — this is recon only.
-    let manufacturerData: String?
-    /// Advertisement service-data, `{ uuid: hexBytes }`. The undocumented custom
-    /// GATT UUIDs (d9b1fad4…/191b6169…/73a2a497…) would surface here if the box
-    /// advertises them. `nil`/empty when the packet carries none.
-    let serviceData: [String: String]?
-    var localName: String? = nil
-    var cachedName: String? = nil
-    var scanId: String? = nil
-}
-
 private struct BoardBleWriteTypeResolution {
     let writeType: CBCharacteristicWriteType
     let source: BoardBleWriteTypeSource
@@ -202,6 +178,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         let origin: BoardBleConnectOrigin
         let requestedAt: Date
         let preparationToken: String?
+        let retryAvailable: Bool
         let completion: (Result<Void, Error>) -> Void
     }
 
@@ -326,7 +303,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     // the gate fires in the wild is to report it.
     private var implicitRelightAttempts = 0
     private var implicitRelightSuppressions = 0
-    private var connectTimeoutTimer: BleOneShotTimer?
+    private var connectDeadline: BoardBleConnectionDeadline?
     private var scanRequested = false
     private var scanServices: [CBUUID] = []
     // Set while the Live Activity lightbulb's reconnect-by-last-known-board is
@@ -945,6 +922,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     func connectPreparedBoard(
         deviceId: String,
         preparationToken: String,
+        retryAvailable: Bool = false,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
         let requestedAt = Date()
@@ -954,6 +932,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 origin: .userConnect,
                 requestedAt: requestedAt,
                 preparationToken: preparationToken,
+                retryAvailable: retryAvailable,
                 completion: completion
             )
         }
@@ -1261,6 +1240,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         origin: BoardBleConnectOrigin,
         requestedAt: Date,
         preparationToken: String? = nil,
+        retryAvailable: Bool = false,
         completion originalCompletion: @escaping (Result<Void, Error>) -> Void
     ) {
         let diagnosticOperationId = UUID().uuidString
@@ -1335,14 +1315,15 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 managerCancellationBarriers.removeValue(forKey: peripheralId)
                 displacedCancellationPeripheralIds.insert(peripheralId)
             } else {
-                deferConnectUntilCancellationSettles(
+                deferConnectUntilCancellationSettles(DeferredConnectRequest(
                     deviceId: deviceId,
                     peripheralId: peripheralId,
                     origin: origin,
                     requestedAt: requestedAt,
                     preparationToken: preparationToken,
+                    retryAvailable: retryAvailable,
                     completion: completion
-                )
+                ))
                 return
             }
         }
@@ -1406,29 +1387,23 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         peripheralGenerations[peripheral.identifier] = generation
         preparePeripheralForConnection(peripheral)
 
-        connectTimeoutTimer = timerScheduler.scheduleOneShot(after: connectTimeout, label: "connectTimeout") { [weak self] in
-            guard let self else { return }
-            guard self.pendingConnectCompletion != nil else { return }
-            guard self.peripheralGenerations[peripheral.identifier] == generation else { return }
+        connectDeadline = BoardBleConnectionDeadline(
+            scheduler: timerScheduler, overallTimeout: connectTimeout, retryAvailable: retryAvailable
+        ) { [weak self] failure in
+            guard let self, self.connectionGeneration == generation, self.pendingConnectCompletion != nil,
+                  self.peripheralGenerations[peripheral.identifier] == generation else { return }
             self.peripheralGenerations.removeValue(forKey: peripheral.identifier)
             if self.connectedPeripheral?.identifier == peripheral.identifier {
                 self.connectedPeripheral = nil
                 self.writeCharacteristic = nil
             }
             self.cancelPeripheralConnection(peripheral)
-            self.completePendingConnect(.failure(BoardBleError.connectTimedOut))
+            self.completePendingConnect(.failure(failure))
         }
         connectPeripheral(peripheral)
     }
 
-    private func deferConnectUntilCancellationSettles(
-        deviceId: String,
-        peripheralId: UUID,
-        origin: BoardBleConnectOrigin,
-        requestedAt: Date,
-        preparationToken: String?,
-        completion: @escaping (Result<Void, Error>) -> Void
-    ) {
+    private func deferConnectUntilCancellationSettles(_ request: DeferredConnectRequest) {
         failDeferredConnect(BoardBleError.superseded)
         // A pending connect to a DIFFERENT board must not keep racing while
         // this newer request waits out the barrier: left alone it could
@@ -1444,14 +1419,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             connectedPeripheral = nil
             writeCharacteristic = nil
         }
-        deferredConnectRequest = DeferredConnectRequest(
-            deviceId: deviceId,
-            peripheralId: peripheralId,
-            origin: origin,
-            requestedAt: requestedAt,
-            preparationToken: preparationToken,
-            completion: completion
-        )
+        deferredConnectRequest = request
     }
 
     private func failDeferredConnect(_ error: Error) {
@@ -2221,6 +2189,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         // clear it so a later genuine drop of THIS link is never swallowed.
         displacedCancellationPeripheralIds.remove(peripheral.identifier)
         retriedFullServiceDiscovery.remove(peripheral.identifier)
+        connectDeadline?.didConnect()
         beginServiceDiscovery()
     }
 
@@ -2298,6 +2267,20 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             return
         }
 
+        if pendingConnectCompletion != nil {
+            // The link died before write readiness. This is already the terminal
+            // callback: cancelling again would park the retry behind a callback
+            // that may never come. Recovery owns its own disconnect notification.
+            guard peripheralGenerations[peripheral.identifier] == connectionGeneration else { return }
+            peripheralGenerations.removeValue(forKey: peripheral.identifier)
+            retriedFullServiceDiscovery.remove(peripheral.identifier)
+            connectedPeripheral = nil
+            writeCharacteristic = nil
+            clearConnectProvenanceOnBleQueue()
+            completePendingConnect(.failure(BoardBleSetupFailure.disconnected))
+            return
+        }
+
         connectedPeripheral = nil
         writeCharacteristic = nil
         failQueuedWrites(error ?? BoardBleError.notConnected)
@@ -2359,7 +2342,8 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 deviceId: deferredRequest.deviceId,
                 origin: deferredRequest.origin,
                 requestedAt: deferredRequest.requestedAt,
-                preparationToken: deferredRequest.preparationToken
+                preparationToken: deferredRequest.preparationToken,
+                retryAvailable: deferredRequest.retryAvailable
             ) { [weak self] result in
                 deferredRequest.completion(result)
                 if isJoiningWriteStallRecovery {
@@ -2652,6 +2636,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 failConnectionSetup(peripheral, error: BoardBleError.uartServiceMissing)
                 return
             }
+            connectDeadline?.didFindService()
             peripheral.discoverCharacteristics([writeCharacteristicUuid(for: service.uuid)], for: service)
         case .retryFullDiscovery:
             controllerEvidence?["discoveryMode"] = "full"
@@ -3050,8 +3035,8 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
 
     private func completePendingConnect(_ result: Result<Void, Error>) {
-        connectTimeoutTimer?.cancel()
-        connectTimeoutTimer = nil
+        connectDeadline?.cancel()
+        connectDeadline = nil
         let completion = pendingConnectCompletion
         pendingConnectCompletion = nil
         if completion != nil {
@@ -3887,7 +3872,7 @@ extension BoardBleManager {
         /// State-machine characterization tests seed the preparation that
         /// their existing connect fixture assumes. Regression tests below use
         /// the public prepare/connect pair instead.
-        func connect(deviceId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        func connect(deviceId: String, retryAvailable: Bool = false, completion: @escaping (Result<Void, Error>) -> Void) {
             let token = UUID().uuidString
             manager.activePreparationToken = token
             if manager.association == nil {
@@ -3896,7 +3881,7 @@ extension BoardBleManager {
                     configKey: "native-test-fixture"
                 )
             }
-            manager.connectPreparedBoard(deviceId: deviceId, preparationToken: token, completion: completion)
+            manager.connectPreparedBoard(deviceId: deviceId, preparationToken: token, retryAvailable: retryAvailable, completion: completion)
         }
 
         func restorePeripherals(_ peripherals: [WritableBlePeripheral]) {

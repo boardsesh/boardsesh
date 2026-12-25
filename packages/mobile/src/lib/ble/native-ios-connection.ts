@@ -1,5 +1,5 @@
 import type { boardBleNative, NativeBlePrepareBoardConnectionOptions } from '../../../modules/live-activity/src/index';
-import type { BleAdapterOptions } from './types';
+import type { BleAdapterOptions, IosFirstConnectDiagnostics } from './types';
 
 type NativeBoard = NonNullable<typeof boardBleNative>;
 
@@ -8,18 +8,32 @@ type NativeBoard = NonNullable<typeof boardBleNative>;
 // Keep only an identity here, not the adapter or its configuration.
 let latestPreparation: symbol | undefined;
 
-// Swift's connect timer is eight seconds. Allow time for the bridge to reply,
+// Swift allows up to eight seconds for setup. Leave time for the bridge,
 // but don't turn an old rejection delivered after suspension into a new connect.
 const RETRY_START_WINDOW_MS = 12_000;
 
-function isNativeConnectTimeout(error: unknown): boolean {
-  // BoardBleModule rejects all prepared-connect errors with the same code.
-  // Only BoardBleError.connectTimedOut has this description.
-  return (
-    error instanceof Error &&
-    error.message === 'Bluetooth connection timed out' &&
-    (!('code' in error) || error.code === 'BLE_CONNECT_FAILED')
-  );
+function firstFailure(error: unknown): NonNullable<IosFirstConnectDiagnostics['iosFirstConnectFailure']> {
+  if (!(error instanceof Error)) {
+    return 'other';
+  }
+  const code = 'code' in error ? error.code : undefined;
+  switch (code) {
+    case 'BLE_LINK_TIMEOUT':
+      return 'link_timeout';
+    case 'BLE_SERVICES_TIMEOUT':
+      return 'services_timeout';
+    case 'BLE_CHARACTERISTIC_TIMEOUT':
+      return 'characteristic_timeout';
+    case 'BLE_SETUP_DISCONNECTED':
+      return 'setup_disconnect';
+    case 'BLE_CONNECT_FAILED':
+    case undefined:
+      // Older binaries and a request waiting on an earlier cancellation
+      // share one timeout message. Never infer a stage from elapsed time.
+      return error.message === 'Bluetooth connection timed out' ? 'unclassified_timeout' : 'other';
+    default:
+      return 'other';
+  }
 }
 
 export class NativeIosConnection {
@@ -28,6 +42,7 @@ export class NativeIosConnection {
   private state: 'none' | 'pending' | 'ready' | 'failed' = 'none';
   private token?: string;
   private cancelPendingRetry?: () => Promise<void> | undefined;
+  firstConnect?: IosFirstConnectDiagnostics;
   attempts = 0;
   retrySucceeded = false;
 
@@ -85,6 +100,7 @@ export class NativeIosConnection {
     if (this.state === 'pending' || this.state === 'failed' || (usesPreparedConnection && !this.token)) {
       throw new Error('Board connection is not prepared');
     }
+    this.firstConnect = undefined;
     this.attempts = 0;
     this.retrySucceeded = false;
     return this.generation;
@@ -114,24 +130,36 @@ export class NativeIosConnection {
       throw new Error('Board connection is not prepared');
     }
 
-    const startedAt = Date.now();
     const { canRetryConnection: canRetry, retrySignal } = options;
+    const useShortDeadline = typeof native.connectPreparedBoardFirstAttempt === 'function' && canRetry?.() === true;
+    const startedAt = Date.now();
     const retryIsFresh = () => {
       const elapsed = Date.now() - startedAt;
       return elapsed >= 0 && elapsed <= RETRY_START_WINDOW_MS;
     };
     this.attempts = 1;
     try {
-      const result = await native.connectPreparedBoard(deviceId, this.token);
+      const result = await (useShortDeadline && native.connectPreparedBoardFirstAttempt
+        ? native.connectPreparedBoardFirstAttempt(deviceId, this.token)
+        : native.connectPreparedBoard(deviceId, this.token));
       this.assertCurrent(generation);
+      this.firstConnect = { iosFirstConnectMs: Math.max(0, Date.now() - startedAt) };
       return result;
     } catch (error) {
-      if (isNativeConnectTimeout(error) && retrySignal?.aborted) {
+      const failure = firstFailure(error);
+      const retryable = failure !== 'other' && (useShortDeadline || failure === 'unclassified_timeout');
+      if (retryable && retrySignal?.aborted) {
         throw new Error('Device selection cancelled');
       }
+      if (generation !== this.generation) {
+        throw error;
+      }
+      this.firstConnect = {
+        iosFirstConnectMs: Math.max(0, Date.now() - startedAt),
+        iosFirstConnectFailure: failure,
+      };
       if (
-        !isNativeConnectTimeout(error) ||
-        generation !== this.generation ||
+        !retryable ||
         generation !== latestPreparation ||
         !canRetry?.() ||
         !retryIsFresh()
@@ -140,9 +168,9 @@ export class NativeIosConnection {
       }
     }
 
-    // Swift consumes its token on failure. Stage the same configuration and
-    // reuse the selected peripheral. The native cancellation barrier orders
-    // the second connect behind the first one's terminal callback.
+    // Swift consumes its token on failure. Reuse the selected peripheral.
+    // A timeout waits behind native cancellation. A confirmed setup drop
+    // already delivered its terminal callback, so it can retry immediately.
     const freshToken = await native.prepareBoardConnection(configuration);
     this.assertCurrent(generation);
     if (retrySignal?.aborted) {
