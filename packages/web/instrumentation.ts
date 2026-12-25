@@ -11,6 +11,10 @@ export async function register() {
     const { installErrorResponseCdnCacheGuard } = await import('./app/lib/error-response-cdn-cache.server');
     installErrorResponseCdnCacheGuard();
 
+    // Prints an error with only its real frames in the list.
+    const { installErrorPrinting } = await import('./app/lib/observability/error-printing.server');
+    installErrorPrinting();
+
     // Read the diagnosis off the PRISTINE env, before applyCanonicalAuthUrl can
     // delete a loopback NEXTAUTH_URL — a deleted one would look like "no origin
     // named at all" and turn a warning into a spurious boot failure.

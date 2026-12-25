@@ -5,6 +5,7 @@ import {
   KILTER_ORIGINAL_LAYOUT_ID,
 } from '@boardsesh/board-constants';
 import type { CncOrderOptions } from '@boardsesh/db/schema';
+import { clipForMessage } from '../../utils/clip-for-message';
 
 /**
  * Which free non-commercial CNC packs Boardsesh offers and which
@@ -351,9 +352,8 @@ export type CncOptionValidationResult =
  * after the key was retired. Adding to this list is safe on its own; removing
  * from it is not, until nothing in production still stores the key.
  *
- * `panelThicknessMm` retired 2026-09-07: the drawings are 2D and never
- * depended on sheet thickness, so the option only ever changed README/BOM
- * wording, never geometry.
+ * `panelThicknessMm` retired 2026-09-07: the drawings are 2D, so it only ever
+ * changed README/BOM wording, never geometry.
  */
 export const RETIRED_OPTION_KEYS: readonly string[] = ['panelThicknessMm'];
 
@@ -403,7 +403,7 @@ export function validateCatalogOptions(entry: CncCatalogEntry, options: unknown)
       errors.push({
         key: submittedKey,
         code: 'unknown_option',
-        message: `Unknown manufacturing option "${submittedKey}".`,
+        message: `Unknown manufacturing option "${clipForMessage(submittedKey)}".`,
       });
     }
   }

@@ -13,9 +13,20 @@ import type { LiveSessionColors } from './use-live-session-colors';
 
 export const LIVE_ACTION_HEIGHT = 44;
 
-/** A filled grade chip: grade colour fill, black (or white) ink, whichever reads. */
-export const LiveGradeChip = memo(function LiveGradeChip({ rawGrade, label }: { rawGrade: string; label: string }) {
-  const fill = getGradeColor(rawGrade) ?? DEFAULT_GRADE_COLOR;
+/**
+ * A filled grade chip: grade colour fill, black (or white) ink, whichever reads.
+ * `color` is the fill when the caller has resolved the climber's own grade.
+ */
+export const LiveGradeChip = memo(function LiveGradeChip({
+  rawGrade,
+  label,
+  color,
+}: {
+  rawGrade: string;
+  label: string;
+  color?: string;
+}) {
+  const fill = color ?? getGradeColor(rawGrade) ?? DEFAULT_GRADE_COLOR;
   return (
     <View style={[styles.gradeChip, { backgroundColor: fill }]}>
       <Text

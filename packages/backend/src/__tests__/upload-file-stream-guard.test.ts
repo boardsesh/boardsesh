@@ -34,7 +34,7 @@ const BOUNDARY = 'boardsesh5359boundary';
  * busboy answers that with `Unexpected end of form` on the parser *and*
  * `fileStream.destroy(...)` on the per-file stream. The parser error has a
  * listener; before #5359 the file stream did not, so Node rethrew it from a
- * `nextTick` and — with no `process.on('uncaughtException')` in the backend —
+ * `nextTick` and — because an uncaught error ends the process in the backend —
  * the replica exited, taking every graphql-ws session with it.
  */
 function unterminatedMultipartBody(fileField: string): string {
@@ -101,7 +101,7 @@ describe('multipart upload: a part busboy cannot finish parsing', () => {
         await response.text();
       });
 
-      // The oracle. Production installs no uncaughtException handler, so a
+      // The oracle. In production an uncaught error ends the process, so a
       // single entry here is a replica exit in prod.
       expect(recorded.map((error) => error.message)).toEqual([]);
     } finally {

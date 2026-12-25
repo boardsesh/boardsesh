@@ -7,6 +7,7 @@ const ready = {
   connectCardVisible: false,
   connectConfirmationShowing: false,
   gymPicksShowing: false,
+  climbLaterShowing: false,
   climbCount: 3,
 };
 
@@ -30,6 +31,10 @@ describe('shouldShowQuickActionsTip', () => {
 
   it('waits while the gym\'s "New here?" shelf heads the list', () => {
     expect(shouldShowQuickActionsTip({ ...ready, gymPicksShowing: true })).toBe(false);
+  });
+
+  it('waits while the Climb later shelf heads the list', () => {
+    expect(shouldShowQuickActionsTip({ ...ready, climbLaterShowing: true })).toBe(false);
   });
 
   it('stays hidden once seen', () => {

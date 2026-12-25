@@ -1,8 +1,17 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as Sentry from '@sentry/node';
-import { CLOUDFLARE_ORIGIN_PROOF_HEADER, redactOriginProof } from '@boardsesh/consent/origin-proof';
-import { afterAll, describe, expect, it } from 'vite-plus/test';
+import { CLOUDFLARE_ORIGIN_PROOF_HEADER } from '@boardsesh/consent/origin-proof';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
+import { captureSentry } from './helpers/captured-sentry';
+
+const initMock = vi.hoisted(() => vi.fn());
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
+  init: initMock,
+}));
+// `instrument.ts` loads .env files on import; a developer's must not reach this worker.
+vi.mock('dotenv', () => ({ default: { config: vi.fn() } }));
 
 const secret = 'fixture-password-value';
 const originProof = 'fixture-origin-proof-secret-at-least-32-bytes';
@@ -13,26 +22,8 @@ describe('Sentry request bodies', () => {
   });
 
   it('keeps a POST body and origin proof out of transactions and error events', async () => {
-    const payloads: Array<Record<string, unknown>> = [];
-    Sentry.init({
-      dsn: 'https://public@o0.ingest.sentry.io/1',
-      sendDefaultPii: false,
-      tracesSampleRate: 1,
-      // The same option packages/backend/src/instrument.ts passes.
-      integrations: [Sentry.requestDataIntegration({ include: { data: false } })],
-      beforeSend: redactOriginProof,
-      beforeSendTransaction: redactOriginProof,
-      beforeSendSpan: redactOriginProof,
-      transport: () => ({
-        send: async (envelope) => {
-          for (const [, payload] of envelope[1] as unknown as Array<[unknown, Record<string, unknown>]>) {
-            payloads.push(payload);
-          }
-          return { statusCode: 200 };
-        },
-        flush: async () => true,
-      }),
-    });
+    await import('../instrument');
+    const payloads = await captureSentry(initMock.mock.calls[0][0] as Sentry.NodeOptions);
 
     const server = createServer((request, response) => {
       let body = '';

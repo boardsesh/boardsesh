@@ -121,6 +121,7 @@ import { allocateBoardPresenceSeq, resolveBoardHolder } from './graphql/resolver
 import { kilterLiveSync } from './services/kilter-live-sync';
 import { auroraLiveSync } from './services/aurora-live-sync';
 import { registerBoardQueuePreviewHook } from './services/board-queue-preview';
+import { LoggedStack } from './utils/logged-stack';
 import { logger, setInstanceIdProvider } from './utils/logger';
 import { startBackendMemoryMonitoring } from './services/memory-monitor';
 import { startClientUsageReporter, stopClientUsageReporter } from './services/client-usage';
@@ -399,14 +400,13 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       return;
     }
 
-    // Errors are intentionally swallowed: a failed Live Activity dispatch must
-    // not crash the queue-event consumer or surface to the originating GraphQL
-    // request. Stack + sessionId go to the structured logger so a search on
-    // "dispatchLiveActivityForSession failed" surfaces the failure mode.
+    // Swallowed on purpose: a failed Live Activity dispatch must not crash the
+    // queue-event consumer or reach the originating GraphQL request. Search the
+    // logs for "dispatchLiveActivityForSession failed" to see why one failed.
     dispatchLiveActivityForSession(sessionId).catch((error: unknown) => {
       logger.error(
         `[APNs Hook] dispatchLiveActivityForSession failed for session ${sessionId}:`,
-        error instanceof Error ? (error.stack ?? error.message) : error,
+        error instanceof Error ? new LoggedStack(error) : error,
       );
     });
   });

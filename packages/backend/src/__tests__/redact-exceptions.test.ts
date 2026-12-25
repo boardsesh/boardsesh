@@ -2,8 +2,7 @@
  * Sentry reads a stack as text, message included, so a value can arrive as a
  * stack frame (#9156). The frames here come out of the SDK's own parser, and the
  * real ones are what Sentry groups on. Of the frames an event arrives with, exactly
- * those stay. Sentry stops at 50, so a value with that many lines that read as one
- * leaves an event without real frames before any of this runs.
+ * those stay.
  */
 import * as Sentry from '@sentry/node';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
@@ -225,9 +224,7 @@ describe('stack frames of a failed query', () => {
   });
 });
 
-describe('the time it takes', () => {
-  // An import takes a 200 MB body with no limit on a name, and the hook runs
-  // synchronously: time that grows with the square of a value stops the replica.
+describe('long values', () => {
   it.each([
     '(error: ',
     'at (error: ',
@@ -245,19 +242,18 @@ describe('the time it takes', () => {
     'Received type a (',
     'out of range for type a',
     ') is not present in table "a".',
-  ])('stays short for a long value made of %j', (part) => {
+  ])('are taken out when they are made of %j', (part) => {
     const value = part.repeat(Math.ceil((256 * 1024) / part.length));
     const error = new DrizzleQueryError(insertComment, [value], invalidUuid(value));
     const event = { ...eventFrom(error), extra: { logMessage: `[import] failed: ${error.message}` } };
 
     const start = performance.now();
     redactQueryValuesFromEvent(event, { originalException: error });
-    // It takes a few milliseconds. The pattern this guards against took over five seconds.
     expect(performance.now() - start).toBeLessThan(1000);
     expect(event.extra.logMessage).toBe(`[import] failed: Failed query: ${insertComment}\nparams: [redacted]`);
   });
 
-  it('stays short when a second value repeats the start of what Postgres said about the first', () => {
+  it('are taken out when the second repeats the start of what Postgres said about the first', () => {
     const value = `x${'"'.repeat(64_000)}`;
     const driverError = invalidUuid(value);
     const repeated = 'invalid input syntax for type uuid: "'.repeat(14_000) + '"'.repeat(256_000);
@@ -266,7 +262,6 @@ describe('the time it takes', () => {
 
     const start = performance.now();
     redactQueryValuesFromEvent(event, { originalException: error });
-    // A plain search for the whole driver message took over ten seconds.
     expect(performance.now() - start).toBeLessThan(1000);
     expect(event.exception.values.map(({ value: sent }) => sent)).toEqual([
       'invalid input syntax for type uuid: "[redacted]"',
@@ -275,7 +270,7 @@ describe('the time it takes', () => {
     expect(event.extra.logMessage).toBe('[import] invalid input syntax for type uuid: "[redacted]"');
   });
 
-  it('stays short when an error around the query has a very long message of its own', () => {
+  it('are gone over when they are in the message of an error around the query', () => {
     const error = new Error('\n    at x (/a:1:2'.repeat(500_000), {
       cause: new DrizzleQueryError(insertComment, ['x']),
     });

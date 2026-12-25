@@ -19,7 +19,11 @@ import { sessionEditMutations } from '../graphql/resolvers/social/session-mutati
 import { sessionMutations } from '../graphql/resolvers/sessions/mutations';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 import { pubsub } from '../pubsub/index';
+import * as boardQueuePreview from '../services/board-queue-preview';
 import { roomManager } from '../services/room-manager';
+import { LoggedStack } from '../utils/logged-stack';
+import { logger } from '../utils/logger';
+import { expectNoValues, failedInsert } from './helpers/failed-insert';
 import { createMockRedis } from './helpers/mock-redis';
 
 vi.mock('../graphql/resolvers/shared/helpers', async (importOriginal) => {
@@ -295,6 +299,26 @@ describe('updateSession (real DB)', () => {
     );
 
     expect(nameChangedEvents()).toHaveLength(0);
+  });
+
+  it('saves a visibility change when the wall preview fails, and logs where it failed without its values', async () => {
+    await insertSession({ id: 'su-preview-fails', createdBy: CREATOR_ID });
+    vi.spyOn(boardQueuePreview, 'republishBoardQueuePreviewsForSession').mockRejectedValueOnce(failedInsert());
+    const logError = vi.spyOn(logger, 'error').mockReturnValue(logger);
+
+    const input = { sessionId: 'su-preview-fails', isPublic: false };
+    const result = await sessionEditMutations.updateSession({}, { input }, creatorCtx());
+
+    expect(result.isPublic).toBe(false);
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('republish failed'),
+      { sessionId: 'su-preview-fails', isPublic: false },
+      // Not the error itself, which the logger would send to Sentry.
+      expect.any(LoggedStack),
+    );
+    const stack = String((logError.mock.calls[0] as unknown[])[2]);
+    expectNoValues(stack);
+    expect(stack).toContain('failedInsert (');
   });
 
   it('does NOT publish when the session is ended', async () => {

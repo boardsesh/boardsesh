@@ -17,6 +17,7 @@ import {
   boardTags,
 } from '@boardsesh/db';
 import { type BoardName, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { clipForMessage } from '../../../utils/clip-for-message';
 
 export type { BoardName };
 
@@ -58,4 +59,9 @@ export function getUnifiedTable<K extends keyof UnifiedTableSet>(tableName: K): 
  */
 export function isValidBoardName(boardName: string): boardName is BoardName {
   return SUPPORTED_BOARDS.includes(boardName as BoardName);
+}
+
+/** What to throw when `isValidBoardName` says no. `label` is what the caller's input calls it. */
+export function invalidBoardNameError(boardName: string, label: 'board name' | 'board type' = 'board name'): Error {
+  return new Error(`Invalid ${label}: ${clipForMessage(boardName)}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
 }

@@ -1472,6 +1472,17 @@
     "seeList": "See list",
     "undo": "Undo",
     "hint": "Keeps this climb in your list",
+    "shelf": {
+      "caption_one": "{{count}} fits {{board}}",
+      "caption_other": "{{count}} fit {{board}}",
+      "savedAt": "saved at {{angle}}°",
+      "seeAll_one": "See all {{count}}",
+      "seeAll_other": "See all {{count}}",
+      "hiddenToast": "Hidden. Turn it back on in View options.",
+      "dismissAria": "Hide Climb later",
+      "show": "Show Climb later",
+      "showDescription": "Once a day, when a climb you saved fits your board."
+    },
     "errors": {
       "failed": "That didn't save. Try again.",
       "notRemoved": "The climb is still saved. Try again.",
