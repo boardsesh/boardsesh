@@ -1,0 +1,151 @@
+{
+  "drawer": {
+    "row": "Your points"
+  },
+  "screen": {
+    "title": "Your points",
+    "explainA11y": "How points work",
+    "signedOutTitle": "Sign in to see your points"
+  },
+  "shelf": {
+    "seeAllA11y": "See all your points",
+    "title": "Points",
+    "captionPublic": "Shown on your profile",
+    "captionPrivate": "Only you see this",
+    "earnPoints": "Sends, ratings and beta videos earn points",
+    "firstRungProgress_one": "{{points}} point · {{remaining}} to go",
+    "firstRungProgress_other": "{{points}} points · {{remaining}} to go",
+    "rungA11y_one": "Rung {{rung}}, {{points}} point, {{remaining}} to Rung {{next}}. Opens your points.",
+    "rungA11y_other": "Rung {{rung}}, {{points}} points, {{remaining}} to Rung {{next}}. Opens your points.",
+    "firstRungA11y_one": "First rung at {{first}} points, {{points}} point, {{remaining}} to go. Opens your points.",
+    "firstRungA11y_other": "First rung at {{first}} points, {{points}} points, {{remaining}} to go. Opens your points.",
+    "firstRungEmptyA11y": "First rung at {{first}} points. Sends, ratings and beta videos earn points. Opens your points."
+  },
+  "public": {
+    "you": "You",
+    "rowA11y_one": "Rung {{rung}}, {{points}} point. Shows how you compare.",
+    "rowA11y_other": "Rung {{rung}}, {{points}} points. Shows how you compare.",
+    "summary_one": "{{name}} has {{points}} point from every board.",
+    "summary_other": "{{name}} has {{points}} points from every board.",
+    "ownerA11y_one": "{{name}}, Rung {{rung}}, {{points}} point",
+    "ownerA11y_other": "{{name}}, Rung {{rung}}, {{points}} points",
+    "youA11y_one": "You, Rung {{rung}}, {{points}} point. Opens your points.",
+    "youA11y_other": "You, Rung {{rung}}, {{points}} points. Opens your points.",
+    "youFirstRungA11y_one": "You, {{points}} point, first rung at {{first}} points. Opens your points.",
+    "youFirstRungA11y_other": "You, {{points}} points, first rung at {{first}} points. Opens your points."
+  },
+  "standing": {
+    "rung": "Rung {{rung}}",
+    "firstRung": "First rung at {{points}} points",
+    "progress_one": "{{points}} point · {{remaining}} to Rung {{next}}",
+    "progress_other": "{{points}} points · {{remaining}} to Rung {{next}}",
+    "split": "Climbing {{climbing}} · Setting {{setting}} · Help {{help}} · Invites {{community}}",
+    "splitNoInvites": "Climbing {{climbing}} · Setting {{setting}} · Help {{help}}",
+    "pending": "New points show up within a few minutes."
+  },
+  "month": {
+    "total_one": "{{points}} point",
+    "total_other": "{{points}} points"
+  },
+  "period": {
+    "allTime": "All time"
+  },
+  "row": {
+    "boardAngle": "{{board}} {{angle}}°",
+    "activeWeek": "A week on the wall",
+    "weekOf": "Week of {{date}}",
+    "firstSend": "First send",
+    "firstSends_one": "{{climbs}} first send",
+    "firstSends_other": "{{climbs}} first sends",
+    "strengthOne": "Strength bonus on {{climb}}",
+    "strengthHidden": "Strength bonus on a climb",
+    "strength_one": "Strength bonus on {{climbs}} climb",
+    "strength_other": "Strength bonus on {{climbs}} climbs",
+    "ratingQualityOne": "Your stars on {{climb}}",
+    "ratingQualityHidden": "Your stars on a climb",
+    "ratingQuality_one": "Your stars on {{climbs}} climb",
+    "ratingQuality_other": "Your stars on {{climbs}} climbs",
+    "ratingGradeOne": "Your grade on {{climb}}",
+    "ratingGradeHidden": "Your grade on a climb",
+    "ratingGrade_one": "Your grades on {{climbs}} climb",
+    "ratingGrade_other": "Your grades on {{climbs}} climbs",
+    "betaFirst": "First beta",
+    "betaWanted": "First beta on a busy climb",
+    "betaAlternative": "Another beta video",
+    "betaFirstVideos_one": "{{videos}} first beta video",
+    "betaFirstVideos_other": "{{videos}} first beta videos",
+    "betaWantedVideos_one": "{{videos}} first beta video on a busy climb",
+    "betaWantedVideos_other": "{{videos}} first beta videos on a busy climb",
+    "betaAlternativeVideos_one": "{{videos}} more beta video",
+    "betaAlternativeVideos_other": "{{videos}} more beta videos",
+    "settingEarly_one": "{{sends}} early send",
+    "settingEarly_other": "{{sends}} early sends",
+    "settingLater_one": "{{sends}} send",
+    "settingLater_other": "{{sends}} sends",
+    "referralActivation_one": "A climber you invited started climbing",
+    "referralActivation_other": "{{climbers}} climbers you invited started climbing",
+    "referralRetention_one": "A climber you invited came back",
+    "referralRetention_other": "{{climbers}} climbers you invited came back",
+    "unreadableClimb": "A climb",
+    "corrected_one": "Corrected · {{sends}} send",
+    "corrected_other": "Corrected · {{sends}} sends",
+    "points": "+{{points}}",
+    "takenBack": "Taken back",
+    "takenBackA11y_one": "{{points}} point, taken back. {{reason}}",
+    "takenBackA11y_other": "{{points}} points, taken back. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Send removed",
+    "sendDeleted": "Send deleted",
+    "sendPrivate": "Send made private",
+    "climbHidden": "Climb hidden",
+    "climbDraft": "Climb back in drafts",
+    "videoRemoved": "Video removed",
+    "inviteRemoved": "Invite no longer counts",
+    "corrected": "Corrected"
+  },
+  "empty": {
+    "title": "No points yet",
+    "body": "Points come from your climbing and from what you add for other climbers: first sends, ratings, beta and the climbs you set.",
+    "action": "How points work"
+  },
+  "explain": {
+    "title": "How points work",
+    "intro": "Points add up from your own climbing and from what you add for other climbers.",
+    "climbing": {
+      "title": "Climbing",
+      "body": "A week you climb, each climb you send for the first time, and your hardest new sends."
+    },
+    "help": {
+      "title": "Help",
+      "body": "Rating the stars and grade of climbs you send, and posting beta videos. Climbs with few ratings count more, and so does the first video on a climb."
+    },
+    "setting": {
+      "title": "Setting",
+      "body": "When other climbers send a climb you set. Its first senders count more."
+    },
+    "invites": {
+      "title": "Invites",
+      "body": "When a climber you invited starts climbing, and again when they come back.",
+      "taper": "Your first {{full}} invites each month earn full points, the next {{half}} earn half, and every one after that earns a little less again."
+    },
+    "limits": {
+      "title": "Weekly limits",
+      "body": "First sends, strength bonuses, rated climbs, beta videos and setting points each have a weekly limit. Past it, more of the same earns nothing that week."
+    },
+    "notCounted": {
+      "title": "What doesn't count",
+      "repeats": "Repeats of climbs you've already sent",
+      "ownClimbs": "First sends, ratings and beta on climbs you set",
+      "imported": "Ticks imported from other apps",
+      "private": "Ticks only you can see, drafts and hidden climbs",
+      "sprayWalls": "Climbs on Spraywalls",
+      "unverifiedBeta": "Beta links we can't check, such as TikTok"
+    },
+    "takenBack": "Points are taken back if a send is deleted or made private, a climb is hidden, a video is removed or an invite no longer counts.",
+    "rungs": {
+      "title": "Rungs",
+      "body": "Your rung goes up with your total points, across every board."
+    }
+  }
+}

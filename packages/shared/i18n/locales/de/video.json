@@ -62,8 +62,10 @@
     "didReplaceMany_other": "{{count}} Züge ersetzt",
     "closeHint": "Die abgeglichenen Züge bleiben erhalten.",
     "bothVideos": "Moment in beiden Videos",
-    "playMatch": "Diese Stelle in Zeitlupe abspielen",
+    "playMatch": "Diese Stelle in Schleife abspielen",
     "stopMatch": "Wiedergabe stoppen",
+    "toGhost": "Als Geist zeigen",
+    "toSplit": "Nebeneinander zeigen",
     "beforeFirst": "vor Zug 1",
     "afterMove": "nach Zug {{number}}",
     "atStart": "Am Start abgeglichen",
@@ -396,6 +398,7 @@
     "gone": "Dieses Video ist nicht mehr verfügbar.",
     "notHere": "Das Video wurde nicht geladen.",
     "hidden": "Dieses Video ist ausgeblendet, solange wir eine Meldung prüfen.",
+    "speedDouble": "Doppeltes Tempo",
     "speedFull": "Normales Tempo",
     "speedThreeQuarters": "Drei Viertel des Tempos",
     "speedHalf": "Halbes Tempo",
@@ -468,10 +471,19 @@
     "failed": "Deine Meldung ging nicht raus. Versuch es noch mal."
   },
   "linkReport": {
+    "action": "Diesen Link melden",
+    "title": "Link melden",
+    "more": "Mehr zu diesem Video",
     "reason": {
       "spam": "Spam oder Werbung"
     },
-    "wasSpam": "Es ist Spam oder Werbung."
+    "whoSees": "Das Boardsesh-Team prüft deine Meldung, und sonst erfährt niemand, dass du es warst. Auf {{site}} bleibt das Video so oder so online.",
+    "sent": "Danke. Du siehst diesen Link nicht mehr.",
+    "sentThisClimb": "Danke. Du siehst diesen Link bei diesem Boulder nicht mehr.",
+    "wasGone": "Dieser Link ist schon weg.",
+    "wasSpam": "Es ist Spam oder Werbung.",
+    "takenOff": "Wir haben dieses Video von Boardsesh entfernt. Es lässt sich bei keinem Boulder hinzufügen.",
+    "notThisClimb": "Dieses Video zeigt nicht diesen Boulder. Füg es bei dem Boulder hinzu, den es zeigt."
   },
   "rules": {
     "title": "Bevor du postest",

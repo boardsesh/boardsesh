@@ -16,6 +16,7 @@ import { notificationClimbRender } from './notification-climb-render';
 import { notificationToClimb } from './notification-to-climb';
 import { directoryNoticeRoute, isDirectoryNoticeType } from './directory-notice-route';
 import { explainDirectoryNotice } from './explain-directory-notice';
+import { isAboutClimbOutOfReach } from './report-answer-notice';
 import { useExplainLinkOff } from './use-explain-link-off';
 import { useOpenVideoNotice } from './use-open-video-notice';
 import { isVideoNoticeType } from './video-notice';
@@ -332,7 +333,7 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
-      if (!climbUuid || !boardType) {
+      if (!climbUuid || !boardType || isAboutClimbOutOfReach(notification)) {
         return;
       }
 

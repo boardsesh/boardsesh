@@ -37,8 +37,33 @@ export type ImportResult = {
   unresolvedAscentClimbs: string[];
   unresolvedAttemptClimbs: string[];
   unresolvedCircuitClimbs: string[];
+  /**
+   * A sentence for the climber when only part of the file came in: the server's,
+   * or the streaming client's when a later chunk failed after an earlier one was
+   * saved. Keeps them from being told the whole import failed.
+   */
   partialError?: string;
+  /**
+   * Set by the streaming client next to `partialError`, when the backend gave a code.
+   * With `BAD_USER_INPUT`, importing the same file again stops at the same place.
+   */
+  partialErrorCode?: LogbookImportErrorCode;
 };
+
+/**
+ * Why an import was refused or stopped, beside the sentence in `error`, so a
+ * client can choose its own words. Named like the GraphQL error codes.
+ */
+export type LogbookImportErrorCode =
+  | 'UNAUTHENTICATED'
+  | 'RATE_LIMITED'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'BAD_USER_INPUT'
+  | 'SERVICE_UNAVAILABLE'
+  | 'INTERNAL_SERVER_ERROR';
+
+/** The last line of an import stream that failed. `code` is absent from older backends. */
+export type LogbookImportFailedEvent = { type: 'error'; error: string; code?: LogbookImportErrorCode };
 
 export type ImportProgressEvent =
   | { type: 'progress'; step: 'climbs'; current: number; total: number }
@@ -48,7 +73,7 @@ export type ImportProgressEvent =
   | { type: 'progress'; step: 'attempts'; current: number; total: number }
   | { type: 'progress'; step: 'circuits'; current: number; total: number }
   | { type: 'complete'; results: ImportResult }
-  | { type: 'error'; error: string };
+  | LogbookImportFailedEvent;
 
 const BOARD_LAYOUT_KEYWORDS: Record<(typeof AURORA_BOARDS)[number], string[]> = {
   kilter: ['kilter'],

@@ -12,6 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { mapBetaLink } from '../../lib/beta-video-url';
+import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { getSoleBoardType } from '../../lib/grade-label';
 import { hapticLight } from '../../lib/haptics';
@@ -108,8 +110,11 @@ export const SessionFeedCard = memo(function SessionFeedCard({
 
   // Beta video is the more engaging content, so it wins the hero when present —
   // the climb's board art only takes the hero when there's no beta to show.
-  const featuredBeta = session.featuredBeta ?? null;
-  const betaLink = featuredBeta ? mapBetaLink(featuredBeta.betaLink) : null;
+  // So it does for a link they reported on this phone: a loaded feed still has that one.
+  const gone = useGoneVideos();
+  const linked = session.featuredBeta ? mapBetaLink(session.featuredBeta.betaLink) : null;
+  const betaLink = linked && !isLinkHidden(gone, linked) ? linked : null;
+  const featuredBeta = betaLink ? (session.featuredBeta ?? null) : null;
   const betaUrl = betaLink?.link ?? null;
 
   // The featured beta is the crew's own clip (the backend scopes featuredBeta to

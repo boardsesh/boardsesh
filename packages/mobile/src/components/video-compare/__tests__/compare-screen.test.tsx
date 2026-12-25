@@ -112,6 +112,7 @@ vi.mock('../../TextAction', () => ({
     <button onClick={onPress}>{label}</button>
   ),
 }));
+vi.mock('../../ChromeIconButton', () => ({ ChromeIconButton: () => null }));
 vi.mock('../../SheetTopBar', () => ({
   SheetTopBar: ({
     title,
@@ -139,7 +140,7 @@ vi.mock('../../BottomActionBar', () => ({
     )),
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
-vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
 vi.mock('../CompareScrubber', () => ({
   CompareScrubber: ({
     total,

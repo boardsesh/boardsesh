@@ -114,6 +114,8 @@ const styles = StyleSheet.create({
     paddingLeft: spacing[1],
     paddingRight: spacing[3],
   },
-  leading: { flexDirection: 'row', alignItems: 'center' },
+  // Room for the four buttons at all times. The speeds shrink to fit beside it, and have to do so equally
+  // in both states, or they would move under the thumb that just picked one.
+  leading: { minWidth: 4 * 44, flexDirection: 'row', alignItems: 'center' },
   time: { paddingHorizontal: spacing[2] },
 });

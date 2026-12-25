@@ -112,7 +112,7 @@
       "column_other": "{{grade}}: {{count}} ripetizioni"
     },
     "flashVsRedpoint": "Flash vs Redpoint",
-    "vPoints": "V-Points",
+    "vPoints": "Volume di grado",
     "vPointsTotal": "{{value}} in totale",
     "weekAxisLabel": "Settimana",
     "chartTooltipTotal": "Totale",

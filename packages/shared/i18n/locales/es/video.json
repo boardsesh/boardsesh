@@ -62,8 +62,10 @@
     "didReplaceMany_other": "{{count}} movimientos sustituidos",
     "closeHint": "Los movimientos que alineaste se conservan.",
     "bothVideos": "Momento en los dos vídeos",
-    "playMatch": "Reproducir este momento a cámara lenta",
+    "playMatch": "Reproducir este momento en bucle",
     "stopMatch": "Detener la reproducción",
+    "toGhost": "Ver como fantasma",
+    "toSplit": "Ver lado a lado",
     "beforeFirst": "antes del movimiento 1",
     "afterMove": "después del movimiento {{number}}",
     "atStart": "Alineados desde el principio",
@@ -396,6 +398,7 @@
     "gone": "Este vídeo ya no está disponible.",
     "notHere": "El vídeo no se ha cargado.",
     "hidden": "Este vídeo está oculto mientras revisamos una denuncia.",
+    "speedDouble": "Doble velocidad",
     "speedFull": "Velocidad normal",
     "speedThreeQuarters": "Tres cuartos de velocidad",
     "speedHalf": "Mitad de velocidad",
@@ -468,10 +471,19 @@
     "failed": "Tu denuncia no se ha enviado. Inténtalo de nuevo."
   },
   "linkReport": {
+    "action": "Denunciar este enlace",
+    "title": "Denunciar enlace",
+    "more": "Más sobre este vídeo",
     "reason": {
       "spam": "Spam o publicidad"
     },
-    "wasSpam": "Es spam o publicidad."
+    "whoSees": "El equipo de Boardsesh revisa tu denuncia y nadie más sabrá que has sido tú. En {{site}} el vídeo sigue publicado en cualquier caso.",
+    "sent": "Gracias. No volverás a ver este enlace.",
+    "sentThisClimb": "Gracias. No volverás a ver este enlace en este bloque.",
+    "wasGone": "Este enlace ya no está.",
+    "wasSpam": "Es spam o publicidad.",
+    "takenOff": "Hemos retirado este vídeo de Boardsesh, así que no se puede añadir a ningún bloque.",
+    "notThisClimb": "Este vídeo no muestra este bloque. Añádelo al bloque que muestra."
   },
   "rules": {
     "title": "Antes de publicar",
