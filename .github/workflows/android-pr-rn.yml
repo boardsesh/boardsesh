@@ -112,6 +112,52 @@ jobs:
           vp exec tsx scripts/check-android-gpu-shaders.ts
           --compiler "$ANDROID_HOME/ndk/27.1.12297006/shader-tools/linux-x86_64/glslc"
 
+      # Maven Central answers some runners with 429 (#9117). This job asks it for
+      # more than an app build does: the Gradle cache holds no test libraries, and
+      # Robolectric downloads its Android jars itself. Without that cache, which is
+      # often evicted, the job needs about 1,200 files from Maven Central. Google
+      # keeps a public copy of it, so ask that first, in this job only.
+      #
+      # An init script, because a file under packages/mobile would change the native
+      # fingerprint. More retries would not help: Gradle already tries a 429 three
+      # times within a few seconds, and these runs failed after that. It goes on to
+      # the next repository only for a file the first one does not have (404 or 403),
+      # so a 429, a 5xx or a timeout from Google's copy still fails the job.
+      - name: Ask Google's copy of Maven Central first
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'EOF'
+          // Gradle runs this for the app build and for the React Native and Expo plugin
+          // builds that it includes, each time before their own settings and build files.
+          // So these repositories come first and Maven Central stays behind them.
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def addGoogleRepositories = { repositoryList ->
+            repositoryList.maven {
+              name = 'MavenCentralMirror'
+              url = uri(mirror)
+              mavenContent { releasesOnly() }
+            }
+            // Only Google has the Android Gradle plugin, but several React Native modules
+            // ask Maven Central for it first.
+            repositoryList.google()
+          }
+          beforeSettings { settings ->
+            addGoogleRepositories(settings.pluginManagement.repositories)
+            // Some Gradle plugins are only in the plugin portal. Ask it before Maven
+            // Central, where a 429 would end the search.
+            settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          allprojects {
+            addGoogleRepositories(buildscript.repositories)
+            addGoogleRepositories(repositories)
+            // Robolectric's downloader runs in the test JVM and knows one repository,
+            // so its Android jars must be in the mirror.
+            tasks.withType(Test).configureEach {
+              systemProperty 'robolectric.dependency.repo.url', mirror
+            }
+          }
+          EOF
+
       - name: Run native-module unit tests (Robolectric/JUnit)
         working-directory: packages/mobile/android
         # Robolectric/JUnit tests for local Expo modules that ship them:
