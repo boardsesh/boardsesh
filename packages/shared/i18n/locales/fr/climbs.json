@@ -255,7 +255,8 @@
       "historyTitle": "Historique de la board",
       "historyHint": "Voir les blocs qui ont été allumés sur ce mur",
       "myClimbs": "Mes blocs",
-      "myDrafts": "Mes brouillons ({{count}})"
+      "myDrafts": "Mes brouillons ({{count}})",
+      "climbLater": "À grimper plus tard ({{count}})"
     },
     "moderation": {
       "title": "Modération",

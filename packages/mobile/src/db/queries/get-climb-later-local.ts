@@ -123,7 +123,9 @@ export async function withPhoneClimbLaterWrites(
  * answer, because the first pull of the table has not finished, the server does
  * not serve it, or the rows are not this climber's. That is never an empty list.
  *
- * Three statements and one pass, whatever the length of the list.
+ * Three statements and one pass, whatever the length of the list, besides the
+ * checks that the phone may answer. No ticks are read when nothing is held, as
+ * for most climbers.
  */
 export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Promise<LocalClimbLater | null> {
   const canServe = async () =>
@@ -132,6 +134,9 @@ export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Pr
     return null;
   }
   const held = withQueuedWrites(await readSavedRows(db, viewerId), await readQueuedWrites(db));
+  if (held.length === 0) {
+    return (await canServe()) ? { saves: [], sent: [] } : null;
+  }
   // Read last, so a send logged during the reads above is seen.
   const sends = await db.getAllAsync<SendRow>(
     `SELECT board_type, climb_uuid, status, climbed_at, created_at FROM boardsesh_ticks
@@ -146,9 +151,19 @@ export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Pr
   if (!(await canServe())) {
     return null;
   }
+  // Pulled ticks name the climb the server shows, local ones the row that was tapped.
+  const shownKeys = new Map(
+    held.flatMap(({ boardType, climbUuid, canonicalUuid }) =>
+      canonicalUuid ? [[climbKey(boardType, climbUuid), climbKey(boardType, canonicalUuid)]] : [],
+    ),
+  );
+  const shownKey = (boardType: string, climbUuid: string) => {
+    const key = climbKey(boardType, climbUuid);
+    return shownKeys.get(key) ?? key;
+  };
   const sendsByClimb = new Map<string, SendRow[]>();
   for (const send of sends) {
-    const key = climbKey(send.board_type, send.climb_uuid);
+    const key = shownKey(send.board_type, send.climb_uuid);
     const climbSends = sendsByClimb.get(key);
     if (climbSends) {
       climbSends.push(send);
@@ -157,15 +172,11 @@ export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Pr
     }
   }
   const isSent = (save: ClimbLaterSave) =>
-    [save.climbUuid, save.canonicalUuid].some(
-      (climbUuid) =>
-        climbUuid !== undefined &&
-        sendsByClimb
-          .get(climbKey(save.boardType, climbUuid))
-          ?.some((send) =>
-            isClimbLaterSentBy(save, { status: send.status, climbedAt: send.climbed_at, createdAt: send.created_at }),
-          ),
-    );
+    sendsByClimb
+      .get(shownKey(save.boardType, save.climbUuid))
+      ?.some((send) =>
+        isClimbLaterSentBy(save, { status: send.status, climbedAt: send.climbed_at, createdAt: send.created_at }),
+      );
   const read: LocalClimbLater = { saves: [], sent: [] };
   for (const save of held) {
     (isSent(save) ? read.sent : read.saves).push(save);

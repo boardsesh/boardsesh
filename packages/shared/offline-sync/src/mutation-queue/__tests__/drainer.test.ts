@@ -187,12 +187,9 @@ describe('drainMutationQueue', () => {
       onMutationStatus,
     });
 
-    expect(onMutationStatus).toHaveBeenCalledWith({
-      tableName: 'boardsesh_ticks',
-      operation: 'create',
-      idempotencyKey: 'tick-uuid',
-      status: 'acknowledged',
-    });
+    expect(onMutationStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ tableName: 'boardsesh_ticks', idempotencyKey: 'tick-uuid', status: 'acknowledged' }),
+    );
   });
 
   it.each(['acknowledged', 'dead_letter'] as const)('includes a climb entity key on %s delivery', async (status) => {
@@ -211,6 +208,7 @@ describe('drainMutationQueue', () => {
       tableName: 'board_climbs',
       operation: 'create',
       idempotencyKey: 'climb:update:operation',
+      mutationId: expect.any(Number),
       entityKey: 'climb:spray:climb-uuid',
       status,
     });

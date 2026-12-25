@@ -1044,8 +1044,8 @@ export const SHARED_EVENTS = {
   // only event that names the list. Props: { type: the SmartPlaylistType
   // ('LIKED_CLIMBS', 'FIVE_STARS', ...), source: 'discover' | 'home' | 'other'
   // ('home' = Home's Playlists card, #6289; 'other' = a deep link or a caller
-  // that passed no source; 'climbs_menu' = the Climbs list's ⋯ "My drafts") }.
-  // Once per mount.
+  // that passed no source; 'climbs_menu' = the Climbs list's ⋯; Climb later has
+  // more, listed in POSTHOG_INVENTORY.md) }. Once per mount.
   SmartPlaylistOpened: 'Smart Playlist Opened',
   // ClimbDraftOpened: a climber tapped one of their drafts to keep editing it,
   // and the creator is opening on the draft's board. Climbers kept losing

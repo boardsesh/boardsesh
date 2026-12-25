@@ -9,10 +9,7 @@ import {
   type OnClimbLaterFailure,
 } from '../lib/climb-later/climb-later-session';
 
-// The words every Climb later button shares, in `common` (#6002). The buttons come
-// in PRs of their own: drop a key's line here once one of them reads it.
-// i18n-keep common.climbLater.undo
-
+export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 
 export type UseClimbLaterResult = {
@@ -76,14 +73,4 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
     isMirror: save?.isMirror ?? false,
     toggle,
   };
-}
-
-/**
- * How many saves the climber holds, the climbs they have sent since included.
- * Those are off the list, yet count towards the server's limit, and Clear list
- * removes them: a list that looks empty can still have something to clear. Null
- * when this phone cannot say, as on Expo web. That is not zero.
- */
-export function useClimbLaterHeldCount(): number | null {
-  return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getHeldCount, climbLaterStore.getHeldCount);
 }

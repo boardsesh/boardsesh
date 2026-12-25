@@ -16,6 +16,7 @@ const ICONS: Record<ClimbActionId, IconName> = {
   angle: 'angle',
   playlist: 'playlist',
   favorite: 'favorite',
+  climbLater: 'saved.fill',
   tick: 'tick',
   editEntry: 'edit',
   betaVideo: 'video',

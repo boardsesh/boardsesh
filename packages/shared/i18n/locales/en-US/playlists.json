@@ -201,7 +201,29 @@
       },
       "climbLater": {
         "title": "Climb later",
-        "description": "Climbs you saved to come back to."
+        "description": "Climbs you saved to come back to.",
+        "empty": {
+          "title": "Nothing saved for later",
+          "supporting": "Tap Climb later on a beta video. The climb waits here until you send it.",
+          "sentTitle": "You've sent every climb you saved",
+          "sentSupporting": "Delete a send and its climb comes back.",
+          "notOnPhoneTitle": "Your saved climbs aren't on this phone"
+        },
+        "notOnPhone_one": "1 saved climb isn't on this phone. Download its board to see it with no signal.",
+        "notOnPhone_other": "{{count}} saved climbs aren't on this phone. Download their boards to see them with no signal.",
+        "savedAt": "Saved at {{angle}}°",
+        "clear": {
+          "action": "Clear list",
+          "title_one": "Take your 1 climb off Climb later?",
+          "title_other": "Take all {{count}} climbs off Climb later?",
+          "titleUnknown": "Take every climb off Climb later?",
+          "message": "Your likes and logbook stay.",
+          "messageWithSent_one": "That includes 1 you've sent since. Your likes and logbook stay.",
+          "messageWithSent_other": "That includes {{count}} you've sent since. Your likes and logbook stay.",
+          "done": "Climb later is empty again",
+          "needsConnection": "Clearing the list needs a connection. Your climbs are still saved.",
+          "failed": "The list didn't clear. Your climbs are still saved."
+        }
       },
       "crowdFavorites": {
         "title": "Crowd Favorites",

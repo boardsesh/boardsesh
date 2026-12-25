@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClimbLaterStore, nameSavesAsTapped, type ClimbLaterSave } from '../climb-later-store';
+import { ClimbLaterStore, nameSavesAsTapped, savedAtOfRemoval, type ClimbLaterSave } from '../climb-later-store';
 
 const save = (climbUuid: string, minute = 0, boardType = 'kilter'): ClimbLaterSave => ({
   boardType,
@@ -145,6 +145,19 @@ describe('sends', () => {
   });
 });
 
+it('ignores a read that began before the account came or came back', () => {
+  const startedAt = store.getWriteStamp();
+  store.reset();
+  store.replaceAll([save('one')], startedAt);
+  expect(store.getStatus()).toBe('loading');
+  expect(isSaved()).toBe(false);
+});
+
+it('removes up to the newest save, and whatever the time when one of them is not known', () => {
+  expect(savedAtOfRemoval([save('one', 1), save('one-old', 9), save('older', 5)])).toBe(save('one', 9).savedAt);
+  expect(savedAtOfRemoval([save('one', 1), { savedAt: '1970-01-02T00:00:00.000Z' }])).toBeUndefined();
+});
+
 describe('how many saves are held', () => {
   const loadWithSent = (saves: ClimbLaterSave[], sent: ClimbLaterSave[]) =>
     store.replaceAll(saves, store.getWriteStamp(), sent);
@@ -258,6 +271,48 @@ describe('a save of a duplicate', () => {
     expect(store.getSaves()).toEqual([duplicateSave]);
     // Each row still shows its own save.
     expect(store.getSave(CLIMB)?.savedAt).toBe(save('one', 1).savedAt);
+  });
+
+  describe.each([
+    ['the climb first', save('one', 1), duplicateSave],
+    ['the duplicate first', save('one', 9), duplicateSave],
+  ])('with the climb saved too, %s', (_order, climbSave, otherSave) => {
+    const rows = () => [store.getSave(CLIMB), store.getSave(DUPLICATE)];
+
+    it.each([CLIMB, DUPLICATE])('comes off whole when removed on $climbUuid, and goes back whole', (tapped) => {
+      load(climbSave, otherSave);
+      const newest = climbSave.savedAt > otherSave.savedAt ? climbSave : otherSave;
+      expect(store.getSavesOf(tapped)[0]).toBe(newest);
+      expect(store.getSavesOf(tapped)).toHaveLength(2);
+
+      const removal = store.beginToggle(tapped, undefined);
+      expect(rows()).toEqual([undefined, undefined]);
+      expect(store.getSaves()).toEqual([]);
+      expect(removal.settle(false)).toBe(false);
+      expect(rows()).toEqual([climbSave, otherSave]);
+
+      store.beginToggle(tapped, undefined).settle(true);
+      expect(rows()).toEqual([undefined, undefined]);
+    });
+
+    it('stays off when an old removal fails after a newer one', () => {
+      load(climbSave, otherSave);
+      const first = store.beginToggle(CLIMB, undefined);
+      const resaved = store.beginToggle(DUPLICATE, { ...save('one-old', 20) });
+      const last = store.beginToggle(DUPLICATE, undefined);
+      resaved.settle(true);
+      last.settle(true);
+      expect(first.settle(false)).toBe(true);
+      expect(rows()).toEqual([undefined, undefined]);
+    });
+  });
+
+  it('is still known by both rows once taken off and saved again', () => {
+    load(duplicateSave);
+    store.beginToggle(CLIMB, undefined).settle(true);
+    const again = save('one', 30);
+    store.beginToggle(CLIMB, again).settle(true);
+    expect(store.getSave(DUPLICATE)).toBe(again);
   });
 
   it('keeps the tapped uuid when the server answers with the climb it shows', () => {

@@ -293,7 +293,8 @@ vi.mock('../../../../../src/components/playlist', () => ({
   },
 }));
 
-vi.mock('../../../../../src/lib/graphql/client', () => ({ getHttpClient: () => ({ request: smartMocks.request }) }));
+vi.mock('../../../../../src/lib/graphql/offline-request', () => ({ offlineAwareRequest: smartMocks.request }));
+vi.mock('../../../../../src/components/climb-later/use-climb-later-list', () => ({ useClimbLaterList: () => null }));
 vi.mock('../../../../../src/lib/playlists/use-playlist-activation', () => ({
   usePlaylistActivation: (options: CapturedOptions) => {
     smartMocks.activationOptions = options;
@@ -542,7 +543,7 @@ describe('SmartPlaylistDetail sort and filters (#6651)', () => {
       board: { boardName: 'kilter' },
       signal: new AbortController().signal,
     });
-    expect(smartMocks.request.mock.calls.at(-1)?.[0].variables.input).toEqual({
+    expect(smartMocks.request.mock.calls.at(-1)?.[1].input).toEqual({
       type: 'LIKED_CLIMBS',
       userId: 'u-1',
       boardName: 'kilter',
@@ -561,7 +562,7 @@ describe('SmartPlaylistDetail sort and filters (#6651)', () => {
       board: { boardName: 'kilter' },
       signal: new AbortController().signal,
     });
-    expect(smartMocks.request.mock.calls.at(-1)?.[0].variables.input).toEqual({
+    expect(smartMocks.request.mock.calls.at(-1)?.[1].input).toEqual({
       type: 'LIKED_CLIMBS',
       userId: 'u-1',
       boardName: 'kilter',
@@ -630,7 +631,7 @@ describe('SmartPlaylistDetail sort and filters (#6651)', () => {
       board: { boardName: 'kilter' },
       signal: new AbortController().signal,
     });
-    expect(smartMocks.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({ activeAngle: 50 });
+    expect(smartMocks.request.mock.calls.at(-1)?.[1].input).toMatchObject({ activeAngle: 50 });
   });
 
   // The order the player walks is the order on screen (#6667). After a board
@@ -659,7 +660,7 @@ describe('SmartPlaylistDetail sort and filters (#6651)', () => {
       board: { boardName: 'tension' },
       signal: new AbortController().signal,
     });
-    expect(smartMocks.request.mock.calls.at(-1)?.[0].variables.input).toEqual({
+    expect(smartMocks.request.mock.calls.at(-1)?.[1].input).toEqual({
       type: 'LIKED_CLIMBS',
       userId: 'u-1',
       boardName: 'kilter',
@@ -778,24 +779,20 @@ describe('SmartPlaylistDetail generated authored climbs', () => {
       board: { boardName: 'tension', layoutId: 9, sizeId: 6, setIds: '16', angle: 30 },
       signal: new AbortController().signal,
     });
-    expect(smartMocks.request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variables: {
-          input: {
-            type: 'CREATED_CLIMBS',
-            userId: 'u-1',
-            boardName: 'tension',
-            page: 2,
-            pageSize: 100,
-            activeBoardName: 'tension',
-            activeLayoutId: 9,
-            activeSizeId: 6,
-            activeSetIds: '16',
-            activeAngle: 30,
-          },
-        },
-      }),
-    );
+    const [document, { input }, options] = smartMocks.request.mock.calls[0];
+    expect([document, options.signal]).toEqual(['GET_SMART_PLAYLIST', expect.any(AbortSignal)]);
+    expect(input).toEqual({
+      type: 'CREATED_CLIMBS',
+      userId: 'u-1',
+      boardName: 'tension',
+      page: 2,
+      pageSize: 100,
+      activeBoardName: 'tension',
+      activeLayoutId: 9,
+      activeSizeId: 6,
+      activeSetIds: '16',
+      activeAngle: 30,
+    });
     expect(smartMocks.queryOptions).not.toHaveProperty('boardName');
   });
 

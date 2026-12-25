@@ -759,7 +759,7 @@ filters the climb list to the climber's hearts on the active board. These rows m
 
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
-| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `other`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
+| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
 | `Favorite Toggle` (changed) | adds `connected` on mobile (`mobile_play_drawer`, `play_drawer_menu`, and `mobile_climb_actions`) | `use-play-favorite.ts`, `use-climb-actions.ts` | Unchanged |
 
 Reading it:
@@ -781,6 +781,9 @@ A climb a climber saves to come back to, apart from hearts. Mobile only, in
 - Sent when the button flips, not when the server has the save. An offline tap counts, and so does a
   write that fails later.
 - A send that takes a climb off the list sends nothing. Never read adds minus removals as the length of a list.
+- **People who come back to the list**: `Smart Playlist Opened` where `type = 'CLIMB_LATER'`, by
+  `source`. Undo on the list sends `added` with `source = 'list'`: leave `list` out when counting saves.
+- Clear list sends nothing.
 - No climb, board or climber is named. `Climb Later Toggled` with `action = 'added'`, by `source`, says
   which screens earn saves.
 

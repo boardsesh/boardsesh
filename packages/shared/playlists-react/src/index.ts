@@ -57,14 +57,14 @@ export {
 } from './use-smart-playlist-counts';
 export type { UseSmartPlaylistCountsOptions } from './use-smart-playlist-counts';
 
+export { useSmartPlaylist, smartPlaylistQueryKey, smartPlaylistGeometryKey } from './use-smart-playlist';
 export {
-  useSmartPlaylist,
-  smartPlaylistQueryKey,
-  smartPlaylistGeometryKey,
-  removeClimbFromLikedList,
-  restoreClimbToLikedList,
-  LIKED_LIST_QUERY_KEY_PREFIX,
-} from './use-smart-playlist';
+  emptySmartList,
+  removeClimbFromSmartList,
+  restoreClimbToSmartList,
+  smartListKeyPrefix,
+  type HandKeptSmartList,
+} from './smart-list-cache';
 export type {
   UseSmartPlaylistOptions,
   UseSmartPlaylistResult,

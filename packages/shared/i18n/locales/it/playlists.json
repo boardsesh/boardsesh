@@ -201,7 +201,29 @@
       },
       "climbLater": {
         "title": "Scala più tardi",
-        "description": "I blocchi che hai salvato per tornarci."
+        "description": "I blocchi che hai salvato per tornarci.",
+        "empty": {
+          "title": "Niente salvato per dopo",
+          "supporting": "Tocca «Più tardi» su un video della beta. Il blocco ti aspetta qui finché non lo chiudi.",
+          "sentTitle": "Hai chiuso tutti i blocchi che avevi salvato",
+          "sentSupporting": "Se elimini una ripetizione, il suo blocco torna qui.",
+          "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono"
+        },
+        "notOnPhone_one": "1 blocco salvato non è su questo telefono. Scarica il suo pannello per vederlo offline.",
+        "notOnPhone_other": "{{count}} blocchi salvati non sono su questo telefono. Scarica i loro pannelli per vederli offline.",
+        "savedAt": "Salvato a {{angle}}°",
+        "clear": {
+          "action": "Svuota lista",
+          "title_one": "Togliere il tuo blocco da “Scala più tardi”?",
+          "title_other": "Togliere tutti i {{count}} blocchi da “Scala più tardi”?",
+          "titleUnknown": "Togliere tutti i blocchi da “Scala più tardi”?",
+          "message": "I tuoi mi piace e il tuo diario restano.",
+          "messageWithSent_one": "Ce n’è 1 che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
+          "messageWithSent_other": "Ce ne sono {{count}} che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
+          "done": "“Scala più tardi” è di nuovo vuota",
+          "needsConnection": "Per svuotare la lista serve la connessione. I tuoi blocchi sono ancora salvati.",
+          "failed": "La lista non è stata svuotata. I tuoi blocchi sono ancora salvati."
+        }
       },
       "crowdFavorites": {
         "title": "Preferiti dalla community",

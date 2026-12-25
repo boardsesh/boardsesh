@@ -255,7 +255,8 @@
       "historyTitle": "Cronologia del pannello",
       "historyHint": "Guarda cosa è stato illuminato su questo pannello",
       "myClimbs": "I miei blocchi",
-      "myDrafts": "Le mie bozze ({{count}})"
+      "myDrafts": "Le mie bozze ({{count}})",
+      "climbLater": "Scala più tardi ({{count}})"
     },
     "moderation": {
       "title": "Moderazione",

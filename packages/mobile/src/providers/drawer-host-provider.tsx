@@ -49,6 +49,7 @@ import { queueSheetOpenContext } from '../lib/queue-sheet-open-context';
 import { createQueueMirrorReader } from '../lib/queue-mirror-orientation';
 import { addErrorBreadcrumb } from '../lib/error-reporting';
 import { ClimbMenusProvider } from '../components/climb-actions/ClimbActionsMenu';
+import type { ClimbListEntryActions } from '../components/climb-actions/climb-action-types';
 import { AddBetaVideoSheet } from '../components/AddBetaVideoSheet';
 import { ReportClimbSheet } from '../components/report-climb/ReportClimbSheet';
 import { AddToPlaylistSheet } from '../components/AddToPlaylistSheet';
@@ -101,14 +102,11 @@ export type BoardConfig = {
   angle: number;
 };
 
-export type OpenClimbActionsOptions = {
+export type OpenClimbActionsOptions = ClimbListEntryActions & {
   /** The queue slot the menu was opened for, when the source is a queue row.
    *  "Play next" uses it to move that exact item rather than guessing which copy
    *  of a twice-queued climb was long-pressed. */
   queueItemUuid?: string;
-  /** When set, the climb menu shows an "Edit entry" row wired to this
-   *  callback (logbook rows pass it to open the tick editor). */
-  onEditEntry?: () => void;
   /** Awaitable close for the native BoardSheet / QueueSheet the menu was opened
    * from, run before a command presents its own sheet. Omitted when the source
    * is an inline iPad pane. */
