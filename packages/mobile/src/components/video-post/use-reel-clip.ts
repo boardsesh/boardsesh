@@ -4,6 +4,7 @@ import { copyClipForSharing, releaseClip } from '../../lib/temporary-share-image
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { cutVideoAgainWhenBack } from '../../lib/video-post/phone-copy';
 import type { PostView } from '../../lib/video-post/post-views';
+import { COPY_MAX_BYTES } from '../../lib/video-post/smaller-copy';
 
 /** A copy that is ready sooner than this comes without words: they would be gone before anyone read them. */
 const WORTH_SAYING_MS = 1_000;
@@ -17,7 +18,7 @@ export type DrawClip = (
 
 const cutOut: DrawClip = async (sourceUri, { trim, muted }, options) => {
   const kept = { startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted };
-  return (await cutVideoAgainWhenBack({ sourceUri, ...kept }, options)).uri;
+  return (await cutVideoAgainWhenBack({ sourceUri, ...kept, maxBytes: COPY_MAX_BYTES }, options)).uri;
 };
 
 /** The queue's own copy. Of a large video that is only the part that was kept, so it has its own trim. */

@@ -120,6 +120,7 @@ describe('a smaller copy', () => {
       startSeconds: 15,
       endSeconds: 60,
       muted: true,
+      maxBytes: 45_000_000,
     });
     phone.goes[0].options.onProgress(0.43);
     phone.now = 31_000;

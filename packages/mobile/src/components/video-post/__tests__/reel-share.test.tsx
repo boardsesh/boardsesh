@@ -224,7 +224,10 @@ describe('Share to Reels', () => {
     await share();
     await share();
     expect(phone.cuts).toEqual([
-      [{ sourceUri: 'picked.mov', startSeconds: 2, endSeconds: 18, muted: false }, expect.anything()],
+      [
+        { sourceUri: 'picked.mov', startSeconds: 2, endSeconds: 18, muted: false, maxBytes: 45_000_000 },
+        expect.anything(),
+      ],
     ]);
     expect(phone.opened).toMatchObject([{ videoUri: 'cache/cut.mp4' }, { videoUri: 'cache/cut.mp4' }]);
     expect(phone.released).toEqual([]);

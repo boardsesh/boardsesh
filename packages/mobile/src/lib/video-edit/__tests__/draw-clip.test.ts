@@ -87,6 +87,7 @@ describe('the copy for Instagram', () => {
       startSeconds: 5,
       endSeconds: 15,
       muted: true,
+      maxBytes: 45_000_000,
       frame: { width: 1080, height: 1920, fit: 'fill', focusX: 0.5, focusY: 0.5 },
       layers: [
         {

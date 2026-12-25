@@ -120,7 +120,7 @@ afterEach(cleanup);
 describe('posting a large video', () => {
   it('gives the queue a smaller copy with the edit for it, and keeps the climber’s own for Instagram', async () => {
     const { now } = await open();
-    expect(cut().request).toEqual({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
+    expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
     expect([phone.posts, now().isPosting, now().making]).toEqual([[], true, { percent: 0, canStop: true }]);
     act(() => cut().progress(0.439));
     expect(now().making?.percent).toBe(43);

@@ -170,6 +170,55 @@ describe('cutVideo', () => {
   });
 });
 
+describe('a limit on the size', () => {
+  const MAX_BYTES = 45_000_000;
+  /** The builds that came after the first ones with a cutter. */
+  function createLimited() {
+    const native = createNative();
+    return { ...native, module: { ...native.module, limitCut: vi.fn((_id: string, _maxBytes: number) => {}) } };
+  }
+
+  it('is set on the reserved cut before the cut starts', async () => {
+    const { module, running } = createLimited();
+    const { cutVideo } = await load(module);
+    const cut = cutVideo({ ...request, maxBytes: MAX_BYTES });
+    expect(module.limitCut.mock.calls).toEqual([['cut-1', MAX_BYTES]]);
+    expect(module.limitCut.mock.invocationCallOrder[0]).toBeLessThan(module.cut.mock.invocationCallOrder[0]);
+    // Android refuses a call with one argument more than it knows.
+    expect(module.cut.mock.calls).toEqual([['cut-1', request.sourceUri, 1, 3, false]]);
+    running.get('cut-1')?.finish(written);
+    await expect(cut).resolves.toEqual(written);
+  });
+
+  it('is left out by a build that does not know it, and the video is cut all the same', async () => {
+    const { module, running } = createNative();
+    const { cutVideo } = await load(module);
+    const cut = cutVideo({ ...request, maxBytes: MAX_BYTES });
+    expect(module.cut.mock.calls).toEqual([['cut-1', request.sourceUri, 1, 3, false]]);
+    running.get('cut-1')?.finish(written);
+    await expect(cut).resolves.toEqual(written);
+  });
+
+  it('stays away from a cut that asks for none', async () => {
+    const { module } = createLimited();
+    const { cutVideo } = await load(module);
+    void cutVideo(request);
+    expect(module.cut).toHaveBeenCalled();
+    expect(module.limitCut).not.toHaveBeenCalled();
+  });
+
+  it('fails like the cut itself when the native side refuses it', async () => {
+    const { module } = createLimited();
+    module.limitCut.mockImplementation(() => {
+      throw Object.assign(new Error('bridge'), { code: 'ERR_ARGUMENT_CAST' });
+    });
+    const { cutVideo } = await load(module);
+    await expect(cutVideo({ ...request, maxBytes: MAX_BYTES })).rejects.toMatchObject({ code: 'ERR_CUT' });
+    expect(module.cut).not.toHaveBeenCalled();
+    expect(module.cancelCut).toHaveBeenCalledWith('cut-1');
+  });
+});
+
 describe('a frame and layers', () => {
   const frame = { width: 1080, height: 1920, fit: 'fill', focusX: 0.25, focusY: 0.5 } as const;
   const layer = {
@@ -205,6 +254,15 @@ describe('a frame and layers', () => {
     native.running.get('cut-1')?.finish(written);
     await expect(cut).resolves.toEqual(written);
     expect(native.module.cut).not.toHaveBeenCalled();
+  });
+
+  it('go with a limit on the size too', async () => {
+    const native = createEditor();
+    const limitCut = vi.fn();
+    const { cutVideo } = await load({ ...native.module, limitCut });
+    void cutVideo({ ...request, layers: [layer], maxBytes: 45_000_000 });
+    expect(limitCut).toHaveBeenCalledWith('cut-1', 45_000_000);
+    expect(native.module.edit).toHaveBeenCalledWith('cut-1', request.sourceUri, 1, 3, false, null, [layer]);
   });
 
   it('work one without the other', async () => {

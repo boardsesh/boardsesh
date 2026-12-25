@@ -2,6 +2,7 @@ package com.boardsesh.videocut
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -93,6 +94,26 @@ class VideoCutPlanTest {
         assertEquals(720 to 960, cutSize(720, 960))
         assertEquals(864 to 1920, cutSize(1080, 2400))
         assertEquals(640 to 478, cutSize(641, 479))
+    }
+
+    @Test
+    fun `fits the picture under the limit together with its sound`() {
+        val minute = 60_000_000L
+        assertEquals(5_380_000, pictureBitsPerSecond(45_000_000, minute, keepSound = true))
+        assertEquals(5_700_000, pictureBitsPerSecond(45_000_000, minute, keepSound = false))
+        for (seconds in listOf(3L, 20, 45, 60, 120)) {
+            val bits = pictureBitsPerSecond(45_000_000, seconds * 1_000_000, keepSound = true) + 320_000L
+            val bytes = bits * seconds / 8
+            assertTrue("$seconds seconds gave $bytes", bytes in 42_000_000..43_000_000)
+        }
+    }
+
+    @Test
+    fun `keeps a picture that can be watched and a number an encoder can take`() {
+        val hour = 3_600_000_000L
+        assertEquals(2_000_000, pictureBitsPerSecond(45_000_000, hour, keepSound = true))
+        assertEquals(2_000_000, pictureBitsPerSecond(1, 1_000_000, keepSound = true))
+        assertEquals(Int.MAX_VALUE, pictureBitsPerSecond(45_000_000, 1, keepSound = false))
     }
 
     @Test

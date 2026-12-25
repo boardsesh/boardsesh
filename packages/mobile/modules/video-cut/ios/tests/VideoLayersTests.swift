@@ -130,7 +130,7 @@ func testLayers() async throws {
              _ layers: [VideoLayer]) async throws -> Frames {
         let request = VideoCutRequest(
             sourceUri: source.absoluteString, start: start, end: end, muted: false, sourceRoots: [folder],
-            outputFolder: output, frame: frame, layers: layers)
+            outputFolder: output, maxBytes: roomyLimit, frame: frame, layers: layers)
         let result = try await VideoCutJob().run(request) { _ in }
         expect(abs(result.seconds - (end - start)) < 0.01, "\(start) to \(end) was \(result.seconds) long")
         return try await Frames(result.url)
