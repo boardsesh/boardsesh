@@ -75,7 +75,8 @@ function sameBoard(left: BoardConfig | null | undefined, right: BoardConfig | nu
     left.layoutId === right.layoutId &&
     left.sizeId === right.sizeId &&
     left.setIds === right.setIds &&
-    left.angle === right.angle
+    left.angle === right.angle &&
+    left.angleFollowsClimb === right.angleFollowsClimb
   );
 }
 

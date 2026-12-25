@@ -65,6 +65,7 @@ import { useQueueSnackbar } from '../../providers/queue-snackbar-provider';
 import { useChoose } from '../../providers/dialog-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useActiveBoard } from '../graphql/use-active-board';
+import { usePreviewOpener } from '../boards/use-preview-board';
 import { climbToQueueItem } from '../climb-to-queue-item';
 import { reportHandledError } from '../error-reporting';
 import { track } from '../analytics';
@@ -158,7 +159,7 @@ export type PlaylistActivationPage = {
 };
 
 /** The board a page or count is fetched for. */
-type ActivationFetchBoard = { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number };
+type ActivationFetchBoard = PlaylistRenderBoard;
 
 /** Accept every climb: previews keep every loaded row, as they always have. */
 const acceptEveryClimb = () => true;
@@ -393,6 +394,7 @@ export function usePlaylistActivation({
   const choose = useChoose();
   const { t } = useTranslation('playlists');
   const activeBoard = useActiveBoard().data ?? null;
+  const openPreviewOn = usePreviewOpener(activeBoard);
   // Error reports name the playlist without its view: the view can carry a typed
   // name search, and the canary stays once per playlist rather than per sort.
   const reportSourceId = sourceIdForReports(sourceId);
@@ -1543,12 +1545,10 @@ export function usePlaylistActivation({
       // Legacy taps retain their existing policy. A deferred Quantum tap can
       // commit only inside the exact manual color intent that accepted it.
       const isFirstCommitCurrent = () => pickWindow === null || drivingWallAtPick(true, pickWindow);
-      // Row adapters may clone a climb. Prefer the loaded projection over
-      // details retained by a menu or native gesture callback. Not when it is
-      // the same climb at another angle or the other way round (mirrored): a
-      // logbook holds a climb once per angle and orientation it was sent in,
-      // the track keeps the first, and the row the climber tapped is the one
-      // they mean.
+      // Row adapters may clone a climb. Prefer the loaded projection over details
+      // retained by a menu or native gesture callback. Not when it is the same
+      // climb at another angle or mirrored: a logbook holds a climb once per angle
+      // and orientation, the track keeps the first, and the tapped row is meant.
       const loadedClimb = loadedClimbsByUuid.get(requestedClimb.uuid);
       const climb =
         loadedClimb &&
@@ -1566,22 +1566,19 @@ export function usePlaylistActivation({
         ...(drawerBoard ? { boardConfig: drawerBoard } : {}),
       };
 
-      // Wrong-board playlist climb: open a view-only drawer against the playlist's
-      // board instead of mutating the active-board queue. The drawer navigates the
-      // playlist locally (previewPlaylistSuggestionSource) until the user switches
+      // Wrong-board playlist climb: a view-only drawer on the playlist's board, not a
+      // queue change. The drawer navigates the playlist locally until the user switches
       // boards, and the tapped climb's angle rides along on the override.
       const resolvedViewOnlyBoard = typeof viewOnlyBoard === 'function' ? viewOnlyBoard(climb) : viewOnlyBoard;
 
       if (resolvedViewOnlyBoard) {
         const item = climbToQueueItem(schemaClimb, { suggested: true });
-        const viewOnlyBoardConfig = {
-          ...resolvedViewOnlyBoard,
-          angle: climb.angle,
-        };
+        const opened = openPreviewOn({ board: resolvedViewOnlyBoard, climb, climbs: allClimbs });
+        const viewOnlyBoardConfig = opened.board;
         const previewSuggestionSource = createPlaylistSuggestionSource({
           playlistUuid: sourceId,
           activatedClimb: climb,
-          climbs: allClimbs,
+          climbs: opened.climbs,
           preparedClimbs: preparedPreviewClimbs,
           boardKey: getQueueBoardKey({
             board_name: viewOnlyBoardConfig.boardName,
@@ -1944,6 +1941,7 @@ export function usePlaylistActivation({
       setQueue,
       sourceId,
       viewOnlyBoard,
+      openPreviewOn,
       drawerBoardFor,
       credentialGeneration,
     ],

@@ -122,7 +122,7 @@ const consumerQueue = vi.hoisted(() => ({
   initialQueueCount: 3,
   itemCounter: 0,
 }));
-vi.mock('../queue/use-reachable-board-keys', () => ({ useReachableBoardKeys: () => new Set<string>() }));
+vi.mock('../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => ({ data: undefined }) }));
 vi.mock('../drawer-host-provider', () => ({
   useDrawerHost: () => ({ openPlayDrawer: consumerQueue.openPreview, boardConfig: null }),
 }));

@@ -24,6 +24,8 @@ type PinnedSheetOpener = (climb: Climb, boardConfig: BoardConfig) => void;
 export type PlayDrawerActionsMenuProps = {
   analyticsContext?: AnalyticsEventProperties;
   climb: Climb;
+  /** What Play next and Add to queue take, where it isn't `climb` as shown (`useItemAsQueued`). */
+  queuedClimb?: Climb | null;
   /**
    * The board the climb is DRAWN on (PlayCore's `renderBoardConfig`), never the
    * selected board. A climb from another board is queued, shared and reported
@@ -92,6 +94,7 @@ export type PlayDrawerActionsMenuProps = {
  */
 export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
   climb,
+  queuedClimb,
   analyticsContext,
   boardConfig,
   queueItemUuid,
@@ -137,6 +140,7 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
 
   const items = useClimbActions({
     climb,
+    queuedClimb,
     boardConfig,
     queueItemUuid,
     currentUserId,

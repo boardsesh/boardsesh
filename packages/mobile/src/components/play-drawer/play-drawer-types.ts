@@ -18,6 +18,11 @@ export type BoardConfig = {
   sizeId: number;
   setIds: string;
   angle: number;
+  /**
+   * Each previewed climb is drawn at its own angle, until the climber picks one. Only
+   * on a preview that can't go up on a wall from here (`board-angle-rule.ts`).
+   */
+  angleFollowsClimb?: boolean;
 };
 
 export type PlayDrawerOpenOptions = {

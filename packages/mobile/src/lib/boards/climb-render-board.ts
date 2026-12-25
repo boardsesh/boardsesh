@@ -21,6 +21,7 @@ import { classifyClimbBoardCompatibility, formatBoardDisplayName, toBoardName } 
 import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
+import { boardAtClimbAngle } from './board-angle-rule';
 import { authoringAngle, ensureSprayWallLoaded } from '../spray/spray-wall-registry';
 import {
   getPlaylistRenderBoardTarget,
@@ -120,9 +121,10 @@ function ownBoardFallbackAngle(climb: ClimbRenderBoardClimb, fallbackAngle: numb
  */
 export function resolveClimbRenderBoard(
   climb: ClimbRenderBoardClimb | null | undefined,
-  activeBoardConfig: BoardConfig | null,
+  boardConfig: BoardConfig | null,
   { loadMissingSpray = true }: { loadMissingSpray?: boolean } = {},
 ): ClimbRenderBoardResult | null {
+  const activeBoardConfig = boardConfig && boardAtClimbAngle(boardConfig, climb);
   if (!climb) {
     return activeBoardConfig ? withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray) : null;
   }

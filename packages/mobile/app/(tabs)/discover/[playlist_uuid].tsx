@@ -76,7 +76,8 @@ import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state
 import { useComments } from '../../../src/lib/graphql/hooks';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { usePlaylistActivation } from '../../../src/lib/playlists/use-playlist-activation';
-import { usePlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
+import { usePlaylistRenderBoard, type PlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
+import { playlistPageAngle } from '../../../src/lib/boards/board-angle-rule';
 import { resolvePlaylistClimbRenderBoard } from '../../../src/lib/playlists/playlist-climb-render-board';
 import { usePlaylistDetailCover } from '../../../src/lib/playlists/playlist-detail-cover';
 import { playlistCoverAngle, playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
@@ -283,8 +284,7 @@ export default function PlaylistDetail() {
     }
   }, [totalCount]);
 
-  // Suggestion-refresh fetcher: pages the same playlist scoped to the active
-  // board so the play-drawer swipe walks the whole playlist on that board.
+  // Pages the same playlist on one board, so swipes walk the whole playlist there.
   const fetchPage = useCallback(
     async ({
       page,
@@ -294,7 +294,7 @@ export default function PlaylistDetail() {
     }: {
       page: number;
       pageSize: number;
-      board: { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number };
+      board: PlaylistRenderBoard;
       signal: AbortSignal;
     }) => {
       const input: GetPlaylistClimbsInput = {
@@ -303,7 +303,7 @@ export default function PlaylistDetail() {
         layoutId: board.layoutId,
         sizeId: board.sizeId,
         setIds: board.setIds,
-        angle: board.angle,
+        angle: playlistPageAngle(board, activeBoard),
         page,
         pageSize,
         // The view on screen, so the drawer swipes and Play next / Play last walk the
@@ -325,7 +325,7 @@ export default function PlaylistDetail() {
         totalCount: response.playlistClimbs.totalCount,
       };
     },
-    [playlistUuid, settledView.view],
+    [playlistUuid, settledView.view, activeBoard],
   );
 
   // Prefer the active board for row rendering; mixed-board climbs resolve their

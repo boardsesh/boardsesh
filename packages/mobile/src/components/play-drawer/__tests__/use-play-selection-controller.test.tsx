@@ -731,18 +731,15 @@ describe('similar-climb selection', () => {
   it('keys a committed strip to the active board, and a preview to the board the climb is drawn on', () => {
     const committedProps = inputs();
     committedProps.navigation.driving = true;
-    committedProps.similarTrack = {
-      boardKey: 'kilter:1:14:1,2',
-      committedBoardKey: 'kilter:1:10:1,2',
-      label: 'Similar climbs',
-    };
+    committedProps.similarTrack = { ...committedProps.similarTrack, boardKey: 'kilter:1:14:1,2', listedAngle: 25 };
     const committed = renderHook(usePlaySelectionController, { initialProps: committedProps });
 
     act(() => committed.result.current.handleSimilarClimbPress(item('similar').climb as Climb, strip()));
-
-    expect(committedProps.queue.setCurrentClimb).toHaveBeenCalledWith(expect.anything(), {
-      playlistSuggestionSource: expect.objectContaining({ boardKey: 'kilter:1:10:1,2' }),
-    });
+    // What goes up keeps the angle the strip gave it.
+    expect(committedProps.queue.setCurrentClimb).toHaveBeenCalledWith(
+      expect.objectContaining({ climb: item('similar').climb }),
+      { playlistSuggestionSource: expect.objectContaining({ boardKey: 'kilter:1:10:1,2', climbs: strip() }) },
+    );
 
     const previewProps = inputs();
     previewProps.navigation.browseByDefault = true;
@@ -752,7 +749,10 @@ describe('similar-climb selection', () => {
     act(() => preview.result.current.handleSimilarClimbPress(item('similar').climb as Climb, strip()));
 
     expect(previewProps.preview.setDrawerPreviewSuggestionSource).toHaveBeenCalledWith(
-      expect.objectContaining({ boardKey: 'kilter:1:14:1,2' }),
+      expect.objectContaining({
+        boardKey: 'kilter:1:14:1,2',
+        climbs: strip().map(() => expect.objectContaining({ angle: 25 })),
+      }),
     );
   });
 

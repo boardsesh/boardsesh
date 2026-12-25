@@ -29,6 +29,8 @@ import { buildBoardPath } from '@boardsesh/board-config';
 import { buildSessionBoardPath } from '../lib/boards/session-board-path';
 import { SHARED_EVENTS, type AnalyticsEventProperties } from '@boardsesh/analytics';
 import type { PlayDrawerOpenOptions, PlayDrawerOpenTarget } from '../components/play-drawer';
+import type { BoardConfig } from '../components/play-drawer/play-drawer-types';
+import { playerShownAngle } from '../components/play-drawer/player-angle';
 import { LogAscentSheet } from '../components/LogAscentSheet';
 import { QueueSheet, type QueueSheetHandle } from '../components/play-drawer/QueueSheet';
 import { useQueueSheetHandlers } from '../components/play-drawer/use-queue-sheet-handlers';
@@ -41,7 +43,7 @@ import { useActiveBoard } from '../lib/graphql/use-active-board';
 import { useSetBoardAngle } from '../lib/boards/use-set-board-angle';
 import { useSwitchBoard, type SwitchBoardOutcome } from '../lib/boards/use-switch-board';
 import { useGymBoards } from '../lib/graphql/hooks/use-gym-boards';
-import { useReachableBoardKeys } from './queue/use-reachable-board-keys';
+import { usePreviewBoard } from '../lib/boards/use-preview-board';
 import { formatActiveBoardLabel } from '../lib/boards/active-board-label';
 import { track } from '../lib/analytics';
 import { trackQueueSheetOpened } from '../lib/queue-navigation-analytics';
@@ -58,7 +60,9 @@ import { useStoredUserId } from '../hooks/use-current-user-id';
 import { usePrivacyCredentialScope, usePrivacyScopedState } from '../hooks/use-privacy-scoped-state';
 import { useDeferredSheetData } from '../hooks/use-deferred-sheet-data';
 import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
+import { boardAtPickedAngle, isPickedAngle } from '../lib/boards/board-angle-rule';
 import { boardLooselyMatches } from '../lib/boards/board-matches';
+import { getLastPick } from '../lib/last-pick-store';
 import { findGymBoardToConnectForClimb } from '../lib/boards/gym-board-for-climb';
 import { type SwitchBoardLabels, type SwitchBoardTarget } from '../lib/boards/switch-board-target';
 import {
@@ -93,13 +97,7 @@ import { useOptionalBluetoothContext } from './bluetooth-provider';
 import { dismissManagedSheetAndWait, type DismissAndWaitResult } from './sheet-presentation-provider';
 import { AngleSelectorSheet } from '../components/play-drawer/AngleSelectorSheet';
 
-export type BoardConfig = {
-  boardName: string;
-  layoutId: number;
-  sizeId: number;
-  setIds: string;
-  angle: number;
-};
+export type { BoardConfig };
 
 export type OpenClimbActionsOptions = {
   /** The queue slot the menu was opened for, when the source is a queue row.
@@ -577,7 +575,11 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const sharedId = shared?.options?.previewQueueItem?.uuid;
   // Releasing the preview (including a closed tablet pane) releases its art.
   // A stale close cannot clear a newer selection or its override.
-  const boardConfigOverride = overrideState?.sharedId === sharedId ? (overrideState?.config ?? null) : null;
+  const openedOn = overrideState?.sharedId === sharedId ? (overrideState?.config ?? null) : null;
+  // `reachableBoardKeys` goes to both player surfaces: the iPad pane renders its
+  // own PlayDrawer from `playDrawerPaneProps`, so reading it only in the phone
+  // route would leave the pane offering the switch at the gym's other boards.
+  const { board: boardConfigOverride, reachableBoardKeys } = usePreviewBoard(openedOn, activeBoard ?? null);
 
   const activeBoardConfig: BoardConfig | null = useMemo(
     () =>
@@ -912,16 +914,15 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       }
       if (boardConfigOverride) {
         // Guard against the override's current angle, not the base board's.
-        if (newAngle === boardConfigOverride.angle) {
+        if (isPickedAngle(boardConfigOverride, newAngle)) {
           return;
         }
         // The drawer is showing a climb from a board other than the user's
         // stored active board. Update only the override (so the drawer reflects
         // the change) — do NOT rewrite the stored active board's angle, which
-        // belongs to a different board. Tick/feed climbs opened via
-        // openClimbInPlayDrawer routinely set an override, so this is the live
-        // path for them; keep the angle write targeting the board actually shown.
-        setOverrideState((prev) => (prev ? { ...prev, config: { ...prev.config, angle: newAngle } } : prev));
+        // belongs to a different board. The picked angle then holds for every
+        // climb swiped to, also where each was shown at its own until now.
+        setOverrideState((prev) => (prev ? { ...prev, config: boardAtPickedAngle(prev.config, newAngle) } : prev));
       } else {
         if (cfg && newAngle === cfg.angle) {
           return;
@@ -1078,7 +1079,10 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   );
   const handleAnglePickerChange = useCallback(
     (newAngle: number) => {
-      handleAngleChange(newAngle);
+      const shown = activeBoardConfigRef.current;
+      if (!shown || newAngle !== playerShownAngle(shown, getLastPick()?.item.climb)) {
+        handleAngleChange(newAngle);
+      }
       closeAnglePicker();
     },
     [handleAngleChange, closeAnglePicker],
@@ -1196,11 +1200,6 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   gymBoardsRef.current = gymBoards;
   const activeBoardRef = useRef(activeBoard);
   activeBoardRef.current = activeBoard;
-  // Handed to both player surfaces so a climb on a board at this gym offers the
-  // walk (Put on {board}) rather than Switch to {board}. The iPad pane renders
-  // its own PlayDrawer from `playDrawerPaneProps`, so computing this only in the
-  // phone route would leave the pane offering the switch.
-  const reachableBoardKeys = useReachableBoardKeys(activeBoard);
 
   const handleSelectGymWall = useCallback(
     (board: UserBoard) => {
@@ -1584,7 +1583,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
                 boardName={activeBoardConfig.boardName}
                 layoutId={activeBoardConfig.layoutId}
                 climbUuid={anglePicker.climbUuid}
-                currentAngle={activeBoardConfig.angle}
+                currentAngle={playerShownAngle(activeBoardConfig, getLastPick()?.item.climb)}
                 onAngleChange={handleAnglePickerChange}
               />
             ) : null}

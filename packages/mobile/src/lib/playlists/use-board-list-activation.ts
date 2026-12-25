@@ -15,7 +15,8 @@
 // The tapped row is drawn on its own board config, so a tick opens at the
 // angle it was climbed at, as it always has. The drawer only keeps that
 // override when it differs from the active board, and swipes along the track
-// keep it.
+// keep it. On a board model that is nowhere here each climb swiped to is drawn
+// at its own angle instead (`angleFollowsClimb`).
 
 import { useCallback, useMemo, useRef } from 'react';
 import type { Climb as SchemaClimb } from '@boardsesh/shared-schema';

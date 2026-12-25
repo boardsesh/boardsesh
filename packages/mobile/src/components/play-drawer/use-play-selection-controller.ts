@@ -16,6 +16,7 @@ import type {
 import type { QueueActionsContextValue } from '../../providers/queue/queue-contexts';
 import { climbToQueueItem, resolveCommittableQueueItem } from '../../lib/climb-to-queue-item';
 import { toQueueClimb, toQueueClimbs } from '../../lib/climb-types';
+import { climbAtAngle } from '../../lib/boards/board-angle-rule';
 import { getSimilarClimbTapMode, getSwipeNavigationTarget } from './play-drawer-navigation';
 import { drivingWallAtPick, useDrivingWallPickWindow } from './use-climb-change-lights';
 import { shouldArmBusyWallConfirm, type WallLatchExit } from './wall-state';
@@ -75,11 +76,13 @@ type SimilarClimbsTrack = {
    * The climber's stored active board. A committed tap keys the track here,
    * the board the queue checks a track against: an upsized climb, or a tick
    * from another size of the layout, is drawn on a board that is not the
-   * active one, and a track keyed to that board would go dormant at once.
-   * The queue drops strip climbs that do not fit the active board.
+   * active one, and a track keyed there would go dormant at once. The queue
+   * drops strip climbs that do not fit the active board.
    */
   committedBoardKey: string;
   label: string;
+  /** The angle the strip was read for, where the board follows its climbs' own (`climbAtAngle`). */
+  listedAngle?: number;
 };
 /**
  * The #4979 hold (docs/product/current-climb-outside-queue.md, section 6), as the
@@ -667,9 +670,8 @@ export function usePlaySelectionController({
    *
    * It goes the way Next went before the list took over the swipe, so it is
    * bound by the same rules as a swipe: outside a drive it opens the queued
-   * climb as a preview and the wall stays put. Only where a swipe would commit
-   * (driving) does it take the wall, exactly as a queue-sheet tap does. Either way the list's track is left behind, so Next and Previous
-   * walk the queue from there.
+   * climb as a preview and the wall stays put. Only driving takes the wall, as a
+   * queue-sheet tap does. Either way Next and Previous walk the queue from there.
    */
   const continueIntoQueue = useCallback(
     (target: ClimbQueueItem) => {
@@ -709,8 +711,6 @@ export function usePlaySelectionController({
   /**
    * A tap on a similar climb plays from the similar-climbs strip (issue #6665),
    * like a row of any list: swipes walk the strip and stop at its end card.
-   * It used to append the climb to the END of the queue and make it current,
-   * which put everything Up next behind it as History.
    *
    * It is a preview, nothing written, when any of these hold:
    * - a signed-out reader (`getSimilarClimbTapMode`): there is no queue to
@@ -720,15 +720,13 @@ export function usePlaySelectionController({
    * - nobody drives the wall from this phone (#7113: a swipe, Put on board or
    *   Always drive the wall), or a press on the frosted button stopped it;
    * - the player is showing a climb from another board, whose similar climbs
-   *   are on that board too and can't go up on this one. That used to be the
-   *   queue add's cross-board prompt; there is no add any more.
+   *   are on that board too and can't go up on this one.
    * Otherwise (driving) the climb goes up, inserted after the current one and
    * flagged `suggested` like every list play. Driving overrides the crew, never
    * the other board.
    *
    * The displayed climb is read from a ref at tap time, not listed as a dep:
-   * it changes on every player move, and a fresh handler each time would
-   * rebuild every memoized similar-climb row's press handler with it.
+   * a fresh handler on every player move would rebuild every memoized row's.
    */
   const displayedClimbUuidRef = useRef(displayedClimbUuid);
   displayedClimbUuidRef.current = displayedClimbUuid;
@@ -740,17 +738,19 @@ export function usePlaySelectionController({
         getSimilarClimbTapMode(viewer, { inSharedSession: browseByDefault, driving: drivingNow }) === 'preview' ||
         showBoardMismatch ||
         !drivingNow;
+      // A climb that goes up keeps the angle the strip gave it.
+      const listedAngle = previewOnly ? similarTrack.listedAngle : undefined;
       const track = createPlaylistSuggestionSource({
         playlistUuid: `similar:${displayedClimbUuidRef.current ?? similarClimb.uuid}`,
-        activatedClimb: toQueueClimb(similarClimb),
-        climbs: toQueueClimbs(similarClimbs),
+        activatedClimb: toQueueClimb(climbAtAngle(similarClimb, listedAngle)),
+        climbs: toQueueClimbs(similarClimbs.map((climb) => climbAtAngle(climb, listedAngle))),
         boardKey: previewOnly ? similarTrack.boardKey : similarTrack.committedBoardKey,
         label: similarTrack.label,
       });
       clearMirror();
       setIsTickBarActive(false);
       if (previewOnly) {
-        setDrawerPreviewItem(climbToQueueItem(similarClimb));
+        setDrawerPreviewItem(climbToQueueItem(climbAtAngle(similarClimb, listedAngle)));
         setDrawerPreviewSuggestionSource(track);
         // A different climb is on screen now, so it is not the lit one.
         setDrawerPreviewIsWallClimb(false);

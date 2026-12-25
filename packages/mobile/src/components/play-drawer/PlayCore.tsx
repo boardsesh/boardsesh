@@ -141,7 +141,7 @@ import { useBusyWallQuestion } from './use-busy-wall-question';
 import { claimJoinedBrowseNotice, claimSoloBrowseNotice } from './joined-browse-notice';
 import { sharedClimbAction, sharedBoardConfig } from '../../lib/boards/shared-climb';
 import { SharedClimbNotice } from './SharedClimbNotice';
-import { usePreviewRegrade } from './use-preview-regrade';
+import { usePinnedPreview } from './use-pinned-preview';
 import { sharedPreviewAtAngle } from './preview-angle-anchor';
 import { NudgeViewport, useNudgeViewport } from '../../lib/offline-nudges/nudge-viewport';
 import { DeferredSections } from './DeferredSections';
@@ -226,7 +226,7 @@ import { useShareClimbAction } from '../../hooks/use-share-climb-action';
 import { registerPaneWallControl } from './pane-wall-control-store';
 import { useMiniPlayerMirrorsPlayer } from './use-mini-player-mirrors';
 import { isWallPresenceTrusted, usePresenceFresh } from '../../lib/board-presence/presence-freshness';
-import { resolvePlayerAngle } from './player-angle';
+import { resolvePlayerAngle, resolvePlayerBoard } from './player-angle';
 import { activeBoardIsMoonboard } from '../../hooks/use-active-board-is-moonboard';
 import { isMoonboardBoardName, supportsPublicClimbLinks } from '@boardsesh/board-config';
 import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
@@ -360,7 +360,7 @@ export function PlayCore({
   fieldColorOverride,
   swipeDismiss,
   onClose,
-  boardConfig,
+  boardConfig: hostBoard,
   onAngleChange,
   isAngleAdjustable = true,
   onOpenQueue,
@@ -424,6 +424,7 @@ export function PlayCore({
   const [pinnedPreview, setDrawerPreviewItem] = usePrivacyScopedState<ClimbQueueItem | null>(() =>
     initialDrawerPreviewItem(openTarget),
   );
+  const boardConfig = useMemo(() => resolvePlayerBoard(hostBoard, pinnedPreview !== null), [hostBoard, pinnedPreview]);
   const { data: activeBoardForNavigation } = useActiveBoard();
   const shared = !isAnonymous && openTarget?.options?.sharedClimb && pinnedPreview ? openTarget.options : null;
   const sharedWall = useMemo(
@@ -880,10 +881,10 @@ export function PlayCore({
   }, [onSwitchBoard, switchBoardConfig, sharedAction, shared]);
 
   // Everything the DISPLAYED climb is drawn from reads the resolved board. The
-  // selected board's own angle stays behind `activeAngle`: the angle pill and
-  // the angle sheet drive the wall the climber is standing at, not the picture.
+  // angle pill and sheet read `activeAngle`: the wall the climber stands at, not
+  // the picture, unless the board follows each previewed climb's own angle.
   const { boardName, layoutId, sizeId, setIds, angle } = renderBoardConfig;
-  const activeAngle = boardConfig.angle;
+  const activeAngle = boardConfig.angleFollowsClimb ? angle : boardConfig.angle;
   // Always drive the wall drives on this board and in this session (the read
   // `DriveModeWatcher` starts its drive on): Put on board then only drops a
   // stop, and the copy promises driving until the climber stops.
@@ -1695,8 +1696,8 @@ export function PlayCore({
   const otherBoardSpokenLine = otherBoardCaptionInput
     ? spokenCaption(formatBrowseCaption({ kind: 'otherBoard', ...otherBoardCaptionInput }, t) ?? '')
     : null;
-  const regrading = usePreviewRegrade(pinnedPreview, renderBoardConfig, setDrawerPreviewItem);
-  const wallPending = lightbulbPending || (sharedAction === 'put' && regrading);
+  const pinned = usePinnedPreview(pinnedPreview, hostBoard, renderBoardConfig, setDrawerPreviewItem);
+  const wallPending = lightbulbPending || (sharedAction === 'put' && pinned.regrading);
   const playerWallControl = useMemo(
     () =>
       withLayeredWallControl(
@@ -2100,7 +2101,7 @@ export function PlayCore({
     }
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
-  }, [activeAngle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
+  }, [boardConfig.angle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
   // Any change of board ends the switch's hold on the climb, angle or not.
   // Keyed on the drawer's board, never the active board's uuid: the host clears
   // its override a commit after the board changes, and the drawer's board takes
@@ -2146,11 +2147,10 @@ export function PlayCore({
   }, [displayedClimb, boardName, layoutId, showToast, tClimbs]);
 
   // The similar-climbs strip plays as a list (#6665). A preview walks it on the
-  // board the player draws the climb on, which is the board its similar climbs
-  // come from. A committed tap keys it to the stored active board, the board
-  // the queue checks a track against: an upsized climb or a tick from another
-  // size is drawn on a bigger board, and a track keyed there would go dormant
-  // the moment it was set, leaving swipes to walk the queue.
+  // board the player draws the climb on, where its similar climbs come from. A
+  // committed tap keys it to the stored active board: the queue checks a track
+  // against that one, and leaves one keyed to an upsized climb's board unused.
+  const listedAngle = boardConfig.angleFollowsClimb && !climbBoardMismatch ? angle : undefined;
   const similarTrack = useMemo(() => {
     const renderBoardKey = getQueueBoardKey({
       board_name: boardName,
@@ -2169,8 +2169,9 @@ export function PlayCore({
           })
         : renderBoardKey,
       label: t('playView.track.similarClimbs'),
+      listedAngle,
     };
-  }, [boardName, layoutId, sizeId, setIds, activeBoardForNavigation, t]);
+  }, [boardName, layoutId, sizeId, setIds, listedAngle, activeBoardForNavigation, t]);
 
   // `Queue Navigation` for each Next / Previous the climber takes here (#6940).
   const navigationBoardType = activeBoardForNavigation?.boardType;
@@ -2219,10 +2220,10 @@ export function PlayCore({
       return;
     }
     void playNext({
-      item: { uuid: randomUUID(), climb: displayedClimb },
+      item: { uuid: randomUUID(), climb: pinned.queuedClimb ?? displayedClimb },
       queueItemUuid: resolveQueuedSlotUuid(snapshot.queue, displayedQueueSlotUuid),
     });
-  }, [displayedClimb, isAnonymous, getQueueSnapshot, playNext, displayedQueueSlotUuid]);
+  }, [displayedClimb, pinned.queuedClimb, isAnonymous, getQueueSnapshot, playNext, displayedQueueSlotUuid]);
 
   // `Queue Sheet Opened`: the action bar's queue button and the ⋯ menu's row.
   // Both also say what the player showed and how full Up next was (Then-signposts).
@@ -3356,10 +3357,8 @@ export function PlayCore({
     visible: !miniPlayerMirrors && !routeHasOpenWork && !anySheetVisible && boardRenderData !== null,
   });
   const handleDrawerAngleChange = useCallback(
-    (nextAngle: number) => {
-      onAngleChange?.(nextAngle, actionsAnalytics);
-    },
-    [onAngleChange, actionsAnalytics],
+    (nextAngle: number) => (nextAngle === activeAngle ? undefined : onAngleChange?.(nextAngle, actionsAnalytics)),
+    [onAngleChange, actionsAnalytics, activeAngle],
   );
   const routePreview = useMemo(
     () =>
@@ -3636,6 +3635,7 @@ export function PlayCore({
                                     {enhancementsReady ? (
                                       <PlayDrawerActionsMenu
                                         climb={displayedClimb}
+                                        queuedClimb={pinned.queuedClimb}
                                         boardConfig={renderBoardConfig}
                                         queueItemUuid={displayedQueueSlotUuid}
                                         isAuthenticated={isAuthenticated}

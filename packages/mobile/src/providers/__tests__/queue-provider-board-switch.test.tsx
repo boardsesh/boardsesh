@@ -208,12 +208,10 @@ vi.mock('../queue/use-board-continuation-feed', () => ({
 }));
 
 // The gym-sibling roster is a React Query hook and this harness mounts no
-// QueryClient. An empty set means "no other wall in reach", which is exactly the
+// QueryClient. No roster means "no other wall in reach", which is exactly the
 // pre-existing behaviour these tests were written against; the reachable-wall
 // rule has its own coverage in queue-provider-reachable-walls.test.tsx.
-vi.mock('../queue/use-reachable-board-keys', () => ({
-  useReachableBoardKeys: () => new Set<string>(),
-}));
+vi.mock('../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => ({ data: undefined }) }));
 
 // "Start playlist" runs the real activation hook against the real provider.
 // Only the shared React hook is stubbed (the replace path never calls it; the

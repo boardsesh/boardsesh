@@ -38,10 +38,13 @@ import { useShareClimb } from '../../hooks/use-share-climb';
 import { track } from '../../lib/analytics';
 import { useSprayWallIsArchived } from '../../lib/spray/use-spray-wall-archive';
 import { useDeleteClimbAction, type RequestDeleteClimb } from './use-delete-climb-action';
+import type { ClimbActionsFavoriteControl, ClimbActionsMirrorControl } from './climb-action-controls';
 
 import { resolveTickMirror } from '../../lib/queue-mirror-orientation';
 import { buildClimbMenuItems, climbAuroraAppUrl } from './climb-menu-items';
 import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
+
+export type { ClimbActionsFavoriteControl, ClimbActionsMirrorControl };
 
 export type ClimbActionId =
   | 'queue'
@@ -83,27 +86,10 @@ export type ClimbActionItem = {
  */
 export type ClimbActionsAnalyticsSource = 'play_drawer_menu' | 'mini_player_menu';
 
-/**
- * A favourite the caller already owns. The player's heart keeps an optimistic
- * override over the server's answer; a menu row reading the server alone would
- * show the opposite state for the second after a tap, and a tap there would
- * leave the heart beside it stale.
- */
-export type ClimbActionsFavoriteControl = {
-  isFavorited: boolean;
-  /** Runs instead of the hook's own mutation. The caller tracks the toggle. */
-  onToggle: () => void;
-};
-
-/** The player's mirror toggle, for its ⋯ row while the bar's button is switched off. */
-export type ClimbActionsMirrorControl = {
-  isMirrored: boolean;
-  /** The same toggle the bar's button runs, shared-session orientation included. */
-  onToggle: () => void;
-};
-
 export type UseClimbActionsArgs = {
   climb: Climb | null;
+  /** What Play next and Add to queue take, where it isn't `climb` as shown (`useItemAsQueued`). */
+  queuedClimb?: Climb | null;
   boardConfig: BoardConfig | null;
   /**
    * The exact queue slot this menu was opened for, when the source is a queue
@@ -197,6 +183,7 @@ export type UseClimbActionsArgs = {
 
 export function useClimbActions({
   climb,
+  queuedClimb,
   boardConfig,
   queueItemUuid,
   currentUserId,
@@ -412,14 +399,14 @@ export function useClimbActions({
         // matches by climb instead, so the copy already in Up next moves rather
         // than a second copy landing.
         void playNext({
-          item: { uuid: randomUUID(), climb },
+          item: { uuid: randomUUID(), climb: queuedClimb ?? climb },
           queueItemUuid: resolveQueuedSlotUuid(getQueueSnapshot().queue, queueItemUuid),
         });
         after();
       },
       queue: () => {
         // Same fire-and-forget shape as Play next above.
-        void addToQueue({ uuid: randomUUID(), climb });
+        void addToQueue({ uuid: randomUUID(), climb: queuedClimb ?? climb });
         after();
       },
       openQueue: () => {
@@ -644,6 +631,7 @@ export function useClimbActions({
     playNext,
     setCurrentClimb,
     findReplayFromHereItem,
+    queuedClimb,
     getQueueSnapshot,
     toggleFavoriteMutate,
     bluetoothConnected,

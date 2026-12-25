@@ -53,7 +53,7 @@ import { useNativeTabContentInsetLeft, useNativeTabContentInsetRight } from '../
 import { MiniPlayerActionsMenu } from './MiniPlayerActionsMenu';
 import { resolveClimbRenderBoard } from '../../lib/boards/climb-render-board';
 import { isQuantumClimbTarget } from '../../hooks/use-climb-target-availability';
-import { resolvePlayerAngle } from '../play-drawer/player-angle';
+import { playerShownAngle, resolvePlayerAngle } from '../play-drawer/player-angle';
 import { usePaneWallControl } from '../play-drawer/pane-wall-control-store';
 import { PaneWallControlBulb } from './PaneWallControlBulb';
 import { useAuth } from '../../providers/auth-provider';
@@ -227,7 +227,7 @@ export function NativeAccessoryClimbRow({
   const playerAngle = playDrawerPaneProps
     ? resolvePlayerAngle({
         isAngleAdjustable: playDrawerPaneProps.isAngleAdjustable,
-        angle: playDrawerPaneProps.boardConfig.angle,
+        angle: playerShownAngle(playDrawerPaneProps.boardConfig, pick?.item.climb),
       })
     : null;
   const angleAdjustable = playerAngle !== null;

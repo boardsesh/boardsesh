@@ -132,6 +132,31 @@ names Put on board's drive length (or Until I stop) instead.
 Changing the angle keeps a default preview and regrades it instead of restoring the
 committed climb underneath it.
 
+A list that mixes boards, opened while your own board is a different one, shows a preview on the
+climb's own board. If that board is nowhere here, so the climb can only be looked at, each climb is
+drawn, graded and ticked at its own angle, on every swipe in both directions
+(`BoardConfig.angleFollowsClimb`, `src/lib/boards/board-angle-rule.ts`). Before this, every climb
+swiped to kept the first one's angle, so a send could be logged at the wrong one.
+
+- **Picking an angle** in the angle sheet ends it for the preview: the picked angle holds for the
+  climbs swiped to after it, as an angle picked on any board does. Opening a climb from the list
+  starts over.
+- **What keeps the angle it opened at**: a climb without an angle, and every climb on a spray wall.
+- **Around the player**: the MiniPlayer's ⏮ ⏭, tick and angle pill follow the same rule. A similar
+  climb of the same board is shown at the angle its strip was read for (`climbAtAngle`). Further
+  playlist pages are asked for as the list's own rows are (`playlistPageAngle`).
+- **A climb logged twice**: a logbook's list holds each climb once, as its newest log. The row you
+  tap takes that place, so swiping on and back returns to the angle you tapped.
+
+Anything that can go up on a wall from here keeps the old behaviour, the first climb's angle on every
+swipe included (`previewOnlyLooks`): a climb that needs a bigger size of your own board, a board your
+gym also has, any other board while the gym's list isn't loaded or is private, and every
+list while no board is picked. So nothing a wall, the queue or a crew records changed. It is asked
+again while the player is open: switch to the climb's board and the preview holds the angle it was opened at. Play next and Play
+last from a preview that follows its climbs still queue the climb at that angle too
+(`use-pinned-preview.ts`). Climbs from the queue, lists on your own board and shared links keep one
+board angle.
+
 The retired switches were called "Light problems when tapping the list" and "Light problems on
 swipe" until 2026-10-24. The lighting group also contains **Tapping a playlist loads it into my
 queue** (`playlistTapLoadsQueue`), default off. Outside a drive it still leaves the wall alone:
@@ -970,6 +995,7 @@ Post this page in Discord before filing F1 to F6, and ask @brownbeagle whether i
 | `packages/shared/play-view/src/track-label.ts`, `src/components/play-drawer/track-end.ts` | The top bar's "Projects · 4 of 23" and "Up next · 1 of 3 · then Projects", and the end card model. |
 | `src/components/play-drawer/then-signposts.ts`, `use-then-signposts.ts`; `resolveStepTrack`, `stepCrossesIntoList`, `upNextHandsBackToList`, `countUpNextBeforeList` in `queue-navigation.ts` | The then-signposts: "Up next first", the preview note, the crossing tick and announcement, the board's spoken value, and the walk `Queue Navigation` reports. |
 | `src/lib/playlists/use-playlist-activation.ts`                         | Every list tap: wrong board, preview (outside a drive), replace, insert.                            |
+| `src/lib/boards/board-angle-rule.ts`                                    | Which angle a preview on another board is drawn at: each climb's own where it can only be looked at, until one is picked. |
 | `src/lib/playlists/use-board-list-activation.ts`, `use-tick-list-activation.ts`, `loaded-list-pages.ts` | Lists whose rows carry their own board (logbook, sessions, profile climbs, session cards, Record history): the tapped row's board and angle, and paging a track through the screen's own query. |
 | `src/components/play-drawer/use-play-selection-controller.ts`          | Opens without a track (notifications, deep links, the climb route's hand-off) and the similar-climbs tap.    |
 | `src/components/play-drawer/play-drawer-navigation.ts`                 | Whether a swipe stays a preview or commits.                                                                    |
