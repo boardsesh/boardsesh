@@ -136,6 +136,23 @@ describe('smart playlist views (#6651)', () => {
     client.clear();
   });
 
+  // Its rows are graded at the wall's angle, so a board switch is another read.
+  it('always sends the active board for Climb later, and reads again on another board', async () => {
+    const execute = vi.fn().mockResolvedValue(smartPage(['saved']));
+    const { wrapper } = renderWithAdapter(execute);
+    const { result, rerender } = renderHook(
+      ({ activeBoardInput }) =>
+        useSmartPlaylist({ smartPlaylistType: 'CLIMB_LATER', userId: 'climber', activeBoardInput }),
+      { wrapper, initialProps: { activeBoardInput: KILTER } },
+    );
+    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    expect(sentInput(execute, 0)).toMatchObject({ type: 'CLIMB_LATER', ...KILTER });
+    expect(sentInput(execute, 0)).not.toHaveProperty('view');
+    rerender({ activeBoardInput: { ...KILTER, activeAngle: 25 } });
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
+    expect(sentInput(execute, 1)).toMatchObject({ activeAngle: 25 });
+  });
+
   it('sends the view with the active board, and keys the view and the board', async () => {
     const execute = vi.fn(async () => smartPage(['a']));
     const { client, wrapper } = renderWithAdapter(execute);

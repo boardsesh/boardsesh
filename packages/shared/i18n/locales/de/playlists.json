@@ -201,7 +201,29 @@
       },
       "climbLater": {
         "title": "Später klettern",
-        "description": "Boulder, zu denen du zurückkommen willst."
+        "description": "Boulder, zu denen du zurückkommen willst.",
+        "empty": {
+          "title": "Nichts für später gespeichert",
+          "supporting": "Boulder, die du für später speicherst, warten hier, bis du sie toppst.",
+          "sentTitle": "Du hast alle gespeicherten Boulder getoppt",
+          "sentSupporting": "Löschst du eine Begehung, kommt ihr Boulder zurück.",
+          "notOnPhoneTitle": "Deine gespeicherten Boulder sind nicht auf diesem Handy"
+        },
+        "notOnPhone_one": "1 gespeicherter Boulder ist nicht auf diesem Handy. Lade sein Board herunter, dann siehst du ihn auch ohne Netz.",
+        "notOnPhone_other": "{{count}} gespeicherte Boulder sind nicht auf diesem Handy. Lade ihre Boards herunter, dann siehst du sie auch ohne Netz.",
+        "savedAt": "Gespeichert bei {{angle}}°",
+        "clear": {
+          "action": "Liste leeren",
+          "title_one": "Deinen Boulder aus „Später klettern“ entfernen?",
+          "title_other": "Alle {{count}} Boulder aus „Später klettern“ entfernen?",
+          "titleUnknown": "Alle Boulder aus „Später klettern“ entfernen?",
+          "message": "Deine Likes und dein Routenbuch bleiben.",
+          "messageWithSent_one": "Dabei ist 1, den du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
+          "messageWithSent_other": "Dabei sind {{count}}, die du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
+          "done": "„Später klettern“ ist wieder leer",
+          "needsConnection": "Zum Leeren der Liste brauchst du Netz. Deine Boulder sind noch gespeichert.",
+          "failed": "Die Liste wurde nicht geleert. Deine Boulder sind noch gespeichert."
+        }
       },
       "crowdFavorites": {
         "title": "Publikumslieblinge",

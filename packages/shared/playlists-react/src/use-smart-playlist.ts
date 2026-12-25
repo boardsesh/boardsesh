@@ -63,8 +63,8 @@ export function smartPlaylistQueryKey({
 
 /**
  * The geometry segment: the active board, angle included (a view's progress and
- * rating filters read the ticks at it), or null without one. Only a request with
- * a view sends it, so only that request's key carries it.
+ * rating filters read the ticks at it), or null without one. Only a request that
+ * sends it carries it in its key.
  */
 export function smartPlaylistGeometryKey(activeBoardInput: SmartPlaylistActiveBoardInput | undefined): string | null {
   if (!activeBoardInput?.activeBoardName) {
@@ -92,7 +92,10 @@ export type UseSmartPlaylistOptions = {
    * active-board fields, exactly as before views.
    */
   view?: PlaylistClimbsView;
-  /** The active board the view's active-board filters read. Sent only with a view. */
+  /**
+   * The active board the view's active-board filters read. Sent only with a view,
+   * and always for Climb later: its rows are graded at the wall's angle.
+   */
   activeBoardInput?: SmartPlaylistActiveBoardInput;
   /** True while the token is still resolving — disables the query until ready. */
   tokenLoading?: boolean;
@@ -137,8 +140,10 @@ export function useSmartPlaylist({
   const adapter = usePlaylistsAdapter();
   const executeGraphQL = executeGraphQLOverride ?? adapter.executeGraphQL;
 
-  // The active board rides along only with a view, so only then is it in the key.
-  const geometryKey = view ? smartPlaylistGeometryKey(activeBoardInput) : null;
+  // The active board rides along only with a view (or on Climb later), so only
+  // then is it in the key.
+  const sendsActiveBoard = !!view || smartPlaylistType === 'CLIMB_LATER';
+  const geometryKey = sendsActiveBoard ? smartPlaylistGeometryKey(activeBoardInput) : null;
   const queryKey = useMemo(
     () => smartPlaylistQueryKey({ smartPlaylistType, userId, boardUuid, sizeId, angle, geometry: geometryKey, view }),
     [smartPlaylistType, userId, boardUuid, sizeId, angle, geometryKey, view],
@@ -178,7 +183,8 @@ export function useSmartPlaylist({
         ...(boardUuid ? { boardUuid } : {}),
         // Nothing new without a view: the default request is the one sent
         // before views existed, which an older backend still answers.
-        ...(view ? { ...activeBoardInput, view } : {}),
+        ...(sendsActiveBoard ? activeBoardInput : {}),
+        ...(view ? { view } : {}),
       };
       const response = await executeGraphQL<GetSmartPlaylistQueryResponse, { input: GetSmartPlaylistInput }>(
         GET_SMART_PLAYLIST,

@@ -51,6 +51,7 @@ export type ClimbMenuGroups = readonly (readonly PlayDrawerMenuRowId[])[];
  * player:
  *
  * - `editEntry`: a logbook-only row.
+ * - `climbLater`: only a row of the Climb later list offers it.
  *
  * `tick` is offered only while the bar puts Log away (a timed block in wall
  * button mode, #7000).
