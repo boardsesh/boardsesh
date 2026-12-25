@@ -269,7 +269,7 @@ private func heardSound(_ url: URL) async throws -> (begins: Double, first: Doub
     return (begins ?? .infinity, first ?? .infinity, last ?? .infinity)
 }
 
-/// Cancel while the export runs. It ends, says so, and leaves nothing behind.
+/// Cancel ends a cut without AVFoundation, and a running export stops and leaves nothing behind.
 func testCancel() async throws {
     let folder = try scratchFolder("cancel")
     let output = folder.appendingPathComponent("video-cut")
@@ -280,8 +280,9 @@ func testCancel() async throws {
         sourceUri: clip.absoluteString, start: 0, end: 4, muted: false, sourceRoots: [folder], outputFolder: output,
         maxBytes: roomyLimit, frame: VideoFrame(width: 1080, height: 1920, fills: true, focus: .zero),
         opening: VideoOpening(imageUri: card.absoluteString, seconds: 10))
-    for share in [0, 0.2] {
-        let job = VideoCutJob()
+    func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: output.path) }
+    func cancel(at share: Double, _ exports: DispatchQueue) async {
+        let job = VideoCutJob(exports: exports)
         let cancelled = Moment()
         let got = await code {
             _ = try await job.run(request) { done in
@@ -292,7 +293,25 @@ func testCancel() async throws {
         let wait = cancelled.elapsed
         expect(got == "ERR_CANCELLED", "cancel at \(share) gave \(got)")
         expect(wait < 5, "a cancelled cut ended after \(wait) seconds")
-        let left = try FileManager.default.contentsOfDirectory(atPath: output.path)
+    }
+
+    // An export that doesn't get to start. A cut that waits for it never ends, and `run` fails this test for that.
+    let stuck = DispatchQueue(label: "stuck")
+    stuck.suspend()
+    await cancel(at: 0, stuck)
+    stuck.resume()
+    stuck.sync {}
+    let early = try files()
+    expect(early.isEmpty, "a cut that was cancelled before its export started wrote \(early)")
+
+    for share in [0, 0.2] {
+        let exports = DispatchQueue(label: "exports")
+        await cancel(at: share, exports)
+        // The export stops, and deletes its file, just after the cut has ended.
+        exports.sync {}
+        let stopped = Date()
+        while !(try files().isEmpty), Date().timeIntervalSince(stopped) < 5 { try await Task.sleep(nanoseconds: 10_000_000) }
+        let left = try files()
         expect(left.isEmpty, "a cancelled cut left \(left)")
     }
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
@@ -409,13 +428,18 @@ func testOpening() async throws {
         AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
     ])
-    for start in [0, 3.25] {
-        let (bright, _) = try await cut(hdr, start, start + 0.5, behind: 1)
-        guard let first = bright.times.firstIndex(where: { $0 > 0.998 }) else { return expect(false, "no clip at all") }
+    // The last cut has a hidden frame 0.4 ms before the clip, as above. That can cost the clip its first frame.
+    for (start, seconds) in [(0, 1), (3.25, 1), (1, 1.0004)] {
+        let (bright, _) = try await cut(hdr, start, start + 0.5, behind: seconds)
+        guard let first = bright.times.indices.first(where: { !bright.colour($0, 0.375, 0.5).isNear(.violet) }) else {
+            return expect(false, "no clip at all")
+        }
+        expect(abs(bright.times[first] - seconds) < 0.035, "the HDR clip starts at \(bright.times[first])")
         expectCard(bright, first - 1)
-        expect(bright.colour(first, 0.5, 0.05).isNear(bright.colour(first + 1, 0.5, 0.05), within: 3),
-               "an HDR clip opens on \(bright.colour(first, 0.5, 0.05)), then \(bright.colour(first + 1, 0.5, 0.05))")
-        expect(!bright.colour(first, 0.375, 0.5).isNear(.violet), "the opening is still up when the HDR clip starts")
+        for index in first..<(first + 3) {
+            let (now, next) = (bright.colour(index, 0.5, 0.05), bright.colour(index + 1, 0.5, 0.05))
+            expect(now.isNear(next, within: 3), "frame \(index - first) of an HDR clip is \(now), then \(next)")
+        }
     }
 
     let kept = try FileManager.default.contentsOfDirectory(atPath: output.path).count

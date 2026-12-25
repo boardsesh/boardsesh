@@ -57,7 +57,7 @@ function fakePhone() {
     cut: (request, options) =>
       new Promise((resolve, reject) => {
         const { signal } = options as Required<VideoCutOptions>;
-        // As the real one: an abort settles once the work has stopped.
+        // As the real one: an abort settles a moment later, on iOS before the work has quite stopped.
         signal.addEventListener('abort', () => queueMicrotask(() => reject(cutError('ERR_CANCELLED'))));
         const done = () => resolve(phone.copy);
         goes.push({ request, options: options as Required<VideoCutOptions>, done, fail: reject });

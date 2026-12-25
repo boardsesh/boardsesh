@@ -100,7 +100,12 @@ final class VideoCutJob: @unchecked Sendable {
     private var exporting: AVAssetExportSession?
     private var waiting: CheckedContinuation<Void, Never>?
     /// Starts and stops the export, one after the other: AVFoundation ignores a cancel that lands before the start.
-    private let exports = DispatchQueue(label: "com.boardsesh.video-cut")
+    private let exports: DispatchQueue
+
+    /// Every cut has a queue of its own: a start that hangs must not hold up the next cut.
+    init(exports: DispatchQueue = DispatchQueue(label: "com.boardsesh.video-cut")) {
+        self.exports = exports
+    }
 
     /// Never waits for AVFoundation, because JS calls this on its own thread. We have seen a start take 14 seconds.
     func cancel() {
