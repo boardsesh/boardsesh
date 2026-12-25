@@ -1061,8 +1061,9 @@ skipped.
 
 With a usable baseline, changes confined to direct `scripts/__tests__/*.test.ts` suites do not
 select a production deploy target. Tests outside that directory keep their explicit exclusions.
-The exclusion applies per file: runtime changes in the same commit still deploy, and changes to
-the production workflow or its detector still select every target.
+Files under `.github/` do not select the website either, except the two actions that redeploy the
+Railway services. The exclusion applies per file: runtime changes in the same commit still deploy,
+and changes to the production workflow or its detector still select every target.
 
 ## The failure mode: a run that holds the group without running
 
