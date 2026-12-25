@@ -37,20 +37,28 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
     'The trim must end after it starts and keep at most 61 seconds',
   );
 
-const Note = z.string().nullish().transform(normalizeReportNote);
+/**
+ * Without NULs, which Postgres refuses. One in a note would lose the report, and the
+ * failed query goes to the error log with everything in it, also who reported whom.
+ */
+export const ReportNoteSchema = z
+  .string()
+  .nullish()
+  .transform((note) => normalizeReportNote(note?.replaceAll('\0', '')));
 export const ReportReasonSchema = z.enum(CLIMB_VIDEO_REPORT_REASONS);
 
 // The length of a note, and what "something else" needs, are the same as for the
 // reports about boards and gyms.
+export const saysWhatIsWrong = ({ reason, note }: { reason: string; note: string | null }) =>
+  reportNoteProblem(reason.toLowerCase(), note) === null;
+export const SAY_WHAT_IS_WRONG = 'Say what is wrong, in 10 to 500 characters';
+
 export const ReportClimbVideoSchema = z
-  .object({ id: ClimbVideoIdSchema, reason: ReportReasonSchema, note: Note })
-  .refine(
-    ({ reason, note }) => reportNoteProblem(reason.toLowerCase(), note) === null,
-    'Say what is wrong, in 10 to 500 characters',
-  );
+  .object({ id: ClimbVideoIdSchema, reason: ReportReasonSchema, note: ReportNoteSchema })
+  .refine(saysWhatIsWrong, SAY_WHAT_IS_WRONG);
 
 export const AppealClimbVideoSchema = z
-  .object({ id: ClimbVideoIdSchema, note: Note })
+  .object({ id: ClimbVideoIdSchema, note: ReportNoteSchema })
   .refine(({ note }) => reportNoteProblem('appeal', note) === null, 'A note can have 500 characters');
 
 export type PostedClip = z.infer<typeof PostClimbVideoInputSchema>;

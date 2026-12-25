@@ -2575,6 +2575,66 @@ export type ClimbVideoUpload = {
   urls: Array<Scalars['String']['output']>;
 };
 
+/** One climber's report of another. For admins. */
+export type ClimberReport = {
+  __typename?: 'ClimberReport';
+  /** What an admin did about it. Only admins read it. */
+  adminNote?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  /** The name the reporter saw. Null when it is still the same, or when there was none. */
+  nameThen?: Maybe<Scalars['String']['output']>;
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<ClimberReportDecision>;
+  /** The climber has another picture since, or none any more. The old one is not kept. */
+  pictureChanged: Scalars['Boolean']['output'];
+  reason: ClimberReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type ClimberReportDecision =
+  /** Needs a note about what was done. Nothing else keeps that. */
+  'DEALT_WITH' | 'NOTHING_TO_DO';
+
+/** What is wrong with a climber, the gravest first. */
+export type ClimberReportReason =
+  /** Bullying or threats. */
+  | 'BULLYING'
+  /** A name or a picture that isn't OK. */
+  | 'NAME_OR_PICTURE'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Pretending to be somebody else. */
+  | 'PRETENDING';
+
+/** A climber with a report that waits for an admin. */
+export type ClimberReviewItem = {
+  __typename?: 'ClimberReviewItem';
+  climber: ClimbVideoClimber;
+  /** An admin stopped this climber posting videos. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<ClimberReport>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type ClimberReviewPage = {
+  __typename?: 'ClimberReviewPage';
+  items: Array<ClimberReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every climber who waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
+};
+
 /**
  * One order as an administrator sees it: the buyer's own view, plus the three
  * fields that view deliberately withholds.
@@ -7702,6 +7762,13 @@ export type Mutation = {
    * least 10 for OTHER.
    */
   reportClimbVideo: Scalars['Boolean']['output'];
+  /**
+   * Report a climber. Only admins learn of it, and nothing changes for anybody.
+   * While a report of theirs waits, another one changes nothing and is true as well.
+   * BAD_USER_INPUT for yourself, NOT_FOUND for an account whose profile the caller
+   * cannot open. A note has at most 500 characters, and at least 10 for OTHER.
+   */
+  reportClimber: Scalars['Boolean']['output'];
   /** Report a problem with a gym listing. Same rules as reportBoard. */
   reportGym: DirectoryReportSubmitResult;
   /**
@@ -7833,6 +7900,13 @@ export type Mutation = {
    * told, for TAKE_DOWN. Without it that is the gravest of the reports.
    */
   resolveClimbVideoReports: Scalars['Boolean']['output'];
+  /**
+   * For admins. Answers the reports about this climber that wait, up to the one the
+   * admin saw last. Later ones keep waiting, and so does the climber then.
+   * CLIMBER_REPORTS_CHANGED when none of them waits any more: load the queue again.
+   * DEALT_WITH needs a note, at most 500 characters.
+   */
+  resolveClimberReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
@@ -9012,6 +9086,13 @@ export type MutationReportClimbVideoArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportClimberArgs = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: ClimberReportReason;
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportGymArgs = {
   input: ReportGymInput;
 };
@@ -9119,6 +9200,14 @@ export type MutationResolveClimbVideoReportsArgs = {
   id: Scalars['ID']['input'];
   reason?: InputMaybe<ClimbVideoReportReason>;
   revision: Scalars['Int']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveClimberReportsArgs = {
+  climberId: Scalars['ID']['input'];
+  decision: ClimberReportDecision;
+  note?: InputMaybe<Scalars['String']['input']>;
+  upTo: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11786,6 +11875,11 @@ export type Query = {
   /** Videos on a climb: your own that are not ready first, then the newest. At most 50. */
   climbVideos: Array<ClimbVideo>;
   /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never the admin
+   * who asks: a report about them waits for another one.
+   */
+  climberReports: ClimberReviewPage;
+  /**
    * Everything Boardsesh sells a CNC build pack for, with prices and the
    * manufacturing choices each wall allows. Public: the configurator renders
    * this before anyone signs in.
@@ -13024,6 +13118,12 @@ export type QueryClimbVideoReportsArgs = {
 export type QueryClimbVideosArgs = {
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimberReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -18614,6 +18714,11 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoReviewPage: ResolverTypeWrapper<ClimbVideoReviewPage>;
   ClimbVideoState: ClimbVideoState;
   ClimbVideoUpload: ResolverTypeWrapper<ClimbVideoUpload>;
+  ClimberReport: ResolverTypeWrapper<ClimberReport>;
+  ClimberReportDecision: ClimberReportDecision;
+  ClimberReportReason: ClimberReportReason;
+  ClimberReviewItem: ResolverTypeWrapper<ClimberReviewItem>;
+  ClimberReviewPage: ResolverTypeWrapper<ClimberReviewPage>;
   CncAdminOrder: ResolverTypeWrapper<CncAdminOrder>;
   CncArtworkInput: CncArtworkInput;
   CncArtworkKind: CncArtworkKind;
@@ -19486,6 +19591,9 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoReviewItem: ClimbVideoReviewItem;
   ClimbVideoReviewPage: ClimbVideoReviewPage;
   ClimbVideoUpload: ClimbVideoUpload;
+  ClimberReport: ClimberReport;
+  ClimberReviewItem: ClimberReviewItem;
+  ClimberReviewPage: ClimberReviewPage;
   CncAdminOrder: CncAdminOrder;
   CncArtworkInput: CncArtworkInput;
   CncArtworkRules: CncArtworkRules;
@@ -21567,6 +21675,46 @@ export type ClimbVideoUploadResolvers<
   state?: Resolver<ResolversTypes['ClimbVideoState'], ParentType, ContextType>;
   uploadedParts?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
   urls?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimberReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimberReport'] = ResolversParentTypes['ClimberReport'],
+> = ResolversObject<{
+  adminNote?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  nameThen?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  note?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['ClimberReportDecision']>, ParentType, ContextType>;
+  pictureChanged?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['ClimberReportReason'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimberReviewItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimberReviewItem'] = ResolversParentTypes['ClimberReviewItem'],
+> = ResolversObject<{
+  climber?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  postingStopped?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['ClimberReport']>, ParentType, ContextType>;
+  upTo?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  waitingReports?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  waitingSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimberReviewPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimberReviewPage'] = ResolversParentTypes['ClimberReviewPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['ClimberReviewItem']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -24838,6 +24986,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReportClimbVideoArgs, 'id' | 'reason'>
   >;
+  reportClimber?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportClimberArgs, 'reason' | 'userId'>
+  >;
   reportGym?: Resolver<
     ResolversTypes['DirectoryReportSubmitResult'],
     ParentType,
@@ -24950,6 +25104,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResolveClimbVideoReportsArgs, 'decision' | 'id' | 'revision'>
+  >;
+  resolveClimberReports?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveClimberReportsArgs, 'climberId' | 'decision' | 'upTo'>
   >;
   resolveDirectoryReport?: Resolver<
     ResolversTypes['DirectoryReport'],
@@ -27021,6 +27181,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryClimbVideosArgs, 'boardName' | 'climbUuid'>
+  >;
+  climberReports?: Resolver<
+    ResolversTypes['ClimberReviewPage'],
+    ParentType,
+    ContextType,
+    Partial<QueryClimberReportsArgs>
   >;
   cncCatalog?: Resolver<ResolversTypes['CncCatalog'], ParentType, ContextType>;
   cncComputation?: Resolver<
@@ -30036,6 +30202,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbVideoReviewItem?: ClimbVideoReviewItemResolvers<ContextType>;
   ClimbVideoReviewPage?: ClimbVideoReviewPageResolvers<ContextType>;
   ClimbVideoUpload?: ClimbVideoUploadResolvers<ContextType>;
+  ClimberReport?: ClimberReportResolvers<ContextType>;
+  ClimberReviewItem?: ClimberReviewItemResolvers<ContextType>;
+  ClimberReviewPage?: ClimberReviewPageResolvers<ContextType>;
   CncAdminOrder?: CncAdminOrderResolvers<ContextType>;
   CncArtworkRules?: CncArtworkRulesResolvers<ContextType>;
   CncArtworkValidation?: CncArtworkValidationResolvers<ContextType>;

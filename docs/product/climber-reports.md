@@ -1,0 +1,101 @@
+# Reporting a climber
+
+Any signed-in climber can report another one: for a name or a picture, for bullying, for pretending to be
+somebody else. An admin looks, does what is needed, and answers. This page covers the backend. Issue
+[#9121](https://github.com/boardsesh/boardsesh/issues/9121).
+
+A report hides nobody. Whoever wants somebody out of their sight [blocks them](blocking.md), and the two go
+together well. Videos, climbs, boards and gyms have reports of their own:
+[videos](video-moderation.md), [climbs](climb-moderation.md), [boards and gyms](directory-reports.md).
+
+## The reasons
+
+| Reason | What the climber picks |
+|---|---|
+| `NAME_OR_PICTURE` | A name or picture that isn't OK |
+| `BULLYING` | Bullying or threats |
+| `PRETENDING` | Pretending to be someone else |
+| `OTHER` | Something else, with a note of at least 10 characters |
+
+A note has at most 500 characters. The rules for it are those of the board and gym reports
+(`@boardsesh/directory-moderation`).
+
+## What a report does
+
+It puts the climber in the admins' queue. **Nothing else, and no number of reports changes that.** Their name,
+picture, climbs, logs and videos stay where they are for everybody, the reporter included. A video can be hidden
+first and looked at later. Doing that to a person would hand every group of friends a way to make somebody
+disappear.
+
+- **One report waits per pair.** Reporting the same climber again while it waits answers true and changes nothing.
+  After an answer a new report counts, because a person can do something new.
+- Five reports a minute and ten a day.
+- Somebody you block can be reported, and so can somebody with a private profile.
+- Yourself: `BAD_USER_INPUT`.
+- An account that isn't there and one that blocks you get the same `NOT_FOUND`, after the same work. A report must
+  not tell who blocks you, and neither must the time it takes. So somebody who blocks you can't be reported in the
+  app: write to `legal@boardsesh.com`.
+
+The name and the address of the picture are kept with the report, as the reporter saw them. A name can be
+changed before an admin looks. The old picture itself is gone by then, because a new one overwrites it, so all we can
+say is that there is another one since.
+
+## For admins
+
+Global admins only. An admin of one board type doesn't count.
+
+1. `climberReports` has one item per climber, the longest waiting first. It shows their name and picture now, the
+   reports with who made them, and what we answered before. At most 50 reports: the ones that wait, oldest first, and
+   then the newest answered.
+2. `resolveClimberReports` answers what waits for one climber: `NOTHING_TO_DO` or `DEALT_WITH`. The second needs a
+   note about what was done, up to 500 characters. That note is the only record of it, and only admins read it.
+
+An admin sends `upTo`, the last waiting report they saw. Reports after it keep waiting, so nobody answers one they
+never read. That goes for the ones over 50 as well: the climber is still in the queue then, with the rest. When nothing up to there waits any more, the answer is `CLIMBER_REPORTS_CHANGED`: another admin was first, or
+the account is gone. Reports about one climber are written one at a time, so none can turn up below that number later.
+
+**An admin never sees a report about themselves.** It isn't in their queue or in its count, and answering it is
+`NOT_FOUND` whether there is one or not. Another admin has to do it. With only one admin it waits in the
+`climber_reports` table, and nobody hears of it.
+
+What an admin can do about a climber today:
+
+- Stop them posting videos (`setClimbVideoPosting`). The item says when that is so already.
+- Take down [a video](video-moderation.md#for-admins) or hide [a climb](climb-moderation.md).
+
+There is no way yet to take away a name or a picture, to freeze an account or to delete somebody else's comment.
+
+## What people hear
+
+Each reporter gets `climber_report_answered` in the feed, and live in an open app. It is the same for both answers and
+says only that we looked. What we did stays with the admins, also towards the reporter: it is about somebody else's
+account. There is no push. An app that doesn't know the type shows its general line.
+
+The notice has no actor. Its `entityId` is the climber it is about, and it has no entity type.
+
+## Who learns what
+
+| | Admins | The reported climber | The reporter |
+|---|---|---|---|
+| That there is a report | Yes | Never | Their own |
+| Who reported, how many, the notes | Yes | Never | Never |
+| That we looked | Yes | Never | Yes |
+| What we did | Yes | Only by what it does | Never |
+
+The log says `Climber reported` with the climber and the reason, never who reported it. Nothing is counted in
+analytics. The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
+finds a report in their own export can often guess who made it.
+
+**Deleting an account.** The reports about a climber go with their account, and whoever waited for an answer hears
+nothing. The reports somebody made stay without their name, and so do the answers an admin gave.
+
+## Where it is
+
+| | |
+|---|---|
+| Table | `packages/db/src/schema/app/climber-reports.ts` |
+| GraphQL | `packages/shared-schema/src/schema/climber-reports.ts` |
+| Reporting | `packages/backend/src/graphql/resolvers/climber-reports/report.ts` |
+| Queue and answers | `packages/backend/src/graphql/resolvers/climber-reports/review.ts` |
+| Notices | `packages/backend/src/services/report-answers/notices.ts` |
+| Tests | `climber-reports` and `climber-report-review` in `packages/backend/src/__tests__` |

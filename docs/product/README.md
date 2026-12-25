@@ -26,6 +26,7 @@ a production rollout or a physical-device result.
 | [Everyone's logs on a climb](climb-logs.md) | `climb-logs.md` |
 | [Climb moderation: reporting and hiding climbs](climb-moderation.md) | `climb-moderation.md` |
 | [Climb view options](climb-view-options.md) | `climb-view-options.md` |
+| [Reporting a climber](climber-reports.md) | `climber-reports.md` |
 | [CNC build packs](cnc-packs.md) | `cnc-packs.md` |
 | [Compare tries](compare-tries.md) | `compare-tries.md` |
 | [The current climb outside the queue (F3)](current-climb-outside-queue.md) | `current-climb-outside-queue.md` |

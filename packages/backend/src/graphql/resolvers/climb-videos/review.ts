@@ -29,7 +29,7 @@ import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
 import { refusal } from './access';
 import { ClimbVideoIdSchema, ReportReasonSchema } from './input';
-import { describeClimber, describeVideo, selectVideos } from './list';
+import { accountFields, describeClimber, describeVideo, selectVideos } from './list';
 
 const PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
@@ -40,14 +40,6 @@ const writeCursor = ({ reviewSince, id }: HostedBetaRow) =>
   Buffer.from([reviewSince!.toISOString(), id].join(' ')).toString('base64url');
 const readCursor = (cursor: string) =>
   validateInput(CursorSchema, Buffer.from(cursor, 'base64url').toString().split(' '), 'cursor');
-
-const accountFields = {
-  id: users.id,
-  name: users.name,
-  image: users.image,
-  displayName: userProfiles.displayName,
-  avatarUrl: userProfiles.avatarUrl,
-};
 
 /** The reports of these videos: the ones that wait first, then the newest, so many of each. */
 async function readReports(videoIds: string[]) {
