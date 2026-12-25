@@ -34,6 +34,7 @@ import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state
 import { useScrollEdgeBackdrop } from '../../../src/hooks/use-scroll-edge-backdrop';
 import { dedupeSessionsById } from '../../../src/lib/feed-time-buckets';
 import { createFeedPageGate, requiresCrewPageTap } from '../../../src/lib/feed/crew-page-state';
+import { refreshFreshBeta } from '../../../src/lib/climb-videos/refresh-fresh-beta';
 import { deriveFeedScopeInput, type FeedMode } from '../../../src/lib/feed/feed-scope';
 import { buildVoteSummaryMap, voteSummaryKey, type VoteSummary } from '../../../src/lib/feed/vote-summary-map';
 import { useBulkVoteSummaries, useSessionGroupedFeed } from '../../../src/lib/graphql/hooks';
@@ -42,7 +43,6 @@ import { useHomeBoard } from '../../../src/lib/graphql/hooks/use-home-board';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
-  RECENT_BETA_LINKS_QUERY_KEY,
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
 import { hapticLight } from '../../../src/lib/haptics';
@@ -320,7 +320,7 @@ export default function HomeTab() {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
     }
     if (betaVisible) {
-      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [RECENT_BETA_LINKS_QUERY_KEY] }));
+      sectionRefetches.push(refreshFreshBeta(queryClient));
     }
     if (newBenchmarksVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
@@ -493,8 +493,7 @@ export default function HomeTab() {
             cardsReady={hasBeenFocused}
             liveBoardUuid={liveBoardUuid}
             liveEnabled={scopeReady}
-            betaBoardType={selectedBoard?.boardType ?? null}
-            betaLayoutId={selectedBoard?.layoutId ?? null}
+            betaBoard={selectedBoard}
             onInvite={handleOpenInvite}
           />
         }

@@ -67,7 +67,7 @@ describe('the heart on the rail', () => {
     expect(has('Remove like, 13 likes')).toBe(true);
     await settled();
     expect([has('Like, 12 likes'), app.told]).toEqual([true, ['That didn’t save. Try again.']]);
-    expect(app.refreshed).toEqual(['climbVideos', 'userVideos']);
+    expect(app.refreshed).toEqual(['climbVideos', 'userVideos', 'climbVideoFeed']);
   });
 
   it('asks the server too, and says nothing, when only the like they took back failed', async () => {
@@ -82,7 +82,7 @@ describe('the heart on the rail', () => {
     press('Remove like, 13 likes');
     await settled();
     expect([app.votes, has('Like, 12 likes'), app.told]).toEqual([[true, false], true, []]);
-    expect(app.refreshed).toEqual(['climbVideos', 'userVideos']);
+    expect(app.refreshed).toEqual(['climbVideos', 'userVideos', 'climbVideoFeed']);
   });
 
   it('says nothing about it any more once the player is closed', async () => {

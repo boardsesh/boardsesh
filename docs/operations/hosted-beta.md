@@ -270,7 +270,7 @@ climber's doing.
 | `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
-| `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). No app screen uses it yet |
+| `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
 
 With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.

@@ -1,61 +1,61 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
-import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
-import { PressableSurface } from '../PressableSurface';
 import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
-import { BetaVideoCard, BETA_CARD_HEIGHT, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
+import { useVideoFeed } from '../climb-videos/use-video-feed';
+import { BETA_CARD_HEIGHT, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
+import { openVideo } from '../video-player/open-video';
 import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
+import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
-import { useRecentBetaLinks, type RecentBetaVideo } from '../../lib/graphql/hooks';
+import { useRecentBetaLinks } from '../../lib/graphql/hooks';
 import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
 import { hapticLight } from '../../lib/haptics';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
+import { HomeBetaShelf, type HomeBetaClimb, type HomeBetaItem } from './HomeBetaShelf';
 
 // One page, never more: the shelf is a glance, not a feed.
 const RECENT_BETA_LIMIT = 20;
-const CARD_GAP = spacing[3];
-const CARD_STEP = BETA_CARD_WIDTH + CARD_GAP;
-// The list's leading padding (`listContent`), before the first card.
-const LIST_INSET = spacing[4];
+const NO_VIDEOS: readonly ShownVideo[] = [];
 const SKELETON_KEYS = ['beta-skeleton-1', 'beta-skeleton-2', 'beta-skeleton-3'];
 
-const keyExtractor = (video: RecentBetaVideo) => betaLinkIdentity(video.betaLink.link);
-const getItemLayout = (_data: ArrayLike<RecentBetaVideo> | null | undefined, index: number) => ({
-  length: CARD_STEP,
-  offset: LIST_INSET + CARD_STEP * index,
-  index,
-});
-
-function CardGap() {
-  return <View style={styles.cardGap} />;
-}
+/** The player goes first, and there is no other one under it to close. */
+const leaveClimb = (push: () => void) => push();
 
 type HomeBetaSectionProps = {
   /** Home's selected board; the shelf keeps to its board type and layout. Null is every board. */
   boardType: string | null;
   layoutId: number | null;
+  /** Which videos come first goes by it. Only the feed asks for it. */
+  angle?: number;
   /** False until Home's scope has settled, so a cold start asks once, for the right board. */
   enabled: boolean;
 };
 
 /**
- * "Fresh beta": the newest community beta videos, as a horizontal shelf. It is
- * back from the Home of June 2026 (removed with the Climbing now rail, #5518),
- * now as a section a climber switches on. Each card opens the video; the climb
- * name under it opens the climb.
+ * "Fresh beta": the newest community beta videos, as a horizontal shelf. Each card
+ * opens the video; the climb name under it opens the climb.
  *
- * Network only. Offline it says so and asks for nothing; the list is one page
- * of at most 20, virtualised.
+ * Where there is a feed of videos posted here for this board, their cards come
+ * first and Watch all opens the player on them (docs/product/video-feed.md). The
+ * shelf is then on by default (`FreshBetaGate`); otherwise a climber switches it on.
+ *
+ * Network only. Offline it says so and asks for nothing; the links are one page
+ * of at most 20, and the videos one of 10.
  */
-export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layoutId, enabled }: HomeBetaSectionProps) {
+export const HomeBetaSection = memo(function HomeBetaSection({
+  boardType,
+  layoutId,
+  angle,
+  enabled,
+}: HomeBetaSectionProps) {
   const { t } = useTranslation('feed');
   const { t: tCommon } = useTranslation('common');
   const { systemColors } = useTheme();
@@ -65,37 +65,52 @@ export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layout
   const offline = useOfflineQueryState(query);
   const gone = useGoneVideos();
   const { data: recent, refetch } = query;
-  const videos = useMemo(() => (recent ?? []).filter(({ betaLink }) => !isLinkHidden(gone, betaLink)), [recent, gone]);
+  const { feed: started, isWaiting } = useVideoFeed({ boardType, layoutId, angle }, enabled);
+  const posted = started?.videos ?? NO_VIDEOS;
+  const items = useMemo<HomeBetaItem[]>(
+    () => [
+      ...posted.map((video) => ({ kind: 'video' as const, video })),
+      ...(recent ?? [])
+        .filter(({ betaLink }) => !isLinkHidden(gone, betaLink))
+        .map((video) => ({ kind: 'link' as const, video })),
+    ],
+    [posted, recent, gone],
+  );
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
 
-  const openClimb = useCallback(
-    (video: RecentBetaVideo) => {
-      const climbUuid = video.betaLink.climb_uuid;
-      const angle = video.betaLink.angle;
-      if (!climbUuid || !video.boardType || angle == null) {
-        return;
+  const openPosted = useCallback(
+    (video: ShownVideo) => {
+      if (started) {
+        const { videos, feed } = started;
+        openVideo({ video, list: { videos, from: { kind: 'feed', feed } }, leaveClimb });
       }
+    },
+    [started],
+  );
+  const [first] = posted;
+  const watchAll = useMemo(
+    () => (first ? { label: t('mobile.home.sections.beta.watchAll'), onPress: () => openPosted(first) } : undefined),
+    [first, openPosted, t],
+  );
+  const openClimb = useCallback(
+    (climb: HomeBetaClimb) => {
       hapticLight();
-      openClimbInPlayDrawer(
-        { kind: 'ref', climbUuid, boardType: video.boardType, layoutId: video.layoutId, angle },
-        { openPlayDrawer, router },
-      );
+      openClimbInPlayDrawer({ kind: 'ref', ...climb }, { openPlayDrawer, router });
     },
     [openPlayDrawer, router],
   );
 
-  const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<RecentBetaVideo>) => <HomeBetaCard video={item} onOpenClimb={openClimb} />,
-    [openClimb],
-  );
-
   const title = boardType ? t('mobile.home.sections.beta.titleBoard') : t('mobile.home.sections.beta.title');
   const blockedOffline = offline.isBlocked && (offline.reason === 'offline' || offline.reason === 'offline_mode');
+  const shelf = <HomeBetaShelf items={items} onOpenVideo={openPosted} onOpenClimb={openClimb} />;
 
   let body;
-  if (blockedOffline) {
+  if (first) {
+    // The links come in after them, or not at all.
+    body = shelf;
+  } else if (blockedOffline) {
     body = (
       <StateRow icon="offline.unavailable">
         {offline.reason === 'offline_mode'
@@ -120,7 +135,8 @@ export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layout
         {t('mobile.home.sections.beta.error')}
       </StateRow>
     );
-  } else if (!enabled || query.isPending) {
+  } else if (!enabled || query.isPending || isWaiting) {
+    // The videos posted here come first, so links that landed before them would move under a finger.
     body = (
       <View style={styles.skeletonRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {SKELETON_KEYS.map((skeletonKey) => (
@@ -128,66 +144,16 @@ export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layout
         ))}
       </View>
     );
-  } else if (videos.length === 0) {
+  } else if (items.length === 0) {
     body = <StateRow icon="video">{t('mobile.home.sections.beta.empty')}</StateRow>;
   } else {
-    body = (
-      // FlatList, not FlashList: at most 20 fixed-size cards snapping on getItemLayout.
-      <FlatList
-        horizontal
-        data={videos}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        getItemLayout={getItemLayout}
-        ItemSeparatorComponent={CardGap}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
-        snapToInterval={CARD_STEP}
-        decelerationRate="fast"
-        snapToAlignment="start"
-        initialNumToRender={4}
-        maxToRenderPerBatch={4}
-        windowSize={3}
-      />
-    );
+    body = shelf;
   }
 
   return (
     <View style={styles.section} testID="home-section-beta">
-      <ShelfHeader title={title} />
+      <ShelfHeader title={title} action={watchAll} />
       <View style={styles.body}>{body}</View>
-    </View>
-  );
-});
-
-const HomeBetaCard = memo(function HomeBetaCard({
-  video,
-  onOpenClimb,
-}: {
-  video: RecentBetaVideo;
-  onOpenClimb: (video: RecentBetaVideo) => void;
-}) {
-  const { t } = useTranslation('feed');
-  const { systemColors } = useTheme();
-  const handleOpenClimb = useCallback(() => onOpenClimb(video), [onOpenClimb, video]);
-  const climbName = video.climbName ?? t('mobile.home.sections.beta.unknownClimb');
-  const canOpenClimb = !!video.betaLink.climb_uuid && video.betaLink.angle != null;
-  return (
-    <View style={styles.card}>
-      <BetaVideoCard link={video.betaLink} />
-      <PressableSurface
-        onPress={handleOpenClimb}
-        disabled={!canOpenClimb}
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={t('mobile.home.sections.beta.openClimb', { climb: climbName })}
-        hitSlop={6}
-        style={styles.climbButton}
-      >
-        <Text variant="caption1" color={systemColors.label} numberOfLines={1}>
-          {climbName}
-        </Text>
-      </PressableSurface>
     </View>
   );
 });
@@ -220,23 +186,9 @@ const styles = StyleSheet.create({
   body: {
     paddingTop: SHELF_HEADER_CONTENT_GAP,
   },
-  listContent: {
-    paddingHorizontal: LIST_INSET,
-  },
-  cardGap: {
-    width: CARD_GAP,
-  },
-  card: {
-    width: BETA_CARD_WIDTH,
-    gap: spacing[1],
-  },
-  climbButton: {
-    minHeight: 24,
-    justifyContent: 'center',
-  },
   skeletonRow: {
     flexDirection: 'row',
-    gap: CARD_GAP,
+    gap: spacing[3],
     paddingHorizontal: spacing[4],
   },
   skeletonCard: {

@@ -46,6 +46,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   /** False from a profile, when this phone doesn't know the climb's board. */
   isKnown?: boolean;
   sheet?: Sheet;
+  /** Why it is in the feed. Null for a reason this app doesn't know. */
+  why?: string | null;
   /** Just after a double tap, with the heart as big as it gets. */
   hasBurst?: boolean;
 };
@@ -70,6 +72,7 @@ export function VideoPageScene({
   at = 0,
   isKnown = true,
   sheet,
+  why = null,
   hasBurst = false,
   onReady,
   onError,
@@ -136,7 +139,7 @@ export function VideoPageScene({
   }
 
   const isSaidOnStage = moment === 'gone' && own !== null;
-  const note = own ? own.note : where?.note;
+  const note = own ? own.note : (where?.note ?? why);
   // A story opens on its words, so none of them are news.
   const notices = {
     playing: null,

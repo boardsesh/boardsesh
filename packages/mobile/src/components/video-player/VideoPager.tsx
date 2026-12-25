@@ -139,6 +139,7 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
         generation={generation}
         number={index + 1}
         total={total}
+        why={list.whyOf?.(page) ?? null}
         isActive={index === active}
         limits={
           index === active || index === second

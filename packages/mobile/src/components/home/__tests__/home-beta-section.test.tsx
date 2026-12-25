@@ -2,6 +2,7 @@
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { VideoFeed } from '../../climb-videos/use-video-feed';
 
 type Video = {
   climbName: string | null;
@@ -21,12 +22,20 @@ const state = vi.hoisted(() => ({
   offline: { isBlocked: false, reason: null as string | null },
 }));
 const openClimb = vi.hoisted(() => vi.fn());
+const posted = vi.hoisted(() => ({
+  asked: [] as unknown[][],
+  /** What there is of videos posted here. Null is no feed on Home. */
+  feed: null as VideoFeed | null,
+  isWaiting: false,
+  openVideo: vi.fn(),
+}));
 type ItemLayout = { length: number; offset: number; index: number };
 const list = vi.hoisted(() => ({
   getItemLayout: null as ((data: unknown, index: number) => ItemLayout) | null,
 }));
 
 vi.mock('react-native', () => ({
+  Image: { getSize: (_uri: string, found: () => void) => found() },
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
@@ -64,6 +73,10 @@ vi.mock('../../Button', () => ({
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => createElement('p', null, children) }));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, label),
+}));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
     children,
@@ -82,6 +95,22 @@ vi.mock('../../play-drawer/BetaVideoCard', () => ({
   BETA_CARD_HEIGHT: 192,
   BetaVideoCard: ({ link }: { link: { link: string } }) => createElement('a', { href: link.link }, 'video'),
 }));
+vi.mock('../../climb-videos/use-video-feed', () => ({
+  useVideoFeed: (...asked: unknown[]) => {
+    posted.asked.push(asked);
+    return { isOpen: posted.feed !== null, feed: posted.feed, isWaiting: posted.isWaiting };
+  },
+}));
+vi.mock('../../climb-videos/HostedVideoCard', () => ({
+  HostedVideoCard: ({ video, onOpen }: { video: ShownVideo; onOpen: (video: ShownVideo) => void }) =>
+    createElement('button', { onClick: () => onOpen(video) }, `watch ${video.id}`),
+}));
+vi.mock('../../../dev/stories/VideoPageScene', () => ({ useAllThere: () => () => {} }));
+vi.mock('../../../providers/toast-provider', () => ({
+  ToastProvider: ({ children }: { children?: ReactNode }) => children,
+}));
+vi.mock('../Home.stories', () => ({ HomeStory: ({ sections }: { sections: ReactNode }) => sections }));
+vi.mock('../../video-player/open-video', () => ({ openVideo: posted.openVideo }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useRecentBetaLinks: (limit: number, boardType: string | null, layoutId: number | null, enabled: boolean) => {
@@ -95,7 +124,10 @@ vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState:
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 
+import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
+import { shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
+import stories from '../HomeBeta.stories';
 import { HomeBetaSection } from '../HomeBetaSection';
 
 const VIDEO: Video = {
@@ -110,6 +142,8 @@ beforeEach(() => {
   state.query = { data: undefined, isPending: false, isError: false, refetch: vi.fn() };
   state.offline = { isBlocked: false, reason: null };
   openClimb.mockClear();
+  Object.assign(posted, { asked: [], feed: null, isWaiting: false });
+  posted.openVideo.mockClear();
   list.getItemLayout = null;
 });
 
@@ -192,5 +226,89 @@ describe('HomeBetaSection', () => {
     state.query = { data: [], isPending: false, isError: false, refetch: vi.fn() };
     render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: true }));
     expect(screen.getByText('mobile.home.sections.beta.empty')).toBeTruthy();
+  });
+});
+
+describe('HomeBetaSection where there is a feed of videos posted here', () => {
+  const board = { boardName: 'kilter', layoutId: 1, angle: 40 };
+  const feedOf = (...ids: string[]): VideoFeed => ({
+    videos: ids.map((id) => shownRow(row({ id, climbUuid: `climb of ${id}`, layoutId: 1 }))),
+    feed: { board, reasons: new Map(), after: 'next', hasMore: true },
+  });
+  const show = () =>
+    render(createElement(HomeBetaSection, { boardType: 'kilter', layoutId: 1, angle: 40, enabled: true }));
+  const WATCH_ALL = 'mobile.home.sections.beta.watchAll';
+  const cards = () =>
+    Array.from(screen.getByTestId('beta-list').children, (card) => card.querySelector('button, a')?.textContent);
+
+  it('leads with those, and the links come after them', () => {
+    posted.feed = feedOf('one', 'two');
+    state.query.data = [VIDEO];
+    show();
+    expect(posted.asked.at(-1)).toEqual([{ boardType: 'kilter', layoutId: 1, angle: 40 }, true]);
+    expect(cards()).toEqual(['watch one', 'watch two', 'video']);
+  });
+
+  it('opens the player on the whole feed, from Watch all at its start and from a card at that one', () => {
+    posted.feed = feedOf('one', 'two');
+    show();
+    const [first, second] = posted.feed.videos;
+    const list = { videos: posted.feed.videos, from: { kind: 'feed', feed: posted.feed.feed } };
+    fireEvent.click(screen.getByText(WATCH_ALL));
+    fireEvent.click(screen.getByText('watch two'));
+    expect(posted.openVideo.mock.calls.map(([opened]) => opened)).toEqual([
+      expect.objectContaining({ video: first, list }),
+      expect.objectContaining({ video: second, list }),
+    ]);
+  });
+
+  it('opens the climb under a card', () => {
+    posted.feed = feedOf('one');
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /openClimb .*Floats Your Boat/ }));
+    expect(openClimb.mock.calls[0]?.[0]).toEqual({
+      kind: 'ref',
+      climbUuid: 'climb of one',
+      boardType: 'kilter',
+      layoutId: 1,
+      angle: 40,
+    });
+  });
+
+  it('shows them without waiting for the links, and also when those fail', () => {
+    posted.feed = feedOf('one');
+    state.query.isPending = true;
+    const { unmount } = show();
+    expect(cards()).toEqual(['watch one']);
+    unmount();
+    state.query = { ...state.query, isPending: false, isError: true };
+    show();
+    expect(cards()).toEqual(['watch one']);
+  });
+
+  it('waits for them before it shows the links, which would move otherwise', () => {
+    posted.isWaiting = true;
+    state.query.data = [VIDEO];
+    show();
+    expect(screen.queryByTestId('beta-list')).toBeNull();
+  });
+
+  it.each([
+    ['there is no feed', () => null],
+    ['the feed has nothing for them', () => feedOf()],
+  ])('is only the links, without Watch all, when %s', (_when, feed) => {
+    posted.feed = feed();
+    state.query.data = [VIDEO];
+    show();
+    expect(cards()).toEqual(['video']);
+    expect(screen.queryByText(WATCH_ALL)).toBeNull();
+  });
+
+  it.each([
+    ['onHome', ['watch story-one', 'watch story-two', 'watch story-three', 'watch story-four']],
+    ['withLinks', ['watch story-one', 'video']],
+  ])('has the story %s', (key, shown) => {
+    render(stories.stories[key].render({ onReady: () => {}, onError: () => {} }));
+    expect([cards(), screen.queryByText(WATCH_ALL) !== null]).toEqual([shown, true]);
   });
 });

@@ -441,7 +441,16 @@
     "moreOn_one": "{{count}} weiteres auf {{where}}",
     "moreOn_other": "{{count}} weitere auf {{where}}",
     "both": "Instagram und TikTok",
-    "failed": "Die übrigen Videos wurden nicht geladen."
+    "failed": "Die übrigen Videos wurden nicht geladen.",
+    "upToDate": "Du bist auf dem neuesten Stand",
+    "why": {
+      "tried": "Hast du schon versucht",
+      "followed": "Du folgst {{name}}",
+      "followedUnnamed": "Du folgst dieser Person",
+      "level": "Dein Level bei {{angle}}°",
+      "layout": "Auf deinem Layout",
+      "boardType": "Auf einem anderen Layout ({{board}})"
+    }
   },
   "settings": {
     "title": "Videos",

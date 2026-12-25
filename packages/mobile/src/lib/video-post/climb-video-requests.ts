@@ -6,6 +6,7 @@ import {
   DELETE_CLIMB_VIDEO,
   GET_CLIMB_VIDEO_ACCESS,
   GET_CLIMB_VIDEO_BOARDS,
+  GET_CLIMB_VIDEO_FEED,
   GET_CLIMB_VIDEO_PLAYBACK,
   GET_CLIMB_VIDEO_PLAYBACKS,
   GET_CLIMB_VIDEOS,
@@ -15,6 +16,7 @@ import {
   type ClimbVideo as SchemaClimbVideo,
   type ClimbVideoAccess as SchemaClimbVideoAccess,
   type ClimbVideoBoardChoices as SchemaClimbVideoBoardChoices,
+  type ClimbVideoFeed as SchemaClimbVideoFeed,
   type ClimbVideoPlayback as SchemaClimbVideoPlayback,
   type ClimbVideoUpload as SchemaClimbVideoUpload,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
@@ -44,6 +46,9 @@ export type ClimbVideoBoard = ClimbVideoBoardChoices['boards'][number];
 /** The links are keys: they run out at `expiresAt`, and are never kept or logged. */
 export type ClimbVideoPlayback = ServerAnswer<SchemaClimbVideoPlayback>;
 export type ClimbVideoAccess = ServerAnswer<SchemaClimbVideoAccess>;
+export type ClimbVideoFeed = ServerAnswer<SchemaClimbVideoFeed>;
+/** The board that a feed is for. A cursor only works for the same one. */
+export type VideoFeedBoard = { boardName: string; layoutId: number; angle: number };
 
 /** Whether the signed-in climber may post and watch. */
 export async function climbVideoAccess(): Promise<ClimbVideoAccess> {
@@ -89,6 +94,28 @@ export async function userVideos(userId: string, limit: number, offset: number):
   });
   videoLikes.hear(answer.userVideos, askedAt);
   return answer.userVideos;
+}
+
+/**
+ * One page of videos on many climbs of one type of board, in the server's order for this climber. `after` is the
+ * `endCursor` of the page before it, and null for the first. The server can refuse one with `BAD_USER_INPUT`.
+ */
+export async function climbVideoFeed(
+  board: VideoFeedBoard,
+  after: string | null,
+  first?: number,
+): Promise<ClimbVideoFeed> {
+  const askedAt = videoLikes.now();
+  const answer = await getHttpClient().request<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
+    ...board,
+    first,
+    after,
+  });
+  videoLikes.hear(
+    answer.climbVideoFeed.items.map(({ video }) => video),
+    askedAt,
+  );
+  return answer.climbVideoFeed;
 }
 
 /** Every reason why this one can't be watched gives the same error. */

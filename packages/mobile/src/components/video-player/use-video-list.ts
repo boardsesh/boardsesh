@@ -17,6 +17,8 @@ export type LiveList = {
   /** Asks for the next page. Null while there is nothing to ask for, or no use in asking. */
   loadMore: (() => void) | null;
   tryAgain: () => void;
+  /** Only in the feed: why this video is in it, in words. */
+  whyOf?: (video: ShownVideo) => string | null;
 };
 
 /** The next page of the list is asked for with this many videos to go. */

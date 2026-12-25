@@ -39,6 +39,9 @@ const untouched = () => ({
   /** The ids of every request for several at once. A server that doesn't know the question throws. */
   batches: [] as (readonly string[])[],
   batch: null as ((ids: readonly string[]) => Promise<{ id: string; playback: unknown }[]>) | null,
+  /** How the server answers for a page of the feed, by where it goes on from. */
+  feed: async (_after: string | null): Promise<unknown> => null,
+  feedAsked: [] as unknown[],
   /** On mobile data. */
   isMetered: false,
   /** The analytics events that went out. */
@@ -178,6 +181,10 @@ export const modules = {
         }
       });
       return (await Promise.all(answers)).flat();
+    },
+    climbVideoFeed: (_board: object, after: string | null, first?: number) => {
+      app.feedAsked.push(first === undefined ? after : { after, first });
+      return app.feed(after);
     },
     climbVideoBoards: request('climbVideoBoards'),
     setClimbVideoBoard: request('setClimbVideoBoard'),

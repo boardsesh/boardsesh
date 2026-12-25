@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import type { Climb } from '@boardsesh/shared-schema';
+import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { AskForLinks } from './use-video-links';
@@ -8,7 +9,9 @@ import type { AskForLinks } from './use-video-links';
 export type VideosFrom =
   | { kind: 'climb'; boardName: string; uuid: string; name: string | null; isMirrored?: boolean }
   /** `pageSize`: the page's own, so the player goes on with the same list. */
-  | { kind: 'climber'; userId: string; pageSize?: number };
+  | { kind: 'climber'; userId: string; pageSize?: number }
+  /** Fresh beta on Home: videos on many climbs. */
+  | { kind: 'feed'; feed: StartedFeed };
 
 export type VideoList = { videos: readonly ShownVideo[]; from: VideosFrom };
 

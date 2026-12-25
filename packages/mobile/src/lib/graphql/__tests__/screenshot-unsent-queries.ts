@@ -47,6 +47,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Videos on climbs: only behind the hosted-beta flag, off in every capture. The reports are for admins.
   'ClimbVideoAccess',
   'ClimbVideoBoards',
+  'ClimbVideoFeed',
   'ClimbVideoPlayback',
   'ClimbVideoPlaybacks',
   'ClimbVideoPostingStops',

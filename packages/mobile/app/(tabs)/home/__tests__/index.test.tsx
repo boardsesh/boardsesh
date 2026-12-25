@@ -123,6 +123,7 @@ vi.mock('../../../../src/components/Button', () => ({
     createElement('button', { onClick: onPress, 'data-testid': testID }, title),
 }));
 vi.mock('../../../../src/components/home/HomeNotices', () => ({ HomeNotices: () => null }));
+vi.mock('../../../../src/components/home/FreshBetaGate', () => ({ FreshBetaGate: () => null }));
 vi.mock('../../../../src/components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../../src/components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
 vi.mock('../../../../src/components/you/CommentSheet', () => ({ CommentSheet: () => null }));
@@ -278,9 +279,7 @@ beforeEach(() => {
   refresh.invalidateQueries.mockImplementation(() => Promise.resolve());
 });
 
-afterEach(() => {
-  cleanup();
-});
+afterEach(cleanup);
 
 describe('Home sections', () => {
   it('exposes a rendered new-climb card to the smoke without requiring a session', () => {

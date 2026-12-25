@@ -441,7 +441,16 @@
     "moreOn_one": "{{where}} 上还有 {{count}} 段",
     "moreOn_other": "{{where}} 上还有 {{count}} 段",
     "both": "Instagram 和 TikTok",
-    "failed": "其余视频没能加载。"
+    "failed": "其余视频没能加载。",
+    "upToDate": "最新视频都看完了",
+    "why": {
+      "tried": "你试过这条线路",
+      "followed": "你关注了 {{name}}",
+      "followedUnnamed": "你关注了这位岩友",
+      "level": "{{angle}}° 适合你的难度",
+      "layout": "和你的布局相同",
+      "boardType": "另一种 {{board}} 布局"
+    }
   },
   "settings": {
     "title": "视频",

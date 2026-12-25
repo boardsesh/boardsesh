@@ -94,6 +94,11 @@ describe('requests about climb videos, reports and blocks', () => {
     ['postClimbVideo', () => requests.postClimbVideo(post), { input: post }],
     ['climbVideos', () => requests.climbVideos('kilter', 'abc'), { boardName: 'kilter', climbUuid: 'abc' }],
     ['userVideos', () => requests.userVideos('kim', 20, 40), { userId: 'kim', limit: 20, offset: 40 }],
+    [
+      'climbVideoFeed',
+      () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, 'next', 20),
+      { boardName: 'kilter', layoutId: 1, angle: 40, after: 'next', first: 20 },
+    ],
     ['climbVideoPlayback', () => requests.climbVideoPlayback('one'), { id: 'one' }],
     ['climbVideoPlaybacks', () => requests.climbVideoPlaybacks(['one', 'two']), { ids: ['one', 'two'] }],
     [
@@ -137,7 +142,8 @@ describe('requests about climb videos, reports and blocks', () => {
     ['blockUser', () => blocks.blockUser('kim'), { userId: 'kim' }],
     ['unblockUser', () => blocks.unblockUser('kim'), { userId: 'kim' }],
   ])('%s asks what the server knows, for every field, and hands over the answer', async (field, ask, variables) => {
-    const answer: object = [];
+    // A list for most of them, and the page of the feed has its list inside.
+    const answer: object = Object.assign([], { items: [] });
     server.answer = { [field]: answer };
     expect(await ask()).toBe(answer);
     expect(server.sent.map((sent) => sent.variables)).toEqual([variables]);
@@ -150,14 +156,20 @@ describe('requests about climb videos, reports and blocks', () => {
   it.each([
     ['a climb', 'climbVideos', () => requests.climbVideos('kilter', 'abc')],
     ['a climber', 'userVideos', () => requests.userVideos('kim', 20, 0)],
+    [
+      'the feed',
+      'climbVideoFeed',
+      () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, null),
+    ],
   ])('hands the likes in the list of %s to every screen, unless it is older news', async (_what, field, ask) => {
+    const listOf = (video: object) => (field === 'climbVideoFeed' ? { items: [{ reason: 'TRIED', video }] } : [video]);
     videoLikes.clear();
-    server.answer = { [field]: [{ id: 'one', likeCount: 4, viewerLiked: false }] };
+    server.answer = { [field]: listOf({ id: 'one', likeCount: 4, viewerLiked: false }) };
     const early = ask();
     await videoLikes.wish('one', true, { liked: false, count: 4 }, async () => ({ liked: true, count: 5 }));
     await early;
     expect(videoLikes.get('one')).toEqual({ liked: true, count: 5 });
-    server.answer = { [field]: [{ id: 'one', likeCount: 7, viewerLiked: true }] };
+    server.answer = { [field]: listOf({ id: 'one', likeCount: 7, viewerLiked: true }) };
     await ask();
     expect(videoLikes.get('one')).toEqual({ liked: true, count: 7 });
   });
