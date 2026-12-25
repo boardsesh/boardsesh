@@ -9,7 +9,7 @@ import { getPostgresErrorCode } from '../utils/postgres-errors';
 import { RateLimitError } from '../utils/rate-limiter';
 import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
 import { validateHttpAuthToken } from './auth-admission';
-import { sendJson } from './http-utils';
+import { readBodyUpTo, sendJson } from './http-utils';
 import { describeLogbookFileProblem } from './logbook-import-file-problem';
 
 /**
@@ -83,25 +83,6 @@ export async function admitLogbookImport(
   }
 }
 
-/** Null once the body passes `maxBytes`. */
-async function readBodyText(req: IncomingMessage, maxBytes: number): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let bytesRead = 0;
-
-  // By default, leaving this loop early also cuts the request off from its socket,
-  // and then nothing can take in the rest of the upload (see the `resume` below).
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    const chunkBuffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    bytesRead += chunkBuffer.byteLength;
-    if (bytesRead > maxBytes) {
-      return null;
-    }
-    chunks.push(chunkBuffer);
-  }
-
-  return Buffer.concat(chunks).toString('utf8');
-}
-
 /** The parsed body, or null when the answer has already been sent. */
 export async function readLogbookImportBody(
   req: IncomingMessage,
@@ -109,8 +90,9 @@ export async function readLogbookImportBody(
   maxBytes: number,
 ): Promise<{ json: unknown } | null> {
   try {
-    const bodyText = await readBodyText(req, maxBytes);
-    if (bodyText !== null) {
+    const body = await readBodyUpTo(req, maxBytes);
+    if (body !== null) {
+      const bodyText = body.toString('utf8');
       return { json: bodyText.trim() ? (JSON.parse(bodyText) as unknown) : {} };
     }
   } catch {
@@ -123,9 +105,6 @@ export async function readLogbookImportBody(
     return null;
   }
 
-  // Take in the rest of the upload without keeping it. A client that sends the whole
-  // file before it reads the answer would otherwise wait for good and see no reason.
-  req.resume();
   refuse(res, 413, {
     code: 'PAYLOAD_TOO_LARGE',
     error: `This file is too big to import: the limit is ${maxBytes / BYTES_PER_MEGABYTE} MB.`,
