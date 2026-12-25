@@ -301,21 +301,30 @@ describe('while an answer is on its way', () => {
     await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
   });
 
-  it('climbs from further down stand in while a retry waits for the signal', async () => {
-    // As the app's own client: a request goes out whatever the signal, and its retry waits.
-    client = new QueryClient({
-      defaultOptions: { queries: { retry: 2, retryDelay: 0, networkMode: 'offlineFirst' } },
-    });
-    await onPhone(homewall, otherHomewall, moonboard);
-    hold(tension, homewall, otherHomewall, moonboard);
-    onlineManager.setOnline(false);
-    const { rows } = show();
-    await waitFor(() => expect(rows()).toEqual(['homewall', 'other homewall', 'moonboard']));
-    expect(askedPages()).toEqual([0]);
-    serverLists([tension]);
-    act(() => onlineManager.setOnline(true));
-    await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
-  });
+  it.each([false, true])(
+    'climbs from further down stand in while a retry waits for the signal (board turned and back: %s)',
+    async (isTurned) => {
+      // As the app's own client: a request goes out whatever the signal, and its retry waits.
+      client = new QueryClient({
+        defaultOptions: { queries: { retry: 2, retryDelay: 0, networkMode: 'offlineFirst' } },
+      });
+      await onPhone(homewall, otherHomewall, moonboard);
+      hold(tension, homewall, otherHomewall, moonboard);
+      onlineManager.setOnline(false);
+      const { rows, rerender } = show();
+      await waitFor(() => expect(rows()).toEqual(['homewall', 'other homewall', 'moonboard']));
+      expect(askedPages()).toEqual([0]);
+      // Turning the board cancels the request that waits. It never answered.
+      for (const angle of isTurned ? [45, 40] : []) {
+        turnBoardTo(angle);
+        rerender();
+        await settle();
+      }
+      serverLists([tension]);
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
+    },
+  );
 
   it('the rows stay when the climber turns their board, and then follow it', async () => {
     await onPhone(homewall, otherHomewall, moonboard);

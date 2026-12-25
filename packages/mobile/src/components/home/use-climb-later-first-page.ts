@@ -61,8 +61,9 @@ export function useClimbLaterFirstPage({
     // stays null: the code that edits the list's cached pages skips it.
     queryKey: [...smartListKeyPrefix('CLIMB_LATER'), viewerId, 'home', activeBoardInput ?? null, missing],
     enabled: enabled && missing.length > 0,
-    // A page that failed is asked for again at the next visit, and with the signal back.
-    staleTime: () => (queryClient.getQueryState(pages.queryKey)?.status === 'error' ? 0 : ANSWER_STALE_MS),
+    // A page that failed, or was given up while it waited for the signal, is asked
+    // for again at the next visit, and with the signal back.
+    staleTime: () => (queryClient.getQueryState(pages.queryKey)?.status === 'success' ? ANSWER_STALE_MS : 0),
     queryFn: async (): Promise<null> => {
       const listQuery = queryClient.getQueryCache().find({ queryKey: pages.queryKey });
       // A mounted list keeps itself up to date, and one page would cut its rows
