@@ -3,10 +3,12 @@ import type { SocialEntityType } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
 import {
   climbDraftVisibilityCondition,
+  climbVideoWatchableCondition,
   sprayReferenceClimbExistsCondition,
   sprayReferenceVisibilityCondition,
 } from '@boardsesh/db/queries';
 import { dbRead } from '../../../db/client';
+import { ClimbVideoIdSchema } from '../climb-videos/input';
 
 /** Known spray references must have a live, readable climb. One query for a batch. */
 export async function readableSprayClimbUuids(
@@ -167,6 +169,14 @@ export async function readableSocialEntityIds(
         }
       }
       return readableIds;
+    }
+    case 'climb_video': {
+      const videoIds = entityIds.filter((entityId) => ClimbVideoIdSchema.safeParse(entityId).success);
+      const watchable = await dbRead
+        .select({ id: dbSchema.hostedBetaVideos.id })
+        .from(dbSchema.hostedBetaVideos)
+        .where(and(inArray(dbSchema.hostedBetaVideos.id, videoIds), climbVideoWatchableCondition(viewerUserId)));
+      return new Set(watchable.map((video) => video.id));
     }
     case 'board':
     case 'gym':

@@ -61,9 +61,14 @@ export function useVideoWords(): (video: Pick<ShownVideo, 'stage' | 'post'>) => 
             // Nothing went wrong, so there is no why. What is left is the copy on this phone.
             return say(t('card.deleted'), t('card.short.deleted'), { action: post ? 'remove' : null });
           }
-          return say(t('card.failed'), t('sent.failed'), { action: stage.canTryAgain ? 'try-again' : 'see-why' });
+          return say(t('card.failed'), t('sent.failed'), {
+            // The rules come up on the page of the video, not over a list.
+            action: stage.canTryAgain && stage.reason !== 'rules' ? 'try-again' : 'see-why',
+          });
         case 'taken-down':
-          return say(t('card.takenDown'), t('card.short.takenDown'), { action: 'see-why' });
+          return stage.because === 'CHECKING'
+            ? say(t('card.hidden'), t('card.short.hidden'), { action: 'see-why' })
+            : say(t('card.takenDown'), t('card.short.takenDown'), { action: 'see-why' });
       }
     },
     [t, language],

@@ -97,12 +97,8 @@ const flatFeed = vi.hoisted(() => ({
   data: { pages: [{ userAscentsFeed: { items: [], totalCount: 0, hasMore: false } }] },
 }));
 const publicProfile = vi.hoisted(() => ({
+  ...groupedFeed,
   data: { id: 'climber-2', displayName: 'Alex' },
-  status: 'success',
-  fetchStatus: 'idle',
-  isPending: false,
-  isError: false,
-  refetch: vi.fn(),
 }));
 
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
@@ -190,6 +186,8 @@ vi.mock('../../EmptyState', () => ({
     return null;
   },
 }));
+vi.mock('../../../lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => false }));
+vi.mock('../../user-blocks/BlockedProfile', () => ({ BlockedProfile: () => null }));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../Text', () => ({ Text: () => null }));

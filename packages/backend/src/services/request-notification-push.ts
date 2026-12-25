@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { and, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import {
-  notificationDeliveries,
-  notificationDevices,
   notifications,
   requestNotificationPushBudgets,
   users,
@@ -12,40 +9,21 @@ import {
   resourceGrants,
 } from '@boardsesh/db/schema';
 import type { GroupedNotification } from '@boardsesh/shared-schema';
-import english from '@boardsesh/i18n/locales/en-US/notifications.json';
-import spanish from '@boardsesh/i18n/locales/es/notifications.json';
-import french from '@boardsesh/i18n/locales/fr/notifications.json';
-import german from '@boardsesh/i18n/locales/de/notifications.json';
-import italian from '@boardsesh/i18n/locales/it/notifications.json';
-import chinese from '@boardsesh/i18n/locales/zh-CN/notifications.json';
+import type { DbTransaction } from '../db/after-commit';
 import { db } from '../db/client';
 import { notificationPrivacyCondition } from '../graphql/resolvers/shared/activity-privacy';
-import { enqueueOn, getJobQueue } from './job-queue';
-import { NOTIFICATION_PUSH_QUEUE, NOTIFICATION_PUSH_RETRIES } from './notification-push-options';
+import { pushDevicesOf, queuePushTo } from './notification-push-queue';
+import { pushStrings } from './push-catalogs';
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const REQUEST_PUSHES_PER_DAY = 10;
 
 /** Inbox row, budget, devices and jobs commit together. One request costs one, regardless of device count. */
 export async function enqueueRequestPush(
-  transaction: Transaction,
+  transaction: DbTransaction,
   notificationUuid: string,
   recipientId: string,
 ): Promise<void> {
-  const boss = getJobQueue();
-  if (!boss) {
-    return;
-  }
-  const devices = await transaction
-    .select()
-    .from(notificationDevices)
-    .where(
-      and(
-        eq(notificationDevices.userId, recipientId),
-        eq(notificationDevices.active, true),
-        gt(notificationDevices.expiresAt, new Date()),
-      ),
-    );
+  const devices = await pushDevicesOf(transaction, recipientId);
   if (devices.length === 0) {
     return;
   }
@@ -67,46 +45,16 @@ export async function enqueueRequestPush(
   if (claimed.length === 0) {
     return;
   }
-  for (const device of devices) {
-    const deliveryId = randomUUID();
-    await transaction.insert(notificationDeliveries).values({
-      id: deliveryId,
-      notificationUuid,
-      installationId: device.installationId,
-      recipientId,
-      token: device.token,
-      locale: device.locale,
-    });
-    const jobId = await boss.send(
-      NOTIFICATION_PUSH_QUEUE,
-      { deliveryId },
-      {
-        ...NOTIFICATION_PUSH_RETRIES,
-        db: enqueueOn(transaction),
-      },
-    );
-    if (!jobId) {
-      throw new Error('PUSH_ENQUEUE_FAILED');
-    }
-  }
+  await queuePushTo(transaction, devices, notificationUuid, recipientId);
 }
 
 type RequestType = 'follow_request' | 'board_access_requested';
-const catalogs: Record<string, typeof english> = {
-  'en-US': english,
-  es: spanish,
-  fr: french,
-  de: german,
-  it: italian,
-  'zh-CN': chinese,
-};
-
 // i18n-keep notifications.push.requestTitle
 // i18n-keep notifications.push.requestAnonymous
 // i18n-keep notifications.push.followRequestBody
 // i18n-keep notifications.push.boardAccessRequestBody
 export function requestPushCopy(locale: string, type: RequestType, actorName: string | null) {
-  const { push } = catalogs[locale] ?? english;
+  const push = pushStrings(locale);
   const template = type === 'follow_request' ? push.followRequestBody : push.boardAccessRequestBody;
   const name = actorName || push.requestAnonymous;
   // A function replacer, so a display name holding `$&` or `$'` is inserted verbatim.

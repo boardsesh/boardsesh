@@ -1,6 +1,6 @@
 // Another climber's profile, its detail screens and their Logbook open only when the profile exists and
 // lets the viewer see their activity, each with the same placards: offline, loading, could not load, no
-// such climber, private. One gate for all of them, so they can never disagree about who sees what.
+// such climber, private, blocked. One gate for all of them, so they can never disagree about who sees what.
 
 import type { PublicUserProfile } from '@boardsesh/shared-schema';
 import type { ReactNode } from 'react';
@@ -9,12 +9,14 @@ import { StyleSheet, View } from 'react-native';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
 import { useProfilePrivacy } from '../../lib/graphql/hooks/use-privacy';
+import { useIsBlocked } from '../../lib/user-blocks/use-blocked-users';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { OfflineState } from '../OfflineState';
+import { BlockedProfile } from '../user-blocks/BlockedProfile';
 
 type ProfileVisibilityGateProps = {
   userId: string;
@@ -35,6 +37,7 @@ export function ProfileVisibilityGate({ userId, children, loading, renderPrivate
   const { systemColors } = useTheme();
   const publicProfile = usePublicProfile(userId);
   const profilePrivacy = useProfilePrivacy(userId);
+  const isBlocked = useIsBlocked(userId);
   // Before the spinner: offline, a paused query stays pending for good.
   const offlineQuery = useOfflineQueryState({
     status: publicProfile.status,
@@ -54,15 +57,14 @@ export function ProfileVisibilityGate({ userId, children, loading, renderPrivate
       </View>
     );
   }
+  const waiting = loading ?? (
+    <View style={[styles.centred, background]} testID="profile-visibility-loading">
+      <ActivityIndicator size="large" />
+    </View>
+  );
   // `isLoading`, not `isPending`, for privacy: offline it pauses rather than loading.
   if (publicProfile.isPending || profilePrivacy.isLoading) {
-    return (
-      loading ?? (
-        <View style={[styles.centred, background]} testID="profile-visibility-loading">
-          <ActivityIndicator size="large" />
-        </View>
-      )
-    );
+    return waiting;
   }
   if (publicProfile.isError) {
     return (
@@ -91,7 +93,15 @@ export function ProfileVisibilityGate({ userId, children, loading, renderPrivate
   // The privacy read is the fresher answer (it follows the viewer's privacy revision); the profile's own
   // flag stands in when it has none, so a failed privacy read never opens a private profile.
   const profile: PublicUserProfile = { ...publicProfile.data, ...profilePrivacy.data };
+  // Before the lock, which would offer to follow them. It counts at once, the profile's own answer comes later.
+  if (isBlocked) {
+    return <BlockedProfile profile={profile} />;
+  }
   if (profile.canViewActivity === false) {
+    // Somebody they blocked looks private here until we know.
+    if (isBlocked === undefined) {
+      return waiting;
+    }
     if (renderPrivate) {
       return renderPrivate(profile);
     }

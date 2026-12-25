@@ -1,42 +1,85 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
-import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
-import { audienceOf } from './audience';
+import { GettingVideo } from './GettingVideo';
 import { videoDraft, type VideoDraft } from './open-post-video';
 import { PostStep } from './PostStep';
 import { SentStep } from './SentStep';
+import { useBoardToPost } from './use-board-to-post';
+import { usePickVideoToPost } from './use-pick-video-to-post';
+import { usePostAudience } from './use-post-audience';
 import { usePosting } from './use-posting';
+import type { VideoPostTarget } from './video-post-target';
 
-export type PostVideoScreenProps = { id: string | undefined; onClose: () => void };
+export type PostVideoScreenProps = {
+  id: string | undefined;
+  onClose: () => void;
+};
 
-/** Post, and then On its way. A draft lives only as long as the app does, so an old link closes again. */
+/**
+ * Post, and then On its way. Without a video it opens the phone's picker first. A draft lives only as long as
+ * the app does, so an old link closes again.
+ */
 export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
-  const [draft] = useState(() => videoDraft(id));
-  const isGone = draft === null;
+  const [opened] = useState(() => videoDraft(id));
+  const [picked, setPicked] = useState<VideoDraft | null>(null);
+  const isGone = opened === null;
   useEffect(() => {
     if (isGone) {
       onClose();
     }
   }, [isGone, onClose]);
-  return draft && id !== undefined ? <OpenDraft id={id} draft={draft} onClose={onClose} /> : null;
+  if (opened === null || id === undefined) {
+    return null;
+  }
+  const draft = opened.video === null ? picked : opened;
+  return draft ? (
+    <OpenDraft id={id} picked={draft} onClose={onClose} />
+  ) : (
+    <PickVideo id={id} target={opened.target} onPicked={setPicked} onClose={onClose} />
+  );
 }
 
-function OpenDraft({ id, draft, onClose }: { id: string; draft: VideoDraft; onClose: () => void }) {
+type PickVideoProps = Omit<PostVideoScreenProps, 'id'> & {
+  id: string;
+  target: VideoPostTarget;
+  onPicked: (draft: VideoDraft) => void;
+};
+
+function PickVideo({ id, target, onPicked, onClose }: PickVideoProps) {
+  const stage = usePickVideoToPost({ draftId: id, target, onPicked, onClose });
+  const { audience } = usePostAudience(target);
+  return stage === 'hidden' ? null : (
+    <GettingVideo target={target} audience={audience} isLastOne={stage === 'last-one'} onCancel={onClose} />
+  );
+}
+
+function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; onClose: () => void }) {
   // The account that picked it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
-  const { data: account } = usePrivacySettings();
-  const audience = audienceOf(draft.target, account);
-  const { sent, isPosting, problem, post, markHandedOver } = usePosting(id, draft, generation);
+  const { isHidden, audience } = usePostAudience(picked.target);
+  const draft = useMemo(() => {
+    const { target } = picked;
+    // The server draws no sticker of a draft or a hidden climb, and a log didn't say that it is one.
+    return { ...picked, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } };
+  }, [picked, isHidden]);
+  const { boardUuid, row, sheet } = useBoardToPost(draft.target);
+  const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(id, draft, boardUuid, generation);
   if (!sent) {
     return (
-      <PostStep
-        draft={draft}
-        audience={audience}
-        isPosting={isPosting}
-        problem={problem}
-        onPost={post}
-        onClose={onClose}
-      />
+      <>
+        <PostStep
+          draft={draft}
+          audience={audience}
+          board={row}
+          isPosting={isPosting}
+          making={making}
+          problem={problem}
+          onPost={post}
+          onStop={stop}
+          onClose={onClose}
+        />
+        {sheet}
+      </>
     );
   }
   return (

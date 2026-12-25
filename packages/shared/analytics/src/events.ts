@@ -421,7 +421,7 @@ export const SHARED_EVENTS = {
   AppWorkoutCompleted: 'App Workout Completed',
   ...SESSION_EVENTS,
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
+  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
@@ -1044,8 +1044,8 @@ export const SHARED_EVENTS = {
   // only event that names the list. Props: { type: the SmartPlaylistType
   // ('LIKED_CLIMBS', 'FIVE_STARS', ...), source: 'discover' | 'home' | 'other'
   // ('home' = Home's Playlists card, #6289; 'other' = a deep link or a caller
-  // that passed no source; 'climbs_menu' = the Climbs list's ⋯ "My drafts") }.
-  // Once per mount.
+  // that passed no source; 'climbs_menu' = the Climbs list's ⋯; Climb later has
+  // more, listed in POSTHOG_INVENTORY.md) }. Once per mount.
   SmartPlaylistOpened: 'Smart Playlist Opened',
   // ClimbDraftOpened: a climber tapped one of their drafts to keep editing it,
   // and the creator is opening on the draft's board. Climbers kept losing
@@ -1698,7 +1698,7 @@ export const SHARED_EVENTS = {
   // 'abandoned-disabled' | 'database-locked' | 'schema-stale' |
   // 'watermark-regression' | 'permanent-miss' | 'artifact-invalid' |
   // 'artifact-truncated' | 'network' | 'unknown' | 'unknown-exit' — for
-  // grouping. The verbatim text stays on `errorMessage`. Dashboards that
+  // grouping. `errorMessage` has the text, minus a failed request. Dashboards that
   // ENUMERATE reasons need 'artifact-truncated' (issue #4394's exact
   // decoded-size gate), 'abandoned-removed' (#4406) and the two 'abandoned-*'
   // de-list reasons (#4452) added; failure-rate queries (`aborted = false`) pick

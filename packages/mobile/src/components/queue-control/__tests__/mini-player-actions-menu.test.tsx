@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/queue';
 import type { AppMenuProps } from '../../AppMenu.types';
 import type { MiniPlayerButtonId } from '../../../lib/mini-player-buttons';
@@ -83,6 +84,7 @@ vi.mock('expo-router', () => ({
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'queue-uuid' }));
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn(async () => {}) }));
 vi.mock('@boardsesh/analytics', () => ({ SHARED_EVENTS: {} }));
+vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => ({ toggle: vi.fn() }) }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/spray/use-spray-wall-archive', () => ({ useSprayWallIsArchived: () => false }));
 vi.mock('../../../providers/drawer-host-provider', () => ({
@@ -117,7 +119,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
 // Null for whoever can't post a video here.
-const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void; picking: boolean } | null }));
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void } | null }));
 vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 vi.mock('../../climb-actions/use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn() }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
@@ -204,6 +206,14 @@ describe('MiniPlayerActionsMenu icon row', () => {
       'share.actionLabel',
     ]);
     expect(menu.props!.actions.slice(0, 3).every((action) => action.palette)).toBe(true);
+  });
+
+  it('puts Climb later under the icon row, not in it', () => {
+    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
+    renderMenu();
+    expect(paletteLabels()).toHaveLength(3);
+    expect(menu.props!.actions[3].label).toBe('common:climbLater.save');
+    climbLaterStore.reset();
   });
 
   it('holds 2 for a draft, which has no Share', () => {
@@ -300,6 +310,7 @@ describe('MiniPlayerActionsMenu', () => {
     expect(hidden).toEqual({
       playNext: true,
       tick: false,
+      climbLater: true,
       favorite: true,
       share: true,
       queue: true,
@@ -362,7 +373,7 @@ describe('MiniPlayerActionsMenu', () => {
 
   it('goes straight to the picker for whoever can post a video here', () => {
     const pick = vi.fn();
-    posting.now = { pick, picking: false };
+    posting.now = { pick };
     const { container } = renderMenu();
     tap(container, 'mobile.climbActions.addBetaVideo');
     expect(pick.mock.calls[0]?.[0]).toMatchObject({ climb: { boardName: 'tension', uuid: 'climb-1', angle: 35 } });

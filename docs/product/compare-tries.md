@@ -18,7 +18,7 @@ back out. Keep it that way.
 | Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
 | Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
 | One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
-| The Line up step | `use-line-up.ts`, `LineUpStrips.tsx`, `VideoStrip.tsx` |
+| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `ZoomStrip.tsx`, `use-strip-pan.ts`, `use-tile-stills.ts`, `use-match-preview.ts`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
 | The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
 | Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
@@ -37,10 +37,12 @@ back out. Keep it that way.
   named after the buttons this climber has. After a send, Add video is the main button of the two. After
   a try, Compare tries is.
 - **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
-  with that reel when its videos are still on the phone, and the sheet below when not.
-- **Compare in the player** of a video that was posted here, next to its climber's name.
+  with that reel when its videos are still on the phone, and the sheet below when not. Under it is
+  [Report this link](beta-link-reports.md#sending-one), which TikTok cards have too.
+- **Compare in the player** of a video that was posted here, on its right.
 - **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
-  gets the page too, with only the switch for the Logbook row (`useVideosPage()`).
+  gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
+  the [editor's](../operations/hosted-beta.md#the-editor) First sticker and its tabs there.
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
@@ -83,7 +85,7 @@ guideline 5.2.3 bars apps that save media from another service without its permi
 Download on many public reels, but not all: the poster can turn it off, and it is only in the Instagram
 app, not on its website. We can't tell which it is, so the sheet names both and blames nobody.
 
-Only Instagram reels get the ⋯. TikTok has a save button of its own, so it could follow.
+Only Instagram reels can be compared. TikTok has a save button of its own, so it could follow.
 
 - `CompareReelHost` holds the sheet, so it is still there when the climber comes back from Instagram.
   It wraps the whole player: the shelf goes away while another climb settles, and the crew can put one
@@ -134,7 +136,66 @@ them out on two expo-video players. Things that are easy to break:
 - After a seek, iOS reports the old position once before the new one.
 - A new timeline stops both videos. Flipping one changes only the ghost's place, so the timeline is
   rebuilt only when a moment changes.
+- A late report is twice as far past a move at 2×, so the slack around a move grows with the speed (`stretch`).
+  Without that, a climber who waits would jump back there. How far apart the two may get between moves grows as
+  well, to 0.6 s of video at 2×: with less, players that start slowly stop for each other over and over.
 - The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
+- An Android player holds what it has read ahead in the app's Java memory: up to 138 MiB each when nobody says
+  otherwise, where many phones give the whole app 192. `limitReadAhead` (`lib/video-read-ahead.ts`) gives a video
+  on the phone 40 MiB and leaves a stream alone. `preparePlayer` calls it. A player made any other way has to call it too.
+
+## Lining up
+
+The step stays open until the climber is done, so a whole climb takes one visit. **The scrubber moves both
+videos, a strip moves only its own.** Lined-up moves have the same number on both strips and the scrubber,
+and a tap on a number goes there.
+
+- **A strip shows about five seconds, sliding under a fixed line** (`ZoomStrip`): 60 points a second, two for a
+  frame of most videos. A drag goes on from where the strip is, so a touch never moves the video by itself. It
+  comes to rest in the middle of the frame on screen, where a rounding error can't show the one before. The
+  arrows step by the length of a frame in that file, or 1/30 s when it doesn't say.
+- **Anything else that decides where a video is ends a drag or a coast** (`onStrip`, `stopStrips`), and at once
+  rather than with the next drawing. A strip that still coasts would otherwise seek away from the number that was
+  just tapped, or from the spot that was just lined up.
+- **While a finger is down, the players are in scrubbing mode** (`useLineUpHolds`), and no stills are read: both
+  want the same decoder. On Android a player in that mode can't play, so leaving the step turns it off first. On iOS a player in
+  that mode skips a seek to where the last drag took it, so the last seek of a drag comes after letting go.
+- **Stills arrive nearest the line first** and are kept as long as the player is. Every one makes a new `Map`,
+  because the React Compiler draws nothing for one that changed in place.
+- **The arrows stay beside the strip.** In a row of their own the strip would be 88 points wider, but the videos
+  would lose the height of that row.
+- **Play next to the scrubber checks the match** (`useMatchPreview`): from a second before it to a second after,
+  over and over at half speed, then back to the same frames. The button at the other end changes the speed, from
+  ¼ to 2×, and a faster loop goes through more of the climb (four seconds either way at 2×). It is a speed of
+  its own: the one outside the step stays as it was. It has a clock of its own with one leg
+  (`buildAround`), because on the real one the faster climber stops at every move. The deck lends the players to
+  a second deck for it, so its place, speed and loop are still there afterwards. Anything that moves a video,
+  lines up or leaves the step ends it, and so does the phone stopping a video. The strips and the scrubber stand
+  still meanwhile, because "Line up here" still saves the match. The button shows stop, not pause: it doesn't
+  hold the frame it was tapped on.
+- **The icon next to Done switches between Split and Ghost.** It isn't the control of the page outside, because
+  that would take its height from the videos. Nothing else changes with it: an unsaved match and a ghost that
+  was already placed stay.
+- **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
+  nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
+  because lining up is a quick repeated commit. Close and Done are in the top bar.
+- **Dragging both strips on is the next move.** One video half a second or more away and the other along with
+  it, in the same direction (`hasLeft`), starts a new move. Less, or only one video, corrects the move it was on.
+- **The newest match wins.** Climbers don't go backwards, so a move that is later in one video and earlier in
+  the other, or within `CLOSEST_MOVES` of another, can't stand next to it. `settleMove` takes the old one out.
+  We say so before the tap (never while a finger is dragging) and Undo brings it back. Refusing the new one
+  was a dead end: the older one is just as likely to be wrong.
+- **Each move is saved as it is lined up.** Done also keeps the last new match made by hand, on screen or
+  scrubbed away from to check it, then plays on from where the videos are. Lining up, removing, undoing or a
+  tap on a number drops a match that was scrubbed away from, so it can't come back uninvited. Close and Android's Back leave
+  only that out. Undo goes back one tap, and Done after it leaves out what was undone. A change to a move
+  that was already lined up counts only while it is on screen.
+- **A new spot is a guess** (`guessAt`): between two moves both climbers are the same share of the way there.
+  The clock that plays has the faster one wait at the move instead, and starting from that put the new move
+  on top of the old one.
+- **A match by hand counts for the scrubber right away** (`useLineUpCourse`), so scrubbing on without lining up
+  keeps the two together.
+- Don't lower `CLOSEST_MOVES`: older app versions drop moves that are closer when they read a pair.
 
 A phone that can't decode two videos falls back to one climber at a time, on the same clock.
 Switching climbers stays on the same move.
@@ -150,6 +211,8 @@ drift. That is a limit of placing by hand.
 `Compare Opened` (surface, source, against a try or a climber, layout, number of moves),
 `Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
 Closed values and small counts only: no climb, climber, reel, file or length.
+
+Surface `share` is a video that another app shared, from somebody who can't post it.
 
 `Compare Reel Started` carries where the sheet was opened (`reel` or `compare`). From `reel`, set against
 `Compare Opened` from that surface (source `new` or `restored`), it says how many get through the detour

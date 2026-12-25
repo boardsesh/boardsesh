@@ -46,6 +46,39 @@ describe('privacy policy, apps you connect', () => {
   });
 });
 
+describe('privacy policy, videos on climbs', () => {
+  it('says who watches, how long things are kept and what is stored about the rules', async () => {
+    render(await PrivacyPolicyPage());
+    expect(screen.getByRole('heading', { name: 'Videos you post' })).toBeTruthy();
+    expect(screen.getByText(/everyone who can open the climb can watch yours, also without an account/)).toBeTruthy();
+    expect(screen.getByText(/can keep playing for them for up to two hours/)).toBeTruthy();
+    expect(screen.getByText(/If its owner makes the wall public, everyone can watch yours/)).toBeTruthy();
+    expect(
+      screen.getByText(/that we took down, or that the owner of a spray wall took off their wall, is deleted after 30/),
+    ).toBeTruthy();
+    expect(screen.getByText(/we keep what you wrote at most as long as the video/)).toBeTruthy();
+    expect(screen.getByText(/If we stop you posting videos, we store that and when we did it/)).toBeTruthy();
+    expect(screen.getByText(/which version of the video rules you agreed to, and when/)).toBeTruthy();
+    expect(screen.getByText(/Cloudflare stores and converts the videos for us/)).toBeTruthy();
+  });
+});
+
+describe('privacy policy, videos on climbs you watch', () => {
+  it('says what is remembered, what needs analytics, how to stop it and that nobody else sees it', async () => {
+    render(await PrivacyPolicyPage());
+    expect(screen.getByText(/we remember which climb videos you watched and when/)).toBeTruthy();
+    expect(screen.getByText(/Only if you allowed analytics and our question about it named this/)).toBeTruthy();
+    expect(
+      screen.getByText(/to pick which videos to show you, and to see whether slow motion and replays/),
+    ).toBeTruthy();
+    expect(screen.getByText(/while you are signed out, that doesn’t reach your account/)).toBeTruthy();
+    expect(screen.getByText(/A data export you asked for earlier keeps its copy for up to 14 days/)).toBeTruthy();
+    expect(screen.getByText(/turn all of this off or clear it at any time in the app’s settings/)).toBeTruthy();
+    expect(screen.getByText(/The climber who posted a video never sees who watched it/)).toBeTruthy();
+    expect(screen.getByText(/180 days after you last watched it/)).toBeTruthy();
+  });
+});
+
 describe('privacy policy, board accounts and payment availability', () => {
   it('names the operator and explains saved credentials and one-way imports', async () => {
     render(await PrivacyPolicyPage());

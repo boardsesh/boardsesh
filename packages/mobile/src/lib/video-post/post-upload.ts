@@ -7,6 +7,8 @@ import type { PostFailure, VideoPost } from './video-post';
 /** What the server says about an id: how the video is doing, and where each part of it goes. */
 export type UploadTicket = {
   state: 'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED' | 'REMOVED';
+  /** Null unless it failed. */
+  failure: PostFailure | null;
   partSize: number;
   /** One per part, in order. Empty once nothing is left to send. Good for a day, and never saved. */
   urls: readonly string[];
@@ -206,6 +208,11 @@ export async function uploadPost(post: VideoPost, io: UploadIO, run: UploadRun):
   /** What stands in the way of sending, or null. */
   const obstacle = (ticket: UploadTicket): UploadOutcome | null => {
     const verdict = settled(post, ticket);
+    if (ticket.state === 'REMOVED' && io.isWhole(post)) {
+      // It never got there, or not in full. After some days the server clears that away and only knows that
+      // the id is used up. "Deleted" would sound as if the climber did it, and leave them no way to send it.
+      return { kind: 'failed', reason: 'expired' };
+    }
     if (verdict) {
       return verdict;
     }

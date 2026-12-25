@@ -89,6 +89,7 @@ vi.mock('react-native', () => ({
   PlatformColor: (name: string) => name,
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
 }));
+vi.mock('../MenuOpenedOn', () => ({ MenuOpenedOn: 'div', isPickedTooLate: () => false }));
 vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({
     systemColors: { background: 'background', fill: 'systemFill', label: 'label', secondaryLabel: 'secondaryLabel' },

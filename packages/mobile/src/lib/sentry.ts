@@ -7,6 +7,12 @@ import { installGlobalErrorCapture } from './global-error-capture';
 import { resolveAppEnvironment } from './app-environment';
 import type { InterruptedLiveActivityIntentDiagnostic } from './live-activity/live-activity-plugin';
 import { scrubPasswordRecoveryEvent } from '@boardsesh/text-redaction';
+import {
+  prepareBreadcrumbForSentry,
+  prepareEventForSentry,
+  prepareTransactionForSentry,
+  sendFailuresThatDiffer,
+} from './sentry-before-send';
 
 /**
  * Triage context attached to a reported error. Defined here (not in
@@ -37,116 +43,11 @@ export const isSentryEnabled = !!sentryDsn && !__DEV__;
 // The recorder independently caps this context at 32 KB.
 export const MOBILE_DIAGNOSTICS_NORMALIZE_DEPTH = 6;
 
-// @expo/ui's Android bottom sheet fires `sheetRef.partialExpand()` / `expand()`
-// fire-and-forget inside `snapToIndex` (community/bottom-sheet/BottomSheet.android.tsx).
-// A store binary built against an older @expo/ui native layer never registered that
-// AsyncFunction on the `ModalBottomSheetView` native view, so the call rejects
-// ("No handler registered for AsyncFunction '<method>' on view 'ModalBottomSheetView'")
-// and, being unawaited, surfaces as an onunhandledrejection. The op is a no-op on those
-// binaries (the sheet is already at that detent).
-//
-// The real fix guards the call at source: `patches/@expo%2Fui@57.0.3.patch` attaches a
-// `.catch` to both calls in BottomSheet.android.tsx (issue #3478), so once a binary pulls
-// that OTA the rejection never fires. This filter is now belt-and-braces: it still drops
-// the report from binaries running the pre-patch OTA bundle, and from the tail of old
-// binaries before the next native build ships. Match the view name + method (never a bare
-// `partialExpand` substring) so no unrelated error is ever dropped; cover `expand` too —
-// same mechanism, even though only `partialExpand` rejects on today's fleet. See
-// docs/operations/mobile-ota-updates.md: JS-only, so it keeps the same fingerprint and rides the OTA.
-const EXPO_UI_SHEET_NO_HANDLER =
-  /Call to function 'ModalBottomSheetView\.(?:partialExpand|expand)' has been rejected|No handler registered for AsyncFunction '(?:partialExpand|expand)' on view 'ModalBottomSheetView'/;
-
-type SentryEventLike = { exception?: { values?: Array<{ value?: string | undefined }> } };
-
-/**
- * Pure predicate: does this Sentry event / hint carry the benign @expo/ui Android sheet
- * "No handler registered" rejection? Exported (no enablement gate, no SDK) so it's
- * directly unit-testable, matching applyErrorContextToScope et al. Both the event's
- * `exception.values[].value` and `hint.originalException` are checked because Sentry can
- * split the JS `Error.cause` chain (the outer "has been rejected" vs the native
- * IllegalStateException cause) across those two places.
- */
-export function isExpoUiSheetNoHandlerRejection(event: SentryEventLike, originalException?: unknown): boolean {
-  const values = event.exception?.values ?? [];
-  const fromEvent = values.map((entry) => entry.value ?? '').join('\n');
-  const fromHint =
-    originalException instanceof Error ? `${originalException.message}\n${originalException.stack ?? ''}` : '';
-  return EXPO_UI_SHEET_NO_HANDLER.test(fromEvent) || EXPO_UI_SHEET_NO_HANDLER.test(fromHint);
-}
-
-type FingerprintableEvent = SentryEventLike & {
-  fingerprint?: string[];
-  exception?: { values?: Array<{ type?: string | undefined; value?: string | undefined }> };
-};
-
-const CHUNK_LOAD_FINGERPRINT_ROOT = 'chunk-load-error';
-
-/**
- * Group every failed web chunk load by mechanism, not by the hashed chunk URL in
- * its message (#5611). Expo Router calls `loadRoute()` for every layout at
- * startup and drops the promise, so one failure can arrive twice: once from the
- * root error boundary, which already fingerprints it `['chunk-load-error',
- * <cause>]` via chunk-load-recovery, and once from the global
- * onunhandledrejection handler, which knows no cause. The second gets
- * `['chunk-load-error', 'unknown']`. Pure and ungated so it is unit-testable;
- * harmless on native, where a production bundle has no async chunks to fail.
- */
-export function applyChunkLoadFingerprint<T extends FingerprintableEvent>(
-  event: T,
-  originalException?: unknown,
-): T & { fingerprint?: string[] } {
-  const exceptionType = event.exception?.values?.[0]?.type;
-  const hintName =
-    typeof originalException === 'object' && originalException !== null
-      ? (originalException as { name?: unknown }).name
-      : undefined;
-  if (exceptionType !== 'AsyncRequireError' && hintName !== 'AsyncRequireError') {
-    return event;
-  }
-  if (event.fingerprint?.[0] === CHUNK_LOAD_FINGERPRINT_ROOT) {
-    return event;
-  }
-  event.fingerprint = [CHUNK_LOAD_FINGERPRINT_ROOT, 'unknown'];
-  return event;
-}
-
-type NormalizableEvent = {
-  extra?: Record<string, unknown> | undefined;
-  exception?: { values?: Array<{ value?: string | undefined }> };
-};
-
-/**
- * `captureToSentry` normalizes an opaque close/error event before sending, but a
- * rejection that reaches the SDK through its global onunhandledrejection hook skips
- * that path and arrives as `Event captured as promise rejection`. Apply the same
- * normalization in `beforeSend`: when the original exception is not an `Error`, put
- * the close code/reason into `extra` and replace the exception message. It edits the event in place and is
- * ungated so it is unit-testable. Raw close events that used to group under the SDK's
- * `Event captured as promise rejection` title will regroup under the new message.
- */
-export function applyCapturedValueNormalization<T extends NormalizableEvent>(event: T, originalException?: unknown): T {
-  if (originalException instanceof Error) {
-    return event;
-  }
-  // Only close-event shapes (a numeric code or a socket target). Any other object
-  // with a `type` key keeps the SDK's own grouping.
-  if (typeof originalException !== 'object' || originalException === null) {
-    return event;
-  }
-  if (typeof (originalException as { code?: unknown }).code !== 'number' && !('target' in originalException)) {
-    return event;
-  }
-  const { error, extra } = normalizeCapturedValueForSentry(originalException);
-  if (!extra) {
-    return event;
-  }
-  event.extra = { ...event.extra, ...extra };
-  const firstValue = event.exception?.values?.[0];
-  if (firstValue) {
-    firstValue.value = error.message;
-  }
-  return event;
-}
+export {
+  applyCapturedValueNormalization,
+  applyChunkLoadFingerprint,
+  isExpoUiSheetNoHandlerRejection,
+} from './sentry-before-send';
 
 if (isSentryEnabled) {
   Sentry.init({
@@ -161,32 +62,10 @@ if (isSentryEnabled) {
     environment: resolveAppEnvironment(),
     tracesSampleRate: 0.1,
     sendDefaultPii: false,
-    // Drop the benign @expo/ui Android sheet "No handler registered" unhandled rejection
-    // (partialExpand/expand on a binary whose native layer predates the method). Scoped
-    // to that exact signature so every other rejection still reports. See
-    // isExpoUiSheetNoHandlerRejection above.
-    beforeSend(event, hint) {
-      if (isExpoUiSheetNoHandlerRejection(event, hint?.originalException)) {
-        return null;
-      }
-      delete event.user;
-      if (event.contexts?.device) {
-        delete event.contexts.device.id;
-      }
-      return scrubPasswordRecoveryEvent(
-        applyChunkLoadFingerprint(
-          applyCapturedValueNormalization(event, hint?.originalException),
-          hint?.originalException,
-        ),
-      );
-    },
-    beforeSendTransaction(event) {
-      delete event.user;
-      if (event.contexts?.device) {
-        delete event.contexts.device.id;
-      }
-      return scrubPasswordRecoveryEvent(event);
-    },
+    integrations: sendFailuresThatDiffer,
+    beforeSend: prepareEventForSentry,
+    beforeBreadcrumb: prepareBreadcrumbForSentry,
+    beforeSendTransaction: prepareTransactionForSentry,
     beforeSendSpan: (span) => scrubPasswordRecoveryEvent(span),
     // Explicit so a future option change can't silently turn either off. Native
     // crash handling persists SIGABRT / native exceptions across the crash and

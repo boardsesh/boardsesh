@@ -1,6 +1,19 @@
-name: Deploy private beta videos
+name: Video Server Deploy
+# scripts/video-deploy-changes.ts reads the commit back from here to know what went out before.
+run-name: Video Server Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
 
+# Deploys video.boardsesh.com: the Worker and its encoder. By itself after every Production Deploy that
+# succeeded, so the backend is always first, and only when something in the Worker or the encoder changed.
+#
+# On purpose not a job in production-deploy.yml. The daily app update and the next deploy both look for the
+# last production run that succeeded, so a video deploy that failed in there would hold back app updates
+# and deploy the backend and www again.
 on:
+  workflow_run:
+    # The `name:` of production-deploy.yml. scripts/__tests__/video-deploy-changes.test.ts compares the two.
+    workflows: [Production Deploy]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -9,17 +22,85 @@ permissions:
 concurrency:
   group: deploy-hosted-beta
   cancel-in-progress: false
+  # Without this a new run takes the place of one that waits. That could be the one somebody started by
+  # hand to put a new secret out.
+  queue: max
 
 jobs:
-  deploy:
-    if: github.repository == 'boardsesh/boardsesh' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+  changes:
+    if: >-
+      github.repository == 'boardsesh/boardsesh'
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: Production
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      commit: ${{ steps.decide.outputs.commit }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          # All commits, but only the files of these scripts.
+          fetch-depth: 0
+          sparse-checkout: scripts/lib
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.x'
+      - name: Compare with what is out
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # What production-deploy.yml deployed. Main can be further by now, with backend changes that are not out.
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          RUNS_JSON: ${{ runner.temp }}/video-deploy-runs.json
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-hosted-beta.yml/runs?per_page=30" > "$RUNS_JSON"
+          node --experimental-strip-types scripts/video-deploy-changes.ts
+
+  deploy:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # "Re-run failed jobs" keeps the commit of the first attempt, which can be older than what is out by now.
+      - name: Refuse to repeat this run after a newer one
+        if: github.run_attempt != 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-hosted-beta.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.id > $GITHUB_RUN_ID and .conclusion == \"success\")] | length")
+          if [ "$newer" -ne 0 ]; then
+            echo '::error::A newer run has succeeded since. Start a new run on main instead of this one.'
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.changes.outputs.commit }}
+          persist-credentials: false
+      # A pull request can merge while its encoder test is red, and every build installs the ffmpeg that Debian
+      # has at that moment. So test the image itself, before anything changes. Wrangler builds on the same Docker
+      # and takes these layers over. Its log says CACHED for each.
+      - name: Build the same Linux image as Wrangler
+        run: docker build --platform linux/amd64 --tag boardsesh-encoder:test infra/video/encoder
+      - name: Check sizes, trims, sound, covers, HDR and rejected inputs
+        run: |
+          docker run --rm --network none --cpus 2 --memory 8g --entrypoint python3 \
+            --mount "type=bind,src=$PWD/infra/video/encoder/test_encoder.py,dst=/app/test_encoder.py,readonly" \
+            boardsesh-encoder:test -B -m unittest -v --durations 10
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
           node-version: '22.x'
@@ -54,7 +135,14 @@ jobs:
             require("node:fs").writeFileSync(process.argv[1], JSON.stringify(secrets));
           ' "$secret_file"
           unset HOSTED_BETA_SERVICE_TOKEN HOSTED_BETA_PLAYBACK_KEY
-          vp dlx -- wrangler@4.177.0 deploy --config infra/video/wrangler.json --secrets-file "$secret_file"
+          # A new secret goes out by hand. A Durable Object that is busy would go on signing links with the old one,
+          # and the new Worker turns those down. So don't wait for it then, as wrangler.json says to.
+          update_mode=()
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            update_mode=(--durable-objects-code-update-mode immediate)
+          fi
+          vp dlx -- wrangler@4.177.0 deploy --config infra/video/wrangler.json --secrets-file "$secret_file" \
+            "${update_mode[@]}"
       - name: Verify video hostname, authenticated Worker status and playback key
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -62,3 +150,37 @@ jobs:
           HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
           HOSTED_BETA_PLAYBACK_KEY: ${{ secrets.HOSTED_BETA_PLAYBACK_KEY }}
         run: vp exec tsx scripts/hosted-beta-deploy.ts verify
+
+  notify:
+    needs: [changes, deploy]
+    if: >-
+      always()
+      && (needs.deploy.result == 'success'
+      || contains(needs.*.result, 'failure')
+      || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+    permissions: {}
+    steps:
+      - name: Tell Discord how it went
+        env:
+          DISCORD_DEPLOY_WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DISCORD_DEPLOY_WEBHOOK" ]; then
+            echo '::warning::DISCORD_DEPLOY_WEBHOOK is not set, so nobody hears about this run.'
+            exit 0
+          fi
+          if [ "$DEPLOY_RESULT" = success ]; then
+            content=$(printf '✅ **Video server deployed** on `%s`\n<%s>' "${COMMIT:0:7}" "$RUN_URL")
+          else
+            content=$(printf '🚨 **Video server deploy failed** on `%s`\nvideo.boardsesh.com may still run the old version. www, the backend and the app are not affected. The next production deploy tries again.\n<%s>' \
+              "${COMMIT:0:7}" "$RUN_URL")
+          fi
+          jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -d @- "$DISCORD_DEPLOY_WEBHOOK" \
+            || echo '::warning::Discord did not take the message (see above).'

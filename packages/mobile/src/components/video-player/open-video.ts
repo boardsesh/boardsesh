@@ -1,22 +1,53 @@
 import { router } from 'expo-router';
 import type { Climb } from '@boardsesh/shared-schema';
+import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
+import type { AskForLinks } from './use-video-links';
+
+/** The page the videos are from, which is also what the list goes on with and how it ends. */
+export type VideosFrom =
+  | { kind: 'climb'; boardName: string; uuid: string; name: string | null; isMirrored?: boolean }
+  /** `pageSize`: the page's own, so the player goes on with the same list. */
+  | { kind: 'climber'; userId: string; pageSize?: number }
+  /** Fresh beta on Home: videos on many climbs. */
+  | { kind: 'feed'; feed: StartedFeed };
+
+export type VideoList = { videos: readonly ShownVideo[]; from: VideosFrom };
+
+/** Where the comments open: at this comment, under the one it answers. At the top without one. */
+export type CommentsAt = { commentUuid: string | null; parentCommentUuid: string | null };
 
 /** A video and what the page it was opened from knows about it. */
 export type VideoToWatch = {
   video: ShownVideo;
+  /**
+   * The videos around it, in the order of their cards. The player starts where `video` is in there, and a
+   * swipe goes to the next. Left out for a video on its own.
+   */
+  list?: VideoList;
   /** Only from a climb. A profile knows the climb's name and no more. */
   climb?: Climb;
   board?: BoardConfig;
-  /** Takes them to the climber's profile, past whatever is under the player. Left out on that profile itself. */
-  onOpenClimberProfile?: (userId: string) => void;
+  /**
+   * Closes the climb's own player, which is under this one, and only then goes somewhere else: a page pushed
+   * over it would be a modal on that player. Left out where nothing is in the way, as on a climber's profile.
+   */
+  leaveClimb?: (push: () => void) => void;
+  /** Straight to why it was taken down, with the video under it. */
+  whyFirst?: boolean;
+  /** With its comments up, for a notice about one of them. */
+  commentsAt?: CommentsAt;
+  /** For an admin who checks reports: where the links come from, and nothing to do with it but watch. */
+  review?: { askForLinks: AskForLinks };
+  /** For an admin who checks a comment on it: the player as it always is, and nothing in their watch history. */
+  isForWork?: boolean;
 };
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch>();
 
-/** Opens the player on one video posted here. */
+/** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch): void {
   const { id } = toWatch.video;
   videos.set(id, toWatch);

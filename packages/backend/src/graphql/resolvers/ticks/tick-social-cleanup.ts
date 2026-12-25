@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../../db/after-commit';
+import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue';
 
 /**
  * Removes what other people attached to ticks that are about to be deleted:
@@ -10,7 +11,9 @@ import type { DbTransaction } from '../../../db/after-commit';
  * when it takes back a tick of its own.
  *
  * Returns whether a beta link lost its tick, so the caller can invalidate the
- * recent-beta cache once the transaction has committed.
+ * recent-beta cache once the transaction has committed. A video that lost its
+ * send can no longer be first beta, so its climb replans contribution points
+ * (#8409).
  */
 export async function deleteTickSocialRows(
   tx: DbTransaction,
@@ -20,10 +23,13 @@ export async function deleteTickSocialRows(
     return { detachedBetaLinks: false };
   }
   // Comment notifications first: their commentId FK is SET NULL, so they would outlive the comments.
+  // The comments are held before that, and in this order, as in `removeComment`.
   const tickComments = await tx
     .select({ id: dbSchema.comments.id })
     .from(dbSchema.comments)
-    .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)));
+    .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)))
+    .orderBy(dbSchema.comments.id)
+    .for('update');
   const commentIds = tickComments.map((comment) => comment.id);
   if (commentIds.length > 0) {
     await tx.delete(dbSchema.notifications).where(inArray(dbSchema.notifications.commentId, commentIds));
@@ -51,6 +57,11 @@ export async function deleteTickSocialRows(
     .update(dbSchema.boardBetaLinks)
     .set({ tickUuid: null })
     .where(inArray(dbSchema.boardBetaLinks.tickUuid, tickUuids))
-    .returning({ link: dbSchema.boardBetaLinks.link });
+    .returning({
+      link: dbSchema.boardBetaLinks.link,
+      boardType: dbSchema.boardBetaLinks.boardType,
+      climbUuid: dbSchema.boardBetaLinks.climbUuid,
+    });
+  await enqueueBetaReplan(tx, detachedBetaLinks);
   return { detachedBetaLinks: detachedBetaLinks.length > 0 };
 }

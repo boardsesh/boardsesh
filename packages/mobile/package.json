@@ -27,6 +27,7 @@
     "@boardsesh/comp-scoring": "workspace:*",
     "@boardsesh/connected-apps": "workspace:*",
     "@boardsesh/consent": "workspace:*",
+    "@boardsesh/contribution-points": "workspace:*",
     "@boardsesh/create-climb-react": "workspace:*",
     "@boardsesh/directory-moderation": "workspace:*",
     "@boardsesh/docs-links": "workspace:*",
@@ -163,6 +164,7 @@
         "expo-modules-core",
         "expo-app-metrics",
         "expo-observe",
+        "expo-share-intent",
         "posthog-react-native-session-replay"
       ],
       "exclude": [

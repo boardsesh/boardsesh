@@ -14,7 +14,11 @@ export const SocialEntityTypeSchema = z.enum([
   'board',
   'gym',
   'session',
+  'climb_video',
 ]);
+
+/** What takes likes and no downvotes. */
+const LIKES_ONLY: readonly string[] = ['session', 'tick', 'climb_video'];
 
 /**
  * Sort mode validation schema
@@ -27,6 +31,15 @@ export const SortModeSchema = z.enum(['new', 'top', 'controversial', 'hot']);
 export const TimePeriodSchema = z.enum(['hour', 'day', 'week', 'month', 'year', 'all']);
 
 /**
+ * What somebody wrote. Without NULs, which Postgres refuses: the failed query would go
+ * to the error log with the whole comment in it.
+ */
+const CommentBodySchema = z
+  .string()
+  .transform((body) => body.replaceAll('\0', ''))
+  .pipe(z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'));
+
+/**
  * Add comment input validation schema
  */
 export const AddCommentInputSchema = z.object({
@@ -34,7 +47,7 @@ export const AddCommentInputSchema = z.object({
   entityType: SocialEntityTypeSchema,
   entityId: z.string().min(1, 'Entity ID cannot be empty').max(200, 'Entity ID too long'),
   parentCommentUuid: z.string().uuid('Invalid UUID format').optional(),
-  body: z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'),
+  body: CommentBodySchema,
 });
 
 /**
@@ -43,7 +56,7 @@ export const AddCommentInputSchema = z.object({
 export const UpdateCommentInputSchema = z.object({
   privacy: PrivacyPublicationInputSchema.optional(),
   commentUuid: z.string().uuid('Invalid UUID format'),
-  body: z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'),
+  body: CommentBodySchema,
 });
 
 /**
@@ -60,9 +73,9 @@ export const VoteInputSchema = z
         message: 'Vote value must be +1 or -1',
       }),
   })
-  .refine(({ entityType, value }) => value !== -1 || (entityType !== 'session' && entityType !== 'tick'), {
+  .refine(({ entityType, value }) => value !== -1 || !LIKES_ONLY.includes(entityType), {
     path: ['value'],
-    message: 'Sessions and ticks only support likes (+1)',
+    message: 'Sessions, ticks and videos only support likes (+1)',
   });
 
 /**

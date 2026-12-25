@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
+import type { ClimbVideoFailure } from '../../video-post/climb-video-requests';
 import type { PostStatus } from '../../video-post/post-queue';
-import { isUnfinished, shownPost, shownRow } from '../shown-video';
+import { isOnServer, isUnfinished, shownPost, shownRow } from '../shown-video';
 import { myRow, post, row, UPLOADING } from './fixture';
 
 describe('a video as a card shows it', () => {
   it("is what the server says about someone else's", () => {
-    expect(shownRow(row())).toEqual({
+    expect(shownRow(row({ likeCount: 12, viewerLiked: true, commentCount: 3, layoutId: 8 }))).toEqual({
       id: 'video-1',
+      board: null,
+      namesLostBoard: false,
       climb: {
         boardName: 'kilter',
         uuid: 'climb-1',
+        layoutId: 8,
         name: 'Floats Your Boat',
         difficulty: '6a/V3',
         angle: 40,
@@ -23,6 +27,8 @@ describe('a video as a card shows it', () => {
       size: { width: 720, height: 1280 },
       hasAudio: true,
       posterUrl: 'https://videos/video-1.jpg?signed',
+      like: { liked: true, count: 12 },
+      commentCount: 3,
       post: null,
     });
   });
@@ -30,13 +36,14 @@ describe('a video as a card shows it', () => {
   it('is what the queue says about one the server has not answered about yet', () => {
     const queued = post({ edit: { ...defaultEdit(20_000), trim: { startMs: 2_000, endMs: 9_500 } } });
     expect(shownPost(queued)).toMatchObject({
-      climb: { name: 'Floats Your Boat', difficulty: null, angle: 40 },
+      climb: { name: 'Floats Your Boat', layoutId: null, difficulty: null, angle: 40 },
       stage: UPLOADING,
       isMine: true,
       climber: null,
       // The part they kept, not the whole clip.
       seconds: 7.5,
       posterUrl: null,
+      like: { liked: false, count: 0 },
       post: queued,
     });
   });
@@ -98,6 +105,18 @@ describe('where a video is', () => {
       canTryAgain: false,
     });
     expect(shownRow(myRow({ state: 'FAILED', failure: null })).stage).toMatchObject({ reason: 'internal' });
+    const later = 'A_NEW_REASON' as unknown as ClimbVideoFailure;
+    expect(shownRow(myRow({ state: 'FAILED', failure: later })).stage).toMatchObject({ reason: 'internal' });
+  });
+
+  it('is taken down when the server says why, whatever this phone still has of it', () => {
+    const until = '2027-01-19T10:00:00.000Z';
+    const listed = myRow({ removedReason: 'ABUSE', removedUntil: until, appeal: 'AVAILABLE' });
+    const stage = { kind: 'taken-down', because: 'ABUSE', until, appeal: 'AVAILABLE' };
+    expect(shownRow(listed).stage).toEqual(stage);
+    expect(shownPost(post({ status: { kind: 'live' } }), listed).stage).toEqual(stage);
+    // The server still has it, and nobody else sees it.
+    expect([isOnServer(shownRow(listed)), isUnfinished(shownRow(listed))]).toEqual([true, true]);
   });
 
   it('is unfinished until it is live', () => {

@@ -10,11 +10,11 @@ import { findNodeHandle, type ViewInstance } from 'react-native';
  * - `ERR_CUT`: the phone could not decode or encode this clip.
  * - `ERR_FRAME`: the frame has an odd edge, is larger than 1080 x 1920 either way up, or its focus is not 0 to 1.
  * - `ERR_LAYER`: a picture is missing, broken or outside the app's own folders, a layer's numbers make no
- *   sense, or there are more than 20. The cut fails rather than leave one out.
+ *   sense, or there are more than 20. The opening counts as one of them. The cut fails rather than leave one out.
  * - `ERR_SNAPSHOT`: the view has no size yet, is gone, or holds something that cannot be drawn, or its
  *   picture could not be made or written.
- * - `ERR_UNAVAILABLE`: this build cannot do it. Check `isVideoCutAvailable()`, and `isVideoEditAvailable()`
- *   for a frame, layers or a snapshot, first.
+ * - `ERR_UNAVAILABLE`: this build cannot do it. Check `isVideoCutAvailable()` first, `isVideoEditAvailable()`
+ *   for a frame, layers or a snapshot, and `isVideoOpeningAvailable()` for an opening.
  */
 export type VideoCutErrorCode =
   | 'ERR_SOURCE'
@@ -59,16 +59,32 @@ export type VideoLayerImage = {
   endSeconds: number | null;
 };
 
+/** A picture that fills the frame before the clip starts. It makes the copy longer, and there is no sound during it. */
+export type VideoOpening = {
+  /** Like `imageUri` of a layer. All of it shows, on black where it leaves room. */
+  imageUri: string;
+  /** More than 0, at most 10. */
+  seconds: number;
+};
+
 export type VideoCutRequest = {
   /** A `file://` URI in the app's cache or documents folder. */
   sourceUri: string;
   startSeconds: number;
   endSeconds: number;
   muted: boolean;
+  /**
+   * About what the copy may weigh, in whole bytes. The phone gives up detail for it, never length. A picture
+   * that needs more ends up over it, and a build from before the limit leaves it out, so go by `bytes` of the
+   * result.
+   */
+  maxBytes?: number;
   /** Without one the clip keeps its own shape. Needs `isVideoEditAvailable()`. */
   frame?: VideoFrame;
   /** Drawn in order, the last one on top. At most 20. Needs `isVideoEditAvailable()`. */
   layers?: readonly VideoLayerImage[];
+  /** The clip, its sound and the times of the `layers` all start after it. Needs `isVideoOpeningAvailable()`. */
+  opening?: VideoOpening;
 };
 
 export type VideoCutOptions = {
@@ -80,7 +96,7 @@ export type VideoCutOptions = {
 export type VideoCutResult = {
   /** A new .mp4 in the cache folder. The caller owns it and deletes it. */
   uri: string;
-  /** Shorter than the request when part of it had sound but no picture. */
+  /** With the opening. Shorter than the request when part of it had sound but no picture. */
   seconds: number;
   /** Upright size, so a portrait clip is taller than it is wide. */
   width: number;
@@ -107,6 +123,10 @@ export class VideoCutError extends Error {
 
 type VideoCutNativeModule = {
   reserveCut(): string;
+  /** For the cut with this id. The first builds with a cutter don't have it. */
+  limitCut?(id: string, maxBytes: number): void;
+  /** For the edit with this id. Builds from before the opening don't have it. */
+  openWith?(id: string, imageUri: string, seconds: number): void;
   cut(id: string, sourceUri: string, start: number, end: number, muted: boolean): Promise<VideoCutResult>;
   cancelCut(id: string): void;
   addListener(
@@ -142,6 +162,7 @@ const NATIVE_CODES: readonly VideoCutErrorCode[] = [
   'ERR_SNAPSHOT',
 ];
 const MAX_LAYERS = 20;
+const MAX_OPENING_SECONDS = 10;
 
 // Null in a browser, in Expo Go and in every binary built before this module.
 const nativeModule = requireOptionalNativeModule<VideoCutNativeModule & Partial<VideoEditNativeModule>>(
@@ -159,6 +180,11 @@ function canEdit(native: Partial<VideoEditNativeModule> | null): native is Video
 /** Whether this build also takes a `frame` and `layers`, and can turn a view into a picture. */
 export function isVideoEditAvailable(): boolean {
   return isVideoCutAvailable() && canEdit(nativeModule);
+}
+
+/** Whether this build also takes an `opening`. */
+export function isVideoOpeningAvailable(): boolean {
+  return isVideoEditAvailable() && typeof nativeModule?.openWith === 'function';
 }
 
 function toVideoCutError(failure: unknown, otherwise: VideoCutErrorCode = 'ERR_CUT'): VideoCutError {
@@ -188,25 +214,31 @@ function checkEdit(frame: VideoFrame | undefined, layers: readonly VideoLayerIma
   });
 }
 
+function checkOpening({ seconds }: VideoOpening): void {
+  if (!(seconds > 0 && seconds <= MAX_OPENING_SECONDS)) {
+    throw new VideoCutError('ERR_LAYER', `The opening needs a length up to ${MAX_OPENING_SECONDS} seconds`);
+  }
+}
+
 /**
  * Writes a re-encoded copy of `startSeconds` to `endSeconds`. Rejects only with
  * a `VideoCutError`. An abort settles once the native work has stopped and its
  * partial file is gone. An abort that arrives after the file is finished
  * resolves as usual, so the caller always learns about a file it has to delete.
  *
- * With a `frame` or `layers` the copy gets that shape and those pictures. A build
- * that can only cut rejects them with `ERR_UNAVAILABLE`.
+ * With a `frame`, `layers` or an `opening` the copy gets that shape and those pictures. A build
+ * that does not know one of them rejects with `ERR_UNAVAILABLE`, and never leaves it out.
  */
 export async function cutVideo(
-  { sourceUri, startSeconds, endSeconds, muted, frame, layers = [] }: VideoCutRequest,
+  { sourceUri, startSeconds, endSeconds, muted, maxBytes, frame, layers = [], opening }: VideoCutRequest,
   { onProgress, signal }: VideoCutOptions = {},
 ): Promise<VideoCutResult> {
   if (!nativeModule || !isVideoCutAvailable()) {
     throw new VideoCutError('ERR_UNAVAILABLE', 'Cutting a video needs a newer build of the app');
   }
-  const isEdit = frame !== undefined || layers.length > 0;
+  const isEdit = frame !== undefined || layers.length > 0 || opening !== undefined;
   const editor = isEdit && canEdit(nativeModule) ? nativeModule : null;
-  if (isEdit && !editor) {
+  if ((isEdit && !editor) || (opening && !isVideoOpeningAvailable())) {
     throw new VideoCutError('ERR_UNAVAILABLE', 'Drawing on a video needs a newer build of the app');
   }
   if (signal?.aborted) {
@@ -221,6 +253,9 @@ export async function cutVideo(
     throw new VideoCutError('ERR_RANGE', 'The start must be at or after 0 and before the end');
   }
   checkEdit(frame, layers);
+  if (opening) {
+    checkOpening(opening);
+  }
 
   const cutter = nativeModule;
   const id = cutter.reserveCut();
@@ -238,6 +273,12 @@ export async function cutVideo(
     : null;
   signal?.addEventListener('abort', cancel, { once: true });
   try {
+    if (maxBytes !== undefined) {
+      cutter.limitCut?.(id, maxBytes);
+    }
+    if (opening) {
+      cutter.openWith?.(id, opening.imageUri, opening.seconds);
+    }
     if (!editor) {
       return await cutter.cut(id, sourceUri, startSeconds, endSeconds, muted);
     }

@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 // The play drawer's outer scroll is a react-native-gesture-handler ScrollView, so
 // a nested horizontal shelf must also scroll with RNGH's — otherwise on Android
@@ -13,6 +13,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { TextAction } from '../TextAction';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { videosOf } from '../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
@@ -24,14 +25,15 @@ import { useBetaVideos, type BetaVideos } from '../climb-videos/use-beta-videos'
 import { VideosLine } from '../climb-videos/VideosLine';
 import { ReelCard } from '../video-compare/ReelCard';
 import { openVideo } from '../video-player/open-video';
+import { PostingStoppedLine } from '../video-post/PostingStoppedLine';
 import { ReelLinkLine } from '../video-post/ReelLinkLine';
 import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
 type BetaVideosSectionProps = BoardConfig & {
   climb: Climb;
   isMirrored: boolean;
-  /** Where a climber's name in the player goes. Without it the player does not offer it. */
-  onOpenClimberProfile?: (userId: string) => void;
+  /** Closes the player this is in, and then goes somewhere else. */
+  leaveClimb?: (push: () => void) => void;
 };
 
 const SKELETON_COUNT = 3;
@@ -54,7 +56,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   setIds,
   angle,
   isMirrored,
-  onOpenClimberProfile,
+  leaveClimb,
 }: BetaVideosSectionProps) {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
@@ -76,10 +78,19 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     hapticSelection();
     refetch();
   }, [refetch]);
-  const open = useCallback(
-    (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile }),
-    [climb, board, onOpenClimberProfile],
+  // Not a dependency: every percent of an upload is another list, and every card would be drawn again for it.
+  const latestItems = useRef(items);
+  latestItems.current = items;
+  const watch = useCallback(
+    (video: ShownVideo, whyFirst: boolean) => {
+      const from = { kind: 'climb', boardName, uuid: climb.uuid, name: climb.name, isMirrored } as const;
+      const list = { videos: videosOf(latestItems.current), from };
+      openVideo({ video, list, climb, board, leaveClimb, whyFirst });
+    },
+    [climb, boardName, board, isMirrored, leaveClimb],
   );
+  const open = useCallback((video: ShownVideo) => watch(video, false), [watch]);
+  const seeWhy = useCallback((video: ShownVideo) => watch(video, true), [watch]);
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
 
   const renderCard = useCallback(
@@ -176,7 +187,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
               label={tVideo('offer.addVideo')}
               onPress={() => {
                 hapticSelection();
-                addVideo.press();
+                addVideo();
               }}
             />
           ) : null}
@@ -205,8 +216,9 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   };
   return (
     <View>
-      {hasContent && <VideosLine {...videos} onOpen={open} />}
+      {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} />}
       {resolveBetaVideosSection()}
+      <PostingStoppedLine />
       {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
     </View>
   );

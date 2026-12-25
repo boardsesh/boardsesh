@@ -7,6 +7,7 @@ import { isBackendUnavailableError } from './connectivity/backend-unavailable-er
 import { noteDatabaseHandleFailure } from '../db/dead-handle';
 import { SCHEMA_NEWER_REPORT_KIND } from '../db/schema-downgrade';
 import { captureToObserve } from './observe-runtime';
+import { noteReported } from './sentry-before-send';
 import {
   isExpectedAuthError,
   isExpectedBetaValidationError,
@@ -15,6 +16,10 @@ import {
   readDuplicateBoardError,
   readGraphqlValidationFailedMessage,
 } from './graphql/extract-error-message';
+import { renamedWords, requestFingerprint, valueWithoutRequest, withoutRequest } from './graphql/without-request';
+
+/** The mutations in `@boardsesh/graphql/operations/climb-video-watches`, by the names in their documents. */
+const WATCH_MUTATIONS = ['SaveClimbVideoWatches', 'SetVideoWatchHistory', 'ClearClimbVideoWatches'];
 
 // Re-exported so the public reporting surface (`{ ErrorReportContext }` from
 // './error-reporting') is unchanged; the type itself lives in './sentry' to keep
@@ -22,9 +27,26 @@ import {
 export type { ErrorReportContext };
 
 /**
+ * A request of graphql-request that fails carries all it sent, in its message too: here every video this
+ * climber just watched, or that they wanted it forgotten. None of that goes to error tracking.
+ */
+function tellsWhatTheyWatched(error: unknown): boolean {
+  const { cause } = (error ?? {}) as { cause?: unknown };
+  return [error, cause].some((each) => {
+    const { message, request } = (each ?? {}) as { message?: unknown; request?: { query?: unknown } };
+    return [each, message, request?.query].some(
+      (text) => typeof text === 'string' && WATCH_MUTATIONS.some((name) => text.includes(name)),
+    );
+  });
+}
+
+/**
  * Report an error to Sentry if it is active, and to xprem's Observe. No-op for
  * either destination that is inactive. The optional context lets callers attach
  * triage data such as source, board path, or HTTP status.
+ *
+ * Neither hears about a failed send of what a climber watched, nor about a failed switch or Clear of it, whoever
+ * reports it.
  *
  * Both destinations hang off this one funnel deliberately. Everything the
  * filters in `reportHandledError` already dropped (cancellations, expected auth
@@ -32,8 +54,15 @@ export type { ErrorReportContext };
  * disagree about what counted as an error. Observe takes no context — it records
  * the error against the OTA update id that produced it, which is the question
  * Sentry cannot answer; Sentry keeps the triage detail.
+ *
+ * Neither gets the request of a failed request. A call site passes its error as
+ * it caught it, and what leaves here says which operation failed and with which
+ * code or status (`./graphql/without-request`). Those group by operation and code.
  */
 export function reportError(error: unknown, context?: ErrorReportContext): void {
+  if (tellsWhatTheyWatched(error)) {
+    return;
+  }
   // A call this bundle refused on a database a newer bundle migrated
   // (db/refused-database). The init chain reports that state once, under the kind
   // below; every later refusal is the same fact again, from whichever screen
@@ -47,8 +76,21 @@ export function reportError(error: unknown, context?: ErrorReportContext): void 
   // no-op without a DSN, which would make the whole recovery path untestable in
   // development. Never throws, so it cannot turn a handled error into a crash.
   noteDatabaseHandleFailure(error, 'report');
-  captureToSentry(error, context);
-  captureToObserve(error);
+  // Last, because everything above and every filter in `reportHandledError` reads what the server answered.
+  const sent = withoutRequest(error);
+  const requestGroup = requestFingerprint(sent);
+  if (requestGroup) {
+    // A request fails deep in the client, on a stack with none of our screens in it. Who reported it is on this one.
+    Error.captureStackTrace?.(sent as Error, reportError);
+  }
+  const about = valueWithoutRequest(context, renamedWords(error, sent));
+  // A caller's own fingerprint is a constant, or the words about a schema that are safe to keep. It stays as it is.
+  const fingerprint = context?.fingerprint ?? requestGroup;
+  captureToSentry(sent, fingerprint ? { ...about, fingerprint } : about);
+  if (sent !== error) {
+    noteReported(error);
+  }
+  captureToObserve(sent);
 }
 
 /**
@@ -192,6 +234,7 @@ const breadcrumbedDiscoveryThrottles = new WeakSet<object>();
  *   - calls refused because the offline database belongs to a newer bundle are
  *     dropped entirely, by `reportError` itself — the init chain reports that
  *     state once,
+ *   - a failed send of what a climber watched is dropped entirely, also by `reportError`,
  *   - expected auth-required GraphQL failures are dropped entirely,
  *   - expected beta-attach validation rejections are dropped entirely,
  *   - expected board-account credential rejections (wrong password, already

@@ -9,6 +9,7 @@ import { FirstConnectCard } from '../onboarding/FirstConnectCard';
 import { OnboardingTipBanner } from '../onboarding/OnboardingTipBanner';
 import { SprayWallArchivedBanner } from '../spray-wall/SprayWallArchivedBanner';
 import { spacing } from '../../theme/tokens';
+import { ClimbsClimbLaterShelf } from './ClimbsClimbLaterShelf';
 import { ClimbsGymPicksShelf } from './ClimbsGymPicksShelf';
 
 export type ClimbsListHeaderCardsProps = {
@@ -21,22 +22,33 @@ export type ClimbsListHeaderCardsProps = {
 };
 
 /**
- * The cards above the climb list, top to bottom: the gym's "New here?" shelf or
- * else the first-connect card, the archived spray wall banner, then the
- * one-shot tips. `useClimbsOnboarding` decides which tips are due, so at most
- * one prompt shows at a time; while the shelf shows, the card and tips wait.
+ * The cards above the climb list, top to bottom: the Climb later shelf and the
+ * gym's "New here?" shelf, or else the first-connect card, the archived spray
+ * wall banner, then the one-shot tips. `useClimbsOnboarding` decides which tips
+ * are due. Both shelves may show; while either does, the card and tips wait.
  */
 export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
   board,
   onboarding,
   onOpenBoardDetail,
 }: ClimbsListHeaderCardsProps) {
-  const { gymPicks, connectCardBoardHasLights, showRevealTip, showQuickActionsTip } = onboarding;
+  const { climbLater, gymPicks, connectCardBoardHasLights, showRevealTip, showQuickActionsTip } = onboarding;
   const { t: tCommon } = useTranslation('common');
   const { isAuthenticated } = useAuth();
   const connectCardBoardName = (board?.name ?? '').trim() || null;
-  // The shelf, or the first-connect card; neither while the picks have not
-  // answered, so the card is not mounted (and counted) only to make way.
+  const climbLaterShelf =
+    climbLater.fitting && climbLater.userId && board ? (
+      <ClimbsClimbLaterShelf
+        board={board}
+        fitting={climbLater.fitting}
+        userId={climbLater.userId}
+        awaitingSight={climbLater.awaitingSight}
+        onSeen={climbLater.onSeen}
+        onHide={climbLater.onHide}
+      />
+    ) : null;
+  // The gym's shelf, or the first-connect card. Not the card while either shelf
+  // may still turn up: it would be mounted (and counted) only to make way.
   let leadCard: ReactNode = null;
   if (gymPicks.visible) {
     leadCard = (
@@ -47,7 +59,7 @@ export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
         onDismiss={gymPicks.onDismiss}
       />
     );
-  } else if (!gymPicks.pending) {
+  } else if (!gymPicks.pending && !climbLater.pending && !climbLater.visible) {
     leadCard = (
       <FirstConnectCard
         boardName={connectCardBoardName}
@@ -59,6 +71,7 @@ export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
   }
   return (
     <>
+      {climbLaterShelf}
       {leadCard}
       <SprayWallArchivedBanner
         boardName={board?.boardType ?? ''}

@@ -89,7 +89,7 @@ export function main(argv: string[]): number {
   console.error(
     `\n[schema-breaking] ${changes.length} change(s) would break queries that installed app builds still send.` +
       '\nKeep the old field (mark it @deprecated) until those builds are gone.' +
-      '\nIf the removal is deliberate and safe, add the `schema-breaking-ok` label and re-run CI.',
+      '\nIf the removal is deliberate and safe, add the `schema-breaking-ok` label and push again.',
   );
   return 1;
 }

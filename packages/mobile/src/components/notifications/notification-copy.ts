@@ -18,6 +18,8 @@
 // mobile lint config bans (Hermes ships without it).
 
 import type { DirectoryNotice, GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
+import { isReportAnswerType, reportAnswerCopy } from './report-answer-notice';
+import { isVideoNoticeType, videoNoticeCopy } from './video-notice';
 
 /**
  * An i18n key plus its interpolation params, ready for
@@ -111,6 +113,12 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
   const climb = climbName ?? null;
   const isHide = proposalType === 'hide' && proposalValue !== 'false';
 
+  if (isVideoNoticeType(notification.type)) {
+    return videoNoticeCopy(notification.type, notification);
+  }
+  if (isReportAnswerType(notification.type)) {
+    return reportAnswerCopy(notification.type, notification);
+  }
   switch (notification.type) {
     case 'app_feedback_reply':
       return { textI18nKey: 'items.bugReportReply', params: {} };
@@ -126,6 +134,8 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return { textI18nKey: 'items.boardAccessApproved', params: { actor } };
     case 'logbook_import_arrived':
       return { textI18nKey: 'items.logbookImportArrived', params: {} };
+    case 'referral_milestone':
+      return { textI18nKey: 'items.referralMilestone', params: {} };
     case 'year_recap_ready':
       return { textI18nKey: 'items.yearRecapReady', params: {} };
     case 'comment_reply':
@@ -146,6 +156,13 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return climb
         ? { textI18nKey: 'items.commentOnClimb', params: { actor, climb } }
         : { textI18nKey: 'items.commentOnClimbGeneric', params: { actor } };
+    case 'comment_on_climb_video':
+      if (commentBody) {
+        return { textI18nKey: 'items.commentOnClimbVideoWithBody', params: { actor, body: commentBody } };
+      }
+      return climb
+        ? { textI18nKey: 'items.commentOnClimbVideo', params: { actor, climb } }
+        : { textI18nKey: 'items.commentOnClimbVideoGeneric', params: { actor } };
     case 'comment_on_session':
       return commentBody
         ? { textI18nKey: 'items.commentOnSessionWithBody', params: { actor, body: commentBody } }
@@ -176,6 +193,10 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return { textI18nKey: 'items.voteOnTick', params: { actor } };
     case 'vote_on_comment':
       return { textI18nKey: 'items.voteOnComment', params: { actor } };
+    case 'vote_on_climb_video':
+      return climb
+        ? { textI18nKey: 'items.voteOnClimbVideo', params: { actor, climb } }
+        : { textI18nKey: 'items.voteOnClimbVideoGeneric', params: { actor } };
     case 'proposal_created':
       return isHide && climb
         ? { textI18nKey: 'items.proposalCreatedHide', params: { actor, climb } }

@@ -24,6 +24,15 @@ export const row = (changes: Partial<ClimbVideo> = {}): ClimbVideo => ({
   height: 1280,
   hasAudio: true,
   posterUrl: 'https://videos/video-1.jpg?signed',
+  removedReason: null,
+  removedUntil: null,
+  appeal: null,
+  board: null,
+  namesLostBoard: false,
+  layoutId: null,
+  likeCount: 0,
+  viewerLiked: false,
+  commentCount: 0,
   ...changes,
 });
 
@@ -42,6 +51,7 @@ export const post = (changes: Partial<PostView> = {}): PostView => ({
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   bytes: 30 * 1024 * 1024,
+  isCut: false,
   status: UPLOADING,
   percent: 43,
   uri: 'file:///kept/video-1.mp4',

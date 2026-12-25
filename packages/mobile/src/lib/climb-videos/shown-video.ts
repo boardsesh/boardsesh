@@ -1,16 +1,32 @@
 import { trimLength } from '@boardsesh/video-edit';
-import type { ClimbVideo, ClimbVideoClimber } from '../video-post/climb-video-requests';
+import type {
+  ClimbVideo,
+  ClimbVideoAppeal,
+  ClimbVideoBoard,
+  ClimbVideoClimber,
+  ClimbVideoRemovedReason,
+} from '../video-post/climb-video-requests';
 import type { PostStatus } from '../video-post/post-queue';
 import type { PostView } from '../video-post/post-views';
-import { serverFailures } from '../video-post/server-failures';
+import { whyItFailed } from '../video-post/server-failures';
+import type { VideoLike } from './video-likes';
+
+/** Why a video is off the climb, for its own climber and the admins. Nobody else hears about it. */
+export type TakenDown = {
+  /** `CHECKING`: hidden while we check a report. */
+  because: ClimbVideoRemovedReason;
+  /** When its files go. */
+  until: string | null;
+  appeal: ClimbVideoAppeal | null;
+};
 
 /** Where a video is, for the card, the line above the cards and the player. */
 export type VideoStage =
   | PostStatus
   /** Being sent by another phone of theirs, or by this one before the app was installed again. */
   | { kind: 'elsewhere' }
-  /** Taken off the climb by us. Only its own climber still sees it. The app does not ask the server about this yet. */
-  | { kind: 'taken-down' };
+  /** Off the climb, for a while or for good. The server still has it, so its climber can still watch it. */
+  | ({ kind: 'taken-down' } & TakenDown);
 
 /**
  * One hosted video as every card and the player show it, whoever knows about it: this phone's queue,
@@ -21,6 +37,8 @@ export type ShownVideo = {
   climb: {
     boardName: string;
     uuid: string;
+    /** Null until the server has said, and for a climb it doesn't know. */
+    layoutId: number | null;
     /** Null on a wall its climber can no longer see. */
     name: string | null;
     difficulty: string | null;
@@ -31,10 +49,18 @@ export type ShownVideo = {
   isMine: boolean;
   /** Null until the server has answered about this one, and then it is always their own. */
   climber: ClimbVideoClimber | null;
+  /** Where it was filmed. Null when nobody said, and when this viewer may not know. */
+  board: ClimbVideoBoard | null;
+  /** It names a board that its climber can't open any more. Others may still see that name. */
+  namesLostBoard: boolean;
   seconds: number | null;
   size: { width: number; height: number } | null;
   hasAudio: boolean | null;
   posterUrl: string | null;
+  /** As its list had it. `useVideoLike` has the one that counts now. */
+  like: VideoLike;
+  /** Also as its list had it, for `useVideoCommentCount`. */
+  commentCount: number;
   /** While this phone's queue has it. It has the file, so the video plays from here until it is live. */
   post: PostView | null;
 };
@@ -49,7 +75,8 @@ function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
   }
   // Whoever hears it first is right: the queue asks every few seconds, a list only now and then.
   if (row?.state === 'READY') {
-    return { kind: 'live' };
+    const { removedReason: because, removedUntil: until, appeal } = row;
+    return because ? { kind: 'taken-down', because, until, appeal } : { kind: 'live' };
   }
   if (post) {
     return post.status;
@@ -59,7 +86,7 @@ function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
       return { kind: 'almost-live' };
     case 'FAILED':
       // Another phone has the file, so there is nothing here to send again.
-      return { kind: 'failed', reason: serverFailures[row.failure ?? 'INTERNAL'], canTryAgain: false };
+      return { kind: 'failed', reason: whyItFailed(row.failure), canTryAgain: false };
     default:
       return { kind: 'elsewhere' };
   }
@@ -67,11 +94,15 @@ function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
 
 const secondsOf = (ms: number | null | undefined) => (ms ? ms / 1000 : null);
 
+/** Nobody can have liked one that no list has yet. */
+const NO_LIKES: VideoLike = { liked: false, count: 0 };
+
 const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownVideo => ({
   id,
   climb: {
     boardName: row?.boardName ?? post?.climb.boardName ?? '',
     uuid: row?.climbUuid ?? post?.climb.uuid ?? '',
+    layoutId: row?.layoutId ?? null,
     name: row?.climbName ?? post?.climb.name ?? null,
     difficulty: row?.difficulty ?? null,
     angle: row?.angle ?? post?.climb.angle ?? 0,
@@ -80,10 +111,15 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   stage: stageOf(post, row),
   isMine: post !== null || row?.isMine === true,
   climber: row?.climber ?? null,
+  board: row?.board ?? null,
+  namesLostBoard: row?.namesLostBoard ?? false,
   seconds: secondsOf(row?.durationMs) ?? (post && secondsOf(trimLength(post.edit))),
   size: row?.width && row.height ? { width: row.width, height: row.height } : null,
   hasAudio: row?.hasAudio ?? null,
   posterUrl: row?.posterUrl ?? null,
+  like: row ? { liked: row.viewerLiked, count: row.likeCount } : NO_LIKES,
+  // A list kept by an older app has no comments.
+  commentCount: row?.commentCount ?? 0,
   post,
 });
 
@@ -102,6 +138,10 @@ function shownOnce(source: PostView | ClimbVideo, post: PostView | null, row: Cl
 /** The same object for as long as neither side of it changed, so a card draws again only for its own news. */
 export const shownPost = (post: PostView, row: ClimbVideo | null = null): ShownVideo => shownOnce(post, post, row);
 export const shownRow = (row: ClimbVideo): ShownVideo => shownOnce(row, null, row);
+
+/** The server has it ready to play. That stays so after it was taken down. */
+export const isOnServer = ({ stage }: Pick<ShownVideo, 'stage'>) =>
+  stage.kind === 'live' || stage.kind === 'taken-down';
 
 /** Not on the climb for others yet, or not any more. */
 export const isUnfinished = ({ stage }: Pick<ShownVideo, 'stage'>) => stage.kind !== 'live';

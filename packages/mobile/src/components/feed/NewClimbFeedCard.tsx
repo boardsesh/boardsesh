@@ -9,6 +9,7 @@ import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { PressableAvatar } from '../PressableAvatar';
+import { ClimbLaterCardBookmark } from '../climb-later/ClimbLaterBookmark';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { SnapCarousel } from '../SnapCarousel';
 import { gradeBadgeColor } from '../you/profile-chart-colors';
@@ -20,9 +21,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { spacing, borderRadius } from '../../theme/tokens';
-
-/** Matches SessionFeedCard's hero media, so the two cards line up in the feed. */
-const THUMBNAIL_SIZE = { width: 84, height: 104 };
+import { NEW_CLIMB_THUMBNAIL_SIZE, NewClimbHeroView, newClimbHeroStyles } from './NewClimbHeroView';
 
 /**
  * Either shape the crew feed uses for published climbs.
@@ -228,7 +227,7 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
   );
 });
 
-/** One climb in the card: board art, name, grade on the right, angle and board. */
+/** One climb in the card, with the bookmark that saves it. */
 const ClimbHero = memo(function ClimbHero({
   climb,
   onPress,
@@ -236,7 +235,6 @@ const ClimbHero = memo(function ClimbHero({
   climb: ActivityFeedItem;
   onPress: (climb: ActivityFeedItem) => void;
 }) {
-  const { systemColors } = useTheme();
   const { formatGrade } = useGradeFormat();
   const board = climb.boardType
     ? renderBoardToPlaylistConfig(climb.boardType, climb.layoutId, climb.renderBoard)
@@ -246,60 +244,47 @@ const ClimbHero = memo(function ClimbHero({
   const grade = climb.difficultyName
     ? (formatGrade(climb.difficultyName, climb.boardType) ?? climb.difficultyName)
     : null;
-  // Angle and board are separate elements, not a joined string: an ungraded
-  // climb loses the grade slot instead of collapsing into a bare "30°".
-  const angle = climb.angle == null ? null : `${climb.angle}°`;
-  const boardName = formatBoardDisplayName(climb.boardType ?? '');
   const handlePress = useCallback(() => onPress(climb), [onPress, climb]);
 
+  const { boardType, climbUuid } = climb;
+  const isMirror = climb.isMirror ?? false;
+  const climbAngle = climb.angle ?? null;
+  const saveTarget = useMemo(
+    () => (boardType && climbUuid ? { boardType, climbUuid, angle: climbAngle, isMirror } : null),
+    [boardType, climbUuid, climbAngle, isMirror],
+  );
+
   return (
-    <PressableSurface
+    <NewClimbHeroView
+      climbName={climb.climbName}
+      grade={grade}
+      gradeColor={grade ? gradeBadgeColor(climb.difficultyName ?? grade) : undefined}
+      angle={climbAngle == null ? null : `${climbAngle}°`}
+      boardName={formatBoardDisplayName(boardType ?? '')}
       onPress={handlePress}
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={[climb.climbName, grade, angle, boardName].filter(Boolean).join(', ')}
-      style={styles.heroPressable}
-    >
-      <View style={styles.hero}>
-        {board && climb.frames ? (
+      media={
+        board && climb.frames ? (
           <ClimbListThumbnail
             frames={climb.frames}
             boardName={board.boardName}
             layoutId={board.layoutId}
             sizeId={board.sizeId}
             setIds={board.setIds.join(',')}
-            size={THUMBNAIL_SIZE}
+            size={NEW_CLIMB_THUMBNAIL_SIZE}
           />
-        ) : (
-          <View style={[styles.mediaFallback, { backgroundColor: systemColors.fill }]}>
-            <Icon name="boards" size={26} color={systemColors.tertiaryLabel} />
-          </View>
-        )}
-        <View style={styles.heroDetails}>
-          <View style={styles.nameRow}>
-            <Text variant="title3" numberOfLines={2} style={styles.flex}>
-              {climb.climbName}
-            </Text>
-            {grade ? (
-              <Text
-                variant="title3"
-                style={[styles.gradeText, { color: gradeBadgeColor(climb.difficultyName ?? grade) }]}
-              >
-                {grade}
-              </Text>
-            ) : null}
-          </View>
-          {angle ? (
-            <Text variant="body" color={systemColors.secondaryLabel} numberOfLines={1}>
-              {angle}
-            </Text>
-          ) : null}
-          <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
-            {boardName}
-          </Text>
-        </View>
-      </View>
-    </PressableSurface>
+        ) : undefined
+      }
+      bookmark={
+        saveTarget && climb.climbName ? (
+          <ClimbLaterCardBookmark
+            target={saveTarget}
+            source="feed"
+            climberId={climb.actorId}
+            climbName={climb.climbName}
+          />
+        ) : null
+      }
+    />
   );
 });
 
@@ -315,9 +300,9 @@ const SeeAllHero = memo(function SeeAllHero({ count, onPress }: { count: number;
       feedback="opacity"
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={styles.heroPressable}
+      style={newClimbHeroStyles.pressable}
     >
-      <View style={[styles.hero, styles.seeAll]}>
+      <View style={[newClimbHeroStyles.hero, styles.seeAll]}>
         <Icon name="arrow.right" size={28} color={systemColors.secondaryLabel} />
         <Text variant="headline" color={systemColors.secondaryLabel}>
           {label}
@@ -333,22 +318,9 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   metaLine: { marginTop: 2 },
   heroSlot: { marginTop: spacing[2] },
-  heroPressable: { margin: -spacing[1], padding: spacing[1], borderRadius: borderRadius.md },
   carouselContent: { paddingHorizontal: 0 },
-  hero: { flexDirection: 'row', gap: spacing[3], minHeight: THUMBNAIL_SIZE.height },
   seeAll: { alignItems: 'center', justifyContent: 'center', gap: spacing[2] },
-  mediaFallback: {
-    width: THUMBNAIL_SIZE.width,
-    height: THUMBNAIL_SIZE.height,
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroDetails: { flex: 1, gap: spacing[1], justifyContent: 'center' },
-  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
-  gradeText: { fontWeight: '700' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing[1], marginTop: spacing[2] },
   dot: { width: 6, height: 6, borderRadius: borderRadius.full },
   divider: { height: StyleSheet.hairlineWidth, marginTop: spacing[2] },
-  flex: { flex: 1 },
 });

@@ -428,3 +428,34 @@ export {
   type CompareSource,
   type CompareSurface,
 } from './video-events';
+
+// A climber's own video on a climb (mobile). Out of SHARED_EVENTS: www posts none.
+export {
+  VIDEO_POST_EVENTS,
+  videoMadeSmaller,
+  type VideoMadeSmallerOutcome,
+  type VideoMadeSmallerProps,
+  type VideoPostEventName,
+} from './video-post-events';
+
+// How long the first swipe between those videos takes (mobile). Out of SHARED_EVENTS: www plays none.
+export {
+  VIDEO_PLAYER_EVENTS,
+  videoSwipeTimed,
+  type VideoPlayerEventName,
+  type VideoSwipeOutcome,
+  type VideoSwipeTimedProps,
+} from './video-player-events';
+
+// Saving a climb for later (mobile, #6002). Out of SHARED_EVENTS: www has no save button.
+export {
+  CLIMB_LATER_EVENTS,
+  climbLaterShelfShown,
+  climbLaterShelfTapped,
+  climbLaterToggled,
+  type ClimbLaterEventName,
+  type ClimbLaterShelfShownProps,
+  type ClimbLaterShelfTappedProps,
+  type ClimbLaterSource,
+  type ClimbLaterToggledProps,
+} from './climb-later-events';

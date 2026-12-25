@@ -24,8 +24,10 @@ export function buildClimbListSettingsModel(input: {
    * 26.0, iPad, Material, Android): no section at all.
    */
   tabBarSearch: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
+  /** The Climb later shelf above the list (#6002). `null` for a climber who has no such list: signed out. */
+  climbLaterShelf: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
 }): MoreFormModel {
-  const { display, setField, t, layout, tabBarSearch } = input;
+  const { display, setField, t, layout, tabBarSearch, climbLaterShelf } = input;
   const toggle = (field: ClimbRowFieldId, label: string, subtitle?: string): MoreToggleRow => ({
     kind: 'toggle',
     key: field,
@@ -113,6 +115,23 @@ export function buildClimbListSettingsModel(input: {
           ),
         ],
       },
+      ...(climbLaterShelf === null
+        ? []
+        : [
+            {
+              key: 'climbLater',
+              rows: [
+                {
+                  kind: 'toggle' as const,
+                  key: 'climbLaterShelf',
+                  label: t('climbLater.shelf.show'),
+                  subtitle: t('climbLater.shelf.showDescription'),
+                  value: climbLaterShelf.enabled,
+                  onValueChange: climbLaterShelf.onChange,
+                },
+              ],
+            },
+          ]),
       ...(tabBarSearch === null
         ? []
         : [

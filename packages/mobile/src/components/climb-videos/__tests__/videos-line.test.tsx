@@ -60,7 +60,7 @@ function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKno
       isKnown={isKnown}
       isError={isError}
       refetch={refetch}
-      onOpen={opened}
+      onSeeWhy={opened}
     />
   );
 }

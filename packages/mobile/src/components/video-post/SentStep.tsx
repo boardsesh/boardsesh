@@ -1,14 +1,18 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
+import { onTopOf } from '@boardsesh/video-edit';
 import { announceQueued } from '../../lib/announce-queued';
 import { formatBytes } from '../../lib/format-bytes';
 import { hapticSuccess } from '../../lib/haptics';
+import { canDrawOnVideo } from '../../lib/video-edit/exporter';
+import { stickerChoiceOf, useFirstSticker } from '../../lib/video-edit/first-sticker';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useOwnStill } from '../climb-videos/use-own-still';
 import { aspectOf } from '../video-compare/stage-layout';
+import { useDrawnClip } from '../video-editor/use-drawn-clip';
 import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
 import type { VideoDraft } from './open-post-video';
@@ -16,6 +20,7 @@ import { useFollowedPost } from './use-followed-post';
 import type { SentVideo } from './use-posting';
 import { useReelRows } from './use-reel-rows';
 import { useSentWords } from './use-sent-words';
+import { useVideoRules } from './use-video-rules';
 import { VideoFrame } from './VideoFrame';
 
 /** For the moment before the queue has said anything about it. */
@@ -40,14 +45,33 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   // Posting doesn't wait for a phone that is slow to read a frame. Its own copy has the same one.
   const ownStill = useOwnStill(sent.still ? null : post);
   const still = sent.still ?? ownStill;
+  const aspect = aspectOf(video);
+  const [canDraw] = useState(canDrawOnVideo);
+  // What they left on it in the editor. Without the editor's stickers it is what they picked in Settings.
+  const firstSticker = useFirstSticker();
+  const onTop = canDraw ? onTopOf(sent.edit, aspect, target.sticker !== null) : firstSticker;
+  const { draw, sheet: stickers } = useDrawnClip({
+    target,
+    edit: sent.edit,
+    aspect,
+    generation,
+    isDrawn: onTop === 'drawn',
+  });
+  const { uri: keptUri, edit: keptEdit, isCut = false } = post ?? {};
+  const kept = useMemo(
+    () => (keptUri && keptEdit ? { uri: keptUri, edit: keptEdit, isCut } : null),
+    [keptUri, keptEdit, isCut],
+  );
   const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,
-    keptUri: post?.uri ?? null,
+    kept,
     edit: sent.edit,
     clipMs: video.seconds * 1000,
     bytes,
     generation,
+    startsWith: stickerChoiceOf(onTop),
+    draw,
     onOpened: onHandedOver,
   });
   const words = useSentWords({
@@ -67,7 +91,13 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   }, [isLive]);
 
   const id = post?.id ?? sent.id;
-  const tryAgain = useCallback(() => follow(videoPostActions.tryAgain(id)), [follow, id]);
+  const { ask: askRules, sheet: rulesSheet } = useVideoRules();
+  const needsRules = status.kind === 'failed' && status.reason === 'rules';
+  // It goes on by itself once they agree.
+  const tryAgain = useCallback(
+    () => (needsRules ? askRules(() => {}) : follow(videoPostActions.tryAgain(id))),
+    [needsRules, askRules, follow, id],
+  );
   const remove = useCallback(() => {
     videoPostActions.discard(id);
     onClose();
@@ -78,13 +108,13 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         target={target}
         words={words}
         still={
-          <VideoFrame aspect={aspectOf(video)}>
+          <VideoFrame aspect={aspect}>
             {still ? <Image source={still} style={styles.still} contentFit="cover" /> : null}
           </VideoFrame>
         }
         mobileData={
           status.kind === 'mobile-data-question' || status.kind === 'waiting-for-wifi'
-            ? { size: formatBytes(bytes, i18n.language), waits: status.kind === 'waiting-for-wifi' }
+            ? { size: formatBytes(post?.bytes ?? bytes, i18n.language), waits: status.kind === 'waiting-for-wifi' }
             : null
         }
         failed={status.kind === 'failed' ? status : null}
@@ -96,6 +126,8 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         {...rows}
       />
       {sheet}
+      {rulesSheet}
+      {stickers}
     </>
   );
 }

@@ -20,6 +20,14 @@ MIN_SECONDS = 1 / 30
 MAX_SOURCE_SECONDS = 30 * 60
 MAX_PIXELS = 4096 * 2160
 MAX_FPS = 480
+# Videos on a climb fill a phone held upright, give or take what nobody sees.
+# The app refuses the others first, with the same sum: isFullScreenPortrait in
+# packages/shared/video-edit/src/drawing.ts.
+PORTRAIT = (1080, 1920)
+PORTRAIT_TOLERANCE = 0.02
+# A phone sends a smaller copy of a large file, with each edge cut down to an
+# even number. That can take a clip the app let through past the tolerance.
+EVEN_EDGE = 2
 # Files are small and local. These stop a crafted one from opening anything else.
 DEMUXER_OPTIONS = [
     "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0",
@@ -164,6 +172,16 @@ def probe(source: Path, deadline: float) -> Clip:
         return Clip(width, height, start, seconds, offset, fps >= 48, hdr, video["index"], audio)
     except (KeyError, ValueError, ZeroDivisionError, subprocess.CalledProcessError) as exc:
         raise InvalidMedia("unreadable") from exc
+
+
+def require_portrait(clip: Clip):
+    """The size is as displayed, after rotation. Apps from before this rule have no
+    words for a reason of its own, so they hear that we can't read the video."""
+    width, height = PORTRAIT
+    narrowest = clip.width / (clip.height + EVEN_EDGE) * height / width
+    widest = (clip.width + EVEN_EDGE) / clip.height * height / width
+    if narrowest >= 1 + PORTRAIT_TOLERANCE or widest <= 1 - PORTRAIT_TOLERANCE:
+        raise InvalidMedia("unreadable")
 
 
 def kept_part(clip: Clip, edit: Edit) -> Part:

@@ -54,7 +54,7 @@ vi.mock('expo-video', async () => (await import('./fake-video')).expoVideo);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: HostProps) => <div>{children}</div> }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
-vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
 vi.mock('react-i18next', () => {
   const t = (key: string, values?: Record<string, unknown>) =>
@@ -101,10 +101,10 @@ vi.mock('../CompareVideo', () => ({
   },
 }));
 vi.mock('../LineUpStrips', () => ({
-  LineUpStrips: ({ onSeek }: { onSeek: Record<'a' | 'b', (to: number) => void> }) => {
+  LineUpStrips: ({ seek }: { seek: Record<'a' | 'b', (to: number) => void> }) => {
     const both = (a: number, b: number) => () => {
-      onSeek.a(a);
-      onSeek.b(b);
+      seek.a(a);
+      seek.b(b);
     };
     return (
       <>
@@ -114,15 +114,32 @@ vi.mock('../LineUpStrips', () => ({
     );
   },
 }));
+vi.mock('../LineUpScrubber', () => ({ LineUpScrubber: () => null }));
+vi.mock('../../BottomActionBar', () => ({
+  BottomActionBar: ({ actions }: { actions: { title: string; disabled?: boolean; onPress: () => void }[] }) =>
+    actions.map(({ title, disabled, onPress }) => (
+      <button key={title} disabled={disabled} onClick={onPress}>
+        {title}
+      </button>
+    )),
+}));
 vi.mock('../../SheetTopBar', () => ({
   SheetTopBar: ({
     trailing,
+    trailingAccessory,
   }: {
-    trailing: { label: string; disabled: boolean; accessibilityHint?: string; onPress: () => void };
+    trailing: { label: string; onPress: () => void };
+    trailingAccessory: ReactNode;
   }) => (
-    <button disabled={trailing.disabled} title={trailing.accessibilityHint} onClick={trailing.onPress}>
-      {trailing.label}
-    </button>
+    <>
+      {trailingAccessory}
+      <button onClick={trailing.onPress}>{trailing.label}</button>
+    </>
+  ),
+}));
+vi.mock('../../ChromeIconButton', () => ({
+  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+    <button onClick={onPress}>{accessibilityLabel}</button>
   ),
 }));
 vi.mock('../CompareTopBar', () => ({
@@ -195,10 +212,24 @@ describe('CompareView', () => {
       press('lineUp.start');
       expect(ghost().strength.value).toBe(placing);
       press('stop both later');
-      press('lineUp.save');
+      press('actions.done');
       press('go to the first dot');
       expect(ghost().strength.value).toBe(shown);
     }
+  });
+
+  it('changes between split and ghost while lining up, with an unsaved match and its ghost kept', () => {
+    const kept = show({ ...asGhost(), mode: 'split' });
+    press('lineUp.start');
+    press('stop both later');
+    expect(screen.queryByRole('button', { name: 'lineUp.nudge.right' })).toBeNull();
+    press('lineUp.toGhost');
+    expect(kept.now.mode).toBe('ghost');
+    press('lineUp.nudge.right');
+    press('lineUp.toSplit');
+    expect(kept.now.mode).toBe('split');
+    press('lineUp.here');
+    expect(kept.now.moves[1]).toMatchObject({ at: { a: 12, b: 15 }, ghost: { ...PLACED, x: PLACED.x + 0.01 } });
   });
 
   it('saves a ghost that was only moved with the buttons for screen readers', () => {
@@ -208,23 +239,25 @@ describe('CompareView', () => {
     press('lineUp.nudge.right');
     // Moving the videos after that leaves it where it was put.
     press('stop both later');
-    press('lineUp.save');
+    press('lineUp.here');
     expect(kept.now.moves).toMatchObject([
       { id: 'hold', ghost: PLACED },
       { id: 'new', at: { a: 12, b: 15 }, ghost: { ...PLACED, x: PLACED.x + 0.01 } },
     ]);
   });
 
-  it('will not save on top of another move, and says why', () => {
+  it('says when a move is in the way, replaces it, and brings it back', () => {
     const kept = show(asGhost());
     press('lineUp.start');
     press('stop both on the hold');
-    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'lineUp.save' });
-    expect([save.disabled, save.title]).toEqual([true, 'lineUp.tooClose 1']);
-    expect(screenNow.said.at(-1)).toBe('lineUp.tooClose 1');
+    expect(screenNow.said.at(-1)).toBe('lineUp.clash 1');
+    press('lineUp.replace 1');
+    expect(screenNow.said.at(-1)).toBe('lineUp.didReplace 1');
+    expect(kept.now.moves).toEqual([{ id: 'new', at: { a: 5, b: 7 }, ghost: PLACED }]);
+    press('lineUp.undo');
+    expect(kept.now.moves).toMatchObject([{ id: 'hold' }]);
     press('stop both later');
-    expect([save.disabled, save.title]).toEqual([false, '']);
-    press('lineUp.save');
+    press('actions.done');
     expect(screenNow.said.at(-1)).toBe('lineUp.onMoves 2');
     expect(kept.now.moves).toHaveLength(2);
   });

@@ -15,6 +15,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
 import { fullScreenCovers } from './components/navigation/full-screen-covers';
+import { moderationScreens } from './components/navigation/moderation-screens';
 import {
   createClimbRouteAnimation,
   createClimbUsesModalCard,
@@ -103,6 +104,7 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
+import { ReferralPromptGate } from './components/referrals/ReferralPromptGate';
 import { ImportInviteGates } from './components/integrations/ImportInviteGates';
 import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
@@ -482,29 +484,7 @@ function RootLayout() {
                                                                                   gestureEnabled: false,
                                                                                 }}
                                                                               />
-                                                                              {/* The moderation feed — ONE root modal, not a copy in each
-                                                      tab stack. The play drawer's Community section links into
-                                                      it, and /play is itself a root transparentModal, so a push
-                                                      aimed at a tab stack lands BENEATH the player (dead tap,
-                                                      stranded screen). A root modal card presents above whatever
-                                                      is open, so Settings, both tabs' proposal notifications
-                                                      and the drawer all push the same route. app/moderation.tsx
-                                                      titles itself on its own Stack.Screen, the way
-                                                      about/changelog/scout do. */}
-                                                                              <Stack.Screen
-                                                                                name="moderation"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: true,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="moderation/spray-walls"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: true,
-                                                                                }}
-                                                                              />
+                                                                              {moderationScreens}
                                                                               {/* The walkthrough, now reached only from Settings'
                                                       replay rows (OnboardingGate opens the first-board
                                                       picker at /boards instead, #5654). A full-screen cover
@@ -724,10 +704,9 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
-                                                                          {/* The once-only MoonBoard invite and "bring your logbook"
-                                                                          page, each behind its flag. They stand down on the QA
-                                                                          and recovery prompts' routes, and those on theirs. */}
+                                                                          {/* Import invites stand down on the QA and recovery routes. */}
                                                                           <ImportInviteGates />
+                                                                          <ReferralPromptGate />
                                                                           {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}

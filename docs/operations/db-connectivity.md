@@ -454,8 +454,8 @@ parameter.
 
 The backend server also runs pg-boss consumers in the same process (push
 delivery, spray detection and background-job maintenance, the popularity, grade
-summary and popular-config refreshes, PostHog person deletion). They use the same
-`db` pool, so they are covered too.
+summary and popular-config refreshes, PostHog person deletion, profile picture
+removal). They use the same `db` pool, so they are covered too.
 
 If the import order is ever wrong, the process will not start:
 `applyRequestPoolDefaults()` throws when a shared pool was already built without

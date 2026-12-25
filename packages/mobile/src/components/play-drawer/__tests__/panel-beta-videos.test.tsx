@@ -6,7 +6,7 @@ import type { VideoPostTarget } from '../../video-post/video-post-target';
 
 // Null for whoever can't post a video here.
 const posting = vi.hoisted(() => ({
-  now: null as { pick: (target: VideoPostTarget) => void; picking: boolean } | null,
+  now: null as { pick: (target: VideoPostTarget) => void } | null,
   /** The climber's own video on this climb. */
   theirs: null as unknown,
 }));
@@ -28,7 +28,9 @@ vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => postin
 vi.mock('../../climb-videos/use-beta-videos', () => ({
   useBetaVideos: () => ({ items: [], inTheLine: posting.theirs }),
 }));
-vi.mock('../BetaVideosSection', () => ({ BetaVideosSection: () => <div>the cards</div> }));
+vi.mock('../BetaVideosSection', () => ({
+  BetaVideosSection: ({ leaveClimb }: { leaveClimb: () => void }) => <div onClick={leaveClimb}>the cards</div>,
+}));
 
 import { post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost } from '../../../lib/climb-videos/shown-video';
@@ -39,7 +41,8 @@ const climb = { uuid: 'climb-1', name: 'Floats Your Boat', difficulty: '6a/V3' }
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const logbookCardActions = { onWriteNote: () => {}, onNotePromptSeen: () => {}, onLogTry: () => {} };
 const displayed = { ...board, climb, isMirrored: true, onOpenFullLogbook: () => {}, logbookCardActions };
-const panel = () => <PanelBetaVideos displayed={displayed} onOpenClimberProfile={undefined} />;
+const leaveClimb = vi.fn();
+const panel = () => <PanelBetaVideos displayed={displayed} leaveClimb={leaveClimb} />;
 const show = () => render(panel());
 const add = () => screen.queryByRole<HTMLButtonElement>('button', { name: 'Add video' });
 
@@ -56,17 +59,18 @@ describe('the Beta segment beside the board', () => {
     expect(screen.getByText('the cards')).toBeTruthy();
   });
 
+  it('lets a video close the player beside it before it goes anywhere', () => {
+    show();
+    fireEvent.click(screen.getByText('the cards'));
+    expect(leaveClimb).toHaveBeenCalledTimes(1);
+  });
+
   it('has a + that goes to the picker, for the climb as it hangs beside it', () => {
     const pick = vi.fn<(target: VideoPostTarget) => void>();
-    posting.now = { pick, picking: false };
+    posting.now = { pick };
     show();
     fireEvent.click(add()!);
     expect(pick.mock.calls[0]?.[0].climb).toMatchObject({ uuid: 'climb-1', angle: 40, isMirror: true });
-    posting.now = { pick, picking: true };
-    cleanup();
-    show();
-    expect(screen.getByText('busy')).toBeTruthy();
-    expect(add()?.disabled).toBe(true);
   });
 
   it('reads out how their own video is doing', () => {

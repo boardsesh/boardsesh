@@ -18,7 +18,7 @@ describe('spokenControl', () => {
   it('says where a handle is, how far it goes and how much is kept', () => {
     expect(spokenControl(edit, 30_000, 'end')).toEqual({
       control: 'end',
-      range: { min: 1_000, max: 30_000, now: 20_000 },
+      range: { min: 3_000, max: 30_000, now: 20_000 },
       at: { minutes: 0, seconds: 20, tenths: 0 },
       kept: { minutes: 0, seconds: 20, tenths: 0 },
     });

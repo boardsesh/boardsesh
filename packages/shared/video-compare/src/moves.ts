@@ -1,31 +1,47 @@
-import { GHOST_AT_REST, SIDES, type GhostPlacement, type LinedUpMove, type LinedUpPair } from './types';
+import { GHOST_AT_REST, SIDES, type GhostPlacement, type LinedUpMove, type LinedUpPair, type SideTimes } from './types';
 import { INSTANT } from './timeline';
+
+/** With one video this much further on, or back, and the other along with it, they are on another move. */
+const NEXT_MOVE = 0.5;
 
 /** Two moves closer than this in either video can't be told apart on the scrubber. */
 export const CLOSEST_MOVES = 0.2;
 
-export type PlacedMove =
-  | { ok: true; moves: LinedUpMove[] }
-  /** `clash` is lined up too `close` to this one, or in the other `order` in one of the videos. */
-  | { ok: false; clash: LinedUpMove; reason: 'close' | 'order' };
+/** A move and what it pushed out. */
+export type SettledMove = { moves: LinedUpMove[]; replaced: LinedUpMove[] };
 
 /**
- * Adds a move, or changes the one with the same id. Climbers don't go
- * backwards, so a move that is later in one video and earlier in the other is
- * refused, with the move it disagrees with.
+ * The moves that can't be next to this one: right beside it in either video, or
+ * later in one and earlier in the other. Climbers don't go backwards, so one of
+ * the two has to be wrong.
  */
-export function placeMove(moves: readonly LinedUpMove[], placed: LinedUpMove): PlacedMove {
-  const others = moves.filter((move) => move.id !== placed.id);
-  for (const clash of others) {
-    const gaps = { a: placed.at.a - clash.at.a, b: placed.at.b - clash.at.b };
-    if (SIDES.some((side) => Math.abs(gaps[side]) < CLOSEST_MOVES)) {
-      return { ok: false, clash, reason: 'close' };
-    }
-    if (Math.sign(gaps.a) !== Math.sign(gaps.b)) {
-      return { ok: false, clash, reason: 'order' };
-    }
-  }
-  return { ok: true, moves: [...others, placed].sort((left, right) => left.at.a - right.at.a) };
+export function clashesWith(moves: readonly LinedUpMove[], placed: LinedUpMove): LinedUpMove[] {
+  return moves.filter(({ id, at }) => {
+    const gaps = { a: placed.at.a - at.a, b: placed.at.b - at.b };
+    const isBeside = SIDES.some((side) => Math.abs(gaps[side]) < CLOSEST_MOVES);
+    return id !== placed.id && (isBeside || Math.sign(gaps.a) !== Math.sign(gaps.b));
+  });
+}
+
+/** The lined-up move that is on this very spot in both videos. */
+export function moveOn(moves: readonly LinedUpMove[], at: SideTimes): LinedUpMove | undefined {
+  return moves.find((move) => SIDES.every((side) => Math.abs(move.at[side] - at[side]) < CLOSEST_MOVES));
+}
+
+/** Whether both videos have left a move in the same direction, for the next one or the one before. */
+export function hasLeft(from: SideTimes, to: SideTimes): boolean {
+  const steps = SIDES.map((side) => to[side] - from[side]);
+  // The slower of the two only has to be far enough for both moves to stand next to each other.
+  const far = (way: number) =>
+    steps.some((step) => step * way >= NEXT_MOVE) && steps.every((step) => step * way >= CLOSEST_MOVES);
+  return far(1) || far(-1);
+}
+
+/** Adds a move, or changes the one with the same id. It takes the place of every move it clashes with. */
+export function settleMove(moves: readonly LinedUpMove[], placed: LinedUpMove): SettledMove {
+  const replaced = clashesWith(moves, placed);
+  const others = moves.filter((move) => move.id !== placed.id && !replaced.includes(move));
+  return { moves: [...others, placed].sort((left, right) => left.at.a - right.at.a), replaced };
 }
 
 /**
@@ -35,8 +51,7 @@ export function placeMove(moves: readonly LinedUpMove[], placed: LinedUpMove): P
 export function usableMoves({ seconds, moves }: LinedUpPair): LinedUpMove[] {
   return moves.reduce<LinedUpMove[]>((kept, move) => {
     const inside = SIDES.every((side) => move.at[side] >= 0 && move.at[side] <= seconds[side] + INSTANT);
-    const placed = inside ? placeMove(kept, move) : null;
-    return placed?.ok ? placed.moves : kept;
+    return inside && clashesWith(kept, move).length === 0 ? settleMove(kept, move).moves : kept;
   }, []);
 }
 

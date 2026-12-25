@@ -14,9 +14,12 @@ import {
 } from '../../lib/onboarding/onboarding-storage';
 import { setListCardShowing } from '../../lib/onboarding/list-card-presence';
 import { useFirstConnectConfirmationShowing } from '../../lib/onboarding/first-connect-confirmation-presence';
+import { useClimbsClimbLater, type ClimbsClimbLater, type ClimbsListPosition } from './use-climbs-climb-later';
 import { useClimbsGymPicks, type ClimbsGymPicks } from './use-climbs-gym-picks';
 
 export type ClimbsOnboarding = {
+  /** The Climb later shelf (#6002), above the gym's. The cues below wait for it the same way. */
+  climbLater: ClimbsClimbLater;
   /** The gym's "New here?" shelf (epic #8915). While it heads the list, or may still turn up, every cue below waits. */
   gymPicks: ClimbsGymPicks;
   showRevealTip: boolean;
@@ -29,11 +32,17 @@ export type ClimbsOnboarding = {
 
 /**
  * Own the list's one-at-a-time onboarding cues and their player visibility:
- * the gym's "New here?" shelf first, then the first-connect card, then the
- * one-shot tips. One memoized object, so the list header re-renders only when
- * a cue changes.
+ * the Climb later shelf and the gym's "New here?" shelf first, then the
+ * first-connect card, then the one-shot tips. One memoized object, so the list
+ * header re-renders only when a cue changes.
  */
-export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, climbCount: number): ClimbsOnboarding {
+export function useClimbsOnboarding(
+  activeBoard: UserBoard | null | undefined,
+  climbCount: number,
+  position: ClimbsListPosition,
+): ClimbsOnboarding {
+  const climbLater = useClimbsClimbLater(activeBoard, climbCount, position);
+  const climbLaterShowing = climbLater.visible || climbLater.pending;
   const gymPicks = useClimbsGymPicks(activeBoard);
   // Pending counts: a cue that showed for the moment before the shelf would be
   // used up there (the card's launch count, the quick-actions tip's one showing).
@@ -73,6 +82,7 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
   const { connectCardVisible, showRevealTip } = resolveClimbsListCues({
     connectCardDue,
     gymPicksShowing,
+    climbLaterShowing,
     revealTipArmed: revealTipVisible,
     hasBoard: !!activeBoard,
     connectConfirmationShowing,
@@ -104,6 +114,7 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     connectCardVisible,
     connectConfirmationShowing,
     gymPicksShowing,
+    climbLaterShowing,
     climbCount: climbCount,
   });
   useEffect(() => {
@@ -130,6 +141,7 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
 
   return useMemo(
     () => ({
+      climbLater,
       gymPicks,
       showRevealTip,
       showQuickActionsTip,
@@ -137,6 +149,14 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
       dismissRevealTip,
       dismissQuickActionsTip,
     }),
-    [gymPicks, showRevealTip, showQuickActionsTip, connectCardBoardHasLights, dismissRevealTip, dismissQuickActionsTip],
+    [
+      climbLater,
+      gymPicks,
+      showRevealTip,
+      showQuickActionsTip,
+      connectCardBoardHasLights,
+      dismissRevealTip,
+      dismissQuickActionsTip,
+    ],
   );
 }

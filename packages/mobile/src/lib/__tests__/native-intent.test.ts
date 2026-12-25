@@ -32,6 +32,18 @@ describe('redirectSystemPath', () => {
     expect(redirectSystemPath({ path: 'com.boardsesh.app://share?dataUrl=SHAREKEY', initial: false })).toBe('');
   });
 
+  it.each([true, false])(
+    'opens dedicated referral links without sending the name through the router (initial=%s)',
+    (initial) => {
+      grantAnalyticsForTest();
+      expect(redirectSystemPath({ path: 'https://www.boardsesh.com/r/ChalkFox42?igsh=123', initial })).toBe(
+        '/referrals',
+      );
+      expect(redirectSystemPath({ path: 'https://bse.sh/r/ChalkFox42?igsh=123', initial })).toBe('/referrals');
+      expect(redirectSystemPath({ path: 'https://bse.sh/r/ChalkFox42/extra', initial })).toBe('/shared/invalid/link');
+    },
+  );
+
   it('leaves ordinary deep links untouched', () => {
     getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
     expect(redirectSystemPath({ path: JOIN_LINK, initial: true })).toBe(JOIN_LINK);

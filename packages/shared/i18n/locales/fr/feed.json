@@ -58,6 +58,11 @@
           "seeAll": "Tout voir",
           "unknownClimb": "Bloc inconnu"
         },
+        "climbLater": {
+          "seeAll": "Tout voir",
+          "seeAllCount_one": "Voir {{count}} bloc",
+          "seeAllCount_other": "Voir les {{count}}"
+        },
         "newBenchmarks": {
           "titleVerified": "Nouveaux blocs vérifiés",
           "titleBenchmarks": "Nouveaux blocs benchmark",
@@ -95,7 +100,8 @@
           "offline": "Pas de réseau. La beta récente réapparaîtra quand tu seras de nouveau en ligne.",
           "offlineMode": "Le mode hors ligne est activé. La beta récente réapparaîtra quand tu le désactiveras.",
           "unknownClimb": "Bloc inconnu",
-          "openClimb": "Ouvrir {{climb}}"
+          "openClimb": "Ouvrir {{climb}}",
+          "watchAll": "Tout regarder"
         }
       }
     },

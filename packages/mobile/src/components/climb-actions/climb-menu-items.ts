@@ -24,6 +24,7 @@ export type ClimbMenuArgs = Pick<
   | 'currentUserId'
   | 'isAuthenticated'
   | 'onEditEntry'
+  | 'onRemoveFromClimbLater'
   | 'onOpenQueue'
   | 'onOpenViewOptions'
   | 'mirrorControl'
@@ -38,6 +39,8 @@ export type ClimbMenuState = {
   wallArchived: boolean;
   moderationEnabled: boolean;
   isFavorited?: boolean;
+  /** Whether the climb is on the Climb later list. Null while that is not known, which hides the row. */
+  isSavedForLater: boolean | null;
   /** The menu is for a History slot that Replay from here can step back to. */
   canReplay: boolean;
 };
@@ -71,13 +74,14 @@ export function buildClimbMenuItems(
     currentUserId,
     isAuthenticated,
     onEditEntry,
+    onRemoveFromClimbLater,
     onOpenQueue,
     onOpenViewOptions,
     mirrorControl,
     onOpenAngle,
     favoriteControl,
   } = args;
-  const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, canReplay } = state;
+  const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, isSavedForLater, canReplay } = state;
   if (!climb || !boardConfig) {
     return [];
   }
@@ -127,6 +131,12 @@ export function buildClimbMenuItems(
   }
   if (onOpenAngle) {
     push('angle', t('session:playView.actionBar.changeAngle'), 'angle', accentColor);
+  }
+  // The Climb later list knows its rows are saved; anywhere else the store says.
+  if (onRemoveFromClimbLater || isSavedForLater) {
+    push('climbLater', t('common:climbLater.remove'), 'saved.fill', accentColor);
+  } else if (isSavedForLater === false) {
+    push('climbLater', t('common:climbLater.save'), 'save', accentColor);
   }
   push('playlist', t('actions.playlist.popover.title'), 'playlist', accentColor);
   // The label says which way the row goes, for a screen reader as much as for

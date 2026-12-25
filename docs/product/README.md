@@ -20,14 +20,18 @@ a production rollout or a physical-device result.
 
 | Document | Path |
 | --- | --- |
+| [Reporting a beta link](beta-link-reports.md) | `beta-link-reports.md` |
 | [Blocking another climber](blocking.md) | `blocking.md` |
 | [Climb list rows](climb-list-rows.md) | `climb-list-rows.md` |
 | [Climb lists, the player and the queue](climb-lists-and-queue.md) | `climb-lists-and-queue.md` |
 | [Everyone's logs on a climb](climb-logs.md) | `climb-logs.md` |
 | [Climb moderation: reporting and hiding climbs](climb-moderation.md) | `climb-moderation.md` |
 | [Climb view options](climb-view-options.md) | `climb-view-options.md` |
+| [Reporting a climber](climber-reports.md) | `climber-reports.md` |
+| [The word filter on comments](comment-filter.md) | `comment-filter.md` |
 | [CNC build packs](cnc-packs.md) | `cnc-packs.md` |
 | [Compare tries](compare-tries.md) | `compare-tries.md` |
+| [Contribution points](contribution-points.md) | `contribution-points.md` |
 | [The current climb outside the queue (F3)](current-climb-outside-queue.md) | `current-climb-outside-queue.md` |
 | [Existing-wall check: finding a gym's walls before adding another](existing-wall-check.md) | `existing-wall-check.md` |
 | [Climb-wide favorites rollout](favorites-rollout.md) | `favorites-rollout.md` |
@@ -37,9 +41,13 @@ a production rollout or a physical-device result.
 | [Gym comps: tables, roles, flag and setup](gym-comps.md) | `gym-comps.md` |
 | [Sharing highlights to Instagram Stories and Reels](instagram-stories-sharing.md) | `instagram-stories-sharing.md` |
 | [Account, activity, session and home-board privacy](privacy.md) | `privacy.md` |
+| [Referrals and creator deals](referrals.md) | `referrals.md` |
 | [Rest timer](rest-timer.md) | `rest-timer.md` |
 | [Spray recognition: homelab rollout](spray-recognition-rollout.md) | `spray-recognition-rollout.md` |
 | [Spray walls](spray-walls.md) | `spray-walls.md` |
 | [Climbing data exports](user-data-exports.md) | `user-data-exports.md` |
+| [Reporting a comment](comment-reports.md) | `comment-reports.md` |
+| [Comments on climb videos](video-comments.md) | `video-comments.md` |
+| [Reporting and taking down climb videos](video-moderation.md) | `video-moderation.md` |
 | [Workout catalogue depth](workout-catalogue-depth.md) | `workout-catalogue-depth.md` |
 | [Workout stages](workout-stages.md) | `workout-stages.md` |

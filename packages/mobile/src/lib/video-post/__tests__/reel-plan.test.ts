@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import { changeSticker, newSticker, type VideoEdit } from '@boardsesh/video-edit';
 import { reelPlan } from '../reel-plan';
 
 const MB = 1024 * 1024;
@@ -10,8 +10,10 @@ const edit = (startMs: number, endMs: number, muted = false): VideoEdit => ({
   coverAtMs: null,
   layers: [],
 });
-const plan = (picked: VideoEdit, { clipMs = 19_000, bytes = 20 * MB, canCut = false, isIphone = true } = {}) =>
-  reelPlan({ edit: picked, clipMs, bytes }, { canCut, isIphone });
+const plan = (
+  picked: VideoEdit,
+  { clipMs = 19_000, bytes = 20 * MB, isDrawn = false, canCut = false, isIphone = true } = {},
+) => reelPlan({ edit: picked, clipMs, bytes, isDrawn }, { canCut, isIphone });
 
 describe('what Instagram gets', () => {
   it('is the picked file when nothing was changed', () => {
@@ -21,6 +23,10 @@ describe('what Instagram gets', () => {
   it('is just the kept part once the phone can cut', () => {
     expect(plan(edit(2_000, 18_000), { canCut: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
     expect(plan(edit(0, 19_000, true), { canCut: true })).toMatchObject({ cut: true, extra: 'none' });
+  });
+
+  it('is always a copy when something is drawn into it', () => {
+    expect(plan(edit(0, 19_000), { canCut: true, isDrawn: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
   });
 
   it('says what it gets too much of when the phone can not cut', () => {
@@ -40,10 +46,26 @@ describe('what Instagram gets', () => {
     expect(plan(edit(0, 2_900)).fit).toBe('ok');
     expect(plan(edit(0, 2_500), { clipMs: 2_500 }).fit).toBe('too-short');
     expect(plan(edit(0, 3_000), { clipMs: 3_000 }).fit).toBe('ok');
+    // The queue's own copy of a trim to 3 seconds, as long as it turned out.
+    expect(plan(edit(0, 2_990), { clipMs: 2_990.7 }).fit).toBe('ok');
   });
 
   it('can not be the whole of a long video', () => {
     expect(plan(edit(0, 60_000), { clipMs: 90_000 }).fit).toBe('too-long');
     expect(plan(edit(0, 60_000), { clipMs: 90_000, canCut: true })).toMatchObject({ cut: true, fit: 'ok' });
+  });
+
+  it('counts the board before the video, which only a drawn copy has', () => {
+    const withBoard = (keptMs: number, beforeMs: number) => {
+      const plain = { ...edit(0, keptMs), layers: [newSticker('board', { kind: 'board' })] };
+      return changeSticker(plain, 'board', { show: 'before', beforeMs });
+    };
+    const drawn = { canCut: true, isDrawn: true, clipMs: 90_000 };
+    expect(plan(withBoard(60_000, 1_000), drawn).fit).toBe('too-long-with-board');
+    expect(plan(withBoard(59_000, 1_000), drawn).fit).toBe('ok');
+    expect(plan(withBoard(2_000, 1_000), drawn).fit).toBe('ok');
+    // Without the stickers it is the video alone.
+    expect(plan(withBoard(60_000, 1_000), { canCut: true, clipMs: 90_000 }).fit).toBe('ok');
+    expect(plan(withBoard(2_000, 1_000), { canCut: true, clipMs: 90_000 }).fit).toBe('too-short');
   });
 });

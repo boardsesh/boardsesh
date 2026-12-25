@@ -28,6 +28,34 @@ export function readJsonBody(req: IncomingMessage, maxBytes: number): Promise<st
 }
 
 /**
+ * The request body, or null once it passes `maxBytes`. The rest is then taken in
+ * without being kept, because a client that sends its whole body before it reads
+ * would otherwise wait for good and never see the answer.
+ */
+export async function readBodyUpTo(req: IncomingMessage, maxBytes: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let bytesRead = 0;
+
+  // By default, leaving this loop early also cuts the request off from its socket,
+  // and then nothing can take in the rest of the body.
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    const chunkBuffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    bytesRead += chunkBuffer.byteLength;
+    if (bytesRead > maxBytes) {
+      break;
+    }
+    chunks.push(chunkBuffer);
+  }
+
+  if (bytesRead > maxBytes) {
+    // Only works here: leaving the loop pauses the request.
+    req.resume();
+    return null;
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
  * Write a JSON response with the standard headers for per-user session data:
  * `Cache-Control: no-store` (never cache a personal payload) and
  * `X-Content-Type-Options: nosniff`. Extra headers (e.g. `Retry-After`) merge
@@ -70,8 +98,7 @@ export type UploadStreamContext = {
  *
  * A complete, ordinary `POST` — well-formed prologue, correct `Content-Length`,
  * no closing boundary — is enough to reach that. With no `'error'` listener Node
- * rethrows from a `nextTick`, and the backend installs no
- * `process.on('uncaughtException')`, so the process exits and drops every
+ * rethrows from a `nextTick`, and an uncaught error ends the process, with every
  * graphql-ws session on the replica: the blast radius of #5307, reachable by any
  * logged-in user (#5359).
  *
@@ -132,8 +159,7 @@ export function failUpstreamRead(res: ServerResponse, context: StreamPipeContext
  *
  * `readable.pipe(res)` attaches an `'error'` listener to the *destination
  * only*, so a source that fails mid-body emits an unhandled `'error'` — which
- * Node rethrows from a `nextTick`. The backend installs no
- * `process.on('uncaughtException')`, so that exits the process along with every
+ * Node rethrows from a `nextTick`. An uncaught error ends the process, with every
  * graphql-ws session on the replica (issue #5307). The request handler's
  * `try/catch` can't help: its `await` resolved when the *headers* arrived, long
  * before the body died.

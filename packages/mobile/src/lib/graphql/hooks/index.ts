@@ -60,10 +60,10 @@ import { track } from '../../analytics';
 import { addFavoriteLocal, removeFavoriteLocal } from '../../../hooks/use-offline-mutations';
 import type { GraphQLFetch } from '@boardsesh/offline-sync';
 import {
-  LIKED_LIST_QUERY_KEY_PREFIX,
   SMART_PLAYLIST_COUNTS_QUERY_KEY,
-  removeClimbFromLikedList,
-  restoreClimbToLikedList,
+  removeClimbFromSmartList,
+  restoreClimbToSmartList,
+  smartListKeyPrefix,
 } from '@boardsesh/playlists-react';
 import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 import {
@@ -1360,9 +1360,9 @@ export function useToggleFavorite() {
       // earlier un-like took out, so a re-like from the play drawer shows on the
       // Liked list underneath without a refetch (or a signal).
       if (variables.currentlyFavorited === true) {
-        removeClimbFromLikedList(queryClient, variables.input.climbUuid);
+        removeClimbFromSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       } else if (variables.currentlyFavorited === false) {
-        restoreClimbToLikedList(queryClient, variables.input.climbUuid);
+        restoreClimbToSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       }
       return { token, contextEpoch, statusToken };
     },
@@ -1390,9 +1390,9 @@ export function useToggleFavorite() {
       // after a board or angle change: onMutate edited every cached Liked view,
       // the board-independent one included, so the heart's scope doesn't decide it.
       if (variables.currentlyFavorited) {
-        restoreClimbToLikedList(queryClient, variables.input.climbUuid);
+        restoreClimbToSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       } else {
-        removeClimbFromLikedList(queryClient, variables.input.climbUuid);
+        removeClimbFromSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       }
     },
     onSettled: (data, _error, variables, context) => {
@@ -1443,7 +1443,7 @@ export function useToggleFavorite() {
         // so an on-screen Liked list refetches to show it.
         const unlikeConfirmed = variables.currentlyFavorited === true && !data.toggleFavorite.favorited;
         void queryClient.invalidateQueries({
-          queryKey: LIKED_LIST_QUERY_KEY_PREFIX,
+          queryKey: smartListKeyPrefix('LIKED_CLIMBS'),
           refetchType: unlikeConfirmed ? 'none' : 'active',
         });
         void queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] });
@@ -1555,7 +1555,7 @@ export { selectRecentBetaVideos, useRecentBetaLinks } from './use-recent-beta-li
 const USER_BETA_LINKS_PAGE_SIZE = 20;
 
 export type UseUserBetaLinksResult = {
-  /** Accumulated, deduped, video-only beta links across all loaded pages. */
+  /** Video-only beta links across all loaded pages. A video on two climbs is in it twice: `useUserVideos` shows one. */
   videos: RecentBetaVideo[];
   /** True while the first page is loading. */
   isLoading: boolean;
@@ -1573,7 +1573,7 @@ export type UseUserBetaLinksResult = {
  * A climber's recent beta videos, offset-paginated for the profile shelf and
  * its "See all" grid. Public query (no auth token). Mirrors the offset-paging
  * shape of `useUserPlaylists`: page 0 on mount/userId-change, more pages on
- * `loadMore`, dedupe + video-only filter persisted across pages.
+ * `loadMore`, one per video and climb + video-only filter persisted across pages.
  */
 export function useUserBetaLinks(
   userId: string | null | undefined,
@@ -1628,7 +1628,7 @@ export function useUserBetaLinks(
           if (!isBetaVideoUrl(betaLink.link)) {
             continue;
           }
-          const identity = betaLinkIdentity(betaLink.link);
+          const identity = `${betaLink.climb_uuid}:${betaLinkIdentity(betaLink.link)}`;
           if (seenIdentitiesRef.current.has(identity)) {
             continue;
           }

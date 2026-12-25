@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 vi.mock('../../climb-actions/ClimbActionsPressable', () => import('../../../../test/climb-menu-stub'));
+vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { Climb, SessionFeedItem } from '@boardsesh/shared-schema';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
+import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 import { climbMenuTestState } from '../../../../test/climb-menu-stub';
 
 // Count how many times SessionFeedCard's body actually runs. The body renders a
@@ -14,6 +16,7 @@ const renderCounter = vi.hoisted(() => ({ count: 0 }));
 const heroMocks = vi.hoisted(() => ({
   getClimbActions: vi.fn((climb: Climb, boardConfig: BoardConfig) => ({ climb, boardConfig })),
   tickToClimb: vi.fn(() => null as unknown),
+  mapBetaLink: vi.fn(() => null as unknown),
 }));
 
 vi.mock('react-native', () => {
@@ -67,7 +70,7 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn(), hapticMedium: vi.fn() }));
 
-vi.mock('../../../lib/beta-video-url', () => ({ mapBetaLink: () => null }));
+vi.mock('../../../lib/beta-video-url', () => ({ mapBetaLink: heroMocks.mapBetaLink }));
 vi.mock('../../../lib/open-external-link', () => ({ openValidatedUrl: vi.fn() }));
 // The real `renderBoardToPlaylistConfig`, so the test cannot drift from it
 // (a server-resolved renderBoard wins; Woods with none draws a plain tile).
@@ -99,6 +102,7 @@ vi.mock('../FeedSocialRow', () => ({ FeedSocialRow: () => createElement('div', {
 vi.mock('../SessionGradeStrip', () => ({ SessionGradeStrip: () => null }));
 vi.mock('../profile-chart-colors', () => ({ gradeBadgeColor: () => '#000' }));
 
+import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
 import { SessionFeedCard } from '../SessionFeedCard';
 
 function makeSession(overrides: Partial<SessionFeedItem> = {}): SessionFeedItem {
@@ -286,4 +290,100 @@ describe('SessionFeedCard hero board art', () => {
     expect(heroMocks.getClimbActions).not.toHaveBeenCalled();
     heroMocks.tickToClimb.mockReturnValue(null);
   });
+
+  it('shows the board art in place of a crew video that was reported on this phone', () => {
+    const reel = { climb_uuid: 'c1', link: 'https://www.instagram.com/reel/aaa/', foreign_username: null };
+    heroMocks.mapBetaLink.mockReturnValue(reel);
+    const hardestSend = {
+      boardType: 'woods',
+      layoutId: 1,
+      frames: 'p1r1',
+      renderBoard: { layoutId: 1, sizeId: 1, setIds: [1] },
+      status: 'send',
+      attemptCount: 1,
+    } as unknown as SessionFeedItem['hardestSend'];
+    const featuredBeta = { betaLink: {}, tick: { userId: 'u1' } } as unknown as SessionFeedItem['featuredBeta'];
+    const { container } = render(
+      <SessionFeedCard
+        session={makeSession({ hardestSend, featuredBeta, boardTypes: ['woods'] })}
+        onOpenComments={onOpenComments}
+        onPress={onPress}
+        onOpenClimb={onOpenClimb}
+      />,
+    );
+    const isArt = () => container.querySelector('[data-thumb]') !== null;
+    const isVideo = () => container.textContent?.includes('SESSIONFEEDCARD.BETAEYEBROW');
+    expect([isArt(), isVideo()]).toEqual([false, true]);
+    act(() => goneVideos.hide([linkId(reel)]));
+    expect([isArt(), isVideo()]).toEqual([true, false]);
+    act(() => goneVideos.show(linkId(reel)));
+    expect([isArt(), isVideo()]).toEqual([false, true]);
+    heroMocks.mapBetaLink.mockReturnValue(null);
+  });
+});
+
+describe('SessionFeedCard Climb later', () => {
+  const tick = (climbUuid: string, userId: string) => ({
+    boardType: 'woods',
+    layoutId: 1,
+    angle: 35,
+    isMirror: true,
+    climbUuid,
+    climbName: `Climb ${climbUuid}`,
+    userId,
+    frames: 'p1r1',
+    renderBoard: { layoutId: 1, sizeId: 1, setIds: [1] },
+    status: 'send',
+    attemptCount: 1,
+  });
+  const card = (overrides: Record<string, unknown>) => (
+    <SessionFeedCard
+      session={makeSession(overrides as Partial<SessionFeedItem>)}
+      onOpenComments={onOpenComments}
+      onPress={onPress}
+      onOpenClimb={onOpenClimb}
+    />
+  );
+
+  it('saves the hardest send it shows, and a tap on the bookmark opens nothing', () => {
+    vi.clearAllMocks();
+    const { container, getByTestId } = render(card({ hardestSend: tick('c1', 'u1') }));
+    const bookmark = getByTestId('bookmark');
+    expect(bookmarkProps(bookmark)).toEqual({
+      target: { boardType: 'woods', climbUuid: 'c1', angle: 35, isMirror: true },
+      source: 'feed',
+      climberId: 'u1',
+      climbName: 'Climb c1',
+    });
+    expect(container.querySelector('[data-climb-actions-body]')?.contains(bookmark)).toBe(false);
+    fireEvent.click(bookmark);
+    expect(onOpenClimb).not.toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('saves the climb of the video while the card shows one, and the hardest send once it is reported', () => {
+    const reel = { climb_uuid: 'c2', link: 'https://www.instagram.com/reel/bbb/', foreign_username: null };
+    heroMocks.mapBetaLink.mockReturnValue(reel);
+    const { getByTestId } = render(
+      card({ hardestSend: tick('c1', 'u1'), featuredBeta: { betaLink: {}, tick: tick('c2', 'u2') } }),
+    );
+    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ target: { climbUuid: 'c2' }, climberId: 'u2' });
+    act(() => goneVideos.hide([linkId(reel)]));
+    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ target: { climbUuid: 'c1' }, climberId: 'u1' });
+    act(() => goneVideos.show(linkId(reel)));
+    heroMocks.mapBetaLink.mockReturnValue(null);
+  });
+
+  it('has none on a session with nothing sent', () => {
+    expect(render(card({ hardestSend: null })).queryByTestId('bookmark')).toBeNull();
+  });
+
+  it.each([{ climbName: null }, { climbName: 'Unknown Climb', frames: null }])(
+    'has none on a climb nobody has a name for: %o',
+    (nameless) => {
+      const { container, queryByTestId } = render(card({ hardestSend: { ...tick('c1', 'u1'), ...nameless } }));
+      expect(container.querySelector('[data-climb-actions-body]')).not.toBeNull();
+      expect(queryByTestId('bookmark')).toBeNull();
+    },
+  );
 });

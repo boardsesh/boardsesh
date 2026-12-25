@@ -10,6 +10,7 @@ import {
 import { withSerialPlan } from '@boardsesh/db/queries';
 import { requireAuthenticated, validateInput, resolveClimbNoMatch } from '../shared/helpers';
 import { ActivityFeedInputSchema } from '../../../validation/schemas';
+import { climbNotHiddenCondition, commentNotDeletedCondition } from './activity-feed-conditions';
 import { encodeCursor, decodeCursor } from '../../../utils/feed-cursor';
 import { anonymousOnBoardUserIds, canAccessResource, visibleBoardIdentityUuids } from '../../../services/privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
@@ -223,19 +224,9 @@ export const activityFeedQueries = {
       }),
     ];
 
-    // Rows fanned out before a climb was hidden by the community still sit in
-    // feed_items; every tick / climb / proposal row carries the climb's uuid in
-    // its metadata, so exclude them at read time instead of purging (an unhide
-    // brings them straight back). Rows without a climb pass through.
-    conditions.push(
-      sql`NOT EXISTS (
-        SELECT 1 FROM board_climbs hidden_climb
-        WHERE hidden_climb.uuid = ${dbSchema.feedItems.metadata}->>'climbUuid'
-          AND hidden_climb.is_hidden = true
-      )`,
-    );
+    conditions.push(climbNotHiddenCondition(), commentNotDeletedCondition());
 
-    // …and the same read-time treatment for a spray wall that went private.
+    // The same read-time treatment for a spray wall that went private.
     //
     // `feed_items` is a MATERIALISED fan-out and `publishSocialEvent` runs AFTER
     // the mutation's transaction commits, so `updateSprayWall`'s purge

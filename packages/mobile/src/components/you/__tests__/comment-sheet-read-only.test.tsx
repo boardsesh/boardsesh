@@ -7,6 +7,12 @@ vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
 });
+vi.mock('../../comments/use-comment-actions', () => ({ useCommentActions: () => ({ act: () => {}, sheets: null }) }));
+vi.mock('../../comments/CommentOptions', () => ({ CommentOptions: () => null }));
+vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
+vi.mock('../../comments/use-write-comment', () => ({
+  useWriteComment: () => ({ send: () => {}, isSending: false, trouble: null, clearTrouble: () => {}, sheet: null }),
+}));
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
   const { Pressable } = await import('react-native');
@@ -20,13 +26,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
-const addComment = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useComments: () => ({ data: { comments: [], totalCount: 0 }, isPending: false }),
-  useAddComment: () => addComment,
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => toast }));
 vi.mock('../../../providers/theme-provider', () => ({
@@ -72,6 +76,9 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 }));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+}));
+vi.mock('posthog-react-native', () => ({
+  PostHogMaskView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('div', null) }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));

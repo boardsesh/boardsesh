@@ -41,7 +41,7 @@ export async function encode(
   container: Container,
   id: string,
   generation: string,
-  edit: Edit | null,
+  wanted: { edit: Edit | null; portraitOnly: boolean },
 ): Promise<Outcome> {
   if (container.running) {
     await container.destroy();
@@ -62,7 +62,7 @@ export async function encode(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(ATTEMPT_MS),
-      body: JSON.stringify({ sourceUrl, outputBaseUrl, edit }),
+      body: JSON.stringify({ sourceUrl, outputBaseUrl, ...wanted }),
     });
     if (response.status === 422) {
       const { reason } = await response.json<{ reason?: unknown }>();

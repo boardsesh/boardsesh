@@ -26,6 +26,7 @@ const { phone } = vi.hoisted(() => ({
     /** Tells the screen that Instagram opened with the video. */
     opened: () => {},
     focused: true,
+    askRules: () => {},
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -46,10 +47,20 @@ vi.mock('expo-router', () => ({
   router: { push: (to: { params: { id: string } }) => phone.pushed.push(to) },
   useIsFocused: () => phone.focused,
 }));
+vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [] }) }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+// The editor has its own tests. This phone's build is from before it could draw.
+vi.mock('../../video-compare/pick-videos', () => ({}));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  VideoCutError: Error,
+  isVideoCutAvailable: () => false,
+  isVideoEditAvailable: () => false,
+  isVideoOpeningAvailable: () => false,
+}));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),
 }));
@@ -90,6 +101,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: (post: unknown) => (post ? phone.ownStill : null) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {
     phone.opened = onOpened;
@@ -101,9 +113,12 @@ vi.mock('../use-reel-handoff', () => ({
   useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
   useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
 }));
+vi.mock('../use-is-hidden', () => ({ useIsHidden: ({ isHidden }: { isHidden: boolean | null }) => isHidden }));
+vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: phone.askRules, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: (to: unknown) => phone.links.push(to), sheet: null, isAdded: false }),
 }));
+vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({ HighlightBoardThumbnail: () => null }));
 vi.mock('../../highlight-share/StickerPreview', () => ({
   StickerPreview: ({ sticker }: { sticker: string }) => <i data-testid="sticker">{sticker}</i>,
 }));
@@ -123,19 +138,8 @@ import { becomes, newest, players } from '../../video-compare/__tests__/fake-vid
 import { openPostVideo, type VideoDraft } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
 import { native, pressBack, resetNative } from './fake-native';
+import { READY } from './fake-reel';
 
-const READY: ReelShare = {
-  state: 'ready',
-  choices: ['beta', 'text', 'none'],
-  choice: 'beta',
-  choose: vi.fn(),
-  stickerImage: 'beta.png',
-  plan: { cut: false, extra: 'none', fit: 'ok' },
-  isSharing: false,
-  failure: null,
-  hasOpened: false,
-  share: vi.fn(),
-};
 const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
   target: {
     climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: false },
@@ -167,8 +171,8 @@ const inQueue = (status: PostStatus, changes: Partial<PostView> = {}) => {
   ];
 };
 /** From Post to On its way, with the queue saying `status`. */
-async function send(status: PostStatus) {
-  inQueue(status);
+async function send(status: PostStatus, changes?: Partial<PostView>) {
+  inQueue(status, changes);
   const view = open();
   becomes('try.mov', 'readyToPlay', 19);
   await tap('Post');
@@ -323,7 +327,6 @@ describe('Post', () => {
     unmount();
     await settled();
     expect(phone.released).toEqual([['try.mov', 1, false]]);
-    // The draft is gone with it.
     openScreen();
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -358,10 +361,10 @@ describe('On its way', () => {
     expect(native.said).toEqual(['Uploading. You can close this.', 'It’s on the climb. Everyone can watch.']);
   });
 
-  it('asks about mobile data with the size of the video', async () => {
-    await send({ kind: 'mobile-data-question' });
+  it('asks about mobile data with the size of what is sent, not of what was picked', async () => {
+    await send({ kind: 'mobile-data-question' }, { bytes: 44_000_000 });
     expect(screen.getByText('Use mobile data?')).toBeTruthy();
-    expect(screen.getByText(/^This video is \d+(\.\d+)? MB\.$/)).toBeTruthy();
+    expect(screen.getByText(/^This video is 4\d(\.\d+)? MB\.$/)).toBeTruthy();
     await tap('Wait for Wi-Fi');
     await tap('Post now');
     expect(phone.done).toEqual(['Wi-Fi for one', 'mobile data for one']);
@@ -383,6 +386,16 @@ describe('On its way', () => {
     rerender(<PostVideoScreen id="draft" onClose={onClose} />);
     expect(screen.getByTestId('post-status').textContent).toBe('Next up. You can close this.');
     expect(phone.done).toEqual(['again one']);
+  });
+
+  it('has the rules to read, in place of Try again, for one that waits for those', async () => {
+    phone.askRules = vi.fn();
+    await send({ kind: 'failed', reason: 'rules', canTryAgain: true });
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await tap('See the rules');
+    expect(phone.askRules).toHaveBeenCalledOnce();
+    // It goes on by itself once they agree.
+    expect(phone.done).toEqual([]);
   });
 
   it('has no Try again where that can not help, and always a way to take it back', async () => {
@@ -472,15 +485,5 @@ describe('On its way', () => {
     phone.reel = { ...READY, choices: ['none'], choice: 'none' };
     await send(UPLOADING);
     expect([screen.queryByRole('radiogroup'), screen.queryByTestId('sticker')]).toEqual([null, null]);
-  });
-
-  it('offers None for a sticker that did not load only on a phone that can do None', async () => {
-    phone.reel = { ...READY, stickerImage: null };
-    await send(UPLOADING);
-    expect(screen.getByText('The sticker didn’t load. Try again, or pick None.')).toBeTruthy();
-    cleanup();
-    phone.reel = { ...READY, stickerImage: null, choices: ['beta', 'text'] };
-    await send(UPLOADING);
-    expect(screen.getByText('The sticker didn’t load. Try again.')).toBeTruthy();
   });
 });

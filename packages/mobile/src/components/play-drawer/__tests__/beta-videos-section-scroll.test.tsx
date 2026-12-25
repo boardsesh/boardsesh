@@ -63,7 +63,8 @@ const betaLinks = vi.hoisted(() => ({
 type PressableProps = { children?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
 const here = vi.hoisted(() => ({
   posts: [] as unknown[],
-  addVideo: null as { press: () => void; isPicking: boolean } | null,
+  addVideo: null as (() => void) | null,
+  access: { canWatch: true, postingStopped: false },
   opened: [] as unknown[],
 }));
 vi.mock('react-i18next', () => ({
@@ -88,6 +89,7 @@ vi.mock('../../climb-videos/HostedVideoCard', () => ({
 vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => here.posts, videoPostActions: {} }));
 vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => here.opened.push(toWatch) }));
 vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => null }));
+vi.mock('../../video-post/use-climb-video-access', () => ({ useClimbVideoAccess: () => here.access }));
 vi.mock('@boardsesh/shared-schema', () => ({ betaLinkIdentity: (url: string) => url }));
 vi.mock('../../Text', () => ({
   Text: ({ children, color }: { children?: ReactNode; color?: string }) =>
@@ -135,8 +137,8 @@ import { BetaVideosSection } from '../BetaVideosSection';
 
 const climb = { uuid: 'climb-1', name: 'Proud Mary' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
-const onOpenClimberProfile = () => {};
-const section = () => createElement(BetaVideosSection, { climb, ...board, isMirrored: false, onOpenClimberProfile });
+const leaveClimb = () => {};
+const section = () => createElement(BetaVideosSection, { climb, ...board, isMirrored: false, leaveClimb });
 
 function betaLink(url: string): BetaLink {
   return {
@@ -159,6 +161,7 @@ beforeEach(() => {
   betaLinks.isRefetching = false;
   here.posts = [];
   here.addVideo = null;
+  here.access = { canWatch: true, postingStopped: false };
   here.opened = [];
 });
 
@@ -231,13 +234,31 @@ describe('BetaVideosSection', () => {
       expect(getByRole('button', { name: 'video-1' })).toBeTruthy();
     });
 
-    it('opens the player with what the climb knows about it', () => {
+    it('opens the player with what the climb knows about it, and with the other videos posted here', () => {
       const { getByRole } = render(section());
       fireEvent.click(getByRole('button', { name: 'video-1' }));
+      const video = expect.objectContaining({ id: 'video-1' });
+      const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Proud Mary', isMirrored: false };
       expect(here.opened).toEqual([
-        { video: expect.objectContaining({ id: 'video-1' }), climb, board, onOpenClimberProfile },
+        { video, list: { videos: [video], from }, climb, board, leaveClimb, whyFirst: false },
       ]);
     });
+  });
+
+  it('tells a climber who was stopped from posting why there is no "Add video", with and without cards', () => {
+    betaLinks.data = [];
+    expect(render(section()).queryByText('sent.reason.stopped')).toBeNull();
+    cleanup();
+    here.access = { canWatch: true, postingStopped: true };
+    const stopped = render(section());
+    expect(stopped.queryByText('sent.reason.stopped')).toBeTruthy();
+    cleanup();
+    betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
+    expect(render(section()).queryByText('sent.reason.stopped')).toBeTruthy();
+    cleanup();
+    // Nobody can add one while videos are switched off.
+    here.access = { canWatch: false, postingStopped: true };
+    expect(render(section()).queryByText('sent.reason.stopped')).toBeNull();
   });
 
   it('asks whoever can post here for the first video, and nobody else', () => {
@@ -245,8 +266,8 @@ describe('BetaVideosSection', () => {
     const { getByText, queryByText, rerender } = render(section());
     expect(getByText('mobile.betaVideos.empty')).toBeTruthy();
     const press = vi.fn();
-    here.addVideo = { press, isPicking: false };
-    rerender(createElement(BetaVideosSection, { climb, ...board, isMirrored: true, onOpenClimberProfile }));
+    here.addVideo = press;
+    rerender(createElement(BetaVideosSection, { climb, ...board, isMirrored: true, leaveClimb }));
     expect(getByText('card.empty')).toBeTruthy();
     expect(queryByText('mobile.betaVideos.empty')).toBeNull();
     fireEvent.click(getByText('offer.addVideo'));

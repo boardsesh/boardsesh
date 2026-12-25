@@ -12,6 +12,7 @@ import { closeDatabasePools } from './shutdown-database-pools';
 import { closeAdmissionPool } from './auth/admission-pool';
 import { shutdownPosthog } from './services/analytics/posthog';
 import { logger } from './utils/logger';
+import { printUncaughtErrors } from './lib/uncaught-errors';
 import { FORCE_SHUTDOWN_TIMEOUT_MS } from './shutdown-timing';
 import { startJobQueue, stopJobQueue, stopJobQueueWorkers } from './services/job-queue';
 import { startFeedbackGithubConversations } from './services/feedback-github-conversations';
@@ -23,13 +24,16 @@ import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
 import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair';
+import { startContributionPoints } from './services/contribution-points/worker';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
+import { startReferralSweep } from './services/referrals/sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
 import { startHostedBetaCleanup } from './services/hosted-beta/lifecycle';
 import { startCompStaleSweep } from './services/comp-stale-sweep';
 import { startCompLogbookWorker } from './services/comp-logbook/worker';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
+import { startContributionPointsFlagRefresh } from './services/contribution-points/read-flag';
 import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
 import { startPlaylistGradeSummaryRefresh } from './services/playlist-grade-summary-refresh';
 import { startPartnerOAuthSweep } from './services/partner-oauth-sweep';
@@ -37,6 +41,7 @@ import { startPartnerConnectionNotices } from './services/partner-connection-not
 import { startAppWorkoutMaintenance, startSessionInactivityMaintenance } from './services/app-workout-maintenance';
 import { startPartnerWebhooks } from './services/partner-webhooks/worker';
 import { startPosthogPersonDeletion } from './services/analytics/posthog-person-deletion';
+import { startAccountPictureRemoval } from './services/account-picture-removal';
 import { assertNativeRevocationActivationConfiguration } from './auth/authority/native-revocation-configuration';
 import { qualifyIdentityMirrorAtStartup } from './auth/authority/mirror-activation';
 import { assertWebSessionWriterActivationConfiguration } from './auth/current-store/web-session-configuration';
@@ -44,6 +49,9 @@ import { assertCutoffEnforcementConfiguration } from './auth/current-store/autho
 import { assertBrowserSessionModeConfiguration } from './auth/authority/browser-session-mode';
 import { assertAccountGuessLimitConfiguration } from './auth/password-guess-limit';
 import { closePasswordGuessPool } from './auth/password-guess-pool';
+
+// Behind `instrument`, whose handlers do this where Sentry is on.
+printUncaughtErrors();
 
 async function main() {
   // Before anything listens: a staged writer under AUTH_CUTOFF_ENFORCEMENT=observe
@@ -85,6 +93,11 @@ async function main() {
   // without waiting starts: the server's mutations and the push worker
   // (services/directory-reports-flag.ts). Kept warm from here on. Never throws.
   await startDirectoryReportsFlagRefresh();
+  // The same for `contribution-points`: Codex's referral writes read it
+  // without waiting (contributors). Also `contribution-points-public` and
+  // `contribution-points-public-signed-out`, kept warm the same way, so a
+  // profile that selects the public rung rarely waits on PostHog for them.
+  await startContributionPointsFlagRefresh();
   // One line saying whether new partner app registration starts open or
   // paused, and why (services/partner-registration-flag.ts). Never throws.
   await logPartnerRegistrationStateAtBoot();
@@ -111,6 +124,11 @@ async function main() {
   await startMoonBoardOpinionRepair(jobQueue).catch(() => {
     logger.error('[MoonBoardOpinions] Could not register the repair job');
   });
+  // Not fatal: without the worker no contribution points are written; its cursor
+  // waits, and the next replica that registers it catches up from there.
+  await startContributionPoints(jobQueue).catch((error: unknown) => {
+    logger.error('[ContributionPoints] Could not register the worker', { error });
+  });
   // Not fatal: without the sweep, reports wait for the next replica that
   // registers it: no reminders, no hand-off to the admin queue, no digest.
   await startDirectoryReportSweep(jobQueue).catch((error: unknown) => {
@@ -120,6 +138,9 @@ async function main() {
   // push until a replica registers it. The imports themselves are unaffected.
   await startLogbookArrivalSweep(jobQueue).catch((error: unknown) => {
     logger.error('[LogbookArrival] Could not register the sweep job', { error });
+  });
+  await startReferralSweep(jobQueue).catch((error: unknown) => {
+    logger.error('Could not schedule referral progress checks', { error });
   });
   // Not fatal: without it no year recap push goes out until a replica registers it.
   await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {
@@ -171,6 +192,10 @@ async function main() {
   // next replica that registers the worker sends it.
   await startPosthogPersonDeletion(jobQueue).catch((error: unknown) => {
     logger.error('[PostHogErasure] Could not register the PostHog person deletion worker', { error });
+  });
+  // Not fatal, for the same reason: a queued removal waits up to 14 days too.
+  await startAccountPictureRemoval(jobQueue).catch((error: unknown) => {
+    logger.error('[AccountPicture] Could not register the picture removal worker', { error });
   });
 
   let shuttingDown = false;

@@ -188,7 +188,7 @@ describe('UID verification public reader', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
-  it.each([null, 'Other@example.com', 'x'.repeat(12_000)])(
+  it.each([null, 'Other@example.com', 'first climber@example.com', 'x'.repeat(12_000)])(
     'ignores the new token email hint instead of selecting an owner from it',
     async (hint) => {
       const fetchMock = backend('verified');
@@ -259,6 +259,25 @@ describe('UID verification public reader', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
+  it.each(['legacy', 'backend-staging'])('answers a link we never sent before any lookup in mode %s', async (mode) => {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    for (const [presentedToken, address] of [
+      [legacyToken, 'first climber@example.com'],
+      [legacyToken, 'climber@example.com\n'],
+      [`${legacyToken}\u0001`, email],
+      [`${legacyToken} `, email],
+    ]) {
+      const response = await GET(request(presentedToken, address));
+      expect(response.status).toBe(307);
+      privacy(response);
+      expect(response.headers.get('Location')).toBe(`${origin}/auth/verify-request?error=InvalidToken`);
+    }
+    expect(mocks.rate).not.toHaveBeenCalled();
+    expect(mocks.getDb).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   describe('redirecting from the standalone server, whose request URL is its bind address', () => {
     const configuredSite = 'https://site.boardsesh.test';
     const bindOrigin = 'https://0.0.0.0:3000';

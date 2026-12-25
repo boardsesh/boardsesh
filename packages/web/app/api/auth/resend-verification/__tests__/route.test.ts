@@ -259,14 +259,15 @@ describe('POST /api/auth/resend-verification', () => {
     });
   });
 
-  it('reports a verification-email failure to Sentry', async () => {
-    const smtpError = new Error('smtp failed');
-    mockSendVerificationEmail.mockRejectedValueOnce(smtpError);
+  it('reports a verification-email failure to Sentry without the address', async () => {
+    mockSendVerificationEmail.mockRejectedValueOnce(new Error('550 mailbox test@example.com unavailable'));
 
     const response = await POST(createRequest({ email: 'test@example.com' }));
 
     expect(response.status).toBe(500);
-    expect(mockCaptureException).toHaveBeenCalledWith(smtpError, expect.objectContaining({ tags: expect.anything() }));
+    expect(mockCaptureException).toHaveBeenCalledExactlyOnceWith(new Error('Verification email delivery failed'), {
+      tags: { area: 'auth', flow: 'resend-verification', phase: 'send-email' },
+    });
   });
 });
 

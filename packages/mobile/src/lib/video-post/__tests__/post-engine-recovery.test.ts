@@ -35,6 +35,16 @@ describe('the app is closed during an upload', () => {
     expect(app.server.rows.size).toBe(1);
   });
 
+  it('still knows the board in the video', async () => {
+    const before = signedIn({ systemCarriesOn: false });
+    await before.engine.post(before.pick(40 * MB, { boardUuid: 'board-1' }));
+    await settle();
+    restart(before, { systemCarriesOn: false });
+    await settle();
+    expect(new Set(before.server.boards)).toEqual(new Set(['board-1']));
+    expect(before.server.boards.length).toBeGreaterThan(1);
+  });
+
   it('first lets an iPhone finish what it was given', async () => {
     const before = signedIn();
     const id = await before.engine.post(before.pick(40 * MB));
@@ -299,6 +309,16 @@ describe('what the server decides', () => {
     expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: failure, canTryAgain });
   });
 
+  it('says why it failed while the lists of videos are turned off', async () => {
+    const app = signedIn();
+    vi.spyOn(app.server, 'find').mockResolvedValue(null);
+    const id = await app.engine.post(app.pick());
+    await wait(PART_MS);
+    app.server.finish(id, { state: 'FAILED', failure: 'unreadable' });
+    await wait(60_000);
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'unreadable', canTryAgain: false });
+  });
+
   it('starts again under a new id when the old one is used up, and deletes the old one', async () => {
     const app = signedIn();
     const id = await app.engine.post(app.pick());
@@ -334,6 +354,33 @@ describe('what the server decides', () => {
     expect(app.view(again.id)?.status).toEqual({ kind: 'failed', reason: 'expired', canTryAgain: true });
   });
 
+  it('can still send a video that the server cleared away before all of it was there', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick());
+    await wait(PART_MS / 2);
+    // Closed for more than a week.
+    before.server.rows.delete(id);
+    before.server.removed.push(id);
+    const app = restart(before);
+    await wait(4_000 + PART_MS);
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'expired', canTryAgain: true });
+    const newId = app.engine.tryAgain(id);
+    await wait(PART_MS);
+    expect(app.status(newId)).toBe('almost-live');
+  });
+
+  it('says it was deleted when there is no copy left to send', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick());
+    await wait(PART_MS / 2);
+    before.server.rows.delete(id);
+    before.server.removed.push(id);
+    before.disk.kept.clear();
+    const app = restart(before);
+    await wait(4_000 + PART_MS);
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'removed', canTryAgain: false });
+  });
+
   it('says that it ran out of time when there is no copy left to start over with', async () => {
     const app = signedIn();
     const id = await app.engine.post(app.pick());
@@ -344,15 +391,28 @@ describe('what the server decides', () => {
     expect(app.view(id)?.status).toMatchObject({ kind: 'failed', reason: 'expired' });
   });
 
-  it('tries a video that was not taken for a while again when the app is opened', async () => {
+  it.each(['unavailable', 'rules'] as const)(
+    'tries one refused for "%s" again when the app is opened',
+    async (reason) => {
+      const before = signedIn();
+      before.server.trouble = [new Refused({ kind: 'refused', reason })];
+      const id = await before.engine.post(before.pick());
+      await settle();
+      expect(before.view(id)?.status).toEqual({ kind: 'failed', reason, canTryAgain: true });
+      const app = restart(before);
+      await wait(PART_MS);
+      expect(app.status(id)).toBe('almost-live');
+    },
+  );
+
+  it('leaves it at that for an account that may not post', async () => {
     const before = signedIn();
-    before.server.trouble = [new Refused({ kind: 'refused', reason: 'unavailable' })];
+    before.server.trouble = [new Refused({ kind: 'refused', reason: 'stopped' })];
     const id = await before.engine.post(before.pick());
     await settle();
-    expect(before.view(id)?.status).toEqual({ kind: 'failed', reason: 'unavailable', canTryAgain: true });
     const app = restart(before);
     await wait(PART_MS);
-    expect(app.status(id)).toBe('almost-live');
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'stopped', canTryAgain: false });
   });
 
   it('waits as long as the server asks, without counting it', async () => {

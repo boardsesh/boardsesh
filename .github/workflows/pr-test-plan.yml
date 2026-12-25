@@ -91,7 +91,7 @@ jobs:
                     ...context.repo,
                     name: LABEL,
                     color: '0052cc',
-                    description: 'Adds a Drizzle migration; auto-renumbered when main takes the number',
+                    description: 'Adds a Drizzle migration. Renumber manually if main takes the number.',
                   });
                 }
                 await github.rest.issues.addLabels({ ...context.repo, issue_number: pr.number, labels: [LABEL] });

@@ -14,7 +14,7 @@ import { useVideoWords } from './use-video-words';
 const LINE_HEIGHT = 20;
 
 type VideosLineProps = Pick<BetaVideos, 'items' | 'inTheLine' | 'isKnown' | 'isError' | 'refetch'> & {
-  onOpen: (video: ShownVideo) => void;
+  onSeeWhy: (video: ShownVideo) => void;
 };
 
 /**
@@ -22,7 +22,7 @@ type VideosLineProps = Pick<BetaVideos, 'items' | 'inTheLine' | 'isKnown' | 'isE
  * replace the count, so the cards under it stay where they are. Words that need more room than one line
  * take it, because a cut sentence says less than cards that move.
  */
-export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onOpen }: VideosLineProps) {
+export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onSeeWhy }: VideosLineProps) {
   const { t } = useTranslation('session');
   const { t: video } = useTranslation('video');
   const { systemColors } = useTheme();
@@ -41,7 +41,7 @@ export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onOpen
       case 'post-now':
         return { label: video('sent.postNow'), onPress: () => videoPostActions.allowMobileData(id) };
       case 'see-why':
-        return { label: video('card.seeWhy'), onPress: () => onOpen(inTheLine) };
+        return { label: video('card.seeWhy'), onPress: () => onSeeWhy(inTheLine) };
       case 'remove':
         return { label: video('sent.remove'), onPress: () => videoPostActions.discard(id) };
       case null:

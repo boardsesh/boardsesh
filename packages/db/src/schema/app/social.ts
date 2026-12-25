@@ -24,6 +24,8 @@ export const socialEntityTypeEnum = pgEnum('social_entity_type', [
   'board',
   'gym',
   'session',
+  // A video on a climb (`hosted_beta_videos.id`), written in lower case.
+  'climb_video',
 ]);
 
 export const comments = pgTable(
@@ -82,4 +84,5 @@ export type SocialEntityType =
   | 'proposal'
   | 'board'
   | 'gym'
-  | 'session';
+  | 'session'
+  | 'climb_video';

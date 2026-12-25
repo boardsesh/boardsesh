@@ -79,6 +79,7 @@ describe("refreshing after the viewer's own privacy write", () => {
       ['authToken'],
       ['wsAuthToken'],
       ['localPendingTicks'],
+      ['myClimbLater', 'viewer'],
       ['grades', 'kilter'],
       ['angles', 'kilter', 1],
       ['popularBoardConfigs', undefined],

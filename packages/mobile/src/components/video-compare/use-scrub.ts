@@ -6,10 +6,18 @@ import { nearestStop } from './nearest-stop';
 
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
+/** Points sideways that make a drag. */
+const SLOP = 4;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
 export const SEEK_EVERY_MS = 60;
 
 type Scrub = {
+  isEnabled?: boolean;
+  /**
+   * For a track on pages that turn up and down. This far up or down first is a swipe, and not a drag any more.
+   * A drag takes as much sideways, or it would win from every swipe that is a bit slanted.
+   */
+  yieldsAt?: number;
   /** Room beside the track that takes a finger too, for a thumb at either end. */
   gutter?: number;
   /** Points wide, and the seconds that stands for. */
@@ -17,15 +25,33 @@ type Scrub = {
   total: number;
   /** Moments that catch the finger, with a tick. */
   stops: readonly number[];
+  /** Instead of `onSeek`, for a tap on a stop. A drag only passes it. */
+  onStop?: (index: number) => void;
   /** Kept under the finger on every frame, ahead of the seeks. */
   follow?: SharedValue<number>;
   onGrab?: () => void;
   onSeek: (to: number) => void;
   onRelease?: () => void;
+  /** Instead of `onRelease`, for a drag that the phone took away. */
+  onCutOff?: () => void;
 };
 
 /** Drag or tap along a track to move through a video. */
-export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSeek, onRelease }: Scrub) {
+export function useScrub({
+  isEnabled = true,
+  yieldsAt,
+  gutter = 0,
+  width,
+  total,
+  stops,
+  onStop,
+  follow,
+  onGrab,
+  onSeek,
+  onRelease,
+  onCutOff,
+}: Scrub) {
+  const isHeld = useSharedValue(false);
   const lastSeek = useSharedValue(0);
   const lastStop = useSharedValue(-1);
   return useMemo(() => {
@@ -51,9 +77,12 @@ export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSe
         runOnJS(onSeek)(to);
       }
     };
+    const slop = yieldsAt ?? SLOP;
     const drag = Gesture.Pan()
-      .activeOffsetX([-4, 4])
+      .enabled(isEnabled)
+      .activeOffsetX([-slop, slop])
       .onStart(({ x }) => {
+        isHeld.value = true;
         if (onGrab) {
           runOnJS(onGrab)();
         }
@@ -61,12 +90,45 @@ export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSe
       })
       .onUpdate(({ x }) => seekTo(x, false))
       .onEnd(({ x }) => seekTo(x, true))
-      .onFinalize((_event, moved) => {
-        if (moved && onRelease) {
-          runOnJS(onRelease)();
+      // Also when the phone takes the touch away.
+      .onFinalize((_event, isWhole) => {
+        const wasHeld = isHeld.value;
+        isHeld.value = false;
+        const done = isWhole ? onRelease : (onCutOff ?? onRelease);
+        if (wasHeld && done) {
+          runOnJS(done)();
         }
       });
-    const tap = Gesture.Tap().onEnd(({ x }) => seekTo(x, true));
+    if (yieldsAt !== undefined) {
+      drag.failOffsetY([-yieldsAt, yieldsAt]);
+    }
+    const tap = Gesture.Tap()
+      .enabled(isEnabled)
+      .onEnd(({ x }) => {
+        const stop = nearestStop(places, Math.min(width, Math.max(0, x - gutter)), STOP_REACH);
+        if (stop !== -1 && onStop) {
+          runOnJS(hapticSelection)();
+          runOnJS(onStop)(stop);
+        } else {
+          seekTo(x, true);
+        }
+      });
     return Gesture.Race(drag, tap);
-  }, [gutter, width, stops, total, follow, onGrab, onSeek, onRelease, lastStop, lastSeek]);
+  }, [
+    isEnabled,
+    yieldsAt,
+    gutter,
+    width,
+    stops,
+    onStop,
+    total,
+    follow,
+    onGrab,
+    onSeek,
+    onRelease,
+    onCutOff,
+    isHeld,
+    lastStop,
+    lastSeek,
+  ]);
 }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Comparison } from '../../../../lib/video-compare/comparison';
 import type { MoreFormModel } from '../../../MoreForm.types';
 import type { SavedComparison } from '../../../video-compare/use-comparisons';
+import type { NoticesState } from '../notices-section';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -12,7 +13,9 @@ const { phone } = vi.hoisted(() => ({
     saved: null as SavedComparison[] | null,
     shown: true,
     posts: false,
+    watches: false,
     asking: false,
+    notices: null as NoticesState | null,
     sure: true,
     broken: false,
     deleted: [] as string[],
@@ -71,10 +74,16 @@ vi.mock('../../../MoreForm', () => ({
     return null;
   },
 }));
+vi.mock('../use-video-notices', () => ({
+  useVideoNotices: (isEnabled: boolean) => (isEnabled ? phone.notices : null),
+}));
+vi.mock('../use-watching', () => ({ useWatching: () => ({ kind: 'loading' }) }));
+vi.mock('../use-rail-settings', () => ({ useRailSettings: () => ({ key: 'railButtons', rows: [] }) }));
+vi.mock('../use-editor-settings', () => ({ useEditorSettings: () => [{ key: 'firstSticker', rows: [] }] }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
 vi.mock('../../../video-post/use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ canPost: phone.posts, isAsking: phone.asking }),
+  useClimbVideoAccess: () => ({ canPost: phone.posts, canWatch: phone.watches, isAsking: phone.asking }),
 }));
 
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
@@ -101,7 +110,9 @@ beforeEach(() => {
     ],
     shown: true,
     posts: false,
+    watches: false,
     asking: false,
+    notices: null,
     sure: true,
     broken: false,
     deleted: [],
@@ -163,14 +174,55 @@ describe('Settings › Videos', () => {
     expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offerVideos');
   });
 
+  it('has the editor’s settings only for someone who can add a video', () => {
+    phone.posts = true;
+    render(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['offer', 'firstSticker', 'pairs', 'room']);
+  });
+
   it('has only the switch for Add video for someone who can not compare', () => {
     Object.assign(phone, { on: false, posts: true });
     render(<VideosSettingsScreen />);
     expect(phone.model?.sections).toMatchObject([
       { key: 'offer', footer: 'video:settings.offerAddVideoFooter', rows: [{ label: 'video:settings.offerAddVideo' }] },
+      { key: 'firstSticker' },
     ]);
     act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
     expect(phone.shown).toBe(false);
+  });
+
+  it('has what they watched first, and the buttons beside a video, also for someone who can only watch', () => {
+    phone.watches = true;
+    render(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['watching', 'railButtons', 'offer', 'pairs', 'room']);
+    cleanup();
+    phone.on = false;
+    render(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['watching', 'railButtons']);
+  });
+
+  it('has the switches for notices after that, once the server has said how they are', () => {
+    phone.watches = true;
+    const { rerender } = render(<VideosSettingsScreen />);
+    expect(sections()).not.toContain('videoNotices');
+    const saved = { likes: true, comments: true, commentPushes: true };
+    const nothing = () => {};
+    phone.notices = {
+      saved,
+      picked: {},
+      isOffline: false,
+      phone: 'on',
+      onChange: nothing,
+      onAllow: nothing,
+      onOpenSettings: nothing,
+    };
+    rerender(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['watching', 'videoNotices', 'railButtons', 'offer', 'pairs', 'room']);
+    cleanup();
+    // Somebody who can only compare hears nothing about videos.
+    phone.watches = false;
+    render(<VideosSettingsScreen />);
+    expect(sections()).not.toContain('videoNotices');
   });
 
   it('does not pass a reel off as your own try when nobody knows who posted it', () => {

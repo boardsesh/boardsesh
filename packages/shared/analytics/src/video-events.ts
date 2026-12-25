@@ -27,7 +27,7 @@ export const COMPARE_EVENTS = {
 
 export type CompareEventName = (typeof COMPARE_EVENTS)[keyof typeof COMPARE_EVENTS];
 
-export const COMPARE_SURFACES = ['logbook', 'reel', 'compare', 'settings'] as const;
+export const COMPARE_SURFACES = ['logbook', 'reel', 'compare', 'settings', 'share'] as const;
 export type CompareSurface = (typeof COMPARE_SURFACES)[number];
 
 export const COMPARE_SOURCES = ['new', 'restored', 'saved'] as const;

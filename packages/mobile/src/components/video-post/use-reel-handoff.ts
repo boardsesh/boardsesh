@@ -36,8 +36,11 @@ async function readHandoff(): Promise<Handoff> {
   return alone || (await isBetaReelAvailable()) ? { alone } : 'old-app';
 }
 
-/** Whether a video on this climb can go to Reels from this phone. Post and On its way both ask here. */
-export function useReelHandoff({ sticker }: Pick<VideoPostTarget, 'sticker'>): ReelHandoff {
+/**
+ * Whether a video on this climb can go to Reels from this phone. Post and On its way both ask here. One
+ * with its stickers drawn into it goes without a sticker of Instagram's own.
+ */
+export function useReelHandoff({ sticker }: Pick<VideoPostTarget, 'sticker'>, isDrawn = false): ReelHandoff {
   const [handoff, setHandoff] = useState<Handoff>('checking');
   useEffect(() => {
     let here = true;
@@ -55,7 +58,7 @@ export function useReelHandoff({ sticker }: Pick<VideoPostTarget, 'sticker'>): R
     };
   }, []);
 
-  const hasSticker = sticker !== null;
+  const hasSticker = sticker !== null && !isDrawn;
   return useMemo(() => {
     if (typeof handoff === 'string') {
       return { state: handoff, choices: [], alone: false };
@@ -69,13 +72,13 @@ export function useReelHandoff({ sticker }: Pick<VideoPostTarget, 'sticker'>): R
   }, [handoff, hasSticker]);
 }
 
-type Picked = { edit: VideoEdit; clipMs: number; bytes: number };
+type Picked = { edit: VideoEdit; clipMs: number; bytes: number; isDrawn?: boolean };
 
 /** What Instagram gets for this video on this phone. */
-export function useReelPlan({ edit, clipMs, bytes }: Picked): ReelPlan {
+export function useReelPlan({ edit, clipMs, bytes, isDrawn = false }: Picked): ReelPlan {
   const canCut = isVideoCutAvailable();
   return useMemo(
-    () => reelPlan({ edit, clipMs, bytes }, { canCut, isIphone: Platform.OS === 'ios' }),
-    [edit, clipMs, bytes, canCut],
+    () => reelPlan({ edit, clipMs, bytes, isDrawn }, { canCut, isIphone: Platform.OS === 'ios' }),
+    [edit, clipMs, bytes, isDrawn, canCut],
   );
 }

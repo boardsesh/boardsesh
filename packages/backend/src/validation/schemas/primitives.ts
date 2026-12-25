@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AURORA_BOARDS, SUPPORTED_BOARDS, SESSION_NOTES_MAX_LENGTH } from '@boardsesh/shared-schema';
+import { clipForMessage } from '../../utils/clip-for-message';
 
 // PostgreSQL rejects NUL and unpaired surrogates in jsonb strings. Unicode
 // mode treats valid surrogate pairs as one code point, preserving emoji.
@@ -63,12 +64,15 @@ export const SessionNameSchema = z.string().max(100, 'Session name too long').op
  */
 export const SessionNotesSchema = z.string().max(SESSION_NOTES_MAX_LENGTH, 'Session notes too long');
 
+/** The longest picture address we take, and the longest a profile saves: joining a crew sends the saved one back. */
+export const MAX_AVATAR_URL_LENGTH = 500;
+
 /**
  * Avatar URL validation schema
  */
 export const AvatarUrlSchema = z
   .string()
-  .max(500, 'Avatar URL too long')
+  .max(MAX_AVATAR_URL_LENGTH, 'Avatar URL too long')
   .refine(
     (url) => url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/'),
     'Avatar URL must use http(s) or be a relative path',
@@ -192,14 +196,23 @@ export class InputValidationError extends Error {
   }
 }
 
+const MAX_ISSUES_IN_MESSAGE = 10;
+/** Room for ten of our own messages, some of which list every board. */
+const MAX_ISSUES_TEXT_LENGTH = 1000;
+
+/** What is wrong with an input, kept short: the first issues, on one line. */
+function describeIssues(error: z.ZodError): string {
+  const messages = error.issues.slice(0, MAX_ISSUES_IN_MESSAGE).map((issue) => issue.message);
+  return clipForMessage(messages.join(', '), MAX_ISSUES_TEXT_LENGTH);
+}
+
 /**
  * Validate input and throw a user-friendly error if invalid.
  */
 export function validateInput<T>(schema: z.ZodSchema<T>, data: unknown, fieldName?: string): T {
   const result = schema.safeParse(data);
   if (!result.success) {
-    const errors = result.error.issues.map((e: { message: string }) => e.message).join(', ');
-    throw new InputValidationError(`Invalid ${fieldName || 'input'}: ${errors}`);
+    throw new InputValidationError(`Invalid ${fieldName || 'input'}: ${describeIssues(result.error)}`);
   }
   return result.data;
 }
@@ -228,8 +241,7 @@ export function parseArrayTolerant<T>(
   // "${fieldName} too large" would read as "Invalid queue: queue too large".
   const arrayResult = z.array(z.unknown()).max(maxLength, 'too large').safeParse(data);
   if (!arrayResult.success) {
-    const errors = arrayResult.error.issues.map((issue) => issue.message).join(', ');
-    throw new Error(`Invalid ${fieldName}: ${errors}`);
+    throw new Error(`Invalid ${fieldName}: ${describeIssues(arrayResult.error)}`);
   }
   const items: T[] = [];
   let droppedCount = 0;

@@ -22,7 +22,7 @@ type BetaVideosCardProps = Pick<
     mayAskForLine: boolean;
     /** Opens the sheet to share beta. No + without it. */
     onAdd: (() => void) | undefined;
-    onOpenClimberProfile: ((userId: string) => void) | undefined;
+    leaveClimb: ((push: () => void) => void) | undefined;
   };
 
 /**
@@ -59,14 +59,14 @@ export function BetaVideosCard({
   readyToRender,
   mayAskForLine,
   onAdd,
-  onOpenClimberProfile,
+  leaveClimb,
   ...section
 }: BetaVideosCardProps) {
   const { t } = useTranslation('session');
   const { t: video } = useTranslation('video');
   const board = { boardName, layoutId, sizeId, setIds, angle };
   const addVideo = useAddVideo(climb, board, isMirrored);
-  const press = useCallback(() => (addVideo ? addVideo.press() : onAdd?.()), [addVideo, onAdd]);
+  const press = useCallback(() => (addVideo ?? onAdd)?.(), [addVideo, onAdd]);
   // Same reads as the shelf.
   const videos = useBetaVideos(boardName, climb.uuid, mayAskForLine);
   const line = useCollapsedLine(videos);
@@ -82,20 +82,12 @@ export function BetaVideosCard({
         onAdd ? (
           <AddVideoButton
             label={addVideo ? video('offer.addVideo') : t('mobile.betaVideos.addButton')}
-            isPicking={addVideo?.isPicking === true}
             onPress={press}
           />
         ) : undefined
       }
     >
-      {readyToRender && (
-        <BetaVideosSection
-          {...board}
-          climb={climb}
-          isMirrored={isMirrored}
-          onOpenClimberProfile={onOpenClimberProfile}
-        />
-      )}
+      {readyToRender && <BetaVideosSection {...board} climb={climb} isMirrored={isMirrored} leaveClimb={leaveClimb} />}
     </CollapsibleSection>
   );
 }

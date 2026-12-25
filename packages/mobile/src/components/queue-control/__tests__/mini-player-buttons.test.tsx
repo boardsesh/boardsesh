@@ -49,15 +49,8 @@ vi.mock('react-i18next', () => ({
         name?: string;
       },
     ) => {
-      if (options?.angle != null) {
-        return `${key}:${options.angle}`;
-      } else {
-        if (options?.name != null) {
-          return `${key}:${options.name}`;
-        } else {
-          return key;
-        }
-      }
+      const said = options?.angle ?? options?.name;
+      return said == null ? key : `${key}:${said}`;
     },
   }),
 }));
@@ -158,6 +151,8 @@ vi.mock('../../../hooks/use-share-climb-action', () => ({
     return share.handleShare;
   },
 }));
+// Has a file of its own: mini-player-climb-later.test.tsx.
+vi.mock('../MiniPlayerClimbLaterButton', () => ({ MiniPlayerClimbLaterButton: () => null }));
 vi.mock('../../../lib/analytics', () => ({ track: effects.track }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: effects.hapticSelection }));
 vi.mock('expo-router', () => ({ useSegments: () => [] }));

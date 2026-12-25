@@ -2,7 +2,7 @@
 // view, their sorts and what each calls its own order, the sheet rows and
 // chips that would only repeat the list itself, and the request's `view`.
 //
-// Views run on the four logbook lists only. The RECOMMENDED_* lists are already
+// Views run on the logbook lists only. The RECOMMENDED_* lists are already
 // ranked for the climber and the server rejects a view on one, so they get no
 // filter bar and never send one.
 
@@ -20,7 +20,7 @@ import { toPlaylistViewInput, type PlaylistViewOptions } from './playlist-view';
 
 /**
  * A smart list's sorts. `position` is the list's own order and the default.
- * "Recently added" is left out: on Liked it is the list's own order again, and
+ * "Recently added" is left out: on Liked and Climb later it is the list's own order again, and
  * the other lists have no add of their own, so it would repeat that order under
  * another name.
  */
@@ -60,6 +60,8 @@ function smartListSortModel(
 // One model per list, built once: the session runs each model's `useLabels` as a hook.
 // Liked: the newest like first.
 const LIKED_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.recentlyLiked'));
+// Climb later: the newest save first.
+const CLIMB_LATER_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.recentlySaved'));
 // Five Stars: the latest five-star tick first.
 const FIVE_STARS_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.recentlyClimbed'));
 // Projects and Most repeated: the most attempts first.
@@ -72,6 +74,8 @@ export function smartListSortModelFor(type: SmartPlaylistType): SessionSortModel
   switch (type) {
     case 'LIKED_CLIMBS':
       return LIKED_SORT_MODEL;
+    case 'CLIMB_LATER':
+      return CLIMB_LATER_SORT_MODEL;
     case 'FIVE_STARS':
       return FIVE_STARS_SORT_MODEL;
     case 'PROJECTS':
@@ -90,6 +94,7 @@ export function smartListSortModelFor(type: SmartPlaylistType): SessionSortModel
  */
 const SMART_LIST_OWN_SECTIONS: Readonly<Record<LogbookSmartType, ClimbFilterSheetSections>> = {
   LIKED_CLIMBS: { liked: false },
+  CLIMB_LATER: {},
   FIVE_STARS: { myRating: false },
   PROJECTS: { progress: false },
   MOST_REPEATED: {},

@@ -48,6 +48,12 @@ vi.mock('../../shared/activity-privacy', async (importOriginal) => {
   };
 });
 
+// Comments on videos have a switch, tested in climb-video-comments.test.ts.
+vi.mock('../comment-target', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../comment-target')>()),
+  isThreadOpen: async () => true,
+}));
+
 // createEagerAsyncIterator resolves to an iterable over `harness.events` that
 // then completes, so with no events a subscription whose entityType passes
 // validation finishes on the first next().

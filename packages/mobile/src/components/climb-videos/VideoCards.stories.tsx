@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import type { BetaLink } from '@boardsesh/shared-schema';
-import { FLAT_STILL, ownVideo, theirVideo } from '../../dev/fixtures/videos';
+import { FLAT_STILL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { ShownVideo, VideoStage } from '../../lib/climb-videos/shown-video';
 import { videoInTheLine } from '../../lib/climb-videos/merge-videos';
@@ -55,7 +55,7 @@ function OnAClimb({ videos }: { videos: readonly ShownVideo[] }) {
         isKnown
         isError={false}
         refetch={noop}
-        onOpen={noop}
+        onSeeWhy={noop}
       />
       <View style={styles.cards}>
         {items.map((item) =>
@@ -146,7 +146,8 @@ const stories: StoryModule = {
     failed: yours('did not post', FAILED, 43),
     tooLong: yours('can not be posted', { kind: 'failed', reason: 'too-long', canTryAgain: false }),
     deleted: yours('deleted on another phone', { kind: 'failed', reason: 'removed', canTryAgain: false }),
-    takenDown: yours('taken down', { kind: 'taken-down' }),
+    hidden: yours('hidden while we check', takenDown('CHECKING')),
+    takenDown: yours('taken down', takenDown('DID_NOT_AGREE')),
     shelf: {
       name: 'On a profile',
       readiness: 'explicit',

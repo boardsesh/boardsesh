@@ -21,6 +21,16 @@ export function playlistClimbEntityClimbUuid(entityIdColumn: SQLWrapper): SQL<st
 }
 
 /**
+ * The video a `climb_video` entity id names, or NULL when the id is not a UUID in
+ * lower case. The cast can't fail that way, and one video has one spelling: votes are
+ * found by the text of the id, so a second spelling would be a second like.
+ */
+export function climbVideoEntityId(entityIdColumn: SQLWrapper): SQL<string | null> {
+  return sql<string | null>`CASE WHEN (${entityIdColumn})::text ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    THEN (${entityIdColumn})::text::uuid ELSE NULL END`;
+}
+
+/**
  * Where one kind of item keeps its owner: the aliased table(s) holding it, the
  * match on its id (plus any rule that leaves it ownerless, such as a soft
  * delete or a non-owner role), and the column naming the owner.
@@ -35,7 +45,8 @@ type EntityOwnerSource = {
  * The one definition of who owns an item a comment, like or notification is
  * about: the tick's climber, the session's host, the climb's setter (its
  * Boardsesh `user_id`), the playlist's owner, the comment's author, the board's
- * or gym's owner. A deleted board or gym has no owner here, and a type missing
+ * or gym's owner, the climber who posted the video. A deleted board, gym or video
+ * has no owner here, nor has a clip from the pilot, and a type missing
  * from this table (a proposal, `beta`, anything unknown) has none at all.
  *
  * {@link entityOwnerCondition} asks it "does the viewer own this?" inside a
@@ -86,6 +97,11 @@ const ENTITY_OWNER_SOURCES = {
     from: sql`gyms owner_gym`,
     item: (entityId) => sql`owner_gym.uuid = ${entityId} AND owner_gym.deleted_at IS NULL`,
     owner: sql`owner_gym.owner_id`,
+  },
+  climb_video: {
+    from: sql`hosted_beta_videos owner_video`,
+    item: (entityId) => sql`owner_video.id = ${climbVideoEntityId(entityId)} AND owner_video.posted_at IS NOT NULL`,
+    owner: sql`owner_video.user_id`,
   },
 } satisfies Record<string, EntityOwnerSource>;
 

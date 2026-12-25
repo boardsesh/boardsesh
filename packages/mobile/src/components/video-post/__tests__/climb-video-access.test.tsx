@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClimbVideoAccess } from '../../../lib/video-post/climb-video-requests';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -12,7 +13,7 @@ const { phone } = vi.hoisted(() => ({
     hasPlayer: true,
     generation: 1,
     changed: () => {},
-    answer: { canPost: true, canWatch: true } as { canPost: boolean; canWatch: boolean } | null,
+    answer: null as ClimbVideoAccess | null,
     asked: 0,
     account: 'alex',
     kept: new Map<string, string>(),
@@ -53,11 +54,32 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
     return phone.answer;
   },
 }));
+vi.mock('../../../lib/video-watches/video-watches', () => ({ videoWatches: { forget: () => {} } }));
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
+import { videoCommentCounts } from '../../../lib/climb-videos/video-comment-counts';
+import { videoLikes } from '../../../lib/climb-videos/video-likes';
+import { goneComments } from '../../../lib/comments/gone-comments';
 import { useClimbVideoAccess } from '../use-climb-video-access';
 
-const NOTHING = { canPost: false, canWatch: false, isAsking: false };
-const EVERYTHING = { canPost: true, canWatch: true, isAsking: false };
+const NO_ACCESS: ClimbVideoAccess = {
+  canPost: false,
+  canWatch: false,
+  commentsOpen: false,
+  rulesAccepted: false,
+  rulesVersion: 0,
+  postingStopped: false,
+};
+const ACCESS: ClimbVideoAccess = {
+  canPost: true,
+  canWatch: true,
+  commentsOpen: true,
+  rulesAccepted: true,
+  rulesVersion: 2,
+  postingStopped: false,
+};
+const NOTHING = { ...NO_ACCESS, isAsking: false, isKnown: true };
+const EVERYTHING = { ...ACCESS, isAsking: false, isKnown: true };
+const ASKING = { ...NOTHING, isAsking: true, isKnown: false };
 function ask() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -82,7 +104,7 @@ beforeEach(() => {
     isLoading: false,
     hasPlayer: true,
     generation: 1,
-    answer: EVERYTHING,
+    answer: ACCESS,
     asked: 0,
     account: 'alex',
     kept: new Map(),
@@ -93,7 +115,7 @@ afterEach(cleanup);
 describe('useClimbVideoAccess', () => {
   it('is what the server says, and nothing until it has said it', async () => {
     const { result } = ask();
-    expect(result.current).toEqual({ ...NOTHING, isAsking: true });
+    expect(result.current).toEqual(ASKING);
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
   });
 
@@ -113,13 +135,13 @@ describe('useClimbVideoAccess', () => {
   it('does not hand the answer on to the next account on this phone', async () => {
     const { result } = ask();
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
-    phone.answer = NOTHING;
+    phone.answer = NO_ACCESS;
     act(() => {
       phone.generation = 2;
       phone.account = 'kim';
       phone.changed();
     });
-    expect(result.current).toEqual({ ...NOTHING, isAsking: true });
+    expect(result.current).toEqual(ASKING);
     await waitFor(() => expect(phone.asked).toBe(2));
     await waitFor(() => expect(result.current).toEqual(NOTHING));
   });
@@ -142,22 +164,41 @@ describe('useClimbVideoAccess', () => {
     const { result } = ask();
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
     cleanup();
-    phone.answer = { canPost: false, canWatch: true };
+    // An admin stopped them from posting.
+    phone.answer = { ...ACCESS, canPost: false, postingStopped: true };
     const next = ask();
     expect(next.result.current).toEqual(EVERYTHING);
     await waitFor(() => expect(next.result.current.canPost).toBe(false));
-    expect(await startWithoutSignal()).toMatchObject({ canPost: false, canWatch: true });
+    expect(await startWithoutSignal()).toMatchObject({ canPost: false, canWatch: true, postingStopped: true });
+  });
+
+  it('asks for the rules again after an update of the app that kept no answer about them', async () => {
+    phone.kept.set('access', JSON.stringify({ account: 'alex', canPost: true, canWatch: true }));
+    expect(await startWithoutSignal()).toMatchObject({ canPost: true, rulesAccepted: false });
   });
 
   it.each([
     ['another account', () => (phone.account = 'kim')],
     ['the same one after a sign-out', clearAccountScopedCaches],
     ['a record it can not read', () => phone.kept.set('access', '{')],
-  ])('keeps nothing for %s', async (_who, change) => {
+  ])('keeps nothing for %s, and says that nobody knows', async (_who, change) => {
     const { result } = ask();
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
     cleanup();
     change();
-    expect(await startWithoutSignal()).toEqual(NOTHING);
+    expect(await startWithoutSignal()).toEqual({ ...NOTHING, isKnown: false });
+  });
+
+  it('takes the likes on videos along at a sign-out', async () => {
+    await videoLikes.wish('one', true, { liked: false, count: 0 }, async () => ({ liked: true, count: 1 }));
+    clearAccountScopedCaches();
+    expect(videoLikes.get('one')).toBeUndefined();
+  });
+
+  it('takes along how many comments a video has, and which of them were reported', () => {
+    videoCommentCounts.change('one', 1, 0)(true);
+    goneComments.hide(['a']);
+    clearAccountScopedCaches();
+    expect([videoCommentCounts.get('one'), goneComments.get().size]).toEqual([undefined, 0]);
   });
 });

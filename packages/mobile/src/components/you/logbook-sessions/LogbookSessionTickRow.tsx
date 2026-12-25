@@ -13,10 +13,13 @@ import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useBoardseshGradesActive } from '../../../hooks/use-display-grade';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
+import { climbLaterTargetOfTick } from '../../../lib/climb-later/climb-later-target';
 import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-details-for-playlist';
 import { tickToClimb } from '../../../lib/tick-to-climb';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
 import { useClimbMenu } from '../../climb-actions/ClimbActionsMenu';
+import { useRowBookmark } from '../../climb-later/ClimbLaterBookmark';
+import { RowWithBookmark, rowBodyBeforeBookmark } from '../../climb-later/ClimbLaterBookmarkView';
 import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
 import { logbookAttemptsText } from '../logbook-attempts-label';
@@ -34,6 +37,10 @@ export type LogbookSessionTickRowProps = {
   onOpenActions?: (ascent: AscentFeedItem) => ClimbActionsTarget | null | undefined;
   onEdit?: (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => void;
   onDeleteRequest?: (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => void;
+  /** Another climber's logbook: each climb can be saved for later. */
+  canSaveForLater?: boolean;
+  /** Whose logbook it is. Nobody gets a bookmark on their own, whatever `canSaveForLater` says. */
+  climberId?: string;
 };
 
 export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
@@ -44,12 +51,23 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   onOpenActions,
   onEdit,
   onDeleteRequest,
+  canSaveForLater = false,
+  climberId,
 }: LogbookSessionTickRowProps) {
   const { t, i18n } = useTranslation('you');
   const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
   const boardseshActive = useBoardseshGradesActive();
   const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
   const menu = useClimbMenu(menuTarget);
+  const saveTarget = useMemo(() => climbLaterTargetOfTick(ascent), [ascent]);
+  const bookmark = useRowBookmark({
+    target: saveTarget,
+    source: 'logbook',
+    climbName: ascent.climbName,
+    climberId,
+    isOffered: canSaveForLater,
+    hasMenu: menuTarget !== null,
+  });
   // The climb row shows the climber's grade, else the crowd's.
   const climb = useMemo(
     () => tickToClimb({ ...ascent, difficultyName: ascent.difficultyName ?? ascent.consensusDifficultyName }),
@@ -105,7 +123,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     .filter(Boolean)
     .join(', ');
 
-  const wrap = (children: ReactNode, style: StyleProp<ViewStyle>) => (
+  const shell = (children: ReactNode, style: StyleProp<ViewStyle>) => (
     <LogbookSwipeShell
       ascent={ascent}
       menu={menu}
@@ -119,11 +137,14 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
       {children}
     </LogbookSwipeShell>
   );
+  const shellWithBookmark = (children: ReactNode, style: StyleProp<ViewStyle>) => (
+    <RowWithBookmark bookmark={bookmark}>{shell(children, [style, rowBodyBeforeBookmark])}</RowWithBookmark>
+  );
 
   return (
     <SessionHistoryRowView
       status={ascent.status}
-      wrap={wrap}
+      wrap={bookmark ? shellWithBookmark : shell}
       fallback={{
         title: ascent.climbName,
         subtitle: [boardAngleLabel, ...detailParts].join(' · '),

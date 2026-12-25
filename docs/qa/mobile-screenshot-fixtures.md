@@ -240,6 +240,16 @@ as it did when recorded. A recording that already holds the field, a copy
 anywhere else or a second copy, and every other document change still fail the
 drift check.
 
+`GetPublicProfile` accepts the exact addition of the nullable
+`contributionStanding { rung lifetimePoints }` straight after `isFollowedByMe`
+(#8409), and replays it as `null`: no rung on the follower line and no Points
+shelf, which is what a profile drew when recorded and what it draws while
+`contribution-points-public` is off. A recorded null profile replays unchanged.
+A recording that already holds the field, a copy anywhere else or a second
+copy, a different standing selection, and every other document change still
+fail the drift check. Both added-field adapters live in
+`scripts/lib/screenshot-added-field-replay.ts`.
+
 Recordings still go to ignored `packages/mobile/screenshot-fixtures/`, or an explicit
 `--fixtures-dir`. Downloads never touch that directory. Publish a sanitized merged
 recording with `vp run mobile:screenshot-fixtures-publish -- [recording-directory]`,
@@ -777,7 +787,7 @@ is re-recorded. For most queries that is right: the screenshot shows the answer.
 For a few, the honest answer for the screenshots account is the same whatever
 was recorded, and re-recording to learn it buys nothing.
 
-`REPLAY_DEFAULT_RESPONSES` in `scripts/lib/screenshot-fixtures.ts` declares those
+`REPLAY_DEFAULT_RESPONSES` in `scripts/lib/screenshot-replay-defaults.ts` declares those
 answers. The ones a reader is most likely to meet:
 
 | Operation          | Answer                            | Why it is honest                                                                        |
@@ -1346,7 +1356,7 @@ one of three places:
 | Place     | Where                                                                       | Meaning                                |
 | --------- | --------------------------------------------------------------------------- | -------------------------------------- |
 | recorded  | the pinned set                                                              | replay answers it from a fixture       |
-| defaulted | `REPLAY_DEFAULT_RESPONSES` (`scripts/lib/screenshot-fixtures.ts`)           | replay answers it with a declared body |
+| defaulted | `REPLAY_DEFAULT_RESPONSES` (`scripts/lib/screenshot-replay-defaults.ts`)     | replay answers it with a declared body |
 | unsent    | `QUERIES_NO_CAPTURE_SENDS` (`screenshot-unsent-queries.ts` beside the test) | no captured screen sends it            |
 
 Add a query to the app and the test fails until you pick one. It runs in the

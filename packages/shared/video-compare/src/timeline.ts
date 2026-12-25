@@ -55,6 +55,25 @@ export function buildTimeline({ seconds, moves }: LinedUpPair): Timeline {
   return { total: clock, legs, dots };
 }
 
+/**
+ * A clock for a few seconds on either side of a match, as far as both videos
+ * have them. It is one leg, so nobody stops at the match to wait for the other.
+ */
+export function buildAround(seconds: SideTimes, at: SideTimes, around: number): Timeline {
+  const before = clamp(Math.min(at.a, at.b), 0, around);
+  const after = clamp(Math.min(seconds.a - at.a, seconds.b - at.b), 0, around);
+  const leg: Leg = {
+    kind: 'between',
+    start: 0,
+    length: before + after,
+    from: { a: at.a - before, b: at.b - before },
+    to: { a: at.a + after, b: at.b + after },
+    delay: { a: 0, b: 0 },
+    leader: 'a',
+  };
+  return { total: leg.length, legs: [leg], dots: [before] };
+}
+
 /** The leg playing at a moment. On a boundary that is the later one. */
 export function legAt(timeline: Timeline, playhead: number): number {
   const next = timeline.legs.findIndex((leg) => leg.start > playhead + INSTANT);
@@ -121,6 +140,21 @@ export function matchingTime(timeline: Timeline, side: Side, at: number): number
   }
   const share = clamp((at - leg.from[side]) / (leg.to[side] - leg.from[side]), 0, 1);
   return from + share * (to - from);
+}
+
+/**
+ * Where both climbers most likely are on the same move, at a moment on the
+ * shared clock. Unlike `timesAt`, nobody waits at a move: between two of them
+ * the faster climber is the same share of the way there.
+ */
+export function guessAt(timeline: Timeline, playhead: number): SideTimes {
+  const leg = timeline.legs[Math.max(0, legAt(timeline, playhead))];
+  const times = timesAt(timeline, playhead);
+  if (!leg) {
+    return times;
+  }
+  const { leader } = leg;
+  return { ...times, [otherSide(leader)]: matchingTime(timeline, leader, times[leader]) };
 }
 
 /** Two dots around the playhead to loop between, or a few seconds when there are none. */

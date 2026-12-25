@@ -47,25 +47,31 @@ export function quickGridTileKey<Playlist extends QuickGridPlaylist>(tile: Quick
 }
 
 /**
- * The quick grid: saved playlists first, then the climber's own (a playlist they
- * saved is not repeated, and one of their own with no climbs yet is left for the
- * library), then their smart lists. Smart lists with climbs fill any room left;
- * empty ones only fill up to two rows, so a climber with nothing saved yet still
- * gets their Liked and Five Stars lists to start from.
+ * The quick grid: Climb later while it holds climbs, ahead of everything, since
+ * six saved playlists would push it off. Empty, it is the first of the empty
+ * smart lists. Then saved playlists, then the climber's
+ * own (a playlist they saved is not repeated, and one of their own with no climbs
+ * yet is left for the library), then their smart lists. Smart lists with climbs
+ * fill any room left; empty ones only fill up to two rows, so a climber with
+ * nothing saved yet still gets their Liked and Five Stars lists to start from.
  */
 export function buildQuickGridTiles<Playlist extends QuickGridPlaylist>({
+  climbLaterCount = 0,
   saved,
   own,
   smart,
   limit = QUICK_GRID_LIMIT,
 }: {
+  /** Climbs on the Climb later list. At zero its tile, if any, comes from `smart`. */
+  climbLaterCount?: number;
   saved: readonly Playlist[];
   own: readonly Playlist[];
   /** The personal smart lists with their counts, in grid order. */
   smart: readonly QuickGridSmartList[];
   limit?: number;
 }): QuickGridTile<Playlist>[] {
-  const tiles: QuickGridTile<Playlist>[] = [];
+  const tiles: QuickGridTile<Playlist>[] =
+    climbLaterCount > 0 ? [{ kind: 'smart', smart: { type: 'CLIMB_LATER', count: climbLaterCount } }] : [];
   const seen = new Set<string>();
   for (const playlist of saved) {
     if (tiles.length >= limit) {

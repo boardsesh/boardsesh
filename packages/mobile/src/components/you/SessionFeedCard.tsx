@@ -12,6 +12,9 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { mapBetaLink } from '../../lib/beta-video-url';
+import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target';
+import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { getSoleBoardType } from '../../lib/grade-label';
 import { hapticLight } from '../../lib/haptics';
@@ -23,6 +26,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ClimbActionsPressable } from '../climb-actions/ClimbActionsPressable';
+import { ClimbLaterCardBookmark } from '../climb-later/ClimbLaterBookmark';
+import { CardClimbWithBookmark } from '../climb-later/ClimbLaterBookmarkView';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
@@ -33,7 +38,7 @@ import { AvatarGroup } from './AvatarGroup';
 import { FeedSocialRow } from './FeedSocialRow';
 import { gradeBadgeColor } from './profile-chart-colors';
 import { SessionFeedCardView } from './SessionFeedCardView';
-import { SessionFeedHeroView } from './SessionFeedHeroView';
+import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from './SessionFeedHeroView';
 import { SessionGradeStrip } from './SessionGradeStrip';
 
 type SessionFeedCardProps = {
@@ -108,8 +113,11 @@ export const SessionFeedCard = memo(function SessionFeedCard({
 
   // Beta video is the more engaging content, so it wins the hero when present —
   // the climb's board art only takes the hero when there's no beta to show.
-  const featuredBeta = session.featuredBeta ?? null;
-  const betaLink = featuredBeta ? mapBetaLink(featuredBeta.betaLink) : null;
+  // So it does for a link they reported on this phone: a loaded feed still has that one.
+  const gone = useGoneVideos();
+  const linked = session.featuredBeta ? mapBetaLink(session.featuredBeta.betaLink) : null;
+  const betaLink = linked && !isLinkHidden(gone, linked) ? linked : null;
+  const featuredBeta = betaLink ? (session.featuredBeta ?? null) : null;
   const betaUrl = betaLink?.link ?? null;
 
   // The featured beta is the crew's own clip (the backend scopes featuredBeta to
@@ -149,6 +157,10 @@ export const SessionFeedCard = memo(function SessionFeedCard({
         })
       : null;
   }, [hardestSend, getClimbActions]);
+
+  // The climb the hero shows, saved as that climber did it.
+  const heroTick = featuredBeta && betaLink ? featuredBeta.tick : hardestSend;
+  const saveTarget = useMemo(() => (heroTick ? climbLaterTargetOfTick(heroTick) : null), [heroTick]);
 
   const handleOpenBeta = useCallback(async () => {
     if (!betaUrl) {
@@ -210,7 +222,25 @@ export const SessionFeedCard = memo(function SessionFeedCard({
           boardName={getSoleBoardType(session.boardTypes)}
         />
       }
-      hero={resolveHero()}
+      hero={
+        <CardClimbWithBookmark
+          bookmarkTop={
+            featuredBeta && betaLink ? betaHeroBookmarkTop(betaLink, betaUploaderName) : SESSION_HERO_BOOKMARK_TOP
+          }
+          bookmark={
+            heroTick?.climbName && saveTarget ? (
+              <ClimbLaterCardBookmark
+                target={saveTarget}
+                source="feed"
+                climberId={heroTick.userId}
+                climbName={heroTick.climbName}
+              />
+            ) : null
+          }
+        >
+          {resolveHero()}
+        </CardClimbWithBookmark>
+      }
       social={
         <FeedSocialRow
           entityId={session.socialEntityId}
@@ -224,6 +254,20 @@ export const SessionFeedCard = memo(function SessionFeedCard({
     />
   );
 });
+
+/** The climber's handle where the video is, shown under the name. */
+const betaHandle = (betaLink: BetaLink) => betaLink.foreign_username?.trim() || null;
+
+/** `bookmarkTop` of `CardClimbWithBookmark`, for no, one and two lines under the name: with fewer, the name stands lower. */
+const BETA_BOOKMARK_TOPS = [42, 32, 24] as const;
+
+function betaHeroBookmarkTop(betaLink: BetaLink, uploaderName: string | null): number {
+  const handle = betaHandle(betaLink);
+  if (uploaderName && handle) {
+    return BETA_BOOKMARK_TOPS[2];
+  }
+  return BETA_BOOKMARK_TOPS[uploaderName || handle ? 1 : 0];
+}
 
 /** Beta-video hero: the Instagram/TikTok thumbnail + the climb it's beta for. */
 const BetaHero = memo(function BetaHero({
@@ -241,7 +285,7 @@ const BetaHero = memo(function BetaHero({
   const [imageFailed, setImageFailed] = useState(false);
 
   const platform = detectPlatform(betaLink.link);
-  const username = betaLink.foreign_username?.trim();
+  const username = betaHandle(betaLink);
   const displayGrade = tick.difficultyName
     ? (formatGrade(tick.difficultyName, tick.boardType) ?? tick.difficultyName)
     : null;

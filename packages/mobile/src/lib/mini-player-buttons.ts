@@ -1,4 +1,9 @@
-import type { SectionLayout, SectionLayoutSpec, SectionMoveDirection } from './section-layout';
+import {
+  stepsToListedNeighbour,
+  type SectionLayout,
+  type SectionLayoutSpec,
+  type SectionMoveDirection,
+} from './section-layout';
 
 // The MiniPlayer buttons a climber can show, hide and put in order (#6940). Pure:
 // the store lives in `mini-player-buttons-preference.ts`.
@@ -17,6 +22,7 @@ export const MINI_PLAYER_BUTTON_IDS = [
   'next',
   'previous',
   'mirror',
+  'climbLater',
   'favorite',
   'wallDisplay',
   'queue',
@@ -33,7 +39,8 @@ export type MiniPlayerButtonsLayout = SectionLayout<MiniPlayerButtonId>;
  * room beyond Next (iPad, the open Duo), since an iPhone's one slot goes to Next.
  * Wall display is on as well, and only ever shows on a tablet: it sits in the
  * defaults straight after Favorite, so a saved layout from before it existed
- * gets it in that place, switched on (`sanitiseSectionOrder`).
+ * gets it in that place, switched on (`sanitiseSectionOrder`). Climb later is off:
+ * the bar's ⋯ and the player have it.
  */
 export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freeze({
   order: MINI_PLAYER_BUTTON_IDS,
@@ -41,6 +48,7 @@ export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freez
     next: true,
     previous: true,
     mirror: true,
+    climbLater: false,
     favorite: true,
     wallDisplay: true,
     queue: false,
@@ -62,22 +70,12 @@ export function listedMiniPlayerButtons(order: readonly MiniPlayerButtonId[], ta
   return tablet ? [...order] : order.filter((buttonId) => !TABLET_ONLY_BUTTONS.has(buttonId));
 }
 
-/**
- * How many one-place swaps move a button past its listed neighbour: one, plus
- * one for each button between them this device does not list. Zero when there
- * is no listed neighbour that way.
- */
+/** How many one-place swaps move a button past its listed neighbour. Zero when there is none that way. */
 export function miniPlayerMoveSteps(
   buttons: MiniPlayerButtonsLayout,
   buttonId: MiniPlayerButtonId,
   direction: SectionMoveDirection,
   tablet: boolean,
 ): number {
-  const listed = listedMiniPlayerButtons(buttons.order, tablet);
-  const listedIndex = listed.indexOf(buttonId);
-  const neighbour = listedIndex < 0 ? undefined : listed[listedIndex + direction];
-  if (neighbour === undefined) {
-    return 0;
-  }
-  return Math.abs(buttons.order.indexOf(neighbour) - buttons.order.indexOf(buttonId));
+  return stepsToListedNeighbour(buttons.order, buttonId, direction, (each) => tablet || !TABLET_ONLY_BUTTONS.has(each));
 }

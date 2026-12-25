@@ -429,7 +429,7 @@ locale; hiding on the request alone could show an empty window. The placeholder 
 gate has resolved and auth is ready. The splash is a static image and cannot show text, so the
 earliest the copy can appear is the JS's first paint.
 
-The gate ends in one of six outcomes:
+The gate ends in one of seven outcomes:
 
 - `updated`: a newer update is pending, so the app reloads onto it.
 - `nothing_newer`: the launch check finished and found nothing to load.
@@ -443,12 +443,20 @@ The gate ends in one of six outcomes:
 - `skipped_failed_update`: the pending update is the one the gate already reloaded onto on an
   earlier launch (stored under `ota_launch_update_last_reload_target_v1`) and it is still pending,
   which means that update failed to launch. The gate does not reload onto it again.
+- `skipped_share`: another app's share started this launch, or a shared video is being copied right
+  now. JS asks for the share as soon as auth is ready, and native keeps nothing after that. So only
+  this runtime has it, and a reload would lose it. The gate releases at once, a download in progress
+  keeps going, and the update applies on the next launch. The copy itself is never waited for.
+  Android tells the gate through `hasShareIntent`, which has to be read before JS asks. An iPhone
+  goes by the address the share extension opened the app with (`://dataUrl=`). The gate looks again
+  at every decision and right before the reload. One gap is left: a link that comes in on Android
+  while the gate waits, after JS has asked, is not seen, and a reload loses it.
 
 Offline never waits because there is nothing to download, and a first launch with no signal must
-open the app, not sit behind a bar. The first-launch marker is not written on `offline`, so the
-next launch gets its full wait. Every other fresh-install outcome writes it, and so does every
-non-offline `binary_update` outcome, so the marker follows store updates and only its absence marks
-a fresh install.
+open the app, not sit behind a bar. The first-launch marker is not written on `offline` or
+`skipped_share`, so the next launch gets its full wait. Every other fresh-install and
+`binary_update` outcome writes it, so the marker follows store updates and only its absence marks a
+fresh install.
 
 **No reload before auth settles.** Refresh tokens are single-use, so a reload in the middle of a
 launch-time refresh would sign the climber out. The gate holds a reload until the root layout
@@ -1896,8 +1904,9 @@ production, keeps sending the queries it shipped with. Two rules follow (#5370):
   fingerprints. After the removal, watch Sentry for `schema_mismatch:true` events naming the field. CI's `codegen-drift` guard (a step of ci.yml's `guards` job) runs
   `packages/shared-schema/scripts/check-breaking-changes.ts`, which fails a PR whose generated SDL
   removes a field, argument, type or enum value (or adds a required argument / input field)
-  against the base branch. A deliberate removal opts out with the `schema-breaking-ok` label;
-  adding a label does not re-trigger CI, so re-run the job afterwards.
+  against the base branch as it was when the PR was last pushed. A deliberate removal opts out with
+  the `schema-breaking-ok` label. Push again after adding it, or close and reopen the PR: a label
+  does not start CI, and a re-run keeps the labels it started with.
 
 When a mismatch does reach a phone, the mobile client does not retry the request
 (`GRAPHQL_VALIDATION_FAILED` fails the same way every time) and reports it to Sentry at `warning`
@@ -2299,9 +2308,10 @@ mounted once near the root beside `AnalyticsScreenTracker`:
   applies on the same launch instead, so it has no downloaded-then-next-launch gap.
 - **`OTA Launch Update`** — fired once per gated cold start by the launch update gate, before the
   reload when it reloads and on release otherwise. Properties: `outcome` (`updated` / `timed_out` /
-  `failed` / `offline` / `nothing_newer` / `skipped_failed_update`), `phase_at_release` (`check`,
-  `download` or `none`: what expo-updates was doing when the gate ended, which tells a hung
-  manifest request from a slow download among the `timed_out` launches), `duration_ms`, `trigger`
+  `failed` / `offline` / `nothing_newer` / `skipped_failed_update` / `skipped_share`),
+  `phase_at_release` (`check`, `download` or `none`: what expo-updates was doing when the gate ended,
+  which tells a hung manifest request from a slow download among the `timed_out` launches),
+  `duration_ms`, `trigger`
   (`fresh_install` / `binary_update` / `cold_start`), `cap_ms` (always the profile's full cap,
   15000 or 5000, never the 4000 check cap; bundles from before #6613 send 10000, so split by
   `cap_ms` when comparing), `ota_runtime_version`, `ota_is_embedded`. Launches the
@@ -2388,6 +2398,10 @@ device and crash counts, per update. It needs no app change. Two sources already
 - **`reportError`** (`packages/mobile/src/lib/error-reporting.ts`) sends every handled error to Sentry
   and to Observe from one funnel, so the two agree on what counted as an error.
 - **The SDK's own global handler** records uncaught JavaScript errors.
+
+A failed GraphQL request arrives from both as its operation and code, without the request
+([details](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)). For the second source
+that takes a handler of ours on top of the SDK's, installed last in `observe-bootstrap.ts`.
 
 Sentry stays on. Observe answers "which update did this error arrive with"; Sentry keeps the rest:
 
@@ -3582,8 +3596,14 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
 - **Skipped runtimes do not retain older revisions.** A new revision whose candidates all conflict
   or fail compatibility leaves no older preview available. Partial successes serve only the current
   revision. A same-revision retry can retain its already published variants with the same bases.
-- **One PR entry, one pinned main baseline.** Every preview replays only the PR's delta
-  onto pinned latest `origin/main`. No contributor branch is rewritten. A conflict stops that
+- **One preview per stack tip.** For open PRs in this repository, including drafts,
+  a PR whose branch is the base of another open PR skips preview builds. Each tip
+  of a stack rooted at `main` checks mobile inputs across the stack and replays
+  the tip's cumulative diff against pinned `origin/main`. Restack after pushing a
+  lower PR so the tip contains its latest changes. A standalone PR keeps its own diff.
+  The publisher checks again on dispatch and sandbox handoff. Lower layers skip
+  the PR-only boot check because they have no new receipt. Close cleanup still runs.
+  No contributor branch is rewritten. A conflict stops that
   candidate, and a native fingerprint delta skips that platform. Both compatible platforms
   publish to `pr-<number>` and the installed app sees its matching runtime. New deployment
   payloads use `otaPreviewBases` version 2 with main and source-PR base identity only.
@@ -3680,7 +3700,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   runner-hours (5,260 minutes), and 166 were cancelled by the next push. A PR author's own
   preview queued for 15 minutes or more behind them.
   `mobile-ota-preview-refresh.yml` now runs `scripts/mobile-ota-preview-refresh.ts`, which
-  dispatches a PR when one of these is true:
+  selects a PR for a refresh when one of these is true:
   1. The PR has no `pr-preview` deployment for task `ota-preview-pr-<number>`, its payload has no
      valid `otaPreviewBases` (the same check the gate's pin step runs), its latest status is
      `failure` or `error`, or it has sat in `in_progress`, `queued`, `pending` or no status for
@@ -3694,7 +3714,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
        alone for 2 hours while its publish runs, and after that retried at most once per
        12 hours. Each retry's reset re-marks it, so a reset that keeps failing (for example bad
        admin credentials) costs one run per PR per 12 hours. This applies to a marked record
-       whose payload is unreadable too. A PR with no deployment at all is always dispatched.
+       whose payload is unreadable too. A PR with no deployment at all is always eligible.
   2. The deployment uses a historical version-1 dual-base context. It is refreshed to the
      version-2 main-only context, retaining the reset hold while publication is in flight.
   3. A main runtime input changed between the deployment's pinned SHA and the current head.
@@ -3739,19 +3759,32 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   checks out the workflow's own commit (`github.workflow_sha`, sparse `scripts/`, no credentials),
   installs nothing, and holds only read scopes. The `dispatch` job holds `actions: write`, runs no
   checked-out code, and queues the default-branch publisher. If the current bases cannot be read,
-  the run fails instead of dispatching every PR. A PR whose own state cannot be read is dispatched.
-  Forks, the final historical branch import, and PRs into branches other than main are never dispatched. Fork
+  the run fails instead of dispatching every PR. An unreadable PR record is eligible for refresh.
+  Only standalone PRs into main and the tips of open stacks rooted at main are eligible.
+  When a child closes, the next refresh checks the newly exposed tip for missed mobile
+  changes. Forks and the final historical branch import are never dispatched. Fork
   heads keep the explicit maintainer authorization; a base push never authorizes fork code.
   Dispatched runs re-pin the newest bases, recheck that the PR is still open at the same head, and
   reset the branch because the bases changed. Per-PR lanes coalesce pending refreshes, and a PR
   push that replaces a queued refresh still detects changed bases through the gate. There is no
-  global preview runner cap.
+  limit on direct PR previews or individual manual requests.
+  Automatic refreshes use the CI watchdog’s five-minute queue threshold. If the dispatch job
+  waited that long for a runner or a production deployment job has been queued that long,
+  the batch waits for the next refresh. Time spent building or waiting for a previous
+  deployment to finish doesn't count.
+  Otherwise every eligible stack tip can refresh, regardless of the number of active PRs.
+  The dispatcher checks direct PR runs, main handoffs and sandbox builds from the past
+  24 hours in six-hour windows per event to stay below GitHub’s 1,000-result search limit.
+  It skips a PR with an active run or one that finished during planning. A failed or timed-out
+  attempt gets an hour before the next automatic retry. Main run titles identify the PR
+  even when a handoff fails. A push to main or the hourly schedule at minute 23 rechecks
+  deferred previews against the latest records.
   A failed refresh on a push to main posts to the Discord deploy channel from a
   `notify` job. So does a
-  green run that dispatched more than 10 PRs for a missing, unreadable, failed or stuck record
+  green run that found more than 10 PRs with a missing, unreadable, failed or stuck record
   (`conservative` in the plan output). The plan log names the PRs and their reasons. The
   webhook is a `Production` environment secret, so `notify` declares that environment and holds no
-  token scope. The refresh lane's concurrency group sits on `plan`, not the workflow, so a `notify`
+  token scope. Separate concurrency groups serialize planning and dispatch, so a `notify`
   parked at the environment gate cannot hold it.
   To inspect availability from a laptop, use the fingerprint a native build baked:
   `vp run mobile:ota-surf-doctor -- --platform ios --runtime-version <hash>` (take `<hash>` from that

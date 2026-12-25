@@ -16,6 +16,10 @@ import { notificationClimbRender } from './notification-climb-render';
 import { notificationToClimb } from './notification-to-climb';
 import { directoryNoticeRoute, isDirectoryNoticeType } from './directory-notice-route';
 import { explainDirectoryNotice } from './explain-directory-notice';
+import { isAboutClimbOutOfReach } from './report-answer-notice';
+import { useExplainLinkOff } from './use-explain-link-off';
+import { useOpenVideoNotice } from './use-open-video-notice';
+import { videoNoticeOf } from './video-notice';
 import { aboutBoardHref, reviewBoardReportsHref } from '../../lib/boards/about-board-href';
 import { useActivateBoard } from '../../lib/boards/use-activate-board';
 import { fetchBoardByUuid } from '../../lib/graphql/hooks/fetch-board-by-uuid';
@@ -57,7 +61,7 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  *   climber also answers in place (Approve / Decline).
  * - `board_access_approved` (to the climber who asked) puts them on the board,
  *   as a pick in the board picker would, and lands on Climbs.
- * - `comment_*` and `vote_*` open the thread the row is about, via the
+ * - `comment_*`, `vote_on_tick` and `vote_on_comment` open the thread the row is about, via the
  *   `threadEntityType`/`threadEntityId` pair the resolver fills for exactly
  *   these types.
  * - `gym_claim_approved` opens the gym's page, where the new staff start.
@@ -67,6 +71,15 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  *   nothing left to open, a short explanation (`directoryNoticeRoute`).
  *   With the `directory-reports` flag off they still open the board, on its
  *   plain detail sheet: no review sheet and no "Ask {{gym}} to list it again".
+ * - A notice about the climber's own video opens that video, on why it is off
+ *   the climb when it is. One about a video they reported opens the climb: that
+ *   video is never on their screens again.
+ * - A like on the climber's video opens that video, or its climb when the video can't be watched.
+ * - A comment on the climber's video, or a reply to theirs under any video, opens that video with
+ *   the comments up at that comment.
+ * - `climber_report_answered` opens the profile of the climber they reported.
+ * - `beta_link_taken_off` says in a dialog why their link came off. The two about
+ *   a link they reported open the climb.
  * - everything climb-bearing opens the climb.
  *
  * Two rows are deliberately coarser than they look:
@@ -123,185 +136,18 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
     activateBoardRef.current = activateBoard;
   }, [activateBoard]);
 
+  const openVideoNotice = useOpenVideoNotice();
+  const explainLinkOff = useExplainLinkOff();
+
   // Bumped on every tap. The approval branch fetches the board before binding,
   // and a later tap (a second approval, or any row that routes elsewhere) must
   // not be overwritten when that slower fetch lands.
   const tapGenerationRef = useRef(0);
 
-  return useCallback(
+  const openClimb = useCallback(
     (notification: GroupedNotification) => {
-      tapGenerationRef.current += 1;
-      if (!notification.isRead) {
-        markGroupAsRead(notification);
-      }
-
-      if (notification.type === 'board_access_requested') {
-        if (notification.entityId) {
-          router.push({
-            pathname: '/settings/privacy-access',
-            params: { kind: 'board', resourceId: notification.entityId },
-          });
-        }
-        return;
-      }
-
-      if (notification.type === 'board_access_approved') {
-        const boardUuid = notification.entityId;
-        if (!boardUuid) {
-          return;
-        }
-        // Captured before the fetch. The result is dropped, with no bind and no
-        // fallback navigation, when by the time it lands the climber tapped
-        // another row, picked or cleared a board anywhere (the write generation
-        // moves), or the account changed: the fetch answered for the old
-        // credentials, and `activateBoardRef.current` would bind it with the
-        // new account's setter.
-        const tapGeneration = tapGenerationRef.current;
-        const boardWriteGeneration = getActiveBoardWriteGeneration();
-        const credentialGeneration = getCredentialGeneration();
-        const isSuperseded = () =>
-          tapGeneration !== tapGenerationRef.current ||
-          boardWriteGeneration !== getActiveBoardWriteGeneration() ||
-          credentialGeneration !== getCredentialGeneration();
-        fetchBoardByUuid(boardUuid)
-          .then(async (board) => {
-            if (isSuperseded()) {
-              return;
-            }
-            if (board) {
-              await activateBoardRef.current(board);
-              return;
-            }
-            // Gone or taken back since: the board sheet says what is left.
-            router.push(aboutBoardHref(boardUuid));
-          })
-          .catch((error: unknown) => {
-            reportError(error);
-            if (isSuperseded()) {
-              return;
-            }
-            router.push(aboutBoardHref(boardUuid));
-          });
-        return;
-      }
-
-      if (notification.type === 'app_feedback_reply') {
-        if (notification.entityId && /^\d+$/.test(notification.entityId)) {
-          router.push({ pathname: '/bug-reports/[id]', params: { id: notification.entityId } });
-        }
-        return;
-      }
-
-      if (notification.type === 'new_follower') {
-        // One follower reads as "go see who this is"; several read as "let me
-        // deal with all of them", which is the follow-back list.
-        if (notification.actorCount === 1 && notification.actors.length > 0) {
-          router.push({ pathname: '/users/[userId]', params: { userId: notification.actors[0].id } });
-          return;
-        }
-        // The group key must ride along. `notificationActors` matches the
-        // (type, entityType, entityId) triple exactly, and a follower
-        // notification's entityId is the FOLLOWED user's id (follows.ts) — never
-        // null — so omitting it matches no rows and the list comes back empty.
-        router.push({
-          pathname: '/users/connections',
-          params: { mode: 'newFollowers', entityId: notification.entityId ?? '' },
-        });
-        return;
-      }
-
-      if (notification.type === 'spray_wall_detection_completed') {
-        if (notification.sprayWallUuid && notification.sprayVersionId) {
-          router.push(
-            sprayImportRoute({
-              wallUuid: notification.sprayWallUuid,
-              versionId: notification.sprayVersionId,
-              resetOfWallUuid: notification.sprayResetOfWallUuid ?? null,
-            }),
-          );
-        } else {
-          router.push('/boards');
-        }
-        return;
-      }
-
-      if (notification.type === 'follow_request') {
-        const requesterId = notification.actors[0]?.id ?? notification.entityId;
-        if (requesterId) {
-          router.push({ pathname: '/users/[userId]', params: { userId: requesterId } });
-        }
-        return;
-      }
-
-      if (THREAD_TYPES.has(notification.type)) {
-        const { threadEntityType, threadEntityId } = notification;
-        if (threadEntityType && threadEntityId) {
-          openCommentThread(threadEntityType, threadEntityId);
-          return;
-        }
-        // No thread resolved — an OTA'd client briefly ahead of the backend
-        // deploy. Fall through rather than return, so a row that still carries
-        // a climb opens that instead of doing nothing.
-      }
-
-      if (isDirectoryNoticeType(notification.type)) {
-        const route = directoryNoticeRoute(notification);
-        if (!route) {
-          return;
-        }
-        switch (route.kind) {
-          case 'review':
-            router.push(
-              directoryReportsEnabled ? reviewBoardReportsHref(route.boardUuid) : aboutBoardHref(route.boardUuid),
-            );
-            return;
-          case 'board':
-            router.push(
-              aboutBoardHref(route.boardUuid, { relistGym: directoryReportsEnabled ? route.relistGym : null }),
-            );
-            return;
-          case 'gym_edit':
-            router.push({ pathname: '/gyms/edit', params: { gymUuid: route.gymUuid } });
-            return;
-          case 'gym_claim_denied':
-            router.push(gymPageHref(route.gymUuid, 'root', undefined, { claimDenied: true }));
-            return;
-          case 'explain':
-            explainDirectoryNotice(route, translateRef.current);
-            return;
-        }
-      }
-
-      if (notification.type === 'gym_claim_approved' && notification.entityId) {
-        // entityId is the gym uuid. The gym page opens in staff mode: Start
-        // here, the boards with their staff actions, and the staff tools.
-        router.push(gymPageHref(notification.entityId));
-        return;
-      }
-
       const { climbUuid, boardType, climbLayoutId, climbAngle } = notification;
-
-      // Every proposal row about a specific proposal lands in the feed, whatever
-      // the outcome it announces (created, voted, approved, rejected, or one on
-      // your own climb) — they all want the same screen.
-      if (moderationEnabled && notification.type.startsWith('proposal_') && notification.proposalUuid) {
-        router.push({
-          // One root modal, whichever tab the bell was tapped in — it presents
-          // above the tabs (and above the player) rather than inside a stack.
-          pathname: '/moderation',
-          // Omit the climb coordinates rather than passing empty strings: the
-          // feed treats a blank uuid as "no climb to scroll to", and a bare
-          // `proposal_vote` row genuinely carries none.
-          params: {
-            proposalUuid: notification.proposalUuid,
-            ...(climbUuid ? { climbUuid } : {}),
-            ...(boardType ? { boardType } : {}),
-          },
-        });
-        return;
-      }
-
-      if (!climbUuid || !boardType) {
+      if (!climbUuid || !boardType || isAboutClimbOutOfReach(notification)) {
         return;
       }
 
@@ -372,22 +218,225 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         { openPlayDrawer, router },
       );
     },
-    // All scalars or stable singletons (expo-router's `useRouter` hands back the
-    // module-level imperative api; `openPlayDrawer` is empty-dep in its
-    // provider, and the screen memoizes `openCommentThread` with empty deps),
-    // which is what keeps the screen's `renderItem` — and so every row's memo —
-    // from invalidating on unrelated renders.
     [
       activeBoardType,
       activeBoardAngle,
       activeBoardLayoutId,
       activeBoardSizeId,
       activeBoardSetIds,
+      openPlayDrawer,
+      router,
+    ],
+  );
+
+  return useCallback(
+    (notification: GroupedNotification) => {
+      tapGenerationRef.current += 1;
+      if (!notification.isRead) {
+        markGroupAsRead(notification);
+      }
+
+      if (notification.type === 'board_access_requested') {
+        if (notification.entityId) {
+          router.push({
+            pathname: '/settings/privacy-access',
+            params: { kind: 'board', resourceId: notification.entityId },
+          });
+        }
+        return;
+      }
+
+      if (notification.type === 'board_access_approved') {
+        const boardUuid = notification.entityId;
+        if (!boardUuid) {
+          return;
+        }
+        // Captured before the fetch. The result is dropped, with no bind and no
+        // fallback navigation, when by the time it lands the climber tapped
+        // another row, picked or cleared a board anywhere (the write generation
+        // moves), or the account changed: the fetch answered for the old
+        // credentials, and `activateBoardRef.current` would bind it with the
+        // new account's setter.
+        const tapGeneration = tapGenerationRef.current;
+        const boardWriteGeneration = getActiveBoardWriteGeneration();
+        const credentialGeneration = getCredentialGeneration();
+        const isSuperseded = () =>
+          tapGeneration !== tapGenerationRef.current ||
+          boardWriteGeneration !== getActiveBoardWriteGeneration() ||
+          credentialGeneration !== getCredentialGeneration();
+        fetchBoardByUuid(boardUuid)
+          .then(async (board) => {
+            if (isSuperseded()) {
+              return;
+            }
+            if (board) {
+              await activateBoardRef.current(board);
+              return;
+            }
+            // Gone or taken back since: the board sheet says what is left.
+            router.push(aboutBoardHref(boardUuid));
+          })
+          .catch((error: unknown) => {
+            reportError(error);
+            if (isSuperseded()) {
+              return;
+            }
+            router.push(aboutBoardHref(boardUuid));
+          });
+        return;
+      }
+
+      const videoNotice = videoNoticeOf(notification, () => openClimb(notification));
+      if (videoNotice) {
+        const tapGeneration = tapGenerationRef.current;
+        openVideoNotice(videoNotice, () => tapGeneration !== tapGenerationRef.current);
+        return;
+      }
+
+      if (notification.type === 'beta_link_taken_off') {
+        const tapGeneration = tapGenerationRef.current;
+        explainLinkOff(notification, () => tapGeneration !== tapGenerationRef.current);
+        return;
+      }
+
+      if (notification.type === 'app_feedback_reply') {
+        if (notification.entityId && /^\d+$/.test(notification.entityId)) {
+          router.push({ pathname: '/bug-reports/[id]', params: { id: notification.entityId } });
+        }
+        return;
+      }
+
+      if (notification.type === 'new_follower') {
+        // One follower reads as "go see who this is"; several read as "let me
+        // deal with all of them", which is the follow-back list.
+        if (notification.actorCount === 1 && notification.actors.length > 0) {
+          router.push({ pathname: '/users/[userId]', params: { userId: notification.actors[0].id } });
+          return;
+        }
+        // The group key must ride along. `notificationActors` matches the
+        // (type, entityType, entityId) triple exactly, and a follower
+        // notification's entityId is the FOLLOWED user's id (follows.ts) — never
+        // null — so omitting it matches no rows and the list comes back empty.
+        router.push({
+          pathname: '/users/connections',
+          params: { mode: 'newFollowers', entityId: notification.entityId ?? '' },
+        });
+        return;
+      }
+
+      if (notification.type === 'spray_wall_detection_completed') {
+        if (notification.sprayWallUuid && notification.sprayVersionId) {
+          router.push(
+            sprayImportRoute({
+              wallUuid: notification.sprayWallUuid,
+              versionId: notification.sprayVersionId,
+              resetOfWallUuid: notification.sprayResetOfWallUuid ?? null,
+            }),
+          );
+        } else {
+          router.push('/boards');
+        }
+        return;
+      }
+
+      if (notification.type === 'climber_report_answered') {
+        if (notification.entityId) {
+          router.push({ pathname: '/users/[userId]', params: { userId: notification.entityId } });
+        }
+        return;
+      }
+
+      if (notification.type === 'follow_request') {
+        const requesterId = notification.actors[0]?.id ?? notification.entityId;
+        if (requesterId) {
+          router.push({ pathname: '/users/[userId]', params: { userId: requesterId } });
+        }
+        return;
+      }
+
+      if (THREAD_TYPES.has(notification.type)) {
+        const { threadEntityType, threadEntityId } = notification;
+        if (threadEntityType && threadEntityId) {
+          openCommentThread(threadEntityType, threadEntityId);
+          return;
+        }
+        // No thread resolved — an OTA'd client briefly ahead of the backend
+        // deploy. Fall through rather than return, so a row that still carries
+        // a climb opens that instead of doing nothing.
+      }
+
+      if (isDirectoryNoticeType(notification.type)) {
+        const route = directoryNoticeRoute(notification);
+        if (!route) {
+          return;
+        }
+        switch (route.kind) {
+          case 'review':
+            router.push(
+              directoryReportsEnabled ? reviewBoardReportsHref(route.boardUuid) : aboutBoardHref(route.boardUuid),
+            );
+            return;
+          case 'board':
+            router.push(
+              aboutBoardHref(route.boardUuid, { relistGym: directoryReportsEnabled ? route.relistGym : null }),
+            );
+            return;
+          case 'gym_edit':
+            router.push({ pathname: '/gyms/edit', params: { gymUuid: route.gymUuid } });
+            return;
+          case 'gym_claim_denied':
+            router.push(gymPageHref(route.gymUuid, 'root', undefined, { claimDenied: true }));
+            return;
+          case 'explain':
+            explainDirectoryNotice(route, translateRef.current);
+            return;
+        }
+      }
+
+      if (notification.type === 'gym_claim_approved' && notification.entityId) {
+        // entityId is the gym uuid. The gym page opens in staff mode: Start
+        // here, the boards with their staff actions, and the staff tools.
+        router.push(gymPageHref(notification.entityId));
+        return;
+      }
+
+      const { climbUuid, boardType } = notification;
+
+      // Every proposal row about a specific proposal lands in the feed, whatever
+      // the outcome it announces (created, voted, approved, rejected, or one on
+      // your own climb) — they all want the same screen.
+      if (moderationEnabled && notification.type.startsWith('proposal_') && notification.proposalUuid) {
+        router.push({
+          // One root modal, whichever tab the bell was tapped in — it presents
+          // above the tabs (and above the player) rather than inside a stack.
+          pathname: '/moderation',
+          // Omit the climb coordinates rather than passing empty strings: the
+          // feed treats a blank uuid as "no climb to scroll to", and a bare
+          // `proposal_vote` row genuinely carries none.
+          params: {
+            proposalUuid: notification.proposalUuid,
+            ...(climbUuid ? { climbUuid } : {}),
+            ...(boardType ? { boardType } : {}),
+          },
+        });
+        return;
+      }
+
+      openClimb(notification);
+    },
+    // All scalars or stable singletons (expo-router's `useRouter` hands back the
+    // module-level imperative api; `openPlayDrawer` is empty-dep in its
+    // provider, and the screen memoizes `openCommentThread` with empty deps),
+    // which is what keeps the screen's `renderItem` — and so every row's memo —
+    // from invalidating on unrelated renders.
+    [
       moderationEnabled,
       directoryReportsEnabled,
+      explainLinkOff,
       markGroupAsRead,
+      openClimb,
       openCommentThread,
-      openPlayDrawer,
+      openVideoNotice,
       router,
     ],
   );

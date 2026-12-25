@@ -50,9 +50,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
   favoriteReads.queryClient = client;
   return { ...original, useQueryClient: () => client };
 });
-vi.mock('../../../lib/graphql/offline-request', () => ({
-  offlineAwareRequest: favoriteReads.request,
-}));
+vi.mock('../../../lib/graphql/offline-request', () => ({ offlineAwareRequest: favoriteReads.request }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => ctrl.database }));
 vi.mock('../../../db/queries/get-favorite-status-local', () => ({
   getPendingFavoriteOverridesLocal: favoriteReads.pendingOverrides,
@@ -115,6 +113,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useFavoriteStatus: () => ({ data: false }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => openers.shareClimb }));
+vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => ({ toggle: vi.fn() }) }));
 vi.mock('../../../lib/analytics', () => ({ track: openers.track }));
 // This phone's Bluetooth link, read only to tag `Favorite Toggle` (#6002).
 const bluetoothCtrl = vi.hoisted(() => ({ connected: false }));

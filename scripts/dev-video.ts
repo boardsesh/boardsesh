@@ -5,7 +5,7 @@
  *
  *   vp run dev:video                  # start it, then follow the printed next step
  *   vp run dev:video -- --port 8790   # another port
- *   vp run dev:video -- --user <id>   # let another local account upload (repeatable)
+ *   vp run dev:video -- --user <id>   # open the pilot's own screens to another local account (repeatable)
  *
  * Every hop needs HTTPS with a certificate phones already trust, so this uses the
  * machine's Tailscale name. Docker must be running. Generated files, clips and the
@@ -94,6 +94,7 @@ function main(): void {
     [
       'HOSTED_BETA_ENABLED=true',
       `HOSTED_BETA_USER_IDS=${uploaders.join(',')}`,
+      'FEATURE_FLAG_OVERRIDES=climb-video-posting,climb-video-watching',
       `HOSTED_BETA_WORKER_URL=${origin}`,
       secrets,
     ].join('\n'),

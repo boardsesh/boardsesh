@@ -11,7 +11,8 @@ const MAX_BODY_LENGTH = 2000;
 const COUNTER_THRESHOLD = 1800;
 
 type CommentFormProps = {
-  onSubmit: (body: string) => Promise<void>;
+  /** Resolves whether it is up. What they wrote stays in the field when it is not. */
+  onSubmit: (body: string) => Promise<boolean>;
   onCancel?: () => void;
   initialBody?: string;
   placeholder?: string;
@@ -39,8 +40,8 @@ export default function CommentForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(trimmed);
-      if (!initialBody) {
+      const isUp = await onSubmit(trimmed);
+      if (isUp && !initialBody) {
         setBody('');
       }
     } finally {

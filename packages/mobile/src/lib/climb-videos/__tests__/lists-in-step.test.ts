@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PART_MS, settle, signedIn, wait } from '../../video-post/__tests__/fake-phone';
 import { createGoneVideos } from '../gone-videos';
 import { keepListsInStep } from '../keep-lists-in-step';
-import { climbVideosKey, refreshVideoLists, userVideosKey } from '../video-lists';
+import { climbVideosKey, refreshVideoLists, userVideosKey, videoFeedKey } from '../video-lists';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -71,6 +71,7 @@ describe('the lists on a climb and a profile', () => {
     expect(prefixes).toEqual([
       { queryKey: [climbVideosKey(1, 'kilter', 'climb-1')[0]] },
       { queryKey: [userVideosKey(1, 'alex', 20)[0]] },
+      { queryKey: [videoFeedKey(1, null)[0]] },
     ]);
   });
 });
@@ -92,5 +93,15 @@ describe('the videos that are gone', () => {
     stop();
     gone.hide(['two']);
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('come back one at a time, when a report did not go through', () => {
+    const gone = createGoneVideos();
+    const heard = vi.fn();
+    gone.hide(['one', 'kim']);
+    gone.subscribe(heard);
+    gone.show('one');
+    gone.show('one');
+    expect([[...gone.get()], heard.mock.calls.length]).toEqual([['kim'], 1]);
   });
 });

@@ -1,27 +1,29 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing } from '../../theme/tokens';
-import { useCreateClimbPresentation } from '../create-climb/use-create-climb-presentation';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
+import { usePageTop } from './use-page-top';
 
 type PostPageProps = {
   bar: ComponentProps<typeof SheetTopBar>;
+  /** Under the bar, and in sight however far the page is scrolled. */
+  status?: ReactNode;
   /** Nothing on the page takes a touch. The bar says for itself what it takes. */
   isHeld?: boolean;
   children: ReactNode;
 };
 
 /** The bar and the page under it, for both steps of posting a video. */
-export function PostPage({ bar, isHeld = false, children }: PostPageProps) {
+export function PostPage({ bar, status, isHeld = false, children }: PostPageProps) {
   const insets = useSafeAreaInsets();
-  // On an iPad it is a card, like New climb, and a card starts below the status bar.
-  const isCard = useCreateClimbPresentation() === 'card' && Platform.OS === 'ios';
+  const paddingTop = usePageTop();
   return (
-    <View style={[styles.page, { paddingTop: isCard ? 0 : insets.top }]}>
+    <View style={[styles.page, { paddingTop }]}>
       <SheetTopBar {...bar} />
+      {status}
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing[4] }]}
         alwaysBounceVertical={false}

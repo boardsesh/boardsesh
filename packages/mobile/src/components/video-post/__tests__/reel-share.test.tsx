@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import { editOfCut, type VideoEdit } from '@boardsesh/video-edit';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -27,6 +27,7 @@ const { phone } = vi.hoisted(() => ({
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v' }) }));
 vi.mock('../../../lib/analytics', () => ({ track: (...event: unknown[]) => phone.tracked.push(event) }));
+vi.mock('../../../lib/auth-store', () => ({}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../highlight-share/render-artwork', () => ({
   renderInstagramArtwork: ({ style }: { style: string }, _generation: number, signal: AbortSignal) => {
@@ -103,13 +104,14 @@ const target = {
 } as unknown as VideoPostTarget;
 
 const opens = vi.fn();
-type Source = { edit?: VideoEdit; keptUri?: string | null; from?: VideoPostTarget };
-async function open({ edit = WHOLE, keptUri = 'kept/one.mov', from = target }: Source = {}) {
+type Source = { edit?: VideoEdit; keptEdit?: VideoEdit; from?: VideoPostTarget };
+async function open({ edit = WHOLE, keptEdit = edit, from = target }: Source = {}) {
+  const kept = { uri: 'kept/one.mov', edit: keptEdit, isCut: false };
   const view = renderHook(() =>
     useReelShare({
       target: from,
       pickedUri: 'picked.mov',
-      keptUri,
+      kept,
       edit,
       clipMs: 19_000,
       bytes: 100,
@@ -222,7 +224,10 @@ describe('Share to Reels', () => {
     await share();
     await share();
     expect(phone.cuts).toEqual([
-      [{ sourceUri: 'picked.mov', startSeconds: 2, endSeconds: 18, muted: false }, { signal: expect.anything() }],
+      [
+        { sourceUri: 'picked.mov', startSeconds: 2, endSeconds: 18, muted: false, maxBytes: 45_000_000 },
+        expect.anything(),
+      ],
     ]);
     expect(phone.opened).toMatchObject([{ videoUri: 'cache/cut.mp4' }, { videoUri: 'cache/cut.mp4' }]);
     expect(phone.released).toEqual([]);
@@ -257,6 +262,15 @@ describe('Share to Reels', () => {
       [{ sourceUri: 'kept/one.mov', startSeconds: 2, endSeconds: 18 }, {}],
     ]);
     expect([phone.opened.length, result.current.failure]).toEqual([2, null]);
+  });
+
+  it('cuts the queue’s copy of a large video by its own trim, because that one starts where the trim did', async () => {
+    phone.sizes = { 'kept/one.mov': 100 };
+    const { share } = await open({ edit: { ...TRIMMED, muted: true }, keptEdit: editOfCut(TRIMMED, 16_000) });
+    await share();
+    expect(phone.cuts).toMatchObject([
+      [{ sourceUri: 'kept/one.mov', startSeconds: 0, endSeconds: 16, muted: true }, {}],
+    ]);
   });
 
   it('starts once for two fast taps', async () => {

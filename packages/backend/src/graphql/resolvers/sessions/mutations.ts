@@ -17,6 +17,7 @@ import type { ConnectionContext, SessionEvent, ClimbQueueItem } from '@boardsesh
 import { roomManager } from '../../../services/room-manager';
 import { ensureSessionRecordExists } from '../../../services/room-manager/client-lifecycle';
 import { leaveSession, publishSessionDeparture } from './leave-session';
+import { updateUsername } from './update-username';
 import { pubsub } from '../../../pubsub/index';
 import { updateContext } from '../../context';
 import {
@@ -628,7 +629,6 @@ export const sessionMutations = {
           boardPath: input.boardPath,
           discoverable: input.discoverable,
           isAuthenticated: ctx.isAuthenticated,
-          userId: ctx.userId,
           hasName: !!input.name,
           hasGoal: !!input.goal,
           boardIdCount: input.boardIds?.length ?? 0,
@@ -1061,41 +1061,5 @@ export const sessionMutations = {
     return summary;
   },
 
-  /**
-   * Update username and avatar for the current user in the session
-   * Re-announces the user to all session members
-   */
-  updateUsername: async (
-    _: unknown,
-    { username, avatarUrl }: { username: string; avatarUrl?: string },
-    ctx: ConnectionContext,
-  ) => {
-    // Validate inputs
-    validateInput(UsernameSchema, username, 'username');
-    if (avatarUrl) {
-      validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
-    }
-
-    await roomManager.updateUsername(ctx.connectionId, username, avatarUrl);
-
-    if (ctx.sessionId) {
-      const client = roomManager.getClient(ctx.connectionId);
-      if (client) {
-        // Re-announce user with updated info
-        pubsub.publishSessionEvent(ctx.sessionId, {
-          __typename: 'UserJoined',
-          user: {
-            id: client.participantId || client.connectionId,
-            username,
-            isLeader: client.isLeader,
-            avatarUrl: client.avatarUrl,
-            userId: client.userId,
-            connectionState: 'CONNECTED',
-          },
-        });
-      }
-    }
-
-    return true;
-  },
+  updateUsername,
 };

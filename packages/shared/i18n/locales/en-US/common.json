@@ -573,6 +573,7 @@
           "board": "Browse climbs or change board",
           "session": "Your last workout, or start a session",
           "projects": "Climbs you've logged attempts on but haven't sent",
+          "climbLater": "Climbs you saved and haven't sent yet",
           "newBenchmarks": "Shows when your boards get new benchmarks.",
           "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",
@@ -1114,7 +1115,8 @@
     "back": "Back",
     "done": "Done",
     "retry": "Try again",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "ok": "OK"
   },
   "ariaLabels": {
     "close": "Close",
@@ -1286,7 +1288,7 @@
     "signInPrompt": "Sign in to leave a comment.",
     "discussionTitle": "Discussion",
     "empty": "No comments yet. Say something.",
-    "deleted": "[deleted]",
+    "deleted": "This comment is gone.",
     "edited": "(edited)",
     "userFallback": "User",
     "reply": "Reply",
@@ -1313,6 +1315,51 @@
       "delete": "Failed to delete comment",
       "reply": "Failed to post reply",
       "loadReplies": "Failed to load replies"
+    },
+    "refused": {
+      "words": "This can’t be posted. Change the words and try again.",
+      "off": "Comments on videos are off right now.",
+      "stopped": "You can’t comment on videos right now.",
+      "gone": "You can’t comment on this any more.",
+      "parentGone": "That comment is gone, so you can’t reply to it."
+    },
+    "audienceNotChanged": "Your comment is up, but who can see it didn’t change. Try again.",
+    "busy": "That was a lot at once. Try again in a minute.",
+    "offline": "You’re offline. Post it when you have signal.",
+    "options": "Comment options",
+    "hideReplies": "Hide replies",
+    "showMore": "Show more",
+    "loadFailed": "The comments didn’t load.",
+    "replyingTo": "Replying to {{name}}",
+    "replyingToUnknown": "Replying to a climber",
+    "stopReplying": "Stop replying",
+    "deleteAsk": {
+      "title": "Delete this comment?",
+      "body": "It goes for everyone.",
+      "bodyWithReplies": "It goes for everyone. The replies stay.",
+      "failed": "That didn’t delete. Try again."
+    },
+    "remove": {
+      "action": "Remove from your video",
+      "title": "Remove this comment?",
+      "body": "It goes for everyone. {{name}} isn’t told.",
+      "bodyWithReplies": "It goes for everyone. The replies stay. {{name}} isn’t told.",
+      "bodyUnknown": "It goes for everyone. Whoever wrote it isn’t told.",
+      "bodyUnknownWithReplies": "It goes for everyone. The replies stay. Whoever wrote it isn’t told.",
+      "confirm": "Remove",
+      "failed": "That didn’t go. Try again."
+    },
+    "report": {
+      "title": "Report comment",
+      "reason": {
+        "abuse": "Hate, threats or bullying",
+        "sexual": "Nudity or sex",
+        "childOrPrivate": "About a child, or private details",
+        "spam": "Spam",
+        "other": "Something else"
+      },
+      "sent": "Thanks. You won’t see this comment again.",
+      "wasGone": "This comment is already gone."
     }
   },
   "vote": {
@@ -1459,5 +1506,33 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Climb later",
+    "rail": "Climb later",
+    "saved": "Saved",
+    "save": "Save to Climb later",
+    "remove": "Remove from Climb later",
+    "savedTo": "Saved to Climb later",
+    "removedFrom": "Removed from Climb later",
+    "seeList": "See list",
+    "undo": "Undo",
+    "hint": "Keeps this climb in your list",
+    "shelf": {
+      "caption_one": "{{count}} fits {{board}}",
+      "caption_other": "{{count}} fit {{board}}",
+      "savedAt": "saved at {{angle}}°",
+      "seeAll_one": "See all {{count}}",
+      "seeAll_other": "See all {{count}}",
+      "hiddenToast": "Hidden. Turn it back on in View options.",
+      "dismissAria": "Hide Climb later",
+      "show": "Show Climb later",
+      "showDescription": "Once a day, when a climb you saved fits your board."
+    },
+    "errors": {
+      "failed": "That didn't save. Try again.",
+      "notRemoved": "The climb is still saved. Try again.",
+      "full": "Your Climb later list is full. Take some climbs off, then try again."
+    }
   }
 }

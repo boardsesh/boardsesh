@@ -1,7 +1,7 @@
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { logbookNoteIsVisible, normalizeLogbookQuality } from '@boardsesh/logbook';
 import { getLayoutDisplayName, parseTickTime } from '@boardsesh/profile-stats';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
@@ -10,6 +10,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import type { useClimbMenu } from '../climb-actions/ClimbActionsMenu';
 import { ClimbAttributeIcons } from '../ClimbAttributeIcons';
+import { RowWithBookmark, rowBodyBeforeBookmark } from '../climb-later/ClimbLaterBookmarkView';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { Text } from '../Text';
@@ -19,6 +20,8 @@ import { resolveLogbookTickGrade } from './logbook-tick-grade';
 
 export type LogbookRowViewProps = {
   menu: ReturnType<typeof useClimbMenu>;
+  /** Climb later on another climber's row, beside its press area. */
+  bookmark?: ReactNode;
   boardseshActive: boolean;
   formatGrade: (grade: string | null | undefined, board?: string | null) => string | null;
   formatGradeByDifficultyId: (difficulty: number | null | undefined, board?: string | null) => string | null;
@@ -77,6 +80,7 @@ const STATUS_GLYPH_SIZE = 22;
 
 export const LogbookRowView = memo(function LogbookRowView({
   menu,
+  bookmark,
   boardseshActive,
   formatGrade,
   formatGradeByDifficultyId,
@@ -190,114 +194,121 @@ export const LogbookRowView = memo(function LogbookRowView({
     .filter(Boolean)
     .join(', ');
 
-  return (
-    <View style={styles.outerContainer}>
-      <LogbookSwipeShell
-        ascent={ascent}
-        menu={menu}
-        onActivate={onActivate}
-        onEdit={onEdit}
-        onDeleteRequest={onDeleteRequest}
-        actionable={actionable}
-        accessibilityLabel={accessibilityLabel}
-        rowStyle={[styles.row, { backgroundColor: systemColors.secondaryBackground }]}
-      >
-        {/* Status — the hero of a log entry. Shape carries the meaning. */}
-        <View style={styles.statusSlot}>
-          <Icon name={STATUS_ICON[ascent.status]} size={STATUS_GLYPH_SIZE} color={statusColor} />
-        </View>
+  const row = (
+    <LogbookSwipeShell
+      ascent={ascent}
+      menu={menu}
+      onActivate={onActivate}
+      onEdit={onEdit}
+      onDeleteRequest={onDeleteRequest}
+      actionable={actionable}
+      accessibilityLabel={accessibilityLabel}
+      rowStyle={[
+        styles.row,
+        bookmark ? rowBodyBeforeBookmark : null,
+        { backgroundColor: systemColors.secondaryBackground },
+      ]}
+    >
+      {/* Status — the hero of a log entry. Shape carries the meaning. */}
+      <View style={styles.statusSlot}>
+        <Icon name={STATUS_ICON[ascent.status]} size={STATUS_GLYPH_SIZE} color={statusColor} />
+      </View>
 
-        {/* Name + intrinsic attributes, then the review meta line(s). */}
-        <View style={styles.centerColumn}>
-          <View style={styles.nameRow}>
-            <Text variant="body" numberOfLines={1} style={styles.climbName}>
-              {ascent.climbName}
-            </Text>
-            {/* ClimbAttributeIcons keys the © glyph on Number(value) > 0 and
+      {/* Name + intrinsic attributes, then the review meta line(s). */}
+      <View style={styles.centerColumn}>
+        <View style={styles.nameRow}>
+          <Text variant="body" numberOfLines={1} style={styles.climbName}>
+            {ascent.climbName}
+          </Text>
+          {/* ClimbAttributeIcons keys the © glyph on Number(value) > 0 and
                       never renders the value itself, so the '1' fallback only
                       forces the glyph on for a benchmark tick whose grade names
                       are missing — isBenchmark is authoritative here (the old
                       null fallback silently hid the glyph on those rows). */}
-            <ClimbAttributeIcons
-              benchmarkDifficulty={
-                ascent.isBenchmark ? (ascent.consensusDifficultyName ?? ascent.difficultyName ?? '1') : null
-              }
-              boardName={ascent.boardType}
-              characteristics={ascent.characteristics}
-              isNoMatch={ascent.isNoMatch}
-            />
-            {ascent.isMirror ? (
-              <View style={styles.mirrorIcon}>
-                <Icon name="mirror.fill" size={12} color={systemColors.secondaryLabel} />
-              </View>
-            ) : null}
-          </View>
-          <Text
-            testID={`logbook-board-${ascent.boardType}`}
-            variant="footnote"
-            color={systemColors.secondaryLabel}
-            style={styles.boardIdentity}
-          >
-            {boardAngleLabel}
-          </Text>
-          {wallContext ? (
-            <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>
-              {wallContext}
-            </Text>
-          ) : null}
-          {notePreview ? (
-            <View style={styles.metaRow}>
-              <Icon name="edit" size={11} color={systemColors.secondaryLabel} />
-              <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.metaText}>
-                {notePreview}
-              </Text>
+          <ClimbAttributeIcons
+            benchmarkDifficulty={
+              ascent.isBenchmark ? (ascent.consensusDifficultyName ?? ascent.difficultyName ?? '1') : null
+            }
+            boardName={ascent.boardType}
+            characteristics={ascent.characteristics}
+            isNoMatch={ascent.isNoMatch}
+          />
+          {ascent.isMirror ? (
+            <View style={styles.mirrorIcon}>
+              <Icon name="mirror.fill" size={12} color={systemColors.secondaryLabel} />
             </View>
           ) : null}
         </View>
+        <Text
+          testID={`logbook-board-${ascent.boardType}`}
+          variant="footnote"
+          color={systemColors.secondaryLabel}
+          style={styles.boardIdentity}
+        >
+          {boardAngleLabel}
+        </Text>
+        {wallContext ? (
+          <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>
+            {wallContext}
+          </Text>
+        ) : null}
+        {notePreview ? (
+          <View style={styles.metaRow}>
+            <Icon name="edit" size={11} color={systemColors.secondaryLabel} />
+            <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.metaText}>
+              {notePreview}
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
-        {/* Grade column — your grade big; the crowd's as a small secondary
+      {/* Grade column — your grade big; the crowd's as a small secondary
                   with the disagreement direction. flexShrink:0 so the title never
                   squeezes the grade. */}
-        <View style={styles.trailing}>
-          {gradeLabel || starsLabel || hasBetaVideo ? (
-            <View style={styles.iconGradeRow}>
-              {/* Your rating + beta marker sit LEFT of the grade (review
+      <View style={styles.trailing}>
+        {gradeLabel || starsLabel || hasBetaVideo ? (
+          <View style={styles.iconGradeRow}>
+            {/* Your rating + beta marker sit LEFT of the grade (review
                         feedback: the meta line was too crowded to scan them).
                         Camera keeps its filled brand-violet emphasis. */}
-              {starsLabel ? (
-                <Text variant="caption1" color={systemColors.secondaryLabel}>
-                  {starsLabel}
-                </Text>
-              ) : null}
-              {hasBetaVideo ? <Icon name="video.fill" size={13} color={brand.primary} /> : null}
-              {gradeIsConsensus ? <Icon name="people" size={13} color={systemColors.secondaryLabel} /> : null}
-              {gradeLabel ? (
-                <Text variant="title3" numberOfLines={1} style={[styles.gradeText, { color: gradeColor }]}>
-                  {gradeLabel}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {consensusGradeLabel ? (
-            <View style={styles.iconGradeRow}>
-              <Icon name="people" size={11} color={systemColors.secondaryLabel} />
-              <Text variant="caption2" numberOfLines={1} color={systemColors.secondaryLabel}>
-                {consensusGradeLabel}
+            {starsLabel ? (
+              <Text variant="caption1" color={systemColors.secondaryLabel}>
+                {starsLabel}
               </Text>
-              {deltaDirection ? (
-                <Icon
-                  name={deltaDirection === 'up' ? 'chevron.up' : 'chevron.down'}
-                  size={9}
-                  color={systemColors.secondaryLabel}
-                />
-              ) : null}
-            </View>
-          ) : null}
-          <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.resultText}>
-            {resultMetaText}
-          </Text>
-        </View>
-      </LogbookSwipeShell>
+            ) : null}
+            {hasBetaVideo ? <Icon name="video.fill" size={13} color={brand.primary} /> : null}
+            {gradeIsConsensus ? <Icon name="people" size={13} color={systemColors.secondaryLabel} /> : null}
+            {gradeLabel ? (
+              <Text variant="title3" numberOfLines={1} style={[styles.gradeText, { color: gradeColor }]}>
+                {gradeLabel}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {consensusGradeLabel ? (
+          <View style={styles.iconGradeRow}>
+            <Icon name="people" size={11} color={systemColors.secondaryLabel} />
+            <Text variant="caption2" numberOfLines={1} color={systemColors.secondaryLabel}>
+              {consensusGradeLabel}
+            </Text>
+            {deltaDirection ? (
+              <Icon
+                name={deltaDirection === 'up' ? 'chevron.up' : 'chevron.down'}
+                size={9}
+                color={systemColors.secondaryLabel}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.resultText}>
+          {resultMetaText}
+        </Text>
+      </View>
+    </LogbookSwipeShell>
+  );
+  return (
+    <View style={styles.outerContainer}>
+      {bookmark ? <RowWithBookmark bookmark={bookmark}>{row}</RowWithBookmark> : row}
       <View style={[styles.separator, { backgroundColor: systemColors.separator }]} />
     </View>
   );

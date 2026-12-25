@@ -1,8 +1,10 @@
 import { canReadSocialEntity } from '../shared/activity-privacy';
 import { eq, and, isNull } from 'drizzle-orm';
 import { db } from '../../../db/client';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { likeableVideoQuery } from '../../../services/hosted-beta/likes';
 import type { SocialEntityType } from '@boardsesh/shared-schema';
 
 /**
@@ -162,8 +164,15 @@ export async function validateEntityExists(
       throw new Error('Session not found');
     }
 
+    case 'climb_video': {
+      if ((await likeableVideoQuery(db, entityId, viewerUserId ?? null)).length === 0) {
+        throw new Error('Content not available');
+      }
+      break;
+    }
+
     default: {
-      throw new Error(`Unknown entity type: ${String(entityType)}`);
+      throw new Error(`Unknown entity type: ${clipForMessage(String(entityType))}`);
     }
   }
 }

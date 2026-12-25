@@ -4,6 +4,51 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-25
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Pick up the climbs you saved for later right from Home ([#9201](https://github.com/boardsesh/boardsesh/pull/9201))
+  Your three newest saves show there, on whatever board they belong to
+  Hide or move the section in Customize Home
+- See a send you want to try? Tap the bookmark beside it to save it for later. ([#9203](https://github.com/boardsesh/boardsesh/pull/9203))
+  It is on your crew's sessions and new climbs on Home, and in other climbers' logbooks.
+- Climbs you saved for later now greet you above the climb list, once a day ([#9192](https://github.com/boardsesh/boardsesh/pull/9192))
+  Only climbs that fit your board show up. Hide the row for good with the ✕
+- Save a climb for later with one tap in the climb player ([#9211](https://github.com/boardsesh/boardsesh/pull/9211))
+  Add a Climb later button to the player or the mini player in View options
+- Save any climb for later from its menu, and find it in your Climb later list. ([#9200](https://github.com/boardsesh/boardsesh/pull/9200))
+  The list keeps the angle you saw it at, and a climb leaves it once you send it.
+- Your points live on your Profile now: tap the Points shelf to see your rung and history ([#9232](https://github.com/boardsesh/boardsesh/pull/9232))
+- Start your Instagram video with the board: tap the board sticker, then Before ([#9193](https://github.com/boardsesh/boardsesh/pull/9193))
+  Pick how long it shows, from 1 to 5 seconds
+- Watch beta at double speed. When you line up two tries, you can now switch to Ghost without leaving, and play the match at any speed from ¼ to 2×. ([#9189](https://github.com/boardsesh/boardsesh/pull/9189))
+- Invite your crew with a personal link and see how many climbers join and come back. ([#8934](https://github.com/boardsesh/boardsesh/pull/8934))
+  Get a reminder halfway to your next goal, at 80% and when you reach it.
+- Report an Instagram or TikTok link on a climb. It's gone for you at once, and we check it. ([#9202](https://github.com/boardsesh/boardsesh/pull/9202))
+- Report a climber from the ⋯ on their profile or their video. They won't know it was you. ([#9183](https://github.com/boardsesh/boardsesh/pull/9183))
+- Check your match when lining up two tries: play both videos around the move in slow motion, then pick up where you were. ([#9179](https://github.com/boardsesh/boardsesh/pull/9179))
+- Large videos go up faster, and they're a better fit for Instagram Reels. ([#9162](https://github.com/boardsesh/boardsesh/pull/9162))
+- Share a video from your photos to Boardsesh and pick its climb ([#9126](https://github.com/boardsesh/boardsesh/pull/9126))
+  The climb you logged closest to when you filmed it is on top
+- Comments with slurs or threats don't get posted any more. Swearing at the crux is still fine. ([#9159](https://github.com/boardsesh/boardsesh/pull/9159))
+- Stop on the exact frame when you line up two tries: the filmstrips now slide a few seconds at a time instead of squeezing in the whole video. ([#9168](https://github.com/boardsesh/boardsesh/pull/9168))
+- Lining up two tries is easier: mark every move in one go, see them numbered on both videos, and undo a wrong one. ([#9154](https://github.com/boardsesh/boardsesh/pull/9154))
+
+### Fixed
+
+- On iPhone, switching boards stops a connection retry to the previous wall. ([#9244](https://github.com/boardsesh/boardsesh/pull/9244))
+- Kilter or Tension logbook file that wouldn't import? If it listed one of your own climbs twice, it now comes in, with every log on that climb. ([#9235](https://github.com/boardsesh/boardsesh/pull/9235))
+- Pick a long video for a climb and the Post screen opens right away. It tells you your video is on its way, and you can cancel while you wait. ([#9191](https://github.com/boardsesh/boardsesh/pull/9191))
+- On iPhone and iPad, Put on board tries again automatically if the first connection times out. ([#9213](https://github.com/boardsesh/boardsesh/pull/9213))
+- Android: the app stays open when you post a large video, or compare two, on a phone with less memory. ([#9181](https://github.com/boardsesh/boardsesh/pull/9181))
+- Share a large video to Reels right after posting it, without waiting twice. ([#9152](https://github.com/boardsesh/boardsesh/pull/9152))
+  When Boardsesh does have to make your video first, you see how far it is and can cancel.
+
 ## 2026-12-24
 
 ### App update
@@ -12,6 +57,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Block a climber from the ⋯ on their profile. You won't see each other's comments or profiles. ([#9120](https://github.com/boardsesh/boardsesh/pull/9120))
+  Settings › Privacy has everyone you blocked, with Unblock.
 - Your logbook on a climb now shows the whole project, day by day ([#9102](https://github.com/boardsesh/boardsesh/pull/9102))
   Add a note to any old log, not just the newest
 - Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app. ([#9003](https://github.com/boardsesh/boardsesh/pull/9003))
@@ -25,6 +72,10 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Post beta videos of any size, no trimming in Photos first ([#9136](https://github.com/boardsesh/boardsesh/pull/9136))
+  Large videos get smaller on your phone before they upload, and you see how far along it is
+  You now see when your phone is still getting a video from Photos or iCloud
+- Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published. ([#9114](https://github.com/boardsesh/boardsesh/pull/9114))
 - Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel. ([#9123](https://github.com/boardsesh/boardsesh/pull/9123))
 - Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
 - Importing MoonBoard attempts keeps your newer stars and cleared ratings intact. ([#9099](https://github.com/boardsesh/boardsesh/pull/9099))

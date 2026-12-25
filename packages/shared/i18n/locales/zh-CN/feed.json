@@ -58,6 +58,11 @@
           "seeAll": "查看全部",
           "unknownClimb": "未知线路"
         },
+        "climbLater": {
+          "seeAll": "查看全部",
+          "seeAllCount_one": "查看全部 {{count}} 条",
+          "seeAllCount_other": "查看全部 {{count}} 条"
+        },
         "newBenchmarks": {
           "titleVerified": "新的已认证线路",
           "titleBenchmarks": "新的 Benchmark",
@@ -95,7 +100,8 @@
           "offline": "没有信号。恢复联网后，最新 Beta 会再次显示。",
           "offlineMode": "离线模式已开启。关闭后，最新 Beta 会再次显示。",
           "unknownClimb": "未知线路",
-          "openClimb": "打开 {{climb}}"
+          "openClimb": "打开 {{climb}}",
+          "watchAll": "观看全部"
         }
       }
     },

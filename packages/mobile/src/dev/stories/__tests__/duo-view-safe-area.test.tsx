@@ -24,6 +24,7 @@ vi.mock('../../../components/ChromeIconButton', () => ({ ChromeIconButton: () =>
 vi.mock('../../../components/play-drawer/PlayTopChromeView', () => ({
   PlayTopChromeView: () => <div data-testid="player-chrome" />,
 }));
+vi.mock('../../../components/play-drawer/PlayerTopCaption', () => ({ PlayerTopCaption: () => null }));
 vi.mock('../../../components/play-drawer/PlayDrawerHeaderView', () => ({
   PlayDrawerHeader: () => <div data-testid="player-grade" />,
 }));

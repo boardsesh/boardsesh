@@ -24,6 +24,7 @@ export type PlayDrawerHiddenButtons = {
   /** Log: only in a timed block with the wall button in the top row, where Fell / Sent log each go. */
   tick: boolean;
   favorite: boolean;
+  climbLater: boolean;
   share: boolean;
   queue: boolean;
   playNext: boolean;
@@ -47,10 +48,8 @@ export type ClimbMenuGroups = readonly (readonly PlayDrawerMenuRowId[])[];
 
 /**
  * The menu's fixed order, one array per group. A divider opens every group after
- * the first that has a row. Ids not listed here are never offered from the
- * player:
- *
- * - `editEntry`: a logbook-only row.
+ * the first that has a row. `editEntry`, a logbook-only row, is not listed: it
+ * is never offered from the player.
  *
  * `tick` is offered only while the bar puts Log away (a timed block in wall
  * button mode, #7000).
@@ -58,7 +57,7 @@ export type ClimbMenuGroups = readonly (readonly PlayDrawerMenuRowId[])[];
 const MENU_GROUPS: ClimbMenuGroups = [
   ['tick', 'playNext', 'queue', 'openQueue'],
   ['mirror', 'angle', 'boardControls'],
-  ['playlist', 'favorite', 'share'],
+  ['climbLater', 'playlist', 'favorite', 'share'],
   ['betaVideo', 'edit', 'fork'],
   ['viewOptions', 'openInApp'],
   ['report', 'delete'],
@@ -74,6 +73,8 @@ function isOffered(id: PlayDrawerMenuRowId, { hidden, isActiveClimb }: PlayDrawe
       return hidden.queue;
     case 'tick':
       return hidden.tick;
+    case 'climbLater':
+      return hidden.climbLater;
     case 'favorite':
       return hidden.favorite;
     case 'share':

@@ -7,8 +7,11 @@ const phone = vi.hoisted(() => ({ canPost: true, picked: [] as unknown[] }));
 vi.mock('../../components/video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.canPost }),
 }));
-vi.mock('../../components/video-post/use-pick-video-to-post', () => ({
-  usePickVideoToPost: () => ({ picking: false, pick }),
+vi.mock('../../components/video-post/open-post-video', () => ({
+  pickVideoToPost: (target: unknown) => phone.picked.push(target),
+}));
+vi.mock('../../components/video-post/use-video-rules', () => ({
+  useVideoRules: () => ({ rulesAccepted: true, ask: () => {}, sheet: null, isOpen: false }),
 }));
 vi.mock('../../components/video-post/use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: () => {}, sheet: null, isOpen: false }),
@@ -27,7 +30,6 @@ vi.mock('../drawer-host-provider', () => ({
 import { useVideoPosting } from '../../components/video-post/video-posting';
 import { ClimbMenuHosts } from '../climb-menu-hosts';
 
-const pick = (target: unknown) => void phone.picked.push(target);
 function Menu() {
   const posting = useVideoPosting();
   return (

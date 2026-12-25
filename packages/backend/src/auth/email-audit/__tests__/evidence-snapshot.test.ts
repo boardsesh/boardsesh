@@ -22,6 +22,7 @@ import {
   writeEvidenceWorksheet,
   runAccountEmailEvidenceCli,
 } from '../../../scripts/account-email-evidence';
+import { auditShapedGroups, type ExcludedKind, type GroupSpec, type OwnKind } from './fixtures/audit-shaped-groups';
 import { EVIDENCE_SCHEMA } from './fixtures/evidence-schema';
 
 /**
@@ -44,139 +45,6 @@ const outputDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-email-evidence-'))
 // stdout proves none of them leaked.
 const marker = `ev${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 const secretCanary = `never-selected-${marker}`;
-
-type OwnKind =
-  | 'tick'
-  | 'playlist'
-  | 'follow-given'
-  | 'gym-owner'
-  | 'activity'
-  | 'climb-event'
-  | 'archive-note'
-  | 'feed-actor'
-  | 'role-granter'
-  | 'grant-accepted';
-type ExcludedKind =
-  | 'feed-recipient'
-  | 'notification-recipient'
-  | 'followed'
-  | 'web-session'
-  | 'staged-token'
-  | 'follow-request-received'
-  | 'blocked'
-  | 'role-granted'
-  | 'pending-invite';
-
-interface MemberSpec {
-  readonly own?: readonly OwnKind[];
-  readonly excluded?: readonly ExcludedKind[];
-  readonly stamped?: boolean;
-  readonly password?: boolean;
-  readonly providers?: readonly string[];
-  readonly liveToken?: boolean;
-  readonly deadToken?: boolean;
-  readonly legacyResetLink?: boolean;
-  /** Stores the group's normalized address exactly, making an exact-duplicate string. */
-  readonly exactDuplicate?: boolean;
-}
-
-interface GroupSpec {
-  readonly kind: 'A' | 'B' | 'C' | 'D' | 'E';
-  readonly members: readonly MemberSpec[];
-}
-
-const OWN_ROTATION: readonly OwnKind[] = [
-  'tick',
-  'playlist',
-  'follow-given',
-  'gym-owner',
-  'activity',
-  'climb-event',
-  'archive-note',
-  'feed-actor',
-  'role-granter',
-  'grant-accepted',
-];
-
-function auditShapedGroups(): GroupSpec[] {
-  const groups: GroupSpec[] = [];
-  // 15 kind A pairs. Each first member's only data sits in a different table,
-  // so an uncounted table (partitioned, non-public) would demote a group.
-  for (let index = 0; index < 15; index += 1) {
-    groups.push({
-      kind: 'A',
-      members: [
-        { own: [OWN_ROTATION[index % OWN_ROTATION.length] ?? 'tick'], stamped: true, password: true },
-        index < 11 ? { own: ['tick'], providers: ['google'] } : { own: ['tick'], password: true },
-      ],
-    });
-  }
-  groups.push({
-    kind: 'A',
-    members: [
-      { own: ['tick'], stamped: true, password: true },
-      { own: ['tick'], providers: ['apple'] },
-      { stamped: true, password: true },
-    ],
-  });
-  groups.push({
-    kind: 'A',
-    members: [
-      { own: ['tick'], stamped: true, password: true },
-      { own: ['playlist'], stamped: true, password: true, exactDuplicate: true },
-      { own: ['tick'], providers: ['google'], exactDuplicate: true },
-      { password: true, exactDuplicate: true, excluded: ['pending-invite'] },
-      { stamped: true, password: true },
-      { password: true, excluded: ['feed-recipient'] },
-      { password: true },
-    ],
-  });
-  for (let index = 0; index < 3; index += 1) {
-    groups.push({
-      kind: 'B',
-      members: [
-        { own: ['tick'], stamped: false, password: true, liveToken: true },
-        {
-          stamped: true,
-          password: true,
-          excluded: [
-            'followed',
-            'follow-request-received',
-            'blocked',
-            ...(index === 0 ? (['role-granted'] as const) : []),
-          ],
-        },
-      ],
-    });
-  }
-  for (let index = 0; index < 5; index += 1) {
-    groups.push({
-      kind: 'C',
-      members: [
-        { own: ['tick'], stamped: true, password: true, liveToken: index === 0 },
-        {
-          password: true,
-          excluded: ['feed-recipient', 'web-session', ...(index === 1 ? (['staged-token'] as const) : [])],
-          providers: index === 2 ? ['facebook'] : [],
-          deadToken: index === 3,
-          legacyResetLink: index === 0,
-        },
-      ],
-    });
-  }
-  for (let index = 0; index < 5; index += 1) {
-    groups.push({
-      kind: 'D',
-      members: [
-        { own: ['tick'], stamped: true, password: true, liveToken: true },
-        index < 3
-          ? { providers: ['google'], excluded: ['notification-recipient'] }
-          : { password: true, liveToken: true, excluded: ['notification-recipient'] },
-      ],
-    });
-  }
-  return groups;
-}
 
 interface Fixture {
   readonly userIds: string[];
@@ -278,6 +146,10 @@ async function insertExcluded(kind: ExcludedKind, userId: string, otherUserId: s
   }
   if (kind === 'blocked') {
     await writer`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (${otherUserId}, ${userId})`;
+  }
+  if (kind === 'reported') {
+    await writer`INSERT INTO climber_reports (climber_id, reporter_id) VALUES (${userId}, ${otherUserId})`;
+    await writer`INSERT INTO comment_reports (author_id, reporter_id) VALUES (${userId}, ${otherUserId})`;
   }
   if (kind === 'role-granted') {
     await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${userId}, 'admin', ${otherUserId})`;
@@ -438,13 +310,13 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       addresses: { nonNormalizedStandalone: 50, nonAscii: 0, sqlLowerDiffersFromJs: 0, edgeWhitespace: 0 },
       login: { usersWithoutLoginMethod: 3, fixedSystemAccountsWithoutLogin: 3 },
       members: { total: 66, withPendingLink: 2 },
-      // 27 foreign keys to users: partitions and the archive schema are found from the catalog.
+      // Partitions and the archive schema are found from the catalog.
       catalog: {
-        referencingColumns: 29,
-        referencingTables: 22,
-        ownDataColumns: 15,
-        excludedColumns: 14,
-        unindexedColumns: 22,
+        referencingColumns: 35,
+        referencingTables: 24,
+        ownDataColumns: 19,
+        excludedColumns: 16,
+        unindexedColumns: 28,
       },
       checks: { kindsSumToGroups: true, sqlLowerMatchesJs: true, noLoginRowsAreFixedSystemAccounts: true },
     });
@@ -468,26 +340,23 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
     const byUser = new Map(
       worksheet.groups.flatMap((group) => group.members.map((member) => [member.userId, { group, member }])),
     );
+    const rowsOf = (group: number) => byUser.get(firstGroupMemberIds[group]?.[0] ?? '')?.member.ownData.rows;
     const partitionOnly = byUser.get(firstGroupMemberIds[5]?.[0] ?? '');
     expect(partitionOnly?.member.ownData.rows).toEqual({ 'public.board_climb_events.user_id': 2 });
     expect(partitionOnly?.group.kind).toBe('A');
-    expect(byUser.get(firstGroupMemberIds[6]?.[0] ?? '')?.member.ownData.rows).toEqual({
-      'archive.legacy_notes.author_id': 1,
-    });
+    expect(rowsOf(6)).toEqual({ 'archive.legacy_notes.author_id': 1 });
     // Granting a role is own data; an accepted grant is own data.
-    expect(byUser.get(firstGroupMemberIds[8]?.[0] ?? '')?.member.ownData.rows).toEqual({
-      'public.community_roles.granted_by': 1,
-    });
-    expect(byUser.get(firstGroupMemberIds[9]?.[0] ?? '')?.member.ownData.rows).toEqual({
-      'public.resource_grants.user_id': 1,
-    });
-    // Rows others caused: a role granted, a follow request or a block received, a pending invite from someone else.
+    expect(rowsOf(8)).toEqual({ 'public.community_roles.granted_by': 1 });
+    expect(rowsOf(9)).toEqual({ 'public.resource_grants.user_id': 1 });
+    // Rows others caused: a role granted, a follow request, a block or a report received, a pending invite from someone else.
     const receivedOnly = byUser.get(firstGroupMemberIds[17]?.[1] ?? '');
     expect(receivedOnly?.group.kind).toBe('B');
     expect(receivedOnly?.member).toMatchObject({ hasOwnData: false, roles: { community: ['admin:global'] } });
     expect(receivedOnly?.member.excludedRows).toMatchObject({
       'public.community_roles.user_id': 1,
       'public.user_blocks.blocked_id': 1,
+      'public.climber_reports.climber_id': 1,
+      'public.comment_reports.author_id': 1,
       'public.user_follow_requests.recipient_id': 1,
       'public.user_follows.following_id': 1,
     });
@@ -632,7 +501,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       groups: 31,
       groupsByKind: { A: 18, B: 3, C: 4, D: 5, E: 1 },
       contactEmails: 18,
-      catalog: { referencingColumns: 30, ownDataColumns: 16 },
+      catalog: { referencingColumns: 36, ownDataColumns: 20 },
       login: { usersWithoutLoginMethod: 4, fixedSystemAccountsWithoutLogin: 3 },
       addresses: {
         nonAscii: 1,

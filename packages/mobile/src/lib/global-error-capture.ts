@@ -11,6 +11,8 @@
 // instead of aborting the whole app. A value that can't cross to the UI runtime
 // should degrade the animation, not SIGABRT.
 
+import { withoutRequest } from './graphql/without-request';
+
 type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void;
 
 type ErrorUtilsLike = {
@@ -115,6 +117,20 @@ export function installGlobalErrorCapture(deps: GlobalErrorCaptureDeps): void {
     // RN's default), preserving normal fatal/red-box behaviour and capture.
     previousHandler(error, isFatal);
   });
+}
+
+/**
+ * Takes the request of a failed request out of an uncaught error before any other handler reads it: Observe's, which
+ * installs itself when `expo-observe` loads and sends the message as it is, the one above, Sentry's, and React
+ * Native's own, which puts it into the native crash. It has to be on top, so call it after all of them.
+ */
+export function keepRequestsOutOfUncaughtErrors(): void {
+  const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
+  if (!errorUtils) {
+    return;
+  }
+  const handlers = errorUtils.getGlobalHandler();
+  errorUtils.setGlobalHandler((error, isFatal) => handlers(withoutRequest(error), isFatal));
 }
 
 /** Test-only: reset the install latch so each test starts clean. */

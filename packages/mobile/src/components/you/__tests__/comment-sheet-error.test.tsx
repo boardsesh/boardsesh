@@ -8,6 +8,28 @@ vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
 });
+vi.mock('../../comments/use-comment-actions', () => ({ useCommentActions: () => ({ act: () => {}, sheets: null }) }));
+vi.mock('../../comments/CommentOptions', () => ({ CommentOptions: () => null }));
+vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
+vi.mock('../../video-post/use-video-rules', () => ({
+  useVideoRules: () => ({ ask: () => {}, sheet: null, isOpen: false }),
+}));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
+vi.mock('../../../lib/connectivity/connectivity-store', () => ({
+  getConnectivitySnapshot: () => ({ effectiveOffline: false }),
+}));
+vi.mock('../../../lib/comments/comment-cache', () => ({
+  putIn: () => {},
+  refreshThread: () => {},
+  refreshCounts: () => {},
+  commentsHere: () => [],
+  hasNewest: () => true,
+}));
+vi.mock('../../../lib/comments/comment-requests', () => ({ readComments: async () => ({ comments: [] }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
   const { Pressable } = await import('react-native');
@@ -18,18 +40,10 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { render, fireEvent, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
-type MutateOptions = {
-  onSuccess?: () => void;
-  onError?: (error: Error) => void;
-};
-
-const addComment = vi.hoisted(() => ({
-  mutate: vi.fn(),
-  isPending: false,
-}));
+const addComment = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -97,6 +111,9 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
+vi.mock('posthog-react-native', () => ({
+  PostHogMaskView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+}));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('div', null) }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('div', null) }));
@@ -148,40 +165,35 @@ describe('CommentSheet draft and the thread it belongs to', () => {
 
 describe('CommentSheet submit error handling', () => {
   beforeEach(() => {
-    addComment.mutate.mockReset();
-    addComment.isPending = false;
+    addComment.mutateAsync.mockReset();
     toast.showToast.mockReset();
   });
 
-  it('clears the draft only after the comment posts successfully', () => {
-    addComment.mutate.mockImplementation((_input: unknown, options: MutateOptions) => {
-      options.onSuccess?.();
-    });
+  it('clears the draft only after the comment posts successfully', async () => {
+    addComment.mutateAsync.mockResolvedValue({ uuid: 'c' });
 
     const { getByTestId } = renderSheet();
     const input = getByTestId('comment-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'nice send' } });
     fireEvent.click(getByTestId('send'));
 
-    expect(addComment.mutate).toHaveBeenCalledOnce();
-    expect(input.value).toBe('');
+    expect(addComment.mutateAsync).toHaveBeenCalledOnce();
+    await waitFor(() => expect(input.value).toBe(''));
     expect(toast.showToast).not.toHaveBeenCalled();
   });
 
-  it('keeps the draft and shows a persistent inline error when posting fails', () => {
-    addComment.mutate.mockImplementation((_input: unknown, options: MutateOptions) => {
-      options.onError?.(new Error('network down'));
-    });
+  it('keeps the draft and shows a persistent inline error when posting fails', async () => {
+    addComment.mutateAsync.mockRejectedValue(new Error('network down'));
 
     const { getByTestId } = renderSheet();
     const input = getByTestId('comment-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'nice send' } });
     fireEvent.click(getByTestId('send'));
 
-    expect(addComment.mutate).toHaveBeenCalledOnce();
+    expect(addComment.mutateAsync).toHaveBeenCalledOnce();
     // Draft must survive so the user's text isn't silently lost.
     expect(input.value).toBe('nice send');
-    expect(document.body.textContent).toContain('mobile.comments.sendError');
+    await waitFor(() => expect(document.body.textContent).toContain('mobile.comments.sendError'));
     expect(toast.showToast).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: 'nice send again' } });
     expect(document.body.textContent).not.toContain('mobile.comments.sendError');

@@ -5,16 +5,17 @@ import { db } from '../../db/client';
 
 export const videoOrigin = 'https://video.example';
 
-/** Everything switched on for these accounts. Undo it with `vi.unstubAllEnvs()`. */
-export function letWatch(userIds: string[]) {
+/** Posting and watching switched on for everybody. Undo it with `vi.unstubAllEnvs()`. */
+export function switchVideosOn() {
   vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
-  vi.stubEnv('HOSTED_BETA_USER_IDS', userIds.join(','));
+  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
   vi.stubEnv('HOSTED_BETA_WORKER_URL', videoOrigin);
   vi.stubEnv('HOSTED_BETA_SERVICE_TOKEN', 'service-token'.repeat(3));
   vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', 'playback-key'.repeat(3));
 }
 
 export const viewer = (userId: string) => ({ userId, isAuthenticated: true, connectionId: userId });
+export const signedOut = () => ({ isAuthenticated: false, connectionId: randomUUID() });
 
 type Video = typeof schema.hostedBetaVideos.$inferInsert;
 type Climb = Partial<typeof schema.boardClimbs.$inferInsert>;

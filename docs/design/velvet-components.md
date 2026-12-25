@@ -77,6 +77,17 @@ inset-grouped `Card`. Rows run to its edges and own the 16pt gutter; it draws a 
 rows, inset to where their text starts, and clips them to its corners. A row that isn't an `ArtRow`
 builds from `insetGroupedRowStyles` (`row`, a 44pt `leading` column, `text`).
 
+## `InsetGroupedCell`
+
+**`InsetGroupedCell`** `{ position: 'first' | 'middle' | 'last' | 'only', separatorInset?, children }`:
+one row's slice of an inset-grouped card, for a `FlashList` that would lose virtualization if it
+wrapped a section in one `InsetGroupedList`. The list builds the card cell by cell. Every cell keeps
+the 16pt screen gutter and the `secondaryGroupedBackground` surface. `first` and `last` round the
+card's corners, `only` rounds all four, and every cell but the last draws the hairline under its
+row at the same insets as `InsetGroupedList`. A card split across cells has no shadow. The pure
+model gives each row its `position` (New benchmarks' See all and Your points do this). Don't
+hand-roll the corners in a screen.
+
 ## `ArtRow`
 
 **`ArtRow`** `{ art, artSize: 'compact' | 'regular' | 'large', title, titleVariant?: 'headline' | 'body', subtitle?, eyebrow?, status?, accessory?:

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import type { VideoPlayer } from 'expo-video';
+import type { VideoPlayer, VideoSource } from 'expo-video';
 import { SIDES, type Side, type SideTimes, type Timeline } from '@boardsesh/video-compare';
+import { limitReadAhead } from '../../lib/video-read-ahead';
 import { CompareDeck, viewAt, type DeckView, type Opening } from './compare-deck';
 
 /** How often each player reports, which bounds how far one can run past a move. */
@@ -30,15 +31,20 @@ export type Playback = {
 
 export type DeckPlayers = Partial<Record<Side, VideoPlayer>>;
 
-export function preparePlayer(player: VideoPlayer) {
+/** `source` is what the player was made with. Another kind of source needs another player. */
+export function preparePlayer(player: VideoPlayer, source: VideoSource) {
+  limitReadAhead(player, source);
   player.muted = true;
   // Watching beta never stops the climber's music.
   player.audioMixingMode = 'mixWithOthers';
   player.timeUpdateEventInterval = REPORT_SECONDS;
 }
 
+/** Hears every report of the players, about 20 times a second. */
+export type OnClock = (playhead: number, steady: boolean, rate: number) => void;
+
 /** A deck that hears everything its players report. `opening` and `onClock` have to be stable. */
-export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playhead: number, steady: boolean) => void) {
+export function useDeck(players: DeckPlayers, opening: Opening, onClock?: OnClock) {
   const [readyDeck, setReadyDeck] = useState<CompareDeck | null>(null);
   const [failed, setFailed] = useState(false);
   const [lost, setLost] = useState<Opening | null>(null);
@@ -54,9 +60,9 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
         players,
         {
           onView: setView,
-          onClock: (now, steady) => {
+          onClock: (now, steady, rate) => {
             playhead.value = steady ? withTiming(now, GLIDE) : now;
-            onClock?.(now, steady);
+            onClock?.(now, steady, rate);
           },
         },
         opening,
@@ -105,10 +111,11 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
       }
     };
     const listeners = used.flatMap(({ side, player }) => {
-      const report = (at: number) => {
+      // Asking a player where it is waits for it, which a drag while lining up would feel.
+      const report = (read: () => number) => {
         // Android reports a seek as done before the frame has loaded.
-        if (statuses.get(side) === 'readyToPlay') {
-          deck.send({ type: 'time', side, at });
+        if (deck.listens && statuses.get(side) === 'readyToPlay') {
+          deck.send({ type: 'time', side, at: read() });
         }
       };
       return [
@@ -116,11 +123,11 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
           statuses.set(side, status);
           watchForStop(side, player);
           check();
-          report(player.currentTime);
+          report(() => player.currentTime);
         }),
         // The length can come after the status.
         player.addListener('sourceLoad', check),
-        player.addListener('timeUpdate', ({ currentTime }) => report(currentTime)),
+        player.addListener('timeUpdate', ({ currentTime }) => report(() => currentTime)),
         player.addListener('playToEnd', () => deck.send({ type: 'finished', side })),
         player.addListener('playingChange', () => watchForStop(side, player)),
       ];

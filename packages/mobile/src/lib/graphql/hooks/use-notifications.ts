@@ -196,7 +196,7 @@ export function useMarkGroupAsRead() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (notification: GroupedNotification) => {
+    mutationFn: async (notification: Pick<GroupedNotification, 'type' | 'entityType' | 'entityId'>) => {
       const variables: MarkGroupNotificationsReadMutationVariables = {
         type: notification.type,
         entityType: notification.entityType,

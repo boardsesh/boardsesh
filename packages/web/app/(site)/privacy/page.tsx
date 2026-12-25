@@ -42,6 +42,9 @@ export default async function PrivacyPolicyPage() {
           <strong>{t('privacy.collect.activityLabel')}</strong> {t('privacy.collect.activityBody')}
         </Prose>
         <Prose>
+          <strong>{t('privacy.collect.watchedLabel')}</strong> {t('privacy.collect.watchedBody')}
+        </Prose>
+        <Prose>
           <strong>{t('privacy.collect.locationLabel')}</strong> {t('privacy.collect.locationBody')}
         </Prose>
         <Prose>
@@ -76,6 +79,15 @@ export default async function PrivacyPolicyPage() {
         <Prose>{t('privacy.sprayPhotos.body3')}</Prose>
         <Prose>{t('privacy.sprayPhotos.body4')}</Prose>
         <Prose>{t('privacy.sprayPhotos.body5')}</Prose>
+      </PageSection>
+
+      <PageSection title={t('privacy.videos.title')}>
+        <Prose>{t('privacy.videos.stored')}</Prose>
+        <Prose>{t('privacy.videos.watch')}</Prose>
+        <Prose>{t('privacy.videos.reports')}</Prose>
+        <Prose>{t('privacy.videos.deletion')}</Prose>
+        <Prose>{t('privacy.videos.rules')}</Prose>
+        <Prose>{t('privacy.videos.processing')}</Prose>
       </PageSection>
 
       {partnerAppsOn ? (

@@ -210,6 +210,11 @@ same sheet share the outcome. The promise resolves with `{ status: 'dismissed' }
 settle (or the platform ceiling), and `{ status: 'aborted' }` if the sheet unregisters during the
 handoff. Stop the follow-up action on `aborted`; the owning surface has gone away.
 
+A page that opens from outside, over whatever is on the screen, calls `dismissAllAndWait()` of
+`useSheetPresentation()` first: a push about a comment opens the video player, and that would present
+under a sheet, where nobody sees it. It closes every sheet that is up, waits until they are gone, and tells
+their owners through `onDisplaced`, or they would open again later.
+
 The BLE device picker keeps its session mounted with `closing: true` after both
 manual and automatic selection. `DevicePickerSheet` waits for dismissal before
 calling `handleClosed` to remove that session. Clearing the session on a device
@@ -375,8 +380,8 @@ work and native QA before claiming that contract works on Android.
 | `presentation`         | Looks like                                           | Use when                                                                                                                                 | Examples                                                                                                       |
 | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | _(none — pushed)_      | Full-screen, slides in from the side, back-navigable | A deep destination, **or** a full-screen interactive board (pan/pinch) where a modal's pan would fight the gestures                      | session detail; `holds` / `zone` / `setters` filters                                                           |
-| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb** and **`post-video`** on a regular-width iPad and on Android (see the worked example) |
-| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb** and **`post-video`** on a phone (each with an opaque backing to read as full-screen) |
+| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb**, **`post-video`** and **`share-video`** on a regular-width iPad and on Android (see the worked example), except a **`post-video`** on Android that opens the photo picker itself |
+| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb**, **`post-video`** and **`share-video`** on a phone (each with an opaque backing to read as full-screen). A **`post-video`** that opens the photo picker itself is one on Android too, and paints its backing once the picker covers it |
 | **`fullScreenModal`**  | Opaque full-screen cover                             | An immersive full-screen flow that is **not** presented over the iOS 26 native tab bar                                                   | no tab-root editing flow; nothing on a phone (`onboarding` moved to `transparentModal` in #5654) |
 
 ### Play drawer section controls
@@ -863,7 +868,7 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
   actions under a primary button.
 - **Errors** go in a slot that is already there: `SheetTopBar`'s `error` with `reserveErrorSlot`,
   or a reserved line under the field. Showing an error never moves a control.
-- **What stays at the bottom.** Composers (`CommentSheet`'s input and Send, Messages style), bottom
+- **What stays at the bottom.** Composers (`CommentSheet`'s input and Send, Messages style, and the one under a video's comments), bottom
   tool palettes (`SprayEditorBottomBar`) and FABs. They are tools, not form actions. The sign-in
   screens keep their submit under the fields for now (to be decided separately). Delete account's
   confirm is the header's trailing action, in red.
@@ -871,6 +876,27 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
   `LogAscentSheet`, whose Attempt / Save stay at the bottom for thumb reach while logging an
   ascent. In a sheet the bar's buttons are `BottomActionButton`: on iOS React Native owns the
   touch, so the focused note field in the same sheet never takes the tap.
+
+## Comments over a playing video
+
+The comments in the video player (`src/components/video-comments/`) are a panel that belongs to the player, not a
+`@expo/ui` bottom sheet. The video has to stay in sight, get smaller with the finger and keep playing, and the
+sheet can't do that on either platform (read in the version we have, SDK 58):
+
+- **Android** draws a Material `ModalBottomSheet` in a window of its own. It dims what is behind it, takes the
+  touches, and hides the player from TalkBack. The wrapper passes nothing on to switch that off.
+- **iOS** could leave the back undimmed with a `presentationBackgroundInteraction` modifier. But the sheet only tells
+  us where it came to rest, so the video can't follow the finger, and on an iPad it is a card in the middle, over the
+  video.
+
+This is for something that plays or moves behind it. Any other list of comments stays in `CommentSheet`. A panel like
+this has to do by itself what a sheet gets for free: Android's Back, the keyboard, the escape gesture and the first
+focus of a screen reader. `CommentsPanel.tsx` has all four, and `use-video-comments.tsx` sends a screen
+reader back to the button afterwards. Sheets that open from it (a report, the rules) are ordinary ones.
+
+The rules sheet is not rendered in the panel but beside the page (`sheet` of `useVideoComments`). The panel can go at any
+moment, with the video, and then the sheet has to get `visible={false}` and slide away. When the tree around an open
+sheet unmounts, nothing tells the native sheet to close.
 
 ## A map inside a sheet
 
@@ -1006,6 +1032,12 @@ focus. The context is fixed by where the screen is registered.
 
 A screen that can only ever be inside the picker (`addBoardRoute('gym_map')`) names the `boards`
 copy directly.
+
+The moderation pages are root modals without a stack of their own, so the queue of reported climbers
+opens a profile through `app/moderation/climber/[userId].tsx`: a root `modal` of its own around the
+same profile, with Close in front (`modalClose` in `ModerationHeader.tsx`). `/users/[userId]` pushed
+there would be a page sheet too, but with no button to leave it. The queue of reported comments does the
+same for a session and a gym (`app/moderation/session/[sessionId].tsx` and `app/moderation/gym/[gym].tsx`).
 
 Sign-in has no copy: from inside the picker `openSignIn(router, stack)`
 (`src/lib/routing/open-sign-in.ts`) calls `router.dismissTo('/auth/login')`, which pops the picker

@@ -1,8 +1,10 @@
 import type { ConnectionContext, CommentEvent } from '@boardsesh/shared-schema';
 import { pubsub } from '../../../pubsub/index';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import { createEagerAsyncIterator } from '../shared/async-iterators';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { SocialEntityTypeSchema } from '../../../validation/schemas';
+import { isThreadOpen } from './comment-target';
 import { canReadDeletedComment, canReadSocialEntity } from '../shared/activity-privacy';
 
 // Derive the allow-list from the shared Zod enum so it can never drift from
@@ -25,7 +27,7 @@ export const socialCommentSubscriptions = {
     ) {
       // Validate inputs to prevent channel injection
       if (!VALID_ENTITY_TYPES.has(entityType)) {
-        throw new Error(`Invalid entity type: ${entityType}`);
+        throw new Error(`Invalid entity type: ${clipForMessage(entityType)}`);
       }
       if (!entityId || entityId.length > MAX_ENTITY_ID_LENGTH) {
         throw new Error('Invalid entity ID');
@@ -33,7 +35,10 @@ export const socialCommentSubscriptions = {
 
       const entityKey = `${entityType}:${entityId}`;
       const viewerId = ctx.isAuthenticated ? ctx.userId : null;
-      if (!(await canReadSocialEntity(entityType, entityId, viewerId))) {
+      const canRead = async () =>
+        (await canReadSocialEntity(entityType, entityId, viewerId)) &&
+        (await isThreadOpen(ctx, { entityType, entityId }));
+      if (!(await canRead())) {
         return;
       }
 
@@ -44,7 +49,7 @@ export const socialCommentSubscriptions = {
       );
 
       for await (const event of asyncIterator) {
-        if (!(await canReadSocialEntity(entityType, entityId, viewerId))) {
+        if (!(await canRead())) {
           return;
         }
         if ('comment' in event && !(await canReadSocialEntity('comment', event.comment.uuid, viewerId))) {
