@@ -85,7 +85,7 @@ describe('an error around a failed request', () => {
   it('has no request left in its stack when the message was changed after it was made', async () => {
     const [cut, replaced] = await Promise.all([refusedWith('FORBIDDEN'), refusedWith('FORBIDDEN')]);
     const request = cut.message.slice(cut.message.indexOf('{"response":'));
-    // Node writes the stack when somebody reads it for the first time, and a phone when the error is made.
+    // The stack is written when somebody first reads it, here and on a phone.
     expect([cut.stack, replaced.stack]).toEqual(Array(2).fill(expect.stringContaining(request)));
     cut.message = cut.message.slice(0, -request.length);
     replaced.message = 'Could not save';
@@ -98,6 +98,33 @@ describe('an error around a failed request', () => {
     const clean = cleaned(wrapper);
     expect(clean.message).toBe('Sync failed');
     expect(clean.stack).toContain('\n    at ');
+  });
+
+  it.each(['FORBIDDEN', 'response', 'input', 'note', 'Error', '{', 'x'])(
+    'has none of it either when the new message is a word of the request: %s',
+    async (word) => {
+      const failed = await refusedWith('FORBIDDEN');
+      const wrapper = new Error(`Sync failed: ${failed.message}`);
+      const overSocket = new GraphQLOperationError([{ message: `${word}\n${NOTE} ${word}\n${NOTE}` }], 'Join');
+      for (const error of [failed, wrapper, overSocket]) {
+        const frames = (error.stack ?? '').split('\n').filter((line) => line.startsWith('    at '));
+        expect(frames.length).toBeGreaterThan(0);
+        error.message = word;
+        expect((cleaned(error).stack ?? '').split('\n').slice(1)).toEqual(frames);
+      }
+    },
+  );
+
+  it('keeps every line that says where, and no line of the message that looks like one', () => {
+    const where = '\n    at join (app.js:1:2)\n    ... skipping 40 frames\n    at drain (app.js:3:4)';
+    const withStack = (message: string, stack: string) =>
+      Object.assign(new GraphQLOperationError([{ message }], 'JoinSession'), { stack });
+    const climbers = `No\n    at ${NOTE}`;
+    const clean = 'GraphQLOperationError: GraphQL JoinSession failed: no code';
+    expect(cleaned(withStack(climbers, `Error: ${climbers}${where}`)).stack).toBe(`${clean}${where}`);
+    expect(cleaned(withStack(climbers, `Error: ${climbers}`)).stack).toBe(clean);
+    // Safari has its own way to write them, without the message.
+    expect(cleaned(withStack(climbers, 'join@app.js:1:2')).stack).toBe('join@app.js:1:2');
   });
 
   it('is the same error when no request is in it, also when it goes round in a circle', () => {

@@ -1,34 +1,36 @@
-import type { AnalyticsEventProperties } from '@boardsesh/analytics';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PostHogOptions } from 'posthog-react-native';
+import { describe, expect, it } from 'vitest';
 import { grantAnalyticsForTest } from '../../../test/consent-fixture';
 import { answered, PRIVATE, refusedWith } from '../graphql/__tests__/helpers/failing-server';
-
-const capture = vi.hoisted(() => vi.fn<(name: string, properties: AnalyticsEventProperties) => void>());
-vi.mock('../posthog-client', () => ({
-  getPostHogClient: () => ({ capture, getSessionId: () => 'session' }),
-  registerAppSuperProperties: vi.fn(),
-  clearPosthogQueues: vi.fn(),
-  applyPosthogConsent: async () => {},
-  subscribePosthogInitialized: () => () => {},
-}));
-
-import { track } from '../analytics';
 import { errorTextForAnalytics } from '../analytics-error-text';
+import { buildPostHogOptions } from '../posthog-client';
 
-const CLEAN = 'GraphQL ReportClimber failed: INTERNAL_SERVER_ERROR';
+type BeforeSend = Extract<NonNullable<PostHogOptions['before_send']>, (...args: never[]) => unknown>;
+type Event = NonNullable<Parameters<BeforeSend>[0]>;
 
-beforeEach(() => {
+/** What the SDK sends, for each event it has: ours, its own, and what it knows about a person. */
+const sent = (event: Partial<Event>) => {
   grantAnalyticsForTest();
-  capture.mockClear();
-});
+  const beforeSend = buildPostHogOptions('https://posthog.test').before_send as BeforeSend;
+  return beforeSend({ uuid: 'a', event: 'Something Failed', properties: {}, ...event } as Event);
+};
 
 describe('an analytics event about a failed request', () => {
   it('has the operation and the code, and not the request', async () => {
     const { message } = await refusedWith('INTERNAL_SERVER_ERROR');
-    track('Something Failed', { errorMessage: message, stage: 'manifest', attempt: 2, lockSource: null });
-    const [, sent] = capture.mock.calls[0];
-    expect(sent).toMatchObject({ errorMessage: CLEAN, stage: 'manifest', attempt: 2, lockSource: null });
-    expect(JSON.stringify(sent)).not.toMatch(PRIVATE);
+    const event = sent({
+      properties: { errorMessage: message, stage: 'manifest', attempt: 2 },
+      $set: { last_error: `Sync failed: ${message}` },
+    });
+    expect(event).toMatchObject({
+      properties: {
+        errorMessage: 'GraphQL ReportClimber failed: INTERNAL_SERVER_ERROR',
+        stage: 'manifest',
+        attempt: 2,
+      },
+      $set: { last_error: 'Sync failed: GraphQL ReportClimber failed: INTERNAL_SERVER_ERROR' },
+    });
+    expect(JSON.stringify(event)).not.toMatch(PRIVATE);
   });
 
   it('has none of it either when the text is cut before it gets to the request', async () => {
@@ -38,4 +40,14 @@ describe('an analytics event about a failed request', () => {
     );
     expect(errorTextForAnalytics(new Error('Could not open /dev/ttyUSB0'))).toBe('Could not open <path>');
   });
+});
+
+it('leaves any other event as it is', () => {
+  const event = {
+    uuid: 'a',
+    event: 'Climb Viewed',
+    properties: { climb: 'x', none: null, zero: 0, off: false, empty: '', flags: ['a', 'b'], nested: { deep: [1] } },
+    timestamp: new Date(0),
+  } as unknown as Event;
+  expect(sent(event)).toEqual(event);
 });
