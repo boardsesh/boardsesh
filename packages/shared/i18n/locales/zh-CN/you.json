@@ -583,7 +583,8 @@
       },
       "edit": {
         "sections": "编辑板块",
-        "description": "选择个人主页显示的内容及顺序。"
+        "description": "选择个人主页显示的内容及顺序。",
+        "footnote": "隐藏板块只会改变你自己看到的内容。"
       },
       "detail": {
         "emptyTitle": "这里还没有内容",

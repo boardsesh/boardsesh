@@ -2798,43 +2798,71 @@
     {
       "idx": 399,
       "version": "7",
-      "when": 1798176589514,
-      "tag": "0399_climb_video_likes",
+      "when": 1798180464254,
+      "tag": "0399_referral_milestones",
       "breakpoints": true
     },
     {
       "idx": 400,
       "version": "7",
-      "when": 1798176673969,
-      "tag": "0400_climb_video_watches",
+      "when": 1798180627402,
+      "tag": "0400_contribution_points_ledger",
       "breakpoints": true
     },
     {
       "idx": 401,
       "version": "7",
-      "when": 1798181441223,
-      "tag": "0401_notification_comment_indexes",
+      "when": 1798180668636,
+      "tag": "0401_contribution_points_triggers",
       "breakpoints": true
     },
     {
       "idx": 402,
       "version": "7",
-      "when": 1798182193904,
-      "tag": "0402_comment_reports",
+      "when": 1798180709794,
+      "tag": "0402_contribution_referral_guards",
       "breakpoints": true
     },
     {
       "idx": 403,
       "version": "7",
-      "when": 1798184311179,
-      "tag": "0403_climb_video_feed_index",
+      "when": 1798188483660,
+      "tag": "0403_climb_video_likes",
       "breakpoints": true
     },
     {
       "idx": 404,
       "version": "7",
-      "when": 1798184472090,
-      "tag": "0404_climb_video_comment_notices",
+      "when": 1798188484660,
+      "tag": "0404_climb_video_watches",
+      "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1798188485660,
+      "tag": "0405_notification_comment_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1798188486660,
+      "tag": "0406_comment_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798188487660,
+      "tag": "0407_climb_video_feed_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1798188548604,
+      "tag": "0408_climb_video_comment_notices",
       "breakpoints": true
     }
   ]

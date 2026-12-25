@@ -1,3 +1,4 @@
+import { referralQueries, referralMutations } from './referrals';
 import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
@@ -37,6 +38,8 @@ import { userMutations } from './users/mutations';
 import { userDataExportQueries, userDataExportMutations } from './users/data-export';
 import { analyticsConsentQueries, analyticsConsentMutations } from './users/analytics-consent';
 import { logbookImportQueries, logbookImportMutations } from './users/logbook-import';
+import { contributionQueries } from './contributions/queries';
+import { contributionStandingFields, publicContributionStandingFields } from './contributions/public-standing';
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
@@ -183,6 +186,7 @@ export const resolvers = {
     ...userDataExportQueries,
     ...analyticsConsentQueries,
     ...logbookImportQueries,
+    ...contributionQueries,
     ...favoriteQueries,
     ...favoriteClimbsQuery,
     ...climbLaterQueries,
@@ -197,6 +201,7 @@ export const resolvers = {
     ...socialVoteQueries,
     ...socialBoardQueries,
     ...friendsBoardsQueries,
+    ...referralQueries,
     ...adminBoardQueries,
     ...boardDiscoveryQueries,
     ...communityStatsQueries,
@@ -287,6 +292,7 @@ export const resolvers = {
     ...socialCommentMutations,
     ...socialVoteMutations,
     ...socialBoardMutations,
+    ...referralMutations,
     ...adminBoardMutations,
     ...socialGymMutations,
     ...gymReportingSettingsMutations,
@@ -345,7 +351,8 @@ export const resolvers = {
 
   ...boardSessionPrivacyResolvers,
   UserBoard: { ...boardSessionPrivacyResolvers.UserBoard, ...userBoardSetupSourceResolvers },
-  PublicUserProfile: { ...privacyProfileFields, ...userBlockProfileFields },
+  PublicUserProfile: { ...privacyProfileFields, ...userBlockProfileFields, ...publicContributionStandingFields },
+  ContributionStanding: contributionStandingFields,
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
   DiscoverablePlaylist: discoverablePlaylistFieldResolvers,

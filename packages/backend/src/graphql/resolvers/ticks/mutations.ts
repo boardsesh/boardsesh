@@ -30,6 +30,7 @@ import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-cl
 import { describeNewBetaLink, validateAndEnrichBetaLinkInsert, type BetaLinkInsertPlan } from './beta-link-insert';
 import { deleteTickSocialRows } from './tick-social-cleanup';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
+import { insertUserBetaLink } from './insert-beta-link';
 import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
 import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
 import { resolveClimbCatalogPresence } from '../../../db/queries/climbs';
@@ -1307,6 +1308,7 @@ export const tickMutations = {
             createdTick.uuid,
             validatedInput.privacy.audience,
             validatedInput.privacy.privacyRevision,
+            true,
           );
         }
 
@@ -1342,20 +1344,17 @@ export const tickMutations = {
         // (i.e. it wasn't a same-climb dup we silently skipped). The
         // (boardType, climbUuid, link) PK makes re-submission idempotent.
         if (newLink) {
-          await tx
-            .insert(dbSchema.boardBetaLinks)
-            .values({
-              boardType: validatedInput.boardType,
-              climbUuid,
-              ...newLink,
-              tickUuid: createdTick.uuid,
-              boardId: createdTick.boardId,
-              // Open the beta video at the angle where the climber logged it.
-              angle: validatedInput.angle,
-              createdAt: now,
-              createdByUserId: userId,
-            })
-            .onConflictDoNothing();
+          await insertUserBetaLink(tx, {
+            boardType: validatedInput.boardType,
+            climbUuid,
+            ...newLink,
+            tickUuid: createdTick.uuid,
+            boardId: createdTick.boardId,
+            // Open the beta video at the angle where the climber logged it.
+            angle: validatedInput.angle,
+            createdAt: now,
+            createdByUserId: userId,
+          });
         }
 
         // Group this climb into the session it belongs to, inside the same
@@ -1536,20 +1535,16 @@ export const tickMutations = {
             }
             tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
           }
-          const [inserted] = await tx
-            .insert(dbSchema.boardBetaLinks)
-            .values({
-              boardType: validated.boardType,
-              climbUuid: validated.climbUuid,
-              ...newLink,
-              tickUuid: tickContext.tickUuid,
-              boardId: tickContext.boardId,
-              angle: tickContext.angle,
-              createdAt: now,
-              createdByUserId: userId,
-            })
-            .onConflictDoNothing()
-            .returning({ link: dbSchema.boardBetaLinks.link });
+          const inserted = await insertUserBetaLink(tx, {
+            boardType: validated.boardType,
+            climbUuid: validated.climbUuid,
+            ...newLink,
+            tickUuid: tickContext.tickUuid,
+            boardId: tickContext.boardId,
+            angle: tickContext.angle,
+            createdAt: now,
+            createdByUserId: userId,
+          });
           if (inserted && validated.privacy) {
             await setContentPrivacy(
               tx,

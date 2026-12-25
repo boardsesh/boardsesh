@@ -1,0 +1,71 @@
+{
+  "title": "Einladungen",
+  "username": "Boardsesh-Benutzername",
+  "message": "Komm zu meiner Crew auf Boardsesh! {{link}}",
+  "qr": "Dein persönlicher Einladungs-QR-Code",
+  "thanks": "Einladung bestätigt",
+  "privacy": "Wer dich eingeladen hat, sieht die Anzahl der Anmeldungen und Aktivitäten. Dein Name und deine Boulder bleiben hier privat. Bei nur einer Anmeldung kann deine Aktivität erkennbar sein.",
+  "who": "Wer hat dich eingeladen?",
+  "search": "Creator*in suchen oder genauen Code eingeben",
+  "unavailable": "Einladung nicht bestätigt. Prüfe den Namen und versuch es noch mal.",
+  "creator": "@{{handle}} auswählen",
+  "claimHint": "In den ersten 24 Stunden nach der Anmeldung kannst du in den Einstellungen eine Einladung hinzufügen. Die Bestätigung ist endgültig.",
+  "credit": "{{name}} bestätigen",
+  "confirm": "Einladung bestätigen",
+  "skip": "Überspringen",
+  "crew": "Deine Crew",
+  "target": {
+    "signup": "Anmeldungen",
+    "activation": "Aktiv",
+    "retention": "Zurückgekehrt"
+  },
+  "unlock": "Ab 5 Anmeldungen siehst du die Aktivität.",
+  "qualification": "Wer in 7 Tagen das Board beleuchtet oder einen Versuch oder eine Begehung einträgt, zählt als aktiv. Eine Rückkehr zählt ab 24 Stunden danach und innerhalb von 28 Tagen ab Anmeldung.",
+  "achievements": "Erfolge",
+  "achievement": {
+    "firstInvite": "Erste Einladung · Anmeldungen",
+    "communityBuilder": "Community-Aufbau · Einladungen, die dir Punkte bringen",
+    "crewBuilder": "Crew-Aufbau · Aktiv",
+    "regularCrew": "Stammcrew · Zurückgekehrt",
+    "ambassador": "Botschafter*in · Aktiv"
+  },
+  "contribution": "Deine Einladungen werden erfasst. Beitragspunkte sind noch nicht verfügbar.",
+  "contributionFootnote": "Jeden Monat bringen dir die ersten {{full}} eingeladenen Personen, die mit dem Klettern anfangen, je {{activation}} Punkte und {{retention}} weitere, wenn sie zurückkommen. Die ersten Punkte kommen {{activationDays}} Tage nach der Anmeldung, die Punkte fürs Zurückkommen nach {{retentionDays}} Tagen.",
+  "seeYourPoints": "Deine Punkte ansehen",
+  "deal": "Partnerschaft · @{{handle}}",
+  "dealStatus": {
+    "active": "Aktiv",
+    "scheduled": "Geplant",
+    "ended": "Beendet",
+    "expired": "Abgelaufen"
+  },
+  "budget": "{{paid}} von {{budget}} ausgezahlt",
+  "milestone": "{{target}} · {{reward}}",
+  "recurring": "{{target}} · {{reward}} je {{interval}}, bis {{limit}}",
+  "bonuses": "Prämien",
+  "status": {
+    "pending": "Prüfung ausstehend",
+    "held": "Zurückgestellt",
+    "approved": "Genehmigt",
+    "rejected": "Abgelehnt",
+    "paid": "Ausgezahlt"
+  },
+  "saved": "Benutzername gespeichert",
+  "invite": "Lade deine Crew ein",
+  "share": "Einladung teilen",
+  "taken": "Der Name ist nicht verfügbar. Versuch einen anderen oder probiere es später noch mal.",
+  "nameHint": "Verwende 7–32 Buchstaben (a–z) oder Ziffern. Deine alten Einladungen bleiben gültig.",
+  "cancel": "Abbrechen",
+  "save": "Speichern",
+  "change": "Benutzernamen ändern",
+  "choose": "Benutzernamen wählen",
+  "alerts": "Einladungsmitteilungen",
+  "alertHint": "Erhalte Push-Mitteilungen zu Erfolgen und Prämien. Du kannst deine Auswahl hier jederzeit ändern.",
+  "alert": {
+    "reminders": "Bei 50 % und 80 % erinnern",
+    "celebrations": "Bei erreichten Zielen benachrichtigen"
+  },
+  "permission": "Prüfe die Mitteilungsberechtigungen und versuch es noch mal.",
+  "failed": "Einladungen konnten nicht aktualisiert werden. Prüfe deine Verbindung.",
+  "retry": "Erneut versuchen"
+}

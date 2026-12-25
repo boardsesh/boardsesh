@@ -1,5 +1,7 @@
 'use client';
 
+import ReferralPrompt from '@/app/components/referrals/referral-prompt';
+
 import ConsentSettingsCard from '@/app/components/consent/consent-settings-card';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Box from '@mui/material/Box';
@@ -213,6 +215,7 @@ export default function SettingsPageContent({
           {t('signOut')}
         </Button>
         <ConsentSettingsCard />
+        <ReferralPrompt settings />
         <MuiDivider sx={{ my: 2 }} />
         <AccountEmailSection
           key={viewer}
