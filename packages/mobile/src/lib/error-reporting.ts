@@ -16,8 +16,8 @@ import {
   readGraphqlValidationFailedMessage,
 } from './graphql/extract-error-message';
 
-/** The mutation in `@boardsesh/graphql/operations/climb-video-watches`, by the name in its document. */
-const SAVE_WATCHES = 'SaveClimbVideoWatches';
+/** The mutations in `@boardsesh/graphql/operations/climb-video-watches`, by the names in their documents. */
+const WATCH_MUTATIONS = ['SaveClimbVideoWatches', 'SetVideoWatchHistory', 'ClearClimbVideoWatches'];
 
 // Re-exported so the public reporting surface (`{ ErrorReportContext }` from
 // './error-reporting') is unchanged; the type itself lives in './sentry' to keep
@@ -26,13 +26,15 @@ export type { ErrorReportContext };
 
 /**
  * A request of graphql-request that fails carries all it sent, in its message too: here every video this
- * climber just watched. Nothing about their watch history goes to error tracking.
+ * climber just watched, or that they wanted it forgotten. None of that goes to error tracking.
  */
 function tellsWhatTheyWatched(error: unknown): boolean {
   const { cause } = (error ?? {}) as { cause?: unknown };
   return [error, cause].some((each) => {
     const { message, request } = (each ?? {}) as { message?: unknown; request?: { query?: unknown } };
-    return [each, message, request?.query].some((text) => typeof text === 'string' && text.includes(SAVE_WATCHES));
+    return [each, message, request?.query].some(
+      (text) => typeof text === 'string' && WATCH_MUTATIONS.some((name) => text.includes(name)),
+    );
   });
 }
 
@@ -41,7 +43,8 @@ function tellsWhatTheyWatched(error: unknown): boolean {
  * either destination that is inactive. The optional context lets callers attach
  * triage data such as source, board path, or HTTP status.
  *
- * Neither hears about a failed send of what a climber watched, whoever reports it.
+ * Neither hears about a failed send of what a climber watched, nor about a failed switch or Clear of it, whoever
+ * reports it.
  *
  * Both destinations hang off this one funnel deliberately. Everything the
  * filters in `reportHandledError` already dropped (cancellations, expected auth

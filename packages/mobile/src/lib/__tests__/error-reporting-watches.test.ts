@@ -1,6 +1,11 @@
 import { ClientError } from 'graphql-request';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLEAR_CLIMB_VIDEO_WATCHES, SAVE_CLIMB_VIDEO_WATCHES } from '@boardsesh/graphql/operations/climb-video-watches';
+import {
+  CLEAR_CLIMB_VIDEO_WATCHES,
+  GET_VIDEO_WATCH_HISTORY,
+  SAVE_CLIMB_VIDEO_WATCHES,
+  SET_VIDEO_WATCH_HISTORY,
+} from '@boardsesh/graphql/operations/climb-video-watches';
 
 const { told } = vi.hoisted(() => ({ told: [] as unknown[] }));
 vi.mock('react-native', () => ({
@@ -34,6 +39,8 @@ const failures: [string, unknown][] = [
     refused(SAVE_CLIMB_VIDEO_WATCHES, 200, [{ message: 'Slow down', extensions: { code: 'RATE_LIMITED' } }]),
   ],
   ['an error around it', new Error('Failed', { cause: refused(SAVE_CLIMB_VIDEO_WATCHES, 500, SERVER_FAULT) })],
+  ['a switch that did not turn', refused(SET_VIDEO_WATCH_HISTORY, 500, SERVER_FAULT)],
+  ['a Clear that did not clear', refused(CLEAR_CLIMB_VIDEO_WATCHES, 500, SERVER_FAULT)],
   ['only its words', new Error(refused(SAVE_CLIMB_VIDEO_WATCHES, 500, SERVER_FAULT).message)],
 ];
 
@@ -41,7 +48,7 @@ beforeEach(() => {
   told.length = 0;
 });
 
-describe('a failed send of what a climber watched', () => {
+describe('a failure of what a climber watched', () => {
   it.each(failures)('is told to nobody: %s', (_name, failure) => {
     reportHandledError(failure);
     reportError(failure);
@@ -56,7 +63,7 @@ describe('a failed send of what a climber watched', () => {
   });
 
   it('hides no other failure', () => {
-    reportHandledError(refused(CLEAR_CLIMB_VIDEO_WATCHES, 500, SERVER_FAULT));
+    reportHandledError(refused(GET_VIDEO_WATCH_HISTORY, 500, SERVER_FAULT));
     expect(told).toHaveLength(2);
   });
 });
