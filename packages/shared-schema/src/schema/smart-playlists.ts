@@ -14,10 +14,11 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
   - FIVE_STARS: climbs the user has rated 5/5
   - MOST_REPEATED: climbs the user has logged the most attempts on
   - PROJECTS: climbs with the most attempts that have never been sent
-  - LIKED_CLIMBS: climbs the user has favourited
-  - CLIMB_LATER: climbs the user saved for later and has not flashed or sent
-    since. Private to that user: anyone else gets an empty list. It is never in
-    mySmartPlaylistCounts, since apps from before it cannot read the value.
+  - CLIMB_LATER: every climb the user favourited, newest first, sent or not.
+    Private to that user: anyone else gets an empty list. It is never in
+    mySmartPlaylistCounts, since apps from before it cannot read the value:
+    LIKED_CLIMBS there is its count.
+  - LIKED_CLIMBS: the same list, under the name older apps ask for. As private.
 
   Recommendations (ranked within climbs that fit the user's biggest board,
   excluding ones they've already sent):
@@ -98,16 +99,16 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
     "Active board's comma-separated set IDs, for the view's active-board filters. Needs activeBoardName."
     activeSetIds: String
     """
-    Sort and filters, on the logbook lists only (FIVE_STARS, MOST_REPEATED,
-    PROJECTS, LIKED_CLIMBS, CLIMB_LATER). The RECOMMENDED_* lists are already ranked for the
-    climber and reject a view with BAD_USER_INPUT. Omitted means the list's own
-    order with no filter. The position sort is the list's own order: latest
-    five-star climb first, most attempts first, or most recently liked or saved
-    first. added is when the climb entered the list where the list records it (the
-    like on LIKED_CLIMBS, the save on CLIMB_LATER), and the list's own order
-    elsewhere. Grades and stats read the angle each row displays: activeAngle on
-    activeBoardName's board type, else the angle the climb was saved at on
-    CLIMB_LATER, else the most-ascended angle (the lower angle on a tie).
+    Sort and filters, on the logbook lists and Climb later only (FIVE_STARS,
+    MOST_REPEATED, PROJECTS, CLIMB_LATER, LIKED_CLIMBS). The RECOMMENDED_* lists
+    are already ranked for the climber and reject a view with BAD_USER_INPUT.
+    Omitted means the list's own order with no filter. The position sort is the
+    list's own order: latest five-star climb first, most attempts first, or most
+    recently saved first. added is when the climb entered the list where the list
+    records it (the save on Climb later), and the list's own order elsewhere.
+    Grades and stats read the angle each row displays: activeAngle on
+    activeBoardName's board type, else the angle the climb was saved at on Climb
+    later, else the most-ascended angle (the lower angle on a tie).
     """
     view: PlaylistClimbViewInput
     "Page number"

@@ -23,10 +23,18 @@ import {
 // Climb later (`climb-later/smart-list.ts`) each bring their own rows.
 
 // Logbook-derived smart playlists (computed from the user's own ticks).
-export type LogbookPlaylistType = 'FIVE_STARS' | 'MOST_REPEATED' | 'PROJECTS' | 'LIKED_CLIMBS';
+export type LogbookPlaylistType = 'FIVE_STARS' | 'MOST_REPEATED' | 'PROJECTS';
+/**
+ * The climber's favourites, private to them. `LIKED_CLIMBS` is what apps from
+ * before the list was renamed ask for: the same climbs in the same order.
+ */
+export type ClimbLaterPlaylistType = 'CLIMB_LATER' | 'LIKED_CLIMBS';
 // Catalog-derived recommendations (computed for the user's board) share the
 // same query envelope but a different candidate source.
-export type SmartPlaylistType = LogbookPlaylistType | RecommendationType | 'CREATED_CLIMBS' | 'CLIMB_LATER';
+export type SmartPlaylistType = LogbookPlaylistType | ClimbLaterPlaylistType | RecommendationType | 'CREATED_CLIMBS';
+
+export const isClimbLaterPlaylistType = (type: string): type is ClimbLaterPlaylistType =>
+  type === 'CLIMB_LATER' || type === 'LIKED_CLIMBS';
 
 export type SmartPlaylistMeta = {
   type: SmartPlaylistType;

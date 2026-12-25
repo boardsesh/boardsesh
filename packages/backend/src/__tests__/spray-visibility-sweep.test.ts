@@ -2693,8 +2693,6 @@ describe('private spray social references and anonymous aggregates', () => {
   it('excludes deleted spray smart refs and retains the author’s live climb counts', async () => {
     const document =
       'query Privacy($input: GetSmartPlaylistInput!) { smartPlaylist(input: $input) { totalCount hasMore meta { climbCount } climbs { uuid } } }';
-    const saves = [world.climbUuid, deletedSprayUuid].map((climbUuid) => ({ climbUuid, userId: OWNER }));
-    await db.insert(dbSchema.userClimbLater).values(saves.map((saved) => ({ ...saved, boardType: 'spray' })));
     for (const type of ['FIVE_STARS', 'LIKED_CLIMBS', 'CLIMB_LATER']) {
       const input = { type, userId: OWNER, boardName: 'spray' };
       for (const ctx of [ctxFor(null), ctxFor(STRANGER), { ...ctxFor(OWNER), isAuthenticated: false }]) {

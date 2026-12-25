@@ -1899,9 +1899,10 @@ input RemoveFavoriteInput {
 # Climb Later Types
 # ============================================
 
+# The list is the climber's favourites: addFavorite and removeFavorite write it.
+
 """
-Input for saving a climb to climb later (idempotent, sync-safe). One save per
-climb: angle and mirror say how it was seen, and are not part of its identity.
+Input for addClimbLater, which writes a favourite.
 """
 input AddClimbLaterInput {
   "Board type of the climb"
@@ -1910,29 +1911,21 @@ input AddClimbLaterInput {
   climbUuid: String!
   "The wall angle the climb was seen at, when known"
   angle: Int
-  "Whether the climb was seen mirrored. Defaults to false."
+  "Ignored: a favourite holds no mirror."
   isMirror: Boolean
-  """
-  When the climber saved it, ISO-8601. Sent by a queued offline save, so a send
-  logged since then still takes the climb off. A time in the future counts as
-  now, and one before 2016 is refused. Omitted means now.
-  """
+  "Ignored: a favourite holds the time it reached the server. Refused before 2016."
   savedAt: String
 }
 
 """
-Input for taking a climb off the Climb later list (idempotent, sync-safe).
+Input for removeClimbLater, which removes a favourite.
 """
 input RemoveClimbLaterInput {
   "Board type of the climb"
   boardType: String!
   "Climb UUID to remove. Every duplicate of the climb goes with it."
   climbUuid: String!
-  """
-  The savedAt of the save being removed, ISO-8601: what was read from the list,
-  not the time of the tap. A save made later, on another phone, then stays.
-  Omitted removes the climb whenever it was saved.
-  """
+  "Ignored. Refused before 2016."
   savedAt: String
 }
 
@@ -1946,51 +1939,116 @@ type ClimbLaterEntry {
   climbUuid: String!
   "The wall angle it was saved at, when known"
   angle: Int
-  "Whether it was saved mirrored"
+  "Always false: a favourite holds no mirror."
   isMirror: Boolean!
-  "When it was last saved, ISO-8601"
+  "When it was saved, ISO-8601"
   savedAt: String!
+  "Whether the caller has a flash or send of the climb in their logbook, at any angle, at any time"
+  isSent: Boolean!
+  """
+  The climbs that were saved to put this one on the list: itself, a duplicate of
+  it, or several. Each of them reads as saved.
+  """
+  savedUuids: [String!]!
+}
+
+"""
+What clearing the caller's Climb later list would take off, for the confirm.
+"""
+type ClimbLaterClearPreview {
+  "Climbs on the list"
+  climbCount: Int!
+  "How many of them are sent"
+  sentCount: Int!
+  """
+  The save time of the newest climb counted, for clearClimbLaterList: a climb
+  saved after this answer is never cleared. Null when the list is empty.
+  """
+  savedBefore: String
+}
+
+"""
+Which climbs clearClimbLaterList takes off.
+"""
+enum ClimbLaterClearScope {
+  ALL
+  SENT
+}
+
+"""
+Input for clearing the caller's Climb later list.
+"""
+input ClearClimbLaterListInput {
+  "Every climb, or only the sent ones. The server decides which are sent."
+  scope: ClimbLaterClearScope!
+  "ClimbLaterClearPreview.savedBefore, exactly as it was sent"
+  savedBefore: String!
+}
+
+"""
+A climb clearClimbLaterList took off, by its canonical climb.
+"""
+type ClearedClimbLaterClimb {
+  "Board type of the climb"
+  boardType: String!
+  "Climb UUID"
+  climbUuid: String!
+}
+
+"""
+What clearClimbLaterList took off.
+"""
+type ClearClimbLaterListResult {
+  "The climbs taken off"
+  removed: [ClearedClimbLaterClimb!]!
 }
 
 extend type Query {
   """
-  The climbs on the caller's own Climb later list, newest save first. Every
-  save is returned: a climber can hold at most 5,000. A climb they flashed or
-  sent after saving it, at any angle, is left out, and so is one they can no
-  longer read. Requires authentication.
+  The climbs on the caller's own Climb later list, which is every climb they
+  favourited, newest first. A climb they sent stays on it, with isSent. One they
+  can no longer read is left out. Not paged. Requires authentication.
   """
   myClimbLater: [ClimbLaterEntry!]!
 
   """
-  Offline sync pull: the authenticated user's Climb later saves changed since
-  the cursor, those of climbs sent since included. Same shape as syncFavorites.
+  How many climbs clearing the caller's Climb later list would take off, now.
+  Requires authentication. At most 60 a minute.
+  """
+  climbLaterClearPreview: ClimbLaterClearPreview!
+
+  """
+  Offline sync pull of the store from before Climb later held the caller's
+  favourites. Nothing writes it any more. Same shape as syncFavorites.
   """
   syncClimbLater(cursor: SyncCursorInput, limit: Int! = 500): SyncResult!
+    @deprecated(reason: "Pull syncFavorites, which holds every climb this did.")
 }
 
 extend type Mutation {
   """
-  Save a climb to climb later. Idempotent, so the offline mutation queue can
-  safely retry: a climb already saved takes the angle, mirror and savedAt of
-  the latest save, and an older save arriving late changes nothing. A climber
-  with 5,000 saves is refused a new climb with CLIMB_LATER_FULL, and can still
-  save one of those again. Always returns true. At most 120 a minute.
+  addFavorite, under the name test builds and writes still waiting on a phone
+  know it by. Always returns true. At most 120 a minute.
   """
-  addClimbLater(input: AddClimbLaterInput!): Boolean!
+  addClimbLater(input: AddClimbLaterInput!): Boolean! @deprecated(reason: "Use addFavorite.")
 
   """
-  Take a climb off the Climb later list. Idempotent: a climb that is not on it
-  is a no-op. Always returns true. At most 120 a minute.
+  removeFavorite, for the same writes. Always returns true. At most 120 a minute.
   """
-  removeClimbLater(input: RemoveClimbLaterInput!): Boolean!
+  removeClimbLater(input: RemoveClimbLaterInput!): Boolean! @deprecated(reason: "Use removeFavorite.")
 
   """
-  Take every climb saved at or before savedBefore (ISO-8601) off the Climb
-  later list, on every board. A climb saved after the climber looked at the
-  list stays. Returns how many saves were removed, including those of climbs
-  sent since. At most 10 a minute.
+  Always refused, with CLIENT_UPDATE_REQUIRED. The builds that send it asked the
+  climber about far fewer climbs than the list now holds.
   """
-  clearClimbLater(savedBefore: String!): Int!
+  clearClimbLater(savedBefore: String!): Int! @deprecated(reason: "Use clearClimbLaterList.")
+
+  """
+  Take every climb, or only the sent ones, off the caller's Climb later list, on
+  every board. This deletes their favourites. A climb saved after savedBefore
+  stays, and so does one the list does not show. At most 10 a minute.
+  """
+  clearClimbLaterList(input: ClearClimbLaterListInput!): ClearClimbLaterListResult!
 }
 
 extend type Query {
@@ -4211,7 +4269,7 @@ playlistId, or a logbook smart list with smartType and userId.
 input PlaylistSettersInput {
   "User playlist ID. Omit for a smart list."
   playlistId: ID
-  "Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS, LIKED_CLIMBS or the caller's own CLIMB_LATER. A recommendation is rejected."
+  "Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS or the caller's own CLIMB_LATER (also LIKED_CLIMBS, its old name). A recommendation is rejected."
   smartType: SmartPlaylistType
   "Whose smart list, with smartType"
   userId: ID
@@ -4534,10 +4592,11 @@ Logbook-derived:
 - FIVE_STARS: climbs the user has rated 5/5
 - MOST_REPEATED: climbs the user has logged the most attempts on
 - PROJECTS: climbs with the most attempts that have never been sent
-- LIKED_CLIMBS: climbs the user has favourited
-- CLIMB_LATER: climbs the user saved for later and has not flashed or sent
-  since. Private to that user: anyone else gets an empty list. It is never in
-  mySmartPlaylistCounts, since apps from before it cannot read the value.
+- CLIMB_LATER: every climb the user favourited, newest first, sent or not.
+  Private to that user: anyone else gets an empty list. It is never in
+  mySmartPlaylistCounts, since apps from before it cannot read the value:
+  LIKED_CLIMBS there is its count.
+- LIKED_CLIMBS: the same list, under the name older apps ask for. As private.
 
 Recommendations (ranked within climbs that fit the user's biggest board,
 excluding ones they've already sent):
@@ -4618,16 +4677,16 @@ input GetSmartPlaylistInput {
   "Active board's comma-separated set IDs, for the view's active-board filters. Needs activeBoardName."
   activeSetIds: String
   """
-  Sort and filters, on the logbook lists only (FIVE_STARS, MOST_REPEATED,
-  PROJECTS, LIKED_CLIMBS, CLIMB_LATER). The RECOMMENDED_* lists are already ranked for the
-  climber and reject a view with BAD_USER_INPUT. Omitted means the list's own
-  order with no filter. The position sort is the list's own order: latest
-  five-star climb first, most attempts first, or most recently liked or saved
-  first. added is when the climb entered the list where the list records it (the
-  like on LIKED_CLIMBS, the save on CLIMB_LATER), and the list's own order
-  elsewhere. Grades and stats read the angle each row displays: activeAngle on
-  activeBoardName's board type, else the angle the climb was saved at on
-  CLIMB_LATER, else the most-ascended angle (the lower angle on a tie).
+  Sort and filters, on the logbook lists and Climb later only (FIVE_STARS,
+  MOST_REPEATED, PROJECTS, CLIMB_LATER, LIKED_CLIMBS). The RECOMMENDED_* lists
+  are already ranked for the climber and reject a view with BAD_USER_INPUT.
+  Omitted means the list's own order with no filter. The position sort is the
+  list's own order: latest five-star climb first, most attempts first, or most
+  recently saved first. added is when the climb entered the list where the list
+  records it (the save on Climb later), and the list's own order elsewhere.
+  Grades and stats read the angle each row displays: activeAngle on
+  activeBoardName's board type, else the angle the climb was saved at on Climb
+  later, else the most-ascended angle (the lower angle on a tie).
   """
   view: PlaylistClimbViewInput
   "Page number"

@@ -13,10 +13,11 @@ import { OfflineWriteObservationSchema } from '../validation/schemas/offline-wri
 import {
   clearClimbLaterFixtures,
   ctxFor,
+  heart,
   listed,
+  oldStoreSave,
   OWNER,
   PRIVATE_WALL,
-  remove,
   resetClimbLaterFixtures,
   save,
   seedClimb,
@@ -24,6 +25,7 @@ import {
   STRANGER,
   tick,
   tombstones,
+  unsave,
   WALL_CLIMB,
 } from './climb-later-fixtures';
 
@@ -37,60 +39,55 @@ beforeEach(resetClimbLaterFixtures);
 afterAll(clearClimbLaterFixtures);
 
 const pull = (cursor: SyncCursorInput | null = null, limit = 500, userId = OWNER) =>
-  syncQueries.syncClimbLater(undefined, { cursor, limit }, ctxFor(userId)) as Promise<SyncResult>;
+  syncQueries.syncFavorites(undefined, { cursor, limit }, ctxFor(userId)) as Promise<SyncResult>;
 type PulledSave = Record<string, unknown> & { climb_uuid: string };
 const pulled = (page: SyncResult) => page.documents as PulledSave[];
 
-describe('syncClimbLater', () => {
-  it('sends every save of the caller as stored: duplicates, sent and hidden climbs too', async () => {
-    await save({ climbUuid: 'cl-a-old', angle: 25, isMirror: true, savedAt: SAVED });
-    await save({ climbUuid: 'cl-b', savedAt: SAVED });
+describe('syncFavorites', () => {
+  it('sends every favourite of the caller as stored: angles, duplicates, sent and hidden climbs too', async () => {
+    await heart({ climbUuid: 'cl-a-old', angle: 25, at: SAVED });
+    await heart({ climbUuid: 'cl-b', angle: 40, at: SAVED });
+    await heart({ climbUuid: 'cl-b', angle: 0, at: SAVED });
+    await heart({ climbUuid: WALL_CLIMB, boardType: 'spray', at: SAVED });
     await tick({ uuid: 'cl-tick', climbUuid: 'cl-b', climbedAt: AFTER });
     await save({ climbUuid: 'cl-c' }, STRANGER);
 
-    const documents = pulled(await pull());
-    expect(documents.map((row) => row.climb_uuid)).toEqual(['cl-a-old', 'cl-b']);
-    expect(documents[0]).toMatchObject({
-      board_type: 'kilter',
-      angle: 25,
-      is_mirror: true,
-      saved_at: SAVED,
+    const favorite = (climbUuid: string, angle: number, boardName = 'kilter') => ({
+      board_name: boardName,
+      climb_uuid: climbUuid,
+      angle,
       user_id: OWNER,
+      created_at: '2026-03-03T10:00:00.12Z',
+      updated_at: '2026-03-03T10:00:00.12Z',
     });
-    expect(documents[0]).toHaveProperty('updated_at');
-  });
-
-  it('pages a burst of saves that share a time, and sends a climb again when it is saved again', async () => {
-    await db.execute(sql`
-      INSERT INTO user_climb_later (user_id, board_type, climb_uuid, saved_at)
-      SELECT ${OWNER}, 'kilter', 'cl-burst-' || n, now() FROM generate_series(1, 5) AS n
-    `);
-    const seen: string[] = [];
-    let cursor: SyncCursorInput | null = null;
-    for (let page = 0; page < 5; page += 1) {
-      const result: SyncResult = await pull(cursor, 2);
-      seen.push(...pulled(result).map((row) => row.climb_uuid));
-      cursor = result.cursor;
-      if (!result.hasMore) {
-        break;
-      }
-    }
-    expect(seen).toEqual([1, 2, 3, 4, 5].map((n) => `cl-burst-${n}`));
-
-    await save({ climbUuid: 'cl-burst-2', angle: 30 });
-    expect(pulled(await pull(cursor)).map((row) => row.climb_uuid)).toEqual(['cl-burst-2']);
+    // A shipped app reports a column it does not know, so only a duplicate has one more.
+    expect(pulled(await pull())).toEqual([
+      { ...favorite('cl-a-old', 25), canonical_climb_uuid: 'cl-a' },
+      favorite('cl-b', 40),
+      favorite('cl-b', 0),
+      favorite(WALL_CLIMB, 0, 'spray'),
+    ]);
   });
 
   it('tells only the caller’s phones about a remove', async () => {
-    await save({ climbUuid: 'cl-a' });
-    await remove({ climbUuid: 'cl-a' });
+    await save({ climbUuid: 'cl-a', angle: 40 });
+    await unsave({ climbUuid: 'cl-a' });
     const deletionsFor = async (userId: string) =>
       (await syncQueries.syncDeletions(undefined, { cursor: null, limit: 500 }, ctxFor(userId))).deletions
-        .filter((deletion) => deletion.tableName === 'user_climb_later')
+        .filter((deletion) => deletion.tableName === 'user_favorites')
         .map((deletion) => deletion.recordId);
-    expect(await deletionsFor(OWNER)).toEqual(['kilter:cl-a']);
+    expect(await deletionsFor(OWNER)).toEqual(['kilter:cl-a:40']);
     expect(await deletionsFor(STRANGER)).toEqual([]);
   });
+});
+
+it('syncClimbLater still answers the test builds that pull it, from the store nothing writes', async () => {
+  await oldStoreSave({ climbUuid: 'cl-a-old', angle: 25, savedAt: SAVED });
+  await save({ climbUuid: 'cl-b' });
+  const page = (await syncQueries.syncClimbLater(undefined, { cursor: null, limit: 500 }, ctxFor(OWNER))) as SyncResult;
+  expect(page.documents).toEqual([
+    expect.objectContaining({ climb_uuid: 'cl-a-old', saved_at: SAVED, canonical_climb_uuid: 'cl-a' }),
+  ]);
 });
 
 describe('the climb a pulled save stands for', () => {
@@ -100,16 +97,16 @@ describe('the climb a pulled save stands for', () => {
       VALUES (${boardType}, ${aliasUuid}, ${canonicalUuid}, 'test')
     `);
   const standsFor = async (cursor: SyncCursorInput | null = null) =>
-    Object.fromEntries(pulled(await pull(cursor)).map((row) => [row.climb_uuid, row.canonical_climb_uuid]));
+    Object.fromEntries(pulled(await pull(cursor)).map((row) => [row.climb_uuid, row.canonical_climb_uuid ?? null]));
 
   it('is named only when it is another climb, on the save’s own board', async () => {
-    await save({ climbUuid: 'cl-a' });
-    await save({ climbUuid: 'cl-a-old' });
-    await save({ climbUuid: 'cl-a-old', boardType: 'tension' });
-    await save({ climbUuid: 'cl-unknown' });
+    await heart({ climbUuid: 'cl-a', at: SAVED });
+    await heart({ climbUuid: 'cl-a-old', at: SAVED });
+    await heart({ climbUuid: 'cl-a-old', boardType: 'tension', at: SAVED });
+    await heart({ climbUuid: 'cl-unknown', at: SAVED });
 
     const documents = pulled(await pull());
-    expect(documents.map((row) => [row.board_type, row.climb_uuid, row.canonical_climb_uuid])).toEqual([
+    expect(documents.map((row) => [row.board_name, row.climb_uuid, row.canonical_climb_uuid ?? null])).toEqual([
       // Its own alias, as every Kilter climb has.
       ['kilter', 'cl-a', null],
       ['kilter', 'cl-a-old', 'cl-a'],
@@ -137,8 +134,8 @@ describe('the climb a pulled save stands for', () => {
       FROM generate_series(1, 501) AS n WHERE n % 3 < 2
     `);
     await db.execute(sql`
-      INSERT INTO user_climb_later (user_id, board_type, climb_uuid)
-      SELECT ${OWNER}, 'moonboard', 'cl-page-' || n FROM generate_series(1, 501) AS n
+      INSERT INTO user_favorites (user_id, board_name, climb_uuid, angle)
+      SELECT ${OWNER}, 'moonboard', 'cl-page-' || n, 40 FROM generate_series(1, 501) AS n
     `);
     const execute = vi.spyOn(db, 'execute');
     const select = vi.spyOn(db, 'select');
@@ -154,14 +151,14 @@ describe('the climb a pulled save stands for', () => {
     expect(documents).toHaveLength(501);
     for (const row of documents) {
       const position = Number(row.climb_uuid.slice('cl-page-'.length));
-      expect(row.canonical_climb_uuid, row.climb_uuid).toBe(position % 3 < 2 ? 'cl-m' : null);
+      expect(row.canonical_climb_uuid ?? null, row.climb_uuid).toBe(position % 3 < 2 ? 'cl-m' : null);
     }
   });
 
-  it('waits for the next save when the duplicate is linked after the pull, and no save is lost', async () => {
-    await save({ climbUuid: 'cl-b', angle: 25, savedAt: SAVED });
+  it('waits for the row to be pulled again when the duplicate is linked later, and no climb is lost', async () => {
+    await heart({ climbUuid: 'cl-b', angle: 25, at: SAVED });
     const firstPage = await pull();
-    expect(pulled(firstPage)[0]?.canonical_climb_uuid).toBeNull();
+    expect(pulled(firstPage)[0]).not.toHaveProperty('canonical_climb_uuid');
 
     await linkDuplicate('kilter', 'cl-b', 'cl-c');
     // The row did not change, so a phone that has it hears nothing. The list and
@@ -169,19 +166,15 @@ describe('the climb a pulled save stands for', () => {
     expect(await standsFor(firstPage.cursor)).toEqual({});
     expect(await listed()).toEqual(['cl-c']);
     expect(await standsFor()).toEqual({ 'cl-b': 'cl-c' });
-    expect(await tombstones()).toEqual([]);
 
-    await save({ climbUuid: 'cl-b', angle: 25, savedAt: AFTER });
-    expect(await standsFor(firstPage.cursor)).toEqual({ 'cl-b': 'cl-c' });
-
-    // Taken off as the climb the list shows, the tombstone names the uuid the phone holds.
-    await remove({ climbUuid: 'cl-c' });
-    expect(await tombstones()).toEqual(['kilter:cl-b']);
+    // Taken off as the climb the list shows, the tombstone names the row the phone holds.
+    await unsave({ climbUuid: 'cl-c' });
+    expect(await tombstones()).toEqual(['kilter:cl-b:25']);
   });
 });
 
 describe('offline write receipts', () => {
-  it('know both queued writes, and tell them and their climbs apart', () => {
+  it('know both writes a test build queued, and tell them and their climbs apart', () => {
     expect(OFFLINE_WRITE_OPERATIONS.addClimbLater).toEqual(['user_climb_later', 'create']);
     expect(OFFLINE_WRITE_OPERATIONS.removeClimbLater).toEqual(['user_climb_later', 'delete']);
 
@@ -234,12 +227,12 @@ describe('offline write receipts', () => {
 describe('the data export', () => {
   beforeAll(clearClimbLaterFixtures);
 
-  it('holds every save on the board, sent or not, and nobody else’s', async () => {
-    await save({ climbUuid: 'cl-a-old', angle: 25, isMirror: true, savedAt: SAVED });
-    await save({ climbUuid: 'cl-b', savedAt: AFTER });
+  it('holds every row of the old store on the board, sent or not, and nobody else’s', async () => {
+    await oldStoreSave({ climbUuid: 'cl-a-old', angle: 25, savedAt: SAVED });
+    await oldStoreSave({ climbUuid: 'cl-b', savedAt: AFTER });
     await tick({ uuid: 'cl-tick', climbUuid: 'cl-b', climbedAt: '2026-03-05T10:00:00.000Z' });
-    await save({ climbUuid: 'cl-t', boardType: 'tension', savedAt: SAVED });
-    await save({ climbUuid: 'cl-c', savedAt: SAVED }, STRANGER);
+    await oldStoreSave({ climbUuid: 'cl-t', boardType: 'tension', savedAt: SAVED });
+    await oldStoreSave({ climbUuid: 'cl-c', savedAt: SAVED, userId: STRANGER });
 
     const archive = await buildUserDataArchive(db, OWNER, 'kilter', '2026-W10');
     expect(archive.climbLater).toEqual([
@@ -248,7 +241,7 @@ describe('the data export', () => {
         canonicalClimbUuid: 'cl-a',
         climbName: 'Name of cl-a',
         angle: 25,
-        isMirror: true,
+        isMirror: false,
         savedAt: SAVED,
       }),
       expect.objectContaining({ climbUuid: 'cl-b', canonicalClimbUuid: null, angle: null, savedAt: AFTER }),
@@ -277,7 +270,7 @@ describe('the data export', () => {
   };
 
   it('is still made before the migration has created the table, without the saves', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: SAVED });
+    await oldStoreSave({ climbUuid: 'cl-a', savedAt: SAVED });
     await tick({ uuid: 'cl-tick', climbUuid: 'cl-b', climbedAt: AFTER });
     await rolledBack(async (database) => {
       await database.execute(sql`ALTER TABLE user_climb_later RENAME TO user_climb_later_elsewhere`);
@@ -302,8 +295,8 @@ describe('the data export', () => {
   });
 
   it('names the climber’s own draft, and not somebody else’s', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: SAVED });
-    await save({ climbUuid: 'cl-b', savedAt: AFTER });
+    await oldStoreSave({ climbUuid: 'cl-a', savedAt: SAVED });
+    await oldStoreSave({ climbUuid: 'cl-b', savedAt: AFTER });
     await db.execute(sql`UPDATE board_climbs SET is_draft = true, user_id = ${OWNER} WHERE uuid = 'cl-a'`);
     await db.execute(sql`UPDATE board_climbs SET is_draft = true, user_id = ${STRANGER} WHERE uuid = 'cl-b'`);
 
@@ -316,7 +309,7 @@ describe('the data export', () => {
 
   it('keeps a save on a wall the climber can no longer see, without the climb’s name', async () => {
     await db.execute(sql`UPDATE user_boards SET is_public = true WHERE uuid = ${PRIVATE_WALL}`);
-    await save({ climbUuid: WALL_CLIMB, boardType: 'spray', savedAt: SAVED });
+    await oldStoreSave({ climbUuid: WALL_CLIMB, boardType: 'spray', savedAt: SAVED });
     const named = await buildUserDataArchive(db, OWNER, 'spray', '2026-W10');
     expect(named.climbLater).toEqual([expect.objectContaining({ climbName: `Name of ${WALL_CLIMB}` })]);
 

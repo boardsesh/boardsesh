@@ -21,11 +21,12 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { withSerialPlan, type SerialPlanDb } from '@boardsesh/db/queries';
 import { requireAuthenticated } from '../shared/helpers';
 import { isSprayBoardType, sprayLayoutIsReadableWithCapability } from '../climbs/spray-read-access';
+import { namingDuplicatesOnly } from './favorite-documents';
 import { normalizeRow, toIso, type RawRow } from './row-normalize';
 import { syncClimbDocuments } from './saved-climb';
 import { enrichSprayWallDocument } from './spray-wall-document';
 import { syncTickMutationGroup } from './tick-mutation-group';
-import { syncClimbLaterColumns } from '../climb-later/open-list';
+import { syncClimbLaterColumns, syncFavoriteColumns } from '../climb-later/saved-climbs';
 import { syncOpinionColumns, syncTickClimbUuid } from '../ticks/climb-opinion-reads';
 import {
   validateInput,
@@ -608,13 +609,8 @@ export const syncQueries = {
     sql`user_id`,
     climbOpinionReadsEnabled,
   ),
-  syncFavorites: userTablePage(
-    sql`user_favorites`,
-    sql`board_name, climb_uuid, angle, user_id, created_at, updated_at`,
-    sql`user_id`,
-  ),
-  // Every save, those of climbs sent since included: the phone works out which
-  // are still on the list.
+  syncFavorites: namingDuplicatesOnly(userTablePage(sql`user_favorites`, syncFavoriteColumns, sql`user_id`)),
+  // The store before favourites, for the test builds that still pull it.
   syncClimbLater: userTablePage(sql`user_climb_later`, syncClimbLaterColumns, sql`user_id`),
   syncUserFollows: userTablePage(
     sql`user_follows`,

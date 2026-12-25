@@ -10,6 +10,7 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, validateInput } from '../shared/helpers';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
+import { deleteSavedClimb } from '../climb-later/saved-climbs';
 import {
   ToggleFavoriteInputSchema,
   AddFavoriteInputSchema,
@@ -22,7 +23,11 @@ import {
 // serialize unrelated favorites; they cannot mix their rows.
 const FAVORITE_LOCK_NAMESPACE = 0x46415653;
 
-async function writeFavorite(
+/**
+ * Every write to `user_favorites`, the store behind Climb later. Taking a climb off
+ * takes every angle and every duplicate of it (`deleteSavedClimb`).
+ */
+export async function writeFavorite(
   userId: string,
   input: AddFavoriteInput,
   operation: 'add' | 'remove' | 'toggle',
@@ -36,7 +41,7 @@ async function writeFavorite(
     );
 
     if (operation === 'remove') {
-      await transaction.delete(dbSchema.userFavorites).where(favoriteKey);
+      await deleteSavedClimb(transaction, userId, input.climbUuid);
       return false;
     }
 
@@ -47,8 +52,7 @@ async function writeFavorite(
       .limit(1);
     if (existingFavorite) {
       if (operation === 'toggle') {
-        // Remove every old angle variant; a heart belongs to the climb.
-        await transaction.delete(dbSchema.userFavorites).where(favoriteKey);
+        await deleteSavedClimb(transaction, userId, input.climbUuid);
         return false;
       }
       return true;
@@ -88,7 +92,7 @@ async function writeFavorite(
       // An older backend that does not take the lock can still race us while
       // this compatibility release rolls out. Reconcile an insert conflict
       // as the second toggle instead of reporting a heart we did not add.
-      await transaction.delete(dbSchema.userFavorites).where(favoriteKey);
+      await deleteSavedClimb(transaction, userId, input.climbUuid);
       return false;
     }
     return true;

@@ -45,6 +45,7 @@ import {
 } from '../helpers/playlist-view';
 import {
   fetchUserMeta,
+  isClimbLaterPlaylistType,
   naturalRankSql,
   smartRowsViewSource,
   viewResult,
@@ -54,10 +55,11 @@ import {
   type SmartPlaylistType,
 } from '../helpers/smart-list-view';
 import { climbLaterViewSource } from '../../climb-later/smart-list';
+import { climbLaterListSql } from '../../climb-later/saved-climbs';
 
 export type { LogbookPlaylistType };
 
-/** The lists `mySmartPlaylistCounts` counts. */
+/** The lists `mySmartPlaylistCounts` counts. LIKED_CLIMBS is Climb later's count, under the name every app can read. */
 type SmartPlaylistCountType = Exclude<SmartPlaylistType, 'CLIMB_LATER'>;
 
 type SmartPlaylistInput = ActiveBoardFields & {
@@ -154,38 +156,6 @@ function smartBaseConditions(
 }
 
 /**
- * The LIKED_CLIMBS rows: `userId`'s hearts on climbs the viewer may read, on
- * `boardName` when scoped. Favourites are the other reference source, so they
- * carry the spray-wall rules `smartBaseConditions` gives the logbook, for the
- * same reason. Shared by the paged query, its count and the view's rows.
- */
-function favoriteConditions(
-  userId: string,
-  boardName: string | undefined,
-  viewerUserId: string | null | undefined,
-): SQL[] {
-  const conditions: SQL[] = [
-    eq(dbSchema.userFavorites.userId, userId),
-    climbReferenceReadableCondition(
-      { boardType: dbSchema.userFavorites.boardName, climbUuid: dbSchema.userFavorites.climbUuid },
-      viewerUserId,
-    ),
-    sprayReferenceVisibilityCondition(
-      { boardType: dbSchema.userFavorites.boardName, climbUuid: dbSchema.userFavorites.climbUuid },
-      viewerUserId,
-    ),
-    sprayReferenceClimbExistsCondition(
-      { boardType: dbSchema.userFavorites.boardName, climbUuid: dbSchema.userFavorites.climbUuid },
-      { authorId: dbSchema.userFavorites.userId, viewerUserId },
-    ),
-  ];
-  if (boardName) {
-    conditions.push(eq(dbSchema.userFavorites.boardName, boardName));
-  }
-  return conditions;
-}
-
-/**
  * The PROJECTS rule: the user has logged the climb and never sent it. One row
  * per (board_type, canonical climb_uuid) with the attempt total that orders the
  * list, kept only when none of the group's ticks is a flash or send, on the
@@ -268,26 +238,6 @@ async function selectSmartClimbRefs(
     return rows.map((row) => ({ climbUuid: row.climbUuid, boardType: row.boardType }));
   }
 
-  if (type === 'LIKED_CLIMBS') {
-    const favConditions = favoriteConditions(userId, boardName, viewerUserId);
-    const rows = await db
-      .select({
-        climbUuid: dbSchema.userFavorites.climbUuid,
-        boardType: dbSchema.userFavorites.boardName,
-      })
-      .from(dbSchema.userFavorites)
-      .where(and(...favConditions))
-      .groupBy(dbSchema.userFavorites.climbUuid, dbSchema.userFavorites.boardName)
-      .orderBy(
-        desc(max(dbSchema.userFavorites.createdAt)),
-        dbSchema.userFavorites.boardName,
-        dbSchema.userFavorites.climbUuid,
-      )
-      .limit(pageSize)
-      .offset(offset);
-    return rows.map((row) => ({ climbUuid: row.climbUuid, boardType: row.boardType }));
-  }
-
   // PROJECTS — climbs the user has logged but never sent, most attempts first.
   const projects = projectClimbsSubquery(conditions);
   const rows = await db
@@ -338,17 +288,6 @@ async function countSmartClimbRefs(
     return row?.count ?? 0;
   }
 
-  if (type === 'LIKED_CLIMBS') {
-    const favConditions = favoriteConditions(userId, boardName, viewerUserId);
-    const [row] = await db
-      .select({
-        count: sql<number>`COUNT(DISTINCT (${dbSchema.userFavorites.boardName}, ${dbSchema.userFavorites.climbUuid}))::int`,
-      })
-      .from(dbSchema.userFavorites)
-      .where(and(...favConditions));
-    return row?.count ?? 0;
-  }
-
   const projects = projectClimbsSubquery(conditions);
   const [row] = await db.select({ count: sql<number>`COUNT(*)::int` }).from(projects);
   return row?.count ?? 0;
@@ -382,23 +321,6 @@ function logbookRowsSql(
   const ticks = dbSchema.boardseshTicks;
   const tickKey = sql`${ticks.boardType}, ${canonicalTickClimbUuid}`;
   const canonicalClimbUuidColumn = sql<string>`${canonicalTickClimbUuid}`.as('climb_uuid');
-
-  if (type === 'LIKED_CLIMBS') {
-    const favorites = dbSchema.userFavorites;
-    return queryBuilder
-      .select({
-        climbUuid: favorites.climbUuid,
-        boardType: sql<string>`${favorites.boardName}`.as('board_type'),
-        // Most recently liked first: the like is when the climb entered the list.
-        naturalRank: naturalRankSql(
-          sql`max(${favorites.createdAt}) DESC, ${favorites.boardName}, ${favorites.climbUuid}`,
-        ),
-      })
-      .from(favorites)
-      .where(and(...favoriteConditions(userId, boardName, viewerUserId)))
-      .groupBy(favorites.climbUuid, favorites.boardName)
-      .getSQL();
-  }
 
   const conditions = smartBaseConditions(userId, boardName, viewerUserId);
 
@@ -539,9 +461,10 @@ export const smartPlaylist = async (
     };
   }
 
-  // Climb later is the climber's own, whatever their privacy settings. Answer
-  // everyone else before any lookup, so it says nothing about who has one.
-  if (input.type === 'CLIMB_LATER') {
+  // Climb later is the climber's own, whatever their privacy settings, and so is
+  // LIKED_CLIMBS, the same list under its old name. Answer everyone else before
+  // any lookup, so it says nothing about who has one.
+  if (isClimbLaterPlaylistType(input.type)) {
     const meta = { type: input.type, userId: input.userId, userName: 'Climber', userAvatar: null };
     if (!viewerUserId || viewerUserId !== input.userId) {
       return { meta: { ...meta, climbCount: 0 }, climbs: [], totalCount: 0, hasMore: false };
@@ -682,10 +605,10 @@ export const smartPlaylist = async (
  * query builder can't express co-defined CTEs reused across siblings, hence
  * raw `sql` (the sanctioned escape hatch in CLAUDE.md).
  *
- * The card must show the number the list's header shows (#6808), so `base` and
- * `liked_climbs` read the same membership as `countSmartClimbRefs` with the
- * owner as the viewer: `smartBaseConditions` / `favoriteConditions` on every
- * board, and `base` keyed on the canonical climb. A tick on a deleted climb, an
+ * The card must show the number the list's header shows (#6808), so `base` reads
+ * the same membership as `countSmartClimbRefs` with the owner as the viewer
+ * (`smartBaseConditions` on every board, keyed on the canonical climb), and
+ * `liked_climbs` the rows of the Climb later list. A tick on a deleted climb, an
  * alias tick counted apart from its climb, or a climb on a deleted spray wall
  * no longer inflates the card. Exported for the EXPLAIN gate in
  * playlist-climbs-view-explain.test.ts.
@@ -704,7 +627,6 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
     .leftJoin(dbSchema.boardClimbAliases, tickAliasJoin)
     .where(and(...smartBaseConditions(userId, undefined, userId)))
     .getSQL();
-  const likedClimbsWhere = and(...favoriteConditions(userId, undefined, userId));
   const createdClimbsWhere = userClimbsWhereCondition({
     userId,
     viewerUserId: userId,
@@ -746,9 +668,7 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
       )
     ),
     liked_climbs AS (
-      SELECT COUNT(DISTINCT (board_name, climb_uuid))::int AS count
-      FROM ${dbSchema.userFavorites}
-      WHERE ${likedClimbsWhere}
+      SELECT COUNT(*)::int AS count FROM (${climbLaterListSql(userId)}) saved_climbs
     ),
     created_climbs AS (
       SELECT COUNT(*)::int AS count
@@ -771,7 +691,7 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
  * Climb counts for the current user's smart playlists, used to render
  * the cards on the library page: `smartPlaylistCountsSql`, then the
  * recommendation cards. Never CLIMB_LATER: installed apps read this list, and
- * one that predates that type has no card for it. `myClimbLater` counts it.
+ * one that predates that type has no card for it. LIKED_CLIMBS counts it.
  */
 export const mySmartPlaylistCounts = async (
   _: unknown,

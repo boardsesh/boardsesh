@@ -147,10 +147,7 @@ export type ActivityFeedResult = {
   items: Array<ActivityFeedItem>;
 };
 
-/**
- * Input for saving a climb to climb later (idempotent, sync-safe). One save per
- * climb: angle and mirror say how it was seen, and are not part of its identity.
- */
+/** Input for addClimbLater, which writes a favourite. */
 export type AddClimbLaterInput = {
   /** The wall angle the climb was seen at, when known */
   angle?: InputMaybe<Scalars['Int']['input']>;
@@ -158,13 +155,9 @@ export type AddClimbLaterInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID to save */
   climbUuid: Scalars['String']['input'];
-  /** Whether the climb was seen mirrored. Defaults to false. */
+  /** Ignored: a favourite holds no mirror. */
   isMirror?: InputMaybe<Scalars['Boolean']['input']>;
-  /**
-   * When the climber saved it, ISO-8601. Sent by a queued offline save, so a send
-   * logged since then still takes the climb off. A time in the future counts as
-   * now, and one before 2016 is refused. Omitted means now.
-   */
+  /** Ignored: a favourite holds the time it reached the server. Refused before 2016. */
   savedAt?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -1853,6 +1846,21 @@ export type CheckMoonBoardClimbDuplicatesInput = {
   layoutId: Scalars['Int']['input'];
 };
 
+/** Input for clearing the caller's Climb later list. */
+export type ClearClimbLaterListInput = {
+  /** ClimbLaterClearPreview.savedBefore, exactly as it was sent */
+  savedBefore: Scalars['String']['input'];
+  /** Every climb, or only the sent ones. The server decides which are sent. */
+  scope: ClimbLaterClearScope;
+};
+
+/** What clearClimbLaterList took off. */
+export type ClearClimbLaterListResult = {
+  __typename?: 'ClearClimbLaterListResult';
+  /** The climbs taken off */
+  removed: Array<ClearedClimbLaterClimb>;
+};
+
 export type ClearLocationSyncFreezeInput = {
   entityType: LocationSyncEntityType;
   entityUuid: Scalars['ID']['input'];
@@ -1871,6 +1879,15 @@ export type ClearLocationSyncFreezeResult = {
 };
 
 export type ClearLocationSyncFreezeStatus = 'ALREADY_UNFROZEN' | 'CLEARED';
+
+/** A climb clearClimbLaterList took off, by its canonical climb. */
+export type ClearedClimbLaterClimb = {
+  __typename?: 'ClearedClimbLaterClimb';
+  /** Board type of the climb */
+  boardType: Scalars['String']['output'];
+  /** Climb UUID */
+  climbUuid: Scalars['String']['output'];
+};
 
 /**
  * A climbing problem/route on an interactive training board.
@@ -2084,6 +2101,23 @@ export type ClimbInput = {
   uuid: Scalars['ID']['input'];
 };
 
+/** What clearing the caller's Climb later list would take off, for the confirm. */
+export type ClimbLaterClearPreview = {
+  __typename?: 'ClimbLaterClearPreview';
+  /** Climbs on the list */
+  climbCount: Scalars['Int']['output'];
+  /**
+   * The save time of the newest climb counted, for clearClimbLaterList: a climb
+   * saved after this answer is never cleared. Null when the list is empty.
+   */
+  savedBefore?: Maybe<Scalars['String']['output']>;
+  /** How many of them are sent */
+  sentCount: Scalars['Int']['output'];
+};
+
+/** Which climbs clearClimbLaterList takes off. */
+export type ClimbLaterClearScope = 'ALL' | 'SENT';
+
 /** A climb on the caller's Climb later list. */
 export type ClimbLaterEntry = {
   __typename?: 'ClimbLaterEntry';
@@ -2093,10 +2127,17 @@ export type ClimbLaterEntry = {
   boardType: Scalars['String']['output'];
   /** Climb UUID. The canonical climb's, when the saved one is a duplicate of it. */
   climbUuid: Scalars['String']['output'];
-  /** Whether it was saved mirrored */
+  /** Always false: a favourite holds no mirror. */
   isMirror: Scalars['Boolean']['output'];
-  /** When it was last saved, ISO-8601 */
+  /** Whether the caller has a flash or send of the climb in their logbook, at any angle, at any time */
+  isSent: Scalars['Boolean']['output'];
+  /** When it was saved, ISO-8601 */
   savedAt: Scalars['String']['output'];
+  /**
+   * The climbs that were saved to put this one on the list: itself, a duplicate of
+   * it, or several. Each of them reads as saved.
+   */
+  savedUuids: Array<Scalars['String']['output']>;
 };
 
 /** One climber's log on a climb, as the public per-climb list returns it. */
@@ -5776,16 +5817,16 @@ export type GetSmartPlaylistInput = {
   /** User whose logbook (or board) to compute from */
   userId: Scalars['ID']['input'];
   /**
-   * Sort and filters, on the logbook lists only (FIVE_STARS, MOST_REPEATED,
-   * PROJECTS, LIKED_CLIMBS, CLIMB_LATER). The RECOMMENDED_* lists are already ranked for the
-   * climber and reject a view with BAD_USER_INPUT. Omitted means the list's own
-   * order with no filter. The position sort is the list's own order: latest
-   * five-star climb first, most attempts first, or most recently liked or saved
-   * first. added is when the climb entered the list where the list records it (the
-   * like on LIKED_CLIMBS, the save on CLIMB_LATER), and the list's own order
-   * elsewhere. Grades and stats read the angle each row displays: activeAngle on
-   * activeBoardName's board type, else the angle the climb was saved at on
-   * CLIMB_LATER, else the most-ascended angle (the lower angle on a tie).
+   * Sort and filters, on the logbook lists and Climb later only (FIVE_STARS,
+   * MOST_REPEATED, PROJECTS, CLIMB_LATER, LIKED_CLIMBS). The RECOMMENDED_* lists
+   * are already ranked for the climber and reject a view with BAD_USER_INPUT.
+   * Omitted means the list's own order with no filter. The position sort is the
+   * list's own order: latest five-star climb first, most attempts first, or most
+   * recently saved first. added is when the climb entered the list where the list
+   * records it (the save on Climb later), and the list's own order elsewhere.
+   * Grades and stats read the angle each row displays: activeAngle on
+   * activeBoardName's board type, else the angle the climb was saved at on Climb
+   * later, else the most-ascended angle (the lower angle on a tie).
    */
   view?: InputMaybe<PlaylistClimbViewInput>;
 };
@@ -7679,11 +7720,9 @@ export type Mutation = {
    */
   acceptOAuthClientTerms: OAuthClient;
   /**
-   * Save a climb to climb later. Idempotent, so the offline mutation queue can
-   * safely retry: a climb already saved takes the angle, mirror and savedAt of
-   * the latest save, and an older save arriving late changes nothing. A climber
-   * with 5,000 saves is refused a new climb with CLIMB_LATER_FULL, and can still
-   * save one of those again. Always returns true. At most 120 a minute.
+   * addFavorite, under the name test builds and writes still waiting on a phone
+   * know it by. Always returns true. At most 120 a minute.
+   * @deprecated Use addFavorite.
    */
   addClimbLater: Scalars['Boolean']['output'];
   /** Add a climb to a playlist. */
@@ -7770,12 +7809,17 @@ export type Mutation = {
   claimReferral: Scalars['Boolean']['output'];
   claimReferralUsername: Scalars['String']['output'];
   /**
-   * Take every climb saved at or before savedBefore (ISO-8601) off the Climb
-   * later list, on every board. A climb saved after the climber looked at the
-   * list stays. Returns how many saves were removed, including those of climbs
-   * sent since. At most 10 a minute.
+   * Always refused, with CLIENT_UPDATE_REQUIRED. The builds that send it asked the
+   * climber about far fewer climbs than the list now holds.
+   * @deprecated Use clearClimbLaterList.
    */
   clearClimbLater: Scalars['Int']['output'];
+  /**
+   * Take every climb, or only the sent ones, off the caller's Climb later list, on
+   * every board. This deletes their favourites. A climb saved after savedBefore
+   * stays, and so does one the list does not show. At most 10 a minute.
+   */
+  clearClimbLaterList: ClearClimbLaterListResult;
   /** Forget every video you watched. The history stays on or off, as it was. */
   clearClimbVideoWatches: Scalars['Boolean']['output'];
   /**
@@ -8260,8 +8304,8 @@ export type Mutation = {
   /** Remove a climb from a playlist. */
   removeClimbFromPlaylist: Scalars['Boolean']['output'];
   /**
-   * Take a climb off the Climb later list. Idempotent: a climb that is not on it
-   * is a no-op. Always returns true. At most 120 a minute.
+   * removeFavorite, for the same writes. Always returns true. At most 120 a minute.
+   * @deprecated Use removeFavorite.
    */
   removeClimbLater: Scalars['Boolean']['output'];
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
@@ -9108,6 +9152,11 @@ export type MutationClaimReferralUsernameArgs = {
 /** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClearClimbLaterListArgs = {
+  input: ClearClimbLaterListInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -11483,7 +11532,7 @@ export type PlaylistSettersInput = {
   setIds?: InputMaybe<Scalars['String']['input']>;
   /** Size ID (user playlists only) */
   sizeId?: InputMaybe<Scalars['Int']['input']>;
-  /** Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS, LIKED_CLIMBS or the caller's own CLIMB_LATER. A recommendation is rejected. */
+  /** Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS or the caller's own CLIMB_LATER (also LIKED_CLIMBS, its old name). A recommendation is rejected. */
   smartType?: InputMaybe<SmartPlaylistType>;
   /** Whose smart list, with smartType */
   userId?: InputMaybe<Scalars['ID']['input']>;
@@ -12685,6 +12734,11 @@ export type Query = {
   /** Get community status for a specific climb at an angle. */
   climbCommunityStatus: ClimbCommunityStatus;
   /**
+   * How many climbs clearing the caller's Climb later list would take off, now.
+   * Requires authentication. At most 60 a minute.
+   */
+  climbLaterClearPreview: ClimbLaterClearPreview;
+  /**
    * Everyone's logs on a specific climb, one page at a time. Public. Newest
    * first. A spray climb the caller cannot see answers like a climb nobody
    * logged.
@@ -13081,10 +13135,9 @@ export type Query = {
    */
   myBoards: UserBoardConnection;
   /**
-   * The climbs on the caller's own Climb later list, newest save first. Every
-   * save is returned: a climber can hold at most 5,000. A climb they flashed or
-   * sent after saving it, at any angle, is left out, and so is one they can no
-   * longer read. Requires authentication.
+   * The climbs on the caller's own Climb later list, which is every climb they
+   * favourited, newest first. A climb they sent stays on it, with isSent. One they
+   * can no longer read is left out. Not paged. Requires authentication.
    */
   myClimbLater: Array<ClimbLaterEntry>;
   /** The signed-in buyer's own orders, newest first. Requires authentication. */
@@ -13529,8 +13582,9 @@ export type Query = {
    */
   syncClimbGrades: SyncResult;
   /**
-   * Offline sync pull: the authenticated user's Climb later saves changed since
-   * the cursor, those of climbs sent since included. Same shape as syncFavorites.
+   * Offline sync pull of the store from before Climb later held the caller's
+   * favourites. Nothing writes it any more. Same shape as syncFavorites.
+   * @deprecated Pull syncFavorites, which holds every climb this did.
    */
   syncClimbLater: SyncResult;
   /** Pull the signed-in climber's current votes, including withdrawn fields. */
@@ -15408,17 +15462,13 @@ export type RemoveClimbFromPlaylistInput = {
   playlistId: Scalars['ID']['input'];
 };
 
-/** Input for taking a climb off the Climb later list (idempotent, sync-safe). */
+/** Input for removeClimbLater, which removes a favourite. */
 export type RemoveClimbLaterInput = {
   /** Board type of the climb */
   boardType: Scalars['String']['input'];
   /** Climb UUID to remove. Every duplicate of the climb goes with it. */
   climbUuid: Scalars['String']['input'];
-  /**
-   * The savedAt of the save being removed, ISO-8601: what was read from the list,
-   * not the time of the tap. A save made later, on another phone, then stays.
-   * Omitted removes the climb whenever it was saved.
-   */
+  /** Ignored. Refused before 2016. */
   savedAt?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -17352,10 +17402,11 @@ export type SmartPlaylistResult = {
  * - FIVE_STARS: climbs the user has rated 5/5
  * - MOST_REPEATED: climbs the user has logged the most attempts on
  * - PROJECTS: climbs with the most attempts that have never been sent
- * - LIKED_CLIMBS: climbs the user has favourited
- * - CLIMB_LATER: climbs the user saved for later and has not flashed or sent
- *   since. Private to that user: anyone else gets an empty list. It is never in
- *   mySmartPlaylistCounts, since apps from before it cannot read the value.
+ * - CLIMB_LATER: every climb the user favourited, newest first, sent or not.
+ *   Private to that user: anyone else gets an empty list. It is never in
+ *   mySmartPlaylistCounts, since apps from before it cannot read the value:
+ *   LIKED_CLIMBS there is its count.
+ * - LIKED_CLIMBS: the same list, under the name older apps ask for. As private.
  *
  * Recommendations (ranked within climbs that fit the user's biggest board,
  * excluding ones they've already sent):
@@ -19839,14 +19890,19 @@ export type ResolversTypes = ResolversObject<{
   BrowseProposalsInput: BrowseProposalsInput;
   BulkVoteSummaryInput: BulkVoteSummaryInput;
   CheckMoonBoardClimbDuplicatesInput: CheckMoonBoardClimbDuplicatesInput;
+  ClearClimbLaterListInput: ClearClimbLaterListInput;
+  ClearClimbLaterListResult: ResolverTypeWrapper<ClearClimbLaterListResult>;
   ClearLocationSyncFreezeInput: ClearLocationSyncFreezeInput;
   ClearLocationSyncFreezeResult: ResolverTypeWrapper<ClearLocationSyncFreezeResult>;
   ClearLocationSyncFreezeStatus: ClearLocationSyncFreezeStatus;
+  ClearedClimbLaterClimb: ResolverTypeWrapper<ClearedClimbLaterClimb>;
   Climb: ResolverTypeWrapper<Climb>;
   ClimbClassicStatus: ResolverTypeWrapper<ClimbClassicStatus>;
   ClimbCommunityStatus: ResolverTypeWrapper<ClimbCommunityStatus>;
   ClimbGradeSource: ClimbGradeSource;
   ClimbInput: ClimbInput;
+  ClimbLaterClearPreview: ResolverTypeWrapper<ClimbLaterClearPreview>;
+  ClimbLaterClearScope: ClimbLaterClearScope;
   ClimbLaterEntry: ResolverTypeWrapper<ClimbLaterEntry>;
   ClimbLogItem: ResolverTypeWrapper<ClimbLogItem>;
   ClimbLogsInput: ClimbLogsInput;
@@ -20772,12 +20828,16 @@ export type ResolversParentTypes = ResolversObject<{
   BrowseProposalsInput: BrowseProposalsInput;
   BulkVoteSummaryInput: BulkVoteSummaryInput;
   CheckMoonBoardClimbDuplicatesInput: CheckMoonBoardClimbDuplicatesInput;
+  ClearClimbLaterListInput: ClearClimbLaterListInput;
+  ClearClimbLaterListResult: ClearClimbLaterListResult;
   ClearLocationSyncFreezeInput: ClearLocationSyncFreezeInput;
   ClearLocationSyncFreezeResult: ClearLocationSyncFreezeResult;
+  ClearedClimbLaterClimb: ClearedClimbLaterClimb;
   Climb: Climb;
   ClimbClassicStatus: ClimbClassicStatus;
   ClimbCommunityStatus: ClimbCommunityStatus;
   ClimbInput: ClimbInput;
+  ClimbLaterClearPreview: ClimbLaterClearPreview;
   ClimbLaterEntry: ClimbLaterEntry;
   ClimbLogItem: ClimbLogItem;
   ClimbLogsInput: ClimbLogsInput;
@@ -22600,6 +22660,15 @@ export type BoardseshGradeForAngleResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ClearClimbLaterListResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClearClimbLaterListResult'] =
+    ResolversParentTypes['ClearClimbLaterListResult'],
+> = ResolversObject<{
+  removed?: Resolver<Array<ResolversTypes['ClearedClimbLaterClimb']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ClearLocationSyncFreezeResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClearLocationSyncFreezeResult'] =
@@ -22609,6 +22678,15 @@ export type ClearLocationSyncFreezeResultResolvers<
   entityUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   previousSyncFrozenAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['ClearLocationSyncFreezeStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClearedClimbLaterClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClearedClimbLaterClimb'] = ResolversParentTypes['ClearedClimbLaterClimb'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22687,6 +22765,16 @@ export type ClimbCommunityStatusResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ClimbLaterClearPreviewResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbLaterClearPreview'] = ResolversParentTypes['ClimbLaterClearPreview'],
+> = ResolversObject<{
+  climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  savedBefore?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ClimbLaterEntryResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClimbLaterEntry'] = ResolversParentTypes['ClimbLaterEntry'],
@@ -22695,7 +22783,9 @@ export type ClimbLaterEntryResolvers<
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  isSent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   savedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  savedUuids?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -25834,6 +25924,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationClearClimbLaterArgs, 'savedBefore'>
   >;
+  clearClimbLaterList?: Resolver<
+    ResolversTypes['ClearClimbLaterListResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationClearClimbLaterListArgs, 'input'>
+  >;
   clearClimbVideoWatches?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   clearLocationSyncFreeze?: Resolver<
     ResolversTypes['ClearLocationSyncFreezeResult'],
@@ -28847,6 +28943,7 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbCommunityStatusArgs, 'angle' | 'boardType' | 'climbUuid'>
   >;
+  climbLaterClearPreview?: Resolver<ResolversTypes['ClimbLaterClearPreview'], ParentType, ContextType>;
   climbLogs?: Resolver<
     ResolversTypes['ClimbLogsResult'],
     ParentType,
@@ -32077,10 +32174,13 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   BoardUpcomingComp?: BoardUpcomingCompResolvers<ContextType>;
   BoardseshGrade?: BoardseshGradeResolvers<ContextType>;
   BoardseshGradeForAngle?: BoardseshGradeForAngleResolvers<ContextType>;
+  ClearClimbLaterListResult?: ClearClimbLaterListResultResolvers<ContextType>;
   ClearLocationSyncFreezeResult?: ClearLocationSyncFreezeResultResolvers<ContextType>;
+  ClearedClimbLaterClimb?: ClearedClimbLaterClimbResolvers<ContextType>;
   Climb?: ClimbResolvers<ContextType>;
   ClimbClassicStatus?: ClimbClassicStatusResolvers<ContextType>;
   ClimbCommunityStatus?: ClimbCommunityStatusResolvers<ContextType>;
+  ClimbLaterClearPreview?: ClimbLaterClearPreviewResolvers<ContextType>;
   ClimbLaterEntry?: ClimbLaterEntryResolvers<ContextType>;
   ClimbLogItem?: ClimbLogItemResolvers<ContextType>;
   ClimbLogsResult?: ClimbLogsResultResolvers<ContextType>;

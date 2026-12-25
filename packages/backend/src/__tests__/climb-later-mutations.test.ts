@@ -2,261 +2,181 @@ import { afterAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { deleteClimbReferenceRows } from '../graphql/resolvers/climbs/climb-cleanup';
+import { climbLaterMutations } from '../graphql/resolvers/climb-later/mutations';
+import { favoriteMutations } from '../graphql/resolvers/favorites/mutations';
 import {
-  clear,
   clearClimbLaterFixtures,
   ctxFor,
-  entries,
+  heart,
   listed,
+  oldRemove,
+  oldSave,
+  oldStoreSave,
   OWNER,
-  remove,
   resetClimbLaterFixtures,
   save,
   seedClimb,
+  storedFavorites,
   storedSaves,
   STRANGER,
-  tick,
   tombstones,
+  unsave,
   WALL_CLIMB,
 } from './climb-later-fixtures';
-import { climbLaterMutations } from '../graphql/resolvers/climb-later/mutations';
 
-// Integration tests (real DB) for Climb later's writes (#6002). A phone queues
-// them offline, so they arrive late, twice and out of order.
+// Integration tests (real DB) for the writes behind Climb later (#6002): the
+// favourite's own, and the ones test builds sent before the two became one. A
+// phone queues them offline, so they arrive late, twice and out of order.
 
 const MONDAY = '2026-03-02T10:00:00.000Z';
 const TUESDAY = '2026-03-03T10:00:00.000Z';
-const WEDNESDAY = '2026-03-04T10:00:00.000Z';
 
 beforeEach(resetClimbLaterFixtures);
 afterAll(clearClimbLaterFixtures);
 
-describe('addClimbLater', () => {
-  it('keeps one save per climb, with the angle, mirror and time of the newest', async () => {
-    await expect(save({ climbUuid: 'cl-a', angle: 40, savedAt: MONDAY })).resolves.toBe(true);
-    await expect(save({ climbUuid: 'cl-a', angle: 25, isMirror: true, savedAt: TUESDAY })).resolves.toBe(true);
+describe('taking a climb off', () => {
+  const takeOff = {
+    removeFavorite: (climbUuid: string) => unsave({ climbUuid }),
+    removeClimbLater: (climbUuid: string) => oldRemove({ climbUuid }),
+    // The heart of a store app from before removeFavorite.
+    toggleFavorite: (climbUuid: string) =>
+      favoriteMutations.toggleFavorite(undefined, { input: { climbUuid } }, ctxFor(OWNER)),
+  };
 
-    expect(await storedSaves()).toEqual([
-      { board_type: 'kilter', climb_uuid: 'cl-a', angle: 25, is_mirror: true, saved_at: TUESDAY },
-    ]);
+  it.each(Object.keys(takeOff) as Array<keyof typeof takeOff>)(
+    '%s takes every angle and duplicate, each with its own tombstone',
+    async (operation) => {
+      await heart({ climbUuid: 'cl-a', angle: 40, at: MONDAY });
+      await heart({ climbUuid: 'cl-a', angle: 25, at: TUESDAY });
+      await heart({ climbUuid: 'cl-a-old', angle: 0, at: MONDAY });
+      await heart({ climbUuid: 'cl-b', at: MONDAY });
+
+      await takeOff[operation]('cl-a');
+      expect(await listed()).toEqual(['cl-b']);
+      expect(await storedFavorites()).toEqual(['kilter:cl-b:0']);
+      expect(await tombstones()).toEqual(['kilter:cl-a-old:0', 'kilter:cl-a:25', 'kilter:cl-a:40']);
+    },
+  );
+
+  it('works by a duplicate’s uuid, twice, and without a board', async () => {
+    await heart({ climbUuid: 'cl-a', at: MONDAY });
+    await unsave({ climbUuid: 'cl-a-old' });
+    await unsave({ climbUuid: 'cl-a-old' });
+    expect(await storedFavorites()).toEqual([]);
+    expect(await tombstones()).toEqual(['kilter:cl-a:0']);
+
+    await heart({ climbUuid: 'cl-a-old', at: MONDAY });
+    await favoriteMutations.removeFavorite(undefined, { input: { climbUuid: 'cl-a' } }, ctxFor(OWNER));
+    expect(await storedFavorites()).toEqual([]);
   });
 
-  it('ignores an older save that arrives late, and a save delivered twice', async () => {
-    await save({ climbUuid: 'cl-a', angle: 25, isMirror: true, savedAt: TUESDAY });
-    const before = await storedSaves();
-    await expect(save({ climbUuid: 'cl-a', angle: 40, savedAt: MONDAY })).resolves.toBe(true);
-    expect(await storedSaves()).toEqual(before);
-    await expect(save({ climbUuid: 'cl-a', angle: 25, isMirror: true, savedAt: TUESDAY })).resolves.toBe(true);
-    expect(await storedSaves()).toEqual(before);
-  });
-
-  it('counts a time in the future as now', async () => {
-    const before = Date.now();
-    await save({ climbUuid: 'cl-a', savedAt: '2099-01-01T00:00:00.000Z' });
-    const [entry] = await entries();
-
-    expect(Date.parse(entry!.savedAt)).toBeGreaterThanOrEqual(before);
-    expect(Date.parse(entry!.savedAt)).toBeLessThanOrEqual(Date.now());
-  });
-
-  it('reads an offset as the same moment, and no time as now', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: '2026-03-02T12:00:00.000+02:00' });
-    const before = Date.now();
-    await save({ climbUuid: 'cl-b' });
-
-    const saved = await storedSaves();
-    expect(saved[0]?.saved_at).toBe(MONDAY);
-    expect(Date.parse(saved[1]!.saved_at)).toBeGreaterThanOrEqual(before);
-  });
-
-  it('stores the uuid as sent: a duplicate, or one the database does not hold', async () => {
-    await save({ climbUuid: 'cl-a-old', savedAt: MONDAY });
-    await save({ climbUuid: 'cl-unknown', savedAt: MONDAY });
-
-    expect((await storedSaves()).map((row) => row.climb_uuid)).toEqual(['cl-a-old', 'cl-unknown']);
-    expect(await listed()).toEqual(['cl-a']);
-  });
-
-  it('refuses a spray climb that is gone with CLIMB_NOT_FOUND', async () => {
-    await db.execute(sql`DELETE FROM board_climbs WHERE uuid = ${WALL_CLIMB}`);
-
-    await expect(save({ climbUuid: WALL_CLIMB, boardType: 'spray' })).rejects.toMatchObject({
-      extensions: { code: 'CLIMB_NOT_FOUND' },
-    });
-    expect(await storedSaves()).toEqual([]);
-  });
-
-  it('waits for a spray climb delete under way, then is refused', async () => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let locked = () => {};
-    const climbLocked = new Promise<void>((resolve) => (locked = resolve));
-    const deletion = db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT uuid FROM board_climbs WHERE uuid = ${WALL_CLIMB} FOR UPDATE`);
-      locked();
-      await held;
-      await tx.execute(sql`DELETE FROM board_climbs WHERE uuid = ${WALL_CLIMB}`);
-    });
-    await climbLocked;
-    const saving = save({ climbUuid: WALL_CLIMB, boardType: 'spray' }).then(
-      () => 'saved',
-      () => 'refused',
-    );
-    const early = await Promise.race([
-      saving,
-      new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 200)),
-    ]);
-    release();
-    await deletion;
-
-    expect(early).toBe('waiting');
-    expect(await saving).toBe('refused');
-    expect(await storedSaves()).toEqual([]);
-  });
-
-  it('refuses an anonymous caller and input it cannot use', async () => {
-    const input = { boardType: 'kilter', climbUuid: 'cl-a' };
-    await expect(climbLaterMutations.addClimbLater(undefined, { input }, ctxFor(null))).rejects.toThrow(
-      /Authentication required/,
-    );
-    await expect(save({ climbUuid: 'cl-a', boardType: 'nope' })).rejects.toThrow();
-    await expect(save({ climbUuid: 'cl-a', savedAt: 'yesterday' })).rejects.toThrow();
-    await expect(save({ climbUuid: 'cl-a', savedAt: '2026-03-02T10:00:00' })).rejects.toThrow();
-    expect(await storedSaves()).toEqual([]);
-  });
-
-  it('refuses a time before 2016, in all three writes', async () => {
-    const tooEarly = '2015-12-31T23:59:59.999Z';
-    const badInput = { extensions: { code: 'BAD_USER_INPUT' } };
-    await expect(save({ climbUuid: 'cl-a', savedAt: tooEarly })).rejects.toMatchObject(badInput);
-    await expect(remove({ climbUuid: 'cl-a', savedAt: tooEarly })).rejects.toMatchObject(badInput);
-    await expect(clear(tooEarly)).rejects.toMatchObject(badInput);
-    expect(await storedSaves()).toEqual([]);
-
-    await save({ climbUuid: 'cl-a', savedAt: '2016-01-01T00:00:00.000Z' });
-    expect(await listed()).toEqual(['cl-a']);
-  });
-
-  it('allows 120 saves a minute', async () => {
-    for (let attempt = 0; attempt < 120; attempt += 1) {
-      await save({ climbUuid: 'cl-a', savedAt: MONDAY });
-    }
-    await expect(save({ climbUuid: 'cl-a', savedAt: MONDAY })).rejects.toThrow(/rate limit/i);
-  });
-});
-
-describe('removeClimbLater', () => {
-  it('keeps a save newer than the one being removed', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: MONDAY });
-    // Another phone saved it again before this remove got through.
-    await save({ climbUuid: 'cl-a', savedAt: WEDNESDAY });
-
-    await expect(remove({ climbUuid: 'cl-a', savedAt: MONDAY })).resolves.toBe(true);
-    expect((await storedSaves()).map((row) => row.saved_at)).toEqual([WEDNESDAY]);
-    expect(await tombstones()).toEqual([]);
-  });
-
-  it('matches its own save to the millisecond, for a save the server timed', async () => {
-    await save({ climbUuid: 'cl-a' });
-    await save({ climbUuid: 'cl-b' });
-    const byUuid = new Map((await entries()).map((entry) => [entry.climbUuid, entry.savedAt]));
-
-    await remove({ climbUuid: 'cl-a', savedAt: byUuid.get('cl-a') });
-    expect(await listed()).toEqual(['cl-b']);
-
-    // One millisecond before the save is a different, older save.
-    const justBefore = new Date(Date.parse(byUuid.get('cl-b')!) - 1).toISOString();
-    await remove({ climbUuid: 'cl-b', savedAt: justBefore });
-    expect(await listed()).toEqual(['cl-b']);
-  });
-
-  it('removes whatever is there without a savedAt, and nothing twice', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: WEDNESDAY });
-    await expect(remove({ climbUuid: 'cl-a' })).resolves.toBe(true);
-    await expect(remove({ climbUuid: 'cl-a' })).resolves.toBe(true);
-
-    expect(await storedSaves()).toEqual([]);
-    expect(await tombstones()).toEqual(['kilter:cl-a']);
-  });
-
-  it.each([
-    ['the canonical climb', 'cl-a'],
-    ['a duplicate', 'cl-a-old'],
-  ])('takes every duplicate saved, named by %s, each with its own tombstone', async (_label, climbUuid) => {
-    await save({ climbUuid: 'cl-a', savedAt: MONDAY });
-    await save({ climbUuid: 'cl-a-old', savedAt: TUESDAY });
-    await save({ climbUuid: 'cl-b', savedAt: TUESDAY });
-    const [shown] = (await entries()).filter((entry) => entry.climbUuid === 'cl-a');
-
-    await remove({ climbUuid, savedAt: shown!.savedAt });
-    expect(await listed()).toEqual(['cl-b']);
-    expect(await tombstones()).toEqual(['kilter:cl-a', 'kilter:cl-a-old']);
-  });
-
-  it('follows a MoonBoard chain of duplicates, and removes one whose chain never ends', async () => {
-    await save({ climbUuid: 'cl-m-oldest', boardType: 'moonboard', savedAt: MONDAY });
+  it('follows a MoonBoard chain of duplicates, and takes off one whose chain never ends', async () => {
     await seedClimb('cl-loop-1', 'moonboard', 2, 'moony');
     await seedClimb('cl-loop-2', 'moonboard', 2, 'moony');
     await db.execute(sql`
       INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
       VALUES ('moonboard', 'cl-loop-1', 'cl-loop-2', 'test'), ('moonboard', 'cl-loop-2', 'cl-loop-1', 'test')
     `);
-    await save({ climbUuid: 'cl-loop-1', boardType: 'moonboard', savedAt: MONDAY });
+    await heart({ climbUuid: 'cl-m-oldest', boardType: 'moonboard', at: MONDAY });
+    await heart({ climbUuid: 'cl-loop-1', boardType: 'moonboard', at: MONDAY });
 
-    await remove({ climbUuid: 'cl-m', boardType: 'moonboard' });
-    await remove({ climbUuid: 'cl-loop-1', boardType: 'moonboard' });
-    expect(await storedSaves()).toEqual([]);
+    await unsave({ climbUuid: 'cl-m', boardType: 'moonboard' });
+    await unsave({ climbUuid: 'cl-loop-1', boardType: 'moonboard' });
+    expect(await storedFavorites()).toEqual([]);
   });
 
-  it("leaves another board's climb and another climber's save alone", async () => {
-    await save({ climbUuid: 'cl-a', savedAt: MONDAY });
-    await save({ climbUuid: 'cl-a', savedAt: MONDAY }, STRANGER);
-    await remove({ climbUuid: 'cl-a', boardType: 'tension' });
+  it('leaves another climber’s alone', async () => {
+    await heart({ climbUuid: 'cl-a', at: MONDAY });
+    await heart({ climbUuid: 'cl-a', at: MONDAY, userId: STRANGER });
+    await unsave({ climbUuid: 'cl-a' });
+    expect(await listed(STRANGER)).toEqual(['cl-a']);
+  });
+
+  it('takes its row in the old store too, so copying that again cannot bring it back', async () => {
+    await heart({ climbUuid: 'cl-a', at: MONDAY });
+    await oldStoreSave({ climbUuid: 'cl-a-old', savedAt: MONDAY });
+    await oldStoreSave({ climbUuid: 'cl-b', savedAt: MONDAY });
+    await unsave({ climbUuid: 'cl-a' });
+    expect((await storedSaves()).map((row) => row.climb_uuid)).toEqual(['cl-b']);
+    // Which also tells the test builds that still hold it.
+    expect(await tombstones('user_climb_later')).toEqual(['kilter:cl-a-old']);
+  });
+});
+
+describe('two phones', () => {
+  it('leaves one favourite when both save the climb, whichever way each says it', async () => {
+    await Promise.all([
+      save({ climbUuid: 'cl-a', angle: 40 }),
+      save({ climbUuid: 'cl-a', angle: 25 }),
+      oldSave({ climbUuid: 'cl-a', angle: 30 }),
+    ]);
+    expect(await storedFavorites()).toHaveLength(1);
     expect(await listed()).toEqual(['cl-a']);
+  });
 
-    await remove({ climbUuid: 'cl-a' });
-    expect(await listed()).toEqual([]);
-    expect(await listed(STRANGER)).toEqual(['cl-a']);
+  it('ends on the last write to arrive, and a save delivered twice adds nothing', async () => {
+    await save({ climbUuid: 'cl-a', angle: 40 });
+    await unsave({ climbUuid: 'cl-a' });
+    await save({ climbUuid: 'cl-a', angle: 40 });
+    await save({ climbUuid: 'cl-a', angle: 40 });
+    expect(await storedFavorites()).toEqual(['kilter:cl-a:40']);
   });
 });
 
-describe('clearClimbLater', () => {
-  it('clears up to and including the newest save the climber saw, on every board', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: MONDAY });
-    await save({ climbUuid: 'cl-t', boardType: 'tension' });
-    await save({ climbUuid: 'cl-a' }, STRANGER);
-    const [newest] = await entries();
-
-    await expect(clear(newest!.savedAt)).resolves.toBe(2);
+describe('the writes a test build queued', () => {
+  it('land in favourites, without the mirror or the time', async () => {
+    const before = Date.now();
+    await expect(oldSave({ climbUuid: 'cl-a', angle: 25, isMirror: true, savedAt: MONDAY })).resolves.toBe(true);
+    await expect(oldSave({ climbUuid: 'cl-b' })).resolves.toBe(true);
+    expect(await storedFavorites()).toEqual(['kilter:cl-a:25', 'kilter:cl-b:0']);
     expect(await storedSaves()).toEqual([]);
-    expect(await tombstones()).toEqual(['kilter:cl-a', 'tension:cl-t']);
-    expect(await listed(STRANGER)).toEqual(['cl-a']);
+    const [row] = (await db.execute(sql`
+      SELECT min(extract(epoch FROM created_at) * 1000) AS saved FROM user_favorites WHERE user_id = ${OWNER}
+    `)) as unknown as Array<{ saved: string }>;
+    expect(Number(row?.saved)).toBeGreaterThanOrEqual(before - 1);
   });
 
-  it('keeps a climb saved after the climber looked, and counts those sent since', async () => {
-    await save({ climbUuid: 'cl-a', savedAt: MONDAY });
-    await save({ climbUuid: 'cl-b', savedAt: MONDAY });
-    await tick({ uuid: 'cl-tick-b', climbUuid: 'cl-b', climbedAt: TUESDAY });
-    await save({ climbUuid: 'cl-c', savedAt: WEDNESDAY });
-
-    await expect(clear(TUESDAY)).resolves.toBe(2);
-    expect(await listed()).toEqual(['cl-c']);
-    await expect(clear(TUESDAY)).resolves.toBe(0);
+  it('take a climb off whenever it was saved', async () => {
+    await save({ climbUuid: 'cl-a' });
+    await expect(oldRemove({ climbUuid: 'cl-a', savedAt: MONDAY })).resolves.toBe(true);
+    expect(await storedFavorites()).toEqual([]);
   });
 
-  it('refuses a time it cannot read', async () => {
-    await expect(clear('soon')).rejects.toThrow();
+  it('refuse a spray climb that is gone with CLIMB_NOT_FOUND', async () => {
+    await db.execute(sql`DELETE FROM board_climbs WHERE uuid = ${WALL_CLIMB}`);
+    const gone = { extensions: { code: 'CLIMB_NOT_FOUND' } };
+    await expect(oldSave({ climbUuid: WALL_CLIMB, boardType: 'spray' })).rejects.toMatchObject(gone);
+    expect(await storedFavorites()).toEqual([]);
+  });
+
+  it('refuse an anonymous caller, and bad input with the code that drops a queued write', async () => {
+    const input = { boardType: 'kilter', climbUuid: 'cl-a' };
+    const badInput = { extensions: { code: 'BAD_USER_INPUT' } };
+    await expect(climbLaterMutations.addClimbLater(undefined, { input }, ctxFor(null))).rejects.toThrow(
+      /Authentication required/,
+    );
+    await expect(oldSave({ climbUuid: 'cl-a', boardType: 'nope' })).rejects.toMatchObject(badInput);
+    await expect(oldSave({ climbUuid: 'cl-a', savedAt: '2015-12-31T23:59:59.999Z' })).rejects.toMatchObject(badInput);
+    await expect(oldRemove({ climbUuid: 'cl-a', savedAt: 'yesterday' })).rejects.toMatchObject(badInput);
+    expect(await storedFavorites()).toEqual([]);
+  });
+
+  it('allow 120 saves a minute', async () => {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      await oldSave({ climbUuid: 'cl-a' });
+    }
+    await expect(oldSave({ climbUuid: 'cl-a' })).rejects.toThrow(/rate limit/i);
   });
 });
 
-it('drops the saves of a climb that is deleted, with a tombstone for each climber', async () => {
-  await save({ climbUuid: WALL_CLIMB, boardType: 'spray', savedAt: MONDAY });
-  await save({ climbUuid: WALL_CLIMB, boardType: 'spray', savedAt: MONDAY }, STRANGER);
-  await save({ climbUuid: 'cl-a', savedAt: MONDAY });
+it('drops the favourites of a climb that is deleted, with a tombstone for each climber', async () => {
+  await save({ climbUuid: WALL_CLIMB, boardType: 'spray' });
+  await save({ climbUuid: WALL_CLIMB, boardType: 'spray' }, STRANGER);
+  await save({ climbUuid: 'cl-a' });
 
   await db.transaction((tx) => deleteClimbReferenceRows(tx, 'spray', WALL_CLIMB));
 
-  expect((await storedSaves(OWNER)).map((row) => row.climb_uuid)).toEqual(['cl-a']);
-  expect(await tombstones(OWNER)).toEqual([`spray:${WALL_CLIMB}`]);
-  expect(await tombstones(STRANGER)).toEqual([`spray:${WALL_CLIMB}`]);
+  expect(await storedFavorites()).toEqual(['kilter:cl-a:0']);
+  expect(await tombstones('user_favorites', OWNER)).toEqual([`spray:${WALL_CLIMB}:0`]);
+  expect(await tombstones('user_favorites', STRANGER)).toEqual([`spray:${WALL_CLIMB}:0`]);
 });

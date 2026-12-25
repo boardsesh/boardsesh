@@ -1,25 +1,25 @@
-import { and, eq, lte, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { z } from 'zod';
-import type { AddClimbLaterInput, ConnectionContext, RemoveClimbLaterInput } from '@boardsesh/shared-schema';
-import { userClimbLater } from '@boardsesh/db/schema';
+import type {
+  AddClimbLaterInput,
+  ClearClimbLaterListInput,
+  ClearClimbLaterListResult,
+  ConnectionContext,
+  RemoveClimbLaterInput,
+} from '@boardsesh/shared-schema';
+import { executeRows } from '@boardsesh/db/client';
+import { withSerialPlan } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
-import { refuseWhenFull, savesOfClimb } from './limit';
+import { writeFavorite } from '../favorites/mutations';
 import {
   AddClimbLaterInputSchema,
-  ClearClimbLaterSavedBeforeSchema,
+  ClearClimbLaterListInputSchema,
   InputValidationError,
   RemoveClimbLaterInputSchema,
 } from '../../../validation/schemas';
-
-/** A phone whose clock runs ahead saved it now: a later time would outlive the sends that follow. */
-function savedAtOrNow(savedAt: string | null | undefined): Date {
-  const now = new Date();
-  const sent = savedAt ? new Date(savedAt) : now;
-  return sent > now ? now : sent;
-}
+import { clearSavedClimbsSql } from './saved-climbs';
 
 /**
  * Bad input with the code that says so. A queued write that is refused without one
@@ -37,6 +37,11 @@ function validateWrite<T>(schema: z.ZodSchema<T>, input: unknown, fieldName: str
 }
 
 export const climbLaterMutations = {
+  /**
+   * `addFavorite` under the name test builds knew it by, and that writes still
+   * waiting on a phone are queued under. The mirror and the time of the tap are
+   * read and dropped: a favourite holds neither.
+   */
   addClimbLater: async (
     _: unknown,
     { input }: { input: AddClimbLaterInput },
@@ -44,30 +49,12 @@ export const climbLaterMutations = {
   ): Promise<boolean> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 120, 'addClimbLater');
-    const { boardType, climbUuid, angle, isMirror, savedAt } = validateWrite(AddClimbLaterInputSchema, input, 'input');
-    const seen = { angle: angle ?? null, isMirror: isMirror ?? false, savedAt: savedAtOrNow(savedAt) };
-
-    await db.transaction(async (tx) => {
-      // A spray climb can be hard-deleted while a queued save waits on a phone.
-      // Hold the climb, or refuse with CLIMB_NOT_FOUND so the save is dropped.
-      // Any other uuid is kept as sent, known or not, as a favourite is.
-      if (boardType === 'spray') {
-        await lockSprayClimbAgainstDelete(tx, climbUuid);
-      }
-      await refuseWhenFull(tx, ctx.userId!, boardType, climbUuid);
-      await tx
-        .insert(userClimbLater)
-        .values({ userId: ctx.userId!, boardType, climbUuid, ...seen })
-        .onConflictDoUpdate({
-          target: [userClimbLater.userId, userClimbLater.boardType, userClimbLater.climbUuid],
-          set: seen,
-          // Queued saves can arrive in any order, and more than once.
-          setWhere: sql`excluded.saved_at > ${userClimbLater.savedAt}`,
-        });
-    });
+    const { boardType, climbUuid, angle } = validateWrite(AddClimbLaterInputSchema, input, 'input');
+    await writeFavorite(ctx.userId!, { boardName: boardType, climbUuid, angle }, 'add');
     return true;
   },
 
+  /** `removeFavorite`, for the same writes. */
   removeClimbLater: async (
     _: unknown,
     { input }: { input: RemoveClimbLaterInput },
@@ -75,32 +62,37 @@ export const climbLaterMutations = {
   ): Promise<boolean> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 120, 'removeClimbLater');
-    const { boardType, climbUuid, savedAt } = validateWrite(RemoveClimbLaterInputSchema, input, 'input');
-
-    // The list shows one entry for every duplicate of the climb that was saved,
-    // so all of them go, each leaving a tombstone for the uuid the phone holds.
-    await db.delete(userClimbLater).where(
-      and(
-        await savesOfClimb(db, ctx.userId!, boardType, climbUuid),
-        // A later save, made on another phone since, stays.
-        savedAt ? lte(userClimbLater.savedAt, new Date(savedAt)) : undefined,
-      ),
-    );
+    const { boardType, climbUuid } = validateWrite(RemoveClimbLaterInputSchema, input, 'input');
+    await writeFavorite(ctx.userId!, { boardName: boardType, climbUuid }, 'remove');
     return true;
   },
 
-  clearClimbLater: async (
-    _: unknown,
-    { savedBefore }: { savedBefore: string },
-    ctx: ConnectionContext,
-  ): Promise<number> => {
+  /**
+   * Refused. Only test builds from before the list became the climber's favourites
+   * send it. Their confirm counted the few climbs saved in that build, and running
+   * it would delete every climb the climber ever hearted.
+   */
+  clearClimbLater: async (_: unknown, __: { savedBefore: string }, ctx: ConnectionContext): Promise<number> => {
     requireAuthenticated(ctx);
-    await applyRateLimit(ctx, 10, 'clearClimbLater');
-    const validatedSavedBefore = validateWrite(ClearClimbLaterSavedBeforeSchema, savedBefore, 'savedBefore');
-    const removed = await db
-      .delete(userClimbLater)
-      .where(and(eq(userClimbLater.userId, ctx.userId!), lte(userClimbLater.savedAt, new Date(validatedSavedBefore))))
-      .returning({ id: userClimbLater.id });
-    return removed.length;
+    throw new GraphQLError('Update Boardsesh to clear this list. It now holds every climb you ever liked.', {
+      extensions: { code: 'CLIENT_UPDATE_REQUIRED' },
+    });
+  },
+
+  clearClimbLaterList: async (
+    _: unknown,
+    { input }: { input: ClearClimbLaterListInput },
+    ctx: ConnectionContext,
+  ): Promise<ClearClimbLaterListResult> => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, 10, 'clearClimbLaterList');
+    const { scope, savedBefore } = validateWrite(ClearClimbLaterListInputSchema, input, 'input');
+    const removed = await withSerialPlan(db, (tx) =>
+      executeRows<{ board_type: string; climb_uuid: string }>(
+        tx,
+        clearSavedClimbsSql(ctx.userId!, { savedBefore, onlySent: scope === 'SENT' }),
+      ),
+    );
+    return { removed: removed.map((row) => ({ boardType: row.board_type, climbUuid: row.climb_uuid })) };
   },
 };

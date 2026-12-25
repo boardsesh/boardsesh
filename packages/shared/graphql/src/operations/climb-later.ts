@@ -1,41 +1,67 @@
 import { gql } from 'graphql-request';
-import type { AddClimbLaterInput, ClimbLaterEntry, RemoveClimbLaterInput } from '@boardsesh/shared-schema';
+import type {
+  AddClimbLaterInput,
+  ClearClimbLaterListInput,
+  ClearClimbLaterListResult,
+  ClimbLaterClearPreview,
+  ClimbLaterEntry,
+  RemoveClimbLaterInput,
+} from '@boardsesh/shared-schema';
 
-/** The caller's own saves, newest first, without the climbs they have sent since. */
+/** Every climb on the caller's own list, newest first, the sent ones included. */
 export const GET_MY_CLIMB_LATER = gql`
   query MyClimbLater {
     myClimbLater {
       boardType
       climbUuid
       angle
-      isMirror
       savedAt
+      isSent
+      savedUuids
     }
   }
 `;
 
+/**
+ * For writes a phone queued before Climb later became the climber's favourites.
+ * A climb is saved and taken off with `addFavorite` and `removeFavorite`.
+ */
 export const ADD_CLIMB_LATER = gql`
   mutation AddClimbLater($input: AddClimbLaterInput!) {
     addClimbLater(input: $input)
   }
 `;
 
-/** Pass the `savedAt` of the save being removed, so a newer one made on another phone stays. */
 export const REMOVE_CLIMB_LATER = gql`
   mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {
     removeClimbLater(input: $input)
   }
 `;
 
-/** Pass the time the climber looked at the list, so a save made since stays. */
-export const CLEAR_CLIMB_LATER = gql`
-  mutation ClearClimbLater($savedBefore: String!) {
-    clearClimbLater(savedBefore: $savedBefore)
+/** Read when the confirm opens. Its `savedBefore` goes back with the clear, unchanged. */
+export const GET_CLIMB_LATER_CLEAR_PREVIEW = gql`
+  query ClimbLaterClearPreview {
+    climbLaterClearPreview {
+      climbCount
+      sentCount
+      savedBefore
+    }
+  }
+`;
+
+export const CLEAR_CLIMB_LATER_LIST = gql`
+  mutation ClearClimbLaterList($input: ClearClimbLaterListInput!) {
+    clearClimbLaterList(input: $input) {
+      removed {
+        boardType
+        climbUuid
+      }
+    }
   }
 `;
 
 export type GetMyClimbLaterQueryResponse = {
-  myClimbLater: ClimbLaterEntry[];
+  myClimbLater: Array<Omit<ClimbLaterEntry, 'isMirror'>>;
 };
 
 export type AddClimbLaterMutationVariables = { input: AddClimbLaterInput };
@@ -44,5 +70,7 @@ export type AddClimbLaterMutationResponse = { addClimbLater: boolean };
 export type RemoveClimbLaterMutationVariables = { input: RemoveClimbLaterInput };
 export type RemoveClimbLaterMutationResponse = { removeClimbLater: boolean };
 
-export type ClearClimbLaterMutationVariables = { savedBefore: string };
-export type ClearClimbLaterMutationResponse = { clearClimbLater: number };
+export type GetClimbLaterClearPreviewQueryResponse = { climbLaterClearPreview: ClimbLaterClearPreview };
+
+export type ClearClimbLaterListMutationVariables = { input: ClearClimbLaterListInput };
+export type ClearClimbLaterListMutationResponse = { clearClimbLaterList: ClearClimbLaterListResult };
