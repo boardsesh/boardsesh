@@ -130,13 +130,16 @@ describe('an error around a failed request', () => {
     expect(cleaned(withStack(climbers, 'join@app.js:1:2')).stack).toBe('join@app.js:1:2');
   });
 
-  it.each(['\n    at x', '\n', ' at      '])('takes no time on a very long stack: %j', (part) => {
-    const long = Object.assign(new Error('changed', { cause: refusal }), { stack: `Error: a${part.repeat(20_000)}!` });
-    const start = performance.now();
-    cleaned(long);
-    // It was seconds with one pattern for all the lines.
-    expect(performance.now() - start).toBeLessThan(500);
-  });
+  it.each(['\n    at x'.repeat(20_000), '\n'.repeat(100_000), `\n at ${' '.repeat(100_000)}`])(
+    'takes no time on a very long stack: %#',
+    (lines) => {
+      const long = Object.assign(new Error('changed', { cause: refusal }), { stack: `Error: a${lines}\nend` });
+      const start = performance.now();
+      cleaned(long);
+      // It was seconds with one pattern for all the lines.
+      expect(performance.now() - start).toBeLessThan(500);
+    },
+  );
 
   it('is the same error when no request is in it, also when it goes round in a circle', () => {
     const plain = new AggregateError([new Error('one')], 'plain', { cause: new Error('two') });
