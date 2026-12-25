@@ -30,6 +30,7 @@ vi.mock('../../../settings', () => ({ clearSprayWallArchives: vi.fn() }));
 vi.mock('../../discover/playlist-search', () => ({ clearRecentPlaylistSearches: vi.fn() }));
 vi.mock('../../profile-summary/cache', () => ({ clearProfileSummaryCache: vi.fn() }));
 vi.mock('../../profile-summary/choice-store', () => ({ clearRememberedProfileSummary: vi.fn() }));
+vi.mock('../../video-watches/video-watches', () => ({ videoWatches: { forget: vi.fn() } }));
 
 async function getMockStorage() {
   return (await import('@react-native-async-storage/async-storage')).default as unknown as {
