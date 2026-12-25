@@ -139,7 +139,6 @@ export async function updateProfile(
     Sentry.captureException(error instanceof Error ? (error.cause ?? error) : error, {
       tags: { source: 'updateProfile', transport: ctx.transport, pgCode: pgCode ?? 'unknown' },
       extra: {
-        userId,
         hasDisplayName: input.displayName !== undefined,
         hasAvatarUrl: input.avatarUrl !== undefined,
       },

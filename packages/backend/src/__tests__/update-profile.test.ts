@@ -254,7 +254,8 @@ describe('updateProfile mutation', () => {
       pgError,
       expect.objectContaining({
         tags: expect.objectContaining({ source: 'updateProfile', pgCode: '57014' }),
-        extra: expect.objectContaining({ userId: 'user-42', hasDisplayName: true, hasAvatarUrl: false }),
+        // Exact: an id or the name itself would be personal data in Sentry.
+        extra: { hasDisplayName: true, hasAvatarUrl: false },
       }),
     );
 
