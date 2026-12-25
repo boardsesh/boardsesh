@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { ADD_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
 
@@ -26,8 +26,8 @@ import { publishMutationDeliveryEvent } from '../../../offline/mutation-delivery
 import { startClimbLaterSession, toggleClimbLater } from '../climb-later-session';
 
 const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: true };
-const invalidateQueries = vi.fn();
-const queryClient = { invalidateQueries } as unknown as QueryClient;
+const queryClient = new QueryClient();
+const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
 const isSaved = () => climbLaterStore.getSave(CLIMB) !== undefined;
 const start = (userId = 'viewer', offline = false) =>
   startClimbLaterSession({ userId, queryClient, offlineEnabled: () => offline });
@@ -198,7 +198,7 @@ describe('a tap without the local database', () => {
 
   it('refreshes the list once the server has it, and never the whole saved list', async () => {
     await toggleClimbLater(CLIMB, 'video')?.saved;
-    const keys = invalidateQueries.mock.calls.map(([{ queryKey }]) => queryKey[0]);
+    const keys = invalidateQueries.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
     expect(keys).toContain('smartPlaylist');
     expect(keys).not.toContain('myClimbLater');
   });

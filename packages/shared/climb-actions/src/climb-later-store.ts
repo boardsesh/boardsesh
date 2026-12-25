@@ -49,7 +49,8 @@ const climbKey = ({ boardType, climbUuid }: ClimbLaterRef) => `${boardType}:${cl
 const canonicalKey = (save: ClimbLaterSave | undefined): string | null =>
   save?.canonicalUuid ? climbKey({ boardType: save.boardType, climbUuid: save.canonicalUuid }) : null;
 
-function newestPerClimb(saves: Iterable<ClimbLaterSave>): ClimbLaterSave[] {
+/** One save per climb, newest first: of two saved duplicates the newest, as the server lists them. */
+export function newestPerClimb(saves: Iterable<ClimbLaterSave>): ClimbLaterSave[] {
   const listed = new Set<string>();
   const newestFirst = [...saves].sort((left, right) => {
     if (left.savedAt === right.savedAt) {

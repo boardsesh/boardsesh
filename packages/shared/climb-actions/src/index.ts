@@ -13,6 +13,7 @@ export {
   ClimbLaterStore,
   climbLaterStore,
   nameSavesAsTapped,
+  newestPerClimb,
   type ClimbLaterRef,
   type ClimbLaterSave,
   type ClimbLaterStatus,

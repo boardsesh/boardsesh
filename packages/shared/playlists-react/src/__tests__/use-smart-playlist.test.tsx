@@ -7,10 +7,12 @@ import { PlaylistsAdapterProvider, type ExecutePlaylistsGraphQL, type PlaylistsA
 import { noopRecentsAdapter } from '../recents-adapter';
 import type { PlaylistClimbsView } from '../use-playlist-climbs';
 import {
-  LIKED_LIST_QUERY_KEY_PREFIX,
-  MAX_REMEMBERED_UNLIKED_CLIMBS,
-  removeClimbFromLikedList,
-  restoreClimbToLikedList,
+  MAX_REMEMBERED_REMOVED_CLIMBS,
+  removeClimbFromSmartList,
+  restoreClimbToSmartList,
+  smartListKeyPrefix,
+} from '../smart-list-cache';
+import {
   smartPlaylistGeometryKey,
   smartPlaylistQueryKey,
   useSmartPlaylist,
@@ -236,7 +238,7 @@ describe('smart playlist views (#6651)', () => {
   });
 });
 
-describe('removeClimbFromLikedList', () => {
+describe('removeClimbFromSmartList', () => {
   function seed(client: QueryClient, key: readonly unknown[], pages: string[][]) {
     client.setQueryData(key, {
       pages: pages.map((uuids) => smartPage(uuids).smartPlaylist),
@@ -253,7 +255,7 @@ describe('removeClimbFromLikedList', () => {
     seed(client, otherBoardKey, [['b']]);
     seed(client, logbookKey, [['b']]);
 
-    removeClimbFromLikedList(client, 'b');
+    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'b');
 
     const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(likedKey);
     expect(liked?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a'], ['c']]);
@@ -275,7 +277,7 @@ describe('removeClimbFromLikedList', () => {
       pageParams: [0, 1],
     });
 
-    removeClimbFromLikedList(client, 'c');
+    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'c');
 
     const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(likedKey);
     expect(liked?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a', 'b'], []]);
@@ -284,7 +286,7 @@ describe('removeClimbFromLikedList', () => {
 
   it('keeps the Liked key layout the offline-sync invalidation map matches on', () => {
     expect(smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' }).slice(0, 2)).toEqual(
-      LIKED_LIST_QUERY_KEY_PREFIX,
+      smartListKeyPrefix('LIKED_CLIMBS'),
     );
   });
 
@@ -293,9 +295,9 @@ describe('removeClimbFromLikedList', () => {
     const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
     seed(client, likedKey, [['a', 'b'], ['c']]);
 
-    removeClimbFromLikedList(client, 'b');
-    restoreClimbToLikedList(client, 'b');
-    restoreClimbToLikedList(client, 'b');
+    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'b');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'b');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'b');
 
     const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(likedKey);
     expect(liked?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a', 'b'], ['c']]);
@@ -305,14 +307,14 @@ describe('removeClimbFromLikedList', () => {
   it('remembers only the most recent un-liked climbs for a re-like', () => {
     const client = new QueryClient();
     const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    const uuids = Array.from({ length: MAX_REMEMBERED_UNLIKED_CLIMBS + 1 }, (_, index) => `c${index}`);
+    const uuids = Array.from({ length: MAX_REMEMBERED_REMOVED_CLIMBS + 1 }, (_, index) => `c${index}`);
     seed(client, likedKey, [uuids]);
 
     for (const uuid of uuids) {
-      removeClimbFromLikedList(client, uuid);
+      removeClimbFromSmartList(client, 'LIKED_CLIMBS', uuid);
     }
-    restoreClimbToLikedList(client, 'c0');
-    restoreClimbToLikedList(client, 'c1');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'c0');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'c1');
 
     const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[] }[] }>(likedKey);
     // c0 was the oldest, so it fell past the cap; c1 is still remembered.
@@ -324,7 +326,7 @@ describe('removeClimbFromLikedList', () => {
     const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
     seed(client, likedKey, [['only']]);
 
-    removeClimbFromLikedList(client, 'only');
+    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'only');
 
     const liked = client.getQueryData<{ pages: { climbs: unknown[]; meta: { climbCount: number } }[] }>(likedKey);
     expect(liked?.pages[0].climbs).toEqual([]);
@@ -343,7 +345,7 @@ describe('removeClimbFromLikedList', () => {
       pageParams: [0],
     });
 
-    removeClimbFromLikedList(client, 'b');
+    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'b');
 
     type CachedCounts = { pages: { meta: { climbCount: number }; unfilteredCount: number | null }[] };
     const plain = client.getQueryData<CachedCounts>(plainKey);
@@ -353,7 +355,7 @@ describe('removeClimbFromLikedList', () => {
     expect(filtered?.pages[0].meta.climbCount).toBe(4);
     expect(filtered?.pages[0].unfilteredCount).toBe(4);
 
-    restoreClimbToLikedList(client, 'b');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'b');
 
     expect(client.getQueryData<CachedCounts>(plainKey)?.pages[0].meta.climbCount).toBe(2);
     expect(client.getQueryData<CachedCounts>(plainKey)?.pages[0].unfilteredCount).toBeNull();
@@ -369,11 +371,11 @@ describe('removeClimbFromLikedList', () => {
     });
     await waitFor(() => expect(result.current.meta?.climbCount).toBe(1));
 
-    removeClimbFromLikedList(client, 'only');
+    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'only');
     await waitFor(() => expect(result.current.allClimbs).toEqual([]));
     expect(result.current.meta?.climbCount).toBe(0);
 
-    restoreClimbToLikedList(client, 'only');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'only');
     await waitFor(() => expect(result.current.meta?.climbCount).toBe(1));
     expect(execute).toHaveBeenCalledTimes(1);
     client.clear();
@@ -385,7 +387,7 @@ describe('removeClimbFromLikedList', () => {
     seed(client, likedKey, [['a']]);
     const before = client.getQueryData(likedKey);
 
-    restoreClimbToLikedList(client, 'z');
+    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'z');
 
     expect(client.getQueryData(likedKey)).toBe(before);
   });

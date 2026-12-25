@@ -60,10 +60,10 @@ import { track } from '../../analytics';
 import { addFavoriteLocal, removeFavoriteLocal } from '../../../hooks/use-offline-mutations';
 import type { GraphQLFetch } from '@boardsesh/offline-sync';
 import {
-  LIKED_LIST_QUERY_KEY_PREFIX,
   SMART_PLAYLIST_COUNTS_QUERY_KEY,
-  removeClimbFromLikedList,
-  restoreClimbToLikedList,
+  removeClimbFromSmartList,
+  restoreClimbToSmartList,
+  smartListKeyPrefix,
 } from '@boardsesh/playlists-react';
 import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 import {
@@ -1360,9 +1360,9 @@ export function useToggleFavorite() {
       // earlier un-like took out, so a re-like from the play drawer shows on the
       // Liked list underneath without a refetch (or a signal).
       if (variables.currentlyFavorited === true) {
-        removeClimbFromLikedList(queryClient, variables.input.climbUuid);
+        removeClimbFromSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       } else if (variables.currentlyFavorited === false) {
-        restoreClimbToLikedList(queryClient, variables.input.climbUuid);
+        restoreClimbToSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       }
       return { token, contextEpoch, statusToken };
     },
@@ -1390,9 +1390,9 @@ export function useToggleFavorite() {
       // after a board or angle change: onMutate edited every cached Liked view,
       // the board-independent one included, so the heart's scope doesn't decide it.
       if (variables.currentlyFavorited) {
-        restoreClimbToLikedList(queryClient, variables.input.climbUuid);
+        restoreClimbToSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       } else {
-        removeClimbFromLikedList(queryClient, variables.input.climbUuid);
+        removeClimbFromSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
       }
     },
     onSettled: (data, _error, variables, context) => {
@@ -1443,7 +1443,7 @@ export function useToggleFavorite() {
         // so an on-screen Liked list refetches to show it.
         const unlikeConfirmed = variables.currentlyFavorited === true && !data.toggleFavorite.favorited;
         void queryClient.invalidateQueries({
-          queryKey: LIKED_LIST_QUERY_KEY_PREFIX,
+          queryKey: smartListKeyPrefix('LIKED_CLIMBS'),
           refetchType: unlikeConfirmed ? 'none' : 'active',
         });
         void queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] });

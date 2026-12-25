@@ -15,6 +15,7 @@ import {
   GET_PLAYLISTS_FOR_CLIMB,
   GET_PLAYLISTS_FOR_CLIMBS,
   GET_PLAYLIST_SETTERS,
+  GET_SMART_PLAYLIST,
   type GetAllUserPlaylistsQueryVariables,
   type GetAllUserPlaylistsQueryResponse,
   type GetUserPlaylistsQueryVariables,
@@ -29,6 +30,7 @@ import {
   type GetPlaylistsForClimbsQueryResponse,
   type PlaylistSettersInput,
   type GetPlaylistSettersQueryResponse,
+  type GetSmartPlaylistInput,
 } from '@boardsesh/graphql/operations/playlists';
 import { getTicksLocal } from '../../db/queries/get-ticks-local';
 import { getFavoriteStatusLocal } from '../../db/queries/get-favorite-status-local';
@@ -43,6 +45,11 @@ import {
   getPlaylistSettersLocal,
   getPlaylistReadUnavailableReason,
 } from '../../db/queries/get-playlists-local';
+import {
+  getClimbLaterListLocal,
+  getClimbLaterSettersLocal,
+  type LocalClimbLaterListResponse,
+} from '../../db/queries/get-climb-later-list-local';
 import { GET_LIBRARY_PLAYLISTS_WITH_COVER, GET_OWN_PLAYLISTS_WITH_COVER, QUICK_GRID_COVER_CLIMBS } from './operations';
 import type { OfflineOperation } from './offline-request';
 import type { OfflineUserReadFamily } from './offline-user-read-recovery';
@@ -156,6 +163,15 @@ export function registerOfflineUserOperations(register: Register): void {
     GET_PLAYLIST_SETTERS,
     'playlists',
     ({ input }) => input.boardName ?? 'all',
-    (db, { input }, owner) => getPlaylistSettersLocal(db, input, owner),
+    (db, { input }, owner) =>
+      input.smartType ? getClimbLaterSettersLocal(db, input, owner) : getPlaylistSettersLocal(db, input, owner),
+  );
+  // Climb later is the one smart list this phone holds all of (#6002). Every
+  // other type declines, so it reaches the server as it always did.
+  add<{ input: GetSmartPlaylistInput }, LocalClimbLaterListResponse>(
+    GET_SMART_PLAYLIST,
+    'playlists',
+    ({ input }) => input.boardName ?? 'all',
+    (db, { input }, owner) => getClimbLaterListLocal(db, input, owner),
   );
 }
