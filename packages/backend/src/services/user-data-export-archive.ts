@@ -20,7 +20,7 @@ import {
   readDeliveries,
   readVideoWatches,
   type ArchiveDelivery,
-  type ArchiveVideoWatch,
+  type ArchiveVideoWatches,
 } from './user-data-export-records';
 
 export type ArchiveTick = {
@@ -122,12 +122,12 @@ export type BoardseshUserDataArchive = {
   sprayWalls?: ArchiveSprayWall[];
   /** Private operational evidence belongs in the owner's archive, never in aggregate analytics. */
   offlineWriteDelivery?: ArchiveDelivery[];
-  /** Which videos on climbs of this board they watched. Not in snapshots from before we kept that. */
-  videoWatches?: ArchiveVideoWatch[];
-};
+  /** What they watched is not in snapshots from before we kept that. */
+} & Partial<ArchiveVideoWatches>;
 
 // Query and upload limits are deliberately all-or-nothing: an oversized history
-// fails rather than producing a plausible archive with missing records.
+// fails rather than producing a plausible archive with missing records. Only watched
+// videos give way: the oldest are left out, and the archive says how many.
 export const MAX_USER_DATA_EXPORT_ROWS = 20_000;
 export const MAX_USER_DATA_EXPORT_BYTES = 32 * 1024 * 1024;
 
@@ -475,8 +475,7 @@ export async function buildUserDataArchive(
   const deliveries = await readDeliveries(database, userId, MAX_USER_DATA_EXPORT_ROWS + 1);
   loadedRows = checkedRowCount(loadedRows, deliveries);
   signal?.throwIfAborted();
-  const watches = await readVideoWatches(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1);
-  checkedRowCount(loadedRows, watches);
+  const watched = await readVideoWatches(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows);
   return {
     schemaVersion: 1,
     boardType,
@@ -497,7 +496,7 @@ export async function buildUserDataArchive(
     playlists: [...archivedPlaylists.values()],
     climbs: climbs.map((climb) => ({ ...climb, updatedAt: timestamp(climb.updatedAt) })),
     offlineWriteDelivery: deliveries,
-    videoWatches: watches,
+    ...watched,
     ...(boardType === 'spray'
       ? {
           sprayWalls: ownedSprayWalls.map((wall) => ({

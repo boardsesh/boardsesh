@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull } from 'drizzle-orm';
 import type { DbInstance } from '@boardsesh/db/client';
 import { climbVideoWatches, hostedBetaVideos, offlineWriteDeliveries } from '@boardsesh/db/schema';
 import type { BoardName } from '@boardsesh/shared-schema';
@@ -15,7 +15,7 @@ export type ArchiveDelivery = {
 };
 
 /** One video on a climb that the climber watched. The rest is null while analytics isn't allowed. */
-export type ArchiveVideoWatch = {
+type ArchiveVideoWatch = {
   videoId: string;
   climbUuid: string;
   angle: number;
@@ -27,6 +27,13 @@ export type ArchiveVideoWatch = {
   slowedDown: boolean | null;
   openedClimb: boolean | null;
   putOnBoard: boolean | null;
+};
+
+export type ArchiveVideoWatches = {
+  /** Which videos on climbs of this board they watched. */
+  videoWatches: ArchiveVideoWatch[];
+  /** How many they watched before those, that didn't fit. */
+  videoWatchesLeftOut: number;
 };
 
 export async function readDeliveries(database: DbInstance, userId: string, limit: number): Promise<ArchiveDelivery[]> {
@@ -53,14 +60,22 @@ export async function readDeliveries(database: DbInstance, userId: string, limit
   }));
 }
 
-/** Without a video that is being deleted, and without who posted any of them. */
+/**
+ * The newest that fit in `room`, oldest first, and how many were left out. Without a
+ * video that is being deleted, and without who posted any of them.
+ */
 export async function readVideoWatches(
   database: DbInstance,
   userId: string,
   boardType: BoardName,
-  limit: number,
-): Promise<ArchiveVideoWatch[]> {
-  const rows = await database
+  room: number,
+): Promise<ArchiveVideoWatches> {
+  const theirs = and(
+    eq(climbVideoWatches.userId, userId),
+    eq(hostedBetaVideos.boardName, boardType),
+    isNotNull(hostedBetaVideos.userId),
+  );
+  const newest = await database
     .select({
       videoId: climbVideoWatches.videoId,
       climbUuid: hostedBetaVideos.climbUuid,
@@ -76,18 +91,24 @@ export async function readVideoWatches(
     })
     .from(climbVideoWatches)
     .innerJoin(hostedBetaVideos, eq(hostedBetaVideos.id, climbVideoWatches.videoId))
-    .where(
-      and(
-        eq(climbVideoWatches.userId, userId),
-        eq(hostedBetaVideos.boardName, boardType),
-        isNotNull(hostedBetaVideos.userId),
-      ),
-    )
-    .orderBy(asc(climbVideoWatches.lastWatchedAt), asc(climbVideoWatches.videoId))
-    .limit(limit);
-  return rows.map((watch) => ({
-    ...watch,
-    firstWatchedAt: watch.firstWatchedAt.toISOString(),
-    lastWatchedAt: watch.lastWatchedAt.toISOString(),
-  }));
+    .where(theirs)
+    .orderBy(desc(climbVideoWatches.lastWatchedAt), desc(climbVideoWatches.videoId))
+    .limit(room);
+  const [all] =
+    newest.length < room
+      ? [{ total: newest.length }]
+      : await database
+          .select({ total: count() })
+          .from(climbVideoWatches)
+          .innerJoin(hostedBetaVideos, eq(hostedBetaVideos.id, climbVideoWatches.videoId))
+          .where(theirs);
+  return {
+    videoWatches: newest.reverse().map((watch) => ({
+      ...watch,
+      firstWatchedAt: watch.firstWatchedAt.toISOString(),
+      lastWatchedAt: watch.lastWatchedAt.toISOString(),
+    })),
+    // One they start to watch between the two reads must not make this less than none.
+    videoWatchesLeftOut: Math.max(all.total - newest.length, 0),
+  };
 }

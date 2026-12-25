@@ -19,8 +19,14 @@ export.
 `videoWatches` lists the videos on climbs of that board that the climber
 [watched](../operations/hosted-beta.md#what-a-climber-watched): the video, its
 climb and angle, when, and how when analytics is allowed. It never says who
-posted a video, and leaves out videos whose account is gone. Snapshots from
-before it existed don't have the field.
+posted a video, and leaves out videos whose account is gone. When the rest of the
+archive leaves no room for all of them within the row limit, the newest stay and
+`videoWatchesLeftOut` says how many older ones are missing. Snapshots from before
+these fields existed don't have them.
+
+An export is a copy. Clearing the watch history, switching it off or a "No
+thanks" to analytics doesn't change one that was made before: it keeps what it
+says for up to 14 days, and the privacy policy says so.
 
 Spray-wall climb metadata follows wall access when the snapshot is generated.
 If a wall becomes private or gym membership ends, personal tick notes, favorites,
@@ -94,7 +100,8 @@ serialized JSON limit; cached archive reads enforce the same cap from Content-Le
 and actual streamed bytes. `EXPORT_TOO_LARGE` stops the job without an automatic
 retry or a partial upload. The climber's underlying records remain untouched; an
 operator must arrange another full-fidelity export path for histories above these
-limits. Preflight counts can race with writes, so bounded queries and the final
+limits. Watched videos are the exception: they never make an export too large in
+rows, because the oldest are left out. Preflight counts can race with writes, so bounded queries and the final
 serialized-byte check remain necessary. A single source field can still require
 temporary memory before its size is detected.
 

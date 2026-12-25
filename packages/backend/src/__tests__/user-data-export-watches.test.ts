@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { sql } from 'drizzle-orm';
 import { climbVideoWatches as watches } from '@boardsesh/db/schema';
 import { db } from '../db/client';
-import { buildUserDataArchive } from '../services/user-data-export-archive';
+import { buildUserDataArchive, MAX_USER_DATA_EXPORT_ROWS } from '../services/user-data-export-archive';
 import {
   ago,
   climbVideoWatchWorld,
@@ -51,6 +52,32 @@ describe('the videos somebody watched, in their export', () => {
     expect(other.videoWatches?.map(({ videoId }) => videoId)).toEqual([elsewhere]);
     const nobody = await buildUserDataArchive(db, people.pending, 'kilter', '2026-W52');
     expect(nobody.videoWatches).toEqual([]);
+    expect([archive, other, nobody].map((one) => one.videoWatchesLeftOut)).toEqual([0, 0, 0]);
+  });
+
+  it.each([
+    { free: 3, fits: 3 },
+    { free: 2, fits: 2 },
+    { free: 0, fits: 0 },
+  ])('are the newest $fits of 3 when there is room for $free, and the file says so', async ({ free, fits }) => {
+    const { watcher } = world;
+    const inOrder = [await world.addVideo(), await world.addVideo(), await world.addVideo()];
+    await db.insert(watches).values(
+      inOrder.map((videoId, index) => {
+        const when = ago(30 - index);
+        return { userId: watcher, videoId, firstWatchedAt: when, lastWatchedAt: when };
+      }),
+    );
+    const favorites = MAX_USER_DATA_EXPORT_ROWS - free;
+    await db.execute(sql`
+      INSERT INTO user_favorites (user_id, board_name, climb_uuid, angle)
+      SELECT ${watcher}, 'kilter', 'favorite-' || ordinal, 40 FROM generate_series(1, ${favorites}::int) AS ordinal
+    `);
+
+    const archive = await buildUserDataArchive(db, watcher, 'kilter', '2026-W52');
+    expect(archive.favorites).toHaveLength(favorites);
+    expect(archive.videoWatches?.map(({ videoId }) => videoId)).toEqual(inOrder.slice(3 - fits));
+    expect(archive.videoWatchesLeftOut).toBe(3 - fits);
   });
 });
 
