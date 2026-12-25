@@ -13,21 +13,21 @@ import { findSaved } from '../video-compare/find-saved';
  * Compare from the player: this video next to a try from the climber's own photos. Someone else's that
  * they compared before opens as they left it. `start` is null where Compare is not on offer.
  */
-export function useCompareVideo(video: ShownVideo, generation: number) {
+export function useCompareVideo(video: ShownVideo, generation: number, isActive = true) {
   const isOn = useCompareTriesOn() === true;
   const { userId } = useStoredUserId(isOn);
   const { start, isGetting, cancel } = useCompareHosted(userId, generation, 'reel', openCompare);
   const [isLooking, setLooking] = useState(false);
 
   const { id, isMine, climber, climb, stage, seconds, size } = video;
-  /** Null once the player is closed. */
+  /** Null once the player is closed, and on a page they swiped away from. */
   const onScreen = useRef<string | null>(null);
   useEffect(() => {
-    onScreen.current = id;
+    onScreen.current = isActive ? id : null;
     return () => {
       onScreen.current = null;
     };
-  }, [id]);
+  }, [id, isActive]);
   const compare = useMemo(() => {
     const { name } = climb;
     // Compare needs to know how long and how large it is before the file is there.

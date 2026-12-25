@@ -8,7 +8,11 @@ import { useFollowedPost } from '../video-post/use-followed-post';
  */
 export function useWatchedVideo(opened: ShownVideo): { video: ShownVideo; follow: (id: string) => void } {
   const { boardName, uuid } = opened.climb;
-  const { post, follow } = useFollowedPost(opened.id, { boardName, uuid });
+  const { post, follow } = useFollowedPost(
+    opened.id,
+    { boardName, uuid },
+    isUnfinished(opened) ? opened.post?.uri : undefined,
+  );
   // The queue hears about its own. Another phone's only shows up in the climb's list.
   const { rows } = useHostedOnClimb(boardName, uuid, opened.isMine && isUnfinished(opened));
   const row = rows.find(({ id }) => id === (post?.id ?? opened.id));

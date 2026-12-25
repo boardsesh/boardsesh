@@ -15,6 +15,9 @@ class FakePlayer {
   playbackRate = 1;
   muted = false;
   scrubbingModeOptions = { scrubbingModeEnabled: false };
+  audioMixingMode = 'auto';
+  /** The phone has it back. */
+  released = false;
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
   private at = 0;
   private chasing = 0;
@@ -78,6 +81,11 @@ export const expoVideo = {
     useEffect(() => {
       player.source = source;
     }, [player, source]);
+    useEffect(
+      // Not at once: the real one waits for the cleanups of everybody else.
+      () => () => void Promise.resolve().then(() => (player.released = true)),
+      [player],
+    );
     return player;
   },
   VideoView: () => null,

@@ -108,12 +108,9 @@ describe('a tap on a notice about their own video', () => {
     result.current(notice(type));
     await settled();
     expect(server.climbVideos).toHaveBeenCalledWith('kilter', 'climb-1');
-    expect(app.opened).toEqual([
-      {
-        video: expect.objectContaining({ id: 'video-1', stage: expect.objectContaining({ because: 'ABUSE' }) }),
-        whyFirst: true,
-      },
-    ]);
+    const video = expect.objectContaining({ id: 'video-1', stage: expect.objectContaining({ because: 'ABUSE' }) });
+    const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat' };
+    expect(app.opened).toEqual([{ video, list: { videos: [video], from }, whyFirst: true }]);
     expect([app.climbs, app.pushed, app.read]).toEqual([[], [], [type]]);
     // The player starts from the same answer.
     expect(client.getQueryData(climbVideosKey(1, 'kilter', 'climb-1'))).toEqual([DOWN]);

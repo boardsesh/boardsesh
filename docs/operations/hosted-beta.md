@@ -612,13 +612,14 @@ Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the foo
 ## Watching a video
 
 `/video` is the player, a black cover like Compare (#9074). A card opens it with `openVideo()`, which hands
-the video over in memory: the route holds an id and nothing else, so an old link closes again.
+the video and the list it is in over in memory: the route holds an id and nothing else, so an old link closes
+again. Swiping from one to the next is in [video-feed.md](../product/video-feed.md).
 
 | Piece | Where, in `packages/mobile/src/` |
 | --- | --- |
 | One list from the queue, the server and the links. Pure | `lib/climb-videos/merge-videos.ts`, `shown-video.ts` |
 | The one card, its ring, the line above the cards | `components/climb-videos/VideoCardFace.tsx`, `HostedVideoCard.tsx`, `VideosLine.tsx` |
-| The player: what the video is and what can be done with it | `components/video-player/VideoScreen.tsx` |
+| The player: the pages, and what can be done with the video on one | `components/video-player/VideoPager.tsx`, `PagedVideo.tsx` |
 | One video on a whole screen, and where everything on it goes | `components/video-player/FeedPage.tsx`, `page-layout.ts` |
 | The video in it, and the player behind that | `components/video-player/VideoPage.tsx`, `WatchPlayer.tsx` |
 | Fingers on the footage, and looking closely | `components/video-player/use-page-gestures.ts`, `use-study.ts` |

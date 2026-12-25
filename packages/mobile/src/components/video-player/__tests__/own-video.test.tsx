@@ -35,7 +35,7 @@ async function open(video: ShownVideo, from: object = { climb, board }) {
   openVideo({ video, ...from });
   const view = render(player);
   await settled();
-  return { ...view, again: () => view.rerender(<VideoScreen id="video-1" onClose={closed} />) };
+  return { ...view, again: () => view.rerender(<VideoScreen id="video-1" onClose={() => closed()} />) };
 }
 /** One of theirs that this phone has in its queue. */
 async function openPost(status: PostStatus, changes: Partial<PostView> = {}) {

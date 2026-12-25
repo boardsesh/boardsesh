@@ -87,11 +87,19 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, onL
       return;
     }
     if (!isActive) {
+      // A finger can still be on the line, or on the video. It has nothing to do with it any more, or letting go
+      // would start a video out of sight.
+      const held = finger.current;
+      finger.current = null;
       deck.pause();
+      if (held) {
+        runs.current = held.ran;
+        deck.setRate(held.rate);
+      }
     } else if (runs.current && AppState.currentState === 'active') {
       deck.playOn();
     }
-  }, [ready, isActive, deck, timeline]);
+  }, [ready, isActive, deck, timeline, finger]);
   useEffect(() => {
     // What a page out of sight does is not what they chose.
     if (ready && isActive) {
@@ -132,11 +140,12 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, onL
     }
   }, [failed, ready, onBroke]);
 
+  const isHeard = isSoundOn && isActive;
   useEffect(() => {
-    player.muted = !isSoundOn;
+    player.muted = !isHeard;
     // With the sound off their music goes on as it was. With it on, it only steps back a little.
-    player.audioMixingMode = isSoundOn ? 'duckOthers' : 'mixWithOthers';
-  }, [player, isSoundOn]);
+    player.audioMixingMode = isHeard ? 'duckOthers' : 'mixWithOthers';
+  }, [player, isHeard]);
 
   const [isDrawn, setDrawn] = useState(false);
   const draw = useCallback(() => setDrawn(true), []);

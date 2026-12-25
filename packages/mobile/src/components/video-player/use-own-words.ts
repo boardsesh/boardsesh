@@ -15,6 +15,8 @@ export type OwnWords = {
 };
 
 type OwnActions = {
+  /** The page in front. Another one waits with its news until it is, and then it is read with the rest. */
+  isActive?: boolean;
   /** Its new id, when it goes up as another video. */
   follow: (id: string) => void;
   seeRules: () => void;
@@ -26,7 +28,7 @@ const QUEUED: PostStatus = { kind: 'queued' };
 /** How the climber's own video is doing and what they can do about it. Null once it is live, and for anyone else's. */
 export function useOwnWords(
   { id, stage, post, isMine }: ShownVideo,
-  { follow, seeRules, seeWhy }: OwnActions,
+  { isActive = true, follow, seeRules, seeWhy }: OwnActions,
 ): OwnWords | null {
   const { t } = useTranslation('video');
   const card = useVideoWords()({ stage, post });
@@ -55,11 +57,11 @@ export function useOwnWords(
   // What was there when the screen opened is read with it. After that only the news is.
   const last = useRef(spoken);
   useEffect(() => {
-    if (isMine && spoken !== last.current) {
+    if (isMine && isActive && spoken !== last.current) {
       announceQueued(spoken);
     }
     last.current = spoken;
-  }, [isMine, spoken]);
+  }, [isMine, isActive, spoken]);
 
   if (!isMine || isLive) {
     return null;

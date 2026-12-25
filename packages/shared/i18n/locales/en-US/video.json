@@ -420,6 +420,21 @@
     "notSaved": "That didn’t save. Try again.",
     "change": "Change board"
   },
+  "pager": {
+    "next": "Next video",
+    "toEnd": "Last page",
+    "previous": "Previous video",
+    "position": "Video {{number}} of {{total}}",
+    "number": "Video {{number}}",
+    "endOfClimb": "That’s every video on {{climb}}",
+    "endOfClimber": "That’s all of {{name}}’s videos",
+    "endOfYours": "That’s all of your videos",
+    "endOfTheirs": "That’s all of their videos",
+    "moreOn_one": "{{count}} more on {{where}}",
+    "moreOn_other": "{{count}} more on {{where}}",
+    "both": "Instagram and TikTok",
+    "failed": "The rest of the videos didn’t load."
+  },
   "settings": {
     "title": "Videos",
     "offer": "Compare tries in the Logbook",

@@ -1,9 +1,24 @@
 // @vitest-environment jsdom
+import type { ReactElement } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
-import { AWAY, has, player, plays, press, settled, SHOWN, startOver, STREAM, watch, words } from './watching';
+import {
+  alive,
+  AWAY,
+  has,
+  mostWhile,
+  player,
+  plays,
+  press,
+  settled,
+  SHOWN,
+  startOver,
+  STREAM,
+  watch,
+  words,
+} from './watching';
 
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
@@ -223,7 +238,7 @@ describe('one page with a player of its own', () => {
     label: 'Video by Kim',
     size: null,
     still: null,
-    names: null,
+    names: <button>Open Blochaus</button>,
     rail: null,
     menu: [],
     onClose: () => {},
@@ -252,21 +267,31 @@ describe('one page with a player of its own', () => {
       hasControls
     />
   );
+  /** A player is made a moment after it may be, once the last one is gone. */
+  const show = async (video: ReactElement) => {
+    const view = render(video);
+    await settled();
+    const rerender = async (next: ReactElement) => {
+      view.rerender(next);
+      await settled();
+    };
+    return { rerender };
+  };
 
   it('waits until it is in front, and goes on where it was when it is again', async () => {
-    const { rerender } = render(one(false));
+    const { rerender } = await show(one(false));
+    expect(players).toEqual([]);
+    await rerender(one(true));
     await plays();
-    expect(player().playing).toBe(false);
-    rerender(one(true));
     expect(player().playing).toBe(true);
     reports(STREAM, 6);
-    rerender(one(false));
+    await rerender(one(false));
     expect(player().playing).toBe(false);
-    rerender(one(true));
+    await rerender(one(true));
     expect([player().playing, player().currentTime]).toEqual([true, 6]);
     finger.taps();
-    rerender(one(false));
-    rerender(one(true));
+    await rerender(one(false));
+    await rerender(one(true));
     // They paused it, so it stays that way.
     expect(player().playing).toBe(false);
   });
@@ -274,12 +299,12 @@ describe('one page with a player of its own', () => {
   it.each(['hold', 'drag'] as const)(
     'gets no speed or pause from a %s that its last player was under',
     async (kind) => {
-      const { rerender } = render(one(true));
+      const { rerender } = await show(one(true));
       await plays();
       reports(STREAM, 6);
       const start = () => (kind === 'hold' ? finger.holds() : finger.startsToDrag());
       start();
-      rerender(one(true, 'links-2'));
+      await rerender(one(true, 'links-2'));
       await plays();
       expect([players.length, player().currentTime, player().playbackRate, player().playing]).toEqual([2, 6, 1, true]);
       // The old touch ends late, and has nothing to say any more.
@@ -292,21 +317,21 @@ describe('one page with a player of its own', () => {
 
       finger.taps();
       start();
-      rerender(one(true, 'links-3'));
+      await rerender(one(true, 'links-3'));
       await plays();
       expect([players.length, player().playbackRate, player().playing]).toEqual([3, 1, false]);
     },
   );
 
   it('goes on as they left it after a drag that the phone took away', async () => {
-    const { rerender } = render(one(true));
+    const { rerender } = await show(one(true));
     await plays();
     finger.startsToDrag();
     finger.losesDrag(0);
     press('Quarter speed');
     press('Play');
     finger.taps();
-    rerender(one(true, 'links-2'));
+    await rerender(one(true, 'links-2'));
     await plays();
     expect([players.length, player().playing]).toEqual([2, false]);
     press('Play');
@@ -314,10 +339,10 @@ describe('one page with a player of its own', () => {
   });
 
   it('forgets a hold whose end never came', async () => {
-    const { rerender } = render(one(true));
+    const { rerender } = await show(one(true));
     await plays();
     finger.holds();
-    rerender(one(true, 'links-2'));
+    await rerender(one(true, 'links-2'));
     await plays();
     press('Quarter speed');
     finger.holds();
@@ -326,10 +351,10 @@ describe('one page with a player of its own', () => {
   });
 
   it('keeps the speed they picked, and what a hold plays at, for the next player', async () => {
-    const { rerender } = render(one(true));
+    const { rerender } = await show(one(true));
     await plays();
     press('Quarter speed');
-    rerender(one(true, 'links-2'));
+    await rerender(one(true, 'links-2'));
     await plays();
     expect(player().playbackRate).toBe(0.25);
     press('Normal speed');
@@ -337,5 +362,48 @@ describe('one page with a player of its own', () => {
     expect(player().playbackRate).toBe(0.25);
     finger.letsGo();
     expect(player().playbackRate).toBe(1);
+  });
+
+  it('lets go of its player for a new link, and makes the next one after that', async () => {
+    const { rerender } = await show(one(true));
+    await plays();
+    const most = await mostWhile(() => rerender(one(true, 'links-2')));
+    expect([players.length, most]).toEqual([2, 1]);
+  });
+
+  it('makes no player for a new link until it is in front again', async () => {
+    const { rerender } = await show(one(true));
+    await plays();
+    reports(STREAM, 6);
+    await rerender(one(false));
+    expect(alive()).toHaveLength(1);
+    await rerender(one(false, 'links-2'));
+    expect(alive()).toEqual([]);
+    await rerender(one(true, 'links-2'));
+    await plays();
+    expect([alive().length, player().currentTime]).toEqual([1, 6]);
+  });
+
+  it('has names and a rail that a finger goes through while it is not in front', async () => {
+    const { rerender } = await show(one(true));
+    expect(screen.getByTestId('page-words').contains(screen.getByRole('button', { name: 'Open Blochaus' }))).toBe(true);
+    expect(words()).toEqual(SHOWN);
+    await rerender(one(false));
+    expect(words()).toEqual({ ...SHOWN, pointerEvents: 'none' });
+    await rerender(one(true));
+    expect(words()).toEqual(SHOWN);
+  });
+
+  it('has a bar and a line that do nothing while it is not in front', async () => {
+    const { rerender } = await show(one(true));
+    await plays();
+    finger.taps();
+    const play = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Play' });
+    const line = () => screen.getByTestId('scrubber').dataset.disabled;
+    expect([play().disabled, line()]).toEqual([false, 'false']);
+    await rerender(one(false));
+    expect([play().disabled, line()]).toEqual([true, 'true']);
+    press('Play');
+    expect(player().playing).toBe(false);
   });
 });

@@ -4,9 +4,22 @@ import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { AskForLinks } from './use-video-links';
 
+/** The page the videos are from, which is also what the list goes on with and how it ends. */
+export type VideosFrom =
+  | { kind: 'climb'; boardName: string; uuid: string; name: string | null; isMirrored?: boolean }
+  /** `pageSize`: the page's own, so the player goes on with the same list. */
+  | { kind: 'climber'; userId: string; pageSize?: number };
+
+export type VideoList = { videos: readonly ShownVideo[]; from: VideosFrom };
+
 /** A video and what the page it was opened from knows about it. */
 export type VideoToWatch = {
   video: ShownVideo;
+  /**
+   * The videos around it, in the order of their cards. The player starts where `video` is in there, and a
+   * swipe goes to the next. Left out for a video on its own.
+   */
+  list?: VideoList;
   /** Only from a climb. A profile knows the climb's name and no more. */
   climb?: Climb;
   board?: BoardConfig;
@@ -24,7 +37,7 @@ export type VideoToWatch = {
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch>();
 
-/** Opens the player on one video posted here. */
+/** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch): void {
   const { id } = toWatch.video;
   videos.set(id, toWatch);

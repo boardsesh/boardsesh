@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import { app, resetApp } from './fake-app';
 import './player-harness';
@@ -19,6 +20,21 @@ export const settled = () => act(async () => {});
 export const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 export const has = (name: string) => screen.queryByRole('button', { name }) !== null;
 export const player = () => newest(STREAM);
+/** The players this phone has right now. */
+export const alive = () => players.filter(({ released }) => !released);
+/** The most players there were at once, counted each time one is made. */
+export async function mostWhile(run: () => void | Promise<void>): Promise<number> {
+  let most = 0;
+  const made = players.push.bind(players);
+  const push = vi.spyOn(players, 'push').mockImplementation((...added) => {
+    const length = made(...added);
+    most = Math.max(most, alive().length);
+    return length;
+  });
+  await run();
+  push.mockRestore();
+  return most;
+}
 /** The names, the rail and the fade behind them. */
 export const words = () => {
   const { opacity, pointerEvents } = styleOf(screen.getByTestId('page-words'));

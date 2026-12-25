@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { app } from './fake-app';
+import { list } from './fake-list';
 import {
   board,
   button,
@@ -13,6 +14,7 @@ import {
   menu,
   open,
   refused,
+  settled,
   tap,
   text,
 } from './trust-harness';
@@ -152,6 +154,23 @@ describe('reporting a video', () => {
     expect(closed).not.toHaveBeenCalled();
     await end();
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([1, 3])('leaves the player open when it lands after they swiped on, %d further', async (further) => {
+    const { wait, end } = held();
+    app.server.reportClimbVideo = wait;
+    const videos = [theirs(), ...['b', 'c', 'd', 'e'].map((id) => shownRow(row({ id })))];
+    await open(videos[0], { list: { videos, from: { kind: 'climber', userId: 'kim' } } });
+    fireEvent.click(within(screen.getByTestId('page 0')).getByRole('button', { name: 'Report video' }));
+    await settled();
+    await tap('It’s someone else’s video', 'radio');
+    await tap('Send');
+    await tap('another sheet opens');
+    for (let page = 1; page <= further; page += 1) {
+      await list.dragsTo(page);
+    }
+    await end();
+    expect([goneVideos.get().has('video-1'), closed.mock.calls.length]).toEqual([true, 0]);
   });
 
   it('asks to send it again when it failed with the sheet pushed away, as they wrote it', async () => {

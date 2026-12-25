@@ -420,6 +420,21 @@
     "notSaved": "没有保存成功，请重试。",
     "change": "更换训练板"
   },
+  "pager": {
+    "next": "下一段视频",
+    "toEnd": "最后一页",
+    "previous": "上一段视频",
+    "position": "第 {{number}} 段视频，共 {{total}} 段",
+    "number": "第 {{number}} 段视频",
+    "endOfClimb": "{{climb}} 的视频都在这里了",
+    "endOfClimber": "{{name}} 的视频都在这里了",
+    "endOfYours": "你的视频都在这里了",
+    "endOfTheirs": "这位攀岩者的视频都在这里了",
+    "moreOn_one": "{{where}} 上还有 {{count}} 段",
+    "moreOn_other": "{{where}} 上还有 {{count}} 段",
+    "both": "Instagram 和 TikTok",
+    "failed": "其余视频没能加载。"
+  },
   "settings": {
     "title": "视频",
     "offer": "在攀爬日志中显示“对比尝试”",

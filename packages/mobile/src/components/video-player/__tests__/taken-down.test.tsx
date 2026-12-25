@@ -2,6 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { app } from './fake-app';
+import { list } from './fake-list';
 import { button, held, isListOld, isPlaying, open, refused, tap, text, transition } from './trust-harness';
 import { takenDown } from '../../../dev/fixtures/videos';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
@@ -60,6 +61,19 @@ describe('a video of their own that was taken down', () => {
     await open(down('ABUSE'), { whyFirst: true });
     expect(screen.getByRole('dialog').textContent).toContain('It shows nudity, hate or abuse.');
     expect(isPlaying()).toBe(false);
+  });
+
+  it('does not open the reason again when they swipe back to it, nor on another video', async () => {
+    const first = down('ABUSE');
+    const videos = [first, ...['two', 'three', 'four'].map((id) => ({ ...first, id }))];
+    const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: null } as const;
+    await open(first, { whyFirst: true, list: { videos, from } });
+    expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(1);
+    // Far enough for its page to go.
+    await list.dragsTo(3);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await list.dragsTo(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('just plays when they came from the notice and it is up again', async () => {

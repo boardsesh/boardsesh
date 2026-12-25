@@ -420,6 +420,21 @@
     "notSaved": "Das wurde nicht gespeichert. Versuch’s noch mal.",
     "change": "Board ändern"
   },
+  "pager": {
+    "next": "Nächstes Video",
+    "toEnd": "Letzte Seite",
+    "previous": "Vorheriges Video",
+    "position": "Video {{number}} von {{total}}",
+    "number": "Video {{number}}",
+    "endOfClimb": "Das sind alle Videos von {{climb}}",
+    "endOfClimber": "Das sind alle Videos von {{name}}",
+    "endOfYours": "Das sind alle deine Videos",
+    "endOfTheirs": "Das sind alle Videos dieser Person",
+    "moreOn_one": "{{count}} weiteres auf {{where}}",
+    "moreOn_other": "{{count}} weitere auf {{where}}",
+    "both": "Instagram und TikTok",
+    "failed": "Die übrigen Videos wurden nicht geladen."
+  },
   "settings": {
     "title": "Videos",
     "offer": "Versuche vergleichen im Routenbuch",

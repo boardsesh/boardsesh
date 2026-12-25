@@ -5,7 +5,8 @@ import { GHOST_AT_REST, type GhostPlacement } from '@boardsesh/video-compare';
 
 type Finger = Partial<Record<string, number>>;
 type Handlers = Record<string, (event: Finger, moved?: boolean) => void>;
-const { fingers, ticks } = vi.hoisted(() => ({
+const { fingers, settings, ticks } = vi.hoisted(() => ({
+  settings: new Map<string, unknown>(),
   fingers: {} as Record<'pan' | 'tap' | 'pinch' | 'turn', Handlers>,
   ticks: { count: 0 },
 }));
@@ -18,6 +19,7 @@ vi.mock('react-native-gesture-handler', () => {
       {},
       {
         get: (_target, setting: string) => (given: unknown) => {
+          settings.set(`${name} ${setting}`, given);
           if (typeof given === 'function') {
             fingers[name][setting] = given as Handlers[string];
           }
@@ -52,6 +54,7 @@ import { useScrub } from '../use-scrub';
 
 beforeEach(() => {
   vi.useFakeTimers();
+  settings.clear();
   ticks.count = 0;
 });
 afterEach(() => {
@@ -109,6 +112,17 @@ describe('useScrub', () => {
     fingers.pan.onFinalize({}, true);
     expect(onSeek.mock.calls).toEqual([[10], [20], [60]]);
     expect(onRelease).toHaveBeenCalledOnce();
+  });
+
+  it('takes 4 points sideways for a drag, and gives up on none, unless its page turns up and down', () => {
+    const offsets = () => ['pan activeOffsetX', 'pan failOffsetY'].map((name) => settings.get(name));
+    scrub();
+    expect(offsets()).toEqual([[-4, 4], undefined]);
+    renderHook(() => useScrub({ yieldsAt: 10, width: 360, total: 60, stops: [], onSeek: () => {} }));
+    expect(offsets()).toEqual([
+      [-10, 10],
+      [-10, 10],
+    ]);
   });
 
   it('counts from where the track starts, not from the edge a thumb can also hold', () => {
