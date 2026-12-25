@@ -28,6 +28,8 @@ export type AccountPictureRemovalJob = { userId: string };
 
 const EDGE_PURGE_TIMEOUT_MS = 5_000;
 const REMOVAL_WITHOUT_JOB_TIMEOUT_MS = 10_000;
+/** Shorter than the queue's `expireInSeconds`: pg-boss ends a job that takes longer without telling its handler. */
+const REMOVAL_JOB_TIMEOUT_MS = 100_000;
 
 /**
  * Clear the picture from Cloudflare. The website holds the purge token, so it
@@ -71,28 +73,32 @@ export async function removeAccountPicture(userId: string): Promise<void> {
   await purgeAvatarsAtEdge([...new Set([...accountAvatarKeys(userId), ...deletedKeys])]);
 }
 
-/**
- * The one try that is left when the job could not be queued. Never throws, and
- * never keeps the caller waiting for long: the storage client has no time limit
- * of its own. Nothing tries again, so a failure is an error for an operator.
- */
-export async function removeAccountPictureWithoutJob(userId: string): Promise<void> {
+/** The storage client has no time limit of its own, so a call that hangs would never end and never be logged. */
+async function removeAccountPictureWithin(timeoutMs: number, userId: string): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error('Not finished in time; it may still finish')),
-      REMOVAL_WITHOUT_JOB_TIMEOUT_MS,
-    );
+    timer = setTimeout(() => reject(new Error('Not finished in time; it may still finish')), timeoutMs);
   });
   try {
     await Promise.race([removeAccountPicture(userId), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The one try that is left when the job could not be queued. Never throws, and
+ * never keeps the caller waiting for long. Nothing tries again, so a failure is
+ * an error for an operator.
+ */
+export async function removeAccountPictureWithoutJob(userId: string): Promise<void> {
+  try {
+    await removeAccountPictureWithin(REMOVAL_WITHOUT_JOB_TIMEOUT_MS, userId);
   } catch (error) {
     logger.error('[AccountPicture] Picture of a deleted account not removed, and nothing will retry', {
       userId,
       error,
     });
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -168,6 +174,8 @@ export async function startAccountPictureRemoval(
     logger[level]('[AccountPicture] Not working the picture removal queue on this backend; jobs wait', {
       environment,
       mediaBucketConfigured,
+      // Sentry gets only the error logs that hold an error.
+      ...(environment === 'production' ? { error: new Error('The media bucket is not configured') } : {}),
     });
     return false;
   }
@@ -177,7 +185,7 @@ export async function startAccountPictureRemoval(
     async (jobs: JobWithMetadata<AccountPictureRemovalJob>[]) => {
       for (const { id: jobId, data, retryCount, retryLimit } of jobs) {
         try {
-          await removeAccountPicture(data.userId);
+          await removeAccountPictureWithin(REMOVAL_JOB_TIMEOUT_MS, data.userId);
         } catch (error) {
           if (retryCount >= retryLimit) {
             logger.error('[AccountPicture] Picture of a deleted account not removed, out of retries', {

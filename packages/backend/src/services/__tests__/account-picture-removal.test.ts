@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { PgBoss } from 'pg-boss';
-import { ACCOUNT_PICTURE_REMOVAL_QUEUE } from '@boardsesh/db/job-queue-schema';
+import { ACCOUNT_PICTURE_REMOVAL_QUEUE, ACCOUNT_PICTURE_REMOVAL_QUEUE_OPTIONS } from '@boardsesh/db/job-queue-schema';
 import { stubRuntime } from '../../__tests__/helpers/runtime-environment';
 
 const stored = vi.hoisted(() => ({
@@ -185,7 +185,9 @@ describe('removeAccountPictureWithoutJob', () => {
 
 describe('startAccountPictureRemoval', () => {
   function fakeQueue() {
-    const work = vi.fn(async () => 'worker-id');
+    const work = vi.fn(
+      async (_queue: string, _options: object, _handler: (jobs: object[]) => Promise<void>) => 'worker-id',
+    );
     return { work, boss: { work } as unknown as PgBoss };
   }
 
@@ -202,7 +204,12 @@ describe('startAccountPictureRemoval', () => {
     await expect(startAccountPictureRemoval(boss)).resolves.toBe(false);
 
     expect(work).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('jobs wait'), expect.any(Object));
+    // Sentry takes only the error logs that hold an error.
+    const context = level === 'error' ? { error: expect.any(Error) } : {};
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('jobs wait'),
+      expect.objectContaining({ mediaBucketConfigured: level === 'info', ...context }),
+    );
   });
 
   it('works the queue one job at a time on a production backend with the media bucket', async () => {
@@ -215,6 +222,26 @@ describe('startAccountPictureRemoval', () => {
       ACCOUNT_PICTURE_REMOVAL_QUEUE,
       expect.objectContaining({ batchSize: 1, localConcurrency: 1, includeMetadata: true }),
       expect.any(Function),
+    );
+  });
+
+  it('ends a last try that hangs before pg-boss does, so it is logged', async () => {
+    stubRuntime();
+    const { work, boss } = fakeQueue();
+    await startAccountPictureRemoval(boss);
+    const [, , handler] = work.mock.calls[0];
+    vi.useFakeTimers();
+    const errorLog = vi.spyOn(logger, 'error').mockReturnValue(logger);
+    stored.hangs = true;
+
+    const lastTry = handler([{ id: 'job-1', data: { userId: USER_ID }, retryCount: 20, retryLimit: 20 }]);
+    const failure = expect(lastTry).rejects.toThrow('Not finished in time');
+    await vi.advanceTimersByTimeAsync(ACCOUNT_PICTURE_REMOVAL_QUEUE_OPTIONS.expireInSeconds * 1000 - 1);
+    await failure;
+
+    expect(errorLog).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('out of retries'),
+      expect.objectContaining({ userId: USER_ID, jobId: 'job-1' }),
     );
   });
 });
