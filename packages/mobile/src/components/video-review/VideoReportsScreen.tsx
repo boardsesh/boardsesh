@@ -11,7 +11,8 @@ import { usePostingStops, useVideoDecisions, useVideoReviewQueue } from '../../l
 import { EmptyState } from '../EmptyState';
 import { useChangePosting } from '../moderation/use-change-posting';
 import { useQueueDecisions } from '../moderation/use-queue-decisions';
-import { QueueLoading, useQueuePlacard } from '../moderation/use-queue-placard';
+import { useQueuePages } from '../moderation/use-queue-pages';
+import { QueueLoading } from '../moderation/use-queue-placard';
 import { openVideo } from '../video-player/open-video';
 import { TakeDownSheet } from './TakeDownSheet';
 import { VideoReportsView, type ReviewRow } from './VideoReportsView';
@@ -34,8 +35,14 @@ export function VideoReportsScreen() {
   // The server has the last word.
   const { isAdmin: canReview, isLoading: isAsking } = useIsAdmin();
   const queue = useVideoReviewQueue(canReview);
-  const { items, refetch, hasNextPage, isFetchingNextPage, isRefetching, fetchNextPage } = queue;
+  const { items, refetch: refetchVideos } = queue;
   const { stops, refetch: refetchStops, ...stopped } = usePostingStops(canReview);
+  // Only the videos are waited for: who can't post is asked again on the side, and must not hold up another try.
+  const refetch = useCallback(() => {
+    void refetchStops();
+    return refetchVideos();
+  }, [refetchVideos, refetchStops]);
+  const pages = useQueuePages({ ...queue, refetch });
   const { decide, setPosting } = useVideoDecisions();
 
   const { states, run, forget } = useQueueDecisions();
@@ -75,18 +82,6 @@ export function VideoReportsScreen() {
     (climber: ClimbVideoPostingStop['climber']) => changePosting(climber, true),
     [changePosting],
   );
-  const refresh = useCallback(() => {
-    void refetch();
-    void refetchStops();
-  }, [refetch, refetchStops]);
-  const placard = useQueuePlacard(queue, refresh);
-  // One page per end-reach; never drains the queue.
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      void fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
   const rows = useMemo<ReviewRow[]>(
     () => items.map((item) => ({ item, state: states.get(item.video.id) ?? 'idle' })),
     [items, states],
@@ -101,17 +96,13 @@ export function VideoReportsScreen() {
   return (
     <>
       <VideoReportsView
+        {...pages}
         rows={rows}
         stops={stops}
         hasMoreStops={stopped.hasNextPage}
         isLoadingStops={stopped.isFetchingNextPage}
         busyClimberId={busyClimberId}
         isOffline={effectiveOffline}
-        isRefreshing={isRefetching && !isFetchingNextPage}
-        isLoadingMore={isFetchingNextPage}
-        placard={placard}
-        onRefresh={refresh}
-        onEndReached={loadMore}
         onMoreStops={() => void stopped.fetchNextPage()}
         onAllowPosting={allowPosting}
         onWatch={watch}
