@@ -117,9 +117,6 @@ export const PagedVideo = memo(function PagedVideo({
   const { place } = seen;
   const [lastSeen] = useState(() => seen.video.current);
   const { video, follow } = useWatchedVideo(lastSeen);
-  useEffect(() => {
-    seen.video.current = video;
-  }, [seen, video]);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
@@ -219,6 +216,11 @@ export const PagedVideo = memo(function PagedVideo({
   });
   const { open: changeBoard, ...boardChange } = useChangeBoard(video, generation, !review);
   const where = useVideoPlace(video, boardChange);
+  const { board: filmedOn, namesLostBoard } = boardChange;
+  useEffect(() => {
+    // With the board they gave it, or a page they come back to would have the old one again.
+    seen.video.current = { ...video, board: filmedOn, namesLostBoard };
+  }, [seen, video, filmedOn, namesLostBoard]);
   const menu = useVideoMenu({
     isMine,
     climberName: name,

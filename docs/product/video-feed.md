@@ -27,7 +27,7 @@ The list they came from, in the order of its cards. Never another climb, and nev
 - **A video that is gone**, taken down, reported by them or from a climber they blocked keeps its page, says so, and
   is swiped past.
 - **One of their own that goes up again** has another id. The pager remembers that one for the page (`SeenVideo`), or
-  Remove would be about the old one.
+  Remove would be about the old one. The same goes for a board they changed.
 - **Links never take a swipe.** They are cards on the last page and open in Instagram or TikTok.
 - **The last page only shows what is real.** No links, no heading. Nobody who can post, no **Add video**. While more
   is on its way there is a spinner and not "That's every video". When it did not load, it says that.
@@ -61,7 +61,8 @@ The list they came from, in the order of its cards. Never another climb, and nev
   away from the page. Without it a slow swipe on Android could become a hold halfway and stop between two pages.
 - The line in the bar has the same rule: 10 points sideways to drag it, 10 up or down and it is a swipe. The one in
   Compare still takes 4.
-- On the half of a page that is on its way out or in, the bar and the line do nothing.
+- On the half of a page that is on its way out or in, the bar and the line do nothing, and neither do the names
+  (the climb, the gym, Follow) and the rail.
 - Pulling down only closes when the first page was at rest and is again, and the finger ended up lower. Up and flung
   back down is a changed mind. ✕ and Android's Back always close.
   There is no iOS back swipe on this screen.

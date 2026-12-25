@@ -238,7 +238,7 @@ describe('one page with a player of its own', () => {
     label: 'Video by Kim',
     size: null,
     still: null,
-    names: null,
+    names: <button>Open Blochaus</button>,
     rail: null,
     menu: [],
     onClose: () => {},
@@ -382,6 +382,16 @@ describe('one page with a player of its own', () => {
     await rerender(one(true, 'links-2'));
     await plays();
     expect([alive().length, player().currentTime]).toEqual([1, 6]);
+  });
+
+  it('has names and a rail that a finger goes through while it is not in front', async () => {
+    const { rerender } = await show(one(true));
+    expect(screen.getByTestId('page-words').contains(screen.getByRole('button', { name: 'Open Blochaus' }))).toBe(true);
+    expect(words()).toEqual(SHOWN);
+    await rerender(one(false));
+    expect(words()).toEqual({ ...SHOWN, pointerEvents: 'none' });
+    await rerender(one(true));
+    expect(words()).toEqual(SHOWN);
   });
 
   it('has a bar and a line that do nothing while it is not in front', async () => {

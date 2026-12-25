@@ -134,7 +134,8 @@ export function FeedPage({
         {children}
       </WatchStage>
       <Animated.View
-        style={[styles.over, isAway ? styles.untouchable : styles.betweenTouchable, fadeStyle]}
+        // Also nothing to press in the names or on the rail of a page that is only half in view.
+        style={[styles.over, isAway || !isActive ? styles.untouchable : styles.betweenTouchable, fadeStyle]}
         accessibilityElementsHidden={isAway}
         importantForAccessibility={isAway ? 'no-hide-descendants' : 'auto'}
         testID="page-words"
