@@ -75,8 +75,17 @@ describe('updateUsername mutation', () => {
     });
     expect(roomManagerMock.updateUsername).not.toHaveBeenCalled();
     expect(publishSessionEventMock).not.toHaveBeenCalled();
+  });
 
-    // The queue counts on its own: the crew can go on switching climbs.
-    await expect(applyRateLimit(guest, RATE_LIMIT_SESSION, RATE_LIMIT_SESSION_OP)).resolves.toBeUndefined();
+  it('counts apart from the queue: a crew that used up its climb switches can still rename', async () => {
+    const guest = guestAt('203.0.113.3');
+    for (let sent = 0; sent < RATE_LIMIT_SESSION; sent += 1) {
+      await applyRateLimit(guest, RATE_LIMIT_SESSION, RATE_LIMIT_SESSION_OP);
+    }
+    await expect(applyRateLimit(guest, RATE_LIMIT_SESSION, RATE_LIMIT_SESSION_OP)).rejects.toMatchObject({
+      extensions: { code: 'RATE_LIMITED' },
+    });
+
+    await expect(rename(guest, 'Sam')).resolves.toBe(true);
   });
 });

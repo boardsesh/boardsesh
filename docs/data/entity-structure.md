@@ -102,9 +102,10 @@ Users are accounts with optional Aurora (Kilter/Tension) credential linkage and 
 | `avatarUrl`    | `user_profiles.avatar_url`    | Custom avatar, falls back to `users.image`      |
 | `instagramUrl` | `user_profiles.instagram_url` | Optional social link                            |
 
-A new `avatarUrl` has to be an avatar we store or a Google profile photo (`acceptedAvatarUrl` in
-`packages/backend/src/lib/avatar-url.ts`). One that is already on the account can always be sent back, so an older
-picture on another host never stops somebody saving their name.
+A new `avatarUrl` has to be an avatar we store or a picture on Google's photo hosts, `lh<n>.googleusercontent.com`,
+where a Google sign-in's picture lives (`acceptedAvatarUrl` in `packages/backend/src/lib/avatar-url.ts`). Only the host
+is checked: Google serves other shared pictures there too. One that is already on the account can always be sent back,
+so an older picture on another host never stops somebody saving their name.
 
 **Relationships:**
 

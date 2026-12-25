@@ -29,6 +29,7 @@ describe('acceptedAvatarUrl', () => {
     ['an upload on the media host', `https://media.boardsesh.test/avatars/${FILE}?v=upload-1`],
     ['a Google profile photo', 'https://lh3.googleusercontent.com/a/ACg8ocKxYz=s96-c'],
     ['an older Google profile photo', 'https://lh5.googleusercontent.com/-abc/photo.jpg'],
+    ['any other picture on that host, because the host is the rule', 'https://lh3.googleusercontent.com/d/abc'],
   ])('takes %s unchanged', (_name, address) => {
     expect(acceptedAvatarUrl(address, MEDIA)).toBe(address);
   });
@@ -55,6 +56,15 @@ describe('acceptedAvatarUrl', () => {
     ['no address at all', 'me.jpg'],
   ])('does not take %s', (_name, address) => {
     expect(acceptedAvatarUrl(address, MEDIA)).toBeNull();
+  });
+
+  it('counts the length of the address it would save, which can be longer than the one it was given', () => {
+    const upload = `https://ws.boardsesh.com/static/avatars/${FILE}?v=`;
+    const longest = `${upload}${'a'.repeat(500 - upload.length)}`;
+    expect(acceptedAvatarUrl(longest, MEDIA)).toBe(longest);
+    expect(acceptedAvatarUrl(`${longest}a`, MEDIA)).toBeNull();
+    // Nine characters each once they are read, so far over the limit.
+    expect(acceptedAvatarUrl(`${upload}${'岩'.repeat(100)}`, MEDIA)).toBeNull();
   });
 
   it('gives the address back as it was read, so every app loads the same one', () => {
