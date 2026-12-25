@@ -28,6 +28,34 @@ export function readJsonBody(req: IncomingMessage, maxBytes: number): Promise<st
 }
 
 /**
+ * The request body, or null once it passes `maxBytes`. The rest is then taken in
+ * without being kept, because a client that sends its whole body before it reads
+ * would otherwise wait for good and never see the answer.
+ */
+export async function readBodyUpTo(req: IncomingMessage, maxBytes: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let bytesRead = 0;
+
+  // By default, leaving this loop early also cuts the request off from its socket,
+  // and then nothing can take in the rest of the body.
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    const chunkBuffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    bytesRead += chunkBuffer.byteLength;
+    if (bytesRead > maxBytes) {
+      break;
+    }
+    chunks.push(chunkBuffer);
+  }
+
+  if (bytesRead > maxBytes) {
+    // Only works here: leaving the loop pauses the request.
+    req.resume();
+    return null;
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
  * Write a JSON response with the standard headers for per-user session data:
  * `Cache-Control: no-store` (never cache a personal payload) and
  * `X-Content-Type-Options: nosniff`. Extra headers (e.g. `Retry-After`) merge

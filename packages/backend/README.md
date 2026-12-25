@@ -52,6 +52,7 @@ Environment variables:
 | `POSTHOG_ERASURE_API_KEY` | unset | **Must be set on Railway before this backend deploys.** A dedicated PostHog personal API key, scoped to project 412845 with `person:write` and `query:read` only, for erasing a deleted or withdrawn climber's PostHog person. Unset (or outside production): no erasure worker runs, jobs wait up to 14 days, and boot logs `posthog_person_deletion_unconfigured`. Not `POSTHOG_PERSONAL_API_KEY`, which is read-only and shared (docs/analytics/analytics-consent.md, "Erasure") |
 | `POSTHOG_PROJECT_ID` | `412845` | PostHog project the erasure job deletes from |
 | `POSTHOG_API_HOST` | `https://us.posthog.com` | PostHog private API host for the erasure job (not the ingestion host) |
+| `GRAPHQL_MAX_REQUEST_MIB` | `16` | Largest GraphQL request in MiB, for an HTTP body and for one socket message. A whole number from 16 to 100, read at startup; anything else is logged once and the default holds (docs/backend/websocket-implementation.md, "Request size and operation length") |
 | `POSTHOG_SESSION_HASH_SALT` | unset | **Set on Railway before deploy.** Any long random string; keys the `sessionHash` on Live Activity events. Unset: the hash is omitted. Rotating it breaks joins across the rotation |
 
 `POSTHOG_ENVIRONMENT` is an override; unset, the environment comes from `resolveSentryEnvironment()` in `@boardsesh/db/client/config` — the same helper that gates backend Sentry, so the two SDKs can't disagree about what runtime this is. It resolves in this order:
