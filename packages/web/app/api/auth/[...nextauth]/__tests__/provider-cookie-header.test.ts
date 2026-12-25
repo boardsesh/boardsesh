@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { encode } from 'next-auth/jwt';
 vi.mock('server-only', () => ({}));
 
 type MockAuthOptions = {
@@ -19,12 +20,24 @@ const { nextAuthHandlerMock, nextAuthFactoryMock, mockAuthOptions } = vi.hoisted
 });
 vi.mock('next-auth', () => ({ default: nextAuthFactoryMock }));
 vi.mock('@/app/lib/auth/auth-options', () => ({ authOptions: mockAuthOptions }));
-// The real response admission runs: none of these requests carries a session
-// cookie, so it reads no credential and only marks the response private.
+// The real response admission runs. Without a session cookie it reads no credential
+// and only marks the response private. With one, the backend can't be reached.
+vi.mock('@/app/lib/auth/credential-admission.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/lib/auth/credential-admission.server')>();
+  return {
+    ...actual,
+    admitPresentedWebCredential: async () => {
+      throw new actual.CredentialAuthorityUnavailable();
+    },
+  };
+});
 
+import { bindExpoReturnToState, type ExpoWebOAuthProvider } from '@/app/lib/auth/expo-web-oauth-return';
 import { GET, POST } from '../route';
 
 const origin = 'https://www.boardsesh.com';
+const secret = 'provider-cookie-header-test-secret';
+const state = 'provider-state';
 
 type ProviderCall = {
   label: string;
@@ -58,10 +71,10 @@ function call({ method, path, route }: ProviderCall, cookie: string | null): Pro
   if (method === 'POST') {
     headers.set('Content-Type', 'application/x-www-form-urlencoded');
     body = isCallback
-      ? new URLSearchParams({ state: 'provider-state', code: 'provider-code' })
+      ? new URLSearchParams({ state, code: 'provider-code' })
       : new URLSearchParams({ csrfToken: 'csrf-token', callbackUrl: `${origin}/` });
   } else if (isCallback) {
-    url += '?state=provider-state&code=provider-code';
+    url += `?state=${state}&code=provider-code`;
   }
   const request = new NextRequest(url, { method, headers, body });
   const context = { params: Promise.resolve({ nextauth: route }) };
@@ -83,19 +96,20 @@ beforeEach(() => {
   vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('NEXTAUTH_URL', origin);
   vi.stubEnv('AUTH_COOKIE_DOMAIN', '');
-  vi.stubEnv('NEXTAUTH_SECRET', 'provider-cookie-header-test-secret');
+  vi.stubEnv('NEXTAUTH_SECRET', secret);
   vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
   vi.stubEnv('CURRENT_STORE_WEB_OAUTH_MODE', 'legacy');
   nextAuthHandlerMock.mockImplementation(
     async () =>
       new Response(null, {
         status: 302,
-        headers: { Location: 'https://accounts.google.com/o/oauth2/v2/auth?state=provider-state' },
+        headers: { Location: `https://accounts.google.com/o/oauth2/v2/auth?state=${state}` },
       }),
   );
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -202,4 +216,84 @@ describe('with Google and Apple configured as OAuth providers', () => {
     expect(guarded.adapter?.linkAccount).toBeTypeOf('function');
     expect(guarded.adapter?.linkAccount).not.toBe(linkAccount);
   });
+
+  describe.each(providerCalls.filter(({ route }) => route[0] === 'callback'))(
+    'the $label when the login can not be confirmed',
+    (providerCall) => {
+      const provider = providerCall.route[1] as ExpoWebOAuthProvider;
+      const errorPage = `${origin}/auth/error?error=AuthBackendUnavailable`;
+      const appPage = `https://app.boardsesh.com/auth/login?boardseshOAuthProvider=${provider}&boardseshOAuthAttempt=attempt-1`;
+      const appPageWithError = `${appPage}&boardseshOAuthError=AuthBackendUnavailable`;
+      const partnerPage = '/oauth/sign-in?client_id=partner&response_type=code';
+      const failedSignIn = `${origin}/api/auth/error?error=OAuthCallback`;
+      let loginCookie: string;
+
+      beforeAll(async () => {
+        loginCookie = `__Secure-next-auth.session-token=${await encode({ secret, token: { sub: 'climber' } })}`;
+      });
+
+      const callbackUrlCookie = (page: string) =>
+        `__Secure-next-auth.callback-url=${encodeURIComponent(`${origin}${page}`)}`;
+
+      function appReturnCookie(): string {
+        const start = new NextRequest(origin);
+        const started = bindExpoReturnToState(new Response(null), start, state, provider, appPage);
+        return started.headers.getSetCookie()[0].split(';')[0];
+      }
+
+      function answerOfNextAuth(location: string, ...cookies: string[]): Response {
+        const response = new Response(null, { status: 302, headers: { Location: location } });
+        for (const cookie of ['__Secure-next-auth.state=; Max-Age=0', ...cookies]) {
+          response.headers.append('Set-Cookie', `${cookie}; Path=/; HttpOnly; Secure`);
+        }
+        return response;
+      }
+
+      it.each([
+        [
+          'our error page',
+          errorPage,
+          () => callbackUrlCookie('/profile'),
+          () => answerOfNextAuth(`${origin}/profile`, loginCookie),
+        ],
+        [
+          'the app that started it',
+          appPageWithError,
+          () => appReturnCookie(),
+          () => answerOfNextAuth(appPage, loginCookie),
+        ],
+        [
+          'the partner page that started it',
+          `${partnerPage}&error=AuthBackendUnavailable`,
+          () => callbackUrlCookie(partnerPage),
+          () => answerOfNextAuth(`${origin}${partnerPage}`, loginCookie),
+        ],
+        [
+          'our error page after a failed sign-in in a browser with a login',
+          errorPage,
+          () => loginCookie,
+          () => answerOfNextAuth(failedSignIn),
+        ],
+        [
+          'the app after a failed sign-in in a browser with a login',
+          appPageWithError,
+          () => `${loginCookie}; ${appReturnCookie()}`,
+          () => answerOfNextAuth(failedSignIn),
+        ],
+      ])('goes to %s with the code word', async (_page, destination, cookie, answer) => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        nextAuthHandlerMock.mockImplementation(async () => answer());
+
+        const response = await call(providerCall, cookie());
+
+        expect(response.status).toBe(303);
+        expect(response.headers.get('Location')).toBe(destination);
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+        expect(response.headers.getSetCookie()).toEqual([]);
+        expect(await response.text()).toBe('');
+        const line = JSON.stringify({ event: 'auth_sign_in_unavailable', step: 'provider_admission' });
+        expect(warn.mock.calls).toEqual([[line]]);
+      });
+    },
+  );
 });

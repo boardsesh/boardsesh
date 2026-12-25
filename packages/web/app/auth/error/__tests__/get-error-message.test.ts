@@ -50,6 +50,10 @@ describe('getAuthErrorMessage', () => {
     }
   });
 
+  it('asks to try again when the sign-in could not be finished', () => {
+    expect(getAuthErrorMessage('AuthBackendUnavailable', t)).toBe('Authentication failed. Please try again.');
+  });
+
   it('lists every known code in the cases above', () => {
     // Guards against silently dropping a code from the case table when
     // KNOWN_AUTH_ERROR_CODES grows.

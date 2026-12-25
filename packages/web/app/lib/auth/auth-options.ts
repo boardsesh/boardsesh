@@ -10,8 +10,15 @@ import AppleProvider from 'next-auth/providers/apple';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { checkPasswordOwner, passwordEmailAdmission } from './password-email-proof.server';
+import {
+  createClimberProfile,
+  isProviderAccountLinkedTo,
+  markEmailVerified,
+  withSignInChecks,
+} from './provider-account.server';
+import { signInCheck } from './sign-in-check.server';
 import { compare } from 'bcryptjs';
 import { ABSENT_PASSWORD_HASH } from '@boardsesh/auth-protocol/password-hash';
 import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
@@ -166,7 +173,9 @@ providers.push(
       }
 
       const db = getDb();
-      const users = await db.select().from(schema.users).where(eq(schema.users.id, decoded.userId)).limit(1);
+      const users = await signInCheck('native_oauth', () =>
+        db.select().from(schema.users).where(eq(schema.users.id, decoded.userId)).limit(1),
+      );
 
       if (users.length === 0) {
         return null;
@@ -178,11 +187,13 @@ providers.push(
       if (!spentMarker) {
         return null;
       }
-      const claimed = await db
-        .insert(schema.verificationTokens)
-        .values(spentMarker)
-        .onConflictDoNothing()
-        .returning({ token: schema.verificationTokens.token });
+      const claimed = await signInCheck('native_oauth', () =>
+        db
+          .insert(schema.verificationTokens)
+          .values(spentMarker)
+          .onConflictDoNothing()
+          .returning({ token: schema.verificationTokens.token }),
+      );
       if (claimed.length !== 1) {
         return null;
       }
@@ -305,7 +316,7 @@ function withAccountEmailRule(adapter: AccountAdapter): AccountAdapter {
   return {
     ...adapter,
     async getUserByEmail(email) {
-      const account = soleAccount(await findAccountsByEmail(getDb(), email));
+      const account = soleAccount(await signInCheck('provider_email', () => findAccountsByEmail(getDb(), email)));
       if (!account) {
         return null;
       }
@@ -315,7 +326,8 @@ function withAccountEmailRule(adapter: AccountAdapter): AccountAdapter {
       return adapter.getUser(account.id);
     },
     async createUser(user) {
-      if ((await findAccountsByEmail(getDb(), user.email)).kind !== 'none') {
+      const holders = await signInCheck('provider_email', () => findAccountsByEmail(getDb(), user.email));
+      if (holders.kind !== 'none') {
         throw new Error('An account already holds this email address');
       }
       if (!adapter.createUser) {
@@ -328,12 +340,14 @@ function withAccountEmailRule(adapter: AccountAdapter): AccountAdapter {
 
 export const authOptions: NextAuthOptions = {
   adapter: withAccountEmailRule(
-    DrizzleAdapter(getDb(), {
-      usersTable: schema.users,
-      accountsTable: schema.accounts,
-      sessionsTable: schema.sessions,
-      verificationTokensTable: schema.verificationTokens,
-    }),
+    withSignInChecks(
+      DrizzleAdapter(getDb(), {
+        usersTable: schema.users,
+        accountsTable: schema.accounts,
+        sessionsTable: schema.sessions,
+        verificationTokensTable: schema.verificationTokens,
+      }),
+    ),
   ),
   providers,
   cookies: {
@@ -470,36 +484,14 @@ export const authOptions: NextAuthOptions = {
         // Require stable proof even if the address is currently free: a
         // registration can commit before NextAuth's later adapter lookup.
         if (!verifiedEmailClaim) {
-          if (!account?.providerAccountId) {
-            return false;
-          }
-          const [linkedAccount] = await getDb()
-            .select({ userId: schema.accounts.userId })
-            .from(schema.accounts)
-            .where(
-              and(
-                eq(schema.accounts.provider, account.provider),
-                eq(schema.accounts.providerAccountId, account.providerAccountId),
-              ),
-            )
-            .limit(1);
-          if (!linkedAccount || linkedAccount.userId !== user.id) {
+          if (!account?.providerAccountId || !(await isProviderAccountLinkedTo(account, user.id))) {
             return false;
           }
         }
 
         // Required mode waits for the final adapter owner. This ID can still be a provider ID.
         if (!accountEmailProofsEnabled() && user.id) {
-          try {
-            const db = getDb();
-            await db
-              .update(schema.users)
-              .set({ emailVerified: new Date() })
-              .where(and(eq(schema.users.id, user.id), isNull(schema.users.emailVerified)));
-          } catch (error) {
-            // Best-effort — don't block sign-in if this fails
-            console.warn('Failed to mark email as verified during OAuth sign-in:', error);
-          }
+          await markEmailVerified(user.id);
         }
         return true;
       }
@@ -680,8 +672,7 @@ export const authOptions: NextAuthOptions = {
       // Create profile for new OAuth users. New accounts start public (the
       // column defaults); Private is opt-in.
       if (user.id) {
-        const db = getDb();
-        await db.insert(schema.userProfiles).values({ userId: user.id }).onConflictDoNothing();
+        await createClimberProfile(user.id);
       }
     },
   },

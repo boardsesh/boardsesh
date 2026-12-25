@@ -17,6 +17,7 @@ import {
 import { PasswordGuessRefusedError, readRequestDeviceToken } from './guess-limit-client.server';
 import { resolvePublicAuthOrigin, verificationRequestUrl } from './canonical-auth-url';
 import { checkRateLimit, releaseRateLimitAttempt } from './rate-limiter';
+import { reportSignInUnavailable, signInCheck } from './sign-in-check.server';
 import { cloudflareVisitorRateLimitKey, trustedClientRateLimitKey } from './trusted-client-ip.server';
 
 type AuthenticatedReply = Extract<PasswordReply, { outcome: 'authenticated' }>;
@@ -34,14 +35,17 @@ function isCredentialsProvider(provider: Provider): boolean {
 }
 
 /**
- * The legacy credentials provider, calling `onPasswordAccepted` whenever its own
- * authorize accepts a password. NextAuth reads a provider's settings from its
- * `options`, so that is where the original authorize lives.
+ * The legacy credentials provider, calling back with what its own authorize came
+ * to: the password was accepted, the guess was refused, or neither could be told.
+ * The last two answer null, and the route sends its own response for them.
+ * NextAuth reads a provider's settings from its `options`, so that is where the
+ * original authorize lives.
  */
-function reportAcceptedPassword(
+function reportPasswordOutcome(
   existing: Provider,
   onPasswordAccepted: () => void,
   onRefused: (retryAfterSeconds: number) => void,
+  onUnavailable: () => void,
 ): Provider {
   const configured = { ...existing, ...(existing.options as Partial<CredentialsConfig> | undefined) };
   const { authorize } = configured as Pick<CredentialsConfig, 'authorize'>;
@@ -57,10 +61,12 @@ function reportAcceptedPassword(
         }
         return user;
       } catch (error) {
-        if (!(error instanceof PasswordGuessRefusedError)) {
-          throw error;
+        if (error instanceof PasswordGuessRefusedError) {
+          onRefused(error.retryAfterSeconds);
+        } else {
+          reportSignInUnavailable('password', error);
+          onUnavailable();
         }
-        onRefused(error.retryAfterSeconds);
         return null;
       }
     },
@@ -98,15 +104,35 @@ export function createPasswordCommandAuthRequest(
         ...base,
         providers: base.providers.map((existing) =>
           isCredentialsProvider(existing)
-            ? reportAcceptedPassword(existing, onPasswordAccepted, (seconds) => {
-                retryAfterSeconds = seconds;
-              })
+            ? reportPasswordOutcome(
+                existing,
+                onPasswordAccepted,
+                (seconds) => {
+                  retryAfterSeconds = seconds;
+                },
+                () => {
+                  unavailable = true;
+                },
+              )
             : existing,
         ),
+        callbacks: {
+          ...base.callbacks,
+          // Reads the account's email state after the password was accepted.
+          async signIn(parameters) {
+            try {
+              return (await base.callbacks?.signIn?.(parameters)) ?? true;
+            } catch (error) {
+              reportSignInUnavailable('password_email', error);
+              unavailable = true;
+              return false;
+            }
+          },
+        },
       };
       return {
         options,
-        unavailable: () => false,
+        unavailable: () => unavailable,
         limited: () => retryAfterSeconds,
         issuedWebSession: (): IssuedWebSessionReply | undefined => undefined,
       };
@@ -135,11 +161,13 @@ export function createPasswordCommandAuthRequest(
       try {
         const deviceToken = readRequestDeviceToken(requestOptions?.cookieHeader);
         const commandOptions = { ...(webSession ? { webSession } : {}), ...(deviceToken ? { deviceToken } : {}) };
-        const reply = await clientFactory().password(
-          credentials.email,
-          credentials.password,
-          clientAddress ?? undefined,
-          ...(Object.keys(commandOptions).length ? [commandOptions] : []),
+        const reply = await signInCheck('password', () =>
+          clientFactory().password(
+            credentials.email,
+            credentials.password,
+            clientAddress ?? undefined,
+            ...(Object.keys(commandOptions).length ? [commandOptions] : []),
+          ),
         );
         if (reply.outcome === 'invalid_credentials') {
           return null;

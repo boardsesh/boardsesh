@@ -1,14 +1,9 @@
-import {
-  isAddressLookupDocument,
-  sanitizeAddressLookupError,
-  sanitizeAddressLookupResult,
-} from '../graphql/address-lookup-privacy';
+import { isAddressLookupDocument, sanitizeAddressLookupError } from '../graphql/address-lookup-privacy';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Server as HttpServer, IncomingMessage } from 'http';
 import { useServer, type Extra as WsExtra } from 'graphql-ws/use/ws';
-import type { Context as GqlWsContext } from 'graphql-ws';
+import type { Context as GqlWsContext, SubscribePayload } from 'graphql-ws';
 import { GraphQLError } from 'graphql';
-import * as Sentry from '@sentry/node';
 import { schema } from '../graphql/index';
 import { createContext, removeContext, getContext } from '../graphql/context';
 import { OperationTooLongError, parseOperation, validateOperation } from '../graphql/query-validation';
@@ -51,12 +46,8 @@ import { CLIENT_IDENTITY_CONNECTION_PARAM, UNKNOWN_CLIENT } from '@boardsesh/sha
 import { recordContextOperation, resolveClientIdentity } from '../services/client-usage';
 import { logger } from '../utils/logger';
 import { recordUserActivity, resolveActivityPlatform, type ActivityPlatform } from '../services/user-activity';
-import { sanitizeAppleAdsGraphqlError } from '../graphql/apple-ads-token-privacy';
-import {
-  isBoardShareTokenDocument,
-  sanitizeBoardShareGraphqlError,
-  sanitizeBoardShareResult,
-} from '../graphql/board-share-token-privacy';
+import { isBoardShareTokenDocument, sanitizeBoardShareGraphqlError } from '../graphql/board-share-token-privacy';
+import { clipThrownGraphqlError, operationAnswerHooks, withMaskedThrow } from './operation-errors';
 
 const DEBUG = process.env.NODE_ENV === 'development';
 
@@ -70,32 +61,6 @@ const CONTROLLER_MAC_LENGTH = 17;
 
 function clipHeaderForLog(headerValue: string | string[] | undefined): string | undefined {
   return (Array.isArray(headerValue) ? headerValue.join(', ') : headerValue)?.slice(0, MAX_LOGGED_HEADER_LENGTH);
-}
-
-/** What a logged GraphQL error keeps: a clipped message, its code and its path. */
-function clipGraphqlErrorForLog(error: GraphQLError): {
-  message: string;
-  code?: unknown;
-  path?: readonly (string | number)[];
-} {
-  return {
-    message: error.message.slice(0, MAX_LOGGED_HEADER_LENGTH),
-    code: error.extensions?.code,
-    path: error.path,
-  };
-}
-
-/**
- * A copy of a thrown GraphQL error that is safe for graphql-ws to print. The
- * message is clipped and the source is dropped (its printed excerpt holds the
- * whole line); locations are copied across so the error stays as useful.
- */
-function clipThrownGraphqlError(error: GraphQLError): GraphQLError {
-  const clipped = new GraphQLError(error.message.slice(0, MAX_LOGGED_HEADER_LENGTH), {
-    extensions: error.extensions,
-  });
-  Object.defineProperty(clipped, 'locations', { value: error.locations, enumerable: true });
-  return clipped;
 }
 
 /**
@@ -318,7 +283,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
       schema,
       validate: validateOperation,
       // onConnect is called ONCE when client connects and sends ConnectionInit
-      onConnect: async (ctx: ServerContext) => {
+      onConnect: withMaskedThrow(async (ctx: ServerContext) => {
         // Extract and validate auth token
         const token = extractAuthToken(
           ctx.connectionParams as Record<string, unknown> | undefined,
@@ -549,9 +514,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         }
 
         return true; // Allow connection (both authenticated and unauthenticated)
-      },
+      }),
       // context is called for EACH operation - return the stored context
-      context: async (ctx: ServerContext): Promise<ConnectionContext> => {
+      context: withMaskedThrow(async (ctx: ServerContext): Promise<ConnectionContext> => {
         const extra = ctx.extra;
 
         if (!extra.context) {
@@ -583,7 +548,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         // per-minute client usage summary (services/client-usage.ts).
         recordContextOperation(latestContext, 'ws');
         return latestContext;
-      },
+      }),
       onDisconnect: async (ctx: ServerContext, code?: number) => {
         const context = ctx.extra?.context;
         if (context) {
@@ -636,7 +601,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
           releaseAnonConnectionSlot(context.connectionId);
         }
       },
-      onSubscribe: async (ctx: ServerContext, _id: string, payload) => {
+      onSubscribe: withMaskedThrow(async (ctx: ServerContext, _id: string, payload: SubscribePayload) => {
         const admission = await checkHumanConnection(ctx);
         if (admission !== 'admitted') {
           return [
@@ -682,35 +647,11 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             throw error instanceof GraphQLError ? clipThrownGraphqlError(error) : error;
           }
         }
-      },
+      }),
       // No admission read per delivery: the sweep closes a deleted account's socket
       // within a second, and a read here would make every live update wait on the
       // primary.
-      onNext: (_ctx: ServerContext, _id: string, payload, _executionArgs, result) =>
-        sanitizeAddressLookupResult(sanitizeBoardShareResult(result, payload.query), payload.query),
-      onError: (_ctx: ServerContext, _id: string, payload, errors) => {
-        // onSubscribe has logged it, and its text is ours.
-        if (errors[0] instanceof OperationTooLongError) {
-          return errors;
-        }
-        const safeErrors = errors.map((error) =>
-          sanitizeAddressLookupError(
-            sanitizeBoardShareGraphqlError(sanitizeAppleAdsGraphqlError(error), payload.query),
-            payload.query,
-          ),
-        );
-        logger.error('GraphQL error:', safeErrors.map(clipGraphqlErrorForLog));
-        // Only report errors that wrap an internal exception. GraphQLError
-        // instances without `originalError` are validation/parse/auth/depth
-        // errors triggered by malformed client input — noisy, not actionable.
-        for (const err of safeErrors) {
-          if (err instanceof GraphQLError && !err.originalError) {
-            continue;
-          }
-          Sentry.captureException(err, { tags: { source: 'graphql-ws' } });
-        }
-        return safeErrors;
-      },
+      ...operationAnswerHooks,
       onComplete: (_ctx: ServerContext, _id: string, payload) => {
         if (DEBUG) {
           logger.info(

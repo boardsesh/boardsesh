@@ -12,11 +12,11 @@ import { resolveWebSocketClientIp, resolveWebSocketSocketPeerIp } from '../webso
 import { CLIENT_PLATFORM_HEADER, type ConnectionContext } from '@boardsesh/shared-schema';
 import { CLIENT_IDENTITY_HEADER } from '@boardsesh/shared-schema/client-identity';
 import { operationLimitsPlugin } from './query-validation';
-import { isLocalDevelopment, isTestEnvironment } from '@boardsesh/db/client/config';
 import { LoggedStack } from '../utils/logged-stack';
 import { logger } from '../utils/logger';
 import { wasErrorReported } from '../utils/sentry-dedupe';
-import { maskDatabaseError } from './mask-error';
+import { isDatabaseLeakError, maskDatabaseError, passErrorOn, shouldMaskDatabaseErrors } from './mask-error';
+import { isOperationFailure } from './operation-failure';
 import { responseCompressionPlugin } from './response-compression';
 import { recordUserActivity, resolveActivityPlatform } from '../services/user-activity';
 import { clientUsagePlugin, resolveClientIdentity } from '../services/client-usage';
@@ -145,6 +145,64 @@ export async function buildHttpConnectionContext({
   };
 }
 
+function logYogaError(...args: unknown[]): void {
+  const safeArgs = args.map(sanitizeTokenLogArgument);
+  // Hand logger.error the stack of an Error, not the Error, so the
+  // SentryWinstonTransport doesn't fire — this handler runs its own
+  // noise-filtered capture loop below for client-input GraphQLErrors,
+  // and we don't want the transport to bypass that filter.
+  logger.error('[Yoga]', ...safeArgs.map((arg) => (arg instanceof Error ? new LoggedStack(arg) : arg)));
+  // Skip GraphQLErrors triggered purely by client input (no originalError):
+  // validation, parse, depth/cost limit, auth — high volume, low signal.
+  for (const arg of safeArgs) {
+    if (!(arg instanceof Error)) {
+      continue;
+    }
+    if (arg instanceof GraphQLError && !arg.originalError) {
+      continue;
+    }
+    // The mask reports a database error, with its field and SQLSTATE. A resolver
+    // may have reported any other with finer-grained tags/context (e.g.
+    // createSession); don't emit a duplicate event.
+    if (isDatabaseLeakError(arg) || wasErrorReported(arg)) {
+      continue;
+    }
+    Sentry.captureException(arg, { tags: { source: 'graphql-yoga' } });
+  }
+}
+
+/**
+ * The context of a request, or the error that keeps us from making it. A result can't
+ * tell that error from a bad request, so it is logged and reported here. A refusal is a
+ * GraphQL error, and `answerYogaError` sees to a database error.
+ */
+async function createHttpContext(requestContext: { request: Request } & NodeServerContext): Promise<ConnectionContext> {
+  try {
+    return await buildHttpConnectionContext(requestContext);
+  } catch (error) {
+    if (!(error instanceof GraphQLError) && !isDatabaseLeakError(error)) {
+      logYogaError(error);
+    }
+    throw error;
+  }
+}
+
+/**
+ * What the client gets for an error. In local dev and tests that is the error
+ * itself. In any other deploy a targeted mask answers a database error in our own
+ * words and passes every other error on unchanged (see mask-error.ts, #3183).
+ *
+ * Yoga logs an error that is answered in other words. A failure that keeps its own
+ * words is logged here.
+ */
+function answerYogaError(error: unknown): Error {
+  const answer = shouldMaskDatabaseErrors() ? maskDatabaseError(error) : passErrorOn(error);
+  if (answer === error && isOperationFailure(error)) {
+    logYogaError(error);
+  }
+  return answer;
+}
+
 /**
  * Create and configure the GraphQL Yoga instance
  *
@@ -172,7 +230,7 @@ export function createYogaInstance() {
     // Context function - extract auth and the trusted client IP from HTTP requests.
     // `req` is the Node request `server.ts` hands to `yoga.handle`; it carries the
     // TCP socket the client cannot forge.
-    context: ({ request, req }): Promise<ConnectionContext> => buildHttpConnectionContext({ request, req }),
+    context: ({ request, req }): Promise<ConnectionContext> => createHttpContext({ request, req }),
     // Disable GraphiQL in production
     graphiql:
       process.env.NODE_ENV !== 'production'
@@ -187,37 +245,9 @@ export function createYogaInstance() {
       debug: () => {},
       info: (...args: unknown[]) => logger.info('[Yoga]', ...args.map(sanitizeTokenLogArgument)),
       warn: (...args: unknown[]) => logger.warn('[Yoga]', ...args.map(sanitizeTokenLogArgument)),
-      error: (...args: unknown[]) => {
-        const safeArgs = args.map(sanitizeTokenLogArgument);
-        // Hand logger.error the stack of an Error, not the Error, so the
-        // SentryWinstonTransport doesn't fire — this handler runs its own
-        // noise-filtered capture loop below for client-input GraphQLErrors,
-        // and we don't want the transport to bypass that filter.
-        logger.error('[Yoga]', ...safeArgs.map((arg) => (arg instanceof Error ? new LoggedStack(arg) : arg)));
-        // Skip GraphQLErrors triggered purely by client input (no originalError):
-        // validation, parse, depth/cost limit, auth — high volume, low signal.
-        for (const arg of safeArgs) {
-          if (!(arg instanceof Error)) {
-            continue;
-          }
-          if (arg instanceof GraphQLError && !arg.originalError) {
-            continue;
-          }
-          // A resolver already reported this with finer-grained tags/context
-          // (e.g. createSession); don't emit a duplicate event.
-          if (wasErrorReported(arg)) {
-            continue;
-          }
-          Sentry.captureException(arg, { tags: { source: 'graphql-yoga' } });
-        }
-      },
+      error: logYogaError,
     },
-    // In local dev / tests, show all errors raw for debugging. In any prod-like
-    // deploy (Railway leaves NODE_ENV unset, so a `=== 'production'` gate was
-    // silently off — issue #3183), enable a TARGETED mask: it sanitizes only
-    // raw database errors so internal SQL never leaks to clients, and lets
-    // every other error through unchanged (see mask-error.ts).
-    maskedErrors: !isLocalDevelopment() && !isTestEnvironment() ? { maskError: maskDatabaseError } : false,
+    maskedErrors: { maskError: answerYogaError },
   });
 
   return yoga;
