@@ -241,17 +241,19 @@ describe('a drag the app hears of late', () => {
     expect(onHold.mock.calls).toEqual([[true], [false]]);
   });
 
-  it('lets go when something else took over before that', () => {
-    const { spot, hears, onHold, update, drag, lift } = strip();
+  it('lets go when something else took over before that, on what the video shows', () => {
+    const { spot, hears, onSeek, onHold, update, drag, lift } = strip();
     const arrive = heldUp();
     drag(-64);
     hears.stopAt(5);
-    update({ at: 5 });
-    lift();
+    // Only now the app hears of the drag, and seeks for it.
     arrive();
-    expect(onHold.mock.calls).toEqual([[true], [false]]);
-    // On what the video shows, not where the finger left it.
+    const [[to]] = onSeek.mock.calls;
+    update({ at: to });
     expect(spot.value).toBe(5 * SECOND);
+    lift();
+    expect(onHold.mock.calls).toEqual([[true], [false]]);
+    expect(spot.value).toBe(to * SECOND);
   });
 
   it('lets go when something else took over while it coasted', () => {
