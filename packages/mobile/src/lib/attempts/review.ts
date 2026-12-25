@@ -56,6 +56,14 @@ export async function stageReview(db: CatalogDb, clip: ReviewClip) {
   ]);
 }
 
+export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, number>> {
+  const rows = await db.getAllAsync<{ tick: string; filmed: number }>(
+    'SELECT tick,MAX(filmed) AS filmed FROM clips WHERE sent=1 AND tick IS NOT NULL GROUP BY tick',
+    [],
+  );
+  return new Map(rows.map(({ tick, filmed }) => [tick, filmed]));
+}
+
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
     `SELECT ${columns} FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,

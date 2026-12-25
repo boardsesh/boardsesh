@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BoardPresenceClientContext, isBoardReadDenied } from '@boardsesh/board-presence-react';
 import { getDatabaseHandle } from '../../db';
 import { useOfflineSchemaReady } from '../../db/use-offline-schema-ready';
@@ -16,6 +16,7 @@ import {
   type ReviewMatch,
   type ReviewSession,
 } from './match-clips';
+import { useArchiveRevision } from './use-archive';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from './match-wall';
 import type { ReviewClip } from './review';
 import { suggestOutcomes, type OutcomeSuggestion } from './suggest-outcome';
@@ -99,6 +100,18 @@ export function useReviewMatches(
     },
   });
 
+  // Filing part of a batch must not hand the log's send to one of the videos left behind.
+  const revision = useArchiveRevision();
+  const filed = useQuery({
+    queryKey: ['localTicks', 'filedSends', archive.key, revision],
+    enabled,
+    networkMode: 'always',
+    gcTime: 0,
+    retry: false,
+    placeholderData: keepPreviousData,
+    queryFn: () => archive.filedSends(),
+  });
+
   // The ordinary recent-log page also supplies names where the phone does
   // not have that board catalogue. Never query for the recording times.
   const feed = useUserAscentsFeed(
@@ -141,10 +154,10 @@ export function useReviewMatches(
   }, [local.data, feed.data, displays, deleted, session]);
   const result = useMemo(() => {
     const found = match(clips);
-    return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs) };
-  }, [match, clips]);
+    return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs, filed.data) };
+  }, [match, clips, filed.data]);
   if (!enabled) {
     return { loading: false, matches: new Map(), recent: [], logs: new Map(), outcomes: new Map() };
   }
-  return { ...result, loading: local.isLoading || (!offline && feed.isLoading) };
+  return { ...result, loading: local.isLoading || filed.isLoading || (!offline && feed.isLoading) };
 }

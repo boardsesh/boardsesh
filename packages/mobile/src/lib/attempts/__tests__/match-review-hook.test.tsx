@@ -18,6 +18,8 @@ const sources = vi.hoisted(() => ({
   board: { uuid: 'wall', boardId: 12, boardType: 'kilter', layoutId: 8, angle: 40 },
   archive: null as Archive | null,
   offline: false,
+  revision: 0,
+  filedSends: vi.fn(),
   readVideoTicksLocal: vi.fn(),
   pending: new Set<string>(),
   feed: vi.fn(),
@@ -34,7 +36,7 @@ vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => sources.of
 vi.mock('../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => sources.pending }));
 vi.mock('../../graphql/hooks/use-you-data', () => ({ useUserAscentsFeed: sources.feed }));
 vi.mock('../../graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: sources.board }) }));
-vi.mock('../use-archive', () => ({ useArchive: () => sources.archive }));
+vi.mock('../use-archive', () => ({ useArchive: () => sources.archive, useArchiveRevision: () => sources.revision }));
 
 const now = Date.now();
 const led = {
@@ -56,7 +58,8 @@ const clips: ReviewClip[] = Array.from({ length: 10 }, (_, index) => ({
   project: null,
   outcome: null,
 }));
-const owner = () => ({ key: 'key', owner: 'owner', current: () => true }) as Archive;
+const owner = () =>
+  ({ key: 'key', owner: 'owner', current: () => true, filedSends: sources.filedSends }) as unknown as Archive;
 const fetchHistoryPage = vi.fn();
 const transport = { fetchHistoryPage } as unknown as BoardPresenceClient;
 
@@ -93,6 +96,7 @@ beforeEach(() => {
   sources.offline = false;
   sources.feed.mockReturnValue({ isLoading: false });
   sources.readVideoTicksLocal.mockResolvedValue([]);
+  sources.filedSends.mockResolvedValue(new Map());
   fetchHistoryPage.mockResolvedValue({ entries: [led] });
 });
 afterEach(cleanup);
@@ -150,6 +154,34 @@ describe('batch reads', () => {
     const { result } = renderHook(() => useReviewMatches(archive, clips), { wrapper: wrapper() });
     await waitFor(() => expect(wallSnapshot(archive).read()).toHaveLength(0));
     expect(result.current.matches.get(clips[0].id)?.suggested).toBeNull();
+  });
+
+  it('stops proposing a send for the videos left behind once the send of that log is filed', async () => {
+    const at = now + 60_000;
+    sources.readVideoTicksLocal.mockResolvedValue([
+      {
+        uuid: 'tick',
+        climbedAt: new Date(at).toISOString(),
+        climbUuid: 'tall',
+        climbName: 'Tall Order',
+        boardType: 'kilter',
+        layoutId: 8,
+        angle: 40,
+        isMirror: true,
+        sessionId: 'session',
+        status: 'send',
+      },
+    ]);
+    const archive = owner();
+    const { result, rerender } = renderHook((batch: ReviewClip[]) => useReviewMatches(archive, batch), {
+      initialProps: clips,
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.outcomes.get(clips[0].id)?.outcome).toBe('send'));
+    sources.filedSends.mockResolvedValue(new Map([['tick', clips[0].filmedMs]]));
+    sources.revision += 1;
+    rerender(clips.slice(1));
+    await waitFor(() => expect(result.current.outcomes.get(clips[1].id)?.outcome).toBe('try'));
   });
 
   it('ignores an old wall request after the archive is retired', async () => {

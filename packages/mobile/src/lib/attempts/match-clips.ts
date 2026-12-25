@@ -113,9 +113,14 @@ type LoggedSession = { from: number; until: number; ticks: Evidence[] };
 
 function groupSessions(events: Evidence[], opened?: ReviewSession) {
   const sessions = new Map<string, LoggedSession>();
+  const unsynced: Evidence[] = [];
   for (const event of events) {
     const id = event.project.sessionId;
-    if (event.wall || !id) {
+    if (event.wall) {
+      continue;
+    }
+    if (!id) {
+      unsynced.push(event);
       continue;
     }
     const session = sessions.get(id) ?? { from: event.at, until: event.at, ticks: [] };
@@ -124,8 +129,24 @@ function groupSessions(events: Evidence[], opened?: ReviewSession) {
     sessions.set(id, session);
   }
   for (const [id, session] of sessions) {
-    session.from = (opened?.id === id && opened.startedAt) || session.from - sessionMargin;
-    session.until = Math.max(session.until + sessionMargin, (opened?.id === id && opened.endedAt) || 0);
+    const own = opened?.id === id ? opened : undefined;
+    // An inferred session "starts" at its first log, after the tries that led to it. So known times only widen this.
+    session.from = Math.min(session.from - sessionMargin, own?.startedAt ?? Infinity);
+    session.until = Math.max(session.until + sessionMargin, own?.endedAt ?? 0);
+  }
+  // A log made offline gets its session from the server later. Until then the clock places it.
+  for (const event of unsynced) {
+    const session = sessionOf(sessions, event.at, opened);
+    if (session) {
+      session.ticks.splice(firstAtOrAfter(session.ticks, event.at + 1), 0, event);
+      session.until = Math.max(session.until, event.at + sessionMargin);
+    } else {
+      sessions.set(`unsynced ${event.at}`, {
+        from: event.at - sessionMargin,
+        until: event.at + sessionMargin,
+        ticks: [event],
+      });
+    }
   }
   return sessions;
 }

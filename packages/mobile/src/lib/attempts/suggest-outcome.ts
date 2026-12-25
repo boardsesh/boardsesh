@@ -10,29 +10,32 @@ export type OutcomeSuggestion = { outcome: Outcome; source: 'log' | 'model'; con
  */
 export type OutcomePredictor = (clip: ReviewClip) => { outcome: Outcome; confidence: number } | null;
 
-type Take = { clip: ReviewClip; start: number };
+type Take = { id: string; start: number; outcome: Outcome | null };
 
-/** One log covers every try at a climb, so only one of its recordings can be the send. */
-function fromLog(takes: Take[], { at, status }: LoggedTick) {
+/**
+ * One log covers every try at a climb, so only one of its recordings can be the send.
+ * `filedSend` is when the one already in My attempts was filmed.
+ */
+function fromLog(takes: Take[], { at, status }: LoggedTick, filedSend?: number) {
   const suggested = new Map<string, Outcome>();
+  // People log with the camera still running, so a take only has to start before the log.
+  // The log says nothing about one that starts afterwards.
+  const before = takes.filter(({ start }) => start <= at).sort((left, right) => left.start - right.start);
   if (status === 'attempt') {
-    for (const { clip } of takes) {
-      suggested.set(clip.id, 'try');
-    }
+    before.forEach(({ id }) => suggested.set(id, 'try'));
     return suggested;
   }
-  // People log with the camera still running, so a take only has to start before the log.
-  // One that starts afterwards is a repeat the log says nothing about.
-  const before = takes.filter(({ start }) => start <= at).sort((left, right) => left.start - right.start);
-  const marked = before.findIndex(({ clip }) => clip.outcome === 'send');
-  const send = marked < 0 ? before.length - 1 : marked;
-  for (const [index, { clip }] of before.entries()) {
-    if (index === send) {
-      suggested.set(clip.id, 'send');
-    } else if (index < send && status !== 'flash') {
+  const known = filedSend ?? takes.find(({ outcome }) => outcome === 'send')?.start;
+  const send = known ?? before.at(-1)?.start ?? at;
+  for (const { id, start } of before) {
+    if (start < send && status !== 'flash') {
       // A flash had no earlier try, so an earlier video shows something else.
-      suggested.set(clip.id, 'try');
+      suggested.set(id, 'try');
     }
+  }
+  const last = before.at(-1);
+  if (known === undefined && last) {
+    suggested.set(last.id, 'send');
   }
   return suggested;
 }
@@ -45,20 +48,27 @@ export function suggestOutcomes(
   clips: readonly ReviewClip[],
   matches: ReadonlyMap<string, ReviewMatch>,
   logs: ReadonlyMap<string, LoggedTick>,
+  filedSends: ReadonlyMap<string, number> = new Map(),
   predict?: OutcomePredictor,
 ): ReadonlyMap<string, OutcomeSuggestion> {
   const byLog = new Map<string, Take[]>();
+  const judged = new Map<string, OutcomeSuggestion>();
   for (const clip of clips) {
+    const seen = clip.outcome === null ? predict?.(clip) : null;
+    if (seen) {
+      judged.set(clip.id, { ...seen, source: 'model' });
+    }
     const project = clip.project ?? matches.get(clip.id)?.suggested?.project;
     if (project?.tickUuid && clip.filmedMs !== null) {
-      byLog.set(project.tickUuid, [...(byLog.get(project.tickUuid) ?? []), { clip, start: clip.filmedMs }]);
+      const take = { id: clip.id, start: clip.filmedMs, outcome: clip.outcome ?? seen?.outcome ?? null };
+      byLog.set(project.tickUuid, [...(byLog.get(project.tickUuid) ?? []), take]);
     }
   }
   const logged = new Map<string, Outcome>();
   for (const [uuid, takes] of byLog) {
     const log = logs.get(uuid);
     if (log) {
-      for (const [id, outcome] of fromLog(takes, log)) {
+      for (const [id, outcome] of fromLog(takes, log, filedSends.get(uuid))) {
         logged.set(id, outcome);
       }
     }
@@ -68,10 +78,10 @@ export function suggestOutcomes(
     if (clip.outcome !== null) {
       continue;
     }
-    const judged = predict?.(clip);
+    const seen = judged.get(clip.id);
     const outcome = logged.get(clip.id);
-    if (judged) {
-      outcomes.set(clip.id, { ...judged, source: 'model' });
+    if (seen) {
+      outcomes.set(clip.id, seen);
     } else if (outcome) {
       outcomes.set(clip.id, { outcome, source: 'log' });
     }

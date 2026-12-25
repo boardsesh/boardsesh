@@ -142,7 +142,6 @@ describe('session logs', () => {
     expect(sessionOf()).toEqual(['home']);
     expect(sessionOf(opened)).toEqual(['slab']);
     expect(sessionOf(opened, now - 86_400_000)).toBeUndefined();
-    expect(sessionOf({ ...opened, startedAt: now + 60_000 })).toEqual(['home']);
   });
 
   it('reaches back to the start of the opened session for a project logged once at the end', () => {
@@ -151,6 +150,25 @@ describe('session logs', () => {
       createReviewMatcher([late], [], session)([clip]).matches.get('clip')?.next?.project.tickUuid;
     expect(from()).toBeUndefined();
     expect(from({ id: 'session', startedAt: now - 60_000, endedAt: null })).toBe('slab');
+  });
+
+  it('keeps the tries before the first log when the session is only known to start there', () => {
+    const start = now + 30 * 60_000;
+    const opened = createReviewMatcher([slab], [], { id: 'session', startedAt: start, endedAt: start })([clip]);
+    expect(opened.matches.get('clip')?.next?.project.tickUuid).toBe('slab');
+  });
+
+  it('places logs that have no session yet by the clock, alone or inside a known session', () => {
+    const waiting = { ...slab, sessionId: null };
+    const ids = (ticks: (typeof tick)[]) => {
+      const result = match(ticks);
+      return [result.next?.project.tickUuid, result.session?.map(({ project }) => project.tickUuid)];
+    };
+    expect(ids([waiting as typeof tick, { ...roof, climbedAt: minutes(40) }])).toEqual(['slab', ['slab', 'roof']]);
+    expect(ids([waiting as typeof tick, { ...roof, sessionId: null } as unknown as typeof tick])).toEqual([
+      'slab',
+      ['slab', 'roof'],
+    ]);
   });
 });
 

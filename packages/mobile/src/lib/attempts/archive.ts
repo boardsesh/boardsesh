@@ -12,6 +12,7 @@ import {
   discardReview,
   editReview,
   fileReview,
+  filedSends,
   reviewClips,
   reviewSummary,
   stageReview,
@@ -276,6 +277,11 @@ export class Archive {
       }
       return clips;
     });
+  }
+
+  /** When the send of each log was filmed, for the logs whose send is already in My attempts. */
+  filedSends() {
+    return this.run(() => filedSends(this.catalog.db));
   }
 
   reviewSummary() {

@@ -30,17 +30,23 @@ const take = (id: string, filmedMs: number | null, patch: Partial<ReviewClip> = 
   filmedMs,
   ...patch,
 });
-const read = (clips: ReviewClip[], status: TickStatus, predict?: OutcomePredictor, at = 100) =>
-  Object.fromEntries(
-    [...suggestOutcomes(clips, new Map(), new Map([['tick', { at, status }]]), predict)].map(([id, { outcome }]) => [
-      id,
-      outcome,
-    ]),
+const read = (clips: ReviewClip[], status: TickStatus, predict?: OutcomePredictor, filed?: number) => {
+  const logs = new Map([['tick', { at: 100, status }]]);
+  const sends = new Map(filed === undefined ? [] : [['tick', filed]]);
+  return Object.fromEntries(
+    [...suggestOutcomes(clips, new Map(), logs, sends, predict)].map(([id, { outcome }]) => [id, outcome]),
   );
+};
 
 describe('attempt or send from the logbook', () => {
-  it('reads every video of a logged attempt as an attempt', () => {
-    expect(read([take('a', 10), take('b', 150)], 'attempt')).toEqual({ a: 'try', b: 'try' });
+  it('reads videos started before a logged attempt as attempts, and says nothing about later ones', () => {
+    // The climber may have sent it right after giving up on the log.
+    expect(read([take('a', 10), take('b', 95), take('c', 150)], 'attempt')).toEqual({ a: 'try', b: 'try' });
+  });
+
+  it('never hands the send of a log to a video left behind once it is in My attempts', () => {
+    expect(read([take('a', 10), take('b', 50), take('d', 98)], 'send', undefined, 95)).toEqual({ a: 'try', b: 'try' });
+    expect(read([take('a', 10)], 'flash', undefined, 95)).toEqual({});
   });
 
   it('gives the send to the last video started before the log, in any import order', () => {
@@ -84,11 +90,14 @@ describe('attempt or send from the logbook', () => {
   it('prefers a confident look at the video over the log, but not over a tapped answer', () => {
     const predict: OutcomePredictor = ({ id }) => (id === 'c' ? null : { outcome: 'try', confidence: 0.9 });
     const clips = [take('a', 5), take('b', 6, { outcome: 'send' }), take('d', 7, { project: null })];
-    const outcomes = suggestOutcomes(clips, new Map(), new Map([['tick', { at: 100, status: 'send' }]]), predict);
+    const logs = new Map([['tick', { at: 100, status: 'send' as const }]]);
+    const outcomes = suggestOutcomes(clips, new Map(), logs, undefined, predict);
     expect([...outcomes]).toEqual([
       ['a', { outcome: 'try', source: 'model', confidence: 0.9 }],
       ['d', { outcome: 'try', source: 'model', confidence: 0.9 }],
     ]);
     expect(read([take('c', 5)], 'send', predict)).toEqual({ c: 'send' });
+    const topped: OutcomePredictor = ({ id }) => (id === 'a' ? { outcome: 'send', confidence: 0.95 } : null);
+    expect(read([take('a', 5), take('b', 6)], 'send', topped)).toEqual({ a: 'send' });
   });
 });
