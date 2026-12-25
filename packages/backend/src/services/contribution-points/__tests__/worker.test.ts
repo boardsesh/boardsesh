@@ -47,6 +47,7 @@ import {
   BOARD,
   CLIMBS,
   finishRebuild,
+  insertPastSend,
   LAYOUT,
   ledgerRows,
   livePoints,
@@ -62,6 +63,7 @@ import {
   settleAndRun,
   totalsByUser,
 } from './fixtures';
+import { formatRebuildCursor } from '../rebuild-cursor';
 import { runContributionPage } from '../tail';
 
 beforeAll(async () => {
@@ -312,18 +314,46 @@ describe('contribution points worker', () => {
     expect(await ledgerRows()).toHaveLength(SETTERS.length + senderRowCount(await senderWeeks(), 2));
   });
 
-  it('asks for a full rebuild when the feed generation changes, restarting one in progress', async () => {
+  it('starts a full rebuild when the feed generation changes, restarting one in progress', async () => {
     await db
       .update(contributionState)
-      // Any position a running rebuild stored; the gap must replace it.
-      .set({ feedGeneration: sql`gen_random_uuid()`, rebuildCursor: 'rebuild-in-progress' });
+      // A running rebuild's position; the gap must replace it.
+      .set({ feedGeneration: sql`gen_random_uuid()`, rebuildCursor: `plan:${SETTERS[1]}` });
+    await sendFirstTwoSetters();
+    await insertPastSend({ climbUuid: CLIMBS[2], daysAgo: 1 });
+    const summary = await settleAndRun();
+
+    // The gap skips the change rows; the rebuild's facts phase reads the ticks instead.
+    expect([summary.rebuildRequested, summary.changes]).toEqual([true, 0]);
+    expect(summary.rebuildPages).toBeGreaterThanOrEqual(3);
+    const facts = await db.select().from(contributionTickFacts).where(eq(contributionTickFacts.userId, SENDER));
+    expect(facts).toHaveLength(3);
+    const [state] = await db.select().from(contributionState);
+    expect(state.rebuildCursor).toBeNull();
+    const weeks = await senderWeeks();
+    expect(await livePoints()).toEqual(
+      new Map([
+        [`${SENDER}:climb_first_send`, 15],
+        [`${SENDER}:climb_participation`, 5 * weeks.length],
+        ...SETTERS.map((setterId) => [`${setterId}:setting_early`, 3] as const),
+      ]),
+    );
+    const totals = await totalsByUser();
+    for (const setterId of SETTERS) {
+      expect(totals.get(setterId)).toEqual({ lifetime: 3, climbing: 0, setting: 3, help: 0, community: 0 });
+    }
+  });
+
+  it('keeps a requested rebuild waiting for its operator when the feed generation changes', async () => {
+    await db.update(contributionState).set({ feedGeneration: sql`gen_random_uuid()`, rebuildCursor: 'requested' });
     await sendFirstTwoSetters();
     const summary = await settleAndRun();
 
-    expect(summary.rebuildRequested).toBe(true);
-    expect(summary.changes).toBe(0);
+    expect([summary.rebuildRequested, summary.rebuildPending, summary.rebuildPages]).toEqual([true, true, 0]);
+    expect(summary.rebuildPhase).toBe('requested');
     const [state] = await db.select().from(contributionState);
     expect(state.rebuildCursor).toBe('requested');
+    expect(await ledgerRows()).toEqual([]);
   });
 
   it('asks for a full rebuild when the 90-day prune deletes changes between its feed check and its change read', async () => {
@@ -350,7 +380,7 @@ describe('contribution points worker', () => {
       expect(summary?.rebuildRequested).toBe(true);
       expect(summary?.changes).toBe(0);
       const [state] = await db.select().from(contributionState);
-      expect(state.rebuildCursor).toBe('requested');
+      expect(state.rebuildCursor).toBe(formatRebuildCursor('facts'));
     } finally {
       await holder.end({ timeout: 2 });
       await db.update(logbookChangeWatermark).set({ prunedThroughTxid: '0', prunedThroughSeq: 0n });

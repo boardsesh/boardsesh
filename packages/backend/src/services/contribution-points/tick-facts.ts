@@ -77,7 +77,8 @@ async function readFacts(
   return new Map(rows.map((row) => [row.tickUuid, row]));
 }
 
-async function upsertFacts(transaction: FeedTransaction, tickUuids: readonly string[]): Promise<void> {
+/** Upsert the fact of every listed tick that is a fact (fact-selection.ts). The rebuild's facts phase calls it too. */
+export async function upsertTickFacts(transaction: FeedTransaction, tickUuids: readonly string[]): Promise<void> {
   const source = transaction
     .select(tickFactSelection())
     .from(boardseshTicks)
@@ -161,7 +162,7 @@ export async function syncTickFacts(transaction: FeedTransaction, tickUuids: rea
     return { changes: [], blockerGroupKeys: [], removedFactUserIds: [] };
   }
   const before = await readFacts(transaction, tickUuids);
-  await upsertFacts(transaction, tickUuids);
+  await upsertTickFacts(transaction, tickUuids);
   const live = await transaction
     .select({ uuid: boardseshTicks.uuid })
     .from(boardseshTicks)

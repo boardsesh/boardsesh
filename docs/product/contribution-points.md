@@ -1,9 +1,129 @@
 # Contribution points
 
-Contribution points (#8409) reward what other climbers do with your work:
-sends of your climbs, your beta and your ratings. This page covers the worker
-that writes the ledger. The rules, the rebuild and the API are added by later
-PRs in the #8409 stack.
+Contribution points (#8409) reward climbing on Boardsesh and what other
+climbers get from your work: your sends, the ratings and beta that help other
+climbers, and sends of the climbs you set. The rules follow the karma model in
+the boardsesh-science repository (PR #1, "karma reward model"), which scored
+them against the real logbook before any code was written. That repository is
+private, so this page names its findings but never quotes its numbers.
+
+This page is for maintainers: what earns, the guards, the tables, the worker
+that writes them, the rebuild and the kill switch. The API is added by a later
+PR in the #8409 stack, and referral rows by #8934.
+
+## What earns
+
+Every row has a kind, a price, a source and a bucket. The source names what
+the row is for, and at most one live row exists per earner, kind and source.
+The bucket is the ISO week (UTC) the row is capped in, read from server time.
+
+| Kind | Category | Source | Points | When |
+| --- | --- | --- | --- | --- |
+| `climb_participation` | climbing | week | 5 | a week with any eligible native tick, attempts and your own climbs included |
+| `climb_first_send` | climbing | climb | 5 | your first send of a climb; 30 a week |
+| `climb_strength` | climbing | climb | up to 5 | the grade bonus of a first send, for your 10 hardest first sends of the week |
+| `help_rating_quality` | help | climb and angle | 2 | your earliest counted send there with a star rating |
+| `help_rating_grade` | help | climb and angle | 2 | your earliest counted send there with a grade opinion |
+| `help_rating_quality_scarce`, `help_rating_grade_scarce` | help | climb and angle | 1 | fewer than 10 other raters, setter left out, gave that opinion there before you |
+| `help_beta_first` | help | climb and video | 20 | the climb's first listed video, at a compatible angle |
+| `help_beta_wanted` | help | climb and video | 30 | the climb's first video, posted after at least 5 climbers other than the setter logged a send at its angle (any angle for a video with none) |
+| `help_beta_alternative` | help | climb and video | 10 | every other earning video |
+| `setting_early` | setting | climb and sender | 3 | a sender ranked 1 to 10 on your climb |
+| `setting_later` | setting | climb and sender | 1 | a sender ranked 11 to 50 |
+| `community_referral_activation`, `community_referral_retention` | community | invitee | 10, 20 | reserved for #8934 |
+
+A rating bundle is one rater, climb and angle. Up to 30 bundles a week earn,
+and a bundle takes a slot only when one of its fields earns. A poster earns at
+most 3 beta rows a week. A setter earns at most 50 points a week, ranked by
+each sender's first-send server time; the row that crosses 50 is paid the
+remainder. The strength bonus is `min(5, floor(V / 2))` of the climb's current
+grade at that angle: a confirmed or provisional crowd grade, or on MoonBoard a
+real catalogue benchmark.
+
+"Help" is the karma category: rating and beta rows count toward both the Rung
+and karma. Climbing, setting and community rows count toward the Rung only.
+
+Prices and caps live in `CONTRIBUTION_PRICE_VERSIONS` (`packages/shared/contribution-points/src/values.ts`).
+A retune appends a version with a start date. A row keeps the price of the
+version in force at its `earned_at` and stores that version in
+`config_version`, so a retune never reprices old rows. `earned_at` is always
+server time, never the climber's `climbed_at`.
+
+The level, "Rung", is a ladder over lifetime points of every category: 25, 60,
+125, 250, 500, 1,000, 2,000, 4,000, 8,000 and 16,000, then each floor doubles
+(`rung.ts`). The numbers are not public copy and wait for the dry run below.
+
+## Guards
+
+The planners are pure functions over facts (`packages/shared/contribution-points/src/planners/`).
+A fact that fails a guard writes no row:
+
+- **Not yourself:** no first send or strength on your own climb, no rating of
+  your own climb, no setting row for your own send, no beta row for a video
+  on your own climb.
+- **Climb filter:** no drafts, no unlisted or hidden climbs, no spray walls.
+- **Audience:** an `only_me` tick or video never earns. A hidden video still
+  holds "first", so the next video is an alternative.
+- **Native ticks:** only ticks logged in Boardsesh earn. A Kilter-detached
+  tick is ignored everywhere.
+- **Managed opinions:** a tick with `opinion_managed` (saved while climb
+  opinions live in `board_climb_ratings`) may carry untouched prefilled stars
+  and grade. Until the planners read the real opinion from
+  `board_climb_ratings`, such a tick carries no opinion: it earns no rating
+  field and counts as no earlier rater. It still counts as a send.
+- **Imported history:** a send the Aurora or Kilter sync imported never
+  earns, but it makes a later native send of the same climb "not first".
+  Which send is first follows pick order: `climbed_at`, then the tick id. A
+  backdated native log can become the first send.
+- **Beta:** an earning video is attributed, listed, verified (an Instagram
+  video with a thumbnail or a username) and visible. Unverified, unattributed
+  and Aurora videos earn nothing but still block "first". Filming a friend
+  earns: no send of your own is needed. One video earns once per climb.
+
+Each (earner, bucket) is planned whole from its facts, so the answer never
+depends on the order writes arrived in. That is what lets a rebuild reproduce
+the ledger exactly.
+
+### #8409 guards: kept and dropped
+
+The rule for keeping a guard from #8409: it may decide whether a fact is real
+or usable, as the science model assumes upstream. It may not change what the
+model pays for a real fact. Numbers are the #8409 alignment spec's (section 3);
+the referral floor is its section 4.4.
+
+| # | #8409 guard | Now | Why |
+| --- | --- | --- | --- |
+| 1 | 14-day account age | Dropped everywhere, setters' senders included | The model has no age term and pays a newcomer's first weeks, where first sends cluster. The setter's weekly cap and the 50-rank limit bound sock accounts. An invitee activates in their first week, so an age gate would forfeit every referral |
+| 2 | Not yourself | Kept where the model applies it | Own climb: no first send, strength, rating, setting or beta row. Participation counts your own climbs, as the model does. Self-referrals are Codex's `no_self_referrals` |
+| 3 | Catch-up batch (8 sends in 120 s) | Dropped | The model pays batch-logged first sends and only measured batches. A gym backlog would otherwise lose its climbing points |
+| 4 | Sender diversity (3 setters) | Dropped | The model pays every ranked native first send on a Boardsesh climb. Home walls and small boards would earn nothing |
+| 5 | Setter pair caps (5 a month, 20 for life) | Dropped | A gym with one prolific setter is normal; the setter's weekly points cap bounds it |
+| 6 | `setting_star` 4★ bonus | Dropped | Not in the model, and it pays for a high star value |
+| 7 | 10 rated sends a day | Replaced by 30 rating bundles a week | The model's bundle cap |
+| 8 | Same-value rating streak of 20 | Dropped | The model treats identical ratings as a reason to audit, not as abuse |
+| 9 | 2 first videos a day | Replaced by 3 beta rows a week | The model's beta cap |
+| 10 | Verified video identity | Kept, for earning only | The model assumes usable, deduplicated video upstream. Unverified rows still block "first" |
+| 11 | Own native send needed for beta | Dropped | The model pays any attributed, listed video not by the setter. Filming a friend earns |
+| 12 | Referral: 3 help rows on 2 days | Dropped | Replaced by Codex's activation and retention signals (#8934) |
+| 13 | Referral: 5-signup vesting floor | Kept as a display floor only | Payout follows the model's cohort slots, which have no floor. Below 5 counted signups the points are hidden from everyone, the inviter included, and nothing is revoked (section 4.4) |
+| 14 | Referral: 10 a month | Replaced by 3 invitees per signup-month cohort | The model's referral cohort cap |
+| 15 | Native only; `only_me` never earns; no drafts, hidden, unlisted or spray climbs | Kept, plus Kilter-detached ticks | The model's eligibility filter, and owner decision 6 |
+| 16 | Admin vetoes on (earner, kind, source) | Kept | Applied before the caps rank, so a veto frees one slot |
+| 17 | Server time for caps and `earned_at` | Kept | `climbed_at` only picks which tick counts |
+
+## Tables
+
+All seven are backend-only; the web login can neither read nor write them.
+
+| Table | Holds |
+| --- | --- |
+| `contribution_points` | the ledger. A row is never repriced or deleted: a change revokes it as `superseded` and inserts a new row. Rows go only when the earner's account does |
+| `contribution_totals` | each earner's live lifetime, climbing, setting, help and community points, written with the ledger rows |
+| `contribution_tick_facts` | every native tick of any status that is not Kilter-detached, copied narrow with its canonical climb, with times as timestamptz. No foreign keys, so a deleted account's ticks can still be found |
+| `contribution_send_blockers` | imported sends on a climber and climb that also has a native send: the history that makes a native send "not first" |
+| `contribution_state` | one row: the feed cursor and `rebuild_cursor` |
+| `contribution_dirty` | the outbox writers drop keys in (below) |
+| `contribution_overrides` | admin vetoes (below) |
 
 ## The worker
 
@@ -20,7 +140,7 @@ One backend job writes every `contribution_*` table. Nothing else writes them.
 Each page:
 
 1. reads the tick changes after the cursor and refreshes `contribution_tick_facts`
-   (native flashes and sends only);
+   and `contribution_send_blockers`;
 2. reads the oldest outbox keys in `contribution_dirty`;
 3. replans every group those changes and keys touch, and writes the difference
    to `contribution_points` and `contribution_totals`;
@@ -43,8 +163,8 @@ Set `CONTRIBUTION_POINTS_WRITES=off` on the backend service and redeploy. Every
 run then stops before its first page and the cursor stays where it is. Remove
 the variable, or set any other value, to resume. The worker picks up from the
 first change it has not applied, so nothing is lost while the pause is shorter
-than the change feed's 90-day retention. A longer pause asks for a full rebuild
-(next section).
+than the change feed's 90-day retention. After a longer pause the worker
+starts a full rebuild by itself (next section).
 
 The switch stops writes only. Reads are gated separately by the
 `contribution-points` server flag.
@@ -52,30 +172,170 @@ The switch stops writes only. Reads are gated separately by the
 ## The cursor and `rebuild_cursor`
 
 `contribution_state` holds one row: the feed generation, the `(txid, seq)`
-position in `logbook_changes`, and `rebuild_cursor`.
+position in `logbook_changes`, and `rebuild_cursor`, the rebuild's position
+(`rebuild-cursor.ts`):
 
-The cursor never skips a change it has not read. On the first run, after the
-change feed's generation changes, or when the cursor falls behind the feed's
-90-day prune, the worker cannot tell which ticks changed. It then:
+| `rebuild_cursor` | Meaning |
+| --- | --- |
+| `NULL` | no rebuild |
+| `requested` | a rebuild waits for an operator to start it |
+| `facts:<tick uuid>` | backfilling facts, after that tick |
+| `plan:<user id>` | replanning every climber, after that one |
+| `totals:<user id>` | recomputing totals, after that earner |
 
-- moves the cursor to the feed horizon;
-- sets `rebuild_cursor = 'requested'`, replacing any rebuild position already
-  there, because the missed changes may sit behind it.
+The cursor never skips a change it has not read:
 
-While `rebuild_cursor` is set, runs keep the facts and the cursor current
-and close deleted accounts, but write no ledger rows. Rows planned from
-partial facts would later be taken back, and those rows show in history. Runs
-read and clear only `account:` keys in this mode. Every other outbox key waits
-for the first run after the rebuild, so a privacy, hide, draft or beta change
-to a group the rebuild has already passed is still replanned. Tick changes
-are not kept that way: the rebuild must end with a diff taken after its last
-read of the facts.
+- **First run.** The worker creates the cursor at the feed horizon and sets
+  `requested`. The launch backfill waits for an operator, who runs the dry run
+  first (runbook below).
+- **A gap.** When the feed generation changes, or the cursor falls behind the
+  feed's 90-day prune, the worker can't tell which ticks changed. It moves the
+  cursor to the horizon and starts a rebuild at once (`facts:`), replacing any
+  rebuild already in progress, because the missed changes may sit behind it.
+  A `requested` rebuild stays `requested`: the launch backfill still waits for
+  the dry run and an operator.
 
-Until the rebuild job ships (#8409 PR 5), `'requested'` stays set and the
-ledger stays empty. That is expected during the shadow period: the worker logs
-"Cursor restarted at the feed horizon; a full rebuild is requested" once, when
-it sets the value. The rebuild job replaces `'requested'` with its own position
-and clears the column once the facts are backfilled and every group replanned.
+While `rebuild_cursor` is `requested` or in the facts phase, runs keep the
+facts and the cursor current and close deleted accounts, but write no ledger
+rows: rows planned from partial facts would later be taken back, and those
+rows show in history. Runs read and clear only `account:` keys then. Every
+other outbox key waits for the first run that replans again. Once the facts
+are complete (the plan and totals phases), runs replan as usual beside the
+rebuild.
+
+## The rebuild
+
+The rebuild runs inside the worker job, one page per transaction after each
+tail page, so the ledger keeps one writer (`rebuild.ts`):
+
+1. **facts:** walk every tick in `boardsesh_ticks` by uuid, 2,000 a page,
+   sync the facts and blockers of those ticks, and delete every fact and
+   blocker in the page's uuid range whose tick is gone or no longer
+   qualifies. A page counts ticks walked, not facts found, so a stretch of
+   imported ticks can't make one page read without bound.
+2. **plan:** walk every account that could hold or cause a row, 200 a page:
+   climbers, Boardsesh setters, beta posters, and every earner and actor the
+   ledger names. Replan each whole, every week they have in each family
+   (climbing, rating, setting, beta) plus every week the ledger holds for
+   them, with the same planners as the incremental path. Then anonymise any
+   row still naming a deleted account. Referral rows are not replanned until
+   their planner lands (#8934).
+3. **totals:** recompute `contribution_totals` from the live rows, 1,000
+   earners a page, and count the rows that had drifted.
+
+A rebuild never deletes a row. It revokes a row nothing wants, restores an
+exact revoked match and supersedes a changed one, as every worker page does.
+A rebuild over a correct ledger writes nothing. The equivalence tests
+(`__tests__/equivalence.*.test.ts`) hold the incremental path to that: they
+run scripted writes through the real resolvers with the worker after every
+step, then rebuild into emptied tables and compare every row (bucket
+included) and total, also with injected worker failures and under a non-UTC
+session TimeZone. The climbing cases cover a first send moved by a delete,
+the weekly send, rating and strength caps at their boundaries, the setter's
+points cap and imported sends arriving before and after the native one. The
+catalogue cases cover an imported blocker deleted and re-pointed, an alias
+re-pointed two hops up that moves an import and a native send to another
+climb, and a moderator hiding a catalogue climb. The veto cases veto one row
+of each kind family: participation, a strength row alone, a first send (which
+takes its strength row), both fields of a rating bundle, a setter's row under
+the points cap, a beta row that moves from wanted to alternative and a setting
+row that moves from early to later. The long seeded script draws all of these
+too, and vetoes whichever row of a random kind is live.
+
+## Rebuild runbook
+
+The commands live in `packages/backend/src/scripts/contribution-points-rebuild.ts`.
+
+1. **Dry run on the read-only standby.** Load
+   `BOARDSESH_READONLY_DATABASE_URL` and open the tunnel as the database
+   runbook says, then:
+
+   ```sh
+   DATABASE_URL="$BOARDSESH_READONLY_DATABASE_URL" \
+     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts dry-run
+   ```
+
+   It reads `boardsesh_ticks` directly in one `REPEATABLE READ READ ONLY`
+   transaction, writes nothing and prints a JSON report with counts, never an
+   id. It refuses a primary unless you add `--allow-primary`. A long run on
+   the standby can be cancelled by a recovery conflict; run it again when
+   replay is quiet.
+
+   To compare with the science model, add `--baseline=<file>`: a JSON file
+   with the figures from the boardsesh-science karma notebook, shaped
+   `{ "weeklyTotal": { "p50", "p90", "p99" }, "categoryShare": { "climbing",
+   "karma" }, "top1PercentShare": { "total", "karma" } }`. Keep the file out
+   of this repository; the science repository is private.
+2. **Read the report.** It holds:
+   - rows and points by kind, and points and share per category;
+   - the per-earner-week distribution (25th to 99th percentile, mean) of all
+     points and of karma, and the share of points the top 1% of
+     earner-weeks hold, for all points and for karma. A row counts in its cap
+     week, so a late rating field sits in its bundle's week, as in the
+     model, and percentiles use the model's inverse ECDF;
+   - how many weekly buckets each cap clipped, that is held more candidates
+     than the cap (for the setter, more points), counted the way the science
+     model counts its cap hits, from a second plan of each page with every
+     cap lifted; and how many buckets merely reached a cap;
+   - the Rung distribution over lifetime points, which is the launch
+     backfill's view, and each earner's Rung 3 and 12 months after their
+     first row, among earners with that much tenure (median and 99th
+     percentile), which is the view the ladder's targets are set in;
+   - for setters with outside sends, how much of each setter's points come
+     from their top 3 senders, how many have 3 or fewer senders and how many
+     get 80% or more from those 3;
+   - the share of rows placed at a gym and on a board, and the insert,
+     revoke, supersede and restore counts against the current ledger;
+   - with `--baseline`, each figure beside the science's, with their ratio;
+   - the deviation counts: for each place the ledger departs from the model
+     on purpose, how much it moves. Points from followers-only ticks and from
+     private profiles by category; rows whose cap week is not the week they
+     were climbed in; rating fields whose scarce bonus differs from the
+     model's current-state count; videos held back for `only_me`, for being
+     unverified, or because an earlier copy that cannot earn won their video;
+     beta pairs whose stored-text and parsed order disagree; first videos
+     whose "wanted" flag flips when senders are counted by `climbed_at`;
+     managed sends whose prefilled stars or grade earn nothing; and the worst `climb_state` expansion, the most (climber, week) pairs on one
+     climb. `notMeasured` names what one snapshot cannot give: referral slots
+     (no referral planner yet), grade churn between two days (compare two
+     dry runs) and NaN catalogue fallbacks;
+   - an adversarial profile: one farming account and 5 sock accounts over 90
+     days, scored by the real planners. It reports the farmer's lifetime
+     points, Rung and best week, and checks that the setter's weekly cap held.
+     Its target is pace: with `--baseline`, the farmer's Rung must be no
+     higher than an honest climber reaches scoring the model's 99th-percentile
+     week every week for 90 days. Without a baseline the target reads `null`
+     (open). The caps bound every week, so a farmer still climbs the ladder
+     at the weekly ceiling: retune the floors or caps before launch if the
+     target fails.
+3. **Start the rebuild on the primary.**
+
+   ```sh
+   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts start
+   ```
+
+   This only sets `rebuild_cursor = 'facts:'`. The worker does the work from
+   its next minute. After a planner or price change, add `--plan-only` to skip
+   the facts walk and start at the plan phase. `--plan-only` is refused while
+   a rebuild is `requested` or in its facts phase, because the facts are not
+   complete then: it changes nothing and says to run `start` without it.
+4. **Watch it.**
+
+   ```sh
+   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts status
+   ```
+
+   It prints the phase and whether the rebuild is past its start, never the
+   position itself, which is a climber's id. The
+   worker logs one line per run with the pages, the phase, the rows written
+   and the totals it corrected. While a rebuild is `requested` and nobody has
+   started it, the worker warns at most once an hour.
+
+`start` on a rebuild already running starts it again from the beginning,
+which is safe but repeats the walk: check `status` first. Before the worker's
+first run there is no state row, and `start` says so and changes nothing.
+Turning writes off (above) pauses a rebuild too, and it resumes from its
+position.
 
 ## Outbox keys
 

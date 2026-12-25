@@ -17,20 +17,23 @@
  * A failure rolls all of it back, so the next run reads the same page again.
  *
  * Modelled on the partner webhook walker (services/partner-webhooks/logbook.ts)
- * with one difference: this cursor never skips. A first run, a changed feed
- * generation or a cursor behind the feed's 90-day prune asks for a full
- * rebuild (`rebuild_cursor = 'requested'`), because pruned change rows can't
- * say which ticks changed, then carries on from the horizon. Such a gap also
- * restarts a rebuild already in progress: the changes in the gap may sit
- * behind its position, where it would never read them again.
+ * with one difference: this cursor never skips (rebuild-cursor.ts).
+ * - The first run creates the cursor at the feed horizon and asks for a full
+ *   rebuild (`requested`), which waits for an operator: the launch backfill
+ *   runs after the replica dry run (docs/product/contribution-points.md).
+ * - A changed feed generation, or a cursor behind the feed's 90-day prune,
+ *   starts a full rebuild at once, because pruned change rows can't say which
+ *   ticks changed. Such a gap also restarts a rebuild already in progress: the
+ *   changes in the gap may sit behind its position, where it would never read
+ *   them again. A `requested` rebuild stays requested, still waiting for its
+ *   operator. Either way the tail carries on from the horizon.
  *
- * While `rebuild_cursor` is set, a page keeps the facts and the cursor up to
- * date but replans nothing: the facts are partial until the rebuild (#8409
- * PR 5) backfills them, and planning from partial facts would grant rows the
- * rebuild then takes back. It reads and clears only `account:` keys, because
- * closing a deleted account still runs (nothing may name it). Every other key
- * stays for the first page after the rebuild: a privacy, hide, draft or beta
- * change on a group the rebuild has already passed would otherwise be lost.
+ * While a rebuild waits or backfills facts (`holdsLedgerWrites`), a page keeps
+ * the facts and the cursor up to date but replans nothing: the facts are
+ * partial, and planning from them would grant rows the rebuild then takes
+ * back. Its plan phase replans everyone afterwards. The page reads and clears
+ * only `account:` keys, because closing a deleted account still runs (nothing
+ * may name it). Every other key stays for the first page that replans again.
  *
  * Outbox keys come in two kinds: group keys the planners read directly, and
  * source keys (`tick:`, `climb-state:`, `beta:`) that name what a writer
@@ -79,19 +82,13 @@ import {
   type ContributionPageSizes,
   type PagedEntry,
 } from './outbox-pages';
+import { REBUILD_REQUESTED, formatRebuildCursor, holdsLedgerWrites, parseRebuildCursor } from './rebuild-cursor';
 import { isEmptyScopes, replanScopes, scopesForGroups } from './replan';
 import { expandSourceKeys } from './source-keys';
 import { syncTickFacts } from './tick-facts';
 
 export const CONTRIBUTION_CHANGE_PAGE_SIZE = 1000;
 export const CONTRIBUTION_DIRTY_PAGE_SIZE = 500;
-
-/**
- * `contribution_state.rebuild_cursor` while a full rebuild is wanted and has
- * not started. The rebuild job (#8409 PR 5) picks it up, replaces it with its
- * own position, and clears it once the facts are backfilled and replanned.
- */
-export const CONTRIBUTION_REBUILD_REQUESTED = 'requested';
 
 export type ContributionPageResult = AppliedCounts & {
   changes: number;
@@ -100,7 +97,7 @@ export type ContributionPageResult = AppliedCounts & {
   anonymised: number;
   /** This page found a gap and asked for a full rebuild. */
   rebuildRequested: boolean;
-  /** A rebuild is wanted or running, so this page replanned nothing. */
+  /** A rebuild waits to start or is backfilling facts, so this page replanned nothing. */
   rebuildPending: boolean;
   hasMore: boolean;
 };
@@ -108,6 +105,8 @@ export type ContributionPageResult = AppliedCounts & {
 type CursorRead = {
   position: LogbookFeedPosition;
   generation: string;
+  /** The stored rebuild position this page starts with. */
+  rebuildCursor: string | null;
   horizon: string;
   restarted: boolean;
   rebuildPending: boolean;
@@ -123,21 +122,34 @@ function feedGapBehind(cursor: { feedGeneration: string } & LogbookFeedPosition,
   );
 }
 
-/** Restart the cursor at the horizon and ask for a full rebuild. */
-async function requestRebuild(transaction: FeedTransaction, feed: LogbookFeedState): Promise<CursorRead> {
+/**
+ * A gap starts a rebuild at once, but a requested one stays requested: the
+ * launch backfill waits for the dry run and an operator.
+ */
+function gapRebuildCursor(stored: string | null): string {
+  return parseRebuildCursor(stored).state === 'requested' ? REBUILD_REQUESTED : formatRebuildCursor('facts');
+}
+
+/** Restart the cursor at the horizon with this rebuild position. */
+async function requestRebuild(
+  transaction: FeedTransaction,
+  feed: LogbookFeedState,
+  rebuildCursor: string,
+): Promise<CursorRead> {
   await transaction
     .update(contributionState)
     .set({
       feedGeneration: feed.generation,
       txid: feed.horizon,
       seq: '0',
-      rebuildCursor: CONTRIBUTION_REBUILD_REQUESTED,
+      rebuildCursor,
       updatedAt: sql`now()`,
     })
     .where(eq(contributionState.id, 1));
   return {
     position: { txid: feed.horizon, seq: '0' },
     generation: feed.generation,
+    rebuildCursor,
     horizon: feed.horizon,
     restarted: true,
     rebuildPending: true,
@@ -153,15 +165,19 @@ async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
     .onConflictDoNothing()
     .returning({ id: contributionState.id });
   const [cursor] = await transaction.select().from(contributionState).where(eq(contributionState.id, 1)).for('update');
-  if (initialized.length > 0 || feedGapBehind(cursor, feed)) {
-    return requestRebuild(transaction, feed);
+  if (initialized.length > 0) {
+    return requestRebuild(transaction, feed, REBUILD_REQUESTED);
+  }
+  if (feedGapBehind(cursor, feed)) {
+    return requestRebuild(transaction, feed, gapRebuildCursor(cursor.rebuildCursor));
   }
   return {
     position: { txid: cursor.txid, seq: cursor.seq },
     generation: cursor.feedGeneration,
+    rebuildCursor: cursor.rebuildCursor,
     horizon: feed.horizon,
     restarted: false,
-    rebuildPending: cursor.rebuildCursor !== null,
+    rebuildPending: holdsLedgerWrites(cursor.rebuildCursor),
   };
 }
 
@@ -201,7 +217,7 @@ async function readChanges(transaction: FeedTransaction) {
   if (!feedGapBehind({ feedGeneration: cursor.generation, ...cursor.position }, feed)) {
     return { cursor, changes };
   }
-  return { cursor: await requestRebuild(transaction, feed), changes: [] };
+  return { cursor: await requestRebuild(transaction, feed, gapRebuildCursor(cursor.rebuildCursor)), changes: [] };
 }
 
 /** `canon:` and `climb_state:` keys, read on their own so a backlog of them never fills a page. */

@@ -186,6 +186,11 @@ export function createFactReader(transaction: FeedTransaction) {
     );
   }
 
+  /** Every fact of these climbers: a rebuild plans each climber whole. */
+  async function ticksOfUsers(userIds: readonly string[]): Promise<TickFact[]> {
+    return userIds.length === 0 ? [] : readTicks(inArray(facts.userId, unique(userIds)));
+  }
+
   async function ticksByUuid(tickUuids: readonly string[]): Promise<TickFact[]> {
     return tickUuids.length === 0 ? [] : readTicks(inArray(facts.tickUuid, unique(tickUuids)));
   }
@@ -338,6 +343,7 @@ export function createFactReader(transaction: FeedTransaction) {
     ticksOnClimbPage,
     ratedTicksAtClimbAngles,
     ticksInUserWeeks,
+    ticksOfUsers,
     ticksByUuid,
     blockersOfClimbers,
     blockersOnClimbs,
