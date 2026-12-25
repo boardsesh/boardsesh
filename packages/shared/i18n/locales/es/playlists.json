@@ -221,8 +221,8 @@
           "messageWithSent_one": "Incluye 1 que ya encadenaste. Tus favoritos y tu logbook se quedan.",
           "messageWithSent_other": "Incluye {{count}} que ya encadenaste. Tus favoritos y tu logbook se quedan.",
           "done": "«Escalar más tarde» vuelve a estar vacía",
-          "needsConnection": "Para vaciar la lista necesitas conexión. Tus bloques siguen guardados.",
-          "failed": "La lista no se vació. Tus bloques siguen guardados."
+          "needsConnection": "Para vaciar la lista necesitas conexión.",
+          "failed": "La lista no se vació."
         }
       },
       "crowdFavorites": {

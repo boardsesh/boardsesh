@@ -221,8 +221,8 @@
           "messageWithSent_one": "Dabei ist 1, den du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
           "messageWithSent_other": "Dabei sind {{count}}, die du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
           "done": "„Später klettern“ ist wieder leer",
-          "needsConnection": "Zum Leeren der Liste brauchst du Netz. Deine Boulder sind noch gespeichert.",
-          "failed": "Die Liste wurde nicht geleert. Deine Boulder sind noch gespeichert."
+          "needsConnection": "Zum Leeren der Liste brauchst du Netz.",
+          "failed": "Die Liste wurde nicht geleert."
         }
       },
       "crowdFavorites": {
