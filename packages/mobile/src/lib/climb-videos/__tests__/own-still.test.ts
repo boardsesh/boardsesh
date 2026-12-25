@@ -2,17 +2,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
 
 type Listener = (event: { status: string }) => void;
+type Made = { uri: string; released: boolean; readsAhead?: number };
 const { phone } = vi.hoisted(() => ({
-  phone: { made: [] as { uri: string; released: boolean }[], loads: 'readyToPlay', times: [] as number[] },
+  phone: { made: [] as Made[], loads: 'readyToPlay', times: [] as number[], os: 'ios' },
+}));
+vi.mock('react-native', () => ({
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+  },
 }));
 vi.mock('expo-video', () => ({
   createVideoPlayer: (uri: string) => {
-    const made = { uri, released: false };
+    const made: Made = { uri, released: false };
     phone.made.push(made);
     let tell: Listener = () => {};
     queueMicrotask(() => tell({ status: phone.loads }));
     return {
       status: 'loading',
+      set bufferOptions({ maxBufferBytes }: { maxBufferBytes?: number }) {
+        made.readsAhead = maxBufferBytes;
+      },
       addListener: (_event: string, listener: Listener) => {
         tell = listener;
         return { remove: () => {} };
@@ -28,10 +39,11 @@ vi.mock('expo-video', () => ({
   },
 }));
 
+import { FILE_READ_AHEAD_BYTES } from '../../video-read-ahead';
 import { readOwnStill } from '../own-still';
 
 beforeEach(() => {
-  Object.assign(phone, { made: [], loads: 'readyToPlay', times: [] });
+  Object.assign(phone, { made: [], loads: 'readyToPlay', times: [], os: 'ios' });
 });
 
 describe('the picture of a video that is only on this phone', () => {
@@ -42,6 +54,12 @@ describe('the picture of a video that is only on this phone', () => {
     expect(second).toBe(first);
     expect(phone.times).toEqual([4.5]);
     expect(phone.made).toEqual([{ uri: 'chosen.mp4', released: true }]);
+  });
+
+  it('never puts much of the file in the memory of an Android phone', async () => {
+    phone.os = 'android';
+    await readOwnStill({ uri: 'file:///large.mp4', edit: defaultEdit(20_000) });
+    expect(phone.made).toEqual([{ uri: 'file:///large.mp4', released: true, readsAhead: FILE_READ_AHEAD_BYTES }]);
   });
 
   it('is tried again for a file that was not there yet, but not for ever', async () => {

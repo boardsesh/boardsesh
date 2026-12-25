@@ -47,7 +47,7 @@ export function useOnePlayer(
   opening: Opening,
   kept: KeptPart | null = null,
 ): OnePlayer {
-  const player = useVideoPlayer(source, preparePlayer);
+  const player = useVideoPlayer(source, (made) => preparePlayer(made, source));
   const players = useMemo(() => ({ [side]: player }), [side, player]);
   const { measured, ...playback } = useDeck(players, opening);
   const { deck, ready } = playback;
