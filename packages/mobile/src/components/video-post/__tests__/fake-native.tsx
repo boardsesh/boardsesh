@@ -117,6 +117,7 @@ type Pressed = {
   style?: Style | readonly Style[];
   accessibilityLabel?: string;
   accessibilityValue?: { text: string };
+  accessibilityHint?: string;
   accessibilityRole?: string;
   accessibilityState?: { checked?: boolean; selected?: boolean };
   disabled?: boolean;
@@ -131,6 +132,7 @@ export const Pressable = ({
   style,
   accessibilityLabel,
   accessibilityValue,
+  accessibilityHint,
   accessibilityRole = 'button',
   accessibilityState,
   disabled,
@@ -144,6 +146,7 @@ export const Pressable = ({
     data-style={JSON.stringify(flat(style))}
     data-slop={hitSlop ? JSON.stringify(hitSlop) : undefined}
     data-value={accessibilityValue?.text}
+    title={accessibilityHint}
     aria-checked={accessibilityState?.checked}
     aria-selected={accessibilityState?.selected}
     disabled={disabled}

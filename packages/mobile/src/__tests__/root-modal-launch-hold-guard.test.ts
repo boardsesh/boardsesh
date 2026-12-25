@@ -114,6 +114,7 @@ describe('root modal routes and the launch update gate', () => {
       'moderation',
       'moderation/climber/[userId]',
       'moderation/climbers',
+      'moderation/links',
       'moderation/spray-walls',
       'moderation/videos',
       'moonboard-import',

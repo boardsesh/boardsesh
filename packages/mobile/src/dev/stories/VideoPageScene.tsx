@@ -10,6 +10,7 @@ import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import VideoBoardSheet from '../../components/climb-videos/VideoBoardSheet';
 import { FollowClimberButtonView } from '../../components/play-drawer/climbers/FollowClimberButtonView';
 import { useBlockWords } from '../../components/user-blocks/use-block-words';
+import { useClimberReportWords } from '../../components/user-reports/use-climber-report-words';
 import { climbLine } from '../../components/video-compare/climb-line';
 import { CompareGetting } from '../../components/video-compare/ComparePage';
 import ClimbSheet from '../../components/video-player/ClimbSheet';
@@ -97,6 +98,7 @@ export function VideoPageScene({
   const canPlay = moment !== 'gone';
   const isLive = stage.kind === 'live';
   const blockWords = useBlockWords(climberName);
+  const reportWords = useClimberReportWords();
   const menu = useVideoMenu({
     isMine,
     climberName,
@@ -106,6 +108,7 @@ export function VideoPageScene({
     changeBoard: isMine && isLive ? noop : null,
     openProfile: noop,
     report: noop,
+    reportClimber: { label: reportWords.action(climberName), run: noop },
     block: { label: blockWords.block, run: noop },
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },

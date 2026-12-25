@@ -1,20 +1,23 @@
-// "Report a problem": one sheet for every kind of report about a place or a
-// wall. The board and gym reports (ReportDirectorySheet) and the Spraywall
-// report (ReportSprayWallSheet) each own their reasons, their mutation and
-// their copy, and hand this sheet the result. So do the admins' sheets that
-// answer a report (TakeDownSheet, DealtWithSheet). It owns the chrome: the top
-// bar (Cancel / title / ✓ Send, then Done), the reason picker, the unsaved
+// "Report a problem": one sheet for every kind of report. The board and gym
+// reports (ReportDirectorySheet), the Spraywall report (ReportSprayWallSheet)
+// and the ones about a video or a climber (ReportSheet) each own their reasons,
+// their mutation and their copy, and hand this sheet the result. So do the
+// admins' sheets that answer a report (TakeDownSheet, TakeOffSheet,
+// DealtWithSheet). It owns the chrome: the top bar (Cancel / title / ✓ Send,
+// then Done), the reason picker, the unsaved
 // guard, and the offline, error and done lines.
 //
 // Controlled on purpose: the sheet holds no report state, so a caller can lock
 // the reasons while a send is in flight and swap the body for its done line
 // without the sheet knowing which mutation ran.
 
-import type { ReactNode, Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, type ReactNode, type Ref } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
+import { announceQueued } from '../../lib/announce-queued';
+import { InlineSheetError } from '../InlineSheetError';
 import { ModalSheet } from '../ModalSheet';
 import { Text } from '../Text';
 import { RadioGroup, type RadioOption } from '../RadioGroup';
@@ -41,6 +44,7 @@ export type ReportProblemSheetProps<R extends string> = {
   sendLabel: string;
   /** Send is enabled: a reason, a valid note, online, nothing in flight. */
   canSend: boolean;
+  /** Something is on its way, so the sheet can't be left yet. */
   pending: boolean;
   onSend: () => void;
   /** The report went through: the body becomes this line and the trailing action Done. */
@@ -56,7 +60,7 @@ export type ReportProblemSheetProps<R extends string> = {
   unavailableMessage?: string | null;
   /** Shown under the form while the phone is offline. */
   offlineMessage?: string | null;
-  /** Shown under the form after a failed send. */
+  /** Shown over the form after a failed send, and read out. */
   errorMessage?: string | null;
   /** Something the climber entered would be lost by a swipe down. */
   dirty: boolean;
@@ -105,6 +109,13 @@ export function ReportProblemSheet<R extends string>({
     busy: pending,
     onClose,
   });
+  // VoiceOver doesn't know live regions, and what it was on is gone with the form.
+  const spoken = doneMessage && !pending ? [doneTitle, doneMessage].filter(Boolean).join('. ') : null;
+  useEffect(() => {
+    if (spoken && Platform.OS === 'ios') {
+      announceQueued(spoken);
+    }
+  }, [spoken]);
 
   const header = (
     <SheetTopBar
@@ -112,7 +123,13 @@ export function ReportProblemSheet<R extends string>({
       leading={finished ? undefined : { kind: 'cancel', onPress: guard.requestClose }}
       trailing={
         finished
-          ? { kind: 'forward', label: tCommon('actions.done'), onPress: onClose, prominent: !doneAction }
+          ? {
+              kind: 'forward',
+              label: tCommon('actions.done'),
+              onPress: onClose,
+              disabled: pending,
+              prominent: !doneAction,
+            }
           : {
               // A report goes to someone else, but a compact sheet header sends it
               // with the ✓ (mobile-chrome.md, "Feedback and report submits").
@@ -148,6 +165,7 @@ export function ReportProblemSheet<R extends string>({
     }
     return (
       <>
+        <InlineSheetError message={errorMessage ?? null} visible scope={title} />
         {question ? (
           <Text variant="headline" accessibilityRole="header">
             {question}
@@ -169,7 +187,6 @@ export function ReportProblemSheet<R extends string>({
         {detail}
         {footer}
         {offlineMessage ? <Text color={systemColors.secondaryLabel}>{offlineMessage}</Text> : null}
-        {errorMessage ? <Text accessibilityLiveRegion="polite">{errorMessage}</Text> : null}
       </>
     );
   };

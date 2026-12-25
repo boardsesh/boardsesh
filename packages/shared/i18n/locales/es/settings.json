@@ -1078,11 +1078,15 @@
     "offline": "Conéctate para desbloquear a alguien."
   },
   "reportClimber": {
+    "action": "Denunciar a {{name}}",
+    "actionUnknown": "Denunciar a esta persona",
+    "title": "Denunciar a una persona",
     "reason": {
       "nameOrPicture": "Un nombre o una foto inapropiados",
       "bullying": "Acoso o amenazas",
       "pretending": "Se hace pasar por otra persona",
       "other": "Otra cosa"
-    }
+    },
+    "sent": "Gracias. Vamos a revisarlo."
   }
 }

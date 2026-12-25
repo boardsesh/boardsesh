@@ -1,4 +1,5 @@
 import type { VideoPlayer } from 'expo-video';
+import { limitReadAhead } from '../video-read-ahead';
 
 const GIVE_UP_MS = 10_000;
 
@@ -7,6 +8,7 @@ export async function openForStill<Found>(uri: string, use: (player: VideoPlayer
   // Only here: an app from before the video player has no such module, and never gets a video to show.
   const { createVideoPlayer } = await import('expo-video');
   const player = createVideoPlayer(uri);
+  limitReadAhead(player, uri);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let listener: { remove: () => void } | undefined;
   try {
