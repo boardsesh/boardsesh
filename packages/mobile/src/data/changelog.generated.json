@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T04:25:33.785Z",
+  "generatedAt": "2026-12-25T04:35:10.665Z",
   "entries": [
     {
       "prNumber": 9181,
@@ -12200,10 +12200,12 @@
       "date": "2026-12-25T03:26:48Z",
       "sha": "fc062e41a68aa8e8736309346a49aec7f4a96ef8",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "9e5a0c630150a9a4619ab8c673426779cea7de0e"
+        "android": "9e5a0c630150a9a4619ab8c673426779cea7de0e",
+        "ios": "8ced97b1ce987304ca89e3ed25dfc2595014a024"
       }
     },
     {
