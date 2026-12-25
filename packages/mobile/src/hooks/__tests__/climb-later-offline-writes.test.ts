@@ -73,7 +73,7 @@ describe('saving a climb', () => {
 describe('taking a climb off', () => {
   it('cancels the save still waiting and sends the time of the save it takes off', async () => {
     await addClimbLaterLocal(db, 'viewer', save('one'));
-    await removeClimbLaterLocal(db, 'viewer', save('one'));
+    await removeClimbLaterLocal(db, 'viewer', [save('one')]);
     expect(await saved()).toEqual([]);
     expect(await queued()).toEqual([
       { operation: 'delete', status: 'pending', boardType: 'kilter', climbUuid: 'one', savedAt: T1 },
@@ -82,15 +82,65 @@ describe('taking a climb off', () => {
 
   it('keeps a newer save this phone has pulled since', async () => {
     await addClimbLaterLocal(db, 'viewer', save('one', T2));
-    await removeClimbLaterLocal(db, 'viewer', save('one', T1));
+    await removeClimbLaterLocal(db, 'viewer', [save('one', T1)]);
     expect(await saved()).toEqual([{ climb_uuid: 'one', angle: 40, saved_at: T2 }]);
   });
 
   it('replaces a write that was set aside after failing', async () => {
     await addClimbLaterLocal(db, 'viewer', save('one'));
     await setQueuedAside();
-    await removeClimbLaterLocal(db, 'viewer', save('one'));
+    await removeClimbLaterLocal(db, 'viewer', [save('one')]);
     expect((await queued()).map(({ operation, status }) => [operation, status])).toEqual([['delete', 'pending']]);
+  });
+});
+
+describe('taking off a climb whose duplicate was saved too', () => {
+  const remains = async () => (await saved()).map((row) => (row as { climb_uuid: string }).climb_uuid);
+
+  it.each([
+    ['the climb first', T1, T2],
+    ['the duplicate first', T2, T1],
+  ])('takes both, saved %s, with the time of the newest', async (_order, climbSavedAt, duplicateSavedAt) => {
+    const climb = save('one', climbSavedAt);
+    const duplicate = save('one-old', duplicateSavedAt);
+    await addClimbLaterLocal(db, 'viewer', climb);
+    await addClimbLaterLocal(db, 'viewer', duplicate);
+    await addClimbLaterLocal(db, 'viewer', save('two'));
+    await db.runAsync("UPDATE user_climb_later SET canonical_climb_uuid = 'one' WHERE climb_uuid = 'one-old'");
+
+    await removeClimbLaterLocal(db, 'viewer', [climb, duplicate]);
+
+    expect(await remains()).toEqual(['two']);
+    expect((await queued()).slice(1)).toEqual(
+      ['one', 'one-old'].map((climbUuid) => ({
+        operation: 'delete',
+        status: 'pending',
+        boardType: 'kilter',
+        climbUuid,
+        savedAt: T2,
+      })),
+    );
+  });
+
+  it.each(['one', 'one-old'])('finds the other in SQLite when only %s is named', async (named) => {
+    await addClimbLaterLocal(db, 'viewer', save('one'));
+    await addClimbLaterLocal(db, 'viewer', save('one-old'));
+    await db.runAsync("UPDATE user_climb_later SET canonical_climb_uuid = 'one' WHERE climb_uuid = 'one-old'");
+    await removeClimbLaterLocal(db, 'viewer', [save(named)]);
+    expect(await remains()).toEqual([]);
+    expect((await queued()).map(({ operation }) => operation)).toEqual(['delete', 'delete']);
+  });
+
+  it('leaves the other when it was saved since, on another phone', async () => {
+    await addClimbLaterLocal(db, 'viewer', save('one'));
+    await db.runAsync(
+      `INSERT INTO user_climb_later (board_type, climb_uuid, saved_at, canonical_climb_uuid)
+       VALUES ('kilter', 'one-old', ?, 'one')`,
+      [T3],
+    );
+    await removeClimbLaterLocal(db, 'viewer', [save('one')]);
+    expect(await remains()).toEqual(['one-old']);
+    expect(await queued()).toHaveLength(1);
   });
 });
 
@@ -98,7 +148,7 @@ describe('another account’s database', () => {
   it('is never written to', async () => {
     await stampLocalUserId(db, 'someone-else');
     await expect(addClimbLaterLocal(db, 'viewer', save('one'))).rejects.toThrow('another account');
-    await expect(removeClimbLaterLocal(db, 'viewer', save('one'))).rejects.toThrow('another account');
+    await expect(removeClimbLaterLocal(db, 'viewer', [save('one')])).rejects.toThrow('another account');
     await expect(clearClimbLaterLocal(db, 'viewer', T3)).rejects.toThrow('another account');
     expect(await saved()).toEqual([]);
     expect(await queued()).toEqual([]);
@@ -111,7 +161,7 @@ describe('clearing the list', () => {
     await setQueuedAside();
     await addClimbLaterLocal(db, 'viewer', save('waiting', T2));
     await addClimbLaterLocal(db, 'viewer', save('since', T3));
-    await removeClimbLaterLocal(db, 'viewer', save('taken-off'));
+    await removeClimbLaterLocal(db, 'viewer', [save('taken-off')]);
     await enqueue(db, 'user_favorites', 'create', { climbUuid: 'one', boardName: 'kilter', savedAt: T1 }, 'heart');
 
     await clearClimbLaterLocal(db, 'viewer', T2);
@@ -136,7 +186,7 @@ describe('a phone whose clock is years behind', () => {
 
     // The pull has put the server's time on the row; the button may still hold the old one.
     await db.runAsync('UPDATE user_climb_later SET saved_at = ?', [T1]);
-    await removeClimbLaterLocal(db, 'viewer', save('one', wrongTime));
+    await removeClimbLaterLocal(db, 'viewer', [save('one', wrongTime)]);
     expect(await saved()).toEqual([]);
     expect(await queued()).toEqual([{ operation: 'delete', status: 'pending', boardType: 'kilter', climbUuid: 'one' }]);
   });

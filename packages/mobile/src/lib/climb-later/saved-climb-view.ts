@@ -4,9 +4,11 @@ import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { resolvePlaylistClimbRenderBoard } from '../playlists/playlist-climb-render-board';
 import type { PlaylistRenderBoard } from '../playlists/use-playlist-render-board';
 
-/** The save behind a row of the list: the climb's own, or a duplicate's. */
+/** The save behind a row of the list: the newest of the climb's own and its duplicates', as the server lists it. */
 export function saveOfListedClimb(climb: Climb): ClimbLaterSave | undefined {
-  return climb.boardType ? climbLaterStore.getSave({ boardType: climb.boardType, climbUuid: climb.uuid }) : undefined;
+  return climb.boardType
+    ? climbLaterStore.getSavesOf({ boardType: climb.boardType, climbUuid: climb.uuid })[0]
+    : undefined;
 }
 
 /** Whether the climb goes on the board the climber is on: it opens at that board's angle. */

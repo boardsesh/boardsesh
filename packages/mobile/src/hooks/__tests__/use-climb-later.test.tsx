@@ -18,7 +18,15 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
 }));
 let db: TestSqliteDb;
-vi.mock('../../db', () => ({ getDatabaseHandle: () => db }));
+const database = vi.hoisted(() => ({ isOpen: true, listeners: new Set<() => void>() }));
+vi.mock('../../db', () => ({
+  getDatabaseHandle: () => (database.isOpen ? db : null),
+  isSchemaReady: () => database.isOpen,
+  subscribeSchemaReady: (listener: () => void) => {
+    database.listeners.add(listener);
+    return () => database.listeners.delete(listener);
+  },
+}));
 vi.mock('../../providers/auth-provider', () => ({ useAuth: () => mocks.auth }));
 vi.mock('../../providers/feature-flags-provider', () => ({ useOfflineDownloadsEnabled: () => mocks.offline }));
 vi.mock('../use-current-user-id', () => ({ useStoredUserId: () => ({ userId: mocks.userId, isLoading: false }) }));
@@ -110,6 +118,7 @@ function createServer({ known = true } = {}) {
         user_id: 'viewer',
         created_at: save.savedAt,
         updated_at: save.savedAt,
+        canonical_climb_uuid: save.canonicalUuid ?? null,
       })),
     };
     return { [queryName]: { documents: pages[queryName] ?? [], cursor, hasMore: false } };
@@ -140,6 +149,7 @@ beforeEach(async () => {
   mocks.auth = { isAuthenticated: true, isLoading: false };
   mocks.userId = 'viewer';
   mocks.offline = true;
+  database.isOpen = true;
   mocks.request.mockReset().mockResolvedValue({ myClimbLater: [] });
   __resetDrainerStateForTests();
   climbLaterStore.reset();
@@ -227,6 +237,28 @@ describe('a climb saved under a duplicate’s uuid', () => {
   // The server answers with the climb it shows, not with the uuid it was sent.
   const shown = { ...CLIMB, climbUuid: 'canonical', savedAt: EARLIER };
 
+  it('comes off with the climb when both were saved, here and on the server', async () => {
+    const server = createServer();
+    server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+    const duplicate = { ...CLIMB, climbUuid: 'one-old', canonicalUuid: 'one', savedAt: '2026-12-01T11:00:00.000Z' };
+    server.saves.set('one-old', duplicate);
+    await pullSync(db, client, server.fetchGraphql);
+    const { result } = render();
+    await waitFor(() => expect(result.current.isSaved).toBe(true));
+
+    await act(async () => {
+      await result.current.toggle('list')?.saved;
+    });
+    expect(climbLaterStore.getSaves()).toEqual([]);
+    // A page from before the removal brings neither back, nor does reading SQLite again.
+    await act(() => pullSync(db, client, server.fetchGraphql));
+    expect(result.current.isSaved).toBe(false);
+    expect(climbLaterStore.getSaves()).toEqual([]);
+    await sync(server);
+    expect(server.saves.size).toBe(0);
+    expect(climbLaterStore.getSaves()).toEqual([]);
+  });
+
   it('still reads as saved on its own row, and comes off there by the time of its save', async () => {
     await addClimbLaterLocal(db, 'viewer', { ...CLIMB, savedAt: EARLIER });
     // Delivered: the outbox is empty and only the row says what was tapped.
@@ -311,6 +343,59 @@ describe('the account', () => {
     expect(climbLaterStore.getSaves()).toEqual([]);
     expect(mocks.request).toHaveBeenCalledOnce();
   });
+});
+
+it('reads the list again when the same account comes back', async () => {
+  const server = createServer();
+  server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+  await pullSync(db, client, server.fetchGraphql);
+  const { result, rerender } = render();
+  await waitFor(() => expect(result.current.isSaved).toBe(true));
+
+  // The keychain did not answer for a moment, and the climb was taken off meanwhile.
+  mocks.auth = { isAuthenticated: false, isLoading: false };
+  rerender();
+  await db.runAsync('DELETE FROM user_climb_later');
+  mocks.auth = { isAuthenticated: true, isLoading: false };
+  const savedOnReturn = vi.fn();
+  const stop = climbLaterStore.subscribe(() => savedOnReturn(climbLaterStore.getSaves().length));
+  rerender();
+  await waitFor(() => expect(result.current.isReady).toBe(true));
+  stop();
+  expect(result.current.isSaved).toBe(false);
+  expect(savedOnReturn).not.toHaveBeenCalledWith(1);
+});
+
+it('asks the server again when the same account comes back without a local list', async () => {
+  mocks.offline = false;
+  mocks.request.mockResolvedValue({ myClimbLater: [{ ...CLIMB, savedAt: EARLIER }] });
+  const { result, rerender } = render();
+  await waitFor(() => expect(result.current.isSaved).toBe(true));
+  mocks.auth = { isAuthenticated: false, isLoading: false };
+  rerender();
+  mocks.request.mockResolvedValue({ myClimbLater: [] });
+  mocks.auth = { isAuthenticated: true, isLoading: false };
+  rerender();
+  await waitFor(() => expect(result.current.isReady).toBe(true));
+  expect(result.current.isSaved).toBe(false);
+  expect(mocks.request).toHaveBeenCalledTimes(2);
+});
+
+it('reads the phone again once its database opens, with no signal', async () => {
+  const server = createServer();
+  server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+  await pullSync(db, client, server.fetchGraphql);
+  mocks.request.mockRejectedValue(new Error('Network request failed'));
+  database.isOpen = false;
+  const { result, unmount } = render();
+  await waitFor(() => expect(mocks.request).toHaveBeenCalled());
+  expect(result.current.isReady).toBe(false);
+
+  database.isOpen = true;
+  act(() => database.listeners.forEach((listener) => listener()));
+  await waitFor(() => expect(result.current).toMatchObject({ isReady: true, isSaved: true }));
+  unmount();
+  expect(database.listeners.size).toBe(0);
 });
 
 it('has nothing to show or do for a surface with no climb yet', async () => {

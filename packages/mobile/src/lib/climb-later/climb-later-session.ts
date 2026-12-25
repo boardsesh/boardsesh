@@ -1,6 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { climbLaterToggled, type ClimbLaterSource } from '@boardsesh/analytics';
-import { climbLaterStore, sendableSavedAt, type ClimbLaterRef, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import {
+  climbLaterStore,
+  savedAtOfRemoval,
+  sendableSavedAt,
+  type ClimbLaterRef,
+  type ClimbLaterSave,
+} from '@boardsesh/climb-actions';
 import {
   ADD_CLIMB_LATER,
   CLEAR_CLIMB_LATER,
@@ -23,7 +29,6 @@ import { getDatabaseHandle } from '../../db';
 import {
   addClimbLaterLocal,
   clearClimbLaterLocal,
-  climbLaterAddKey,
   removeClimbLaterLocal,
 } from '../../hooks/climb-later-offline-writes';
 import { scheduleDrain } from '../../hooks/use-offline-mutations';
@@ -80,15 +85,23 @@ const UNKNOWN_SAVED_AT = '1970-01-01T00:00:00.000Z';
 
 let activeSession: ClimbLaterSession | null = null;
 
-/** Saves in the outbox that the server may still refuse, by their outbox key. */
-const queuedSaves = new Map<string, { save: ClimbLaterSave; onFailure?: OnClimbLaterFailure }>();
+/**
+ * Saves in the outbox that the server may still refuse, by the id of the queued
+ * write. Not by climb: the answer to a first save can arrive after a second one.
+ */
+const queuedSaves = new Map<number, { save: ClimbLaterSave; onFailure?: OnClimbLaterFailure }>();
 
-function onSaveDelivered(idempotencyKey: string, refusedWith: string | undefined): void {
-  const queued = queuedSaves.get(idempotencyKey);
-  queuedSaves.delete(idempotencyKey);
+function onSaveDelivered(mutationId: number, refusedWith: string | undefined): void {
+  const queued = queuedSaves.get(mutationId);
+  queuedSaves.delete(mutationId);
   // The list is read again after a drain, but that is a request where SQLite
-  // cannot answer yet. A climb sent meanwhile is off the list already.
-  if (queued && refusedWith === CLIMB_LATER_FULL && climbLaterStore.getSave(queued.save)) {
+  // cannot answer yet. A climb sent meanwhile is off the list already, and one
+  // saved again is another save.
+  if (
+    queued &&
+    refusedWith === CLIMB_LATER_FULL &&
+    climbLaterStore.getSave(queued.save)?.savedAt === queued.save.savedAt
+  ) {
     climbLaterStore.beginToggle(queued.save, undefined).settle(true);
     queued.onFailure?.('full');
   }
@@ -100,9 +113,9 @@ export function startClimbLaterSession(session: ClimbLaterSession): () => void {
   queuedSaves.clear();
   climbLaterStore.reset();
   const stopListSync = keepClimbLaterListInStep(session.queryClient);
-  const stopDeliveries = subscribeMutationDelivery(({ tableName, idempotencyKey, status, refusedWith }) => {
-    if (tableName === 'user_climb_later' && status === 'acknowledged') {
-      onSaveDelivered(idempotencyKey, refusedWith);
+  const stopDeliveries = subscribeMutationDelivery(({ tableName, mutationId, status, refusedWith }) => {
+    if (tableName === 'user_climb_later' && status === 'acknowledged' && mutationId !== undefined) {
+      onSaveDelivered(mutationId, refusedWith);
     }
   });
   return () => {
@@ -150,9 +163,11 @@ async function writeSave(
 ): Promise<void> {
   const db = getDatabaseHandle();
   if (session.offlineEnabled() && db) {
-    // First, because a drain already running can send the save as soon as it is queued.
-    queuedSaves.set(climbLaterAddKey(save), { save, onFailure });
-    await addClimbLaterLocal(db, session.userId, save);
+    const mutationId = await addClimbLaterLocal(db, session.userId, save);
+    // In time for a drain that is already running: it has a request to make first.
+    if (mutationId !== undefined && activeSession === session) {
+      queuedSaves.set(mutationId, { save, onFailure });
+    }
     // The list reads this row from SQLite when there is no signal, and the button
     // flipped before the row was there.
     void session.queryClient.invalidateQueries({ queryKey: smartListKeyPrefix('CLIMB_LATER') });
@@ -168,17 +183,21 @@ async function writeSave(
   refreshList(session);
 }
 
-async function writeRemoval(session: ClimbLaterSession, save: ClimbLaterSave): Promise<void> {
+async function writeRemoval(
+  session: ClimbLaterSession,
+  saves: readonly [ClimbLaterSave, ...ClimbLaterSave[]],
+): Promise<void> {
   const db = getDatabaseHandle();
   if (session.offlineEnabled() && db) {
-    await removeClimbLaterLocal(db, session.userId, save);
+    await removeClimbLaterLocal(db, session.userId, saves);
     scheduleDrain(db, session.queryClient, offlineWriteFetch);
     return;
   }
-  const { boardType, climbUuid, savedAt } = save;
-  await writeOverNetwork(session, save, () =>
+  // One is enough here: the server takes every duplicate of the climb off with it.
+  const { boardType, climbUuid } = saves[0];
+  await writeOverNetwork(session, saves[0], () =>
     getHttpClient().request<RemoveClimbLaterMutationResponse, RemoveClimbLaterMutationVariables>(REMOVE_CLIMB_LATER, {
-      input: { boardType, climbUuid, savedAt: sendableSavedAt(savedAt) },
+      input: { boardType, climbUuid, savedAt: savedAtOfRemoval(saves) },
     }),
   );
   refreshList(session);
@@ -267,10 +286,11 @@ export function putOnClimbLater(
 }
 
 /**
- * Take a climb off, for a row of the list. Never saves it: the server can list a
- * climb this phone has not heard of yet, or knows under a duplicate's uuid. Such
- * a removal names no time, and the server takes off every duplicate.
- * `removed` is what Undo hands to `putOnClimbLater`.
+ * Take a climb off, with every duplicate of it that is saved, for a row of the
+ * list. Never saves it: the server can list a climb this phone has not heard of
+ * yet, or knows under a duplicate's uuid. Such a removal names no time, and the
+ * server takes off every duplicate. `removed`, the newest save, is what Undo
+ * hands to `putOnClimbLater`.
  */
 export function takeOffClimbLater(
   target: ClimbLaterTarget,
@@ -281,7 +301,7 @@ export function takeOffClimbLater(
   if (!session) {
     return null;
   }
-  const known = climbLaterStore.getSave(target);
+  const [known, ...older] = climbLaterStore.getSavesOf(target);
   const { boardType, climbUuid, angle = null, isMirror } = target;
   const removed = known ?? {
     boardType,
@@ -291,7 +311,7 @@ export function takeOffClimbLater(
     savedAt: new Date().toISOString(),
   };
   const named = known ?? { ...removed, savedAt: UNKNOWN_SAVED_AT };
-  const tap = writeTap(session, removed, undefined, source, () => writeRemoval(session, named), onFailure);
+  const tap = writeTap(session, removed, undefined, source, () => writeRemoval(session, [named, ...older]), onFailure);
   if (!known) {
     // The store has nothing to change, so nothing tells the list.
     const { queryClient } = session;

@@ -75,7 +75,7 @@ describe('Remove and Undo', () => {
     expect(listed()).toEqual(['one', 'three']);
     expect(taken?.removed).toEqual(SAVES[1]);
     await taken?.tap.saved;
-    expect(mocks.removeLocal).toHaveBeenCalledWith(mocks.database, 'viewer', SAVES[1]);
+    expect(mocks.removeLocal).toHaveBeenCalledWith(mocks.database, 'viewer', [SAVES[1]]);
 
     putOnClimbLater(taken!.removed, 'list');
     expect(listed()).toEqual(['one', 'two', 'three']);

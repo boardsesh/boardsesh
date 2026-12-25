@@ -56,8 +56,10 @@ describe('when the phone cannot answer', () => {
     expect(await read()).toEqual([`one@${T1}`]);
   });
 
-  it('gives up when the climber signs out while it is reading', async () => {
-    await insertSave('one');
+  it.each([0, 1])('gives up when the climber signs out while it is reading, with %i saved', async (saveCount) => {
+    if (saveCount > 0) {
+      await insertSave('one');
+    }
     const getAllAsync = db.getAllAsync.bind(db);
     vi.spyOn(db, 'getAllAsync').mockImplementationOnce(async (sql, params) => {
       const rows = await getAllAsync(sql, params);
@@ -79,6 +81,20 @@ describe('the open list', () => {
     await insertTick('other-board', T3, { boardType: 'tension' });
     expect(await read()).toEqual([`other-board@${T2}`, `sent-before@${T2}`, `tried@${T2}`]);
     expect((await readClimbLaterLocal(db, 'viewer'))?.sent.map(({ climbUuid }) => climbUuid)).toEqual(['sent']);
+  });
+
+  it('reads no ticks for a climber who has saved nothing', async () => {
+    const lists = vi.spyOn(db, 'getAllAsync');
+    expect(await readClimbLaterLocal(db, 'viewer')).toEqual({ saves: [], sent: [] });
+    expect(lists.mock.calls.some(([sql]) => sql.includes('boardsesh_ticks'))).toBe(false);
+  });
+
+  it('takes a climb and its duplicate off for a send on either row', async () => {
+    await insertSave('one');
+    await insertSave('one-old');
+    await db.runAsync("UPDATE user_climb_later SET canonical_climb_uuid = 'one' WHERE climb_uuid = 'one-old'");
+    await insertTick('one-old', T2);
+    expect(await read()).toEqual([]);
   });
 
   it('puts a climb back when its send is deleted', async () => {

@@ -41,6 +41,24 @@ describe('asSavedClimb', () => {
     expect(asSavedClimb({ ...graded, statsAngle: null }, KILTER.board).statsAngle).toBeNull();
   });
 
+  it('goes by the newest save when a duplicate of the climb was saved too', () => {
+    const own = { boardType: 'tension', climbUuid: tensionClimb.uuid, isMirror: false };
+    climbLaterStore.replaceAll(
+      [
+        { ...own, angle: 25, savedAt: '2026-12-01T10:00:00.000Z' },
+        {
+          ...own,
+          climbUuid: 'duplicate',
+          canonicalUuid: own.climbUuid,
+          angle: 50,
+          savedAt: '2026-12-02T10:00:00.000Z',
+        },
+      ],
+      climbLaterStore.getWriteStamp(),
+    );
+    expect(asSavedClimb(tensionClimb, null).angle).toBe(50);
+  });
+
   it('uses the saved angle when no board is picked', () => {
     save(kilterClimb, 25);
     expect(asSavedClimb({ ...kilterClimb, angle: 40 }, null).angle).toBe(25);

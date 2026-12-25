@@ -12,6 +12,7 @@ export { buildInstagramCaption, getBoardDisplayName, type InstagramCaptionInput 
 export {
   ClimbLaterStore,
   climbLaterStore,
+  savedAtOfRemoval,
   nameSavesAsTapped,
   newestPerClimb,
   type ClimbLaterRef,
