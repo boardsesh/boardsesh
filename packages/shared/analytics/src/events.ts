@@ -1042,7 +1042,7 @@ export const SHARED_EVENTS = {
   // SmartPlaylistOpened: a smart-playlist detail screen mounted for a known
   // type. `$screen` keeps `/discover/smart/[type]` verbatim, so this is the
   // only event that names the list. Props: { type: the SmartPlaylistType
-  // ('LIKED_CLIMBS', 'FIVE_STARS', ...), source: 'discover' | 'home' | 'other'
+  // ('CLIMB_LATER', 'FIVE_STARS', ...), source: 'discover' | 'home' | 'other'
   // ('home' = Home's Playlists card, #6289; 'other' = a deep link or a caller
   // that passed no source; 'climbs_menu' = the Climbs list's ⋯; Climb later has
   // more, listed in POSTHOG_INVENTORY.md) }. Once per mount.

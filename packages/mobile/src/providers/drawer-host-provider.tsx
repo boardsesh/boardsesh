@@ -1478,11 +1478,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     <DrawerHostContext.Provider value={value}>
       <PreviewedClimbContext.Provider value={previewedClimbValue}>
         <PlayDrawerRouteContext.Provider value={routeValue}>
-          <ClimbMenusProvider
-            currentUserId={profile?.id ?? null}
-            isAuthenticated={isAuthenticated}
-            activeBoardConfig={storedActiveBoardConfig}
-          >
+          <ClimbMenusProvider currentUserId={profile?.id ?? null} isAuthenticated={isAuthenticated}>
             {/* Bulbs live in the screens, so only they need connect-follows-the-climb (#7001). */}
             <ClimbBoardConnectContext.Provider value={climbBoardConnectValue}>
               {children}

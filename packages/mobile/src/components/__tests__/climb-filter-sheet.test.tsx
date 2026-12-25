@@ -1949,7 +1949,7 @@ describe('ClimbFilterSheet flat sections', () => {
     expect(call?.[1]).toMatchObject({ onlyBenchmarks: true });
   });
 
-  it('selecting Collection "Liked" sets onlyFavorited, clears drafts and leaves benchmarks on (#6002)', () => {
+  it('selecting Collection "Climb later" sets onlyFavorited, clears drafts and leaves benchmarks on (#6002)', () => {
     const onSelectionChange = vi.fn();
     const { getByTestId } = renderFilterSheet({ onSelectionChange });
 
@@ -2500,7 +2500,7 @@ describe('ClimbFilterSheet list seams', () => {
     expect(queryByText('mobile.filter.minRating')).not.toBeNull();
   });
 
-  it('keeps Liked on offer while it is the active collection, board or not', () => {
+  it('keeps Climb later on offer while it is the active collection, board or not', () => {
     const { queryByTestId } = renderFilterSheet({
       sections: { ...PLAYLIST_SECTIONS, liked: false },
       currentFilters: { ...currentFilters, onlyFavorited: true },

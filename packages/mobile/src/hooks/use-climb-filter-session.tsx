@@ -140,7 +140,7 @@ export type ClimbFilterSessionView<K extends string> = {
   activeFilterCount: number;
   /**
    * The sort in force in words, the default included: its direction where it
-   * has two ("Newest first", "Hardest first"), else its name ("Recently liked").
+   * has two ("Newest first", "Hardest first"), else its name ("Recently saved").
    */
   sortDescription: string;
   chipRowProps: FilterChipRowProps;
@@ -206,7 +206,7 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
   disabledRef.current = disabled;
 
   // --- Selection ------------------------------------------------------------
-  // Signed out, the auth-only filters (progress, ratings, Liked, Following) are
+  // Signed out, the auth-only filters (progress, ratings, Climb later, Following) are
   // dropped, as on the Climbs list. With no active board the active-board-only
   // filters, "Fits my board" among them, are dropped too: they would match
   // nothing, and their controls are hidden, so they must not filter unseen.

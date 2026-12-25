@@ -9,6 +9,7 @@ import {
   offersBenchmarksFilter,
   visibleCollectionValues,
   COLLECTION_VALUES,
+  collectionSegments,
 } from '../collection-filter';
 
 describe('getCollectionFilter', () => {
@@ -33,14 +34,14 @@ describe('collectionPatch', () => {
     ...collectionPatch(value, filters).filters,
   });
 
-  it('Liked sets onlyFavorited and clears My drafts', () => {
+  it('Climb later sets onlyFavorited and clears My drafts', () => {
     const fromDrafts = apply('liked', { ...DEFAULT_CLIMB_FILTER_STATE, status: 'drafts' });
     expect(fromDrafts.onlyFavorited).toBe(true);
     expect(fromDrafts.status).toBe('any');
     expect(getCollectionFilter(fromDrafts)).toBe('liked');
   });
 
-  it.each(['any', 'drafts'] as const)('%s clears Liked', (value) => {
+  it.each(['any', 'drafts'] as const)('%s clears Climb later', (value) => {
     const result = apply(value, { ...DEFAULT_CLIMB_FILTER_STATE, onlyFavorited: true });
     expect(result.onlyFavorited).toBeUndefined();
     expect(getCollectionFilter(result)).toBe(value);
@@ -65,7 +66,7 @@ describe('offersBenchmarksFilter', () => {
 });
 
 describe('isPersonalCollection', () => {
-  it('marks My drafts and Liked as needing an account', () => {
+  it('marks My drafts and Climb later as needing an account', () => {
     expect(COLLECTION_VALUES.filter(isPersonalCollection)).toEqual(['drafts', 'liked']);
   });
 });
@@ -96,15 +97,25 @@ describe('getClimbTypeFilter', () => {
   });
 });
 
+describe('collectionSegments', () => {
+  it('gives Climb later its short name and leaves the other options alone', () => {
+    const any = { key: 'any' as const, label: 'Any' };
+    const drafts = { key: 'drafts' as const, label: 'Mes brouillons' };
+    expect(
+      collectionSegments([any, drafts, { key: 'liked' as const, label: 'À grimper plus tard' }], 'Plus tard'),
+    ).toEqual([any, drafts, { key: 'liked', label: 'Plus tard' }]);
+  });
+});
+
 describe('visibleCollectionValues', () => {
-  it('offers My drafts and Liked when signed in', () => {
+  it('offers My drafts and Climb later when signed in', () => {
     expect(visibleCollectionValues({ canFilterPersonalCollections: true, isSprayWall: false })).toEqual([
       'any',
       'drafts',
       'liked',
     ]);
   });
-  it('drops My drafts and Liked when signed out', () => {
+  it('drops My drafts and Climb later when signed out', () => {
     expect(visibleCollectionValues({ canFilterPersonalCollections: false, isSprayWall: false })).toEqual(['any']);
   });
   it("keeps a spray wall's drafts signed out", () => {

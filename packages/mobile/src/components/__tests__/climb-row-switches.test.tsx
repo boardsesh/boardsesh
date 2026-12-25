@@ -286,7 +286,8 @@ vi.mock('../PressableSurface', () => {
   return { PressableSurface: Surface, StaticPressableSurface: Surface };
 });
 
-import { favoritesStore, playlistMembershipStore } from '@boardsesh/climb-actions';
+import { climbLaterStore, playlistMembershipStore } from '@boardsesh/climb-actions';
+import { loadSaves, saveOf } from './climb-later-saves';
 import { ClimbListItemContent } from '../ClimbListItemContent';
 import { ClimbListRow } from '../ClimbListRow';
 import {
@@ -420,7 +421,7 @@ function linesOf(container: HTMLElement): string[] {
 
 beforeEach(() => {
   resetClimbRowDisplayForTests();
-  favoritesStore.reset();
+  climbLaterStore.reset();
   playlistMembershipStore.reset();
   live.logbook.current = null;
   live.personalGrades = true;
@@ -432,10 +433,9 @@ beforeEach(() => {
   live.playlistsById = new Map([['p1', { name: 'Project@30' }]]);
 });
 
-// A row with something in every optional place: favourited, sent, in a
-// playlist, and graded V10 by the climber where the community says V4.
+// Saved, sent, in a playlist, and graded V10 by the climber where the community says V4.
 function loadTheRow() {
-  favoritesStore.setIsFavorited('c1', true);
+  loadSaves(saveOf('c1'));
   playlistMembershipStore.setMembershipForClimb('c1', ['p1']);
   live.logbook.current = { logbookByClimbAngle: new Map([['c1:40', [sent]]]) } satisfies Logbook;
   live.myGrade = { status: 'set', difficultyId: 27, climbedAt: null };
@@ -452,7 +452,7 @@ type Surface = {
 
 const SURFACES: Surface[] = [
   {
-    label: 'the Climbs list row (tags, heart and ⋮ allowed)',
+    label: 'the Climbs list row (tags, bookmark and ⋮ allowed)',
     draw: () =>
       render(
         <ClimbListRow
@@ -460,7 +460,7 @@ const SURFACES: Surface[] = [
           {...kilter}
           onOpenActions={vi.fn(resolveClimbActions)}
           showPlaylistChips
-          showFavorite
+          showSavedForLater
           showMoreButton
         />,
       ),
@@ -474,7 +474,7 @@ const SURFACES: Surface[] = [
       'footnote:setterx',
       '#climb-row-tags-line',
       'caption1:Project@30',
-      'icon:favorite.fill',
+      'icon:saved.fill',
       'icon:tick.outline',
       'icon:person',
       'title3:V10',
@@ -494,7 +494,7 @@ const SURFACES: Surface[] = [
     },
   },
   {
-    label: 'a host that shows no ascent status, tags, heart or ⋮ (the playlist editor)',
+    label: 'a host that shows no ascent status, tags, bookmark or ⋮ (the playlist editor)',
     draw: () => render(<ClimbListItemContent climb={climb} {...kilter} showAscentStatus={false} />),
     everything: [
       'thumbnail',
@@ -584,7 +584,7 @@ describe.each(SURFACES)('each switch on $label', ({ draw, everything, takes }) =
 describe('what no switch can take off a row', () => {
   it('keeps the name, the grade, the status chips and the rule badges with every switch off', () => {
     store(ALL_OFF);
-    const marked = {
+    const full = {
       ...climb,
       is_draft: true,
       is_hidden: true,
@@ -593,7 +593,7 @@ describe('what no switch can take off a row', () => {
       characteristics: ['no_match'],
     };
 
-    const { container } = render(<ClimbListItemContent climb={marked} {...kilter} showFavorite showPlaylistChips />);
+    const { container } = render(<ClimbListItemContent climb={full} {...kilter} showSavedForLater showPlaylistChips />);
 
     expect(outline(container)).toEqual([
       'body:Boulder Problem',
@@ -611,13 +611,13 @@ describe('what no switch can take off a row', () => {
     ]);
   });
 
-  it('keeps the favourite heart, which has no switch', () => {
+  it('keeps the Climb later bookmark, which has no switch', () => {
     store(ALL_OFF);
-    favoritesStore.setIsFavorited('c1', true);
+    loadSaves(saveOf('c1'));
 
-    const { container } = render(<ClimbListItemContent climb={climb} {...kilter} showFavorite />);
+    const { container } = render(<ClimbListItemContent climb={climb} {...kilter} showSavedForLater />);
 
-    expect(outline(container)).toEqual(['body:Boulder Problem', 'icon:favorite.fill', 'title3:V4']);
+    expect(outline(container)).toEqual(['body:Boulder Problem', 'icon:saved.fill', 'title3:V4']);
   });
 });
 
@@ -1268,14 +1268,14 @@ describe('what a screen reader hears follows what is drawn', () => {
         {...kilter}
         onOpenActions={vi.fn(resolveClimbActions)}
         showPlaylistChips
-        showFavorite
+        showSavedForLater
         showMoreButton
       />,
     );
 
-    // The heart and the mark on your own grade are the glyphs with no switch.
+    // The bookmark and the mark on your own grade are the glyphs with no switch.
     const spoken = [...container.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'));
-    expect(spoken).toEqual(['mobile.climbRow.favorited', 'boardseshGrade.yours.label']);
+    expect(spoken).toEqual(['climbLater.savedTo', 'boardseshGrade.yours.label']);
     expect(container.textContent).toBe('Boulder ProblemV10');
   });
 

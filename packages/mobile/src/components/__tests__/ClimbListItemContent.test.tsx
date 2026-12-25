@@ -196,17 +196,15 @@ vi.mock('../ClimbListThumbnail', () => ({
 }));
 
 // Icons render as a marker span so tests can assert WHICH glyph appeared,
-// without pulling in the real SF-Symbol / vector-icon stack. Two features lean
-// on that: the favourite heart, and the personal-grade provenance markers (one
-// head = your grade, two heads = the crowd's), where glyph SHAPE rather than
-// colour is what carries the meaning.
+// without pulling in the real SF-Symbol / vector-icon stack. The personal-grade
+// provenance markers lean on that (one head = your grade, two heads = the crowd's):
+// glyph SHAPE rather than colour is what carries the meaning.
 vi.mock('../Icon', () => ({
   Icon: ({ name, color }: { name: string; color?: string }) =>
     createElement('i', { 'data-icon': name, 'data-color': color }),
 }));
 vi.mock('../ClimbPlaylistChips', () => ({ ClimbPlaylistChips: () => null }));
 
-import { favoritesStore } from '@boardsesh/climb-actions';
 import { ClimbListItemContent, ClimbListItemContentView, type ClimbRowLeaves } from '../ClimbListItemContent';
 import { DEFAULT_CLIMB_ROW_DISPLAY } from '../../lib/climb-row-display';
 import { resetClimbRowDisplayForTests, setClimbRowField } from '../../lib/climb-row-display-preference';
@@ -474,55 +472,6 @@ describe('ClimbListItemContent set-angle marker', () => {
       <ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />,
     );
     expect(container.textContent).not.toContain('mobile.climbRow.setAngleMarker');
-  });
-});
-
-describe('ClimbListItemContent favourite heart', () => {
-  beforeEach(() => {
-    favoritesStore.reset();
-    resolveGrade.mockReturnValue({ label: 'V4', color: '#111111', isBoardsesh: false });
-  });
-
-  const heart = (container: HTMLElement) => container.querySelector('[data-icon="favorite.fill"]');
-
-  it('renders a filled heart in the same neutral grey as the ascent-status glyph', () => {
-    favoritesStore.setIsFavorited('c1', true);
-    const { container } = render(
-      <ClimbListItemContent
-        climb={baseClimb}
-        boardName="kilter"
-        layoutId={1}
-        sizeId={1}
-        setIds="1"
-        angle={40}
-        showFavorite
-      />,
-    );
-    // Matches AscentStatusGlyph: this cluster means by shape, not colour.
-    expect(heart(container)?.getAttribute('data-color')).toBe('#8E8E93');
-  });
-
-  it('renders no heart for a climb that is not favorited', () => {
-    const { container } = render(
-      <ClimbListItemContent
-        climb={baseClimb}
-        boardName="kilter"
-        layoutId={1}
-        sizeId={1}
-        setIds="1"
-        angle={40}
-        showFavorite
-      />,
-    );
-    expect(heart(container)).toBeNull();
-  });
-
-  it('stays hidden on surfaces that do not opt in, even when the climb is favorited', () => {
-    favoritesStore.setIsFavorited('c1', true);
-    const { container } = render(
-      <ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />,
-    );
-    expect(heart(container)).toBeNull();
   });
 });
 
@@ -1628,7 +1577,7 @@ describe('ClimbListItemContentView', () => {
       Grade: () => <span>Injected grade</span>,
       Subtitle: none,
       AscentStatus: none,
-      Favorite: none,
+      SavedForLater: none,
       Progress: none,
       PlaylistChips: none,
     };

@@ -402,7 +402,7 @@
       },
       "logbookImport": {
         "title": "Récupérez votre carnet, vos favoris et vos listes MoonBoard",
-        "intro": "Vos croix, cotations et notes arrivent dans votre carnet Boardsesh. Les favoris restent des favoris, et les listes deviennent des playlists.",
+        "intro": "Vos croix, cotations et notes arrivent dans votre carnet Boardsesh. Les favoris vont dans « À grimper plus tard », et les listes deviennent des playlists.",
         "points": {
           "login": "Nous gardons vos identifiants chiffrés, ne nous en servons pour rien d'autre et supprimons le mot de passe dès que tout est copié.",
           "once": "Nous copions une seule fois. Cela peut prendre quelques heures, et tout apparaît tout seul une fois terminé.",
@@ -437,18 +437,17 @@
           "queued": "En attente de son tour",
           "copying": "Copie en cours",
           "retrying": "Petit accroc, nouvelle tentative en cours",
-          "body": "Cela peut prendre un moment. Votre carnet, vos favoris et vos playlists se remplissent une fois la copie terminée, et vous pouvez fermer cet écran."
+          "body": "Cela peut prendre un moment. Votre carnet, « À grimper plus tard » et vos playlists se remplissent une fois la copie terminée, et vous pouvez fermer cet écran."
         },
         "done": {
           "title": "Vos blocs MoonBoard sont arrivés",
-          "body": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous n'avons plus besoin de vos identifiants MoonBoard : vous pouvez les délier.",
-          "loginDeleted": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous avons supprimé votre mot de passe MoonBoard.",
+          "body": "Votre carnet est dans Boardsesh, vos favoris sont dans « À grimper plus tard », et vos listes sont devenues des playlists. Nous n'avons plus besoin de vos identifiants MoonBoard : vous pouvez les délier.",
+          "loginDeleted": "Votre carnet est dans Boardsesh, vos favoris sont dans « À grimper plus tard », et vos listes sont devenues des playlists. Nous avons supprimé votre mot de passe MoonBoard.",
           "close": "Terminé",
           "copied": {
             "logbook": "Carnet",
             "logbookDetail": "Vos croix, cotations et notes",
-            "favorites": "Favoris",
-            "favoritesDetail": "Toujours en favoris",
+            "climbLaterDetail": "Vos favoris MoonBoard",
             "lists": "Listes",
             "listsDetail": "Désormais des playlists"
           }

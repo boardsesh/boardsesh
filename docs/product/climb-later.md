@@ -135,11 +135,11 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 ## The list in the app
 
-Climb later is a smart list, on the same screen as Liked Climbs. Three ways in: a tile on Discover, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list, and all are hidden when signed out and on a server without Climb later. With climbs in it, the tile comes first, ahead of saved playlists. With nothing saved, Home shows nothing, the ⋯ row loses its number, and the tile is the first of the empty smart lists, which only fill the first four places. When the server's counts were drawn before the phone knew its saves, the empty tile stays away until the grid is drawn again: coming in first would push Projects out. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
+Climb later is a smart list, on the same screen as Liked Climbs and Projects. A link to `LIKED_CLIMBS`, the old hearts, opens it (`smartPlaylistByType`). The list called Liked Climbs now is `FIVE_STARS`: the climbs the climber gave five stars when logging them. No page draws both under that name, because `LIKED_CLIMBS` has no title of its own any more and the server's count of it makes no tile. Three ways in: a tile on Discover, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list, and all are hidden when signed out and on a server without Climb later. With climbs in it, the tile comes first, ahead of saved playlists. With nothing saved, Home shows nothing, the ⋯ row loses its number, and the tile is the first of the empty smart lists, which only fill the first four places. When the server's counts were drawn before the phone knew its saves, the empty tile stays away until the grid is drawn again: coming in first would push Projects out. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
 
 A link opens the reader's own list, whoever sent it. Signed out it asks to sign in, and on a server without Climb later it says there is no such list.
 
-**Order and filters.** "Recently saved" first, every board, with the sorts, filters and "Fits my board" chip of Liked Climbs.
+**Order and filters.** "Recently saved" first, every board, with the sorts, filters and "Fits my board" chip of the other lists. The filter sheet leaves Climb later out of Collection here, because every climb on the list passes it.
 
 **Sent climbs stay in their place.** The row says "Sent" with a check, and a send changes nothing else about it. The mark is on the text, not on the board art, and a screen reader reads the word. The counts on Discover's tile and in the Climbs ⋯ include sent climbs, because they are the number of rows the list opens with. Home shows the last three that are not sent, and nothing when every climb is.
 
@@ -171,6 +171,15 @@ The Climbs list with Collection set to Climb later is a search, so it is read ag
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.
 
 **Empty states.** Nothing saved and nothing on this phone are two different texts. "Nothing saved" says where to save from: a beta video or someone's send.
+
+## On climb rows, in filters and in workouts
+
+Climb later took the place of the heart (#6002). What a phone stored with the heart keeps working, because only the words changed.
+
+- **Rows of the Climbs list** show a bookmark beside the grade on a climb that is on the list. `SavedForLaterGlyph` in `ClimbListItemContent.tsx` looks its own climb up in `climbLaterStore` by board and uuid, so nothing is asked for the rows on screen, and a save draws one icon again and no row.
+- **The Collection filter** on Climbs has Climb later where Liked was: in the sheet, on its chip, and in the summary. It is still `onlyFavorited` in a filter and `liked` as a chip's value. A recent search is stored with its words, so `recentFiltersForBoard` words one with `onlyFavorited` again when it is read. The sheet's three segments share one row, so there it is the short `climbLater.rail`.
+- **A workout block** can fill from Climb later. The stored bias is still `liked` ([Workout stages](workout-stages.md#climbs-youve-tried-sent-or-saved)).
+- **A MoonBoard import** puts MoonBoard's favorites on Climb later, and its last page links there.
 
 ## On a video
 

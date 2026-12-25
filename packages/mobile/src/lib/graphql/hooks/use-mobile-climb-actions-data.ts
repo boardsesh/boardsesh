@@ -16,10 +16,8 @@ import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 //
 // No `favorites` Set is passed to the provider. `GET_FAVORITES` takes a
 // `climbUuids` list, so there is no single query that returns "everything the
-// user favourited"; the state arrives incrementally instead, from
-// `useClimbListFavorites` (the visible climb list's UUIDs) and from every
-// toggle. Both write into `favoritesStore` directly, and FavoritesProvider
-// leaves the set alone while the prop is omitted.
+// user favourited"; every toggle writes into `favoritesStore` directly, and
+// FavoritesProvider leaves the set alone while the prop is omitted.
 
 import { useCallback, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';

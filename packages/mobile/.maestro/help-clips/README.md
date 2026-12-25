@@ -91,7 +91,7 @@ text), and the playlist header Play button. The setup flow taps the native switc
 at its measured coordinates: tapping its text label matched but left it off.
 Verify it is ON before recording. Header Play invokes the first-climb callback;
 coordinate row taps did not activate on this cached iOS client. The refreshed
-take uses the compatible seeded Aurora Circuit 5 list, because Five Stars can
+take uses the compatible seeded Aurora Circuit 5 list, because Liked Climbs can
 select a MoonBoard climb while Tension is active.
 
 ## Per-clip traps

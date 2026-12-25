@@ -168,7 +168,7 @@ const ACTIVE_BOARD_ONLY_BOARD_FIELDS = ['holdsFilter', 'zoneBox'] as const satis
 /**
  * Every playlist filter that passes only climbs on the active board, by its
  * search-param name: progress and your ratings read your ticks on one board,
- * Liked and Following read one board's rows, Tall / Wide / holds / zone read
+ * Climb later and Following read one board's rows, Tall / Wide / holds / zone read
  * one board's geometry, and "Fits my board" is the board itself. With no active
  * board each matches nothing, so a screen hides their controls.
  *

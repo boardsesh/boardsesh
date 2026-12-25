@@ -77,8 +77,8 @@ export type ClimbFilterState = {
   // those. Both are auth-gated backend-side, like the four tick flags above.
   minUserRating?: number;
   onlyRatedByMe?: boolean;
-  // Only the climbs the signed-in climber has hearted on this board, at any
-  // angle (a heart belongs to the climb). Auth-gated backend-side: signed out
+  // Only the climbs the signed-in climber has on Climb later for this board, at any
+  // angle (a save belongs to the climb). Auth-gated backend-side: signed out
   // the search returns nothing. Kept apart from `status` so web's status values
   // stay untouched. Maps to ClimbSearchInput.onlyFavorited.
   onlyFavorited?: boolean;

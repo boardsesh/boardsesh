@@ -40,7 +40,7 @@ type ClimbFramesBadgeProps = {
  * 4 GB iPhones), so the pip adds no image layer and does not touch the
  * thumbnail's render width.
  *
- * Monochrome by the same rule as the row's ascent-status and favourite glyphs:
+ * Monochrome by the same rule as the row's ascent-status and Climb later glyphs:
  * colour in a climb row means GRADE and nothing else, so a colour-blind climber
  * loses no signal here.
  */

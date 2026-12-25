@@ -444,8 +444,15 @@ describe('a Climb later link', () => {
   });
 });
 
-it('adds nothing to any other smart list', () => {
+it('opens from a link to the old liked list', () => {
   mocks.params = { type: 'LIKED_CLIMBS' };
+  render(<SmartPlaylistDetail />);
+  expect(mocks.queryOptions).toMatchObject({ smartPlaylistType: 'CLIMB_LATER' });
+  expect(listView().hero).toMatchObject({ name: 'library.smart.climbLater.title', climbCount: 2 });
+});
+
+it('adds nothing to any other smart list', () => {
+  mocks.params = { type: 'FIVE_STARS' };
   render(<SmartPlaylistDetail />);
   expect(listView()).toMatchObject({ entryRows: undefined, actions: undefined, noticeSlot: undefined });
   expect(listView().climbs).toBe(mocks.page.climbs);

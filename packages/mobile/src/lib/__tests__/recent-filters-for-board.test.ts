@@ -39,6 +39,17 @@ describe('recentFiltersForBoard', () => {
     expect(recentFiltersForBoard(recents, TENSION, relabel).map((entry) => entry.id)).toEqual(['newer']);
   });
 
+  it('gives a search saved as "Liked" the words of today, name and all (#6002)', () => {
+    const labelFor = (_filters: ClimbFilters, searchText: string) =>
+      ['Climb later', searchText].filter(Boolean).join(' · ');
+    const liked = { ...recent('a', { ...base, onlyFavorited: true }, 'crimp', KILTER), label: 'Liked · crimp' };
+    const other = recent('b', v3, '', KILTER);
+    const result = recentFiltersForBoard([liked, other], KILTER, labelFor);
+    expect(result).toEqual([{ ...liked, label: 'Climb later · crimp' }, other]);
+    // Nothing left to change, so the same list comes back.
+    expect(recentFiltersForBoard(result, KILTER, labelFor)).toBe(result);
+  });
+
   it('keeps the name on entries saved before boards were recorded', () => {
     const recents = [recent('legacy', v3, 'crimp'), recent('a', v3, 'jugs', KILTER)];
     const result = recentFiltersForBoard(recents, TENSION, relabel);

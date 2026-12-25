@@ -204,7 +204,7 @@ describe('Climb list preview without an active board', () => {
     expect(getByText('V5')).toBeTruthy();
     expect(container.textContent).toContain('V4');
     expect(container.querySelector('[data-icon="flash"]')).toBeTruthy();
-    expect(container.querySelector('[data-icon="favorite.fill"]')).toBeTruthy();
+    expect(container.querySelector('[data-icon="saved.fill"]')).toBeTruthy();
     const actions = container.querySelector('[data-icon="more.vertical"]')?.parentElement;
     expect(JSON.parse(actions?.getAttribute('data-style') ?? '{}')).toMatchObject({ width: 44, marginEnd: -12 });
     expect(live.statsCalls).toBe(0);

@@ -403,7 +403,7 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
               element: (
                 <DiscoverSmartQuickTile
                   smartType="FIVE_STARS"
-                  title="Five Stars"
+                  title="Liked Climbs"
                   icon="⭐"
                   color="#FBBF24"
                   onOpen={noop}
@@ -423,13 +423,13 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
               ),
             },
             {
-              key: 'liked',
+              key: 'climb-later',
               element: (
                 <DiscoverSmartQuickTile
-                  smartType="LIKED_CLIMBS"
-                  title="Liked Climbs"
-                  icon="❤️"
-                  color="#EC4899"
+                  smartType="CLIMB_LATER"
+                  title="Climb later"
+                  icon="🔖"
+                  color="#5B22F2"
                   onOpen={noop}
                 />
               ),
@@ -450,13 +450,13 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
               ),
             })),
             {
-              key: 'liked',
+              key: 'climb-later',
               element: (
                 <DiscoverSmartQuickTile
-                  smartType="LIKED_CLIMBS"
-                  title="Liked Climbs"
-                  icon="❤️"
-                  color="#EC4899"
+                  smartType="CLIMB_LATER"
+                  title="Climb later"
+                  icon="🔖"
+                  color="#5B22F2"
                   onOpen={noop}
                 />
               ),

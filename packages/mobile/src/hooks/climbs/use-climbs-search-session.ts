@@ -119,8 +119,8 @@ export function useClimbsSearchSession(
     () =>
       boardKey === null
         ? storedRecentFilters
-        : recentFiltersForBoard(storedRecentFilters, boardKey, (filtersWithoutName) =>
-            getFilterSummary(filtersWithoutName, '', grades, t, gradeStops),
+        : recentFiltersForBoard(storedRecentFilters, boardKey, (recentClimbFilters, searchText) =>
+            getFilterSummary(recentClimbFilters, searchText, grades, t, gradeStops),
           ),
     [storedRecentFilters, boardKey, grades, t, gradeStops],
   );

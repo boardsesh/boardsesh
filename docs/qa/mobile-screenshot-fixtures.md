@@ -649,7 +649,8 @@ All four are viewport batches: chunks of whatever rows had mounted when the
 batch flushed (`packages/mobile/src/lib/graphql/hooks/use-social.ts` for the
 vote summaries, `fetchClimbStatsForClimbs` in
 `packages/mobile/src/providers/board-adapter.tsx` for the stats, the logbook
-and favourites reads behind every climb list for the last two). Replay answers
+read behind every climb list for `GetTicks`). The app asks for `Favorites` no
+more: its rows read the Climb later list. Replay answers
 instantly, so the app scrolls and flushes on a different schedule than the
 recording did and asks for id subsets the recording never sent as one batch.
 Android run 34240391447 failed on exactly that, and `GetTicks` failed every

@@ -20,7 +20,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { HomeSectionFrame } from './HomeSectionFrame';
 
 // Climbs to try next, at the climber's level and not sent yet (#7689). Projects
-// get their own shelf (#7691); Liked climbs stay one tap away on Discover.
+// get their own shelf (#7691); Climb later has a tile on Discover.
 const HOME_SMART_PLAYLIST_TYPES: readonly SmartPlaylistType[] = [
   'RECOMMENDED_AT_LEVEL',
   'RECOMMENDED_HIDDEN_GEMS',

@@ -11,7 +11,7 @@ import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useDisplayGrade } from '../../../hooks/use-display-grade';
 import {
   ClimbAscentStatusView,
-  ClimbFavoriteView,
+  ClimbSavedForLaterView,
   ClimbGradeView,
   ClimbSubtitleView,
   type ClimbRowLeaves,
@@ -168,14 +168,14 @@ const PlainGrade = memo(function PlainGrade({ climb, boardName }: ClimbRowGradeL
 const PlainSubtitle = memo(function PlainSubtitle(props: ClimbRowSubtitleLeafProps) {
   return <ClimbSubtitleView {...props} communityGrade={null} />;
 });
-/** Staged personal marks: no auth, logbook, memberships or favorite reads. */
+/** Staged personal marks: no auth, logbook, memberships or Climb later reads. */
 export const CLIMB_ROW_PREVIEW_LEAVES: ClimbRowLeaves = {
   Thumbnail: PreviewThumbnail,
   Grade: PreviewGrade,
   Subtitle: PreviewSubtitle,
   AscentStatus: PreviewStatus,
   Progress: PreviewProgress,
-  Favorite: ClimbFavoriteView,
+  SavedForLater: ClimbSavedForLaterView,
   PlaylistChips: PreviewPlaylists,
 };
 export const CLIMB_ROW_PLAIN_PREVIEW_LEAVES: ClimbRowLeaves = {
@@ -191,7 +191,7 @@ export const CLIMB_ROW_PLAIN_PREVIEW_LEAVES: ClimbRowLeaves = {
       progress={null}
     />
   ),
-  Favorite: () => null,
+  SavedForLater: () => null,
   PlaylistChips: () => null,
 };
 

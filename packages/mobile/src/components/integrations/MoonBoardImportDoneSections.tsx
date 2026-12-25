@@ -13,7 +13,7 @@ import { spacing } from '../../theme/tokens';
 import type { MoonBoardImportAction } from '../../lib/moonboard-import/moonboard-import-flow';
 
 /** Where a finished copy landed, each a way in from the done step. */
-export type MoonBoardImportPlace = 'logbook' | 'favorites' | 'playlists';
+export type MoonBoardImportPlace = 'logbook' | 'climbLater' | 'playlists';
 
 /** The done step's hero: a success badge, the title and what happened, centred. */
 export const MoonBoardImportDoneHero = memo(function MoonBoardImportDoneHero({
@@ -54,7 +54,7 @@ function GlyphTile({ name }: { name: IconName }) {
   );
 }
 
-/** "What came over": the logbook, favorites and playlists, each opening where it landed. */
+/** "What came over": the logbook, Climb later and playlists, each opening where it landed. */
 export const MoonBoardImportCopiedList = memo(function MoonBoardImportCopiedList({
   onOpen,
 }: {
@@ -74,13 +74,13 @@ export const MoonBoardImportCopiedList = memo(function MoonBoardImportCopiedList
           onPress={() => onOpen('logbook')}
         />
         <ArtRow
-          testID="moonboard-import-open-favorites"
-          art={<GlyphTile name="favorite.fill" />}
+          testID="moonboard-import-open-climb-later"
+          art={<GlyphTile name="saved.fill" />}
           artSize="regular"
-          title={t('aurora.moonboard.logbookImport.done.copied.favorites')}
-          subtitle={t('aurora.moonboard.logbookImport.done.copied.favoritesDetail')}
+          title={t('common:climbLater.title')}
+          subtitle={t('aurora.moonboard.logbookImport.done.copied.climbLaterDetail')}
           accessory="chevron"
-          onPress={() => onOpen('favorites')}
+          onPress={() => onOpen('climbLater')}
         />
         <ArtRow
           testID="moonboard-import-open-playlists"

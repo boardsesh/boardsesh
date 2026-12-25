@@ -406,7 +406,6 @@ vi.mock('../../../../src/hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => chromeState.metrics,
 }));
 vi.mock('../../../../src/lib/smart-playlists', () => ({
-  DEFAULT_PINNED_SMART_PLAYLIST_TYPES: ['LIKED_CLIMBS', 'FIVE_STARS'],
   smartPlaylistHref: (type: string, source: string) => ({
     pathname: '/(tabs)/discover/smart/[type]',
     params: { type, source },
@@ -448,11 +447,11 @@ vi.mock('../../../../src/lib/smart-playlists', () => ({
       titleI18nKey: 'library.smart.fresh.title',
     },
     {
-      type: 'LIKED_CLIMBS',
-      slug: 'liked-climbs',
-      icon: '❤️',
-      color: '#EC4899',
-      titleI18nKey: 'library.smart.likedClimbs.title',
+      type: 'CLIMB_LATER',
+      slug: 'climb-later',
+      icon: '🔖',
+      color: '#5B22F2',
+      titleI18nKey: 'library.smart.climbLater.title',
     },
     {
       type: 'FIVE_STARS',
@@ -796,6 +795,7 @@ beforeEach(() => {
     { type: 'FIVE_STARS', count: 523 },
     { type: 'MOST_REPEATED', count: 292 },
     { type: 'PROJECTS', count: 92 },
+    // The server still counts the old liked list. It has no tile of its own.
     { type: 'LIKED_CLIMBS', count: 46 },
   ];
   smartCountsHook.isLoading = false;
@@ -1053,9 +1053,9 @@ describe('DiscoverLibrary quick grid', () => {
       'saved-a',
       'mine-b',
       'mine-c',
-      'smart:LIKED_CLIMBS',
       'smart:FIVE_STARS',
       'smart:CREATED_CLIMBS',
+      'smart:PROJECTS',
     ]);
     // A tile shows its title alone: no count.
     expect(container.querySelector('[data-tile="saved-a"]')?.textContent).toBe('Saved A');
@@ -1086,9 +1086,9 @@ describe('DiscoverLibrary quick grid', () => {
     // The list with climbs first, then empty ones only up to two rows.
     expect(tiles(container)).toEqual([
       'smart:FIVE_STARS',
-      'smart:LIKED_CLIMBS',
       'smart:CREATED_CLIMBS',
       'smart:PROJECTS',
+      'smart:MOST_REPEATED',
     ]);
     fireEvent.click(getByLabelText('library.quickGrid.seeAll'));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/discover/all', params: { source: 'saved' } });
@@ -1113,10 +1113,10 @@ describe('DiscoverLibrary quick grid', () => {
     const { getByLabelText } = renderHub();
     fireEvent.click(getByLabelText('tile-Saved A'));
     expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/saved-a');
-    fireEvent.click(getByLabelText('tile-library.smart.likedClimbs.title'));
+    fireEvent.click(getByLabelText('tile-library.smart.fiveStars.title'));
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/(tabs)/discover/smart/[type]',
-      params: { type: 'LIKED_CLIMBS', source: 'discover' },
+      params: { type: 'FIVE_STARS', source: 'discover' },
     });
   });
 

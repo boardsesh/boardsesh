@@ -402,7 +402,7 @@
       },
       "logbookImport": {
         "title": "Trae tu logbook, favoritos y listas de MoonBoard",
-        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Los favoritos siguen siendo favoritos y las listas pasan a ser listas de Boardsesh.",
+        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Los favoritos van a «Escalar más tarde» y las listas pasan a ser listas de Boardsesh.",
         "points": {
           "login": "Guardamos tu cuenta cifrada, no la usamos para nada más y borramos la contraseña en cuanto esté todo copiado.",
           "once": "Copiamos una sola vez. Puede tardar unas horas y todo aparece solo cuando termina.",
@@ -437,18 +437,17 @@
           "queued": "Esperando su turno",
           "copying": "Copiando ahora",
           "retrying": "Hubo un problema, lo intentamos de nuevo",
-          "body": "Puede tardar un rato. Tu logbook, favoritos y listas se completan cuando termina, y puedes cerrar esta pantalla."
+          "body": "Puede tardar un rato. Tu logbook, «Escalar más tarde» y tus listas se completan cuando termina, y puedes cerrar esta pantalla."
         },
         "done": {
           "title": "Tus bloques de MoonBoard ya están aquí",
-          "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
-          "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
+          "body": "Tu logbook ya está en Boardsesh, tus favoritos están en «Escalar más tarde» y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
+          "loginDeleted": "Tu logbook ya está en Boardsesh, tus favoritos están en «Escalar más tarde» y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
           "close": "Listo",
           "copied": {
             "logbook": "Logbook",
             "logbookDetail": "Tus encadenes, grados y notas",
-            "favorites": "Favoritos",
-            "favoritesDetail": "Siguen siendo favoritos",
+            "climbLaterDetail": "Tus favoritos de MoonBoard",
             "lists": "Listas",
             "listsDetail": "Ahora son listas de Boardsesh"
           }

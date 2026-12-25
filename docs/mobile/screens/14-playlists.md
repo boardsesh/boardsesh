@@ -8,7 +8,7 @@ shared playlist hooks from `@boardsesh/playlists-react` with the native
 ## Library and detail
 
 The library combines smart lists, pinned/owned playlists, and community discovery.
-Smart lists include authored and liked climbs, ratings/projects/repeats, and the
+Smart lists include authored climbs, Climb later, ratings/projects/repeats, and the
 recommendation presets supported by the current source. Community streams are
 deduplicated. Shelf pagination must request one page per gesture rather than
 draining a cursor automatically; preserve stable card callbacks and bounded rows.

@@ -40,16 +40,16 @@ function closeScreen(): void {
   }
 }
 
-/** Where each "What came over" row opens: You › Logbook, Liked climbs, your own playlists. */
+/** Where each "What came over" row opens: You › Logbook, Climb later, your own playlists. */
 const COPIED_PLACE_HREFS = {
   logbook: { pathname: '/(tabs)/profile', params: { tab: 'logbook' } },
-  favorites: smartPlaylistHref('LIKED_CLIMBS', 'other'),
+  climbLater: smartPlaylistHref('CLIMB_LATER', 'other'),
   playlists: { pathname: '/(tabs)/discover/all', params: { source: 'owned' } },
 } as const satisfies Record<MoonBoardImportPlace, Href>;
 
 /**
  * Closes this modal, then opens where the copy landed. With its anchor, so Back
- * from Liked climbs or the playlist library reaches Discover's main page even
+ * from Climb later or the playlist library reaches Discover's main page even
  * when Discover was never opened this launch (the JS tab bars mount tabs lazily).
  */
 function openCopiedPlace(place: MoonBoardImportPlace): void {

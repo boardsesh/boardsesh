@@ -63,7 +63,7 @@ export function ClimbRowSettingsPreview({
           angle={preview?.angle ?? 40}
           display={rowDisplay}
           leaves={plain ? CLIMB_ROW_PLAIN_PREVIEW_LEAVES : CLIMB_ROW_PREVIEW_LEAVES}
-          showFavorite={!plain}
+          showSavedForLater={!plain}
           showPlaylistChips={!plain}
           showProgress
         />

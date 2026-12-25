@@ -92,7 +92,7 @@ const BIAS_LABELS = {
   unfamiliar: 'mobile.session.preGeneratorClimbBiasUnfamiliar',
   attempted: 'mobile.session.preGeneratorClimbBiasAttempted',
   sent: 'mobile.session.preGeneratorClimbBiasSent',
-  liked: 'mobile.session.preGeneratorClimbBiasLiked',
+  liked: 'common:climbLater.title',
   any: 'mobile.session.preGeneratorClimbBiasAny',
 } as const satisfies Record<ClimbBias, string>;
 const SKIP_SENT = 'mobile.session.preGeneratorSkipSentLabel';
@@ -130,12 +130,12 @@ beforeEach(() => {
 });
 
 describe('the climb bias chips', () => {
-  it('offers Sent and Liked beside the others and picks one for the block', () => {
+  it('offers Sent and Climb later beside the others and picks one for the block', () => {
     renderFilters(DEFAULT_WORKOUT_FILTERS);
 
     expect(biasChip('mobile.session.preGeneratorClimbBiasUnfamiliar').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(biasChip('mobile.session.preGeneratorClimbBiasSent'));
-    fireEvent.click(biasChip('mobile.session.preGeneratorClimbBiasLiked'));
+    fireEvent.click(biasChip('common:climbLater.title'));
 
     expect(onFiltersChange).toHaveBeenNthCalledWith(1, { climbBias: 'sent' });
     expect(onFiltersChange).toHaveBeenNthCalledWith(2, { climbBias: 'liked' });
@@ -144,7 +144,7 @@ describe('the climb bias chips', () => {
   it('says under the chips which climbs the picked bias fills the block from', () => {
     renderFilters(withBias('liked'));
 
-    expect(screen.getByText('mobile.session.preGeneratorClimbBiasLikedDescription')).toBeTruthy();
+    expect(screen.getByText('mobile.session.preGeneratorClimbBiasClimbLaterDescription')).toBeTruthy();
   });
 
   it('says signed out that any climb fills the block', () => {
@@ -182,7 +182,7 @@ describe('the climb bias chips', () => {
   });
 });
 
-describe('min ascents and min rating under Sent and Liked', () => {
+describe('min ascents and min rating under Sent and Climb later', () => {
   it('shows them under Unfamiliar, Attempted and Any, which apply them', () => {
     for (const climbBias of ['unfamiliar', 'attempted', 'any'] as const) {
       const { unmount } = renderFilters(withBias(climbBias));
@@ -193,7 +193,7 @@ describe('min ascents and min rating under Sent and Liked', () => {
     }
   });
 
-  it('hides them under Sent and Liked, which do not apply them', () => {
+  it('hides them under Sent and Climb later, which do not apply them', () => {
     for (const climbBias of ['sent', 'liked'] as const) {
       const { unmount } = renderFilters(withBias(climbBias));
       expect(minAscentsChips()).toBe(0);
@@ -211,7 +211,7 @@ describe('min ascents and min rating under Sent and Liked', () => {
   });
 });
 
-describe('the skip switches under Sent and Liked', () => {
+describe('the skip switches under Sent and Climb later', () => {
   it('disables both under Sent, shows them off and says why', () => {
     renderFilters(withBias('sent', { skipSent: true, skipTried: true }));
 
@@ -223,7 +223,7 @@ describe('the skip switches under Sent and Liked', () => {
     }
   });
 
-  it('keeps both under Liked', () => {
+  it('keeps both under Climb later', () => {
     renderFilters(withBias('liked', { skipSent: true }));
 
     expect(switchNamed(SKIP_SENT).disabled).toBe(false);
@@ -233,13 +233,13 @@ describe('the skip switches under Sent and Liked', () => {
   });
 });
 
-describe('blockFiltersSummary under Sent and Liked', () => {
+describe('blockFiltersSummary under Sent and Climb later', () => {
   it('leaves out the floors and the skip switches the bias does not apply', () => {
     expect(blockFiltersSummary(withBias('sent', { skipSent: true, skipTried: true }), t, true)).toBe(
       'mobile.session.preGeneratorClimbBiasSent',
     );
     expect(blockFiltersSummary(withBias('liked', { skipSent: true, onlyBenchmarks: true }), t, true)).toBe(
-      'mobile.session.preGeneratorClimbBiasLiked · mobile.session.preGeneratorSkipSentSummary · ' +
+      'common:climbLater.title · mobile.session.preGeneratorSkipSentSummary · ' +
         'mobile.session.preGeneratorOnlyBenchmarksSummary',
     );
   });
@@ -258,13 +258,13 @@ describe('blockFiltersSummary under Sent and Liked', () => {
 
     const header = screen.getByTestId('collapsed-header').textContent;
     expect(header).toContain('mobile.session.preGeneratorClimbBiasAny');
-    expect(header).not.toContain('mobile.session.preGeneratorClimbBiasLiked');
+    expect(header).not.toContain('common:climbLater.title');
   });
 
   it('is the closed header of the filters', () => {
     renderFilters(withBias('liked'));
 
-    expect(screen.getByTestId('collapsed-header').textContent).toContain('mobile.session.preGeneratorClimbBiasLiked');
+    expect(screen.getByTestId('collapsed-header').textContent).toContain('common:climbLater.title');
     expect(screen.getByTestId('collapsed-header').textContent).not.toContain(
       'mobile.session.preGeneratorMinAscentsOption',
     );

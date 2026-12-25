@@ -9,7 +9,7 @@
 // The rule: refresh once per import request on this install.
 // - The first time the cache holds a `complete` import whose request id this
 //   install has not refreshed for, the id is recorded, then the logbook,
-//   playlists and favorites are invalidated. Recorded first, so the refresh
+//   playlists and Climb later are invalidated. Recorded first, so the refresh
 //   cannot run twice for one request.
 // - Seen `complete` again (a poll, a reopened screen, the next launch): nothing.
 // - A request first seen already `complete` (it finished while the app was
@@ -19,7 +19,7 @@
 // "per request" is also "per account": another climber signing in on this
 // phone refreshes for their own import.
 //
-// Offline, the logbook, playlists and favorites read the phone's database.
+// Offline, the logbook, playlists and Climb later read the phone's database.
 // There is no "pull now" entry point outside the sync scheduler (see
 // `invalidateClimbEffectCaches` in `lib/graphql/hooks/proposal-cache.ts`), and
 // the Aurora import watcher does not trigger one either; the next scheduled
@@ -36,16 +36,12 @@ export const MOONBOARD_IMPORT_REFRESHED_LIMIT = 20;
 
 /**
  * What a MoonBoard import fills in beyond what every board import does
- * (`invalidateOwnDataAfterImport`): favorites, the Liked list, and
- * a playlist's detail row. The same keys the offline sync refreshes after
- * pulling `user_favorites` and `playlists` (`TABLE_INVALIDATE_KEYS` in
- * `@boardsesh/offline-sync`); the test checks they stay a subset of those.
+ * (`invalidateOwnDataAfterImport`, which already reads the Climb later list and
+ * the saves again): the hearts, and a playlist's detail row. The same keys the
+ * offline sync refreshes after a pull (`TABLE_INVALIDATE_KEYS` in
+ * `@boardsesh/offline-sync`), which the test checks.
  */
-export const MOONBOARD_IMPORT_EXTRA_KEYS = [
-  ['favoriteStatus'],
-  ['smartPlaylist', 'LIKED_CLIMBS'],
-  ['playlist'],
-] as const;
+export const MOONBOARD_IMPORT_EXTRA_KEYS = [['favoriteStatus'], ['playlist']] as const;
 
 /** The request id of a finished import, or null for anything else. */
 export function completedMoonBoardImportRequestId(status: MoonBoardImportStatus | undefined): string | null {

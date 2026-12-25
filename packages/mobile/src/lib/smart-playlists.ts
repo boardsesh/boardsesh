@@ -11,7 +11,6 @@ export type SmartPlaylistSlug =
   | 'five-stars'
   | 'most-repeated'
   | 'projects'
-  | 'liked-climbs'
   | 'climb-later'
   | 'crowd-favorites'
   | 'hidden-gems'
@@ -97,14 +96,6 @@ export const SMART_PLAYLISTS: SmartPlaylistPresentation[] = [
     descriptionI18nKey: 'library.smart.projects.description',
   },
   {
-    type: 'LIKED_CLIMBS',
-    slug: 'liked-climbs',
-    icon: '❤️',
-    color: '#EC4899', // themeTokens.colors.pink
-    titleI18nKey: 'library.smart.likedClimbs.title',
-    descriptionI18nKey: 'library.smart.likedClimbs.description',
-  },
-  {
     type: 'CLIMB_LATER',
     slug: 'climb-later',
     icon: '🔖',
@@ -114,15 +105,13 @@ export const SMART_PLAYLISTS: SmartPlaylistPresentation[] = [
   },
 ];
 
-export const DEFAULT_PINNED_SMART_PLAYLIST_TYPES: SmartPlaylistType[] = ['LIKED_CLIMBS', 'FIVE_STARS'];
-
 const BY_TYPE = new Map<SmartPlaylistType, SmartPlaylistPresentation>(
   SMART_PLAYLISTS.map((preset) => [preset.type, preset]),
 );
 
 /**
  * Where a smart-playlist open came from, for `Smart Playlist Opened`. The
- * screen event keeps `[type]` verbatim, so without this a Liked Climbs open
+ * screen event keeps `[type]` verbatim, so without this a Climb later open
  * cannot be told from any other smart list, or its entry point named.
  */
 export type SmartPlaylistOpenSource = (typeof OPEN_SOURCES)[number];
@@ -174,20 +163,26 @@ export function myClimbsHref(segment: 'published' | 'drafts', source: SmartPlayl
 
 /**
  * A smart list's cover key (`@boardsesh/playlist-covers` picks a grey list's
- * colour by it): one per type, so Liked Climbs looks the same on every card and
+ * colour by it): one per type, so Climb later looks the same on every card and
  * on its own page.
  */
 export function smartPlaylistCoverId(type: SmartPlaylistType): string {
   return `smart:${type}`;
 }
 
-/** Resolve a smart-playlist type to its presentation, or null when unknown. */
+/**
+ * Resolve a smart-playlist type to its presentation, or null when unknown.
+ * LIKED_CLIMBS, the old hearts, became Climb later (#6002), so a link to it from
+ * before opens that list: the page reads the type off what this returns. The list
+ * called Liked Climbs now is FIVE_STARS, and an old link must not open it.
+ */
 export function smartPlaylistByType(type: string): SmartPlaylistPresentation | null {
-  return BY_TYPE.get(type as SmartPlaylistType) ?? null;
+  return BY_TYPE.get(type === 'LIKED_CLIMBS' ? 'CLIMB_LATER' : (type as SmartPlaylistType)) ?? null;
 }
 
 /**
- * The smart lists computed from a climber's own logbook and saves. Only these take a sort
+ * The smart lists computed from a climber's own logbook and saves. No page shows
+ * LIKED_CLIMBS any more, but the server still has it. Only these take a sort
  * and filters, and only these list their setters (#6651): the RECOMMENDED_*
  * lists are already ranked for the climber, and the server rejects a view on one.
  */

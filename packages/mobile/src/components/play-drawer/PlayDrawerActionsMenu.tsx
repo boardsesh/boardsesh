@@ -140,8 +140,6 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
     mirrorControl,
     onOpenAngle,
     dismissPlayerAndWait,
-    // No heart here (#6002), so nothing to read one for.
-    resolveFavoriteOnAction: true,
     analyticsSource: 'play_drawer_menu',
     analyticsContext,
   });

@@ -461,8 +461,7 @@
       "popularity": "Popularity",
       "collection": {
         "label": "Collection",
-        "any": "Any",
-        "liked": "Liked"
+        "any": "Any"
       },
       "pinChip": "Pin {{name}} to the top row",
       "unpinChip": "Unpin {{name}} from the top row",
@@ -490,7 +489,6 @@
         "name": "Name",
         "popular": "Popular",
         "creation": "Newest",
-        "recentlyLiked": "Recently liked",
         "recentlySaved": "Recently saved",
         "recentlyClimbed": "Recently climbed",
         "mostTries": "Most tries",
@@ -636,8 +634,6 @@
       "rangeHoldHint": "Touch and hold to make a range with the selected angle"
     },
     "climbRow": {
-      "toggleFavorite": "Toggle favorite",
-      "favorited": "Favorited",
       "share": "Share climb",
       "moreActions": "More actions",
       "projectFallback": "Project",

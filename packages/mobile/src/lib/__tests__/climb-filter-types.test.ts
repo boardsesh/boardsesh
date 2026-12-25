@@ -52,7 +52,7 @@ describe('statusForAuth', () => {
     expect(result.onlyRatedByMe).toBeUndefined();
   });
 
-  it('clears the Liked collection when signed out (#6002)', () => {
+  it('clears the Climb later collection when signed out (#6002)', () => {
     const result = statusForAuth({ ...DEFAULT_FILTERS, onlyFavorited: true }, false);
     expect(result.onlyFavorited).toBeUndefined();
     const kept: ClimbFilters = { ...DEFAULT_FILTERS, onlyFavorited: true };

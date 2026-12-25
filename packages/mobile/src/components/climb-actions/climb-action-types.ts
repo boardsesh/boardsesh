@@ -71,14 +71,12 @@ export type ClimbActionItem = {
 export type ClimbActionsAnalyticsSource = 'play_drawer_menu' | 'mini_player_menu';
 
 /**
- * A favourite the caller already owns. The player's heart keeps an optimistic
- * override over the server's answer; a menu row reading the server alone would
- * show the opposite state for the second after a tap, and a tap there would
- * leave the heart beside it stale.
+ * The player's own heart, state and toggle. The only favorite row left: every
+ * other menu keeps a climb with Climb later (#6002).
  */
 export type ClimbActionsFavoriteControl = {
   isFavorited: boolean;
-  /** Runs instead of the hook's own mutation. The caller tracks the toggle. */
+  /** The caller toggles and tracks it. */
   onToggle: () => void;
 };
 

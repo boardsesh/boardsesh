@@ -270,12 +270,12 @@ describe('MoonBoardImportScreen', () => {
     routerMock.dismiss.mockClear();
     routerMock.navigate.mockClear();
     props().onOpenCopied('logbook');
-    props().onOpenCopied('favorites');
+    props().onOpenCopied('climbLater');
     props().onOpenCopied('playlists');
     expect(routerMock.dismiss).toHaveBeenCalledTimes(3);
     expect(routerMock.navigate.mock.calls.map(([href]) => href)).toEqual([
       { pathname: '/(tabs)/profile', params: { tab: 'logbook' } },
-      { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'LIKED_CLIMBS', source: 'other' } },
+      { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'CLIMB_LATER', source: 'other' } },
       { pathname: '/(tabs)/discover/all', params: { source: 'owned' } },
     ]);
     // Anchored, so Back from a Discover page reaches Discover's main page.

@@ -2,20 +2,12 @@
 // visibility) come from `buildClimbMenuItems` (`climb-menu-items.ts`), the one
 // source every native climb menu reads: the row long-press, the list and player
 // ellipsis. This hook binds each descriptor to its command: it self-sources the
-// queue / tick / beta video / report openers from `useDrawerHost`, the favourite
-// state + mutation from `useFavoriteStatus` / `useToggleFavorite`, the native
-// share from `useShareClimb`, and the create-climb routes from
-// `useCreateClimbNavigation`. Menus offer no Preview: every list tap opens one.
+// queue / tick / beta video / report openers from `useDrawerHost`, Climb later
+// from `useClimbLaterAction`, the native share from `useShareClimb`, and the
+// create-climb routes from `useCreateClimbNavigation`. Menus offer no Preview: every list tap opens one.
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { randomUUID } from 'expo-crypto';
-import { useQueryClient } from '@tanstack/react-query';
-import { GET_FAVORITES, type FavoritesQueryResponse } from '@boardsesh/graphql/operations/favorites';
-import { offlineAwareRequest } from '../../lib/graphql/offline-request';
-import { getDatabaseHandle } from '../../db';
-import { getPendingFavoriteOverridesLocal } from '../../db/queries/get-favorite-status-local';
-import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
-import { reportHandledError } from '../../lib/error-reporting';
 import * as WebBrowser from 'expo-web-browser';
 import type { Climb } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS, type AnalyticsEventProperties } from '@boardsesh/analytics';
@@ -29,7 +21,6 @@ import {
 } from '../../providers/queue-provider';
 import { readQueuePickLanding } from '../play-drawer/queue-pick-landing';
 import { resolveQueuedSlotUuid } from '../play-drawer/play-drawer-menu-rows';
-import { useToggleFavorite, useFavoriteStatus } from '../../lib/graphql/hooks';
 import { useTheme } from '../../providers/theme-provider';
 import { useClimbModerationEnabled } from '../../providers/feature-flags-provider';
 import { useIsSavedForLater } from '../../hooks/use-climb-later-saves';
@@ -51,7 +42,6 @@ import type {
   ClimbListEntryActions,
   ClimbPlayerActions,
 } from './climb-action-types';
-import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
 
 export type {
   ClimbActionId,
@@ -130,12 +120,10 @@ export type UseClimbActionsArgs = ClimbListEntryActions &
     analyticsSource?: ClimbActionsAnalyticsSource;
     analyticsContext?: AnalyticsEventProperties;
     /**
-     * When provided, the favourite row reads and toggles the caller's state (see
-     * {@link ClimbActionsFavoriteControl}), and the hook skips its own favourite read.
+     * The player's heart (see {@link ClimbActionsFavoriteControl}). No menu has a
+     * favorite row without it: a climb is kept on Climb later (#6002).
      */
     favoriteControl?: ClimbActionsFavoriteControl;
-    /** Row-menu commands resolve exact favorite state only after selection. */
-    resolveFavoriteOnAction?: boolean;
     /**
      * The delete flow from a host that outlives this hook. Delete closes the menu
      * before it confirms, and the row menu's command host unmounts on close,
@@ -167,13 +155,11 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     analyticsSource,
     analyticsContext,
     favoriteControl,
-    resolveFavoriteOnAction = false,
     requestDeleteClimb: hostDeleteClimb,
   } = args;
   const isSavedForLater = useIsSavedForLater(climb && boardConfig && climbLaterTargetOf(climb, boardConfig));
   const runClimbLater = useClimbLaterAction(args);
   const { t } = useTranslation('climbs');
-  const queryClient = useQueryClient();
   const inSharedSession = useIsSharedSession();
   const { openRemix, openEdit, resetActionGuard } = useCreateClimbNavigation({
     dismissSourceSheet,
@@ -204,11 +190,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
   // Narrow selector context: its identity changes only when the climb on the
   // wall changes, so gating the Play next row on it costs the menu nothing.
   const activeClimbUuid = useActiveClimbUuid();
-  const { mutate: toggleFavoriteMutate } = useToggleFavorite();
-  // This phone's Bluetooth link, for `Favorite Toggle` only (#6002): a heart
-  // added away from the wall is a "save for next session". One menu is mounted
-  // at a time, so the subscription is a single listener.
-  const bluetoothConnected = useBluetoothConnectedStatus();
   const {
     openPlayDrawer,
     openLogAscent,
@@ -231,20 +212,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     setIds: boardConfig?.setIds ?? '',
     angle: boardConfig?.angle ?? 0,
   });
-  // Server-truth favourite state, so the favorite row shows a filled heart when the
-  // climb is already favourited. Only fetched while the menu is open (the hook is
-  // mounted only then). useToggleFavorite invalidates this query, so it stays fresh.
-  // A caller that owns the favourite (the player) answers it instead.
-  const { data: serverFavorited } = useFavoriteStatus(
-    boardConfig?.boardName ?? '',
-    climb?.uuid ?? null,
-    boardConfig?.angle ?? 0,
-    {
-      enabled: !!climb && !!boardConfig && !favoriteControl && !resolveFavoriteOnAction,
-    },
-  );
-  const isFavorited = favoriteControl ? favoriteControl.isFavorited : serverFavorited;
-
   const after = useCallback(() => onAfterAction?.(), [onAfterAction]);
 
   return useMemo<ClimbActionItem[]>(() => {
@@ -260,98 +227,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     // it moves just that one climb into Now. Read at menu-build time; the
     // command host mounts per selection, so it can't go stale while open.
     const replayItem = queueItemUuid ? findReplayFromHereItem(queueItemUuid) : null;
-
-    // Pass the state the row rendered from: it flips the heart in the climb
-    // list optimistically, and it's what the offline local-first path needs to
-    // know which way to write. The toggle tracks the tap, in the direction it
-    // really goes (the heart's cache entry has the last word).
-    const toggleKnownFavorite = (currentlyFavorited: boolean | undefined) =>
-      toggleFavoriteMutate({
-        input: { boardName, climbUuid: climb.uuid, angle },
-        currentlyFavorited,
-        tracking: { source: analyticsSource ?? 'mobile_climb_actions', layoutId, connected: bluetoothConnected },
-      });
-    // A row menu builds before its favourite is known (scrolling starts no
-    // per-climb reads), so the toggle resolves the exact state after selection.
-    const toggleResolvedFavorite = () => {
-      const credentialScope = getCredentialGeneration();
-      const queryKey = ['favoriteStatus', boardName, climb.uuid, angle];
-      // Warm state includes optimistic/outbox intent and remains authoritative.
-      const cachedFavoriteResponse = queryClient.getQueryData<FavoritesQueryResponse>(queryKey);
-      // A cold entry may already have an unguarded network read in flight.
-      // Replace that display read, without cancelling other menu actions'
-      // shared lookup under the separate transient key below.
-      if (cachedFavoriteResponse === undefined) {
-        void queryClient.cancelQueries({ queryKey, exact: true });
-      }
-      const assertCurrentCredentials = () => {
-        if (credentialScope !== getCredentialGeneration()) {
-          throw new Error('Favorite resolution interrupted by account change');
-        }
-      };
-      const favoriteResolution =
-        cachedFavoriteResponse !== undefined
-          ? Promise.resolve(cachedFavoriteResponse)
-          : queryClient.fetchQuery({
-              // Coalesce cold menu lookups without joining a display query or
-              // matching useToggleFavorite's per-heart cancellation prefix.
-              // The private prefix still clears this data on account changes.
-              queryKey: ['favoriteStatus', 'menu-resolution', boardName, climb.uuid, angle, credentialScope],
-              staleTime: 0,
-              gcTime: 0,
-              retry: false,
-              queryFn: async () => {
-                assertCurrentCredentials();
-                let pendingFavorite: boolean | undefined;
-                const db = getDatabaseHandle();
-                if (db && currentUserId) {
-                  try {
-                    const pendingOverrides = await getPendingFavoriteOverridesLocal(db, [climb.uuid], currentUserId);
-                    pendingFavorite = pendingOverrides.get(climb.uuid);
-                  } catch {
-                    // An unavailable local outbox still permits the network read.
-                  }
-                  assertCurrentCredentials();
-                }
-                // Another heart can move while the outbox read is in flight.
-                const cached = queryClient.getQueryData<FavoritesQueryResponse>(queryKey);
-                if (cached) {
-                  return cached;
-                }
-                // This also preserves cold-start/dead-letter intent, even if the
-                // drainer acknowledges its row before a server response arrives.
-                if (pendingFavorite !== undefined) {
-                  return { favorites: pendingFavorite ? [climb.uuid] : [] };
-                }
-                const response = await offlineAwareRequest<FavoritesQueryResponse>(GET_FAVORITES, {
-                  boardName,
-                  climbUuids: [climb.uuid],
-                  angle,
-                });
-                assertCurrentCredentials();
-                return queryClient.getQueryData<FavoritesQueryResponse>(queryKey) ?? response;
-              },
-            });
-      void favoriteResolution
-        .then((response) => {
-          assertCurrentCredentials();
-          // Two cold actions share the lookup but each keeps its toggle.
-          // The first toggle moves this primary entry synchronously, so
-          // the next continuation must read it again rather than restore
-          // their shared lookup's older answer.
-          const latestFavoriteResponse = queryClient.getQueryData<FavoritesQueryResponse>(queryKey);
-          if (latestFavoriteResponse === undefined) {
-            queryClient.setQueryData(queryKey, response);
-          }
-          assertCurrentCredentials();
-          toggleKnownFavorite((latestFavoriteResponse ?? response).favorites.includes(climb.uuid));
-        })
-        .catch((error: unknown) => {
-          if (credentialScope === getCredentialGeneration()) {
-            reportHandledError(error, { tags: { source: 'climb-menu', op: 'favorite' } });
-          }
-        });
-    };
 
     // What each action does. Which of them a menu offers, in what order and
     // under which label is `buildClimbMenuItems`'s call alone; this table never
@@ -427,13 +302,7 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
       // The presenter belongs to this surface, above any player route.
       playlist: () => onSelectPlaylist(),
       favorite: () => {
-        if (favoriteControl) {
-          favoriteControl.onToggle();
-        } else if (resolveFavoriteOnAction) {
-          toggleResolvedFavorite();
-        } else {
-          toggleKnownFavorite(isFavorited);
-        }
+        favoriteControl?.onToggle();
         after();
       },
       tick: () => {
@@ -576,7 +445,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
         activeClimbUuid,
         wallArchived,
         moderationEnabled,
-        isFavorited,
         isSavedForLater,
         canReplay: !!replayItem,
       },
@@ -614,14 +482,9 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     setCurrentClimb,
     findReplayFromHereItem,
     getQueueSnapshot,
-    toggleFavoriteMutate,
-    bluetoothConnected,
-    isFavorited,
     isSavedForLater,
     runClimbLater,
     favoriteControl,
-    resolveFavoriteOnAction,
-    queryClient,
     inSharedSession,
     analyticsSource,
     analyticsContext,
