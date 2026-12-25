@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, useEffect, type ReactElement, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
@@ -449,10 +449,11 @@ describe('the Climb later row', () => {
   };
   afterEach(() => climbLaterStore.reset());
 
-  it('is hidden until something is saved', () => {
-    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp(), [save('sent-since')]);
-    const { queryByText } = render(<ClimbListBoardActions onOpenHistory={vi.fn()} />);
+  it('is hidden until the list is known, and counts nothing while it is empty', () => {
+    const { queryByText, getByRole } = render(<ClimbListBoardActions onOpenHistory={vi.fn()} />);
     expect(queryByText(/climbLater/)).toBeNull();
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp(), [save('sent-since')]));
+    expect(getByRole('button', { name: 'common:climbLater.title' })).toBeTruthy();
   });
 
   it('counts the list and opens it', () => {

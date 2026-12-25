@@ -50,7 +50,11 @@ const HOMEWALL: PlaylistRenderBoard = vi.hoisted(() => ({
   angle: 40,
 }));
 
-vi.mock('expo-router', () => ({ useLocalSearchParams: () => mocks.params, router: { push: vi.fn() } }));
+vi.mock('expo-router', () => ({
+  useLocalSearchParams: () => mocks.params,
+  useRouter: () => ({ push: vi.fn() }),
+  router: { push: vi.fn() },
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { angle?: number; count?: number }) => {
@@ -281,8 +285,8 @@ describe('Remove from Climb later', () => {
       expect.any(Function),
     );
     const [message, , , undo] = mocks.showToast.mock.calls[0];
-    expect(message).toBe('common:climbLater.removedFrom');
-    expect(undo.label).toBe('common:climbLater.undo');
+    expect(message).toBe('climbLater.removedFrom');
+    expect(undo.label).toBe('climbLater.undo');
     undo.onPress();
     expect(mocks.putOn).toHaveBeenCalledExactlyOnceWith(TENSION_SAVE, 'list', expect.any(Function));
   });
@@ -293,9 +297,9 @@ describe('Remove from Climb later', () => {
     act(() => listView().entryRows!.onRemove(TENSION_CLIMB));
     const onFailure = mocks.takeOff.mock.calls[0][2];
     onFailure('failed');
-    expect(mocks.showToast).toHaveBeenLastCalledWith('common:climbLater.errors.failed', 'error');
+    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.failed', 'error');
     onFailure('full');
-    expect(mocks.showToast).toHaveBeenLastCalledWith('common:climbLater.errors.full', 'error');
+    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.full', 'error');
   });
 
   it('claims nothing when nobody is signed in to take it off for', () => {

@@ -204,7 +204,7 @@
         "description": "Climbs you saved to come back to.",
         "empty": {
           "title": "Nothing saved for later",
-          "supporting": "Climbs you save for later wait here until you send them.",
+          "supporting": "Save someone's send for later. It stays here until you send it.",
           "sentTitle": "You've sent every climb you saved",
           "sentSupporting": "Delete a send and its climb comes back.",
           "notOnPhoneTitle": "Your saved climbs aren't on this phone"

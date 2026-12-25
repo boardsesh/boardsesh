@@ -6,6 +6,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { createElement, useEffect } from 'react';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { AppMenuProps } from '../../AppMenu.types';
 
@@ -27,6 +28,7 @@ const queue = vi.hoisted(() => ({
   // What Play next reads when it runs: the displayed slot only counts while it is still queued.
   queueUuids: ['slot-2'] as string[],
 }));
+const climbLaterTaps = vi.hoisted(() => ({ toggle: vi.fn(), takeOff: vi.fn() }));
 const toggleFavoriteMutate = vi.hoisted(() => vi.fn());
 // The app-wide profile cache: who is looking.
 const profile = vi.hoisted(() => ({ id: 'me' as string | undefined, reads: [] as { enabled?: boolean }[] }));
@@ -103,6 +105,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   },
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
+vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => climbLaterTaps }));
 vi.mock('../../climb-actions/use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn() }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
   useCreateClimbNavigation: () => ({ openRemix: vi.fn(), openEdit: vi.fn(), resetActionGuard: vi.fn() }),
@@ -216,6 +219,21 @@ describe('PlayDrawerActionsMenu', () => {
     expect(props.onOpenViewOptions).toHaveBeenCalledTimes(1);
 
     expectNoRootOpener();
+  });
+
+  // Spray walls and boards without lights have no other way to save from here.
+  it('saves the climb for later as the player shows it, without a toast behind the player', () => {
+    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
+    const props = makeProps({ isMirrored: true, dismissPlayerAndWait: vi.fn() });
+    const { container } = render(createElement(PlayDrawerActionsMenu, props));
+    tap(container, 'common:climbLater.save');
+    expect(climbLaterTaps.toggle).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ boardType: 'tension', climbUuid: 'climb-1', angle: 35, isMirror: true }),
+      'player',
+      { quiet: true },
+    );
+    expectNoRootOpener();
+    climbLaterStore.reset();
   });
 
   // The bar heart keeps an optimistic override; the row must read and flip THAT,

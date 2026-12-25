@@ -31,6 +31,19 @@ describe('useQuickGrid', () => {
     expect(result.current.gridTiles).toEqual([]);
   });
 
+  it('starts the empty lists with Climb later, once it is known to be empty', () => {
+    const keys = (result: ReturnType<typeof grid>) => result.current.gridTiles.map(quickGridTileKey);
+    // Loading, signed out, or a server without it.
+    expect(keys(grid(true, []))).not.toContain('smart:CLIMB_LATER');
+    holdSaves([]);
+    expect(keys(grid(true, []))).toEqual([
+      'smart:CLIMB_LATER',
+      'smart:LIKED_CLIMBS',
+      'smart:FIVE_STARS',
+      'smart:CREATED_CLIMBS',
+    ]);
+  });
+
   it('shows no tile while the grid is off', () => {
     const result = grid(false);
     holdSaves([SAVE]);

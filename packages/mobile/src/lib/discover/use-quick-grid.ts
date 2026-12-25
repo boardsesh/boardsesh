@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
-import { useClimbLaterCount } from '../../hooks/use-climb-later-saves';
+import { useClimbLaterCount, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import {
   buildQuickGridTiles,
   PERSONAL_SMART_PLAYLIST_TYPES,
@@ -33,6 +33,8 @@ export function useQuickGrid<Playlist extends QuickGridPlaylist>({
   // From the phone's own list, not the server's counts: those never name it, and
   // a climb just saved shows its tile with no signal.
   const climbLaterCount = useClimbLaterCount();
+  // Known to be empty, so not signed out, loading or on a server without it.
+  const climbLaterIsEmpty = useClimbLaterStatus() === 'ready' && climbLaterCount === 0;
 
   // My climbs holds drafts too (its Drafts side), so a climber with only drafts
   // still gets its tile.
@@ -56,10 +58,13 @@ export function useQuickGrid<Playlist extends QuickGridPlaylist>({
             smart:
               smartCounts == null
                 ? []
-                : PERSONAL_SMART_PLAYLIST_TYPES.map((type) => ({ type, count: smartCountsByType.get(type) ?? 0 })),
+                : [
+                    ...(climbLaterIsEmpty ? [{ type: 'CLIMB_LATER' as const, count: 0 }] : []),
+                    ...PERSONAL_SMART_PLAYLIST_TYPES.map((type) => ({ type, count: smartCountsByType.get(type) ?? 0 })),
+                  ],
           })
         : [],
-    [enabled, climbLaterCount, saved, own, smartCounts, smartCountsByType],
+    [enabled, climbLaterCount, climbLaterIsEmpty, saved, own, smartCounts, smartCountsByType],
   );
   return { gridTiles, smartCountsByType };
 }
