@@ -124,14 +124,12 @@ describe('the stack parser Sentry gets', () => {
     expect(parseBounded(stack, 1)).toEqual(parseWhole(stack, 1));
   });
 
-  // The SDK reads a stack before any hook, on the thread that serves requests. Its
-  // own parser took up to twenty seconds for one of these.
   it.each([
-    ['starts that lead nowhere', `${'at )'.repeat(100)}${' ()'.repeat(208)}`],
-    ['a frame behind such starts', `${'at )'.repeat(100)}${' ()'.repeat(200)}at x`],
-    ['many starts that do lead somewhere', `${'at '.repeat(100)}${' (data:'.repeat(103)}`],
-    ['one start and a wide gap', `at x${' '.repeat(1000)}x`],
-  ])('takes little time for a value with %s', (_name, line) => {
+    ['`at )` and brackets', `${'at )'.repeat(100)}${' ()'.repeat(208)}`],
+    ['`at )`, brackets and a frame', `${'at )'.repeat(100)}${' ()'.repeat(200)}at x`],
+    ['`at` and `(data:`', `${'at '.repeat(100)}${' (data:'.repeat(103)}`],
+    ['a wide gap', `at x${' '.repeat(1000)}x`],
+  ])('goes over a value of many lines with %s', (_name, line) => {
     const { stack = '' } = new DrizzleQueryError('insert into comments values ($1)', [`${line}\n`.repeat(200)]);
     const start = performance.now();
     for (let errors = 0; errors < 20; errors++) {

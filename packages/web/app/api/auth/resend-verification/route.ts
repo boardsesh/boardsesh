@@ -141,7 +141,8 @@ export async function POST(request: NextRequest) {
       await sendVerificationEmail(email, token, baseUrl);
     } catch (emailError) {
       console.error('Failed to resend verification email:', emailError);
-      Sentry.captureException(emailError, {
+      // The mailer's own error stays in our log.
+      Sentry.captureException(new Error('Verification email delivery failed'), {
         tags: { area: 'auth', flow: 'resend-verification', phase: 'send-email' },
       });
       await consistentDelay(startTime);

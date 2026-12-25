@@ -13,6 +13,7 @@ import { CLIENT_PLATFORM_HEADER, type ConnectionContext } from '@boardsesh/share
 import { CLIENT_IDENTITY_HEADER } from '@boardsesh/shared-schema/client-identity';
 import { operationLimitsPlugin } from './query-validation';
 import { isLocalDevelopment, isTestEnvironment } from '@boardsesh/db/client/config';
+import { LoggedStack } from '../utils/logged-stack';
 import { logger } from '../utils/logger';
 import { wasErrorReported } from '../utils/sentry-dedupe';
 import { maskDatabaseError } from './mask-error';
@@ -188,14 +189,11 @@ export function createYogaInstance() {
       warn: (...args: unknown[]) => logger.warn('[Yoga]', ...args.map(sanitizeTokenLogArgument)),
       error: (...args: unknown[]) => {
         const safeArgs = args.map(sanitizeTokenLogArgument);
-        // Stringify any Error in the splat before handing to logger.error so
-        // the SentryWinstonTransport doesn't fire — this handler runs its own
+        // Hand logger.error the stack of an Error, not the Error, so the
+        // SentryWinstonTransport doesn't fire — this handler runs its own
         // noise-filtered capture loop below for client-input GraphQLErrors,
         // and we don't want the transport to bypass that filter.
-        const stringifiedArgs = safeArgs.map((arg) =>
-          arg instanceof Error ? (arg.stack ?? `${arg.name}: ${arg.message}`) : arg,
-        );
-        logger.error('[Yoga]', ...stringifiedArgs);
+        logger.error('[Yoga]', ...safeArgs.map((arg) => (arg instanceof Error ? new LoggedStack(arg) : arg)));
         // Skip GraphQLErrors triggered purely by client input (no originalError):
         // validation, parse, depth/cost limit, auth — high volume, low signal.
         for (const arg of safeArgs) {

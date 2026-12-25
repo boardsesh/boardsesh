@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger';
+import { clipForMessage } from '../../utils/clip-for-message';
 /**
  * Connection data stored in Redis for cross-instance visibility.
  */
@@ -98,7 +99,7 @@ export function validateConnectionId(connectionId: string): void {
   // Allow alphanumeric, hyphens, and underscores (UUID-compatible)
   // Max length prevents memory attacks
   if (!connectionId || connectionId.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(connectionId)) {
-    throw new Error(`Invalid connectionId format: ${connectionId.slice(0, 20)}`);
+    throw new Error(`Invalid connectionId format: ${clipForMessage(connectionId)}`);
   }
 }
 
@@ -107,13 +108,13 @@ export function validateConnectionId(connectionId: string): void {
  */
 export function validateSessionId(sessionId: string): void {
   if (!sessionId || sessionId.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(sessionId)) {
-    throw new Error(`Invalid sessionId format: ${sessionId.slice(0, 20)}`);
+    throw new Error(`Invalid sessionId format: ${clipForMessage(sessionId)}`);
   }
 }
 
 export function validateParticipantId(participantId: string): void {
   if (!participantId || participantId.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(participantId)) {
-    throw new Error(`Invalid participantId format: ${participantId.slice(0, 20)}`);
+    throw new Error(`Invalid participantId format: ${clipForMessage(participantId)}`);
   }
 }
 
@@ -124,7 +125,7 @@ export function validateParticipantId(participantId: string): void {
  */
 export function validateBoardSerial(serial: string): void {
   if (!serial || serial.length > 64 || !/^[A-Za-z0-9_:-]+$/.test(serial)) {
-    throw new Error(`Invalid boardSerial format: ${serial.slice(0, 20)}`);
+    throw new Error(`Invalid boardSerial format: ${clipForMessage(serial)}`);
   }
 }
 

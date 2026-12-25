@@ -98,8 +98,7 @@ export type UploadStreamContext = {
  *
  * A complete, ordinary `POST` — well-formed prologue, correct `Content-Length`,
  * no closing boundary — is enough to reach that. With no `'error'` listener Node
- * rethrows from a `nextTick`, and the backend installs no
- * `process.on('uncaughtException')`, so the process exits and drops every
+ * rethrows from a `nextTick`, and an uncaught error ends the process, with every
  * graphql-ws session on the replica: the blast radius of #5307, reachable by any
  * logged-in user (#5359).
  *
@@ -160,8 +159,7 @@ export function failUpstreamRead(res: ServerResponse, context: StreamPipeContext
  *
  * `readable.pipe(res)` attaches an `'error'` listener to the *destination
  * only*, so a source that fails mid-body emits an unhandled `'error'` — which
- * Node rethrows from a `nextTick`. The backend installs no
- * `process.on('uncaughtException')`, so that exits the process along with every
+ * Node rethrows from a `nextTick`. An uncaught error ends the process, with every
  * graphql-ws session on the replica (issue #5307). The request handler's
  * `try/catch` can't help: its `await` resolved when the *headers* arrived, long
  * before the body died.

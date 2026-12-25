@@ -167,7 +167,8 @@ export async function POST(request: NextRequest) {
         emailSent = true;
       } catch (emailError) {
         console.error('Failed to send verification email:', emailError);
-        Sentry.captureException(emailError, {
+        // The mailer's own error stays in our log.
+        Sentry.captureException(new Error('Registration verification email delivery failed'), {
           tags: { area: 'auth', flow: 'register', phase: 'send-email' },
         });
         // User is created, they can use resend functionality

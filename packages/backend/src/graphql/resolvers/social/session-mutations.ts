@@ -7,6 +7,7 @@ import { UpdateSessionInputSchema } from '../../../validation/schemas';
 import { pubsub } from '../../../pubsub/index';
 import type { ConnectionContext, UpdateSessionResult } from '@boardsesh/shared-schema';
 import { republishBoardQueuePreviewsForSession } from '../../../services/board-queue-preview';
+import { LoggedStack } from '../../../utils/logged-stack';
 import { logger } from '../../../utils/logger';
 import { legacyResourceAudience } from '../../../services/privacy';
 
@@ -206,11 +207,11 @@ export const sessionEditMutations = {
       await republishBoardQueuePreviewsForSession(validated.sessionId, session.boardId).catch((error: unknown) => {
         // error, not warn: after a flip to private, a failed republish leaves
         // the session's queue on the wall kiosk until its next queue event.
-        logger.error('[updateSession] board-queue-preview republish failed after a visibility change', {
-          sessionId: validated.sessionId,
-          isPublic: nextIsPublic,
-          error: error instanceof Error ? (error.stack ?? error.message) : String(error),
-        });
+        logger.error(
+          '[updateSession] board-queue-preview republish failed after a visibility change',
+          { sessionId: validated.sessionId, isPublic: nextIsPublic },
+          error instanceof Error ? new LoggedStack(error) : String(error),
+        );
       });
     }
 

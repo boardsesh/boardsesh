@@ -12,8 +12,16 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { sessionMutations } from '../graphql/resolvers/sessions/mutations';
 import { db } from '../db/client';
 import * as privacy from '../services/privacy';
+import { roomManager } from '../services/room-manager';
+
+const sentryCapture = vi.hoisted(() => vi.fn());
 
 // Mock dependencies
+vi.mock('@sentry/node', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/node')>()),
+  captureException: sentryCapture,
+}));
+
 vi.mock('../services/room-manager', () => ({
   roomManager: {
     joinSession: vi.fn().mockResolvedValue({
@@ -171,6 +179,28 @@ describe('createSession authentication', () => {
 
     expect(result.id).toBe('test-uuid-1234');
     expect(result.name).toBe('Test Session');
+  });
+
+  it('reports a failed start to Sentry without the id or the name of the climber', async () => {
+    const failure = new Error('connection terminated');
+    vi.mocked(roomManager.createDiscoverableSession).mockRejectedValueOnce(failure);
+
+    await expect(
+      sessionMutations.createSession(undefined, { input: validDiscoverableInput }, makeAuthenticatedCtx('user-42')),
+    ).rejects.toBe(failure);
+
+    expect(sentryCapture).toHaveBeenCalledExactlyOnceWith(failure, {
+      tags: { source: 'createSession', transport: 'http' },
+      // Exact: an id or the session's name would be personal data in Sentry.
+      extra: {
+        boardPath: '/kilter/1/2/3/40',
+        discoverable: true,
+        isAuthenticated: true,
+        hasName: true,
+        hasGoal: false,
+        boardIdCount: 0,
+      },
+    });
   });
 
   it('returns session metadata for HTTP requests without joining in-memory', async () => {

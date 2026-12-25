@@ -216,6 +216,14 @@ describe('fetchAllowedImage', () => {
     await expect(fetchAllowedImage(AVATAR_URL, 'avatar', options)).rejects.toThrow(/non-image/);
   });
 
+  it('repeats the start of a long content type', async () => {
+    fetchMock.mockResolvedValue(imageResponse('<html>', { 'content-type': `text/${'n'.repeat(100)}` }));
+
+    await expect(fetchAllowedImage(AVATAR_URL, 'avatar', options)).rejects.toThrow(
+      new UnsafeImageHostError(`Refusing non-image content type: text/${'n'.repeat(59)}…`),
+    );
+  });
+
   it('rejects a zero-byte body, which is a real 200 with image/jpeg', async () => {
     fetchMock.mockResolvedValue(imageResponse(new Uint8Array()));
 

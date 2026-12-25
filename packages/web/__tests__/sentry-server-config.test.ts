@@ -11,7 +11,8 @@ type SentryHooks = {
   beforeSendLog: (log: Record<string, unknown>) => unknown;
   integrations: (defaults: TestIntegration[]) => TestIntegration[];
 };
-type TestIntegration = { name: string; processEvent?: (event: { exception: object }) => unknown };
+type EventWithFrames = { exception: { values: Array<{ stacktrace: { frames: StackFrame[] } }> } };
+type TestIntegration = { name: string; processEvent?: (event: EventWithFrames) => unknown };
 
 const initMock = vi.hoisted(() => vi.fn());
 vi.mock('@sentry/nextjs', async (importOriginal) => ({
@@ -74,28 +75,43 @@ describe('web server Sentry config', () => {
     const chunk = { filename: '/app/packages/web/.next/server/chunks/12.js', lineno: 7 };
     const notes = { filename: '/app/packages/web/notes.txt', lineno: 8 };
     const event = { exception: { values: [{ stacktrace: { frames: [chunk, notes] } }] } };
-    const read: unknown[] = [];
-    const contextLines = { name: 'ContextLines', processEvent: () => read.push(structuredClone([chunk, notes])) };
-    const defaults = ['Graphql', 'RequestData', 'ContextLines', 'DistDirRewriteFrames'].map((name) =>
+    // What the SDK does: it puts the lines on the frames it gets.
+    const processEvent = ({ exception }: EventWithFrames) => {
+      for (const frame of exception.values.flatMap(({ stacktrace }) => stacktrace.frames)) {
+        Object.assign(frame, { context_line: 'read' });
+      }
+    };
+    const contextLines = { name: 'ContextLines', processEvent };
+    const defaults = ['Graphql', 'RequestData', 'Console', 'ContextLines', 'DistDirRewriteFrames'].map((name) =>
       name === 'ContextLines' ? contextLines : { name },
     );
 
     const used = integrations(defaults);
     expect(used.map(({ name }) => name)).toEqual(['ContextLines', 'DistDirRewriteFrames', 'RequestData']);
-    await used[0].processEvent?.(event);
-    // The SDK passes over a frame without a line number.
-    expect(read).toEqual([[chunk, { filename: notes.filename }]]);
-    expect(notes.lineno).toBe(8);
+    expect(await used[0].processEvent?.(event)).toEqual({
+      exception: { values: [{ stacktrace: { frames: [{ ...chunk, context_line: 'read' }, notes] } }] },
+    });
+    expect(notes).toEqual({ filename: '/app/packages/web/notes.txt', lineno: 8 });
   });
 
-  it('reads the stack of a long, hostile value in little time', async () => {
+  it('finds the frames of an error with a long value', async () => {
     await import('../sentry.server.config');
     const { stackParser } = initMock.mock.calls[0][0] as SentryHooks;
     const line = `${'at )'.repeat(100)}${' '.repeat(600)}x\n`;
     const { stack = '' } = new DrizzleQueryError(selectUser, [line.repeat(200)]);
     const start = performance.now();
     expect(stackParser(stack, 1).length).toBeGreaterThan(0);
-    // The SDK's own parser takes over ten seconds.
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+});
+
+describe('edge Sentry config', () => {
+  it('leaves out the integration that attaches printed lines, and no other', async () => {
+    initMock.mockClear();
+    await import('../sentry.edge.config');
+    const { integrations } = initMock.mock.calls[0][0] as {
+      integrations: (defaults: Array<{ name: string }>) => Array<{ name: string }>;
+    };
+    expect(integrations([{ name: 'Console' }, { name: 'WinterCGFetch' }])).toEqual([{ name: 'WinterCGFetch' }]);
   });
 });

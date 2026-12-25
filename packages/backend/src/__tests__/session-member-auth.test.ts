@@ -227,6 +227,18 @@ describe('requireSessionMember — typed denials', () => {
       reason: 'session-mismatch',
     });
   });
+
+  it('repeats the start of a long session name in both messages', async () => {
+    vi.useFakeTimers();
+    const longName = 'a long session name '.repeat(20);
+    const start = `requested: ${longName.slice(0, 64)}…)`;
+    localContexts.set('ws-b', { sessionId: 'other-session' });
+
+    for (const connectionId of ['ws-stale', 'ws-b']) {
+      const error = await expectRejection(requireSessionMember(makeCtx({ connectionId, transport: 'ws' }), longName));
+      expect((error as GraphQLError).message).toContain(start);
+    }
+  });
 });
 
 describe('isDurableSessionMember', () => {

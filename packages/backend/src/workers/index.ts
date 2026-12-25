@@ -1,5 +1,11 @@
+import { keepQueryValuesOffConsole } from '../lib/redact-console';
+import { printUncaughtErrors } from '../lib/uncaught-errors';
 import { workerConfig, configureWorkerPools } from './config';
 import { logger } from '../utils/logger';
+
+// The sync packages print to the console, and a worker does not load `instrument`.
+keepQueryValuesOffConsole();
+printUncaughtErrors();
 
 async function main() {
   const config = workerConfig();

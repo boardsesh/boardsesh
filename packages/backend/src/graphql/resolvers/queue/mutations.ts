@@ -39,6 +39,7 @@ import { withQueueVersionRetry } from '../shared/queue-retry';
 import { collectConcurrentAdds } from './set-queue-merge';
 import { logMutationMetrics } from './mutation-metrics';
 import { logger } from '../../../utils/logger';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import { isNowSlotSession } from '../../../services/queue-now-slot-rollout';
 import { publishFullSync } from '../../../services/queue-now-slot-events';
 import type { QueueWriteResult } from '../../../services/room-manager/types';
@@ -329,12 +330,11 @@ export const queueMutations = {
       await withQueueVersionRetry('reorderQueueItem', sessionId, async (currentState) => {
         // Resolve the climb by uuid inside the retry callback, so a version
         // conflict looks it up again in the fresh state. Once it is found the
-        // reorder always writes. There is deliberately no "compute, maybe skip"
-        // branch here: pre-seeding the result locals from `currentState` would
-        // let a skipped write publish the pre-write sequence.
+        // reorder always writes, on purpose: pre-seeding the result locals from
+        // `currentState` would let a skipped write publish the pre-write sequence.
         const movedFromIndex = currentState.queue.findIndex((item) => item.uuid === uuid);
         if (movedFromIndex < 0) {
-          throw new Error(`Queue item ${uuid} is not in the queue`);
+          throw new Error(`Queue item ${clipForMessage(uuid)} is not in the queue`);
         }
         // `QueueIndexSchema` already rejected negatives above. Under the now-slot
         // rules `reorderAcrossLine` may still clamp to the line; that case
