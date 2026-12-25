@@ -43,6 +43,16 @@ describe('an error around a failed request', () => {
     expect(outer.errors[1].cause).toMatchObject({ message: CLEAN });
   });
 
+  it('is cleaned where Sentry looks, also when it is in there once more, too deep to look', () => {
+    const inBoth = new Error('Tick 3', { cause: refusal });
+    let deep: Error = inBoth;
+    for (let above = 0; above < 7; above += 1) {
+      deep = new Error('above', { cause: deep });
+    }
+    const outer = withoutRequest(new AggregateError([inBoth], 'Two failed', { cause: deep })) as AggregateError;
+    expect(allOf(outer.errors[0])).not.toMatch(PRIVATE);
+  });
+
   it('is also cleaned when only its words were made from it', () => {
     expect(cleaned(new Error(refusal.message)).message).toBe(CLEAN);
     expect(cleaned(new Error(`Sync failed: ${refusal.message}`)).message).toBe(`Sync failed: ${CLEAN}`);
@@ -70,6 +80,24 @@ describe('an error around a failed request', () => {
     expect(frames(clean)).toEqual(frames(wrapper));
     expect(frames(clean.cause)).toEqual(frames(refusal));
     expect(frames(clean).length).toBeGreaterThan(1);
+  });
+
+  it('has no request left in its stack when the message was changed after it was made', async () => {
+    const [cut, replaced] = await Promise.all([refusedWith('FORBIDDEN'), refusedWith('FORBIDDEN')]);
+    const request = cut.message.slice(cut.message.indexOf('{"response":'));
+    // Node writes the stack when somebody reads it for the first time, and a phone when the error is made.
+    expect([cut.stack, replaced.stack]).toEqual(Array(2).fill(expect.stringContaining(request)));
+    cut.message = cut.message.slice(0, -request.length);
+    replaced.message = 'Could not save';
+    expect([cleaned(cut).message, cleaned(replaced).message]).toEqual(
+      Array(2).fill('GraphQL ReportClimber failed: FORBIDDEN'),
+    );
+    const wrapper = new Error(`Sync failed: ${refusal.message}`);
+    expect(wrapper.stack).toContain(request.slice(0, 12));
+    wrapper.message = 'Sync failed';
+    const clean = cleaned(wrapper);
+    expect(clean.message).toBe('Sync failed');
+    expect(clean.stack).toContain('\n    at ');
   });
 
   it('is the same error when no request is in it, also when it goes round in a circle', () => {

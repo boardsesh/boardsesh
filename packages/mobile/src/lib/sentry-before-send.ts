@@ -184,6 +184,11 @@ export function prepareEventForSentry(event: ErrorEvent, hint?: { originalExcept
   if (isExpoUiSheetNoHandlerRejection(event, originalException)) {
     return null;
   }
+  // The other way round: nobody caught it first, and somebody reports it after that. They'll hand in the clean one.
+  const clean = withoutRequest(originalException);
+  if (clean !== originalException) {
+    noteReported(clean);
+  }
   deletePersonAndPhone(event);
   const grouped = applyChunkLoadFingerprint(
     applyCapturedValueNormalization(event, originalException),

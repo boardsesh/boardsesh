@@ -207,7 +207,8 @@ with it after a colon and a space, and when the failed request is the reported e
 cause or one of its `errors`.
 
 Cleaning never throws. An error or an extra that can't be read, because a getter throws for
-instance, goes out as `Error report could not be cleaned`.
+instance, goes out as `Error report could not be cleaned`. The checks that run before it
+read the message as well, and an error whose `message` throws doesn't get past those.
 
 **What JavaScript can't reach.** A render error that no boundary catches goes from React
 straight to React Native's fatal handler. The JavaScript event is clean, the text of the

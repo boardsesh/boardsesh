@@ -111,6 +111,20 @@ describe('a request that keeps failing', () => {
       Sentry.captureException(refusal);
     });
   });
+
+  it('is sent once as well when nobody caught it first, and it was reported after that', async () => {
+    const [first, second] = await Promise.all([1, 2].map(() => refusedWith('FORBIDDEN')));
+    await uncaught(first);
+    reportHandledError(first, { tags: { source: 'save-button' } });
+    expect(await eventsSent()).toEqual([]);
+    // The next time it fails is another time.
+    await eventOf(() => save(second, 'kilter'));
+  });
+
+  it('is sent when what goes with it is no JSON', async () => {
+    const event = await eventOf(() => reportHandledError(refusal, { extra: { size: 10n } }));
+    expect(wordsOf(event)).toEqual([CLEAN]);
+  });
 });
 
 describe('what goes with any event', () => {

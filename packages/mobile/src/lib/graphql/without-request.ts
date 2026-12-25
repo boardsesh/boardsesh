@@ -101,7 +101,10 @@ function cleanWrapper(error: Error, depth: number, known: CleanByDepth): Error {
   return withNameAndStackOf(error, cleanErrors === undefined ? clean : Object.assign(clean, { errors: cleanErrors }));
 }
 
-/** The stack still says where it was thrown. Its first line is the message once more, so that part is the clean one. */
+/**
+ * The stack still says where it was thrown. Its first line is the message once more, so that part is the clean one. An
+ * engine wrote it when the error was made, so it can hold more than the message does by now.
+ */
 function withNameAndStackOf(error: object, clean: Error): Error {
   const { name, message, stack } = error as { name?: unknown; message?: unknown; stack?: unknown };
   if (typeof name === 'string' && name !== clean.name) {
@@ -112,7 +115,7 @@ function withNameAndStackOf(error: object, clean: Error): Error {
     clean.stack =
       at === -1
         ? textWithoutRequest(stack)
-        : `${clean.name}: ${clean.message}${stack.slice(at + (message as string).length)}`;
+        : `${clean.name}: ${clean.message}${textWithoutRequest(stack.slice(at + (message as string).length))}`;
   }
   return clean;
 }
