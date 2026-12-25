@@ -199,6 +199,10 @@
           "supporting": "Tipp bei einem Boulder aufs Herz, dann landet er hier."
         }
       },
+      "climbLater": {
+        "title": "Später klettern",
+        "description": "Boulder, zu denen du zurückkommen willst."
+      },
       "crowdFavorites": {
         "title": "Publikumslieblinge",
         "description": "Beliebte Boulder für dein Board, die du noch nicht geloggt hast."

@@ -199,6 +199,10 @@
           "supporting": "在线路上点按爱心，即可收藏到这里。"
         }
       },
+      "climbLater": {
+        "title": "稍后攀爬",
+        "description": "你保存下来、以后再来爬的线路。"
+      },
       "crowdFavorites": {
         "title": "大家喜爱的线路",
         "description": "适合你的训练板、你尚未记录攀爬的热门线路。"

@@ -1460,5 +1460,21 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "À grimper plus tard",
+    "rail": "Plus tard",
+    "saved": "Enregistré",
+    "save": "Ajouter à « À grimper plus tard »",
+    "remove": "Retirer de « À grimper plus tard »",
+    "savedTo": "Enregistré dans « À grimper plus tard »",
+    "removedFrom": "Retiré de « À grimper plus tard »",
+    "seeList": "Voir la liste",
+    "undo": "Annuler",
+    "hint": "Garde ce bloc dans ta liste",
+    "errors": {
+      "failed": "Ça n'a pas été enregistré. Réessaie.",
+      "full": "Ta liste « À grimper plus tard » est pleine. Retire quelques blocs, puis réessaie."
+    }
   }
 }

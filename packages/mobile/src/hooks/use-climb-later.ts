@@ -9,6 +9,21 @@ import {
   type OnClimbLaterFailure,
 } from '../lib/climb-later/climb-later-session';
 
+// The words every Climb later button shares, in `common` (#6002). The buttons come
+// in PRs of their own: drop a key's line here once one of them reads it.
+// i18n-keep common.climbLater.title
+// i18n-keep common.climbLater.rail
+// i18n-keep common.climbLater.saved
+// i18n-keep common.climbLater.save
+// i18n-keep common.climbLater.remove
+// i18n-keep common.climbLater.savedTo
+// i18n-keep common.climbLater.removedFrom
+// i18n-keep common.climbLater.seeList
+// i18n-keep common.climbLater.undo
+// i18n-keep common.climbLater.hint
+// i18n-keep common.climbLater.errors.failed
+// i18n-keep common.climbLater.errors.full
+
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 
 export type UseClimbLaterResult = {

@@ -1460,5 +1460,21 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Scala più tardi",
+    "rail": "Più tardi",
+    "saved": "Salvato",
+    "save": "Salva in “Scala più tardi”",
+    "remove": "Togli da “Scala più tardi”",
+    "savedTo": "Salvato in “Scala più tardi”",
+    "removedFrom": "Tolto da “Scala più tardi”",
+    "seeList": "Vedi lista",
+    "undo": "Annulla",
+    "hint": "Tiene questo blocco nella tua lista",
+    "errors": {
+      "failed": "Non salvato. Riprova.",
+      "full": "La tua lista “Scala più tardi” è piena. Togli qualche blocco e riprova."
+    }
   }
 }

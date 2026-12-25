@@ -1460,5 +1460,21 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Escalar más tarde",
+    "rail": "Más tarde",
+    "saved": "Guardado",
+    "save": "Guardar en «Escalar más tarde»",
+    "remove": "Quitar de «Escalar más tarde»",
+    "savedTo": "Guardado en «Escalar más tarde»",
+    "removedFrom": "Quitado de «Escalar más tarde»",
+    "seeList": "Ver lista",
+    "undo": "Deshacer",
+    "hint": "Guarda este bloque en tu lista",
+    "errors": {
+      "failed": "No se guardó. Inténtalo de nuevo.",
+      "full": "Tu lista «Escalar más tarde» está llena. Quita algunos bloques e inténtalo de nuevo."
+    }
   }
 }

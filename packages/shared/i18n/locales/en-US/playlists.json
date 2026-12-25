@@ -199,6 +199,10 @@
           "supporting": "Tap the heart on a climb to stash it here."
         }
       },
+      "climbLater": {
+        "title": "Climb later",
+        "description": "Climbs you saved to come back to."
+      },
       "crowdFavorites": {
         "title": "Crowd Favorites",
         "description": "Popular climbs for your board that you haven't logged yet."

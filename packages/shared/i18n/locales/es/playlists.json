@@ -199,6 +199,10 @@
           "supporting": "Toca el corazón de un bloque para guardarlo aquí."
         }
       },
+      "climbLater": {
+        "title": "Escalar más tarde",
+        "description": "Bloques que guardaste para volver a ellos."
+      },
       "crowdFavorites": {
         "title": "Favoritos de todos",
         "description": "Bloques populares para tu plafón que aún no has registrado."

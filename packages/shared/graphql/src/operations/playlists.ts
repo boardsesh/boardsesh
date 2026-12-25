@@ -1,5 +1,6 @@
 import type { PlaylistClimbViewInput, PrivacyPublicationInput } from '@boardsesh/shared-schema';
 import { gql } from 'graphql-request';
+import type { SmartPlaylistType } from '../generated/graphql';
 
 // Fragment for playlist fields
 export const PLAYLIST_FIELDS = gql`
@@ -936,16 +937,7 @@ export type UnfollowPlaylistMutationResponse = {
 // Smart (computed) Playlist Types and Operations
 // ============================================
 
-export type SmartPlaylistType =
-  | 'FIVE_STARS'
-  | 'MOST_REPEATED'
-  | 'PROJECTS'
-  | 'LIKED_CLIMBS'
-  | 'CREATED_CLIMBS'
-  | 'RECOMMENDED_CROWD_FAVORITES'
-  | 'RECOMMENDED_HIDDEN_GEMS'
-  | 'RECOMMENDED_AT_LEVEL'
-  | 'RECOMMENDED_FRESH';
+export type { SmartPlaylistType };
 
 export type SmartPlaylistMeta = {
   type: SmartPlaylistType;

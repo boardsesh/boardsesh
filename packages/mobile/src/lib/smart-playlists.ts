@@ -12,6 +12,7 @@ export type SmartPlaylistSlug =
   | 'most-repeated'
   | 'projects'
   | 'liked-climbs'
+  | 'climb-later'
   | 'crowd-favorites'
   | 'hidden-gems'
   | 'at-your-level'
@@ -103,6 +104,14 @@ export const SMART_PLAYLISTS: SmartPlaylistPresentation[] = [
     titleI18nKey: 'library.smart.likedClimbs.title',
     descriptionI18nKey: 'library.smart.likedClimbs.description',
   },
+  {
+    type: 'CLIMB_LATER',
+    slug: 'climb-later',
+    icon: '🔖',
+    color: '#5B22F2', // brand violet, as the save button
+    titleI18nKey: 'library.smart.climbLater.title',
+    descriptionI18nKey: 'library.smart.climbLater.description',
+  },
 ];
 
 export const DEFAULT_PINNED_SMART_PLAYLIST_TYPES: SmartPlaylistType[] = ['LIKED_CLIMBS', 'FIVE_STARS'];
@@ -116,9 +125,23 @@ const BY_TYPE = new Map<SmartPlaylistType, SmartPlaylistPresentation>(
  * screen event keeps `[type]` verbatim, so without this a Liked Climbs open
  * cannot be told from any other smart list, or its entry point named.
  */
-export type SmartPlaylistOpenSource = 'discover' | 'home' | 'climbs_menu' | 'other';
+export type SmartPlaylistOpenSource = (typeof OPEN_SOURCES)[number];
 
-const OPEN_SOURCES: readonly SmartPlaylistOpenSource[] = ['discover', 'home', 'climbs_menu', 'other'];
+/**
+ * `climbs_menu` is the Climbs list's own ⋯, `climb_menu` one climb's menu.
+ * `climb_menu`, `video` and `player` are "See list" after a save there, and
+ * `climbs_shelf` is the shelf above the Climbs list: all for Climb later (#6002).
+ */
+const OPEN_SOURCES = [
+  'discover',
+  'home',
+  'climbs_menu',
+  'climbs_shelf',
+  'climb_menu',
+  'player',
+  'video',
+  'other',
+] as const;
 
 /** A deep link or an old caller carries no source: that reads as `other`. */
 export function parseSmartPlaylistOpenSource(raw: unknown): SmartPlaylistOpenSource {
@@ -161,12 +184,13 @@ export function smartPlaylistByType(type: string): SmartPlaylistPresentation | n
 }
 
 /**
- * The smart lists computed from a climber's own logbook. Only these take a sort
+ * The smart lists computed from a climber's own logbook and saves. Only these take a sort
  * and filters, and only these list their setters (#6651): the RECOMMENDED_*
  * lists are already ranked for the climber, and the server rejects a view on one.
  */
 export const LOGBOOK_SMART_TYPES = [
   'LIKED_CLIMBS',
+  'CLIMB_LATER',
   'FIVE_STARS',
   'PROJECTS',
   'MOST_REPEATED',

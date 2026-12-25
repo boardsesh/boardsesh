@@ -199,6 +199,10 @@
           "supporting": "Touchez le cœur d'une voie pour la garder ici."
         }
       },
+      "climbLater": {
+        "title": "À grimper plus tard",
+        "description": "Les blocs que tu as gardés pour y revenir."
+      },
       "crowdFavorites": {
         "title": "Favoris de la communauté",
         "description": "Des blocs populaires pour votre board, pas encore dans votre carnet."

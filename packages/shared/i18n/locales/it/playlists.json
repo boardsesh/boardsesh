@@ -199,6 +199,10 @@
           "supporting": "Tocca il cuore su un blocco per metterlo da parte qui."
         }
       },
+      "climbLater": {
+        "title": "Scala più tardi",
+        "description": "I blocchi che hai salvato per tornarci."
+      },
       "crowdFavorites": {
         "title": "Preferiti dalla community",
         "description": "Blocchi popolari per il tuo pannello che non hai ancora registrato."
