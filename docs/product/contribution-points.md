@@ -159,6 +159,15 @@ Two writes the planners read never reach `logbook_changes`, so deferred
 - The board merge tool moves `board_beta_links.board_id` to the surviving
   board. No planner reads that column (a beta row's board comes from its
   tick), so it needs no key.
+- Taking a beta link off (`beta_link_removals`) has no writer yet: a row is
+  added by hand. The beta reader applies `linkNotTakenOff`, so a taken-off
+  link neither earns nor counts ahead of a later video for first, but only
+  once its climb is replanned. Whoever adds a removal row, by hand or through
+  the coming admin tool, calls `enqueueBetaReplan` in the same transaction:
+  for `NOT_THE_CLIMB` that one climb, for any other reason every climb
+  holding the video identity. Until then, a full rebuild corrects it. A
+  viewer's own report (`beta_link_reports`) hides the link only from that
+  viewer and needs no key.
 
 ## Admin vetoes
 
