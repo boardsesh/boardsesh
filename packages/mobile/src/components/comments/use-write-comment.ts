@@ -1,21 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AddCommentMutationVariables } from '@boardsesh/graphql/operations';
+import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
 import type { Comment } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useScopedSheetError } from '../../hooks/use-scoped-sheet-error';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { putIn, refreshCounts, refreshThread } from '../../lib/comments/comment-cache';
-import type { CommentedOn } from '../../lib/comments/comment-requests';
+import { setCommentAudience, type CommentedOn } from '../../lib/comments/comment-requests';
 import { commentTrouble, type CommentTrouble } from '../../lib/comments/comment-trouble';
-import { findLostComment, isSameTry, rememberTry, type CommentTry } from '../../lib/comments/lost-answer';
+import {
+  again,
+  findLostComment,
+  isForTheSame,
+  isSameTry,
+  rememberTry,
+  rememberUp,
+  type CommentTry,
+} from '../../lib/comments/lost-answer';
 import { getConnectivitySnapshot } from '../../lib/connectivity/connectivity-store';
 import { useAddComment } from '../../lib/graphql/hooks';
+import { refreshAfterOwnPrivacyChange } from '../../lib/privacy/privacy-cache';
 import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import { useVideoRules } from '../video-post/use-video-rules';
 import type { CountBy } from './use-comment-actions';
 
-type Written = Omit<AddCommentMutationVariables['input'], 'entityType' | 'entityId'>;
+type Written = Omit<AddCommentMutationVariables['input'], 'entityType' | 'entityId'> & {
+  privacy?: PrivacyPublicationInput;
+};
 
 type WriteCommentOptions = {
   on: CommentedOn;
@@ -72,14 +84,32 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
     const isStillThem = () => isAuthCredentialGenerationCurrent(account);
     const isUp = (comment: Comment) => {
       unsure.current = null;
+      rememberUp(comment);
       putIn(client, on, comment);
       onSent();
     };
-    const isUpAfterAll = (comment: Comment) => {
+    const isUpAfterAll = async (comment: Comment) => {
+      if (written.privacy && !isForTheSame(attempt, written)) {
+        // It went up for the people they chose back then.
+        const isChanged = await setCommentAudience(comment.uuid, written.privacy).then(
+          () => true,
+          () => false,
+        );
+        if (!isStillThem()) {
+          return;
+        }
+        if (!isChanged) {
+          unsure.current = attempt;
+          setTrouble('audience');
+          refreshThread(client, on);
+          return;
+        }
+        void refreshAfterOwnPrivacyChange(client);
+      }
       isUp(comment);
       refreshCounts(client, on, 1);
     };
-    const attempt = isSameTry(unsure.current, on, written)
+    let attempt = isSameTry(unsure.current, on, written)
       ? unsure.current
       : rememberTry(client, on, written, new Date());
     let settle: ReturnType<CountBy> | undefined;
@@ -88,13 +118,14 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
       const lost = attempt === unsure.current ? await findLostComment(attempt, userId) : null;
       if (lost) {
         if (isStillThem()) {
-          isUpAfterAll(lost);
+          await isUpAfterAll(lost);
         }
         return;
       }
       if (!isStillThem()) {
         return;
       }
+      attempt = again(attempt, written);
       settle = countBy?.(1);
       const comment = await add({ ...on, ...written });
       settle?.(true);
@@ -110,7 +141,7 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
         return;
       }
       if (lost) {
-        isUpAfterAll(lost);
+        await isUpAfterAll(lost);
         return;
       }
       setTrouble(why);

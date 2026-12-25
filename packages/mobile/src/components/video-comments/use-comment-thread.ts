@@ -15,6 +15,12 @@ const whatIsHere = (results: UseQueryResult<CommentPage>[]): Replies[] =>
 
 export type ThreadStatus = 'loading' | 'failed' | 'offline' | 'ready';
 
+const repliesTo = (on: CommentedOn, uuid: string) => ({
+  queryKey: repliesKey(on, uuid),
+  queryFn: () => readComments(on, uuid, MOST_REPLIES, 0),
+  staleTime: 0,
+});
+
 /** The comments on one thing in pages, with the replies that they opened. */
 export function useCommentThread(on: CommentedOn) {
   const client = useQueryClient();
@@ -32,11 +38,7 @@ export function useCommentThread(on: CommentedOn) {
   const [open, setOpen] = useState(NOTHING_OPEN);
   const opened = useMemo(() => [...open], [open]);
   const replies = useQueries({
-    queries: opened.map((uuid) => ({
-      queryKey: repliesKey(on, uuid),
-      queryFn: () => readComments(on, uuid, MOST_REPLIES, 0),
-      staleTime: 0,
-    })),
+    queries: opened.map((uuid) => repliesTo(on, uuid)),
     combine: whatIsHere,
   });
   const rows = useMemo(
@@ -77,6 +79,8 @@ export function useCommentThread(on: CommentedOn) {
     loadMore: useCallback(() => void fetchNextPage(), [fetchNextPage]),
     tryAgain: useCallback(() => void refetch(), [refetch]),
     openReplies,
+    /** So the phone knows what is there before they add to it (`lost-answer.ts`). They stay closed. */
+    loadReplies: useCallback((uuid: string) => void client.prefetchQuery(repliesTo(on, uuid)), [client, on]),
     toggleReplies,
   };
 }

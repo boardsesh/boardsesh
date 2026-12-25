@@ -185,13 +185,15 @@ still a button **Add 0:07** puts that time in the comment.
 
 The text stays in the field, and a line above it says why: the words, comments that are off, an account that was
 stopped, too many at once, no signal, a video or a comment that is gone. For those last two the server has no code, so
-`readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts` and `comment-target.ts`. For
+`readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts` and `comment-target.ts`; a test in
+`climb-video-comments.test.ts` fails when they don't. For
 `CLIMB_VIDEO_RULES` the rules open as **Before you comment**, and after **Agree** the same comment is sent. www says the same things, without the rules: a video has no comments there.
 
 **An answer that gets lost** looks like a failure, while the comment may be up. So the app reads the newest 20 and looks
 for a new one of theirs with the same words in the same place. If it is there, it counts as sent. When the phone can't
 look either, it says that it failed, and looks again before it sends the same words a second time
-(`lib/comments/lost-answer.ts`). All comments go through this.
+(`lib/comments/lost-answer.ts`). All comments go through this. When they chose other people to see it since, the one that
+is up is changed to that, and not sent again.
 
 ### The ⋯
 

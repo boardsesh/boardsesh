@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocialEntityType } from '@boardsesh/shared-schema';
 import {
+  breaks,
   field,
   held,
   press,
@@ -30,7 +31,10 @@ vi.mock('../../AccessibleBottomSheetTextInput', async () => ({
 }));
 vi.mock('../../privacy/PublicationAudiencePicker', () => ({ PublicationAudiencePicker: () => null }));
 vi.mock('../../privacy/ContentAudienceControl', () => ({ ContentAudienceControl: () => null }));
-vi.mock('../../privacy/use-publication-audience', () => ({ usePublicationAudience: () => ({}) }));
+const chosen = vi.hoisted(() => ({
+  publication: undefined as { audience: string; privacyRevision: number } | undefined,
+}));
+vi.mock('../../privacy/use-publication-audience', () => ({ usePublicationAudience: () => ({ ...chosen }) }));
 
 import { comment } from '../../../dev/fixtures/comments';
 import { CommentSheet } from '../CommentSheet';
@@ -54,6 +58,7 @@ const options = () =>
 beforeEach(() => {
   resetComments();
   server.comments = [theirs, own];
+  chosen.publication = undefined;
 });
 afterEach(cleanup);
 
@@ -64,6 +69,78 @@ describe.each<SocialEntityType>(['tick', 'session', 'playlist_climb'])('comments
     expect(options()).toEqual(['Report comment, Block Robin', 'Delete']);
     await press('Delete');
     expect(server.sent).toEqual([['delete', own.uuid]]);
+  });
+});
+
+describe('a comment that went up for the wrong people, while its answer got lost', () => {
+  const EVERYBODY = { audience: 'public', privacyRevision: 3 };
+  const FOLLOWERS = { audience: 'followers', privacyRevision: 3 };
+  const said = () => screen.queryByRole('alert')?.textContent ?? null;
+  let made = 0;
+  const upNow = () => `went-up-${made}`;
+  /** Sent to everybody, and then nothing works for a moment. */
+  const isUpForEverybody = async () => {
+    chosen.publication = EVERYBODY;
+    made += 1;
+    const wentUp = comment({ uuid: upNow(), userId: 'me', body: 'My words', createdAt: new Date().toISOString() });
+    await open('tick');
+    server.read = breaks;
+    server.write = async () => {
+      server.comments = [wentUp, theirs, own];
+      return breaks();
+    };
+    await types('My words');
+    await press('Post');
+    expect(field().value).toBe('My words');
+    server.read = async () => true;
+  };
+  const chooseAndPost = async (publication: typeof EVERYBODY) => {
+    chosen.publication = publication;
+    // The sheet hears of it with the next thing that changes.
+    await types(`${field().value} `);
+    await press('Post');
+  };
+
+  it('goes to the ones they chose since, and isn’t sent again', async () => {
+    await isUpForEverybody();
+    await chooseAndPost(FOLLOWERS);
+    expect([server.sent, server.written.length]).toEqual([[['audience', upNow(), FOLLOWERS]], 1]);
+    expect([said(), field().value]).toEqual([null, '']);
+  });
+
+  it('says so when that fails, keeps the words, and tries again', async () => {
+    await isUpForEverybody();
+    server.setAudience = breaks;
+    await chooseAndPost(FOLLOWERS);
+    expect([said(), field().value.trim()]).toEqual([
+      'Your comment is up, but who can see it didn’t change. Try again.',
+      'My words',
+    ]);
+    server.setAudience = async () => true;
+    await press('Post');
+    expect([server.sent.length, server.written.length, said(), field().value]).toEqual([2, 1, null, '']);
+  });
+
+  it('is left alone when they didn’t choose again', async () => {
+    await isUpForEverybody();
+    await chooseAndPost(EVERYBODY);
+    expect([server.sent, server.written.length, field().value]).toEqual([[], 1, '']);
+  });
+
+  it('is set right when it could be either of two tries', async () => {
+    await isUpForEverybody();
+    const wentUp = server.comments;
+    // The first one is late, so it goes out once more, for the followers. That one gets lost too.
+    server.comments = [theirs, own];
+    server.write = async () => {
+      server.read = breaks;
+      server.comments = wentUp;
+      return breaks();
+    };
+    await chooseAndPost(FOLLOWERS);
+    server.read = async () => true;
+    await chooseAndPost(EVERYBODY);
+    expect([server.sent, server.written.length]).toEqual([[['audience', upNow(), EVERYBODY]], 2]);
   });
 });
 

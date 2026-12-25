@@ -21,8 +21,16 @@ import { ANSWERS, ASKED, comment, COMMENTS } from '../../../dev/fixtures/comment
 
 const said = () => screen.queryByRole('alert')?.textContent ?? null;
 const FAILED = "Couldn't post your comment. Give it another go.";
+/** The phone remembers which ones went up, so each is another one, as on the server. */
+let made = 0;
 const theirs = (more: Partial<Comment> = {}) =>
-  comment({ uuid: 'went-up', userId: 'me', body: 'My words', createdAt: new Date().toISOString(), ...more });
+  comment({
+    uuid: `went-up-${(made += 1)}`,
+    userId: 'me',
+    body: 'My words',
+    createdAt: new Date().toISOString(),
+    ...more,
+  });
 /** The server takes it, and nobody hears of it. */
 const answerGetsLost =
   (went = theirs()) =>
@@ -118,9 +126,32 @@ describe('a comment that really failed', () => {
     server.replies = [theirs({ parentCommentUuid: ASKED.uuid, createdAt: '2026-01-01T10:00:00.000Z' })];
     server.write = breaks;
     await openComments();
+    server.read = breaks;
     await pressOn('Is the left foot', 'Reply, Robin');
+    server.read = async () => true;
     await post();
     expect(said()).toBe(FAILED);
+  });
+
+  it('isn’t mistaken for a reply from a minute ago, also with the replies closed', async () => {
+    server.replies = [theirs({ parentCommentUuid: ASKED.uuid })];
+    server.write = breaks;
+    await openComments();
+    await pressOn('Is the left foot', 'Reply, Robin');
+    await post();
+    expect([said(), field().value]).toEqual([FAILED, 'My words']);
+  });
+
+  it('isn’t mistaken for the same words they sent right before, when the comments didn’t load', async () => {
+    server.read = breaks;
+    server.write = async () => void (server.comments = [theirs({ uuid: 'new-1' }), ...COMMENTS]);
+    await openComments();
+    await post();
+    expect([said(), field().value]).toEqual([null, '']);
+    server.write = breaks;
+    server.read = async () => true;
+    await post();
+    expect([said(), field().value, server.written.length]).toEqual([FAILED, 'My words', 2]);
   });
 
   it('goes up when they try again', async () => {

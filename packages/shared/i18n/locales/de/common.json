@@ -1322,6 +1322,7 @@
       "gone": "Du kannst das nicht mehr kommentieren.",
       "parentGone": "Der Kommentar ist weg, du kannst nicht mehr darauf antworten."
     },
+    "audienceNotChanged": "Dein Kommentar ist da, aber es sehen ihn noch dieselben Leute. Versuch es noch mal.",
     "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
     "offline": "Du bist offline. Poste es, wenn du Empfang hast.",
     "options": "Optionen für den Kommentar",
