@@ -314,6 +314,17 @@ describe('the queue', () => {
     await tap('Try again');
     expect(screen.getByRole('button', { name: 'watch' })).toBeDefined();
   });
+
+  it('does not wait for who can’t post when it is asked for again', async () => {
+    server.climbVideoReports.mockRejectedValueOnce(new Error('broken'));
+    server.climbVideoPostingStops.mockReturnValue(onItsWay().answer);
+    await open();
+    await tap('Try again');
+    expect(screen.getByRole('button', { name: 'watch' })).toBeDefined();
+    await tap('pull');
+    await tap('pull');
+    expect(server.climbVideoReports).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe('climbers who can’t post', () => {

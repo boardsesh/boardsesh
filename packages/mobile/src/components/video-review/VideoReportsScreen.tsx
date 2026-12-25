@@ -37,7 +37,11 @@ export function VideoReportsScreen() {
   const queue = useVideoReviewQueue(canReview);
   const { items, refetch: refetchVideos } = queue;
   const { stops, refetch: refetchStops, ...stopped } = usePostingStops(canReview);
-  const refetch = useCallback(() => Promise.all([refetchVideos(), refetchStops()]), [refetchVideos, refetchStops]);
+  // Only the videos are waited for: who can't post is asked again on the side, and must not hold up another try.
+  const refetch = useCallback(() => {
+    void refetchStops();
+    return refetchVideos();
+  }, [refetchVideos, refetchStops]);
   const pages = useQueuePages({ ...queue, refetch });
   const { decide, setPosting } = useVideoDecisions();
 
