@@ -1,8 +1,8 @@
 // The camera prompt's base/en string, written by both expo-image-picker (spray
-// wall photos) and expo-camera (scanning a board code). locales/en.json repeats
+// wall photos) and expo-camera (scanning and recording). locales/en.json repeats
 // it, checked by scripts/mobile-locales-parity.test.ts.
 const CAMERA_PERMISSION =
-  'Boardsesh uses your camera to scan a board code, and so you can photograph a wall and set climbs on it.';
+  'Boardsesh uses your camera to record attempts, scan a board code, and photograph a wall to set climbs.';
 
 /** @returns {NonNullable<import('expo/config').ExpoConfig['plugins']>} */
 function cameraPlugins() {
@@ -14,7 +14,7 @@ function cameraPlugins() {
       'expo-image-picker',
       {
         photosPermission:
-          'Boardsesh lets you pick a profile photo, a wall photo, a screenshot for feedback or a video for a Reel.',
+          'Boardsesh lets you pick a profile photo, wall photo, feedback screenshot or videos for your logbook and Reels.',
         cameraPermission: CAMERA_PERMISSION,
       },
     ],
@@ -23,7 +23,7 @@ function cameraPlugins() {
     // button on binaries without this module. `cameraPermission` repeats
     // expo-image-picker's string so whichever plugin's Info.plist mod runs
     // last writes the same prompt (the localized ones come from locales/).
-    // Nothing here records: `microphonePermission` is left unset for the same
+    // Videos record without audio: `microphonePermission` is left unset for the same
     // reason as expo-audio's (`false` would delete the string
     // expo-image-picker adds), and `recordAudioAndroid: false` keeps this
     // plugin from asking for RECORD_AUDIO. The barcode scanner stays on: it

@@ -1,0 +1,71 @@
+import ExpoModulesCore
+import Foundation
+
+public final class AttemptStorageModule: Module {
+    private let transfers = DispatchQueue(label: "com.boardsesh.attempt-storage", qos: .utility)
+
+    public func definition() -> ModuleDefinition {
+        Name("BoardseshAttemptStorage")
+
+        AsyncFunction("directory") { (owner: String, promise: Promise) in
+            self.perform(owner, promise, local: true) { $0.directory.absoluteString }
+        }
+
+        AsyncFunction("checksum") { (owner: String, uri: String, promise: Promise) in
+            self.perform(owner, promise, local: true) { try AttemptFiles.checksum($0.local(uri)) }
+        }
+
+        AsyncFunction("connect") { (owner: String, promise: Promise) in
+            self.perform(owner, promise) {
+                _ = try AttemptCloud($0, connecting: true)
+                return true
+            }
+        }
+
+        AsyncFunction("disconnect") { (owner: String, promise: Promise) in
+            self.perform(owner, promise) {
+                if FileManager.default.fileExists(atPath: $0.identity.path) {
+                    try FileManager.default.removeItem(at: $0.identity)
+                }
+                return nil
+            }
+        }
+
+        AsyncFunction("list") { (owner: String, promise: Promise) in
+            self.perform(owner, promise) { try AttemptCloud($0).list() }
+        }
+
+        AsyncFunction("put") { (owner: String, name: String, uri: String, promise: Promise) in
+            self.perform(owner, promise) {
+                try AttemptCloud($0).put(name, from: $0.local(uri))
+                return nil
+            }
+        }
+
+        AsyncFunction("get") { (owner: String, name: String, uri: String, promise: Promise) in
+            self.perform(owner, promise) {
+                try AttemptCloud($0).get(name, to: $0.local(uri))
+                return nil
+            }
+        }
+
+        AsyncFunction("remove") { (owner: String, name: String, promise: Promise) in
+            self.perform(owner, promise) {
+                try AttemptCloud($0).remove(name)
+                return nil
+            }
+        }
+    }
+
+    private func perform(_ owner: String, _ promise: Promise, local: Bool = false,
+                         operation: @escaping (AttemptFiles) throws -> Any?) {
+        let queue = local ? DispatchQueue.global(qos: .userInitiated) : transfers
+        queue.async {
+            do { promise.resolve(try operation(AttemptFiles(owner: owner))) }
+            catch {
+                let code = AttemptFailure.classify(error).rawValue
+                promise.reject(code, "Attempt storage unavailable")
+            }
+        }
+    }
+}

@@ -455,9 +455,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     ios: {
       bundleIdentifier: 'com.boardsesh.app',
       appStoreUrl: IOS_APP_STORE_URL,
-      // Required by @bacons/apple-targets to assign the widget extension
-      // target's DEVELOPMENT_TEAM build setting. Matches the existing main
-      // target value baked into Boardsesh.xcodeproj/project.pbxproj.
+      // @bacons/apple-targets must sign the widget with the main target’s team.
       appleTeamId: '9L3HKPZBH3',
       // Existing shares and /join/{sessionId} can use either Boardsesh host.
       // Associated domains are entitlements and require a native rebuild.
@@ -467,6 +465,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // App ID in the Apple Developer portal (manual, one-time). App Review
       // requires Apple sign-in whenever a third-party login (Google) is offered.
       usesAppleSignIn: true,
+      ...(process.env.BOARDSESH_ATTEMPT_ICLOUD === '1' ? { usesIcloudStorage: true } : {}),
       // iPad gets a first-class adaptive UI (sidebar + panes). `requireFullScreen`
       // is intentionally left unset (false) so Slide Over / Split View work — a
       // narrow split falls back to the phone UI verbatim (see `size-class.ts`).
@@ -661,6 +660,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
       'expo-secure-store',
+      ...(process.env.BOARDSESH_ATTEMPT_ICLOUD === '1' ? ['expo-document-picker'] : []),
       // Register core glyphs in the binary so they are ready on offline cold
       // starts. Expo fingerprints this font's bytes as a native config input.
       // Keep the icon pack excluded from autolinking: expo-font owns the copy.
