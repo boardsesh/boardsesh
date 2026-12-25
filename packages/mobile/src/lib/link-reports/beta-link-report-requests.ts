@@ -4,11 +4,13 @@
 import {
   GET_BETA_LINK_REPORTS,
   GET_BETA_LINK_TAKEN_OFF_REASON,
+  REPORT_BETA_LINK,
   RESOLVE_BETA_LINK_REPORTS,
   type BetaLinkReport as SchemaBetaLinkReport,
   type BetaLinkReportReason,
   type BetaLinkReviewItem as SchemaBetaLinkReviewItem,
   type BetaLinkReviewPage as SchemaBetaLinkReviewPage,
+  type ReportBetaLinkInput as SchemaReportBetaLinkInput,
   type ResolveBetaLinkReportsInput as SchemaResolveBetaLinkReportsInput,
 } from '@boardsesh/graphql/operations/beta-link-reports';
 import { getHttpClient } from '../graphql/client';
@@ -20,8 +22,16 @@ export type BetaLinkReport = ServerAnswer<SchemaBetaLinkReport>;
 /** `upTo` goes back with the decision, so nobody answers a report they have not seen. */
 export type BetaLinkReviewItem = ServerAnswer<SchemaBetaLinkReviewItem>;
 export type BetaLinkReviewPage = ServerAnswer<SchemaBetaLinkReviewPage>;
+/** `climbUuid` is the one on the link itself, which need not be that of the climb on screen. */
+export type ReportBetaLinkInput = ServerAnswer<SchemaReportBetaLinkInput>;
 /** `reason` is null for a link that stays on. */
 export type ResolveBetaLinkReportsInput = ServerAnswer<SchemaResolveBetaLinkReportsInput>;
+
+/** The server leaves out the link for them from then on. True as well for one that they reported before. */
+export async function reportBetaLink(input: ReportBetaLinkInput): Promise<boolean> {
+  const answer = await getHttpClient().request<{ reportBetaLink: boolean }>(REPORT_BETA_LINK, { input });
+  return answer.reportBetaLink;
+}
 
 /** For admins. The one that waits longest first. */
 export async function betaLinkReports(limit: number, cursor: string | null): Promise<BetaLinkReviewPage> {

@@ -1,4 +1,7 @@
+import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { betaLinkIdentity, isTikTokUrl } from '@boardsesh/shared-schema';
+import type { ReportTrouble } from '../climb-videos/report-video';
+import { isGraphqlRateLimitedError } from '../graphql/extract-error-message';
 import type { BetaLinkReport, BetaLinkReportReason, BetaLinkReviewItem } from './beta-link-report-requests';
 
 /** The gravest first, as on the server. */
@@ -10,6 +13,17 @@ export const LINK_REPORT_REASONS = [
   'NOT_THE_CLIMB',
   'OTHER',
 ] as const satisfies readonly BetaLinkReportReason[];
+
+/**
+ * Why a report did not arrive. `gone`: the link is off the climb, or it never was theirs to see. The server
+ * doesn't say which.
+ */
+export function linkReportTrouble(error: unknown): ReportTrouble {
+  if (hasGraphqlErrorCode(error, 'BETA_LINK_UNAVAILABLE')) {
+    return 'gone';
+  }
+  return isGraphqlRateLimitedError(error) ? 'busy' : 'failed';
+}
 
 /** The wrong climb is about one climb. Anything else is about the video, on whatever climb it is. */
 export const comesOffEverywhere = (reason: BetaLinkReportReason) => reason !== 'NOT_THE_CLIMB';

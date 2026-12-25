@@ -175,8 +175,9 @@ export function isExpectedAuthError(error: unknown): boolean {
 
 // attachBetaLink rejections the user resolves themselves by picking a different
 // climb or post: a bad/private Instagram link, the same or another climb already
-// owns the video, the tick is an attempt (not a send), or the tick is for a
-// different climb/board/angle. These surface as an inline message on the share
+// owns the video, the tick is an attempt (not a send), the tick is for a
+// different climb/board/angle, or an admin took the video off this climb or off
+// every one (docs/product/beta-link-reports.md). These surface as an inline message on the share
 // sheet and carry no engineering signal. Deliberately excludes BETA_LINK_INTERNAL
 // / BETA_LINK_INSERT_FAILED (genuine write faults) and FORBIDDEN, which still report.
 const EXPECTED_BETA_VALIDATION_CODES = new Set([
@@ -184,6 +185,8 @@ const EXPECTED_BETA_VALIDATION_CODES = new Set([
   'BETA_LINK_TICK_NOT_ASCENT',
   'BETA_LINK_TICK_MISMATCH',
   'BETA_LINK_TICK_ALREADY_LINKED',
+  'BETA_LINK_TAKEN_OFF',
+  'BETA_LINK_NOT_THIS_CLIMB',
 ]);
 
 /**

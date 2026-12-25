@@ -1,4 +1,4 @@
-import { memo, useCallback, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { betaLinkIdentity } from '@boardsesh/shared-schema';
@@ -8,6 +8,8 @@ import { PressableSurface } from '../PressableSurface';
 import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
 import { BetaVideoCard, BETA_CARD_HEIGHT, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
+import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
 import { useRecentBetaLinks, type RecentBetaVideo } from '../../lib/graphql/hooks';
 import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
@@ -61,7 +63,9 @@ export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layout
   const { openPlayDrawer } = useDrawerHost();
   const query = useRecentBetaLinks(RECENT_BETA_LIMIT, boardType, layoutId, enabled);
   const offline = useOfflineQueryState(query);
-  const { refetch } = query;
+  const gone = useGoneVideos();
+  const { data: recent, refetch } = query;
+  const videos = useMemo(() => (recent ?? []).filter(({ betaLink }) => !isLinkHidden(gone, betaLink)), [recent, gone]);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
@@ -88,7 +92,6 @@ export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layout
   );
 
   const title = boardType ? t('mobile.home.sections.beta.titleBoard') : t('mobile.home.sections.beta.title');
-  const videos = query.data ?? [];
   const blockedOffline = offline.isBlocked && (offline.reason === 'offline' || offline.reason === 'offline_mode');
 
   let body;

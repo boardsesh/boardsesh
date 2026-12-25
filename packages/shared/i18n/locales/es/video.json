@@ -468,10 +468,19 @@
     "failed": "Tu denuncia no se ha enviado. Inténtalo de nuevo."
   },
   "linkReport": {
+    "action": "Denunciar este enlace",
+    "title": "Denunciar enlace",
+    "more": "Más sobre este vídeo",
     "reason": {
       "spam": "Spam o publicidad"
     },
-    "wasSpam": "Es spam o publicidad."
+    "whoSees": "El equipo de Boardsesh revisa tu denuncia y nadie más sabrá que has sido tú. En {{site}} el vídeo sigue publicado en cualquier caso.",
+    "sent": "Gracias. No volverás a ver este enlace.",
+    "sentThisClimb": "Gracias. No volverás a ver este enlace en este bloque.",
+    "wasGone": "Este enlace ya no está.",
+    "wasSpam": "Es spam o publicidad.",
+    "takenOff": "Hemos retirado este vídeo de Boardsesh, así que no se puede añadir a ningún bloque.",
+    "notThisClimb": "Este vídeo no muestra este bloque. Añádelo al bloque que muestra."
   },
   "rules": {
     "title": "Antes de publicar",

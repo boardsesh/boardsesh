@@ -10378,7 +10378,7 @@ export type NotificationEvent = {
 
 export type NotificationType =
   | 'app_feedback_reply'
-  /** To everyone who reported a link: it stays on, and they still don't see it. */
+  /** To everyone who reported a link: we didn't take it off, and they still don't see it. */
   | 'beta_link_report_left_on'
   /** To everyone who reported a link: we took it off. */
   | 'beta_link_report_taken_off'
@@ -19730,6 +19730,12 @@ export type ExchangeAppleAdsAttributionMutation = {
   };
 };
 
+export type ReportBetaLinkMutationVariables = Exact<{
+  input: ReportBetaLinkInput;
+}>;
+
+export type ReportBetaLinkMutation = { __typename?: 'Mutation'; reportBetaLink: boolean };
+
 export type BetaLinkReportsQueryVariables = Exact<{
   limit?: InputMaybe<Scalars['Int']['input']>;
   cursor?: InputMaybe<Scalars['String']['input']>;
@@ -27507,6 +27513,42 @@ export const ExchangeAppleAdsAttributionDocument = {
     },
   ],
 } as unknown as DocumentNode<ExchangeAppleAdsAttributionMutation, ExchangeAppleAdsAttributionMutationVariables>;
+export const ReportBetaLinkDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportBetaLink' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ReportBetaLinkInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportBetaLink' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportBetaLinkMutation, ReportBetaLinkMutationVariables>;
 export const BetaLinkReportsDocument = {
   kind: 'Document',
   definitions: [
