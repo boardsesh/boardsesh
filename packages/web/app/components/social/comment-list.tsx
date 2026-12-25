@@ -17,6 +17,7 @@ import {
   type GetCommentsQueryResponse,
 } from '@boardsesh/graphql/operations';
 import CommentItem from './comment-item';
+import { PAGE_SIZE, refreshSize, useReadOrder } from './comment-reads';
 
 type CommentListProps = {
   entityType: SocialEntityType;
@@ -24,8 +25,6 @@ type CommentListProps = {
   refreshKey?: number;
   currentUserId?: string | null;
 };
-
-const PAGE_SIZE = 20;
 
 export default function CommentList({ entityType, entityId, refreshKey = 0, currentUserId }: CommentListProps) {
   const { t } = useTranslation('common');
@@ -36,9 +35,11 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [sortBy, setSortBy] = useState<SortMode>('new');
   const { token } = useWsAuthToken();
+  const readOrder = useReadOrder();
 
   const fetchComments = useCallback(
-    async (offset: number, append: boolean) => {
+    async (offset: number, append: boolean, limit = PAGE_SIZE) => {
+      const isStillNews = readOrder.begin();
       try {
         const client = createGraphQLHttpClient(token);
         const response = await client.request<GetCommentsQueryResponse, GetCommentsQueryVariables>(GET_COMMENTS, {
@@ -46,11 +47,14 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
             entityType,
             entityId,
             sortBy,
-            limit: PAGE_SIZE,
+            limit,
             offset,
           },
         });
 
+        if (!isStillNews()) {
+          return;
+        }
         const result = response.comments;
         if (append) {
           setComments((prev) => [...prev, ...result.comments]);
@@ -63,12 +67,15 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
         // Silently fail — empty state will show
       }
     },
-    [entityType, entityId, sortBy, token],
+    [entityType, entityId, sortBy, token, readOrder],
   );
+
+  const shownCountRef = useRef(comments.length);
+  shownCountRef.current = comments.length;
 
   useEffect(() => {
     setIsLoading(true);
-    void fetchComments(0, false).finally(() => setIsLoading(false));
+    void fetchComments(0, false, refreshSize(shownCountRef.current)).finally(() => setIsLoading(false));
   }, [fetchComments, refreshKey]);
 
   const handleLoadMore = useCallback(async () => {
@@ -127,7 +134,10 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
     };
   }, [handleObserver]);
 
-  if (isLoading) {
+  // Only before the first comments are here. This runs again on every comment
+  // anybody posts and on every new token, and taking the rows away for that would
+  // take an open reply or edit with them.
+  if (isLoading && comments.length === 0) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
         <CircularProgress size={24} />
@@ -179,6 +189,7 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
               entityType={entityType}
               entityId={entityId}
               currentUserId={currentUserId}
+              refreshKey={refreshKey}
             />
           ))}
           {hasMore && (

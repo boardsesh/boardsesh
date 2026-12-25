@@ -39,7 +39,8 @@ ours, insults without a listed word and pictures made of characters all get thro
 ## What the climber sees
 
 `COMMENT_WORDS_REFUSED`, with "This can't be posted. Change the words and try again." An app that doesn't know
-the code shows its usual line about a comment that didn't send. The app and www both keep the text in the field.
+the code shows its usual line about a comment that didn't send. The app and www both keep the text in the field. On
+www that holds while the thread reads itself again, which it does on every comment anybody posts.
 
 The server's own logs say `[CommentFilter] Refused a comment` and which list it was, such as `de`. Never the text,
 never who. The app's error tracking gets the operation and the code, not the comment

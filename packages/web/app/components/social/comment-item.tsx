@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
 import MuiTypography from '@mui/material/Typography';
@@ -36,6 +36,7 @@ import { themeTokens } from '@/app/theme/theme-config';
 import { ConfirmPopover } from '@/app/components/ui/confirm-popover';
 import VoteButton from './vote-button';
 import CommentForm from './comment-form';
+import { useReadOrder } from './comment-reads';
 import { useCommentTrouble } from './use-comment-trouble';
 
 dayjs.extend(relativeTime);
@@ -48,6 +49,8 @@ type CommentItemProps = {
   entityId: string;
   depth?: number;
   currentUserId?: string | null;
+  /** Changes when the thread is read again. Replies that are open are read again with it. */
+  refreshKey?: number;
 };
 
 export default function CommentItem({
@@ -58,6 +61,7 @@ export default function CommentItem({
   entityId,
   depth = 0,
   currentUserId,
+  refreshKey = 0,
 }: CommentItemProps) {
   const { t } = useTranslation('common');
   const [isEditing, setIsEditing] = useState(false);
@@ -65,6 +69,7 @@ export default function CommentItem({
   const [replies, setReplies] = useState<CommentType[]>([]);
   const [repliesLoaded, setRepliesLoaded] = useState(false);
   const [repliesLoading, setRepliesLoading] = useState(false);
+  const readOrder = useReadOrder();
   const { token, isAuthenticated } = useWsAuthToken();
   const { showMessage } = useSnackbar();
   const sayTrouble = useCommentTrouble();
@@ -111,6 +116,26 @@ export default function CommentItem({
     }
   }, [token, comment.uuid, onCommentDeleted, showMessage, t]);
 
+  const readReplies = useCallback(async () => {
+    const isStillNews = readOrder.begin();
+    const client = createGraphQLHttpClient(token);
+    const response = await client.request<GetCommentsQueryResponse, GetCommentsQueryVariables>(GET_COMMENTS, {
+      input: {
+        entityType,
+        entityId,
+        parentCommentUuid: comment.uuid,
+        sortBy: 'new',
+        limit: 50,
+        offset: 0,
+      },
+    });
+    if (!isStillNews()) {
+      return;
+    }
+    setReplies(response.comments.comments);
+    setRepliesLoaded(true);
+  }, [token, entityType, entityId, comment.uuid, readOrder]);
+
   const handleReply = useCallback(
     async (body: string) => {
       if (!token) {
@@ -127,16 +152,24 @@ export default function CommentItem({
             body,
           },
         });
-        setReplies((prev) => [response.addComment, ...prev]);
+        const sent = response.addComment;
+        // A read under way may have started before this reply was there.
+        readOrder.outdateRunning();
+        // And one that is done may have brought it in already.
+        setReplies((prev) => [sent, ...prev.filter((reply) => reply.uuid !== sent.uuid)]);
         setShowReplyForm(false);
-        setRepliesLoaded(true);
+        if (comment.replyCount === 0) {
+          setRepliesLoaded(true);
+        }
+        // The older replies come with it. When this read fails, their "Show replies" button is still there.
+        readReplies().catch(() => undefined);
         return true;
       } catch (error) {
         sayTrouble(error, t('comment.errors.reply'));
         return false;
       }
     },
-    [token, entityType, entityId, comment.uuid, sayTrouble, t],
+    [token, entityType, entityId, comment.uuid, comment.replyCount, readOrder, readReplies, sayTrouble, t],
   );
 
   const loadReplies = useCallback(async () => {
@@ -145,25 +178,23 @@ export default function CommentItem({
     }
     setRepliesLoading(true);
     try {
-      const client = createGraphQLHttpClient(token);
-      const response = await client.request<GetCommentsQueryResponse, GetCommentsQueryVariables>(GET_COMMENTS, {
-        input: {
-          entityType,
-          entityId,
-          parentCommentUuid: comment.uuid,
-          sortBy: 'new',
-          limit: 50,
-          offset: 0,
-        },
-      });
-      setReplies(response.comments.comments);
-      setRepliesLoaded(true);
+      await readReplies();
     } catch {
       showMessage(t('comment.errors.loadReplies'), 'error');
     } finally {
       setRepliesLoading(false);
     }
-  }, [token, entityType, entityId, comment.uuid, repliesLoaded, repliesLoading, showMessage, t]);
+  }, [readReplies, repliesLoaded, repliesLoading, showMessage, t]);
+
+  const showsRepliesRef = useRef(false);
+  showsRepliesRef.current = repliesLoaded || replies.length > 0;
+
+  useEffect(() => {
+    if (showsRepliesRef.current) {
+      // Nobody asked for this read, so when it fails the replies that are there just stay.
+      readReplies().catch(() => undefined);
+    }
+  }, [readReplies, refreshKey]);
 
   const handleReplyUpdated = useCallback((updated: CommentType) => {
     setReplies((prev) => prev.map((r) => (r.uuid === updated.uuid ? updated : r)));
@@ -265,7 +296,9 @@ export default function CommentItem({
           {/* Actions */}
           {!isEditing && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+              {/* Keyed: the button reads its counts once, and a refresh can bring newer ones. */}
               <VoteButton
+                key={`${comment.upvotes}:${comment.downvotes}:${comment.userVote}`}
                 entityType="comment"
                 entityId={comment.uuid}
                 initialUpvotes={comment.upvotes}
