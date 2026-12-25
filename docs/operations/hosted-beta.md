@@ -193,7 +193,7 @@ somebody turns it on, and off again when there is no answer.
 | `HOSTED_BETA_ENABLED` | All of them, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
 | `climb-video-posting` | Who can post. Asked on every `postClimbVideo`, also for a video that is halfway |
 | `climb-video-watching` | Who can watch. Asked on every list, for every playback link and for every like |
-| `climb-video-comments` | Who can read and write [comments](../product/video-comments.md). Watching has to be on for them too |
+| `climb-video-comments` | Who can read and write [comments](../product/video-comments.md), and who gets notices and pushes about them. Watching has to be on for them too |
 
 The backend asks two questions (`packages/backend/src/services/hosted-beta/switches.ts`):
 
@@ -270,11 +270,12 @@ climber's doing.
 | `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a player that swipes. No app screen uses it yet |
+| `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). No app screen uses it yet |
 
-With the watching switch off, the lists are empty, `climbVideo` is null and there are no links. Beta links,
+With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
 
-One condition decides who may watch, for all five: `climbVideoWatchableCondition`
+One condition decides who may watch, for all six: `climbVideoWatchableCondition`
 in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
 
 | Video | Who may watch |
@@ -345,7 +346,8 @@ The app sends it with the same `vote` mutation as a like on a log: once to like,
   everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
   push. The inbox groups it per video, and it carries the climb and the board type, so an app without words for it
-  shows its general line and opens the climb. Nobody hears about their own like, or across a block.
+  shows its general line and opens the climb. Nobody hears about their own like, or across a block, and a climber can
+  [switch these off](../product/video-comments.md#what-a-climber-can-switch-off).
 - **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again, however
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
@@ -1146,7 +1148,8 @@ key may have leaked. For one video, delete it.
 
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
 the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
-the app update back first and the backend after it.
+the app update back first and the backend after it. Below the version that added a type of notice, as
+`comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Switch comments off and fix it forward.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder
@@ -1183,7 +1186,8 @@ On the native release branch, also run `vp test run --project mobile hosted-beta
 `climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
 `climb-video-switches.test.ts` turns every switch on and off, with PostHog down too, and asks each way to a video.
 `climb-video-rules.test.ts` and `climb-video-counts.test.ts` are about the rules and the five counts.
-The four `climb-video-watch*.test.ts` are about what a climber watched. The tests of
+The four `climb-video-watch*.test.ts` are about what a climber watched, and the three `climb-video-feed*.test.ts`
+about the feed. The tests of
 reports, the queue and take-downs are listed in [video-moderation.md](../product/video-moderation.md#where-it-is).
 `hosted-beta-worker-play.test.ts` signs links with the backend's own code and opens them with the
 Worker's. The Worker tests simulate bindings and container transfers. The Python tests exercise

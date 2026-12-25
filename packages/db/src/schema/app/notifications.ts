@@ -67,8 +67,12 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'beta_link_taken_off',
   'beta_link_report_taken_off',
   'beta_link_report_left_on',
+  // Push only. The signed-in referrals dashboard owns progress and rewards.
+  'referral_milestone',
   // To the climber who posted a video on a climb: somebody liked it. In the app only.
   'vote_on_climb_video',
+  // To the same climber: somebody commented on it. Also a push (docs/product/video-comments.md).
+  'comment_on_climb_video',
 ]);
 
 export const notifications = pgTable(
@@ -155,4 +159,6 @@ export type NotificationType =
   | 'beta_link_taken_off'
   | 'beta_link_report_taken_off'
   | 'beta_link_report_left_on'
-  | 'vote_on_climb_video';
+  | 'referral_milestone'
+  | 'vote_on_climb_video'
+  | 'comment_on_climb_video';

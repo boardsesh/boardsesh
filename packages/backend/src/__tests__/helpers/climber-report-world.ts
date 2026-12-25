@@ -8,7 +8,7 @@ import { climberReportMutations, climberReportQueries } from '../../graphql/reso
 import { socialNotificationQueries } from '../../graphql/resolvers/social/notifications';
 import { viewer } from './climb-video-world';
 
-async function countWaiting() {
+export async function countWaiting() {
   const [{ waiting }] = await db.execute<{ waiting: number }>(sql`
     SELECT count(*)::int AS waiting FROM pg_stat_activity
     WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`);

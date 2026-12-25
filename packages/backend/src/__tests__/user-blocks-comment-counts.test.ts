@@ -10,7 +10,7 @@ import { inArray } from 'drizzle-orm';
 import type { SocialEntityType } from '@boardsesh/shared-schema';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
-import { resolveNotificationActor } from '../events/notification-worker';
+import { resolveNotificationActor } from '../events/notification-actor';
 import { canReadSocialEntity } from '../graphql/resolvers/shared/activity-privacy';
 import {
   ANNA,

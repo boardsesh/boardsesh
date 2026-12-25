@@ -59,8 +59,8 @@ export type SectionLayoutStore<Id extends string> = {
   getLayout: () => SectionLayout<Id>;
   subscribe: (listener: () => void) => () => void;
   setVisible: (sectionId: Id, visible: boolean) => void;
-  /** Show all (`true`) or Hide all (`false`). */
-  setAllVisible: (visible: boolean) => void;
+  /** Show all (`true`) or Hide all (`false`), leaving alone any section `isIncluded` turns down. */
+  setAllVisible: (visible: boolean, isIncluded?: (sectionId: Id) => boolean) => void;
   move: (sectionId: Id, direction: SectionMoveDirection) => void;
   /** Takes a whole layout at once, such as a preset. */
   apply: (layout: SectionLayout<Id>) => void;
@@ -177,7 +177,7 @@ export function createSectionLayoutStore<Id extends string>({
       };
     },
     setVisible: (sectionId, visible) => mutate((current) => withSectionVisible(current, sectionId, visible)),
-    setAllVisible: (visible) => mutate((current) => withAllSectionsVisible(current, visible)),
+    setAllVisible: (visible, isIncluded) => mutate((current) => withAllSectionsVisible(current, visible, isIncluded)),
     move: (sectionId, direction) => mutate((current) => withSectionMoved(spec, current, sectionId, direction)),
     apply: (preset) => mutate(() => sanitiseSectionLayout(spec, preset)),
     restoreDefaults: () => mutate(() => defaults),

@@ -6,18 +6,13 @@ import type { BenchmarkTerm } from '../../lib/profile-benchmarks/benchmark-model
 import {
   describeProfileSectionsEdit,
   isDefaultProfileLayout,
-  PROFILE_SECTIONS,
   profileSectionsStore,
   useProfileSectionLayout,
+  withProfileSectionMoved,
   type ProfileSectionId,
 } from '../../lib/profile-sections';
 import { trackProfileSectionsEdited } from '../../lib/profile-summary/profile-summary-analytics';
-import {
-  canMoveSection,
-  isSameSectionLayout,
-  type SectionLayout,
-  type SectionMoveDirection,
-} from '../../lib/section-layout';
+import { isSameSectionLayout, type SectionLayout, type SectionMoveDirection } from '../../lib/section-layout';
 import type { SectionLayoutRowModel } from '../section-layout/SectionLayoutList';
 import {
   SectionLayoutSheetFooter,
@@ -32,6 +27,7 @@ import {
 function useSectionLabels(benchmarkTerm: BenchmarkTerm): Record<ProfileSectionId, string> {
   const { t } = useTranslation('you');
   const { t: tPlaylists } = useTranslation('playlists');
+  const { t: tContributions } = useTranslation('contributions');
   return useMemo(
     () => ({
       topSends: t('mobile.profileSummary.topSends.title'),
@@ -45,10 +41,11 @@ function useSectionLabels(benchmarkTerm: BenchmarkTerm): Record<ProfileSectionId
       months: t('mobile.profileSummary.months.title'),
       sessions: t('mobile.profileSummary.sessions.title'),
       logbook: t('mobile.profileSummary.logbook.title'),
+      points: tContributions('shelf.title'),
       playlists: tPlaylists('save.profile.title'),
       betaVideos: t('mobile.profile.betaShelf.title'),
     }),
-    [t, tPlaylists, benchmarkTerm],
+    [t, tPlaylists, tContributions, benchmarkTerm],
   );
 }
 
@@ -61,16 +58,31 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   visible,
   onClose,
   benchmarkTerm = 'benchmark',
+  pointsAvailable = false,
+  onPresented,
 }: {
   visible: boolean;
   onClose: () => void;
   /** The word the Benchmarks card is titled with on this Profile's scope. */
   benchmarkTerm?: BenchmarkTerm;
+  /** The server shows this climber points. Without it the Points row is left out: it would draw nothing. */
+  pointsAvailable?: boolean;
+  /** Once the sheet has presented, for a story capture. */
+  onPresented?: () => void;
 }) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
   const layout = useProfileSectionLayout();
   const labels = useSectionLabels(benchmarkTerm);
+
+  // A row left out stays as it is through every edit here, switch and slot.
+  const isListed = useCallback(
+    (sectionId: ProfileSectionId) => sectionId !== 'points' || pointsAvailable,
+    [pointsAvailable],
+  );
+  // Read on close, so the report counts the rows the sheet listed then.
+  const isListedOnClose = useRef(isListed);
+  isListedOnClose.current = isListed;
 
   // What the page looked like when the sheet opened, to report one edit on close.
   const openedWith = useRef<SectionLayout<ProfileSectionId> | null>(null);
@@ -83,32 +95,42 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
     openedWith.current = null;
     const after = profileSectionsStore.getLayout();
     if (before && !isSameSectionLayout(before, after)) {
-      trackProfileSectionsEdited(describeProfileSectionsEdit(before, after));
+      trackProfileSectionsEdited(describeProfileSectionsEdit(before, after, isListedOnClose.current));
     }
   }, [visible]);
-
   const rows = useMemo<SectionLayoutRowModel<ProfileSectionId>[]>(
-    () => layout.order.map((id) => ({ id, label: labels[id], visible: layout.visible[id], movable: true })),
-    [layout, labels],
+    () =>
+      layout.order
+        .filter(isListed)
+        .map((id) => ({ id, label: labels[id], visible: layout.visible[id], movable: true })),
+    [layout, labels, isListed],
   );
   const onVisibleChange = useCallback((sectionId: ProfileSectionId, nextVisible: boolean) => {
     profileSectionsStore.setVisible(sectionId, nextVisible);
   }, []);
-  const onMove = useCallback((sectionId: ProfileSectionId, direction: SectionMoveDirection): boolean => {
-    if (!canMoveSection(PROFILE_SECTIONS, profileSectionsStore.getLayout(), sectionId, direction)) {
-      return false;
-    }
-    profileSectionsStore.move(sectionId, direction);
-    return true;
-  }, []);
+  const onMove = useCallback(
+    (sectionId: ProfileSectionId, direction: SectionMoveDirection): boolean => {
+      const current = profileSectionsStore.getLayout();
+      const moved = withProfileSectionMoved(current, sectionId, direction, isListed);
+      if (moved === current) {
+        return false;
+      }
+      profileSectionsStore.apply(moved);
+      return true;
+    },
+    [isListed],
+  );
 
   const canShowAll = rows.some((row) => !row.visible);
   const canHideAll = rows.some((row) => row.visible);
   const canRestoreDefaults = !isDefaultProfileLayout(layout);
-  const setAll = useCallback((nextVisible: boolean) => {
-    hapticSelection();
-    profileSectionsStore.setAllVisible(nextVisible);
-  }, []);
+  const setAll = useCallback(
+    (nextVisible: boolean) => {
+      hapticSelection();
+      profileSectionsStore.setAllVisible(nextVisible, isListed);
+    },
+    [isListed],
+  );
   const showAllLabel = tCommon('mobile.settings.climbDrawer.showAll');
   const hideAllLabel = tCommon('mobile.settings.climbDrawer.hideAll');
   const actions = useMemo<[SectionLayoutSheetAction, SectionLayoutSheetAction]>(
@@ -143,12 +165,20 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
     [description, actions],
   );
   const guidance = tCommon('mobile.settings.homeSections.footer');
+  // Only your own Profile has this sheet, and someone else's profile always draws the default layout,
+  // so hiding a section here never hides it from a visitor.
+  const footnote = t('mobile.profileSummary.edit.footnote');
   const listFooter = useMemo(
-    () => <SectionLayoutSheetFooter guidance={guidance} restoreDefaults={restoreAction} />,
-    [guidance, restoreAction],
+    () => <SectionLayoutSheetFooter guidance={guidance} note={footnote} restoreDefaults={restoreAction} />,
+    [guidance, footnote, restoreAction],
   );
   return (
-    <SectionLayoutSheetFrame visible={visible} onClose={onClose} title={t('mobile.profileSummary.edit.sections')}>
+    <SectionLayoutSheetFrame
+      visible={visible}
+      onClose={onClose}
+      onPresented={onPresented}
+      title={t('mobile.profileSummary.edit.sections')}
+    >
       <SectionLayoutSheetList
         rows={rows}
         onVisibleChange={onVisibleChange}

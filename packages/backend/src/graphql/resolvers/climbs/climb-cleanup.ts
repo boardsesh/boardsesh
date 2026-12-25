@@ -1,6 +1,7 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as dbSchema from '@boardsesh/db/schema';
+import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue';
 
 // Any drizzle-orm PgDatabase (the backend's `db` singleton, or the
 // `tx` a `db.transaction(...)` callback receives) satisfies this — the
@@ -46,11 +47,21 @@ export async function deleteClimbDependentRows(
       ),
     );
 
-  await tx
+  const removedBeta = await tx
     .delete(dbSchema.boardBetaLinks)
     .where(
       and(eq(dbSchema.boardBetaLinks.boardType, boardType), inArray(dbSchema.boardBetaLinks.climbUuid, climbUuids)),
-    );
+    )
+    .returning({
+      boardType: dbSchema.boardBetaLinks.boardType,
+      climbUuid: dbSchema.boardBetaLinks.climbUuid,
+      createdByUserId: dbSchema.boardBetaLinks.createdByUserId,
+    });
+  // Only a climber's video can earn first beta (#8409); Aurora rows alone change nothing.
+  await enqueueBetaReplan(
+    tx,
+    removedBeta.filter((betaLink) => betaLink.createdByUserId !== null),
+  );
 
   // Detach in the same transaction. The cleanup worker can remove the video
   // objects after commit, even if Cloudflare is offline during the deletion.

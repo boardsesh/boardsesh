@@ -439,6 +439,54 @@ export type AdminPartnerDeveloperModerationResult = {
   liftedBans: Array<AdminPartnerDeveloperBan>;
 };
 
+export type AdminReferralClaim = {
+  __typename?: 'AdminReferralClaim';
+  activatedAt?: Maybe<Scalars['String']['output']>;
+  excluded: Scalars['Boolean']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  retainedAt?: Maybe<Scalars['String']['output']>;
+  signedUpAt: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
+/** One invite for the admin points veto. Points only: cash is untouched. */
+export type AdminReferralInvite = {
+  __typename?: 'AdminReferralInvite';
+  activated: Scalars['Boolean']['output'];
+  /** UTC signup month, YYYY-MM: the invite's points cohort. */
+  cohortMonth: Scalars['String']['output'];
+  dealAttributed: Scalars['Boolean']['output'];
+  excluded: Scalars['Boolean']['output'];
+  /** Points the inviter holds for this invite now. */
+  livePoints: Scalars['Int']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  referredUserId: Scalars['ID']['output'];
+  retained: Scalars['Boolean']['output'];
+  signedUpAt: Scalars['String']['output'];
+  /** An admin veto is in force on either invite kind. */
+  vetoed: Scalars['Boolean']['output'];
+};
+
+/** Lasting points blocks on one inviter. They cover invites made after them too. */
+export type AdminReferralInviteBlocks = {
+  __typename?: 'AdminReferralInviteBlocks';
+  /** Every invite of this account, now and later, earns no points. */
+  allInvites: Scalars['Boolean']['output'];
+  /** UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points. */
+  months: Array<Scalars['String']['output']>;
+};
+
+/** One veto or restore of one invite kind, from the append-only audit. */
+export type AdminReferralInviteEvent = {
+  __typename?: 'AdminReferralInviteEvent';
+  /** vetoed or restored */
+  action: Scalars['String']['output'];
+  adminId: Scalars['ID']['output'];
+  createdAt: Scalars['String']['output'];
+  kind: Scalars['String']['output'];
+  reason: Scalars['String']['output'];
+};
+
 /** Result of fetching the authenticated user's playlists, paginated. */
 export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
@@ -2601,6 +2649,34 @@ export type ClimbVideoFailure =
   | 'TOO_LONG'
   | 'UNREADABLE';
 
+/** One page of videos on many climbs (docs/product/video-feed.md). */
+export type ClimbVideoFeed = {
+  __typename?: 'ClimbVideoFeed';
+  /** For the next page. Null on the last one. */
+  endCursor?: Maybe<Scalars['String']['output']>;
+  hasMore: Scalars['Boolean']['output'];
+  items: Array<ClimbVideoFeedItem>;
+  /** Enough is posted on this type of board for a place on Home. With false there are no items. */
+  openForHome: Scalars['Boolean']['output'];
+};
+
+export type ClimbVideoFeedItem = {
+  __typename?: 'ClimbVideoFeedItem';
+  reason: ClimbVideoFeedReason;
+  video: ClimbVideo;
+};
+
+/** Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it. */
+export type ClimbVideoFeedReason =
+  /** They follow the climber. */
+  | 'FOLLOWED'
+  /** They tried the climb and never sent it. */
+  | 'TRIED'
+  | 'YOUR_BOARD_TYPE'
+  | 'YOUR_LAYOUT'
+  /** On their layout, within 5 degrees of the angle asked for and around what they send. */
+  | 'YOUR_LEVEL';
+
 /** What a climb_video_* notification is about. The climb is in the notification itself. */
 export type ClimbVideoNotice = {
   __typename?: 'ClimbVideoNotice';
@@ -2610,6 +2686,24 @@ export type ClimbVideoNotice = {
   reportOutcome?: Maybe<ClimbVideoReportOutcome>;
   /** Find the video with climbVideos on the climb of the notification. It can be gone by now. */
   videoId: Scalars['ID']['output'];
+};
+
+/** All on until the climber switches one off. Saved with the account, for all their phones. */
+export type ClimbVideoNotificationSettings = {
+  __typename?: 'ClimbVideoNotificationSettings';
+  /** A push for the same. The value stays while comments is off, and does nothing then. */
+  commentPushes: Scalars['Boolean']['output'];
+  /** Comments on their videos and replies to their comments on any video, in the inbox. Off means no push either. */
+  comments: Scalars['Boolean']['output'];
+  /** Likes on their videos, in the inbox. Never a push. */
+  likes: Scalars['Boolean']['output'];
+};
+
+/** Only what changes. What is left out or null stays as it is. */
+export type ClimbVideoNotificationSettingsInput = {
+  commentPushes?: InputMaybe<Scalars['Boolean']['input']>;
+  comments?: InputMaybe<Scalars['Boolean']['input']>;
+  likes?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Links to one video. They give access until they end, so never save or share them. */
@@ -3956,6 +4050,172 @@ export type ConsentRegion = {
   globalPrivacyControl: Scalars['Boolean']['output'];
   /** True in the EU, EEA, UK, Switzerland and the other prompt regions, and whenever the country is unknown. */
   promptRequired: Scalars['Boolean']['output'];
+};
+
+/** The climb a history group is about: enough to name it, draw it and open it. */
+export type ContributionClimbSummary = {
+  __typename?: 'ContributionClimbSummary';
+  boardType: Scalars['String']['output'];
+  /** Encoded holds. Null when the catalogue has none. */
+  frames?: Maybe<Scalars['String']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** Null when the climb has no name. */
+  name?: Maybe<Scalars['String']['output']>;
+  uuid: Scalars['ID']['output'];
+};
+
+/**
+ * One row of the points history: the rows of one period, climb and kind group
+ * that were all live, or all taken back for the same reason. Never names or
+ * points to the climber whose action caused it.
+ */
+export type ContributionHistoryGroup = {
+  __typename?: 'ContributionHistoryGroup';
+  /** The angle every row shares, else null. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** The board type every row shares, else null. */
+  boardType?: Maybe<Scalars['String']['output']>;
+  /**
+   * The group's one climb, when you may read it. Null for a group over several
+   * climbs (first sends, strength or ratings of one day), for referrals, and
+   * for a climb you may no longer read, such as one its setter pulled back to
+   * drafts.
+   */
+  climb?: Maybe<ContributionClimbSummary>;
+  /**
+   * By kind: weeks (activeWeek), climbs (first sends, strength, ratings),
+   * climbers (setting), videos (beta) or invited climbers (referrals).
+   */
+  count: Scalars['Int']['output'];
+  kind: ContributionKindGroup;
+  /**
+   * YYYY-MM-DD: the UTC day of the server time the points were earned, or the
+   * ISO week's Monday for activeWeek. "all" for referral groups, which are
+   * lifetime groups and come first on the first page.
+   */
+  period: Scalars['String']['output'];
+  periodKind: ContributionHistoryPeriodKind;
+  points: Scalars['Int']['output'];
+  /** Set exactly when revoked is true. */
+  revokeReason?: Maybe<ContributionHistoryReason>;
+  revoked: Scalars['Boolean']['output'];
+  /** True when the group's one climb exists but you may not read it: show it as 'A climb'. */
+  unreadableClimb: Scalars['Boolean']['output'];
+};
+
+/** A page of the points history, newest period first. */
+export type ContributionHistoryPage = {
+  __typename?: 'ContributionHistoryPage';
+  /** Pass as after to read the next page. Null on the last page. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  groups: Array<ContributionHistoryGroup>;
+  hasMore: Scalars['Boolean']['output'];
+};
+
+/** How long a history group's period is. */
+export type ContributionHistoryPeriodKind =
+  /**
+   * A lifetime group, shown as "All time": period is "all". Only invite
+   * (referral) groups, which never carry a date: a date would reveal when an
+   * invited climber joined.
+   */
+  | 'all'
+  /** A UTC day: period is YYYY-MM-DD. */
+  | 'day'
+  /** An ISO week: period is its Monday, YYYY-MM-DD. */
+  | 'week';
+
+/**
+ * Why points were taken back, as the earner may see it: the history model's
+ * HistoryReason. The stored revoke reason never leaves the server. A cause
+ * that is another climber's choice (their send deleted, made private, or their
+ * account closed) always reads sendRemoved; the specific send reasons appear
+ * only on your own climbing, ratings and beta. An invite that stops counting
+ * always reads inviteRemoved.
+ */
+export type ContributionHistoryReason =
+  | 'climbDraft'
+  | 'climbHidden'
+  | 'corrected'
+  | 'inviteRemoved'
+  | 'sendDeleted'
+  | 'sendPrivate'
+  | 'sendRemoved'
+  | 'videoRemoved';
+
+/**
+ * What a history group counts, the same names as the app's history model
+ * (HistoryKindGroup in @boardsesh/contribution-points). Scarce rating bonuses
+ * fold into their field's group.
+ */
+export type ContributionKindGroup =
+  /** A week you climbed. One per ISO week. */
+  | 'activeWeek'
+  /** Another video on a climb that already had beta. */
+  | 'betaAlternative'
+  /** The first beta video on a climb. */
+  | 'betaFirst'
+  /** The first beta video at an angle where at least 5 climbers other than the setter had already sent the climb. */
+  | 'betaWanted'
+  /** Climbs you sent for the first time. */
+  | 'firstSends'
+  /** Climbs you rated for grade. */
+  | 'ratingGrade'
+  /** Climbs you rated for quality. */
+  | 'ratingQuality'
+  /** A climber you invited became active in their first week. */
+  | 'referralActivation'
+  /** A climber you invited came back. */
+  | 'referralRetention'
+  /** Your climb sent by one of its first 10 climbers. */
+  | 'settingEarly'
+  /** Your climb sent by one of its 11th to 50th climbers. */
+  | 'settingLater'
+  /** The strength bonus on your hardest new sends. */
+  | 'strength';
+
+/**
+ * The signed-in climber's contribution points (#8409): points for climbing,
+ * setting, helping and inviting, which together place you on a rung. Private
+ * to the climber. See docs/product/contribution-points.md.
+ */
+export type ContributionStanding = {
+  __typename?: 'ContributionStanding';
+  /** Points from your own climbing: active weeks, first sends and the strength bonus. Rung only. */
+  climbingPoints: Scalars['Int']['output'];
+  /** Points from climbers you invited. Rung only. 0 until you have 5 counted signups. */
+  communityPoints: Scalars['Int']['output'];
+  /** Karma (#8422): points from your ratings and beta. Counts toward the rung too. */
+  helpPoints: Scalars['Int']['output'];
+  /**
+   * Climbing + setting + help points, plus community points once you have 5
+   * counted signups. The rung is placed on this total.
+   */
+  lifetimePoints: Scalars['Int']['output'];
+  /** Points at which the next rung starts. */
+  nextRungAt: Scalars['Int']['output'];
+  /**
+   * Live points of this UTC month (server time), counted the same way as
+   * lifetimePoints and filed by history period: an active week counts in the
+   * month of its Monday. Equals the live points of this month's history
+   * groups. Invite points are left out: invite groups are lifetime groups and
+   * sit under All time, never in a month.
+   */
+  pointsThisMonth: Scalars['Int']['output'];
+  /** Your rung. Null below the first rung: there is no rung 0. */
+  rung?: Maybe<Scalars['Int']['output']>;
+  /** Points at which your current rung starts. Null below the first rung. */
+  rungFloor?: Maybe<Scalars['Int']['output']>;
+  /** Points from other climbers sending your climbs. Rung only. */
+  settingPoints: Scalars['Int']['output'];
+  /**
+   * Whether another climber's profile would show your rung and lifetime
+   * points (PublicUserProfile.contributionStanding) by the same rules it uses
+   * for them, leaving out their own flag: the contribution-points-public flag
+   * is on, your account is public and you are on a rung. Lets your Profile
+   * caption the Points section "Shown on your profile".
+   */
+  shownOnProfile: Scalars['Boolean']['output'];
 };
 
 /**
@@ -5706,6 +5966,11 @@ export type GroupedNotification = {
   climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The newest comment in the group, so an app can open the thread at it. Only for
+   * comments and replies on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the most recent notification was created */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -5717,6 +5982,8 @@ export type GroupedNotification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether all notifications in the group are read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for deep-linking to a specific proposal) */
@@ -7468,6 +7735,8 @@ export type Mutation = {
    * has an account or you already have an entry in that category.
    */
   claimCompEntry: MyCompEntry;
+  claimReferral: Scalars['Boolean']['output'];
+  claimReferralUsername: Scalars['String']['output'];
   /**
    * Take every climb saved at or before savedBefore (ISO-8601) off the Climb
    * later list, on every board. A climb saved after the climber looked at the
@@ -7574,6 +7843,7 @@ export type Mutation = {
   createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
+  createReferralDeal: Scalars['ID']['output'];
   /** Create a new session with GPS coordinates for discovery. */
   createSession: Session;
   /**
@@ -7718,6 +7988,7 @@ export type Mutation = {
   dismissGymCluster: Scalars['Boolean']['output'];
   /** live or paused to finished. Hosts only. */
   endCompCategory: CompControlResult;
+  endReferralDeal: Scalars['Boolean']['output'];
   /**
    * End a session (active participant only). The optional `notes` is a
    * free-text end-of-session recap persisted on the session and echoed back on
@@ -8258,6 +8529,7 @@ export type Mutation = {
    * ownership to the claimant.
    */
   reviewGymClaim: Scalars['Boolean']['output'];
+  reviewReferralBonus: Scalars['Boolean']['output'];
   /**
    * Revoke a user's write (editor) access to a gym. Only removes editors —
    * never a gym admin or plain member. Same authorization as grantGymWriteAccess.
@@ -8316,6 +8588,8 @@ export type Mutation = {
   setClimbFromLedPositions: ClimbMatchResult;
   /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
   setClimbVideoBoard: ClimbVideo;
+  /** Gives back all three as they are now. What is in the inbox already stays. */
+  setClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
   setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
@@ -8369,6 +8643,14 @@ export type Mutation = {
    * server derive the line from the stored History.
    */
   setQueue: QueueState;
+  setReferralAlerts: Scalars['Boolean']['output'];
+  /** The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed. */
+  setReferralCohortPoints: Scalars['Int']['output'];
+  setReferralExclusion: Scalars['Boolean']['output'];
+  /** Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched. */
+  setReferralInvitePoints: Scalars['Boolean']['output'];
+  /** Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched. */
+  setReferralInviterPoints: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -8780,6 +9062,16 @@ export type MutationClaimCompEntryArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClaimReferralArgs = {
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClaimReferralUsernameArgs = {
+  name: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
 };
@@ -8875,6 +9167,11 @@ export type MutationCreateProfileRecapShareLinkArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateProposalArgs = {
   input: CreateProposalInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateReferralDealArgs = {
+  input: ReferralDealInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -9029,6 +9326,11 @@ export type MutationDismissGymClusterArgs = {
 /** Root mutation type for all write operations. */
 export type MutationEndCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationEndReferralDealArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9631,6 +9933,11 @@ export type MutationReviewGymClaimArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReviewReferralBonusArgs = {
+  input: ReferralReviewInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRevokeGymWriteAccessArgs = {
   input: RevokeGymWriteAccessInput;
 };
@@ -9732,6 +10039,11 @@ export type MutationSetClimbVideoBoardArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSetClimbVideoNotificationSettingsArgs = {
+  input: ClimbVideoNotificationSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSetClimbVideoPostingArgs = {
   allowed: Scalars['Boolean']['input'];
   userId: Scalars['ID']['input'];
@@ -9805,6 +10117,42 @@ export type MutationSetQueueArgs = {
   currentClimbQueueItem?: InputMaybe<ClimbQueueItemInput>;
   historyCount?: InputMaybe<Scalars['Int']['input']>;
   queue: Array<ClimbQueueItemInput>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralAlertsArgs = {
+  celebrations: Scalars['Boolean']['input'];
+  reminders: Scalars['Boolean']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralCohortPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  month: Scalars['String']['input'];
+  reason: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralExclusionArgs = {
+  dealId: Scalars['ID']['input'];
+  excluded: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInvitePointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInviterPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  reason: Scalars['String']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -10309,6 +10657,11 @@ export type Notification = {
   climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body (for comment notifications) */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The comment this is about, so an app can open the thread at it. Only for a comment
+   * or a reply on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the notification was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -10320,6 +10673,8 @@ export type Notification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether the notification has been read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for proposal notifications, to deep-link to the specific proposal) */
@@ -10406,6 +10761,12 @@ export type NotificationType =
   | 'climber_report_answered'
   | 'comment_on_board'
   | 'comment_on_climb'
+  /**
+   * To the climber who posted a video: somebody commented on it, or replied to a comment
+   * there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+   * in the notification, and commentUuid says which comment.
+   */
+  | 'comment_on_climb_video'
   | 'comment_on_gym'
   | 'comment_on_playlist'
   | 'comment_on_session'
@@ -10427,6 +10788,7 @@ export type NotificationType =
   | 'proposal_on_your_climb'
   | 'proposal_rejected'
   | 'proposal_vote'
+  | 'referral_milestone'
   | 'spray_wall_detection_completed'
   /** To the climber who posted a video: somebody liked it. The climb is in the notification. */
   | 'vote_on_climb_video'
@@ -11873,12 +12235,37 @@ export type PublicClimbRelatedContentInput = {
   sizeId: Scalars['Int']['input'];
 };
 
+/**
+ * What another climber's profile shows of their contribution points: the rung
+ * and the lifetime total, nothing else. The category split, points this month,
+ * the distance to the next rung and the history stay private to the climber.
+ */
+export type PublicContributionStanding = {
+  __typename?: 'PublicContributionStanding';
+  /**
+   * Climbing + setting + help points, plus community points once they have 5
+   * counted signups: the total the rung is placed on.
+   */
+  lifetimePoints: Scalars['Int']['output'];
+  /** Their rung. Always 1 or more: below the first rung the profile shows none. */
+  rung: Scalars['Int']['output'];
+};
+
 /** Public-facing user profile for social features. */
 export type PublicUserProfile = {
   __typename?: 'PublicUserProfile';
   /** Avatar URL */
   avatarUrl?: Maybe<Scalars['String']['output']>;
   canViewActivity: Scalars['Boolean']['output'];
+  /**
+   * Their rung and lifetime contribution points (#8409). Null unless the
+   * contribution-points and contribution-points-public flags are on for the
+   * service, the contribution-points flag is on for them and for you (a
+   * signed-out visitor sees it only once contribution-points-public-signed-out
+   * is on, at launch), their account is public (even to approved followers)
+   * and they are on a rung. Read in one batch for a whole list.
+   */
+  contributionStanding?: Maybe<PublicContributionStanding>;
   /** Display name */
   displayName?: Maybe<Scalars['String']['output']>;
   /** Number of followers */
@@ -12020,6 +12407,12 @@ export type Query = {
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
+  adminReferralAccounts: Array<ReferralAccount>;
+  adminReferralClaims: Array<AdminReferralClaim>;
+  adminReferralDeals: Array<ReferralDeal>;
+  adminReferralInviteBlocks: AdminReferralInviteBlocks;
+  adminReferralInviteEvents: Array<AdminReferralInviteEvent>;
+  adminReferralInvites: Array<AdminReferralInvite>;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
@@ -12285,6 +12678,14 @@ export type Query = {
   climbVideoAccess: ClimbVideoAccess;
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
+  /**
+   * Videos on climbs of one type of board, for this viewer: what they haven't watched
+   * first. The order is made with the first page and stays as it was then. At most 20 at a
+   * time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+   * layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+   */
+  climbVideoFeed: ClimbVideoFeed;
+  climbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
   /**
@@ -12641,6 +13042,14 @@ export type Query = {
   myCompEntries: Array<MyCompEntry>;
   /** The signed-in climber's connected apps, in every PARTNER_OAUTH_MODE. */
   myConnectedApps: ConnectedApps;
+  /**
+   * Your points history, grouped (period, climb, kind, taken back, reason).
+   * Only ever your own: there is no user argument. Null when signed out or while
+   * the contribution-points server flag is off. first is clamped to 1..50.
+   */
+  myContributionHistory?: Maybe<ContributionHistoryPage>;
+  /** Your contribution points. Null when signed out or while the contribution-points server flag is off. */
+  myContributionStanding?: Maybe<ContributionStanding>;
   myControllers: Array<ControllerInfo>;
   /**
    * Reports the viewer can act on: about boards they created, and routed to the
@@ -12821,6 +13230,8 @@ export type Query = {
    * thumbnails are already cached in our S3; no live IG/TikTok enrichment.
    */
   recentBetaLinks: Array<RecentBetaLink>;
+  referralDashboard: ReferralDashboard;
+  referralEligibility: ReferralEligibility;
   /**
    * A remix starting point: a climb on a spray wall with every hold it has since
    * lost stripped out of its frames.
@@ -12873,6 +13284,7 @@ export type Query = {
    * preferBoardType, then most saved. creators lists matching climbers.
    */
   searchPlaylists: SearchPlaylistsResult;
+  searchReferralCreators: Array<ReferralCreator>;
   /** Search for users by name or email. */
   searchUsers: UserSearchConnection;
   /**
@@ -13265,6 +13677,31 @@ export type QueryAdminPartnerAppsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryAdminReferralAccountsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralClaimsArgs = {
+  dealId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteBlocksArgs = {
+  inviterId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteEventsArgs = {
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInvitesArgs = {
+  inviterId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryAllUserPlaylistsArgs = {
   input: GetAllUserPlaylistsInput;
 };
@@ -13561,6 +13998,15 @@ export type QueryClimbVideoBoardsArgs = {
   alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoFeedArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  first?: InputMaybe<Scalars['Int']['input']>;
+  layoutId: Scalars['Int']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13907,6 +14353,12 @@ export type QueryMyCompEntriesArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyContributionHistoryArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryMyDirectoryReportsToReviewArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   includeResolved?: InputMaybe<Scalars['Boolean']['input']>;
@@ -14130,6 +14582,11 @@ export type QuerySearchPlacesArgs = {
 /** Root query type for all read operations. */
 export type QuerySearchPlaylistsArgs = {
   input: SearchPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
+export type QuerySearchReferralCreatorsArgs = {
+  query: Scalars['String']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -14738,6 +15195,111 @@ export type RecordSessionWorkoutInput = {
   sessionId: Scalars['ID']['input'];
   stages: Array<SessionWorkoutStageInput>;
   ticks: Array<SessionWorkoutTickInput>;
+};
+
+export type ReferralAccount = {
+  __typename?: 'ReferralAccount';
+  displayName?: Maybe<Scalars['String']['output']>;
+  email: Scalars['String']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralBonus = {
+  __typename?: 'ReferralBonus';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  occurrence: Scalars['Int']['output'];
+  paidAt?: Maybe<Scalars['String']['output']>;
+  reason?: Maybe<Scalars['String']['output']>;
+  reference?: Maybe<Scalars['String']['output']>;
+  ruleId: Scalars['ID']['output'];
+  status: Scalars['String']['output'];
+};
+
+export type ReferralCounts = {
+  __typename?: 'ReferralCounts';
+  activation?: Maybe<Scalars['Int']['output']>;
+  contributors?: Maybe<Scalars['Int']['output']>;
+  retention?: Maybe<Scalars['Int']['output']>;
+  signup: Scalars['Int']['output'];
+};
+
+export type ReferralCreator = {
+  __typename?: 'ReferralCreator';
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type ReferralDashboard = {
+  __typename?: 'ReferralDashboard';
+  celebrations: Scalars['Boolean']['output'];
+  /** Whether contributor points are on: show the Community builder bar and its footnote. */
+  contributorPoints: Scalars['Boolean']['output'];
+  counts: ReferralCounts;
+  deals: Array<ReferralDeal>;
+  name: Scalars['String']['output'];
+  reminders: Scalars['Boolean']['output'];
+  username?: Maybe<Scalars['String']['output']>;
+};
+
+export type ReferralDeal = {
+  __typename?: 'ReferralDeal';
+  bonuses: Array<ReferralBonus>;
+  budgetCents: Scalars['Int']['output'];
+  counts: ReferralCounts;
+  currency: Scalars['String']['output'];
+  endsAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  needsReview: Scalars['Int']['output'];
+  rules: Array<ReferralRule>;
+  startsAt: Scalars['String']['output'];
+  status: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralDealInput = {
+  applePageId?: InputMaybe<Scalars['String']['input']>;
+  budgetCents: Scalars['Int']['input'];
+  currency: Scalars['String']['input'];
+  instagram: Scalars['String']['input'];
+  rules: Array<ReferralRuleInput>;
+  shortName?: InputMaybe<Scalars['String']['input']>;
+  startsAt: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+export type ReferralEligibility = {
+  __typename?: 'ReferralEligibility';
+  canClaim: Scalars['Boolean']['output'];
+  deadline: Scalars['String']['output'];
+  dismissed: Scalars['Boolean']['output'];
+};
+
+export type ReferralReviewInput = {
+  bonusId: Scalars['ID']['input'];
+  paidAt?: InputMaybe<Scalars['String']['input']>;
+  reason?: InputMaybe<Scalars['String']['input']>;
+  reference?: InputMaybe<Scalars['String']['input']>;
+  status: Scalars['String']['input'];
+};
+
+export type ReferralRule = {
+  __typename?: 'ReferralRule';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  repeats: Scalars['Int']['output'];
+  target: Scalars['String']['output'];
+  threshold: Scalars['Int']['output'];
+};
+
+export type ReferralRuleInput = {
+  amountCents: Scalars['Int']['input'];
+  repeats: Scalars['Int']['input'];
+  target: Scalars['String']['input'];
+  threshold: Scalars['Int']['input'];
 };
 
 export type RegisterControllerInput = {
@@ -20145,6 +20707,32 @@ export type ClimbStatsHistoryQuery = {
   }>;
 };
 
+export type ClimbVideoNotificationSettingsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type ClimbVideoNotificationSettingsQuery = {
+  __typename?: 'Query';
+  climbVideoNotificationSettings: {
+    __typename?: 'ClimbVideoNotificationSettings';
+    likes: boolean;
+    comments: boolean;
+    commentPushes: boolean;
+  };
+};
+
+export type SetClimbVideoNotificationSettingsMutationVariables = Exact<{
+  input: ClimbVideoNotificationSettingsInput;
+}>;
+
+export type SetClimbVideoNotificationSettingsMutation = {
+  __typename?: 'Mutation';
+  setClimbVideoNotificationSettings: {
+    __typename?: 'ClimbVideoNotificationSettings';
+    likes: boolean;
+    comments: boolean;
+    commentPushes: boolean;
+  };
+};
+
 export type ReportClimbVideoMutationVariables = Exact<{
   id: Scalars['ID']['input'];
   reason: ClimbVideoReportReason;
@@ -20488,6 +21076,69 @@ export type ClimbVideoQuery = {
       seenBy?: ClimbVideoBoardViewers | null;
     } | null;
   } | null;
+};
+
+export type ClimbVideoFeedQueryVariables = Exact<{
+  boardName: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+  angle: Scalars['Int']['input'];
+  first?: InputMaybe<Scalars['Int']['input']>;
+  after?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ClimbVideoFeedQuery = {
+  __typename?: 'Query';
+  climbVideoFeed: {
+    __typename?: 'ClimbVideoFeed';
+    endCursor?: string | null;
+    hasMore: boolean;
+    openForHome: boolean;
+    items: Array<{
+      __typename?: 'ClimbVideoFeedItem';
+      reason: ClimbVideoFeedReason;
+      video: {
+        __typename?: 'ClimbVideo';
+        id: string;
+        boardName: string;
+        climbUuid: string;
+        climbName?: string | null;
+        layoutId?: number | null;
+        difficulty?: string | null;
+        angle: number;
+        isMirror: boolean;
+        state: ClimbVideoState;
+        failure?: ClimbVideoFailure | null;
+        isMine: boolean;
+        postedAt: string;
+        durationMs?: number | null;
+        width?: number | null;
+        height?: number | null;
+        hasAudio?: boolean | null;
+        posterUrl?: string | null;
+        removedReason?: ClimbVideoRemovedReason | null;
+        removedUntil?: string | null;
+        appeal?: ClimbVideoAppeal | null;
+        namesLostBoard: boolean;
+        likeCount: number;
+        viewerLiked: boolean;
+        commentCount: number;
+        climber: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        };
+        board?: {
+          __typename?: 'ClimbVideoBoard';
+          uuid: string;
+          name: string;
+          gymUuid?: string | null;
+          gymName?: string | null;
+          seenBy?: ClimbVideoBoardViewers | null;
+        } | null;
+      };
+    }>;
+  };
 };
 
 export type ClimbVideoPlaybackQueryVariables = Exact<{
@@ -21025,6 +21676,60 @@ export type DisconnectAppMutationVariables = Exact<{
 }>;
 
 export type DisconnectAppMutation = { __typename?: 'Mutation'; disconnectApp: boolean };
+
+export type GetMyContributionStandingQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetMyContributionStandingQuery = {
+  __typename?: 'Query';
+  myContributionStanding?: {
+    __typename?: 'ContributionStanding';
+    lifetimePoints: number;
+    climbingPoints: number;
+    settingPoints: number;
+    helpPoints: number;
+    communityPoints: number;
+    pointsThisMonth: number;
+    rung?: number | null;
+    rungFloor?: number | null;
+    nextRungAt: number;
+    shownOnProfile: boolean;
+  } | null;
+};
+
+export type GetMyContributionHistoryQueryVariables = Exact<{
+  first?: InputMaybe<Scalars['Int']['input']>;
+  after?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type GetMyContributionHistoryQuery = {
+  __typename?: 'Query';
+  myContributionHistory?: {
+    __typename?: 'ContributionHistoryPage';
+    cursor?: string | null;
+    hasMore: boolean;
+    groups: Array<{
+      __typename?: 'ContributionHistoryGroup';
+      period: string;
+      periodKind: ContributionHistoryPeriodKind;
+      kind: ContributionKindGroup;
+      unreadableClimb: boolean;
+      boardType?: string | null;
+      angle?: number | null;
+      count: number;
+      points: number;
+      revoked: boolean;
+      revokeReason?: ContributionHistoryReason | null;
+      climb?: {
+        __typename?: 'ContributionClimbSummary';
+        uuid: string;
+        boardType: string;
+        name?: string | null;
+        frames?: string | null;
+        layoutId: number;
+      } | null;
+    }>;
+  } | null;
+};
 
 export type CreateSessionMutationVariables = Exact<{
   input: CreateSessionInput;
@@ -24329,6 +25034,25 @@ export type PublicClimbRelatedContentQuery = {
   };
 };
 
+export type GetPublicProfileQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+}>;
+
+export type GetPublicProfileQuery = {
+  __typename?: 'Query';
+  publicProfile?: {
+    __typename?: 'PublicUserProfile';
+    id: string;
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    instagramUrl?: string | null;
+    followerCount: number;
+    followingCount: number;
+    isFollowedByMe: boolean;
+    contributionStanding?: { __typename?: 'PublicContributionStanding'; rung: number; lifetimePoints: number } | null;
+  } | null;
+};
+
 export type QaPreviewsQueryVariables = Exact<{
   prNumbers: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
   includeBuilding?: InputMaybe<Scalars['Boolean']['input']>;
@@ -24523,24 +25247,6 @@ export type UnfollowUserMutationVariables = Exact<{
 }>;
 
 export type UnfollowUserMutation = { __typename?: 'Mutation'; unfollowUser: boolean };
-
-export type GetPublicProfileQueryVariables = Exact<{
-  userId: Scalars['ID']['input'];
-}>;
-
-export type GetPublicProfileQuery = {
-  __typename?: 'Query';
-  publicProfile?: {
-    __typename?: 'PublicUserProfile';
-    id: string;
-    displayName?: string | null;
-    avatarUrl?: string | null;
-    instagramUrl?: string | null;
-    followerCount: number;
-    followingCount: number;
-    isFollowedByMe: boolean;
-  } | null;
-};
 
 export type GetFollowersQueryVariables = Exact<{
   input: FollowListInput;
@@ -28624,6 +29330,80 @@ export const ClimbStatsHistoryDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbStatsHistoryQuery, ClimbStatsHistoryQueryVariables>;
+export const ClimbVideoNotificationSettingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoNotificationSettings' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoNotificationSettings' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'likes' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'comments' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentPushes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoNotificationSettingsQuery, ClimbVideoNotificationSettingsQueryVariables>;
+export const SetClimbVideoNotificationSettingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoNotificationSettings' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoNotificationSettingsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoNotificationSettings' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'likes' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'comments' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentPushes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  SetClimbVideoNotificationSettingsMutation,
+  SetClimbVideoNotificationSettingsMutationVariables
+>;
 export const ReportClimbVideoDocument = {
   kind: 'Document',
   definitions: [
@@ -29563,6 +30343,165 @@ export const ClimbVideoDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbVideoQuery, ClimbVideoQueryVariables>;
+export const ClimbVideoFeedDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoFeed' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'layoutId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoFeed' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardName' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'layoutId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'layoutId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'after' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'video' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+                        },
+                      },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'endCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'openForHome' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoFeedQuery, ClimbVideoFeedQueryVariables>;
 export const ClimbVideoPlaybackDocument = {
   kind: 'Document',
   definitions: [
@@ -31102,6 +32041,123 @@ export const DisconnectAppDocument = {
     },
   ],
 } as unknown as DocumentNode<DisconnectAppMutation, DisconnectAppMutationVariables>;
+export const GetMyContributionStandingDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyContributionStanding' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myContributionStanding' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'climbingPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'settingPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'helpPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'communityPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pointsThisMonth' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rungFloor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextRungAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'shownOnProfile' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyContributionStandingQuery, GetMyContributionStandingQueryVariables>;
+export const GetMyContributionHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyContributionHistory' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myContributionHistory' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'after' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'groups' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'period' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodKind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'kind' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'climb' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'unreadableClimb' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'points' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revoked' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revokeReason' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyContributionHistoryQuery, GetMyContributionHistoryQueryVariables>;
 export const CreateSessionDocument = {
   kind: 'Document',
   definitions: [
@@ -39458,6 +40514,62 @@ export const PublicClimbRelatedContentDocument = {
     },
   ],
 } as unknown as DocumentNode<PublicClimbRelatedContentQuery, PublicClimbRelatedContentQueryVariables>;
+export const GetPublicProfileDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetPublicProfile' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'publicProfile' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'instagramUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'followingCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'contributionStanding' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetPublicProfileQuery, GetPublicProfileQueryVariables>;
 export const QaPreviewsDocument = {
   kind: 'Document',
   definitions: [
@@ -40002,51 +41114,6 @@ export const UnfollowUserDocument = {
     },
   ],
 } as unknown as DocumentNode<UnfollowUserMutation, UnfollowUserMutationVariables>;
-export const GetPublicProfileDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'GetPublicProfile' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'publicProfile' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'userId' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'instagramUrl' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'followingCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<GetPublicProfileQuery, GetPublicProfileQueryVariables>;
 export const GetFollowersDocument = {
   kind: 'Document',
   definitions: [

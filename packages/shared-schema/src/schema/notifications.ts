@@ -49,6 +49,7 @@ export const notificationsTypeDefs = /* GraphQL */ `
     logbook_import_arrived
     # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
     year_recap_ready
+    referral_milestone
   }
 
   """
@@ -71,6 +72,13 @@ export const notificationsTypeDefs = /* GraphQL */ `
     entityId: String
     "Preview of comment body (for comment notifications)"
     commentBody: String
+    """
+    The comment this is about, so an app can open the thread at it. Only for a comment
+    or a reply on a climb_video. entityId is the video.
+    """
+    commentUuid: ID
+    "The comment that a reply answers. Null for a comment that is no reply."
+    parentCommentUuid: ID
     "Name of the climb (for climb-related notifications)"
     climbName: String
     "UUID of the climb (for navigation)"
@@ -140,6 +148,13 @@ export const notificationsTypeDefs = /* GraphQL */ `
     actors: [GroupedNotificationActor!]!
     "Preview of comment body"
     commentBody: String
+    """
+    The newest comment in the group, so an app can open the thread at it. Only for
+    comments and replies on a climb_video. entityId is the video.
+    """
+    commentUuid: ID
+    "The comment that a reply answers. Null for a comment that is no reply."
+    parentCommentUuid: ID
     "Climb name"
     climbName: String
     "Climb UUID"

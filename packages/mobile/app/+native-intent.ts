@@ -1,3 +1,4 @@
+import { recordReferralUrl } from '../src/lib/referrals/invitation';
 import { deferConsentDestination } from '../src/lib/consent-navigation';
 import { getShareExtensionKey } from 'expo-share-intent';
 import { isLegacyPreviewLink } from '../src/lib/legacy-preview-link';
@@ -15,9 +16,10 @@ import { isShortLinkHost, shortLinkRoute } from '../src/lib/routing/short-link-r
 // unchanged and the provider handles it the same way.
 
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
-  if (isShortLinkHost(path)) {
+  const invitation = recordReferralUrl(path);
+  if (invitation || isShortLinkHost(path)) {
     // Never pass an invalid short link through as an ordinary board slug.
-    const route = shortLinkRoute(path) ?? '/shared/invalid/link';
+    const route = invitation ? '/referrals' : (shortLinkRoute(path) ?? '/shared/invalid/link');
     if (deferConsentDestination(route)) {
       return initial ? '/' : '';
     }

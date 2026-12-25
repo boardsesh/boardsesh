@@ -24,6 +24,7 @@ import { enqueueOn } from './job-queue';
 import { NOTIFICATION_DELIVERY_LOCK_SEED } from './notification-locks';
 import { requireBoardEditAccess } from '../graphql/resolvers/social/boards';
 import { pubsub } from '../pubsub';
+import { videoCommentPushTarget } from './hosted-beta/comment-push';
 import { feedbackReplyCopy, feedbackReplyTarget } from './feedback-notifications';
 import {
   directoryReportPushCopy,
@@ -36,6 +37,7 @@ import { safeExpoPushError, type PushDeliveryDiagnostic } from './notification-p
 import { logger } from '../utils/logger';
 import { logbookArrivalPushTarget } from './logbook-import/arrival-sweep';
 import { yearRecapPushTarget } from './year-recap-push/push';
+import { referralContributorsShown, referralPushTarget } from './referrals/push';
 import english from '@boardsesh/i18n/locales/en-US/notifications.json';
 import spanish from '@boardsesh/i18n/locales/es/notifications.json';
 import french from '@boardsesh/i18n/locales/fr/notifications.json';
@@ -233,6 +235,8 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
     // before the Expo call below, so a slow push never stalls wall edits. Only
     // this delivery's lock is held across the HTTP request.
     let skipReason: 'device_unavailable' | 'target_unavailable' = 'target_unavailable';
+    // Can wait on PostHog, so asked here, under only this delivery's lock (referrals/push.ts).
+    const contributors = await referralContributorsShown(transaction, delivery.notificationUuid, delivery.recipientId);
     const target = await db.transaction(async (validation) => {
       const [device] = await validation
         .select({ installationId: notificationDevices.installationId })
@@ -317,6 +321,15 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
       if (notice?.type === 'year_recap_ready') {
         // Rechecked on every attempt too: the flag, the climber, a year with a story.
         return yearRecapPushTarget(delivery.notificationUuid, delivery.recipientId, delivery.locale, validation);
+      }
+      if (notice?.type === 'referral_milestone') {
+        return referralPushTarget(delivery.notificationUuid, delivery.recipientId, delivery.locale, validation, {
+          contributors,
+        });
+      }
+      if (notice?.type === 'comment_on_climb_video' || notice?.type === 'comment_reply') {
+        // Null for a reply on anything but a video: those are in the inbox only.
+        return videoCommentPushTarget(delivery, validation);
       }
       if (notice?.type !== 'spray_wall_detection_completed') {
         return null;

@@ -1,6 +1,6 @@
-import { and, eq, exists, inArray, isNull, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, isNull, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
-import { notBlockedCondition } from '@boardsesh/db/queries';
+import { climbVideoEntityId, notBlockedCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 
 // Predicate construction must not depend on a database connection or its mocks.
@@ -9,9 +9,8 @@ const queryBuilder = new QueryBuilder();
 /**
  * Notification types the feed's default visibility rule (the last branch of
  * `notificationPrivacyCondition`) never matches. The first four have their
- * own rule above it. `logbook_import_arrived` and `year_recap_ready` have none,
- * so they never show: their rows exist only for a push's deliveries
- * (services/logbook-import/arrival-sweep.ts, services/year-recap-push/sweep.ts).
+ * own rule above it. Logbook arrival, yearly recap and referral milestones
+ * have none. Their rows exist only for a push's deliveries.
  * Their missing entity type already fails the default rule; listing them here
  * keeps them out if that rule changes, and out of the unread count.
  */
@@ -22,6 +21,7 @@ export const NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE = [
   'board_access_approved',
   'logbook_import_arrived',
   'year_recap_ready',
+  'referral_milestone',
 ] as const;
 
 /**
@@ -46,6 +46,23 @@ export const REPORT_ANSWER_NOTICE_TYPES = [
   'beta_link_report_taken_off',
   'beta_link_report_left_on',
 ] as const;
+
+/**
+ * The types that hang off a comment thread. Clients open the thread for these rather
+ * than a climb, so they need `threadEntityType`/`threadEntityId`.
+ */
+export const THREAD_NOTICE_TYPES: readonly string[] = [
+  'comment_reply',
+  'comment_on_tick',
+  'comment_on_climb',
+  'comment_on_session',
+  'comment_on_playlist',
+  'comment_on_board',
+  'comment_on_gym',
+  'comment_on_climb_video',
+  'vote_on_tick',
+  'vote_on_comment',
+];
 
 /**
  * Notifications that show to whoever they were sent to: there is no item with an audience to ask.
@@ -116,7 +133,7 @@ export function boardAccessNoticeCondition(sent: SentAboutEntity, viewerId: stri
  * deleted their account. The row stays, so liking again shows it again as it was, read
  * or not, and nobody writes a second one.
  */
-export function likeStandsCondition(sent: SentAboutEntity) {
+function likeStandsCondition(sent: SentAboutEntity) {
   const like = alias(schema.votes, 'privacy_notification_like');
   return or(
     ne(sent.type, 'vote_on_climb_video'),
@@ -135,3 +152,45 @@ export function likeStandsCondition(sent: SentAboutEntity) {
     ),
   );
 }
+
+/**
+ * False for a notice about a comment on a video once there is no such comment to open:
+ * it was removed, it answered one that is gone, or the video is hidden or taken down.
+ * Any other notice passes.
+ */
+function videoCommentStandsCondition(sent: SentAboutEntity & { commentId: SQLWrapper }) {
+  const comment = alias(schema.comments, 'privacy_notification_video_comment');
+  const answered = alias(schema.comments, 'privacy_notification_answered_comment');
+  const video = alias(schema.hostedBetaVideos, 'privacy_notification_commented_video');
+  return or(
+    and(
+      ne(sent.type, 'comment_on_climb_video'),
+      or(ne(sent.type, 'comment_reply'), sql`${sent.entityType}::text IS DISTINCT FROM 'climb_video'`),
+    ),
+    and(
+      exists(
+        queryBuilder
+          .select({ id: comment.id })
+          .from(comment)
+          .leftJoin(answered, eq(answered.id, comment.parentCommentId))
+          .where(
+            and(
+              eq(comment.id, sent.commentId),
+              isNull(comment.deletedAt),
+              or(isNull(comment.parentCommentId), isNotNull(answered.id)),
+            ),
+          ),
+      ),
+      exists(
+        queryBuilder
+          .select({ id: video.id })
+          .from(video)
+          .where(and(eq(video.id, climbVideoEntityId(sent.entityId)), isNull(video.hiddenAt))),
+      ),
+    ),
+  );
+}
+
+/** What a like or a comment told of is still there. True for everything else. */
+export const socialNoticeStandsCondition = (sent: SentAboutEntity & { commentId: SQLWrapper }) =>
+  and(likeStandsCondition(sent), videoCommentStandsCondition(sent));

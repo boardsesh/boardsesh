@@ -1,3 +1,4 @@
+import { referralTypeDefs } from './referrals';
 import { instagramArtworkTypeDefs } from './instagram-artwork';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
@@ -38,6 +39,7 @@ import { qaTypeDefs } from './qa';
 import { hostedBetaTypeDefs } from './hosted-beta';
 import { climbVideosTypeDefs } from './climb-videos';
 import { climbVideoReportsTypeDefs } from './climb-video-reports';
+import { climbVideoNotificationsTypeDefs } from './climb-video-notifications';
 import { climbVideoWatchesTypeDefs } from './climb-video-watches';
 import { climberReportsTypeDefs } from './climber-reports';
 import { betaLinkReportsTypeDefs } from './beta-link-reports';
@@ -76,8 +78,10 @@ import { compLiveTypeDefs } from './comp-live';
 import { compEntriesTypeDefs } from './comp-entries';
 import { boardSetupSourceTypeDefs } from './board-setup-source';
 import { gymPicksTypeDefs } from './gym-picks';
+import { contributionsTypeDefs } from './contributions';
 
 export const typeDefs = [
+  referralTypeDefs,
   offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,
@@ -115,6 +119,7 @@ export const typeDefs = [
   climbVideosTypeDefs,
   climbVideoReportsTypeDefs,
   climbVideoWatchesTypeDefs,
+  climbVideoNotificationsTypeDefs,
   climberReportsTypeDefs,
   betaLinkReportsTypeDefs,
   commentReportsTypeDefs,
@@ -158,4 +163,5 @@ export const typeDefs = [
   compEntriesTypeDefs,
   gymPicksTypeDefs,
   boardSetupSourceTypeDefs,
+  contributionsTypeDefs,
 ];

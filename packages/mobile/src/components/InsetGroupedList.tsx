@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { Card } from './Card';
 import { useTheme } from '../providers/theme-provider';
 import { cardCorners, spacing } from '../theme/tokens';
-import { ART_SLOTS, ROW_ART_GAP, ROW_GUTTER, artRowTextStart, type ArtSize } from './art-slot';
+import { ART_SLOTS, ROW_ART_GAP, ROW_GUTTER, type ArtSize } from './art-slot';
+import { SEPARATOR_INSETS } from './InsetGroupedCell';
 
 /**
  * The parts of an inset-grouped row, for a row that is not an `ArtRow` (a timer,
@@ -42,13 +43,6 @@ export type InsetGroupedListProps = {
   separatorInset?: ArtSize | 'gutter';
   testID?: string;
 };
-
-const SEPARATOR_INSETS = {
-  compact: artRowTextStart('compact'),
-  regular: artRowTextStart('regular'),
-  large: artRowTextStart('large'),
-  gutter: ROW_GUTTER,
-} as const satisfies Record<ArtSize | 'gutter', number>;
 
 /**
  * An inset-grouped card of rows (HIG Lists and tables, "inset grouped"): the

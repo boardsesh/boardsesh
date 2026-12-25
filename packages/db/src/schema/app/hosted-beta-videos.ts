@@ -81,6 +81,11 @@ export const hostedBetaVideos = pgTable(
     index('hosted_beta_videos_owner_idx').on(table.userId, table.boardName, table.climbUuid),
     index('hosted_beta_videos_climb_idx').on(table.boardName, table.climbUuid),
     index('hosted_beta_videos_cleanup_idx').on(table.cleanupAfter),
+    // The newest on one type of board, for the feed across climbs. `nullsFirst` is what a
+    // plain DESC means in a query, and only the same order saves the sort.
+    index('hosted_beta_videos_feed_idx')
+      .on(table.boardName, table.postedAt.desc().nullsFirst(), table.id.desc().nullsFirst())
+      .where(sql`${table.postedAt} IS NOT NULL AND ${table.status} = 'READY' AND ${table.hiddenAt} IS NULL`),
     // Only posted videos still on their way, which the sweep looks for every minute.
     index('hosted_beta_videos_unsettled_idx')
       .on(table.postedAt)
