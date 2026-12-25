@@ -12,9 +12,12 @@ import { useSpokenPlace } from './use-spoken-place';
 
 /** For both videos while lining up: plays the match, and gets close to the next move or back to an earlier one. */
 export function LineUpScrubber({
-  lineUp: { at, course, clashes, playhead, isPlaying, togglePlay, seekBoth, onHold },
+  lineUp: { at, course, clashes, playhead, isPlaying, togglePlay, seekBoth, goToMove, onHold },
 }: {
-  lineUp: Pick<LineUp, 'at' | 'course' | 'clashes' | 'playhead' | 'isPlaying' | 'togglePlay' | 'seekBoth' | 'onHold'>;
+  lineUp: Pick<
+    LineUp,
+    'at' | 'course' | 'clashes' | 'playhead' | 'isPlaying' | 'togglePlay' | 'seekBoth' | 'goToMove' | 'onHold'
+  >;
 }) {
   const { t } = useTranslation('video');
   const sought = useRef<number | null>(null);
@@ -59,6 +62,8 @@ export function LineUpScrubber({
           onGrab={grab}
           onSeek={seek}
           onRelease={release}
+          // The same as a number on a strip, which leaves an unsaved match behind.
+          onDot={goToMove}
           accessibilityLabel={t('lineUp.bothVideos')}
           clashes={clashes}
           spoken={spoken}
