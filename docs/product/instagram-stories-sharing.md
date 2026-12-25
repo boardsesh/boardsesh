@@ -79,6 +79,35 @@ Instagram has opened, for the reason above. A large video that was made smaller 
 Instagram. Any other copy that takes longer than a second shows how far it is. See
 [Posting a video from a climb](../operations/hosted-beta.md#posting-a-video-from-a-climb).
 
+A video that starts in the phone’s photos can come in from there. See
+[Sharing a video to Boardsesh](#sharing-a-video-to-boardsesh).
+
+## Sharing a video to Boardsesh
+
+Links and text shared to Boardsesh open `/share-beta`, as before. One video opens **Which climb?** (`/share-video`, #9081), and a tap on a climb there opens the [Post screen](../operations/hosted-beta.md#posting-a-video-from-a-climb) with it.
+
+- **It can’t hide behind a flag.** Boardsesh is in everyone’s share sheet from the first store build with it, so that build waits until posting is open to all.
+- **What it suggests.** The video’s first frame is on top. Under it is the climb that was logged closest to when the video was filmed, up to 12 hours before or after, then the rest of the climber’s logbook, newest first. Tries count as much as sends, because people film their projects. A search covers the logbook and every climb on their boards, routes included. Both come a page at a time, with a row that gets the next one. The search takes 50 boards, the most the server gives at once. Without a signal it covers the boards they downloaded. Somebody without a board is told to add one first. The time comes from the file: the iPhone’s own date with its time zone, else the date in the video’s header, which is UTC. Many apps make a new file for a share, so a header date from the last 3 minutes doesn’t count. Without a time the newest log is on top and nothing is said about a match.
+- **One row for a climb.** However often they logged it at one angle, it is there once, with their last log of it. The one on top has the log from when the video was filmed instead. When they tried it and sent it within 12 hours, the row has the send. When they sent it on another day and only tried it since, the row has the last try and reads “Project”, as in the Logbook.
+- **Who can watch.** A log doesn’t say whether its climb is a draft or was hidden, so the Post screen looks the climb up. Until it knows, it doesn’t say that everyone can watch.
+- **One at a time.** For several videos, or a video among photos, the screen says that each goes on its own climb. On Android the share sheet doesn’t offer Boardsesh for more than one.
+- **Who can’t post** gets [Compare tries](compare-tries.md) and a reel link instead, on the climb they pick. So does somebody whose video isn’t [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only), after hearing why it can’t be posted: Compare takes any shape. Signed out, too large (over 4 GB), a full phone, no signal, a file that won’t open and a video of 0 seconds each have their own words.
+- **Signed out** the sign-in screen says that a video is waiting. It opens after signing in, for up to an hour.
+- **Work that is open stays.** The screen goes on top of a Post screen or an editor with changes in it, and those are there after it closes. A second share while Which climb? is open takes the place of the first. An upload that runs has its own copy and is not touched.
+
+### Where the file goes
+
+The path and the name of a shared video never reach a route, a log, Sentry or PostHog. The route has an id that only means something to the running app.
+
+1. **iPhone.** The share extension copies the file to `shared-videos` in the app group, after it checks the size and leaves 100 MB free. It opens no frame, because iOS stops an extension at about 120 MB of memory. When another app sends words along with a video, only the video goes, even if there is a link in the words. With a link of its own next to it, the last of the two counts, as in expo-share-intent itself. The app moves the file to `boardsesh-shared-videos` in its own cache, which takes no extra room. What isn’t collected goes with the next share or the next start.
+2. **Android.** The app gets an address and a size, and copies the file to the same folder at once, in the background. The other app can take its permission back when the activity ends. When that app doesn’t say how large the video is, the app only checks that 250 MB fits. It then copies the whole file, however large that is, and refuses it afterwards if it is over 4 GB. A copy can’t be stopped halfway.
+3. **Until its screen opens** the file’s name starts with `waiting-`. Android can close the app while somebody signs in, and an update can start it over once the copy is done. The next start picks the newest one up, up to an hour old, and deletes the rest. A file on its way in is called `taking-` until all of it is there. When Android closes the app during that copy, the video is gone, and the next start opens the same screen to ask the climber to share it again. An update never does that: it waits for the next start when a share started the app, or while a video is being copied (`skipped_share` in [mobile-ota-updates.md](../operations/mobile-ota-updates.md#what-a-launch-runs)).
+4. **After that** the video goes when the climber closes the screen, posts it, adds a link, signs out or changes account. Compare takes the file over. The Post screen only borrows it, so Cancel there leads back to Which climb? with the same video.
+
+Android can close the app and keep its task. That task then starts the app again with the intent it was first opened with, or hands over a new share before the app’s JavaScript runs. A new font size or language, or the developer option Don’t keep activities, does the same to the activity alone. `with-android-share-intent.js` changes `MainActivity` for all of these: a share that the app was first opened with is dropped, and a new one is kept until it can be passed on. Whoever passes it on takes it out, so no share is handled twice. This goes for shared links too. When the task was finished, there is no saved state to tell by. For that case the patch skips a video when the app is opened from Recents.
+
+The code is in `packages/mobile/src/lib/share-video/` and `packages/mobile/src/components/share-video/`. `vp run mobile:ios-shots -- --story which-climb--match` draws the screen without an account.
+
 ## Full-screen cards
 
 Give each type of share its own portrait layout with the [dark violet Boardsesh palette](../design/ai-design-guidelines.md), large type and a prominent diagram or chart. Keep the visual sticker’s stats and add the details below.
@@ -134,6 +163,8 @@ Deploy the GraphQL fields before the native release. The app retries session and
 Build new iOS and Android binaries to include the Expo module, editor discovery and Photos permissions. The public Meta app ID defaults to the existing Boardsesh app and can be overridden with `EXPO_PUBLIC_INSTAGRAM_APP_ID`. Direct Stories omit the wordmark. Reels, copied stickers and saved images include it. The sheet is localized in the six app languages. Exported labels use English, matching existing recap artwork.
 
 The phone requests a fresh image before each handoff, including after picking a video. Image and clip files stay in app cache only for handoff. On Android the receiving editor can open them while Boardsesh is backgrounded and for 60 seconds after it returns. The picker cleanup only targets its temporary copies.
+
+**Sharing a video in needs a store build.** The Android intent filter, the change to `MainActivity`, the iOS activation rule and `patches/expo-share-intent@9.0.0.patch` are native, so an older build never offers Boardsesh for a video, also after an OTA update. The patch replaces what expo-share-intent does with a video on both platforms, and keeps the iPhone app from crashing when a link and a video follow each other. `vp run check:mobile-patches` fails when an upgrade drops it, and `shared-video-limits.test.ts` keeps its limits equal to the app’s.
 
 ### Native methods
 
@@ -196,6 +227,8 @@ The Swift tests run on a Mac without a simulator, and the Android tests run with
 - For all six content types, compare the card and each available sticker with the selected item. Check the climb angle, board holds, grade format and recap period where relevant.
 - Save a card and each sticker style. Copy Board and Text stickers and paste each over a clip in an editor with PNG paste support. Check that the Boardsesh name is legible and the PNGs retain transparency over light and dark footage.
 - Check a private crew recap with a hidden participant. Verify the totals, silhouette and absence of names. Revoke access and confirm that the former participant cannot create another export.
+- Share a video from Photos and from Google Photos, with the app closed and with it open. Try a 4K one over 250 MB (it is made smaller when you post it), an iCloud one that isn’t on the phone, and the same one twice. Share an Instagram link after that: it still opens the beta sheet.
+- Share a video while the editor has changes in it, while an upload runs and while signed out. Nothing that was open is lost.
 - Try sharing offline. Keep available link actions usable and let the climber retry artwork generation after reconnecting.
 
 ## Deferred

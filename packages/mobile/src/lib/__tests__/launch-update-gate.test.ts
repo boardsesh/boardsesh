@@ -22,7 +22,6 @@ import {
   resolveLaunchUpdateProfile,
   resolveLaunchUpdateStage,
   resolveLaunchUpdateTrigger,
-  runExplicitUpdateCheck,
   settleLaunchUpdate,
   shouldMarkFirstLaunchHandled,
   shouldTakeOverFromSplash,
@@ -93,6 +92,7 @@ function decide(overrides: Partial<LaunchUpdateDecisionInput> = {}) {
     checkCapExpired: false,
     capExpired: false,
     deviceOffline: false,
+    hasShare: false,
     runningUpdateId: RUNNING_UPDATE_ID,
     isEmbeddedLaunch: true,
     explicitCheck: 'not_needed',
@@ -199,6 +199,11 @@ describe('shouldMarkFirstLaunchHandled', () => {
   it('leaves an offline first launch unmarked so the next launch tries again', () => {
     expect(shouldMarkFirstLaunchHandled('fresh_install', 'offline')).toBe(false);
     expect(shouldMarkFirstLaunchHandled('binary_update', 'offline')).toBe(false);
+  });
+
+  it('leaves a first launch that a share started unmarked: it did not wait for anything', () => {
+    expect(shouldMarkFirstLaunchHandled('fresh_install', 'skipped_share')).toBe(false);
+    expect(shouldMarkFirstLaunchHandled('binary_update', 'skipped_share')).toBe(false);
   });
 
   it.each<LaunchUpdateOutcome>(['updated', 'timed_out', 'failed', 'offline', 'nothing_newer', 'skipped_failed_update'])(
@@ -334,6 +339,13 @@ describe('decideLaunchUpdateStep', () => {
       outcome: 'offline',
       phase: 'none',
     });
+  });
+
+  it('opens the app for a share, whatever the update is doing', () => {
+    const opened = { step: 'release', outcome: 'skipped_share' };
+    expect(decide({ hasShare: true })).toEqual({ ...opened, phase: 'download' });
+    expect(decide({ hasShare: true, updates: CHECKING })).toEqual({ ...opened, phase: 'check' });
+    expect(decide({ hasShare: true, updates: PENDING })).toEqual({ ...opened, phase: 'download' });
   });
 
   it('reloads onto a downloaded update, naming the target', () => {
@@ -570,62 +582,6 @@ describe('the stale-override explicit check', () => {
       outcome: 'timed_out',
       phase: 'download',
     });
-  });
-});
-
-describe('runExplicitUpdateCheck', () => {
-  function checkDeps(
-    check: { isAvailable: boolean; isRollBackToEmbedded: boolean },
-    fetched: { isNew: boolean; isRollBackToEmbedded: boolean; manifest?: { id?: string } } = {
-      isNew: true,
-      isRollBackToEmbedded: false,
-      manifest: { id: 'fetched-update' },
-    },
-  ) {
-    return {
-      checkForUpdate: vi.fn().mockResolvedValue(check),
-      fetchUpdate: vi.fn().mockResolvedValue(fetched),
-      isEmbeddedLaunch: true,
-    };
-  }
-
-  it('checks, then fetches what the check found', async () => {
-    const deps = checkDeps({ isAvailable: true, isRollBackToEmbedded: false });
-
-    await expect(runExplicitUpdateCheck(deps)).resolves.toEqual({ status: 'fetched', updateId: 'fetched-update' });
-    expect(deps.fetchUpdate).toHaveBeenCalledOnce();
-  });
-
-  it('does not fetch when the server has nothing newer', async () => {
-    const deps = checkDeps({ isAvailable: false, isRollBackToEmbedded: false });
-
-    await expect(runExplicitUpdateCheck(deps)).resolves.toEqual({ status: 'nothing' });
-    expect(deps.fetchUpdate).not.toHaveBeenCalled();
-  });
-
-  it('treats a rollback directive as nothing while the embedded bundle is running', async () => {
-    const deps = checkDeps(
-      { isAvailable: false, isRollBackToEmbedded: true },
-      { isNew: false, isRollBackToEmbedded: true },
-    );
-
-    await expect(runExplicitUpdateCheck(deps)).resolves.toEqual({ status: 'nothing' });
-    await expect(runExplicitUpdateCheck({ ...deps, isEmbeddedLaunch: false })).resolves.toEqual({
-      status: 'fetched',
-      updateId: null,
-    });
-  });
-
-  it('resolves failed, with the error, when the check or the fetch throws', async () => {
-    const checkFailure = new Error('manifest request failed');
-    const failingCheck = { ...checkDeps({ isAvailable: true, isRollBackToEmbedded: false }) };
-    failingCheck.checkForUpdate.mockRejectedValueOnce(checkFailure);
-    await expect(runExplicitUpdateCheck(failingCheck)).resolves.toEqual({ status: 'failed', error: checkFailure });
-
-    const fetchFailure = new Error('asset download failed');
-    const failingFetch = checkDeps({ isAvailable: true, isRollBackToEmbedded: false });
-    failingFetch.fetchUpdate.mockRejectedValueOnce(fetchFailure);
-    await expect(runExplicitUpdateCheck(failingFetch)).resolves.toEqual({ status: 'failed', error: fetchFailure });
   });
 });
 

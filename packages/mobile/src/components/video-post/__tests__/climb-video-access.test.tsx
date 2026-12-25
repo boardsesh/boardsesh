@@ -71,8 +71,9 @@ const ACCESS: ClimbVideoAccess = {
   rulesVersion: 2,
   postingStopped: false,
 };
-const NOTHING = { ...NO_ACCESS, isAsking: false };
-const EVERYTHING = { ...ACCESS, isAsking: false };
+const NOTHING = { ...NO_ACCESS, isAsking: false, isKnown: true };
+const EVERYTHING = { ...ACCESS, isAsking: false, isKnown: true };
+const ASKING = { ...NOTHING, isAsking: true, isKnown: false };
 function ask() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -108,7 +109,7 @@ afterEach(cleanup);
 describe('useClimbVideoAccess', () => {
   it('is what the server says, and nothing until it has said it', async () => {
     const { result } = ask();
-    expect(result.current).toEqual({ ...NOTHING, isAsking: true });
+    expect(result.current).toEqual(ASKING);
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
   });
 
@@ -134,7 +135,7 @@ describe('useClimbVideoAccess', () => {
       phone.account = 'kim';
       phone.changed();
     });
-    expect(result.current).toEqual({ ...NOTHING, isAsking: true });
+    expect(result.current).toEqual(ASKING);
     await waitFor(() => expect(phone.asked).toBe(2));
     await waitFor(() => expect(result.current).toEqual(NOTHING));
   });
@@ -174,11 +175,11 @@ describe('useClimbVideoAccess', () => {
     ['another account', () => (phone.account = 'kim')],
     ['the same one after a sign-out', clearAccountScopedCaches],
     ['a record it can not read', () => phone.kept.set('access', '{')],
-  ])('keeps nothing for %s', async (_who, change) => {
+  ])('keeps nothing for %s, and says that nobody knows', async (_who, change) => {
     const { result } = ask();
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
     cleanup();
     change();
-    expect(await startWithoutSignal()).toEqual(NOTHING);
+    expect(await startWithoutSignal()).toEqual({ ...NOTHING, isKnown: false });
   });
 });

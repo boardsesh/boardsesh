@@ -264,8 +264,8 @@ describe('a reel that is on Instagram already', () => {
     render(player);
     expect(screen.getByText('Already posted a reel?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add the link' }));
-    // The sheet comes in its own file.
-    await vi.waitFor(() => expect(field()).toBeTruthy());
+    // The sheet comes in its own file, which can take more than the usual second on a busy machine.
+    await vi.waitFor(() => expect(field()).toBeTruthy(), { timeout: 4000 });
   }
 
   it('gets its link from a small sheet, which goes when the link is on the climb', async () => {

@@ -110,6 +110,7 @@ vi.mock('../use-reel-handoff', () => ({
   useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
   useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
 }));
+vi.mock('../use-is-hidden', () => ({ useIsHidden: ({ isHidden }: { isHidden: boolean | null }) => isHidden }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: phone.askRules, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: (to: unknown) => phone.links.push(to), sheet: null, isAdded: false }),

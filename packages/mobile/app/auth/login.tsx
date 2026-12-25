@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS, loginProviderProperties } from '@boardsesh/analytics';
 import { requestSignInVerification, type VerificationDelivery } from '../../src/lib/sign-in-verification';
+import { WaitingVideoLine } from '../../src/components/share-video/WaitingVideoLine';
 import { EmailVerificationStep } from '../../src/components/auth/EmailVerificationStep';
 import { classifyNativeAuthFailureReason } from '../../src/lib/native-auth-analytics';
 import { formatDurationMinutes } from '../../src/lib/format-duration-minutes';
@@ -199,6 +200,7 @@ export default function LoginScreen() {
             {t('nativeStart.taglineDetail')}
           </Text>
         </View>
+        <WaitingVideoLine />
 
         {/* Apple and Google first: they are about 80% of sign-ins, and one tap
             covers new and returning climbers alike. Email stays open below. */}

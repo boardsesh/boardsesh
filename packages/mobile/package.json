@@ -163,6 +163,7 @@
         "expo-modules-core",
         "expo-app-metrics",
         "expo-observe",
+        "expo-share-intent",
         "posthog-react-native-session-replay"
       ],
       "exclude": [

@@ -36,7 +36,6 @@ import {
   launchUpdateStateFromContext,
   prepareLaunchUpdateGate,
   resolveLaunchUpdateStage,
-  runExplicitUpdateCheck,
   settleLaunchUpdate,
   shouldTakeOverFromSplash,
   type ExplicitUpdateCheckStatus,
@@ -47,6 +46,9 @@ import {
   type LaunchUpdateTerminalDecision,
   type LaunchUpdateTrigger,
 } from './launch-update-gate';
+import { runExplicitUpdateCheck } from './launch-update-explicit-check';
+import { wasLaunchedInBackground, wasStartedByShare } from './launch-cause';
+import { isCopyingSharedVideo } from './share-video/shared-video-store';
 import { runChannelOverrideCleanupOnce } from './ota-channel-override-cleanup-run';
 import { buildOtaLaunchUpdateProperties } from './ota-telemetry';
 import { getPreference, removePreference, setPreference } from './preference-store';
@@ -109,6 +111,8 @@ let explicitFetchedUpdateId: string | null = null;
 let checkCapExpired = false;
 let capExpired = false;
 let authReady = false;
+// Read at gate start as well: Android cannot tell any more once the share has been asked for.
+let startedByShare = false;
 let splashWindowElapsed = false;
 let placeholderTookOver = false;
 let placeholderPainted = false;
@@ -129,21 +133,6 @@ let reloadOutstandingTimer: ReturnType<typeof setTimeout> | null = null;
 let previousReloadOutlivedGrace: boolean | null = null;
 const timers = new Set<ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
-
-/**
- * Only iOS starts this React root without UI (a LiveActivityIntent launch), and
- * it reports that as `background`. Android reports `background` until its
- * activity resumes even on an ordinary launch, so it never counts there.
- *
- * iOS reads `UIApplication.applicationState` when the AppState module is first
- * touched, and an ordinary foreground launch can in principle still be in
- * `background` or `inactive` that early. `inactive` is treated as foreground.
- * A `background` read skips the gate, and leaves a breadcrumb so a foreground
- * launch misread this way is visible rather than silent.
- */
-function wasLaunchedInBackground(): boolean {
-  return Platform.OS === 'ios' && AppState.currentState === 'background';
-}
 
 /** The newest context we know of: the module's live one, or a later event's. */
 function readLatestContext(): NativeContext {
@@ -372,6 +361,10 @@ function settle(decision: LaunchUpdateTerminalDecision, prepared: GatePreparatio
             if (isDatabaseInitAttemptRunning()) {
               throw new Error('A database setup attempt was running at restart.');
             }
+            // Shared since the decision, so this restart would lose it.
+            if (wasStartedByShare() || isCopyingSharedVideo()) {
+              throw new Error('Another app shared something just before the restart.');
+            }
             onStarted();
             return Updates.reloadAsync();
           });
@@ -481,6 +474,7 @@ function evaluate(): void {
       checkCapExpired,
       capExpired,
       deviceOffline: preparation.deviceOffline,
+      hasShare: startedByShare || wasStartedByShare() || isCopyingSharedVideo(),
       runningUpdateId: Updates.updateId,
       isEmbeddedLaunch: Updates.isEmbeddedLaunch,
       explicitCheck,
@@ -598,6 +592,7 @@ function beginLaunchUpdateGate(environment: LaunchUpdateGateEnvironment): void {
   }
 
   gatePhase = 'preparing';
+  startedByShare = wasStartedByShare();
   // Until the gate resolves it may reload this runtime, and on Android a reload
   // leaves any open SQLite write transaction holding the lock for the rest of the
   // process (#6689). Writers outside React wait on this; the offline engine waits
@@ -719,6 +714,7 @@ export function resetLaunchUpdateGateForTests(): void {
   checkCapExpired = false;
   capExpired = false;
   authReady = false;
+  startedByShare = false;
   splashWindowElapsed = false;
   placeholderTookOver = false;
   placeholderPainted = false;

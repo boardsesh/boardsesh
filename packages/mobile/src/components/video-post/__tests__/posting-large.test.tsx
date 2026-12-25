@@ -81,11 +81,12 @@ const edit = {
 const player = { generateThumbnailsAsync: async () => ['the cover'] } as unknown as VideoPlayer;
 const settled = () => act(async () => {});
 
-async function open(bytes = 513 * MB) {
+async function open(bytes = 513 * MB, lender?: VideoDraft['lender']) {
   const draft = {
     target: { climb: { uuid: 'abc' } },
     video: { uri: 'picked.mov', seconds: 60, width: 1728, height: 3072 },
     bytes,
+    lender,
   } as VideoDraft;
   const view = renderHook(() => usePosting('draft', draft, 1));
   const now = () => view.result.current;
@@ -195,6 +196,19 @@ describe('posting a large video', () => {
 });
 
 describe('Cancel, while the copy is being made', () => {
+  it('leaves a shared video with its owner until a copy of it is posted', async () => {
+    const onPosted = vi.fn();
+    const { stop, post } = await open(513 * MB, { onPosted });
+    await stop();
+    // It can be finished in the moment they stop it.
+    await act(async () => cut().done());
+    expect(onPosted).not.toHaveBeenCalled();
+    await post();
+    await act(async () => cut().done());
+    await act(async () => phone.keep[0].done('one'));
+    expect(onPosted).toHaveBeenCalledOnce();
+  });
+
   it('goes back to the page at once, and posts nothing', async () => {
     const { now, stop } = await open();
     await stop();
