@@ -265,8 +265,7 @@ static assets are exempt. Both the web container and Railway check `/api/health`
 The crawler rules in `/robots.txt` depend on the public spray wall catalogue.
 
 Search and archive crawlers share up to **eight of the 16 renders** per web
-process, across IPs, agents, routes and locales. Other requests can use all 16
-when crawlers are idle. A crawler over its allowance gets `429` with
+process, across IPs, agents, routes and locales. A crawler over its allowance gets `429` with
 `Retry-After: 10` and `no-store`. This happens before Next starts work.
 The shared capacity and heap checks take precedence and still return `503`.
 `WEB_PUBLIC_CRAWLER_MAX_CONCURRENCY` accepts 1–256, defaults to 8 and is
@@ -274,12 +273,30 @@ capped at the process maximum. Setting it to the process maximum disables
 the separate allowance.
 
 The preload matches self-declared indexers in the User-Agent. This is a
-load control only. A browser disguise still counts against the shared limit.
-Share previews, user-triggered AI fetches and production probes use the
-ordinary budget. Check `activeCrawlers`, `peakCrawlers`, `crawlerMaximum` and
+load control only. Share previews, user-triggered AI fetches and production
+probes fall outside the crawler allowance. Check `activeCrawlers`, `peakCrawlers`, `crawlerMaximum` and
 the change in `crawlerRejected` on one replica in `[PublicPageLoadGuard]`.
 Compare that change with `capacity` and `pressureRejected` to distinguish
 crawler throttling from overload.
+
+Anonymous board climb views (`/b/{board}/{angle}/view/{climb}`, including
+locales, HEAD and RSC) share **six of the 16 renders** per process across all
+clients. This leaves two slots for other traffic even when eight unrelated
+crawler renders are running. Catalogue climbs, board lists and board roots
+stay outside this limit. A declared crawler fetching an anonymous board climb
+counts against both limits. After the global checks, the crawler check runs
+first, then the board check. Either rejection returns the same uncached `429`
+and 10-second retry hint. No rejected request occupies a slot.
+
+The preload treats a nonempty legacy session cookie (including numeric chunks)
+or a Boardsesh login or bridged session cookie as a scheduling hint only.
+Cookies can be forged. The normal session and visibility checks still run,
+and the process and crawler limits still apply. No board HTML is cached here.
+`WEB_ANONYMOUS_BOARD_MAX_CONCURRENCY` accepts 1–256, defaults to 6 and is
+clamped to the process maximum. Set it to the process maximum to disable the
+extra limit. Watch `activeAnonymousBoards`, `peakAnonymousBoards`,
+`anonymousBoardMaximum` and the change in `anonymousBoardRejected` per process
+beside `capacity` and `pressureRejected` during a burst.
 
 A full budget answers `503`, `Retry-After: 5` and `no-store`, without entering
 Next or setting cookies. A render deadline does the same before headers; after
