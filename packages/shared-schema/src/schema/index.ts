@@ -1,3 +1,4 @@
+import { referralTypeDefs } from './referrals';
 import { instagramArtworkTypeDefs } from './instagram-artwork';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
@@ -76,6 +77,7 @@ import { boardSetupSourceTypeDefs } from './board-setup-source';
 import { gymPicksTypeDefs } from './gym-picks';
 
 export const typeDefs = [
+  referralTypeDefs,
   offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,

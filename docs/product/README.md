@@ -40,6 +40,7 @@ a production rollout or a physical-device result.
 | [Gym comps: tables, roles, flag and setup](gym-comps.md) | `gym-comps.md` |
 | [Sharing highlights to Instagram Stories and Reels](instagram-stories-sharing.md) | `instagram-stories-sharing.md` |
 | [Account, activity, session and home-board privacy](privacy.md) | `privacy.md` |
+| [Referrals and creator deals](referrals.md) | `referrals.md` |
 | [Rest timer](rest-timer.md) | `rest-timer.md` |
 | [Spray recognition: homelab rollout](spray-recognition-rollout.md) | `spray-recognition-rollout.md` |
 | [Spray walls](spray-walls.md) | `spray-walls.md` |

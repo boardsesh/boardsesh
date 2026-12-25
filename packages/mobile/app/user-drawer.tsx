@@ -254,6 +254,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
     transform: [{ translateX: -drawerWidth + drawerWidth * drawerProgress.value }],
   }));
 
+  const openReferrals = () => close(() => router.push('/referrals'));
   const handleRate = () => {
     // Set the mode now (not in the deferred callback) so the root FeedbackSheet
     // has re-rendered with it well before the deferred present() fires.
@@ -380,10 +381,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       ) : null}
 
       <View style={[styles.menuGroup, { backgroundColor: systemColors.elevatedSurface }]}>
-        {/* One row, not two: "Change board" and "My Boards" were adjacent
-                entries with the same glyph and the same chevron, and nothing on
-                screen said which one edited a board and which one switched to it
-                (#4623). /boards now does both. */}
+        {/* One entry opens /boards for both switching and editing (#4623). */}
         <DrawerRow icon="boards" title={t('userDrawer.changeBoard')} onPress={() => close(() => navigateToBoards())} />
       </View>
 
@@ -393,6 +391,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
           title={t('ariaLabels.settings')}
           onPress={() => (isAccount ? router.push('/account/settings') : close(() => navigateToSettings()))}
         />
+        {isAuthenticated ? (
+          <DrawerRow icon="person.badge.plus" title={t('referralMobile:title')} onPress={openReferrals} />
+        ) : null}
         <DrawerRow
           icon="playlist"
           title={t('userDrawer.myPlaylists')}
@@ -415,9 +416,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
             onPress={() => close(() => navigateToModeration())}
           />
         ) : null}
-        {/* No subtitle: drawer rows are single-line menu entries (Settings,
-                About, …); the "Recent updates and fixes" line lives on the
-                changelog screen itself. The "New" pill carries the unseen cue. */}
+        {/* The "New" pill carries the unseen cue. */}
         <DrawerRow
           icon="changelog"
           title={t('userDrawer.whatsNew')}

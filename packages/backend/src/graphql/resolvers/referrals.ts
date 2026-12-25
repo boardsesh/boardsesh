@@ -1,0 +1,56 @@
+import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { db } from '../../db/client';
+import { claimReferral, claimUsername, eligibility, searchCreators } from '../../services/referrals/accounts';
+import { claims, createDeal, endDeal, lookupAccount, reviewBonus, setExclusion } from '../../services/referrals/admin';
+import { dashboard, listDeals, setPreferences } from '../../services/referrals/dashboard';
+import { applyRateLimit, requireAuthenticated } from './shared/helpers';
+import { requireAdmin } from './social/roles';
+
+async function member(ctx: ConnectionContext, operation: string, limit = 40) {
+  requireAuthenticated(ctx);
+  if (!ctx.userId) {
+    throw new Error('Sign in required');
+  }
+  await applyRateLimit(ctx, limit, operation);
+  return ctx.userId;
+}
+async function admin(ctx: ConnectionContext) {
+  const userId = await member(ctx, 'referralAdmin', 60);
+  await requireAdmin(ctx);
+  return userId;
+}
+export const referralQueries = {
+  referralEligibility: async (_: unknown, _args: unknown, ctx: ConnectionContext) =>
+    eligibility(await member(ctx, 'referralEligibility')),
+  referralDashboard: async (_: unknown, _args: unknown, ctx: ConnectionContext) =>
+    dashboard(await member(ctx, 'referralDashboard')),
+  searchReferralCreators: async (_: unknown, { query }: { query: string }, ctx: ConnectionContext) =>
+    searchCreators(await member(ctx, 'searchReferralCreators'), query),
+  adminReferralAccounts: async (_: unknown, { query }: { query: string }, ctx: ConnectionContext) => {
+    await admin(ctx);
+    return lookupAccount(query);
+  },
+  adminReferralDeals: async (_: unknown, _args: unknown, ctx: ConnectionContext) => {
+    await admin(ctx);
+    return listDeals(db);
+  },
+  adminReferralClaims: async (_: unknown, { dealId }: { dealId: string }, ctx: ConnectionContext) => {
+    await admin(ctx);
+    return claims(dealId);
+  },
+};
+export const referralMutations = {
+  claimReferral: async (_: unknown, { name }: { name?: string | null }, ctx: ConnectionContext) =>
+    claimReferral(await member(ctx, 'claimReferral', 15), name ?? null),
+  claimReferralUsername: async (_: unknown, { name }: { name: string }, ctx: ConnectionContext) =>
+    claimUsername(await member(ctx, 'claimReferralUsername', 5), name),
+  setReferralAlerts: async (_: unknown, args: { reminders: boolean; celebrations: boolean }, ctx: ConnectionContext) =>
+    setPreferences(await member(ctx, 'setReferralAlerts'), args.reminders, args.celebrations),
+  createReferralDeal: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) =>
+    createDeal(await admin(ctx), input),
+  endReferralDeal: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext) => endDeal(await admin(ctx), id),
+  reviewReferralBonus: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) =>
+    reviewBonus(await admin(ctx), input),
+  setReferralExclusion: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
+    setExclusion(await admin(ctx), args),
+};

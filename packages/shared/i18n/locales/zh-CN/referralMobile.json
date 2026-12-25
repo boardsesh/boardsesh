@@ -1,0 +1,68 @@
+{
+  "title": "邀请",
+  "username": "Boardsesh 用户名",
+  "message": "和我一起玩 Boardsesh 吧！{{link}}",
+  "qr": "你的专属邀请二维码",
+  "thanks": "已确认邀请",
+  "privacy": "邀请人能看到注册和活跃总数，看不到你的姓名或线路。如果只有你一人注册，邀请人可能推断出你的活动。",
+  "who": "谁邀请了你？",
+  "search": "搜索创作者或输入完整邀请码",
+  "unavailable": "未能确认邀请，请核对名称后重试。",
+  "creator": "选择 @{{handle}}",
+  "claimHint": "注册后 24 小时内可在设置中补填邀请。确认后无法更改。",
+  "credit": "确认 {{name}}",
+  "confirm": "确认邀请",
+  "skip": "跳过",
+  "crew": "你的岩友",
+  "target": {
+    "signup": "注册",
+    "activation": "已活跃",
+    "retention": "再次活跃"
+  },
+  "unlock": "满 5 人注册后可查看活跃数据。",
+  "qualification": "注册后 7 天内点亮线路，或记录一次尝试或完攀，即算活跃。至少间隔 24 小时并在注册后 28 天内再次参与，就算再次活跃。",
+  "achievements": "成就",
+  "achievement": {
+    "firstInvite": "首次邀请 · 注册",
+    "crewBuilder": "组建小队 · 已活跃",
+    "regularCrew": "固定岩友 · 再次活跃",
+    "ambassador": "推广大使 · 已活跃"
+  },
+  "contribution": "邀请记录已保存，贡献积分暂未开放。",
+  "deal": "合作 · @{{handle}}",
+  "dealStatus": {
+    "active": "进行中",
+    "scheduled": "已安排",
+    "ended": "已结束",
+    "expired": "已到期"
+  },
+  "budget": "已支付 {{paid}}，预算 {{budget}}",
+  "milestone": "{{target}} · {{reward}}",
+  "recurring": "{{target}} · 每 {{interval}} 人奖励 {{reward}}，上限 {{limit}} 人",
+  "bonuses": "奖金",
+  "status": {
+    "pending": "待审核",
+    "held": "已暂缓",
+    "approved": "已批准",
+    "rejected": "已拒绝",
+    "paid": "已支付"
+  },
+  "saved": "用户名已保存",
+  "invite": "邀请岩友",
+  "share": "分享邀请",
+  "taken": "未能使用此名称，请换一个或稍后重试。",
+  "nameHint": "请输入 7–32 个英文字母或数字。之前的邀请链接仍有效。",
+  "cancel": "取消",
+  "save": "保存",
+  "change": "更改用户名",
+  "choose": "设置用户名",
+  "alerts": "邀请通知",
+  "alertHint": "接收成就和奖金进度推送。你可以随时在此更改设置。",
+  "alert": {
+    "reminders": "达到 50% 和 80% 时提醒我",
+    "celebrations": "达成目标时通知我"
+  },
+  "permission": "请检查设备通知权限后重试。",
+  "failed": "无法更新邀请，请检查网络连接。",
+  "retry": "重试"
+}

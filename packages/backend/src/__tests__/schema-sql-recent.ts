@@ -61,4 +61,7 @@ export const recentMigrationsSQL = `
   DROP TABLE IF EXISTS user_climb_later;
   ${migration('0397_user_climb_later')};
   ${migration('0398_climb_video_board')};
+  DROP TABLE IF EXISTS referral_reviews, referral_bonuses, referral_alerts, referral_progress,
+    referrals, referral_deals, referral_names, referral_accounts;
+  ${withoutEnumChanges(migration('0399_referral_milestones'))};
 `;

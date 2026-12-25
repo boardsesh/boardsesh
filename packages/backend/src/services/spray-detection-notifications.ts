@@ -36,6 +36,7 @@ import { safeExpoPushError, type PushDeliveryDiagnostic } from './notification-p
 import { logger } from '../utils/logger';
 import { logbookArrivalPushTarget } from './logbook-import/arrival-sweep';
 import { yearRecapPushTarget } from './year-recap-push/push';
+import { referralPushTarget } from './referrals/push';
 import english from '@boardsesh/i18n/locales/en-US/notifications.json';
 import spanish from '@boardsesh/i18n/locales/es/notifications.json';
 import french from '@boardsesh/i18n/locales/fr/notifications.json';
@@ -317,6 +318,9 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
       if (notice?.type === 'year_recap_ready') {
         // Rechecked on every attempt too: the flag, the climber, a year with a story.
         return yearRecapPushTarget(delivery.notificationUuid, delivery.recipientId, delivery.locale, validation);
+      }
+      if (notice?.type === 'referral_milestone') {
+        return referralPushTarget(delivery.notificationUuid, delivery.recipientId, delivery.locale, validation);
       }
       if (notice?.type !== 'spray_wall_detection_completed') {
         return null;

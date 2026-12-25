@@ -1,0 +1,68 @@
+{
+  "title": "Referrals",
+  "username": "Boardsesh username",
+  "message": "Join my crew on Boardsesh! {{link}}",
+  "qr": "Your personal invitation QR code",
+  "thanks": "Invitation confirmed",
+  "privacy": "Your inviter sees totals for signups and activity. They won’t see your name or climbs here. If you’re their only signup, they may recognise your activity.",
+  "who": "Who invited you?",
+  "search": "Search creators or enter an exact code",
+  "unavailable": "Couldn’t confirm this invitation. Check the name and try again.",
+  "creator": "Choose @{{handle}}",
+  "claimHint": "You can add an invitation in Settings within 24 hours of signup. Once confirmed, it’s final.",
+  "credit": "Confirm {{name}}",
+  "confirm": "Confirm invitation",
+  "skip": "Skip",
+  "crew": "Your crew",
+  "target": {
+    "signup": "Signups",
+    "activation": "Started",
+    "retention": "Returned"
+  },
+  "unlock": "Activity totals appear after 5 signups.",
+  "qualification": "Climbers start by lighting a climb or logging an attempt or send within 7 days. A return counts at least 24 hours later, within 28 days of signup.",
+  "achievements": "Achievements",
+  "achievement": {
+    "firstInvite": "First invite · Signups",
+    "crewBuilder": "Crew builder · Started",
+    "regularCrew": "Regular crew · Returned",
+    "ambassador": "Ambassador · Started"
+  },
+  "contribution": "Your referrals are recorded. Contributor points aren’t available yet.",
+  "deal": "Partnership · @{{handle}}",
+  "dealStatus": {
+    "active": "Active",
+    "scheduled": "Scheduled",
+    "ended": "Ended",
+    "expired": "Expired"
+  },
+  "budget": "{{paid}} paid out of {{budget}}",
+  "milestone": "{{target}} · {{reward}}",
+  "recurring": "{{target}} · {{reward}} every {{interval}}, up to {{limit}}",
+  "bonuses": "Bonuses",
+  "status": {
+    "pending": "Pending review",
+    "held": "On hold",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "paid": "Paid"
+  },
+  "saved": "Username saved",
+  "invite": "Invite your crew",
+  "share": "Share invitation",
+  "taken": "Couldn’t claim that name. Try another name or retry later.",
+  "nameHint": "Use 7–32 letters (a–z) or digits. Your old invitation links will still work.",
+  "cancel": "Cancel",
+  "save": "Save",
+  "change": "Change username",
+  "choose": "Choose your username",
+  "alerts": "Referral notifications",
+  "alertHint": "Get push notifications about achievements and bonus milestones. Change your choices here anytime.",
+  "alert": {
+    "reminders": "Remind me at 50% and 80%",
+    "celebrations": "Tell me when I reach a milestone"
+  },
+  "permission": "Check notification permissions on this device and try again.",
+  "failed": "Couldn’t update referrals. Check your connection.",
+  "retry": "Try again"
+}

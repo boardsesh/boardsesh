@@ -442,6 +442,16 @@ export type AdminPartnerDeveloperModerationResult = {
   liftedBans: Array<AdminPartnerDeveloperBan>;
 };
 
+export type AdminReferralClaim = {
+  __typename?: 'AdminReferralClaim';
+  activatedAt?: Maybe<Scalars['String']['output']>;
+  excluded: Scalars['Boolean']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  retainedAt?: Maybe<Scalars['String']['output']>;
+  signedUpAt: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
 /** Result of fetching the authenticated user's playlists, paginated. */
 export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
@@ -7356,6 +7366,8 @@ export type Mutation = {
    * has an account or you already have an entry in that category.
    */
   claimCompEntry: MyCompEntry;
+  claimReferral: Scalars['Boolean']['output'];
+  claimReferralUsername: Scalars['String']['output'];
   /**
    * Take every climb saved at or before savedBefore (ISO-8601) off the Climb
    * later list, on every board. A climb saved after the climber looked at the
@@ -7460,6 +7472,7 @@ export type Mutation = {
   createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
+  createReferralDeal: Scalars['ID']['output'];
   /** Create a new session with GPS coordinates for discovery. */
   createSession: Session;
   /**
@@ -7604,6 +7617,7 @@ export type Mutation = {
   dismissGymCluster: Scalars['Boolean']['output'];
   /** live or paused to finished. Hosts only. */
   endCompCategory: CompControlResult;
+  endReferralDeal: Scalars['Boolean']['output'];
   /**
    * End a session (active participant only). The optional `notes` is a
    * free-text end-of-session recap persisted on the session and echoed back on
@@ -8120,6 +8134,7 @@ export type Mutation = {
    * ownership to the claimant.
    */
   reviewGymClaim: Scalars['Boolean']['output'];
+  reviewReferralBonus: Scalars['Boolean']['output'];
   /**
    * Revoke a user's write (editor) access to a gym. Only removes editors —
    * never a gym admin or plain member. Same authorization as grantGymWriteAccess.
@@ -8221,6 +8236,8 @@ export type Mutation = {
    * server derive the line from the stored History.
    */
   setQueue: QueueState;
+  setReferralAlerts: Scalars['Boolean']['output'];
+  setReferralExclusion: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -8630,6 +8647,16 @@ export type MutationClaimCompEntryArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClaimReferralArgs = {
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClaimReferralUsernameArgs = {
+  name: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
 };
@@ -8725,6 +8752,11 @@ export type MutationCreateProfileRecapShareLinkArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateProposalArgs = {
   input: CreateProposalInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateReferralDealArgs = {
+  input: ReferralDealInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8879,6 +8911,11 @@ export type MutationDismissGymClusterArgs = {
 /** Root mutation type for all write operations. */
 export type MutationEndCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationEndReferralDealArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9462,6 +9499,11 @@ export type MutationReviewGymClaimArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReviewReferralBonusArgs = {
+  input: ReferralReviewInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRevokeGymWriteAccessArgs = {
   input: RevokeGymWriteAccessInput;
 };
@@ -9630,6 +9672,20 @@ export type MutationSetQueueArgs = {
   currentClimbQueueItem?: InputMaybe<ClimbQueueItemInput>;
   historyCount?: InputMaybe<Scalars['Int']['input']>;
   queue: Array<ClimbQueueItemInput>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralAlertsArgs = {
+  celebrations: Scalars['Boolean']['input'];
+  reminders: Scalars['Boolean']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralExclusionArgs = {
+  dealId: Scalars['ID']['input'];
+  excluded: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -10247,6 +10303,7 @@ export type NotificationType =
   | 'proposal_on_your_climb'
   | 'proposal_rejected'
   | 'proposal_vote'
+  | 'referral_milestone'
   | 'spray_wall_detection_completed'
   | 'vote_on_comment'
   | 'vote_on_tick'
@@ -11838,6 +11895,9 @@ export type Query = {
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
+  adminReferralAccounts: Array<ReferralAccount>;
+  adminReferralClaims: Array<AdminReferralClaim>;
+  adminReferralDeals: Array<ReferralDeal>;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
@@ -12624,6 +12684,8 @@ export type Query = {
    * thumbnails are already cached in our S3; no live IG/TikTok enrichment.
    */
   recentBetaLinks: Array<RecentBetaLink>;
+  referralDashboard: ReferralDashboard;
+  referralEligibility: ReferralEligibility;
   /**
    * A remix starting point: a climb on a spray wall with every hold it has since
    * lost stripped out of its frames.
@@ -12676,6 +12738,7 @@ export type Query = {
    * preferBoardType, then most saved. creators lists matching climbers.
    */
   searchPlaylists: SearchPlaylistsResult;
+  searchReferralCreators: Array<ReferralCreator>;
   /** Search for users by name or email. */
   searchUsers: UserSearchConnection;
   /**
@@ -13063,6 +13126,16 @@ export type QueryAdminPartnerAppHistoryArgs = {
 /** Root query type for all read operations. */
 export type QueryAdminPartnerAppsArgs = {
   input?: InputMaybe<AdminPartnerAppsInput>;
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralAccountsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralClaimsArgs = {
+  dealId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13918,6 +13991,11 @@ export type QuerySearchPlaylistsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QuerySearchReferralCreatorsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QuerySearchUsersArgs = {
   input: SearchUsersInput;
 };
@@ -14523,6 +14601,109 @@ export type RecordSessionWorkoutInput = {
   sessionId: Scalars['ID']['input'];
   stages: Array<SessionWorkoutStageInput>;
   ticks: Array<SessionWorkoutTickInput>;
+};
+
+export type ReferralAccount = {
+  __typename?: 'ReferralAccount';
+  displayName?: Maybe<Scalars['String']['output']>;
+  email: Scalars['String']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralBonus = {
+  __typename?: 'ReferralBonus';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  occurrence: Scalars['Int']['output'];
+  paidAt?: Maybe<Scalars['String']['output']>;
+  reason?: Maybe<Scalars['String']['output']>;
+  reference?: Maybe<Scalars['String']['output']>;
+  ruleId: Scalars['ID']['output'];
+  status: Scalars['String']['output'];
+};
+
+export type ReferralCounts = {
+  __typename?: 'ReferralCounts';
+  activation?: Maybe<Scalars['Int']['output']>;
+  contributors?: Maybe<Scalars['Int']['output']>;
+  retention?: Maybe<Scalars['Int']['output']>;
+  signup: Scalars['Int']['output'];
+};
+
+export type ReferralCreator = {
+  __typename?: 'ReferralCreator';
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type ReferralDashboard = {
+  __typename?: 'ReferralDashboard';
+  celebrations: Scalars['Boolean']['output'];
+  counts: ReferralCounts;
+  deals: Array<ReferralDeal>;
+  name: Scalars['String']['output'];
+  reminders: Scalars['Boolean']['output'];
+  username?: Maybe<Scalars['String']['output']>;
+};
+
+export type ReferralDeal = {
+  __typename?: 'ReferralDeal';
+  bonuses: Array<ReferralBonus>;
+  budgetCents: Scalars['Int']['output'];
+  counts: ReferralCounts;
+  currency: Scalars['String']['output'];
+  endsAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  needsReview: Scalars['Int']['output'];
+  rules: Array<ReferralRule>;
+  startsAt: Scalars['String']['output'];
+  status: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralDealInput = {
+  applePageId?: InputMaybe<Scalars['String']['input']>;
+  budgetCents: Scalars['Int']['input'];
+  currency: Scalars['String']['input'];
+  instagram: Scalars['String']['input'];
+  rules: Array<ReferralRuleInput>;
+  shortName?: InputMaybe<Scalars['String']['input']>;
+  startsAt: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+export type ReferralEligibility = {
+  __typename?: 'ReferralEligibility';
+  canClaim: Scalars['Boolean']['output'];
+  deadline: Scalars['String']['output'];
+  dismissed: Scalars['Boolean']['output'];
+};
+
+export type ReferralReviewInput = {
+  bonusId: Scalars['ID']['input'];
+  paidAt?: InputMaybe<Scalars['String']['input']>;
+  reason?: InputMaybe<Scalars['String']['input']>;
+  reference?: InputMaybe<Scalars['String']['input']>;
+  status: Scalars['String']['input'];
+};
+
+export type ReferralRule = {
+  __typename?: 'ReferralRule';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  repeats: Scalars['Int']['output'];
+  target: Scalars['String']['output'];
+  threshold: Scalars['Int']['output'];
+};
+
+export type ReferralRuleInput = {
+  amountCents: Scalars['Int']['input'];
+  repeats: Scalars['Int']['input'];
+  target: Scalars['String']['input'];
+  threshold: Scalars['Int']['input'];
 };
 
 export type RegisterControllerInput = {
@@ -18893,6 +19074,7 @@ export type ResolversTypes = ResolversObject<{
   AdminPartnerDeveloperBan: ResolverTypeWrapper<AdminPartnerDeveloperBan>;
   AdminPartnerDeveloperEmailResult: ResolverTypeWrapper<AdminPartnerDeveloperEmailResult>;
   AdminPartnerDeveloperModerationResult: ResolverTypeWrapper<AdminPartnerDeveloperModerationResult>;
+  AdminReferralClaim: ResolverTypeWrapper<AdminReferralClaim>;
   AllUserPlaylistsResult: ResolverTypeWrapper<AllUserPlaylistsResult>;
   AnalyticsConsent: ResolverTypeWrapper<AnalyticsConsent>;
   Angle: ResolverTypeWrapper<Angle>;
@@ -19507,6 +19689,17 @@ export type ResolversTypes = ResolversObject<{
   RecordOfflineWriteObservationsInput: RecordOfflineWriteObservationsInput;
   RecordOfflineWriteObservationsResult: ResolverTypeWrapper<RecordOfflineWriteObservationsResult>;
   RecordSessionWorkoutInput: RecordSessionWorkoutInput;
+  ReferralAccount: ResolverTypeWrapper<ReferralAccount>;
+  ReferralBonus: ResolverTypeWrapper<ReferralBonus>;
+  ReferralCounts: ResolverTypeWrapper<ReferralCounts>;
+  ReferralCreator: ResolverTypeWrapper<ReferralCreator>;
+  ReferralDashboard: ResolverTypeWrapper<ReferralDashboard>;
+  ReferralDeal: ResolverTypeWrapper<ReferralDeal>;
+  ReferralDealInput: ReferralDealInput;
+  ReferralEligibility: ResolverTypeWrapper<ReferralEligibility>;
+  ReferralReviewInput: ReferralReviewInput;
+  ReferralRule: ResolverTypeWrapper<ReferralRule>;
+  ReferralRuleInput: ReferralRuleInput;
   RegisterControllerInput: RegisterControllerInput;
   RegisterNotificationDeviceInput: RegisterNotificationDeviceInput;
   ReleaseContext: ResolverTypeWrapper<ReleaseContext>;
@@ -19802,6 +19995,7 @@ export type ResolversParentTypes = ResolversObject<{
   AdminPartnerDeveloperBan: AdminPartnerDeveloperBan;
   AdminPartnerDeveloperEmailResult: AdminPartnerDeveloperEmailResult;
   AdminPartnerDeveloperModerationResult: AdminPartnerDeveloperModerationResult;
+  AdminReferralClaim: AdminReferralClaim;
   AllUserPlaylistsResult: AllUserPlaylistsResult;
   AnalyticsConsent: AnalyticsConsent;
   Angle: Angle;
@@ -20309,6 +20503,17 @@ export type ResolversParentTypes = ResolversObject<{
   RecordOfflineWriteObservationsInput: RecordOfflineWriteObservationsInput;
   RecordOfflineWriteObservationsResult: RecordOfflineWriteObservationsResult;
   RecordSessionWorkoutInput: RecordSessionWorkoutInput;
+  ReferralAccount: ReferralAccount;
+  ReferralBonus: ReferralBonus;
+  ReferralCounts: ReferralCounts;
+  ReferralCreator: ReferralCreator;
+  ReferralDashboard: ReferralDashboard;
+  ReferralDeal: ReferralDeal;
+  ReferralDealInput: ReferralDealInput;
+  ReferralEligibility: ReferralEligibility;
+  ReferralReviewInput: ReferralReviewInput;
+  ReferralRule: ReferralRule;
+  ReferralRuleInput: ReferralRuleInput;
   RegisterControllerInput: RegisterControllerInput;
   RegisterNotificationDeviceInput: RegisterNotificationDeviceInput;
   ReleaseContext: ReleaseContext;
@@ -20772,6 +20977,19 @@ export type AdminPartnerDeveloperModerationResultResolvers<
   changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   developerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   liftedBans?: Resolver<Array<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminReferralClaimResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminReferralClaim'] = ResolversParentTypes['AdminReferralClaim'],
+> = ResolversObject<{
+  activatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  excluded?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  needsReview?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  retainedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  signedUpAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -24687,6 +24905,13 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationClaimCompEntryArgs, 'token'>
   >;
+  claimReferral?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, Partial<MutationClaimReferralArgs>>;
+  claimReferralUsername?: Resolver<
+    ResolversTypes['String'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationClaimReferralUsernameArgs, 'name'>
+  >;
   clearClimbLater?: Resolver<
     ResolversTypes['Int'],
     ParentType,
@@ -24795,6 +25020,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationCreateProposalArgs, 'input'>
+  >;
+  createReferralDeal?: Resolver<
+    ResolversTypes['ID'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateReferralDealArgs, 'input'>
   >;
   createSession?: Resolver<
     ResolversTypes['Session'],
@@ -24975,6 +25206,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationEndCompCategoryArgs, 'input'>
+  >;
+  endReferralDeal?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationEndReferralDealArgs, 'id'>
   >;
   endSession?: Resolver<
     Maybe<ResolversTypes['SessionSummary']>,
@@ -25598,6 +25835,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReviewGymClaimArgs, 'input'>
   >;
+  reviewReferralBonus?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReviewReferralBonusArgs, 'input'>
+  >;
   revokeGymWriteAccess?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -25778,6 +26021,18 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetQueueArgs, 'queue'>
+  >;
+  setReferralAlerts?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetReferralAlertsArgs, 'celebrations' | 'reminders'>
+  >;
+  setReferralExclusion?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetReferralExclusionArgs, 'dealId' | 'excluded' | 'reason' | 'userId'>
   >;
   setSessionBoardPath?: Resolver<
     ResolversTypes['Session'],
@@ -27322,6 +27577,19 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryAdminPartnerAppsArgs>
   >;
+  adminReferralAccounts?: Resolver<
+    Array<ResolversTypes['ReferralAccount']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminReferralAccountsArgs, 'query'>
+  >;
+  adminReferralClaims?: Resolver<
+    Array<ResolversTypes['AdminReferralClaim']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminReferralClaimsArgs, 'dealId'>
+  >;
+  adminReferralDeals?: Resolver<Array<ResolversTypes['ReferralDeal']>, ParentType, ContextType>;
   allUserPlaylists?: Resolver<
     ResolversTypes['AllUserPlaylistsResult'],
     ParentType,
@@ -28185,6 +28453,8 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryRecentBetaLinksArgs, 'limit'>
   >;
+  referralDashboard?: Resolver<ResolversTypes['ReferralDashboard'], ParentType, ContextType>;
+  referralEligibility?: Resolver<ResolversTypes['ReferralEligibility'], ParentType, ContextType>;
   remixClimb?: Resolver<
     Maybe<ResolversTypes['SprayRemixSeed']>,
     ParentType,
@@ -28244,6 +28514,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QuerySearchPlaylistsArgs, 'input'>
+  >;
+  searchReferralCreators?: Resolver<
+    Array<ResolversTypes['ReferralCreator']>,
+    ParentType,
+    ContextType,
+    RequireFields<QuerySearchReferralCreatorsArgs, 'query'>
   >;
   searchUsers?: Resolver<
     ResolversTypes['UserSearchConnection'],
@@ -28793,6 +29069,107 @@ export type RecordOfflineWriteObservationsResultResolvers<
     ResolversParentTypes['RecordOfflineWriteObservationsResult'],
 > = ResolversObject<{
   receipts?: Resolver<Array<ResolversTypes['OfflineWriteDeliveryReceipt']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralAccountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralAccount'] = ResolversParentTypes['ReferralAccount'],
+> = ResolversObject<{
+  displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralBonusResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralBonus'] = ResolversParentTypes['ReferralBonus'],
+> = ResolversObject<{
+  amountCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  occurrence?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  paidAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reference?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ruleId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralCountsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralCounts'] = ResolversParentTypes['ReferralCounts'],
+> = ResolversObject<{
+  activation?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  contributors?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  retention?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  signup?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralCreatorResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralCreator'] = ResolversParentTypes['ReferralCreator'],
+> = ResolversObject<{
+  instagram?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralDashboardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralDashboard'] = ResolversParentTypes['ReferralDashboard'],
+> = ResolversObject<{
+  celebrations?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  counts?: Resolver<ResolversTypes['ReferralCounts'], ParentType, ContextType>;
+  deals?: Resolver<Array<ResolversTypes['ReferralDeal']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  reminders?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  username?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralDealResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralDeal'] = ResolversParentTypes['ReferralDeal'],
+> = ResolversObject<{
+  bonuses?: Resolver<Array<ResolversTypes['ReferralBonus']>, ParentType, ContextType>;
+  budgetCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  counts?: Resolver<ResolversTypes['ReferralCounts'], ParentType, ContextType>;
+  currency?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  endsAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  instagram?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  needsReview?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  rules?: Resolver<Array<ResolversTypes['ReferralRule']>, ParentType, ContextType>;
+  startsAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralEligibilityResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralEligibility'] = ResolversParentTypes['ReferralEligibility'],
+> = ResolversObject<{
+  canClaim?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  deadline?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  dismissed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ReferralRuleResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ReferralRule'] = ResolversParentTypes['ReferralRule'],
+> = ResolversObject<{
+  amountCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  repeats?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  target?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  threshold?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -30583,6 +30960,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AdminPartnerDeveloperBan?: AdminPartnerDeveloperBanResolvers<ContextType>;
   AdminPartnerDeveloperEmailResult?: AdminPartnerDeveloperEmailResultResolvers<ContextType>;
   AdminPartnerDeveloperModerationResult?: AdminPartnerDeveloperModerationResultResolvers<ContextType>;
+  AdminReferralClaim?: AdminReferralClaimResolvers<ContextType>;
   AllUserPlaylistsResult?: AllUserPlaylistsResultResolvers<ContextType>;
   AnalyticsConsent?: AnalyticsConsentResolvers<ContextType>;
   Angle?: AngleResolvers<ContextType>;
@@ -30958,6 +31336,14 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   RecentBetaLink?: RecentBetaLinkResolvers<ContextType>;
   RecordCompScoreEventsResult?: RecordCompScoreEventsResultResolvers<ContextType>;
   RecordOfflineWriteObservationsResult?: RecordOfflineWriteObservationsResultResolvers<ContextType>;
+  ReferralAccount?: ReferralAccountResolvers<ContextType>;
+  ReferralBonus?: ReferralBonusResolvers<ContextType>;
+  ReferralCounts?: ReferralCountsResolvers<ContextType>;
+  ReferralCreator?: ReferralCreatorResolvers<ContextType>;
+  ReferralDashboard?: ReferralDashboardResolvers<ContextType>;
+  ReferralDeal?: ReferralDealResolvers<ContextType>;
+  ReferralEligibility?: ReferralEligibilityResolvers<ContextType>;
+  ReferralRule?: ReferralRuleResolvers<ContextType>;
   ReleaseContext?: ReleaseContextResolvers<ContextType>;
   RenderBoardConfig?: RenderBoardConfigResolvers<ContextType>;
   ReportClimbResult?: ReportClimbResultResolvers<ContextType>;
