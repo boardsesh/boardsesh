@@ -216,7 +216,8 @@ describe('a tap on a notice about their own video', () => {
     page.result.current(notice('climb_video_hidden'));
     act(() => happens(page));
     await settled();
-    expect([app.opened, app.alerts]).toEqual([[], []]);
+    // The sheet that is open is not about this tap any more.
+    expect([app.opened, app.alerts, app.happened]).toEqual([[], [], []]);
   });
 
   it.each(LEAVING)('says nothing when the answer fails after %s', async (_what, happens) => {

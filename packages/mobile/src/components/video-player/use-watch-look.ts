@@ -9,7 +9,7 @@ type WatchLookOptions = {
   generation: number;
   /** The page in front of them. */
   isActive: boolean;
-  /** False for their own videos, for an admin who checks a report and for one that isn't there for everybody. */
+  /** False for their own videos, for an admin at work and for one that isn't there for everybody. */
   counts: boolean;
 };
 

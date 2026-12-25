@@ -127,7 +127,7 @@ export const PagedVideo = memo(function PagedVideo({
   const { formatGrade } = useGradeFormat();
   const railLayout = useRailLayout();
 
-  const { climb: wholeClimb, board, leaveClimb, review } = opened;
+  const { climb: wholeClimb, board, leaveClimb, review, isForWork } = opened;
   // Not again when they swipe back to it.
   const isFirst = !hasTurned && shown.id === opened.video.id;
   const whyFirst = opened.whyFirst && isFirst;
@@ -136,7 +136,8 @@ export const PagedVideo = memo(function PagedVideo({
   const { video, follow } = useWatchedVideo(lastSeen);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
-  const look = useWatchLook({ videoId: id, generation, isActive, counts: isLive && !isMine && !review });
+  const counts = isLive && !isMine && !review && !isForWork;
+  const look = useWatchLook({ videoId: id, generation, isActive, counts });
   const mayPlay = limits !== null;
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
   const onNews = useCallback((news: VideoNews) => tellPager(number - 1, news), [tellPager, number]);

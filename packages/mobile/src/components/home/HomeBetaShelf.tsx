@@ -7,7 +7,7 @@ import type { RecentBetaVideo } from '../../lib/graphql/hooks';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
-import { BetaVideoCard, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
+import { BetaVideoCard, BETA_CARD_HEIGHT, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 
@@ -15,6 +15,10 @@ const CARD_GAP = spacing[3];
 const CARD_STEP = BETA_CARD_WIDTH + CARD_GAP;
 // The list's leading padding (`listContent`), before the first card.
 const LIST_INSET = spacing[4];
+const NAME_GAP = spacing[1];
+const NAME_HEIGHT = 24;
+/** A card with the name of its climb, for what holds the place of one. */
+export const HOME_BETA_ITEM_HEIGHT = BETA_CARD_HEIGHT + NAME_GAP + NAME_HEIGHT;
 
 /** A video posted here, which opens in our own player, or one on Instagram or TikTok. */
 export type HomeBetaItem = { kind: 'video'; video: ShownVideo } | { kind: 'link'; video: RecentBetaVideo };
@@ -142,10 +146,10 @@ const styles = StyleSheet.create({
   },
   card: {
     width: BETA_CARD_WIDTH,
-    gap: spacing[1],
+    gap: NAME_GAP,
   },
   climbButton: {
-    minHeight: 24,
+    minHeight: NAME_HEIGHT,
     justifyContent: 'center',
   },
 });
