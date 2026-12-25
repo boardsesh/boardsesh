@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../../lib/video-post/post-views';
@@ -9,7 +10,14 @@ import type { PageScrubber } from '../PageScrubber';
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
 
-type TrustRequest = 'reportClimbVideo' | 'appealClimbVideo' | 'removeClimbVideoFromWall' | 'blockUser' | 'unblockUser';
+type TrustRequest =
+  | 'setClimbVideoBoard'
+  | 'climbVideoBoards'
+  | 'reportClimbVideo'
+  | 'appealClimbVideo'
+  | 'removeClimbVideoFromWall'
+  | 'blockUser'
+  | 'unblockUser';
 
 const untouched = () => ({
   account: 1,
@@ -27,6 +35,8 @@ const untouched = () => ({
   answers: [] as boolean[],
   /** Downloads that were asked for. A test ends them by hand. */
   gets: [] as Get[],
+  /** Where the app went from here. */
+  pushed: [] as unknown[],
   isGetting: false,
   compare: null as (() => void) | null,
   reel: null as Record<string, unknown> | null,
@@ -39,6 +49,7 @@ const untouched = () => ({
   screenReader: false,
   /** Whether this phone knows the climb, and the line and place its sheet was opened with. */
   knowsClimb: true,
+  climbSheet: null as { line: string; place: string | null } | null,
   /** What only has an OK. */
   told: [] as string[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
@@ -89,6 +100,8 @@ export const modules = {
       app.linksAsked += 1;
       return app.links();
     },
+    climbVideoBoards: request('climbVideoBoards'),
+    setClimbVideoBoard: request('setClimbVideoBoard'),
     deleteClimbVideo: (id: string) => {
       app.deleted.push(id);
       return app.remove();
@@ -141,6 +154,15 @@ export const modules = {
   boards: {
     useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
   },
+  /** So has Change board. */
+  changeBoard: {
+    useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({
+      board,
+      open: isMine && stage.kind === 'live' ? () => app.done.push('change the board') : null,
+      isOpen: false,
+      sheet: null,
+    }),
+  },
   /** Report, Block and the rest have a test of their own, which leaves this one out. */
   trust: {
     useVideoTrust: () => ({
@@ -183,10 +205,10 @@ export const modules = {
       useVideoClimb: (_climb: object, _from: object, isWanted: boolean) => (isWanted && app.knowsClimb ? {} : null),
     },
     sheet: {
-      useClimbSheet: ({ known }: { known: object | null }) => ({
-        open: known ? () => app.done.push('open the climb') : null,
-        sheet: null,
-      }),
+      useClimbSheet: ({ known, line, place }: { known: object | null; line: string; place: string | null }) => {
+        app.climbSheet = { line, place };
+        return { open: known ? () => app.done.push('open the climb') : null, sheet: null };
+      },
     },
   },
   page: {
@@ -215,5 +237,9 @@ export const modules = {
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
   },
-  compareText: { CompareText: ({ children }: { children: ReactNode }) => <span>{children}</span> },
+  compareText: {
+    CompareText: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) => (
+      <span data-lines={numberOfLines}>{children}</span>
+    ),
+  },
 };

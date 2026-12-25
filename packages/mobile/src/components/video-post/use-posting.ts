@@ -36,7 +36,7 @@ async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThu
  * this screen's to clean up: it goes when the screen does, but never while something still reads it. A lent
  * file stays until it is posted, because whoever lent it can pick another climb.
  */
-export function usePosting(draftId: string, draft: VideoDraft, generation: number) {
+export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string | null, generation: number) {
   const { target, video, bytes, lender } = draft;
   const { climb } = target;
   const { uri, seconds } = video;
@@ -78,8 +78,8 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
       setPosting(true);
       // Boardsesh never gets the stickers, not even as numbers.
       const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000 };
-      const send = (clip: Omit<ClipToSend, 'release'>) =>
-        videoPostActions.post({ uri: clip.uri, climb, edit: clip.edit, clipMs: clip.clipMs, isCut: clip.isCut });
+      const send = ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) =>
+        videoPostActions.post({ uri: sentUri, climb, boardUuid, edit: sentEdit, clipMs, isCut });
       const sendSmaller = async () => {
         const copy = await make(picked);
         try {
@@ -111,7 +111,7 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
         },
       );
     },
-    [uri, bytes, seconds, climb, make, letGo, lender],
+    [uri, bytes, seconds, climb, boardUuid, make, letGo, lender],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

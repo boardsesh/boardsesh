@@ -2475,6 +2475,8 @@ export type ClimbVideo = {
   angle: Scalars['Int']['output'];
   /** Null unless the video is taken down. Also null when the wall's owner took it off. */
   appeal?: Maybe<ClimbVideoAppeal>;
+  /** Where it was filmed. Null when nobody said, or when this viewer may not know. */
+  board?: Maybe<ClimbVideoBoard>;
   boardName: Scalars['String']['output'];
   /** Null when the viewer can't open the climb, such as an own video on a wall that is private now. */
   climbName?: Maybe<Scalars['String']['output']>;
@@ -2491,6 +2493,11 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /**
+   * Only ever true on your own: it names a board that you can't open any more, and others
+   * may still see that name. board is null then. setClimbVideoBoard takes it off.
+   */
+  namesLostBoard: Scalars['Boolean']['output'];
   postedAt: Scalars['String']['output'];
   /** A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch. */
   posterUrl?: Maybe<Scalars['String']['output']>;
@@ -2530,6 +2537,37 @@ export type ClimbVideoAppeal =
   | 'DECLINED'
   /** They asked, and we haven't answered. Nothing is deleted until we have. */
   | 'WAITING';
+
+/** The board in a video, for a viewer who may know. */
+export type ClimbVideoBoard = {
+  __typename?: 'ClimbVideoBoard';
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Null when nobody but the climber sees the name. */
+  gymUuid?: Maybe<Scalars['ID']['output']>;
+  name: Scalars['String']['output'];
+  /** Who else sees this name. For the climber: null on somebody else's video. */
+  seenBy?: Maybe<ClimbVideoBoardViewers>;
+  uuid: Scalars['ID']['output'];
+};
+
+/** What a climber can pick from for a video of one climb. */
+export type ClimbVideoBoardChoices = {
+  __typename?: 'ClimbVideoBoardChoices';
+  /**
+   * Boards that fit the climb: their own and those they follow, the last used first.
+   * Also what they logged it on, and those of alsoBoardUuids that they may use.
+   */
+  boards: Array<ClimbVideoBoard>;
+  /** The one of their newest log of this climb in the past week. Null when that log has no board. */
+  loggedOnUuid?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Who gets to see the name of a board on a video. Everybody else sees no more than the type of board. */
+export type ClimbVideoBoardViewers =
+  | 'EVERYONE'
+  | 'NOBODY'
+  /** Climbers with access to the board, such as its followers or those it was shared with. */
+  | 'WITH_ACCESS';
 
 export type ClimbVideoClimber = {
   __typename?: 'ClimbVideoClimber';
@@ -8128,6 +8166,8 @@ export type Mutation = {
    */
   setAnonymousOnForeignBoards: PrivacySettings;
   setClimbFromLedPositions: ClimbMatchResult;
+  /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
+  setClimbVideoBoard: ClimbVideo;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
   setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
@@ -9508,6 +9548,12 @@ export type MutationSetClimbFromLedPositionsArgs = {
   frames?: InputMaybe<Scalars['String']['input']>;
   positions?: InputMaybe<Array<LedCommandInput>>;
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoBoardArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -10919,6 +10965,12 @@ export type PopularBoardConfigsInput = {
 export type PostClimbVideoInput = {
   angle: Scalars['Int']['input'];
   boardName: Scalars['String']['input'];
+  /**
+   * The board in the video. One that does not fit the climb, or that this climber may
+   * not use, is saved as none. It is not a part of which video this is: only the first
+   * request saves it, and setClimbVideoBoard changes it.
+   */
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
   /** Size of the file the phone will send. */
   bytes: Scalars['Int']['input'];
   climbUuid: Scalars['String']['input'];
@@ -12044,6 +12096,8 @@ export type Query = {
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
   climbVideoAccess: ClimbVideoAccess;
+  /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
+  climbVideoBoards: ClimbVideoBoardChoices;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
   /** For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100. */
@@ -13296,6 +13350,13 @@ export type QueryClimbUpdateReceiptArgs = {
   clientMutationId: Scalars['ID']['input'];
   climbUuid: Scalars['ID']['input'];
   sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoBoardsArgs = {
+  alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -18953,6 +19014,9 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideo: ResolverTypeWrapper<ClimbVideo>;
   ClimbVideoAccess: ResolverTypeWrapper<ClimbVideoAccess>;
   ClimbVideoAppeal: ClimbVideoAppeal;
+  ClimbVideoBoard: ResolverTypeWrapper<ClimbVideoBoard>;
+  ClimbVideoBoardChoices: ResolverTypeWrapper<ClimbVideoBoardChoices>;
+  ClimbVideoBoardViewers: ClimbVideoBoardViewers;
   ClimbVideoClimber: ResolverTypeWrapper<ClimbVideoClimber>;
   ClimbVideoDecision: ClimbVideoDecision;
   ClimbVideoFailure: ClimbVideoFailure;
@@ -19844,6 +19908,8 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbStatsHistoryEntry: ClimbStatsHistoryEntry;
   ClimbVideo: ClimbVideo;
   ClimbVideoAccess: ClimbVideoAccess;
+  ClimbVideoBoard: ClimbVideoBoard;
+  ClimbVideoBoardChoices: ClimbVideoBoardChoices;
   ClimbVideoClimber: ClimbVideoClimber;
   ClimbVideoNotice: ClimbVideoNotice;
   ClimbVideoPlayback: ClimbVideoPlayback;
@@ -21872,6 +21938,7 @@ export type ClimbVideoResolvers<
 > = ResolversObject<{
   angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   appeal?: Resolver<Maybe<ResolversTypes['ClimbVideoAppeal']>, ParentType, ContextType>;
+  board?: Resolver<Maybe<ResolversTypes['ClimbVideoBoard']>, ParentType, ContextType>;
   boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -21884,6 +21951,7 @@ export type ClimbVideoResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  namesLostBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   posterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   removedReason?: Resolver<Maybe<ResolversTypes['ClimbVideoRemovedReason']>, ParentType, ContextType>;
@@ -21902,6 +21970,27 @@ export type ClimbVideoAccessResolvers<
   postingStopped?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   rulesAccepted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   rulesVersion?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoBoard'] = ResolversParentTypes['ClimbVideoBoard'],
+> = ResolversObject<{
+  gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  seenBy?: Resolver<Maybe<ResolversTypes['ClimbVideoBoardViewers']>, ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoBoardChoicesResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoBoardChoices'] = ResolversParentTypes['ClimbVideoBoardChoices'],
+> = ResolversObject<{
+  boards?: Resolver<Array<ResolversTypes['ClimbVideoBoard']>, ParentType, ContextType>;
+  loggedOnUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -25606,6 +25695,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSetClimbFromLedPositionsArgs, 'sessionId'>
   >;
+  setClimbVideoBoard?: Resolver<
+    ResolversTypes['ClimbVideo'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetClimbVideoBoardArgs, 'id'>
+  >;
   setClimbVideoPosting?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -27520,6 +27615,12 @@ export type QueryResolvers<
     RequireFields<QueryClimbUpdateReceiptArgs, 'boardType' | 'clientMutationId' | 'climbUuid'>
   >;
   climbVideoAccess?: Resolver<ResolversTypes['ClimbVideoAccess'], ParentType, ContextType>;
+  climbVideoBoards?: Resolver<
+    ResolversTypes['ClimbVideoBoardChoices'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoBoardsArgs, 'boardName' | 'climbUuid'>
+  >;
   climbVideoPlayback?: Resolver<
     ResolversTypes['ClimbVideoPlayback'],
     ParentType,
@@ -30567,6 +30668,8 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbStatsHistoryEntry?: ClimbStatsHistoryEntryResolvers<ContextType>;
   ClimbVideo?: ClimbVideoResolvers<ContextType>;
   ClimbVideoAccess?: ClimbVideoAccessResolvers<ContextType>;
+  ClimbVideoBoard?: ClimbVideoBoardResolvers<ContextType>;
+  ClimbVideoBoardChoices?: ClimbVideoBoardChoicesResolvers<ContextType>;
   ClimbVideoClimber?: ClimbVideoClimberResolvers<ContextType>;
   ClimbVideoNotice?: ClimbVideoNoticeResolvers<ContextType>;
   ClimbVideoPlayback?: ClimbVideoPlaybackResolvers<ContextType>;

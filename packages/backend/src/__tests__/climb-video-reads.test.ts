@@ -76,6 +76,8 @@ describe('a list of climb videos', () => {
       height: 1920,
       hasAudio: true,
       posterUrl: expect.stringMatching(/\/play\/.*\/poster-small\.jpg$/),
+      board: null,
+      namesLostBoard: false,
       removedReason: null,
       removedUntil: null,
       appeal: null,

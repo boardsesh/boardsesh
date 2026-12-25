@@ -118,7 +118,7 @@ local.
   a merge from promoting a private board's identity or location into discovery.
 - Repoints: climb events (seq renumbered above durable history and every reserved
   `presence_seq` to satisfy `UNIQUE (board_id, seq)`), sessions, session_boards,
-  ticks, beta links, follows,
+  ticks, beta links, climb videos, follows,
   serial pointers, comments, votes (+`vote_counts` rebuild), feed items (both columns),
   notifications. A public survivor backfills gym/location metadata and a
   specific name only from public losers; all-private clusters can use every

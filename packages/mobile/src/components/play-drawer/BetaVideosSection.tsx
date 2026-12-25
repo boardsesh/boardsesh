@@ -33,8 +33,8 @@ import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 type BetaVideosSectionProps = BoardConfig & {
   climb: Climb;
   isMirrored: boolean;
-  /** Where a climber's name in the player goes. Without it the player does not offer it. */
-  onOpenClimberProfile?: (userId: string) => void;
+  /** Closes the player this is in, and then goes somewhere else. */
+  leaveClimb?: (push: () => void) => void;
 };
 
 const SKELETON_COUNT = 3;
@@ -57,7 +57,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   setIds,
   angle,
   isMirrored,
-  onOpenClimberProfile,
+  leaveClimb,
 }: BetaVideosSectionProps) {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
@@ -84,12 +84,12 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     refetch();
   }, [refetch]);
   const open = useCallback(
-    (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile }),
-    [climb, board, onOpenClimberProfile],
+    (video: ShownVideo) => openVideo({ video, climb, board, leaveClimb }),
+    [climb, board, leaveClimb],
   );
   const seeWhy = useCallback(
-    (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile, whyFirst: true }),
-    [climb, board, onOpenClimberProfile],
+    (video: ShownVideo) => openVideo({ video, climb, board, leaveClimb, whyFirst: true }),
+    [climb, board, leaveClimb],
   );
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
 

@@ -43,8 +43,9 @@ the code shows its usual line about a comment that didn't send. The app and www 
 except for a reply on www, where the field is emptied after every error.
 
 The server's own logs say `[CommentFilter] Refused a comment` and which list it was, such as `de`. Never the text,
-never who. **That holds for the server only.** An installed app sends the request that failed to our error tracking,
-with the text in it. Keeping it out of there is a change in the app.
+never who. The app's error tracking gets the operation and the code, not the comment
+([what a report says about a failed request](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)).
+That part came with an app update, so a phone on an older one doesn't have it yet.
 
 ## How it reads
 
