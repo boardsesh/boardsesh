@@ -100,7 +100,8 @@ export function useReport<Reason extends string>({
     if (isHere.current) {
       onSent(sent);
     }
-    if (sent.block !== 'not-asked' && sent.block !== 'blocked') {
+    // Whoever signed in meanwhile hears nothing of it.
+    if (sent.block !== 'not-asked' && sent.block !== 'blocked' && isAuthCredentialGenerationCurrent(generation)) {
       void tell(t('report.blockFailed'));
     }
   };

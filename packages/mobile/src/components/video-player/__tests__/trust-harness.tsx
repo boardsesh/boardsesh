@@ -36,7 +36,12 @@ vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modu
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => app.done.push('told Sentry') }));
+vi.mock('../../../lib/error-reporting', () => ({
+  reportHandledError: (error: unknown) => {
+    app.done.push('told Sentry');
+    app.toldSentry.push(error);
+  },
+}));
 vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.boards);
 vi.mock('../../../lib/spray/use-spray-wall-archive', async () => (await import('./fake-app')).modules.walls);
 vi.mock('../../../lib/user-blocks/user-block-requests', async () => (await import('./fake-app')).modules.blockRequests);

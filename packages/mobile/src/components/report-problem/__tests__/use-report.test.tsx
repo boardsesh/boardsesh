@@ -15,6 +15,7 @@ const app = vi.hoisted(() => ({
   sentry: [] as unknown[],
   errors: [] as unknown[],
   blockTrouble: null as string | null,
+  blockTakes: null as Promise<void> | null,
 }));
 
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
@@ -31,6 +32,7 @@ vi.mock('../../../lib/error-reporting', () => ({
 vi.mock('../../../lib/user-blocks/blocked-users', () => ({
   block: async (_client: unknown, { id }: { id: string }) => {
     app.happened.push(`block ${id}`);
+    await app.blockTakes;
     return app.blockTrouble;
   },
 }));
@@ -53,8 +55,8 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
 );
 
-function open(changes: Partial<Options> = {}) {
-  const { result } = renderHook(
+function openPage(changes: Partial<Options> = {}) {
+  const page = renderHook(
     () =>
       useReport<'BULLYING'>({
         generation: 1,
@@ -67,9 +69,10 @@ function open(changes: Partial<Options> = {}) {
       }),
     { wrapper },
   );
-  act(() => result.current.open());
-  return result;
+  act(() => page.result.current.open());
+  return page;
 }
+const open = (changes?: Partial<Options>) => openPage(changes).result;
 const settled = (run: () => void) => act(async () => run());
 const failing = async () => {
   throw new Error('offline');
@@ -85,7 +88,8 @@ function held() {
 }
 
 beforeEach(() => {
-  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], errors: [], blockTrouble: null });
+  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], errors: [] });
+  Object.assign(app, { blockTrouble: null, blockTakes: null });
   onSent.mockClear();
 });
 
@@ -237,6 +241,21 @@ describe('the block that goes with it', () => {
     await end();
     expect(app.happened).toEqual(['send']);
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: false, block: 'not-asked' });
+  });
+
+  it.each([
+    ['tells the one who asked for it, wherever they are now', 1, ['The block didn’t go through.']],
+    ['tells nobody else, when the account signed out', 2, []],
+  ])('failing after the page is gone %s', async (_who, account, told) => {
+    let end = () => {};
+    Object.assign(app, { blockTrouble: 'failed', blockTakes: new Promise<void>((resolve) => (end = resolve)) });
+    const { result, unmount } = openPage();
+    await settled(() => result.current.send({ ...report, alsoBlock: true }));
+    expect(app.happened.at(-1)).toBe('block sam');
+    app.account = account;
+    unmount();
+    await settled(() => end());
+    expect(app.told).toEqual(told);
   });
 
   it('can be tried until it works, once at a time, without a second report', async () => {
