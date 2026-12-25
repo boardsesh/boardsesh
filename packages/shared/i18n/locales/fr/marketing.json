@@ -500,7 +500,7 @@
       "onWebBody": " Connectez-vous sur ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " et ouvrez Paramètres, puis Compte, depuis le menu de votre avatar pour trouver le même bouton Supprimer le compte.",
-      "permanent": "La suppression est immédiate et définitive. Une fois confirmée, nous retirons de nos serveurs votre adresse e-mail, votre nom d'utilisateur, vos entrées de carnet, vos données de file et l'historique de vos sessions. Cela ne peut pas être annulé."
+      "permanent": "La suppression est immédiate et définitive. Une fois confirmée, nous retirons de nos serveurs votre adresse e-mail, votre nom d'utilisateur, votre photo de profil, vos entrées de carnet, vos données de file et l'historique de vos sessions. Cela ne peut pas être annulé."
     },
     "children": {
       "title": "Enfants",

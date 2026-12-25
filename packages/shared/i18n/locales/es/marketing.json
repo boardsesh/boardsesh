@@ -500,7 +500,7 @@
       "onWebBody": " Inicia sesión en ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " y abre Ajustes y después Cuenta desde el menú de tu avatar para encontrar el mismo botón Eliminar cuenta.",
-      "permanent": "La eliminación es inmediata y permanente. Una vez confirmada, eliminamos de nuestros servidores tu correo, nombre de usuario, entradas del logbook, datos de la cola y el historial de sesiones. Esto no se puede deshacer."
+      "permanent": "La eliminación es inmediata y permanente. Una vez confirmada, eliminamos de nuestros servidores tu correo, nombre de usuario, foto de perfil, entradas del logbook, datos de la cola y el historial de sesiones. Esto no se puede deshacer."
     },
     "children": {
       "title": "Menores",

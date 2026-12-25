@@ -500,7 +500,7 @@
       "onWebBody": " Melde dich an unter ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " und öffne „Einstellungen“ über dein Profilbild — unter „Konto“ findest du denselben Button „Konto löschen“.",
-      "permanent": "Das Löschen passiert sofort und ist endgültig. Nach der Bestätigung entfernen wir deine E-Mail-Adresse, deinen Benutzernamen, deine Routenbuch-Einträge, deine Warteschlangen-Daten und die Historie deiner Sitzungen von unseren Servern. Das lässt sich nicht rückgängig machen."
+      "permanent": "Das Löschen passiert sofort und ist endgültig. Nach der Bestätigung entfernen wir deine E-Mail-Adresse, deinen Benutzernamen, dein Profilbild, deine Routenbuch-Einträge, deine Warteschlangen-Daten und die Historie deiner Sitzungen von unseren Servern. Das lässt sich nicht rückgängig machen."
     },
     "children": {
       "title": "Kinder",

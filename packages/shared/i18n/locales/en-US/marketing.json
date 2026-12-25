@@ -500,7 +500,7 @@
       "onWebBody": " Log in at ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " and open Settings, then Account, from your avatar menu to find the same Delete account button.",
-      "permanent": "Deletion is immediate and permanent. Once confirmed, we remove your email address, username, logbook entries, queue data, and session history from our servers. This cannot be undone."
+      "permanent": "Deletion is immediate and permanent. Once confirmed, we remove your email address, username, profile picture, logbook entries, queue data, and session history from our servers. This cannot be undone."
     },
     "children": {
       "title": "Children",
