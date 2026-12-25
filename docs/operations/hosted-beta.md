@@ -107,7 +107,8 @@ shares the table, the Worker and the encoder with the pilot. No app screen uses 
 `posted_at`, and only on a row it creates, so a private clip never becomes public. The pilot screens
 leave posted videos out.
 
-1. The phone makes the id and sends the same input every time. A lost reply, two calls at once or
+1. The phone makes the id and sends the same input every time. [The board](#the-board-in-a-video) is
+   the one field that may differ. A lost reply, two calls at once or
    a call that died before it reached the Worker all lead to the same video. The answer has
    fresh links and the numbers of the parts that are there.
 2. The server does the rest. Each minute the backend asks the Worker about posted videos that are
@@ -142,6 +143,46 @@ completes the upload, so R2 drops the others. Part numbers in R2 therefore have 
 numbers the phone uses. If R2 ever says that a part it stored is gone (error 10025), the Durable
 Object forgets which parts it has, and the next `postClimbVideo` asks the phone for all of them.
 
+### The board in a video
+
+A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #9142).
+
+- **Posting.** `boardUuid` in the input of `postClimbVideo`. The board needs the climb's type and layout, and
+  the climber has to be able to use it. Anything else is saved as no board, and never refuses the video.
+- **It is not a part of which video this is.** The same input with another board, or with none, still resumes
+  the upload, and keeps the board of the first request. `setClimbVideoBoard` changes it, for older videos too.
+- **Who sees the name.** `climbVideoBoardShownCondition` and `climbVideoBoardVisibleCondition` in
+  `packages/db/src/queries/climb-video-boards.ts` decide on every read. The table below has the rules. For
+  whoever may not know, `board` is null: no name, no uuid and no gym. The app then shows the type of board, which
+  the climb gives away already.
+- **Which boards to pick from.** `climbVideoBoards` lists those that fit the climb, says for each who gets to see
+  its name, and names the one of the climber's newest log here of the past week. A video that starts from a log
+  names that board or none: the app never fills in the session's or the active board there.
+- **When a board goes.** A deleted one is never shown, and the column empties if its row ever goes. A merge moves
+  the videos to the board that stays ([board merges](../boards/board-merge-tombstones.md)).
+
+| The board | Other climbers see |
+|---|---|
+| Has a public, listed gym. Nobody has to have claimed it | Its name and the gym |
+| Has no gym, or a private or unlisted one | The type |
+| Hides its location, or shows it to fewer people than everyone | The type |
+| Is unlisted, for followers or by invitation | Its name and the gym for climbers with access, the type for the rest |
+| Is one the viewer can't open, such as a private Spraywall | The type |
+| Belongs to somebody else, and the climber is anonymous on boards they don't own | The type |
+
+Its climber sees the name of a board they can still open. `seenBy` tells them, and nobody else, who sees it too:
+
+| `seenBy` | The board | The app says |
+|---|---|---|
+| `EVERYONE` | Shows, and is public | "Shows on your video" |
+| `WITH_ACCESS` | Shows, but is unlisted, for followers or by invitation | "Climbers without access only see Kilter Board" |
+| `NOBODY` | Has one of the reasons above to stay hidden from everybody | "Climbers only see Kilter Board" |
+
+A climber can lose access to a board that others still see on their video. Then `board` is null for them and
+`namesLostBoard` is true. The app says so without the name, and "Don't show a board" in Change board takes it
+off. The app always sends that choice, also when it thinks there is no board. The admins' queue follows the same
+rules as any other viewer.
+
 ### Switches
 
 Videos on a climb have two PostHog flags and one environment variable above them. Everything is off until
@@ -173,8 +214,8 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
   one climber posting with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins).
 
 **These never ask for a switch**, so they work with everything off: `deleteClimbVideo`, `reportClimbVideo`,
-`appealClimbVideo`, `removeClimbVideoFromWall`, the admins' queue and its links, `acceptClimbVideoRules`,
-deleting an account and the cleanup job. With watching off, climbers don't see their own videos in a list
+`appealClimbVideo`, `removeClimbVideoFromWall`, `setClimbVideoBoard`, the admins' queue and its links,
+`acceptClimbVideoRules`, deleting an account and the cleanup job. With watching off, climbers don't see their own videos in a list
 either. They can still delete the ones their phone knows, or delete their account. For any other the rules on www
 say to [write to us](#somebody-asks-us-to-delete-a-video).
 
@@ -242,8 +283,8 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
   hours, except after a delete or a take-down.
 - `climbVideoPlayback` gives the same `CLIMB_VIDEO_UNAVAILABLE` for a video that is private, one that
   failed and one that never was.
-- A list is one database query. The backend signs the links itself, so no list and no link waits for
-  the Worker.
+- A list is one database query, and one more for the boards when a video in it has one. The backend signs the
+  links itself, so no list and no link waits for the Worker.
 - The two lists together answer 300 times a minute, and `climbVideoPlayback` 120 times. That is per account, or per
   IP address for somebody who is signed out, so all signed-out phones at one gym can share it. It keeps
   the database free. It doesn't stop somebody from collecting videos that are public anyway: the signature is for all
@@ -366,6 +407,14 @@ screen below adds to it.
   way will say: both go by `reelObstacle()`. It is the last moment to hear that a video is too long,
   because after Post it can't be trimmed any more. Without Instagram, or before we know, there is no
   line. A session that ends takes this screen with it, and the picked video too.
+- **The board** is the first row under the edit controls (`use-board-to-post.tsx`). It starts with the board of
+  the log, when they came from **Add video** in the Logbook. Until the server names it, or when the log has
+  none, the row asks **Which board?** and guesses nothing. Without a log it is the board of the live session, then
+  the active one, and each only when its type and layout are the climb's. Location is never used. The second line
+  says "Shows on your video" for a public board, or else what climbers see instead. That comes from the server, so without a signal
+  the row says what it depends on. A tap opens the climber's boards that fit, and **Don't show a board**. The
+  row isn't there for a climber without a board that fits. The queue saves the uuid with the video, and a
+  record from before that has none.
 - **On its way.** The queue owns the upload, so closing the screen stops nothing. A video that failed
   stays here with **Try again** and **Remove**. State changes are read out, percentages are not. After
   **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi, so the screen says to
@@ -560,7 +609,14 @@ the video over in memory: the route holds an id and nothing else, so an old link
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **Climb later**, the filled button above the climb's picture, saves the climb of somebody else's video
   ([Climb later](../product/climb-later.md#on-a-video)).
-- **⋯** has Share to Reels, Save video, Share link and Delete on the climber's own. On someone else's it has
+- **Where it was filmed** is the line under the climb, and in the climb's sheet: "Kilter Fullride · Blochaus", or
+  only "Kilter Board" when the board can't be named (`videoPlace()`). A tap on it closes the video and opens the
+  gym's page. From a climb it closes the climb's player as well (`leaveClimb`, which their profile goes through
+  too), or the page would be a modal on top of it
+  ([Same-navigator modal inheritance](../mobile/mobile-sheets-vs-routes.md)). Without a gym, and for an admin who looks at a report, it is only words. On their own video a second
+  line says when others see less than they do. While a video of theirs is not live, how it is doing stands there.
+- **⋯** has Share to Reels, Save video, Share link, **Change board** and Delete on the climber's own. **Change
+  board** is there once the video is live, however old it is. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
   can watch, but has no Report and no Block: the server takes neither without an account. **Save video**
@@ -652,10 +708,8 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   links. **Try again** asks for those.
 - **Messages** are dialogs, not toasts: on iOS a toast draws behind the player.
 
-Not there yet: reporting an Instagram or TikTok link on a climb
-([#9124](https://github.com/boardsesh/boardsesh/issues/9124)). [The server](../product/beta-link-reports.md) takes
-it and admins have a queue for it, but the app has no way to send one. Settle that before posting opens to
-everybody.
+Links to Instagram and TikTok have [reports of their own](../product/beta-link-reports.md), from the ⋯ on their
+card.
 
 The states are in `VideoTrust.stories.tsx`, `ReportClimber.stories.tsx`, `BlockedClimbers.stories.tsx` and
 `VideoReports.stories.tsx`: `vp run mobile:ios-shots -- --story video-trust--report`,
@@ -980,12 +1034,14 @@ The owner decides about the filter, the one that is missing, before step 6 of
 5. As another climber, compare it with a try. Cancel once during the download.
 6. Switch accounts while it plays, and check that the player closes. Check a wall whose access was taken
    back too.
-7. As its owner, delete it and verify that playback files disappear from R2.
-8. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
+7. Post from a log on a gym board, and check the board row before posting and the line under the name after. As
+   another climber, check that a home wall shows only its type. Change the board from ⋯, then leave it out.
+8. As its owner, delete it and verify that playback files disappear from R2.
+9. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
    As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
-9. Report the climber of another video: ⋯ › Report, under Report video. The video stays, stopped where it was, and
+10. Report the climber of another video: ⋯ › Report, under Report video. The video stays, stopped where it was, and
    goes on with Play. As an admin, answer it from Moderation → Reported climbers. Whoever sent it hears that we looked.
-10. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
+11. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
     their profile offers Unblock. The ⋯ there still has Report, and its sheet has no Also block.
 
 ## Recovery and rollback

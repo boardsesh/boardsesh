@@ -2,13 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { FLAT_STILL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
+import {
+  CREW_BOARD,
+  FLAT_STILL,
+  HOME_WALL,
+  NAMED_BOARD,
+  ownVideo,
+  takenDown,
+  theirVideo,
+} from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { FollowClimberButtonView } from '../play-drawer/climbers/FollowClimberButtonView';
+import VideoBoardSheet from '../climb-videos/VideoBoardSheet';
 import { useBlockWords } from '../user-blocks/use-block-words';
 import { useClimberReportWords } from '../user-reports/use-climber-report-words';
 import { climbLine } from '../video-compare/climb-line';
@@ -19,6 +28,7 @@ import { RailClimb } from './RailClimb';
 import { useIdlePlayback } from './use-idle-playback';
 import { useOwnWords } from './use-own-words';
 import { useVideoMenu } from './use-video-menu';
+import { useVideoPlace } from './use-video-place';
 import { VideoNames } from './VideoNames';
 import { VideoRail } from './VideoRail';
 
@@ -26,14 +36,16 @@ import { VideoRail } from './VideoRail';
 
 const noop = () => {};
 const STILL = posterOf('story', FLAT_STILL);
-const PLACE = 'Kilter';
 const { board, climbs } = STORY_BOARDS.kilter;
 const [CLIMB] = climbs;
 
 /** What there is to show. `expired`: its link ran out while they watched, and the next one is on its way. */
 type Moment = 'playing' | 'slow' | 'paused' | 'loading' | 'expired' | 'error' | 'gone' | 'getting';
-/** The sheet over the page: with everything, for a climb on another kind of board, or just after adding. */
-type Sheet = 'fits' | 'other-board' | 'added';
+/**
+ * The sheet over the page. The climb: with everything, on another kind of board, or just after adding.
+ * `board-failed`: Change board, when the new one did not save.
+ */
+type Sheet = 'fits' | 'other-board' | 'added' | 'board-failed';
 
 type PlayerStoryProps = StoryRenderControls & {
   video: ShownVideo;
@@ -60,8 +72,9 @@ function useAllThere(parts: readonly string[], onReady: () => void) {
 
 function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, onError }: PlayerStoryProps) {
   const hasPicture = isKnown && moment !== 'getting';
+  const isOnClimb = sheet !== undefined && sheet !== 'board-failed';
   const isThere = useAllThere(
-    ['still', ...(hasPicture ? ['picture'] : []), ...(sheet ? ['sheet', 'sheet picture'] : [])],
+    ['still', ...(hasPicture ? ['picture'] : []), ...(sheet ? ['sheet'] : []), ...(isOnClimb ? ['sheet picture'] : [])],
     onReady,
   );
   useEffect(() => Image.getSize(FLAT_STILL, () => isThere('still'), onError), [isThere, onError]);
@@ -94,6 +107,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
     shareToReels: canPlay && stage.kind !== 'taken-down' ? noop : null,
     save: canPlay && isLive ? noop : null,
     shareLink: canPlay && isLive ? noop : null,
+    changeBoard: isMine && isLive ? noop : null,
     openProfile: noop,
     report: noop,
     reportClimber: { label: reportWords.action(climberName), run: noop },
@@ -101,6 +115,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
   });
+  const where = useVideoPlace(video, video);
   const own = useOwnWords(video, { follow: noop, seeRules: noop, seeWhy: noop });
   const line = climbLine(climb, formatGrade, t);
   if (moment === 'getting') {
@@ -116,6 +131,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
   }
 
   const isSaidOnStage = moment === 'gone' && own !== null;
+  const note = own ? own.note : where?.note;
   // A story opens on its words, so none of them are news.
   const notices = {
     playing: null,
@@ -146,9 +162,10 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
             climbName={climb.name}
             climbLine={line}
             onOpenClimb={isKnown ? noop : null}
-            place={PLACE}
+            place={where?.place ?? null}
+            gym={where?.gym ? { name: where.gym.name, onOpen: noop } : null}
             line={isSaidOnStage ? null : own?.line}
-            note={isSaidOnStage ? null : own?.note}
+            note={isSaidOnStage ? null : note}
             isWrong={own?.isWrong}
             action={own?.action}
             follow={
@@ -178,13 +195,28 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
       >
         {hasFootage ? <View style={styles.footage} /> : null}
       </FeedPage>
-      {sheet ? (
+      {sheet === 'board-failed' ? (
+        <VideoBoardSheet
+          boardName={climb.boardName}
+          boards={[NAMED_BOARD, CREW_BOARD, HOME_WALL]}
+          chosenUuid={video.board?.uuid ?? null}
+          list="ready"
+          problem={t('place.notSaved')}
+          visible
+          onPick={noop}
+          onAskAgain={noop}
+          onClose={noop}
+          onFullyDismissed={noop}
+          onPresented={() => isThere('sheet')}
+        />
+      ) : null}
+      {isOnClimb ? (
         <ClimbSheet
           climb={CLIMB}
           board={board}
           name={climb.name ?? ''}
           line={line}
-          place={PLACE}
+          place={where?.place ?? null}
           visible
           isAdded={sheet === 'added'}
           later={null}
@@ -223,6 +255,13 @@ const longNames = theirVideo({
   climb: { ...theirs.climb, name: 'The Long Way Round the Left Side of the Prow', difficulty: '8b/V13' },
   climber: { id: 'story-long', displayName: 'Maximiliana Featherstonehaugh-Montgomery', avatarUrl: null },
 });
+const longGym = theirVideo({
+  board: {
+    ...NAMED_BOARD,
+    name: 'Kilter Fullride',
+    gymName: 'Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain',
+  },
+});
 const posting = ownVideo({ kind: 'uploading', safeToLeave: true, pausedWhileAway: false }, 43);
 const failed = ownVideo({ kind: 'failed', reason: 'kept-dropping', canTryAgain: true }, 43);
 const needsRules = ownVideo({ kind: 'failed', reason: 'rules', canTryAgain: true });
@@ -244,7 +283,33 @@ const stories: StoryModule = {
     climb: player('The climb', theirs, 'playing', { at, sheet: 'fits' }),
     climbOtherBoard: player('The climb, on another kind of board', theirs, 'playing', { at, sheet: 'other-board' }),
     climbAdded: player('The climb, just added', theirs, 'playing', { at, sheet: 'added' }),
+    atGym: player('On a named board in a gym', theirs, 'playing', { at }),
+    atLongGym: player('In a gym with a long name', longGym, 'playing', { at }),
+    unnamed: player('On a board without a name', theirVideo({ board: null }), 'playing', { at }),
     yours: player('Yours', ownVideo({ kind: 'live' }), 'playing', { at }),
+    yoursNoBoard: player('Yours: without a board', { ...ownVideo({ kind: 'live' }), board: null }, 'playing', { at }),
+    yoursBoardFailed: player('Yours: the new board did not save', ownVideo({ kind: 'live' }), 'paused', {
+      at,
+      sheet: 'board-failed',
+    }),
+    yoursAtHome: player(
+      'Yours: on a board others don’t see',
+      { ...ownVideo({ kind: 'live' }), board: HOME_WALL },
+      'playing',
+      { at },
+    ),
+    yoursWithCrew: player(
+      'Yours: on a board that not everyone can open',
+      { ...ownVideo({ kind: 'live' }), board: CREW_BOARD },
+      'playing',
+      { at },
+    ),
+    yoursLost: player(
+      'Yours: on a board you can’t open anymore',
+      { ...ownVideo({ kind: 'live' }), board: null, namesLostBoard: true },
+      'playing',
+      { at },
+    ),
     posting: player('Yours: posting, 43%', posting, 'playing', { at }),
     failed: player('Yours: did not post', failed, 'paused'),
     hidden: player('Yours: hidden while we check', ownVideo(takenDown('CHECKING')), 'paused', { at }),

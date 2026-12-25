@@ -175,6 +175,8 @@ describe('isExpectedBetaValidationError', () => {
     'BETA_LINK_TICK_NOT_ASCENT',
     'BETA_LINK_TICK_MISMATCH',
     'BETA_LINK_TICK_ALREADY_LINKED',
+    'BETA_LINK_TAKEN_OFF',
+    'BETA_LINK_NOT_THIS_CLIMB',
   ])('matches the expected user-facing attach rejection %s', (code) => {
     const error = { response: { errors: [{ message: 'nope', extensions: { code } }] } };
     expect(isExpectedBetaValidationError(error)).toBe(true);

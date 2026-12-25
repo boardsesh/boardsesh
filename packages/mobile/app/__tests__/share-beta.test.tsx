@@ -404,4 +404,20 @@ describe('ShareBetaScreen — attaching', () => {
     expect(getByText('Already attached to Purple People Eater')).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
   });
+
+  it('says in our own words that the video was taken off, not in the server’s English', () => {
+    state.ascents = [makeAscent('tick-1')];
+
+    const { getByRole, getByText, queryByText } = render(<ShareBetaScreen />);
+    fireEvent.click(getByRole('button', { name: 'attach-tick-1' }));
+    const refused = Object.assign(new Error('nope'), {
+      response: { errors: [{ message: 'nope', extensions: { code: 'BETA_LINK_TAKEN_OFF' } }] },
+    });
+    act(() => {
+      (mutate.mock.calls[0][1] as MutationCallbacks).onError(refused);
+    });
+
+    expect(getByText('linkReport.takenOff')).toBeTruthy();
+    expect(queryByText('nope')).toBeNull();
+  });
 });

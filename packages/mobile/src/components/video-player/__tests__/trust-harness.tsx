@@ -82,6 +82,10 @@ vi.mock('../../video-compare/ComparePage', async () => {
     ),
   };
 });
+vi.mock(
+  '../../ActivityIndicator',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.ActivityIndicator,
+);
 vi.mock('../../Button', async () => (await import('./fake-sheets')).sheets.Button);
 vi.mock(
   '../../InlineSheetError',
@@ -104,9 +108,9 @@ vi.mock('../../tick', async () => (await import('./fake-sheets')).sheets.tick);
 vi.mock('../ShareReelStep', () => ({ ShareReelStep: () => null }));
 vi.mock('../VideoPage', async () => (await import('./fake-app')).modules.page);
 vi.mock('../VideoNames', () => ({
-  VideoNames: ({ line, action }: { line?: string; action: { title: string; onPress: () => void } | null }) => (
+  VideoNames: ({ place, line, note, action }: Words & { action: { title: string; onPress: () => void } | null }) => (
     <>
-      {line}
+      <p data-testid="whose">{[line ?? place, note].filter(Boolean).join(' / ')}</p>
       {action ? <button onClick={action.onPress}>{action.title}</button> : null}
     </>
   ),
@@ -129,6 +133,7 @@ import { climbVideosKey } from '../../../lib/climb-videos/video-lists';
 import { openVideo, type VideoToWatch } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
 
+type Words = Partial<Record<'place' | 'line' | 'note', string | null>>;
 /** How the page comes in: at once, or only when a test that holds it calls `end`. */
 export const transition = { isHeld: false, end: () => {} };
 /** Whoever watches, and how a report of theirs about the climber ends. */
@@ -150,7 +155,12 @@ export function held() {
   const wait = () => new Promise<unknown>((resolve) => (end = resolve));
   return { wait, end: (result: Promise<unknown> = Promise.resolve(true)) => act(async () => end(result)) };
 }
-export const settled = () => act(async () => await vi.dynamicImportSettled());
+export const settled = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+    // React Query hands over its answers in a timer.
+    await new Promise((resolve) => setTimeout(resolve));
+  });
 export const tap = async (name: string, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();

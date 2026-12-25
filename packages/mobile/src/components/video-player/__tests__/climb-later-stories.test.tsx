@@ -84,17 +84,18 @@ import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import stories from '../ClimbLaterOnVideo.stories';
 
 const registry = buildStoryRegistry([{ path: 'video-player/ClimbLaterOnVideo.stories.tsx', module: stories }]);
+const PLACE = 'Kilter Fullride · Blochaus';
 const FAILED = "That didn't save. Try again.";
 
 afterEach(cleanup);
 
 it.each([
   ['not-saved', ['Climb later', 'Kilter', 'Compare'], ['See list']],
-  ['just-saved', ['Saved', 'Saved to Climb later· See list', 'Compare'], ['Kilter']],
+  ['just-saved', ['Saved', PLACE, 'Saved to Climb later· See list', 'Compare'], []],
   ['saved', ['Saved', 'Kilter'], ['See list']],
-  ['failed', ['Climb later', FAILED], ['See list', 'Kilter']],
-  ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', 'Kilter', FAILED]],
-  ['full', ['Climb later', 'Your Climb later list is full.', 'See list'], ['Kilter']],
+  ['failed', ['Climb later', PLACE, FAILED], ['See list']],
+  ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', FAILED]],
+  ['full', ['Climb later', PLACE, 'Your Climb later list is full.', 'See list'], []],
   ['not-saved-alone', ['Climb later'], ['Compare']],
   ['just-saved-alone', ['Saved', 'See list'], ['Compare']],
   ['not-saved-violet', ['Climb later'], ['See list']],

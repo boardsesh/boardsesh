@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../Icon', () => ({ Icon: ({ name, color }: Glyph) => <i data-testid={name} data-color={color} /> }));
@@ -71,13 +72,14 @@ describe('the line of a save', () => {
     expect([paddingTop, paddingBottom]).toEqual([top, bottom]);
   });
 
-  it('takes the place of the board, and leaves nothing empty there that would move the names', () => {
+  it('comes under the board, which stays, and leaves nothing empty there when it goes', () => {
     const { rerender } = render(page(null));
     const before = rows();
     expect(before.slice(-1)).toEqual(['Kilter']);
     rerender(page(SAVED));
-    expect(rows().slice(-1)).toEqual(['Saved· See list']);
-    expect(rows()).toHaveLength(before.length);
+    expect(rows()).toEqual([...before, 'Saved· See list']);
+    rerender(page(null));
+    expect(rows()).toEqual(before);
   });
 
   it('is white with a warning in front when it did not work, and its button starts without a dot', () => {

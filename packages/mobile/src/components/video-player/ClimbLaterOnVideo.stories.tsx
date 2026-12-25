@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { theirVideo } from '../../dev/fixtures/videos';
+import { NAMED_BOARD, theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { AlwaysDark } from '../../providers/theme-provider';
@@ -20,7 +20,8 @@ import { VideoRail, type RailButton } from './VideoRail';
 // because that is where the words and the button are hardest to see.
 
 const noop = () => {};
-const PLACE = 'Kilter';
+const PLACE = `${NAMED_BOARD.name} · ${NAMED_BOARD.gymName}`;
+const GYM = { name: NAMED_BOARD.gymName ?? '', onOpen: noop };
 const VIDEO = theirVideo();
 const { board, climbs } = STORY_BOARDS.kilter;
 const [CLIMB] = climbs;
@@ -89,6 +90,7 @@ function LaterStory({
             climbLine={line}
             onOpenClimb={noop}
             place={PLACE}
+            gym={GYM}
             saved={news ? climbLaterLine(common, news, noop) : null}
             follow={<FollowClimberButtonView name={name} requested={false} loading={false} onPress={noop} />}
           />

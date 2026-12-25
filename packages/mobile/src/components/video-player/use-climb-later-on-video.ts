@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Platform } from 'react-native';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useClimbLater, type ClimbLaterTap } from '../../hooks/use-climb-later';
@@ -58,7 +59,7 @@ export function climbLaterLine(t: TFunction<'common'>, news: ClimbLaterNews, onS
 type ClimbLaterOnVideo = {
   /** Null where the climb can't be saved, or on a video that is not somebody else's on a climb. */
   button: RailButton | null;
-  /** Stands where the board does, for a moment after a tap. */
+  /** The last one under the climb, for a moment after a tap. */
   line: SavedLineProps | null;
   /** For the climb's sheet, which is the only way on the climber's own videos. */
   inSheet: ClimbSheetLater | null;
@@ -74,12 +75,15 @@ export function useClimbLaterOnVideo(
     isWanted,
     isGone,
     isCovered,
+    isSheetOpen,
     onSeeList,
   }: {
     isWanted: boolean;
     isGone: boolean;
     /** Something lies on the page, so nobody would see the line. */
     isCovered: boolean;
+    /** The sheet of the climb is up, and says in its bar what went wrong. */
+    isSheetOpen: RefObject<boolean>;
     onSeeList: () => void;
   },
 ): ClimbLaterOnVideo {
@@ -127,7 +131,10 @@ export function useClimbLaterOnVideo(
       }
       setLast({ climbKey, news: problem });
       hapticError();
-      announceQueued(problemWords(t, problem));
+      // Android reads out the bar of the sheet by itself (`accessibilityLiveRegion`), and would say it twice.
+      if (Platform.OS !== 'android' || !isSheetOpen.current) {
+        announceQueued(problemWords(t, problem));
+      }
     });
     if (!tap) {
       return;
@@ -136,7 +143,7 @@ export function useClimbLaterOnVideo(
     const isAdded = tap.action === 'added';
     setLast(isAdded ? { climbKey, news: 'saved' } : null);
     announceQueued(isAdded ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
-  }, [toggle, t, tell, name, climbKey]);
+  }, [toggle, t, tell, name, climbKey, isSheetOpen]);
 
   const hasButton = canSave && !isMine && !isGone && stage.kind !== 'taken-down';
   const button = useMemo(

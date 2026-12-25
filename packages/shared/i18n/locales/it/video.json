@@ -402,7 +402,26 @@
     "speedQuarter": "Un quarto della velocità",
     "addToQueue": "Aggiungi alla coda",
     "inQueue": "Nella tua coda",
-    "openClimb": "Apri il blocco"
+    "openClimb": "Apri il blocco",
+    "openGym": "Apri {{gym}}"
+  },
+  "place": {
+    "which": "Quale pannello?",
+    "optional": "Facoltativo",
+    "shown": "Si vede sul tuo video",
+    "onlyType": "Gli altri vedono solo {{type}}",
+    "withoutAccess": "Chi non ha accesso vede solo {{type}}",
+    "unsure": "Si vede sul tuo video se la palestra è pubblica",
+    "none": "Non mostrare il pannello",
+    "spraywall": "Spraywall",
+    "whatShows": "Gli altri vedono il pannello e la palestra se sono entrambi pubblici.",
+    "lost": "Questo video indica un pannello che non puoi più aprire. Altri potrebbero ancora vederlo.",
+    "noneFit": "Nessuno dei tuoi pannelli ha questo blocco.",
+    "loading": "Caricamento dei tuoi pannelli",
+    "failed": "Gli altri tuoi pannelli non si sono caricati. Controlla il segnale.",
+    "saving": "Salvataggio del pannello",
+    "notSaved": "Non è stato salvato. Riprova.",
+    "change": "Cambia pannello"
   },
   "settings": {
     "title": "Video",
@@ -449,10 +468,19 @@
     "failed": "La segnalazione non è partita. Riprova."
   },
   "linkReport": {
+    "action": "Segnala questo link",
+    "title": "Segnala il link",
+    "more": "Altro su questo video",
     "reason": {
       "spam": "Spam o pubblicità"
     },
-    "wasSpam": "È spam o pubblicità."
+    "whoSees": "Il team di Boardsesh controlla la segnalazione e nessun altro saprà che è tua. Su {{site}} il video resta comunque online.",
+    "sent": "Grazie. Non vedrai più questo link.",
+    "sentThisClimb": "Grazie. Non vedrai più questo link su questo blocco.",
+    "wasGone": "Questo link non c’è già più.",
+    "wasSpam": "È spam o pubblicità.",
+    "takenOff": "Abbiamo rimosso questo video da Boardsesh, quindi non si può aggiungere a nessun blocco.",
+    "notThisClimb": "Questo video non mostra questo blocco. Aggiungilo al blocco che mostra."
   },
   "rules": {
     "title": "Prima di pubblicare",

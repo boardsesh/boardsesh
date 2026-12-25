@@ -17,6 +17,10 @@ export type ReportAnswerType = (typeof REPORT_ANSWER_TYPES)[number];
 export const isReportAnswerType = (type: string): type is ReportAnswerType =>
   (REPORT_ANSWER_TYPES as readonly string[]).includes(type);
 
+/** Whoever reported a link or a video goes to its climb. The server leaves out the layout when they can't open it. */
+export const isAboutClimbOutOfReach = ({ type, climbLayoutId }: Pick<GroupedNotification, 'type' | 'climbLayoutId'>) =>
+  climbLayoutId == null && (isReportAnswerType(type) || type === 'climb_video_report_resolved');
+
 /** The climb has no name here when they can't open it, or not any more. */
 export function reportAnswerCopy(
   type: ReportAnswerType,

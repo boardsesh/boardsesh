@@ -8,9 +8,9 @@ import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
 import { UNDER_NAMES } from './page-layout';
 
-/** Up to the words of the climb. With the line itself and what is under the names, that is 44 points. */
+/** Up to what is above it. With the line itself and what is under the names, that is 44 points. */
 const ABOVE = 7;
-/** How far the plate sticks out. The gap to the climb above, and half of the one to the rail. */
+/** How far the plate sticks out. The gap to the line above, and half of the one to the rail. */
 const PLATE = spacing[1];
 
 export type SavedLineProps = {

@@ -38,7 +38,7 @@ async function openReport(reason = 'Bullying or threats') {
 describe('the ⋯ on a video', () => {
   it('has their profile and the link first, then what is against them', async () => {
     app.wall = { uuid: 'wall-1', name: 'The Shed', ownerId: 'me' };
-    await open(theirs(), { climb, board: sprayBoard, leaveClimb: () => {} });
+    await open(theirs(), { climb, board: sprayBoard, leaveClimb: (push) => push() });
     expect(menu()).toEqual(['Close', 'Kim’s profile', 'Report video', 'Report Kim', 'Block Kim', 'Take off my wall']);
   });
 
@@ -60,7 +60,7 @@ describe('the ⋯ on a video', () => {
 
   it('offers nothing that the server refuses to somebody who is signed out', async () => {
     viewer.isSignedIn = false;
-    await open(theirs(), { climb, board, leaveClimb: () => {} });
+    await open(theirs(), { climb, board, leaveClimb: (push) => push() });
     expect(menu()).toEqual(['Close', 'Kim’s profile']);
   });
 });

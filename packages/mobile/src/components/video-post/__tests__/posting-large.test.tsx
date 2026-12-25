@@ -88,7 +88,7 @@ async function open(bytes = 513 * MB, lender?: VideoDraft['lender']) {
     bytes,
     lender,
   } as VideoDraft;
-  const view = renderHook(() => usePosting('draft', draft, 1));
+  const view = renderHook(() => usePosting('draft', draft, 'board-1', 1));
   const now = () => view.result.current;
   const post = () => act(async () => now().post(edit, player));
   await post();
@@ -129,6 +129,7 @@ describe('posting a large video', () => {
       {
         uri: 'copy-1.mp4',
         climb: { uuid: 'abc' },
+        boardUuid: 'board-1',
         edit: { ...edit, trim: { startMs: 0, endMs: 45_000 }, coverAtMs: 25_000, layers: [] },
         clipMs: 45_000,
         isCut: true,

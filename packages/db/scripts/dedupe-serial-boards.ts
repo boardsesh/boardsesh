@@ -394,6 +394,7 @@ function emptyMergeCounts(): MergeCounts {
     climbEventsMoved: 0,
     sequenceFloorsAdvanced: 0,
     betaLinksMoved: 0,
+    videosMoved: 0,
     sessionsMoved: 0,
     sessionBoardsInserted: 0,
     sessionBoardsDeleted: 0,
@@ -416,30 +417,11 @@ function emptyMergeCounts(): MergeCounts {
 }
 
 function addMergeCounts(firstCounts: MergeCounts, secondCounts: MergeCounts): MergeCounts {
-  return {
-    boardsWithMetadataBackfilled: firstCounts.boardsWithMetadataBackfilled + secondCounts.boardsWithMetadataBackfilled,
-    climbEventsMoved: firstCounts.climbEventsMoved + secondCounts.climbEventsMoved,
-    sequenceFloorsAdvanced: firstCounts.sequenceFloorsAdvanced + secondCounts.sequenceFloorsAdvanced,
-    betaLinksMoved: firstCounts.betaLinksMoved + secondCounts.betaLinksMoved,
-    sessionsMoved: firstCounts.sessionsMoved + secondCounts.sessionsMoved,
-    sessionBoardsInserted: firstCounts.sessionBoardsInserted + secondCounts.sessionBoardsInserted,
-    sessionBoardsDeleted: firstCounts.sessionBoardsDeleted + secondCounts.sessionBoardsDeleted,
-    ticksMoved: firstCounts.ticksMoved + secondCounts.ticksMoved,
-    followsInserted: firstCounts.followsInserted + secondCounts.followsInserted,
-    followsDeleted: firstCounts.followsDeleted + secondCounts.followsDeleted,
-    ownerFollowsInserted: firstCounts.ownerFollowsInserted + secondCounts.ownerFollowsInserted,
-    boardActivityInserted: firstCounts.boardActivityInserted + secondCounts.boardActivityInserted,
-    boardActivityDeleted: firstCounts.boardActivityDeleted + secondCounts.boardActivityDeleted,
-    serialPointersRepointed: firstCounts.serialPointersRepointed + secondCounts.serialPointersRepointed,
-    commentsMoved: firstCounts.commentsMoved + secondCounts.commentsMoved,
-    votesUpserted: firstCounts.votesUpserted + secondCounts.votesUpserted,
-    votesDeleted: firstCounts.votesDeleted + secondCounts.votesDeleted,
-    feedItemsEntityMoved: firstCounts.feedItemsEntityMoved + secondCounts.feedItemsEntityMoved,
-    feedItemsBoardUuidMoved: firstCounts.feedItemsBoardUuidMoved + secondCounts.feedItemsBoardUuidMoved,
-    notificationsMoved: firstCounts.notificationsMoved + secondCounts.notificationsMoved,
-    tombstonesFlattened: firstCounts.tombstonesFlattened + secondCounts.tombstonesFlattened,
-    losersSoftDeleted: firstCounts.losersSoftDeleted + secondCounts.losersSoftDeleted,
-  };
+  const total = { ...firstCounts };
+  for (const name of Object.keys(secondCounts) as (keyof MergeCounts)[]) {
+    total[name] += secondCounts[name];
+  }
+  return total;
 }
 
 function formatBoardLabel(board: SerialBoardRow): string {
@@ -502,6 +484,7 @@ function printMergeCounts(totalCounts: MergeCounts, mergedClusters: number, skip
   console.info(`  climb events moved: ${totalCounts.climbEventsMoved}`);
   console.info(`  sequence floors advanced: ${totalCounts.sequenceFloorsAdvanced}`);
   console.info(`  beta links moved: ${totalCounts.betaLinksMoved}`);
+  console.info(`  climb videos moved: ${totalCounts.videosMoved}`);
   console.info(`  sessions moved: ${totalCounts.sessionsMoved}`);
   console.info(
     `  session_boards inserted/deleted: ${totalCounts.sessionBoardsInserted}/${totalCounts.sessionBoardsDeleted}`,

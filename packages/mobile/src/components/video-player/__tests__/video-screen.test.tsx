@@ -6,7 +6,7 @@ import { app, resetApp } from './fake-app';
 import { finger } from './fake-gestures';
 import './player-harness';
 
-import { router } from 'expo-router';
+import { HOME_WALL, NAMED_BOARD } from '../../../dev/fixtures/videos';
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
@@ -284,20 +284,75 @@ describe('leaving the player', () => {
   });
 });
 
+describe('where it was filmed', () => {
+  const GYM = { pathname: '/gyms/[gym]', params: { gym: NAMED_BOARD.gymUuid } };
+
+  it('opens the gym once the player is out of the way', async () => {
+    app.dismissed = 'aborted';
+    await watch({ board: NAMED_BOARD });
+    // The video itself was a push as well.
+    app.pushed = [];
+    expect(text()).toContain('Kilter Fullride · Blochaus');
+    press('Open Blochaus');
+    await settled();
+    expect(app.pushed).toEqual([]);
+    app.dismissed = 'dismissed';
+    press('Open Blochaus');
+    await settled();
+    expect(app.pushed).toEqual([GYM]);
+  });
+
+  it('leaves the push to the climb it was opened from, whose own player has to close first', async () => {
+    const leaveClimb = vi.fn<(push: () => void) => void>();
+    app.dismissed = 'aborted';
+    await watch({ board: NAMED_BOARD }, { climb, board, leaveClimb });
+    app.pushed = [];
+    press('Open Blochaus');
+    await settled();
+    expect(leaveClimb).not.toHaveBeenCalled();
+    app.dismissed = 'dismissed';
+    press('Open Blochaus');
+    await settled();
+    expect([leaveClimb.mock.calls.length, app.pushed]).toEqual([1, []]);
+    leaveClimb.mock.calls[0]?.[0]();
+    expect(app.pushed).toEqual([GYM]);
+  });
+
+  it('is in the sheet of the climb as well', async () => {
+    await watch({ board: NAMED_BOARD });
+    expect(app.climbSheet?.place).toBe('Kilter Fullride · Blochaus');
+  });
+
+  it.each([
+    ['no board', null],
+    ['a board without a gym', HOME_WALL],
+    ['a gym without a name', { ...NAMED_BOARD, gymName: ' ' }],
+  ])('has nothing to open for %s', async (_what, filmedOn) => {
+    await watch({ board: filmedOn });
+    expect(buttons().filter((name) => name.startsWith('Open'))).toEqual([]);
+  });
+
+  it('keeps an admin on the report', async () => {
+    const askForLinks = async () => (await app.links()) as never;
+    await watch({ board: NAMED_BOARD }, { climb, board, review: { askForLinks } });
+    expect(text()).toContain('Kilter Fullride · Blochaus');
+    expect(screen.queryByRole('button', { name: 'Open Blochaus' })).toBeNull();
+  });
+});
+
 describe('the menu', () => {
   it("goes to the climber's profile once the player is out of the way", async () => {
-    const push = vi.spyOn(router, 'push');
-    const leaveClimb = vi.fn((then: () => void) => then());
+    const leaveClimb = vi.fn((push: () => void) => push());
     app.dismissed = 'aborted';
     await watch({}, { climb, board, leaveClimb });
-    push.mockClear();
+    app.pushed = [];
     press('Kim’s profile');
     await settled();
     expect(leaveClimb).not.toHaveBeenCalled();
     app.dismissed = 'dismissed';
     press('Kim’s profile');
     await settled();
-    expect(push.mock.calls).toEqual([[{ pathname: '/users/[userId]', params: { userId: 'kim' } }]]);
+    expect(app.pushed).toEqual([{ pathname: '/users/[userId]', params: { userId: 'kim' } }]);
   });
 
   it("shares the climb's page at the angle of the video, and only one that others can open", async () => {

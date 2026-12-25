@@ -31,7 +31,10 @@ vi.mock('expo-haptics', () => ({
   notificationAsync: async () => {},
   NotificationFeedbackType: {},
 }));
-vi.mock('expo-router', () => ({ router: { push: () => {} }, useIsFocused: () => app.focused }));
+vi.mock('expo-router', () => ({
+  router: { push: (to: unknown) => void app.pushed.push(to) },
+  useIsFocused: () => app.focused,
+}));
 vi.mock('expo-sharing', () => ({ shareAsync: async (uri: string) => void app.shared.push(uri) }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
@@ -109,6 +112,7 @@ vi.mock('../ShareReelStep', () => ({
     );
   },
 }));
+vi.mock('../use-change-board', async () => (await import('./fake-app')).modules.changeBoard);
 vi.mock('../use-video-trust', async () => (await import('./fake-app')).modules.trust);
 vi.mock('../use-compare-video', () => ({
   useCompareVideo: () => ({ start: app.compare, isGetting: false, cancel: () => {} }),

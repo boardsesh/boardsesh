@@ -2,7 +2,6 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { goneVideos } from '../climb-videos/gone-videos';
 import { reportHandledError } from '../error-reporting';
-import { withoutRequest } from '../graphql/without-request';
 import { RECENT_BETA_LINKS_QUERY_KEY } from '../graphql/query-keys';
 import { isTouchedByOwnChange, refreshAfterOwnPrivacyChange } from '../privacy/privacy-cache';
 import { blockTrouble, type BlockTrouble } from './block-trouble';
@@ -48,7 +47,7 @@ async function troubleWith(op: 'block' | 'unblock', request: Promise<boolean>): 
   } catch (error) {
     const trouble = blockTrouble(error);
     if (trouble === 'failed') {
-      reportHandledError(withoutRequest(error), { tags: { source: 'user-blocks', op } });
+      reportHandledError(error, { tags: { source: 'user-blocks', op } });
     }
     return trouble;
   }

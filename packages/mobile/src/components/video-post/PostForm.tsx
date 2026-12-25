@@ -13,6 +13,7 @@ import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
 import type { Audience } from './audience';
+import { BoardRow, type BoardRowProps } from './BoardRow';
 import { EditPanel, type EditPlayback } from './EditPanel';
 import { MakingSmaller } from './MakingSmaller';
 import { PostPage } from './PostPage';
@@ -23,6 +24,8 @@ import type { VideoPostTarget } from './video-post-target';
 export type PostFormProps = {
   target: VideoPostTarget;
   audience: Audience;
+  /** Null when there is no board to name. */
+  board: Omit<BoardRowProps, 'disabled'> | null;
   clipMs: number;
   editor: VideoEditor;
   playback: EditPlayback;
@@ -52,6 +55,7 @@ export type PostFormProps = {
 export function PostForm({
   target,
   audience,
+  board,
   clipMs,
   editor,
   playback,
@@ -105,6 +109,7 @@ export function PostForm({
       <View style={styles.video}>{video}</View>
       <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
       <InsetGroupedList>
+        {board ? <BoardRow {...board} disabled={isPosting} /> : null}
         <View style={insetGroupedRowStyles.row} accessible testID="post-audience">
           <View style={insetGroupedRowStyles.leading}>
             <Icon name="people" size={22} color={systemColors.secondaryLabel} />

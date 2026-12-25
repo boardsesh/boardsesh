@@ -43,7 +43,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it('saves the climb of their own video from its sheet, and says there when that did not work', async () => {
+it.each([
+  ['ios', "That didn't save. Try again."],
+  // The bar of the sheet is read out by Android itself.
+  ['android', 'Saved to Climb later'],
+] as const)('saves the climb of their own video from its sheet, and says there why not, on %s', async (os, said) => {
+  native.os = os;
   // The harness has a stand-in for the sheet, and for the climb it shows.
   vi.doUnmock('../use-climb-sheet');
   vi.doMock('../use-video-climb', () => {
@@ -67,6 +72,6 @@ it('saves the climb of their own video from its sheet, and says there when that 
   expect(screen.getByRole('button', { name: 'Remove from Climb later' })).toBeTruthy();
   lose('failed');
   expect(screen.getByTestId('sheet-top-bar-error').textContent).toBe("That didn't save. Try again.");
-  expect(native.said.at(-1)).toBe("That didn't save. Try again.");
+  expect(native.said.at(-1)).toBe(said);
   expect(screen.getByRole('button', { name: 'Save to Climb later' })).toBeTruthy();
 });
