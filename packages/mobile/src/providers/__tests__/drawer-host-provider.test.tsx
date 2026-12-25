@@ -444,6 +444,7 @@ import {
 import type { BoardSheetClimbAction } from '../../components/board-presence/BoardSheet';
 import { clearSprayWallRegistry } from '../../lib/spray/spray-wall-registry';
 import { registerSheetWall } from '../../lib/spray/__tests__/register-sheet-wall';
+import { setLastPick } from '../../lib/last-pick-store';
 import { invalidateCredentialSnapshots } from '../../lib/privacy/privacy-cache';
 import { resetAllSettings } from '../../settings/hooks';
 import {
@@ -2280,13 +2281,8 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
 
       act(() => hosts.at(-1)?.openAnglePicker('climb-a'));
       await waitFor(() => expect(angleSheet.props?.visible).toBe(true));
-      expect(angleSheet.props).toMatchObject({
-        boardName: 'kilter',
-        layoutId: 1,
-        currentAngle: 40,
-        climbUuid: 'climb-a',
-      });
-
+      const shown = { boardName: 'kilter', layoutId: 1, currentAngle: 40, climbUuid: 'climb-a' };
+      expect(angleSheet.props).toMatchObject(shown);
       act(() => angleSheet.props?.onClose());
       await waitFor(() => expect(angleSheet.props?.visible).toBe(false));
     });
@@ -2312,16 +2308,17 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
       await waitFor(() => expect(hosts.at(-1)).toBeDefined());
       const override: BoardConfig = { boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 55 };
       const climb = makeQueueItem('queue-x', 'pane-angle-bar').climb as unknown as Climb;
-      act(() => hosts.at(-1)?.openPlayDrawer(climb, { boardConfig: override }));
+      act(() => hosts.at(-1)?.openPlayDrawer(climb, { boardConfig: { ...override, angleFollowsClimb: true } }));
       await waitFor(() => expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toMatchObject(override));
-
+      const swiped = { item: makeQueueItem('swiped-to'), suggestionSource: null, commitOptions: undefined };
+      setLastPick({ ...swiped, mirrored: false, currentAtPick: null, wallAtPick: null, pickedAt: 0 });
       act(() => hosts.at(-1)?.openAnglePicker());
-      await waitFor(() => expect(angleSheet.props).toMatchObject({ boardName: 'tension', currentAngle: 55 }));
-      act(() => angleSheet.props?.onAngleChange(30));
-
-      await waitFor(() => {
-        expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toMatchObject({ ...override, angle: 30 });
-      });
+      // The climb swiped to is at 40: that shows, and the first climb's 55 is a pick.
+      await waitFor(() => expect(angleSheet.props).toMatchObject({ boardName: 'tension', currentAngle: 40 }));
+      act(() => angleSheet.props?.onAngleChange(55));
+      await waitFor(() => expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toEqual(override));
+      act(() => hosts.at(-1)?.playDrawerPaneProps?.onAngleChange(30));
+      expect(hosts.at(-1)?.playDrawerPaneProps?.boardConfig).toEqual({ ...override, angle: 30 });
       expect(hosts.at(-1)?.boardPanelProps?.boardConfig).toMatchObject({ boardName: 'kilter', angle: 40 });
     });
   });

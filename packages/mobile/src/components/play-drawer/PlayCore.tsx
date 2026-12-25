@@ -226,7 +226,7 @@ import { useShareClimbAction } from '../../hooks/use-share-climb-action';
 import { registerPaneWallControl } from './pane-wall-control-store';
 import { useMiniPlayerMirrorsPlayer } from './use-mini-player-mirrors';
 import { isWallPresenceTrusted, usePresenceFresh } from '../../lib/board-presence/presence-freshness';
-import { resolvePlayerAngle } from './player-angle';
+import { resolvePlayerAngle, resolvePlayerBoard } from './player-angle';
 import { activeBoardIsMoonboard } from '../../hooks/use-active-board-is-moonboard';
 import { isMoonboardBoardName, supportsPublicClimbLinks } from '@boardsesh/board-config';
 import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
@@ -360,7 +360,7 @@ export function PlayCore({
   fieldColorOverride,
   swipeDismiss,
   onClose,
-  boardConfig,
+  boardConfig: hostBoard,
   onAngleChange,
   isAngleAdjustable = true,
   onOpenQueue,
@@ -424,6 +424,7 @@ export function PlayCore({
   const [pinnedPreview, setDrawerPreviewItem] = usePrivacyScopedState<ClimbQueueItem | null>(() =>
     initialDrawerPreviewItem(openTarget),
   );
+  const boardConfig = useMemo(() => resolvePlayerBoard(hostBoard, pinnedPreview !== null), [hostBoard, pinnedPreview]);
   const { data: activeBoardForNavigation } = useActiveBoard();
   const shared = !isAnonymous && openTarget?.options?.sharedClimb && pinnedPreview ? openTarget.options : null;
   const sharedWall = useMemo(
@@ -880,10 +881,10 @@ export function PlayCore({
   }, [onSwitchBoard, switchBoardConfig, sharedAction, shared]);
 
   // Everything the DISPLAYED climb is drawn from reads the resolved board. The
-  // selected board's own angle stays behind `activeAngle`: the angle pill and
-  // the angle sheet drive the wall the climber is standing at, not the picture.
+  // angle pill and sheet read `activeAngle`: the wall the climber stands at, not
+  // the picture, unless the board follows each previewed climb's own angle.
   const { boardName, layoutId, sizeId, setIds, angle } = renderBoardConfig;
-  const activeAngle = boardConfig.angle;
+  const activeAngle = boardConfig.angleFollowsClimb ? angle : boardConfig.angle;
   // Always drive the wall drives on this board and in this session (the read
   // `DriveModeWatcher` starts its drive on): Put on board then only drops a
   // stop, and the copy promises driving until the climber stops.
@@ -2100,7 +2101,7 @@ export function PlayCore({
     }
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
-  }, [activeAngle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
+  }, [boardConfig.angle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
   // Any change of board ends the switch's hold on the climb, angle or not.
   // Keyed on the drawer's board, never the active board's uuid: the host clears
   // its override a commit after the board changes, and the drawer's board takes
@@ -2169,8 +2170,9 @@ export function PlayCore({
           })
         : renderBoardKey,
       label: t('playView.track.similarClimbs'),
+      listedAngle: boardConfig.angleFollowsClimb ? angle : undefined,
     };
-  }, [boardName, layoutId, sizeId, setIds, activeBoardForNavigation, t]);
+  }, [boardName, layoutId, sizeId, setIds, angle, boardConfig.angleFollowsClimb, activeBoardForNavigation, t]);
 
   // `Queue Navigation` for each Next / Previous the climber takes here (#6940).
   const navigationBoardType = activeBoardForNavigation?.boardType;
@@ -3356,10 +3358,8 @@ export function PlayCore({
     visible: !miniPlayerMirrors && !routeHasOpenWork && !anySheetVisible && boardRenderData !== null,
   });
   const handleDrawerAngleChange = useCallback(
-    (nextAngle: number) => {
-      onAngleChange?.(nextAngle, actionsAnalytics);
-    },
-    [onAngleChange, actionsAnalytics],
+    (nextAngle: number) => (nextAngle === activeAngle ? undefined : onAngleChange?.(nextAngle, actionsAnalytics)),
+    [onAngleChange, actionsAnalytics, activeAngle],
   );
   const routePreview = useMemo(
     () =>

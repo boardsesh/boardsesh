@@ -18,6 +18,8 @@ export type BoardConfig = {
   sizeId: number;
   setIds: string;
   angle: number;
+  /** Each previewed climb is drawn at its own angle, until the climber picks one (`board-angle-rule.ts`). */
+  angleFollowsClimb?: boolean;
 };
 
 export type PlayDrawerOpenOptions = {

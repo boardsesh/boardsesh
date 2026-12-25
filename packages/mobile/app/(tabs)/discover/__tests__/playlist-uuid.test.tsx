@@ -1235,14 +1235,10 @@ describe('PlaylistDetail sort and filters', () => {
     return rendered;
   }
 
-  async function lastFetchInput() {
-    const board = { boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '1', angle: 40 };
-    await playlistMocks.activationOptions?.fetchPage({
-      page: 0,
-      pageSize: 50,
-      board,
-      signal: new AbortController().signal,
-    });
+  async function lastFetchInput(angleFollowsClimb?: boolean) {
+    const board = { boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '1', angle: 40, angleFollowsClimb };
+    const signal = new AbortController().signal;
+    await playlistMocks.activationOptions?.fetchPage({ page: 0, pageSize: 50, board, signal });
     const call = requestMock.mock.calls.findLast(
       ([request]) => typeof request === 'string' && request.includes('query GetPlaylistClimbs'),
     );
@@ -1255,6 +1251,9 @@ describe('PlaylistDetail sort and filters', () => {
   it('sends no view for the playlist order, and the picked sort once there is one', async () => {
     await renderPlaylist();
     expect(playlistMocks.views.at(-1)).toBeUndefined();
+    // Further pages for a preview come at each climb's own angle, not the tapped one's.
+    expect((await lastFetchInput()).angle).toBe(40);
+    expect((await lastFetchInput(true)).angle).toBeUndefined();
 
     act(() => filterSession.setSelection?.(selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } })));
 

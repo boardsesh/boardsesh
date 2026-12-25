@@ -124,31 +124,13 @@ const drawerSections = vi.hoisted(() => ({
     community: true,
     similarClimbs: true,
   },
-  sections: {
-    activeHolds: false,
-    logbook: true,
-    climberLogs: true,
-    setterNotes: true,
-    betaVideos: true,
-    boardseshGrade: true,
-    community: true,
-    similarClimbs: true,
-  },
+  sections: {} as Record<string, boolean>,
   ready: true,
 }));
 // The wall button's frost follows the board only without Reduce Motion (PlayCore); off here.
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
 vi.mock('../../../lib/play-drawer-sections-preference', () => {
-  const order = [
-    'activeHolds',
-    'logbook',
-    'climberLogs',
-    'setterNotes',
-    'betaVideos',
-    'boardseshGrade',
-    'community',
-    'similarClimbs',
-  ];
+  const order = Object.keys(drawerSections.defaults);
   return {
     DEFAULT_PLAY_DRAWER_SECTIONS: drawerSections.defaults,
     DEFAULT_PLAY_DRAWER_SECTION_ORDER: order,
@@ -737,51 +719,21 @@ beforeEach(() => {
   });
   vi.stubGlobal('cancelAnimationFrame', (handle: number) => openingFrames.delete(handle));
   vi.clearAllMocks();
-  recorded.board = [];
-  recorded.boardMounts = 0;
-  recorded.boardUnmounts = 0;
-  recorded.headers = [];
-  recorded.topBar = [];
-  recorded.actionBar = [];
-  recorded.deferredSections = [];
-  recorded.playbackFrames = [];
-  recorded.scrollGate = [];
-  recorded.logAscent = [];
-  recorded.favoriteStatus = [];
-  recorded.playback = [];
-  recorded.angleSheet = [];
-  recorded.lightbulb = [];
-  recorded.scroll = [];
-  recorded.headerLayout = undefined;
-  recorded.boardLayout = undefined;
-  recorded.firstScreen = [];
-  recorded.sectionsSheet = [];
-  recorded.actionsMenu = [];
+  Object.values(recorded).forEach((calls) => Array.isArray(calls) && calls.splice(0));
+  Object.assign(recorded, { boardMounts: 0, boardUnmounts: 0, headerLayout: undefined, boardLayout: undefined });
   recorded.pinnedSheets.clear();
-  playbackState.isAnimatable = false;
-  playbackState.currentFrameString = '';
+  Object.assign(playbackState, { isAnimatable: false, currentFrameString: '' });
   platform.OS = 'web';
   drawerSections.sections = { ...drawerSections.defaults };
   drawerSections.ready = true;
-  queueState.queue = [];
-  queueState.currentClimbQueueItem = null;
-  queueState.suggestionSource = null;
+  Object.assign(queueState, { queue: [], currentClimbQueueItem: null, suggestionSource: null });
   bluetoothContext.value = null;
-  lightbulbState.lit = false;
-  lightbulbState.ledless = false;
-  lightbulbState.localConnected = false;
-  lightbulbState.pressAction = 'noop';
-  lightbulbState.holderIsAuthoritative = false;
-  disconnectAllBluetooth.mockClear();
-  crew.shared = false;
-  crew.crew = null;
-  crewGymBoard.held = false;
-  crewGymBoard.sessionBoardPath = '';
-  crewGymBoard.boards = [];
-  crewGymBoard.memberUserIds = new Set<string>();
-  crewGymBoard.target = null;
-  wallClimbState.uuid = null;
-  wallClimbState.sentAt = null;
+  const darkBulb = { lit: false, ledless: false, localConnected: false, pressAction: 'noop' };
+  Object.assign(lightbulbState, { ...darkBulb, holderIsAuthoritative: false });
+  Object.assign(crew, { shared: false, crew: null });
+  const noGymBoard = { held: false, sessionBoardPath: '', boards: [], memberUserIds: new Set<string>(), target: null };
+  Object.assign(crewGymBoard, noGymBoard);
+  Object.assign(wallClimbState, { uuid: null, sentAt: null });
   boardSheet.props = [];
   navigation.state = { nextItem: null, prevItem: null, canNext: false, canPrevious: false };
   prefetchWalk.items = [];
@@ -1640,6 +1592,54 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
     renderDrawer(vi.fn());
 
     expect(recorded.playback.at(-1)?.suppressWallWrites).toBe(false);
+  });
+
+  it('draws, grades and ticks each previewed climb at its own angle, until one is picked', () => {
+    const homewall = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 25 };
+    const frames = `p${getPlaylistRenderBoardTarget(homewall).holdsData?.[0]?.id}r15`;
+    const [low, steep] = [25, 50].map((angle) =>
+      queueItem({ ...climbOn('kilter', 8, angle, `climb-at-${angle}`), frames }, `preview-${angle}`),
+    );
+    const openTarget = { climb: low.climb as Climb, options: { previewQueueItem: low }, nonce: 1 };
+    const onAngleChange = vi.fn();
+    const handlers = { presentation: 'pane' as const, onAngleChange, onOpenQueue: vi.fn() };
+    const player = (boardConfig: BoardConfig, target: typeof openTarget | null = openTarget) =>
+      createElement(PlayDrawer, { ...handlers, boardConfig, openTarget: target });
+    navigation.state = { nextItem: steep, prevItem: low, canNext: true, canPrevious: true };
+    // What a regrade at the first climb's angle would bring back.
+    gradeRead.data = { ...steep.climb, angle: 25, difficulty: 'at 25' } as Climb;
+    const view = render(player({ ...homewall, angleFollowsClimb: true }));
+    const shows = (uuid: string, angle: number) => {
+      pressBar('onTickPress');
+      expect(recorded.logAscent.at(-1)).toMatchObject({ climbUuid: uuid, angle });
+      expect(recorded.headers.findLast((header) => !header.peek)).toMatchObject({ angle });
+      expect(recorded.actionBar.at(-1)?.currentAngle).toBe(angle);
+    };
+    const peeks = () => recorded.headers.filter((header) => header.peek).slice(-2);
+
+    shows('climb-at-25', 25);
+    expect(peeks().map((header) => header.angle)).toEqual([25, 50]);
+    act(() => (lastBoardProps().onSwipeNext as () => void)());
+    shows('climb-at-50', 50);
+    expect(recorded.playback.at(-1)?.climb).toMatchObject({ angle: 50, difficulty: '7A' });
+    // A similar climb was set at any angle; its strip was read for the 50 on screen.
+    act(() => (recorded.deferredSections.at(-1)?.onSimilarClimbPress as (climb: unknown) => void)(HOMEWALL_CLIMB));
+    shows(HOMEWALL_CLIMB.uuid, 50);
+    act(() => (lastBoardProps().onSwipePrevious as () => void)());
+    shows('climb-at-25', 25);
+    act(() => (lastBoardProps().onSwipeNext as () => void)());
+    pressBar('onOpenAngleSelector');
+    // The host answers a picked angle with a board that no longer follows.
+    act(() => (recorded.angleSheet.at(-1)?.onAngleChange as (angle: number) => void)(25));
+    expect(onAngleChange).toHaveBeenCalledWith(25, expect.anything());
+    view.rerender(player(homewall));
+    shows('climb-at-50', 25);
+    gradeRead.data = undefined;
+    view.unmount();
+    // A climb from the queue is no preview: it keeps the board's one angle.
+    queueState.currentClimbQueueItem = steep;
+    render(player({ ...homewall, angleFollowsClimb: true }, null));
+    shows('climb-at-50', 25);
   });
 
   it('asks the angle sheet for no per-climb stats on a wrong-board climb', () => {

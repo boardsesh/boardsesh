@@ -158,7 +158,7 @@ export type PlaylistActivationPage = {
 };
 
 /** The board a page or count is fetched for. */
-type ActivationFetchBoard = { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number };
+type ActivationFetchBoard = PlaylistRenderBoard;
 
 /** Accept every climb: previews keep every loaded row, as they always have. */
 const acceptEveryClimb = () => true;
@@ -1574,10 +1574,8 @@ export function usePlaylistActivation({
 
       if (resolvedViewOnlyBoard) {
         const item = climbToQueueItem(schemaClimb, { suggested: true });
-        const viewOnlyBoardConfig = {
-          ...resolvedViewOnlyBoard,
-          angle: climb.angle,
-        };
+        // The climbs swiped to are shown at their own angles, not this one's.
+        const viewOnlyBoardConfig = { ...resolvedViewOnlyBoard, angle: climb.angle, angleFollowsClimb: true };
         const previewSuggestionSource = createPlaylistSuggestionSource({
           playlistUuid: sourceId,
           activatedClimb: climb,

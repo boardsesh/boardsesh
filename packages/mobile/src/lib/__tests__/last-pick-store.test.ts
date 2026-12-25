@@ -94,6 +94,15 @@ describe('last pick store', () => {
     expect(renders).toBe(2);
   });
 
+  // Picking the angle already shown changes the rule and not the number.
+  it('stores the pick again once its board stops following each climb', () => {
+    const board = { boardName: 'tension', layoutId: 9, sizeId: 5, setIds: '1,2', angle: 25 };
+    const pick = input({ boardConfig: { ...board, angleFollowsClimb: true } });
+    setLastPick(pick);
+    setLastPick({ ...pick, boardConfig: board });
+    expect(getLastPick()?.boardConfig).toEqual(board);
+  });
+
   it('answers presence only, from pick to pick', () => {
     const { result } = renderHook(() => useHasLastPick());
     expect(result.current).toBe(false);

@@ -132,6 +132,19 @@ names Put on board's drive length (or Until I stop) instead.
 Changing the angle keeps a default preview and regrades it instead of restoring the
 committed climb underneath it.
 
+A list that mixes boards, opened while your own board is a different one, shows a preview on the
+climb's own board, and there each climb is drawn, graded and ticked at its own angle, on every
+swipe in both directions (`BoardConfig.angleFollowsClimb`, `src/lib/boards/board-angle-rule.ts`).
+Before this, every climb swiped to kept the first one's angle, so a send could be logged at the
+wrong one. Picking an angle in the angle sheet ends that for the preview: the picked angle holds
+for the climbs swiped to after it, as an angle picked on any board does, and opening a climb
+from the list starts over. A climb without an angle, and every climb on a spray wall, keeps the
+angle the preview opened at. Playlist pages loaded along the way are asked for as the list's own
+rows are (`playlistPageAngle`), never at the first climb's angle. The MiniPlayer's ⏮ ⏭, its tick
+and its angle pill beside the player follow the same rule, and a similar climb tapped there is
+shown at the angle its strip was read for (`climbAtAngle`). Climbs from the queue, lists on your
+own board and shared links keep one board angle.
+
 The retired switches were called "Light problems when tapping the list" and "Light problems on
 swipe" until 2026-10-24. The lighting group also contains **Tapping a playlist loads it into my
 queue** (`playlistTapLoadsQueue`), default off. Outside a drive it still leaves the wall alone:
@@ -970,6 +983,7 @@ Post this page in Discord before filing F1 to F6, and ask @brownbeagle whether i
 | `packages/shared/play-view/src/track-label.ts`, `src/components/play-drawer/track-end.ts` | The top bar's "Projects · 4 of 23" and "Up next · 1 of 3 · then Projects", and the end card model. |
 | `src/components/play-drawer/then-signposts.ts`, `use-then-signposts.ts`; `resolveStepTrack`, `stepCrossesIntoList`, `upNextHandsBackToList`, `countUpNextBeforeList` in `queue-navigation.ts` | The then-signposts: "Up next first", the preview note, the crossing tick and announcement, the board's spoken value, and the walk `Queue Navigation` reports. |
 | `src/lib/playlists/use-playlist-activation.ts`                         | Every list tap: wrong board, preview (outside a drive), replace, insert.                            |
+| `src/lib/boards/board-angle-rule.ts`                                    | Which angle a preview on another board is drawn at: each climb's own, until one is picked.                 |
 | `src/lib/playlists/use-board-list-activation.ts`, `use-tick-list-activation.ts`, `loaded-list-pages.ts` | Lists whose rows carry their own board (logbook, sessions, profile climbs, session cards, Record history): the tapped row's board and angle, and paging a track through the screen's own query. |
 | `src/components/play-drawer/use-play-selection-controller.ts`          | Opens without a track (notifications, deep links, the climb route's hand-off) and the similar-climbs tap.    |
 | `src/components/play-drawer/play-drawer-navigation.ts`                 | Whether a swipe stays a preview or commits.                                                                    |
