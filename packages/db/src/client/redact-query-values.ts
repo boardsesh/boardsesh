@@ -165,8 +165,12 @@ type Rewrite = (text: string) => string;
 /** The part of Sentry's `EventHint` that has the live errors behind an event. */
 export type ErrorHint = { originalException?: unknown; syntheticException?: unknown };
 
-/** Bounds a cause chain with a cycle in it. Sentry itself links at most five. */
-const MAX_LINKED_ERRORS = 20;
+/**
+ * Bounds the work. Sentry follows five causes, but sends every error of a group
+ * (`AggregateError`). When a value is found, the frames of an error past this
+ * number go.
+ */
+const MAX_LINKED_ERRORS = 100;
 
 /** Every error an event can have been made from. */
 function linkedErrorsOf({ originalException, syntheticException }: ErrorHint): Array<Record<string, unknown>> {
@@ -185,6 +189,18 @@ function linkedErrorsOf({ originalException, syntheticException }: ErrorHint): A
     [cause, originalError, ...(Array.isArray(attached) ? attached : [])].forEach(link);
   }
   return [...linkedErrors];
+}
+
+/** V8 finds a text up to this long in one pass. A longer one can take it time that grows with the square. */
+const MAX_SEARCHED_LENGTH = 200;
+
+/** The text with a driver's message made safe. Behind a long one, the rest of the text goes too. */
+function replaceDriverMessage(text: string, raw: string, safe: string): string {
+  if (raw.length <= MAX_SEARCHED_LENGTH) {
+    return text.replaceAll(raw, () => safe);
+  }
+  const start = text.indexOf(raw.slice(0, MAX_SEARCHED_LENGTH));
+  return start === -1 ? text : text.slice(0, start) + safe;
 }
 
 /**
@@ -209,7 +225,7 @@ function rewriteFor(linkedErrors: Array<Record<string, unknown>>): Rewrite {
   return (text) => {
     let rewritten = text;
     for (const { raw, safe } of driverMessages) {
-      rewritten = rewritten.replaceAll(raw, () => safe);
+      rewritten = replaceDriverMessage(rewritten, raw, safe);
     }
     return redactQueryValues(rewritten);
   };
@@ -226,7 +242,7 @@ function isDriverError(record: Record<string, unknown>): boolean {
  * nothing in the text gives away. Only the shape of the object does.
  */
 function redactErrorFields(record: Record<string, unknown>): void {
-  const { query, message, detail, hint } = record;
+  const { query, message, stack, detail, hint } = record;
   if (typeof query === 'string' || (typeof message === 'string' && message.includes(FAILED_QUERY))) {
     for (const field of ['params', 'parameters', 'args']) {
       if (record[field] !== undefined) {
@@ -238,7 +254,11 @@ function redactErrorFields(record: Record<string, unknown>): void {
     return;
   }
   if (typeof message === 'string') {
-    record.message = redactDriverText(message, 'whole');
+    const safe = redactDriverText(message, 'whole');
+    record.message = safe;
+    if (typeof stack === 'string') {
+      record.stack = replaceDriverMessage(stack, message, safe);
+    }
   }
   if (typeof hint === 'string') {
     record.hint = redactDriverText(hint, 'whole');

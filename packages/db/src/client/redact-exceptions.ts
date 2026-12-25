@@ -9,15 +9,17 @@
 // is real), so the place decides: a frame stays when it is printed behind the
 // message, or in what is left of the message once its values are out.
 
+import { frameLines } from './stack-lines';
+
 type StackFrame = { filename?: unknown; function?: unknown; lineno?: unknown; colno?: unknown };
 type EventException = { value?: unknown; stacktrace?: { frames?: unknown } };
 type PrintedFrame = { name: string; location: string };
 
-/** The line Sentry's own parser looks for, and how much of a long line it reads. */
+/** The line Sentry's own parser looks for. */
 const FRAME_LINE = /at (?:async )?(?:(.+?)\s+\()?(?:(.+:\d+:\d*)|([^)]+))\)?/;
-const MAX_LINE_LENGTH = 1024;
-/** Sentry sends 50 frames at most. The rest is room for the SQL in a message. */
-const MAX_LINES = 200;
+
+/** What V8 prints behind a message: frames, or nothing at all. */
+const FRAMES_ONLY = /^(?:\n +at |$)/;
 
 /** What Sentry's Next.js SDK writes for the build directory. */
 const NEXT_BUILD_DIRECTORY = 'app:///_next';
@@ -31,8 +33,8 @@ function decodeLocation(location: string): string {
 }
 
 function readPrintedFrames(text: string): PrintedFrame[] {
-  return text.split('\n', MAX_LINES).flatMap((line) => {
-    const match = FRAME_LINE.exec(line.slice(0, MAX_LINE_LENGTH));
+  return frameLines(text).flatMap((line) => {
+    const match = FRAME_LINE.exec(line);
     return match ? [{ name: match[1] ?? '', location: decodeLocation(match[2] ?? match[3]) }] : [];
   });
 }
@@ -51,7 +53,11 @@ function isPrintedAs(frame: StackFrame, printed: PrintedFrame): boolean {
   return printed.location.endsWith(position.replace(NEXT_BUILD_DIRECTORY, ''));
 }
 
-/** The stack from the end of its message on. A GraphQLError prints the message of the error it wraps. */
+/**
+ * The stack from the end of its message on. A GraphQLError prints the message of
+ * the error it wraps. When a message was shortened after the stack was printed,
+ * the rest of it comes next instead of a frame, and the stack is returned whole.
+ */
 function behindMessage(stack: string, messages: string[]): string {
   const [firstLine] = stack.split('\n', 1);
   let end = 0;
@@ -62,7 +68,8 @@ function behindMessage(stack: string, messages: string[]): string {
       }
     }
   }
-  return stack.slice(end);
+  const behind = stack.slice(end);
+  return FRAMES_ONLY.test(behind) ? behind : stack;
 }
 
 function textOf(errors: Array<Record<string, unknown>>, field: 'message' | 'stack'): string[] {
@@ -94,7 +101,7 @@ export function redactExceptions(
   }
 
   const stacks = textOf(errors, 'stack').map((stack) => behindMessage(stack, messages));
-  // A value behind the message means it is not the message this stack was printed with.
+  // A value in what is left means the stack was printed with another message.
   const cleanStacks = stacks.filter((stack) => rewrite(stack) === stack);
   const foundValue = [...keptMessages].some(([message, kept]) => message !== kept);
   if (!foundValue && cleanStacks.length === stacks.length) {

@@ -53,8 +53,9 @@ import * as Sentry from '@sentry/node';
 // postgres/driver imports, so pulling it in here can't defeat the OTel patching
 // this file must run before.
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
-// Same rule: a leaf of pure string functions, no imports.
+// Same rule: pure functions over text, whose only imports are leaves like this one.
 import { redactQueryValuesFromLog } from '@boardsesh/db/client/redact-query-values';
+import { boundedStackParser } from '@boardsesh/db/client/stack-lines';
 // Same rule: a leaf of pure functions and constants, no imports of its own.
 import { BACKEND_TRACE_PROPAGATION_TARGETS, resolveBackendTracesSampleRate } from './lib/sentry-sampling';
 // Same rule again: pure functions over leaves like these.
@@ -87,6 +88,9 @@ Sentry.init({
   // `sendDefaultPii` does not cover request bodies. Sign-in and token routes
   // carry passwords and refresh tokens there, so keep bodies out of every event.
   integrations: [Sentry.requestDataIntegration({ include: { data: false } })],
+  // Reading a stack happens before every hook, on text that can hold a climber's
+  // own. See db/client/stack-lines.
+  stackParser: boundedStackParser(Sentry.defaultStackParser),
   // Custom headers are still captured with PII off. Keep the origin proof out
   // of errors, transactions, and independently streamed spans, the recap share
   // link's `sig` out of the URLs they copy (lib/redact-recap-signature), and the

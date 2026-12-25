@@ -2,7 +2,9 @@
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
+type StackFrame = { filename?: string; function?: string; lineno?: number; colno?: number };
 type SentryHooks = {
+  stackParser: (stack: string, skipFirstLines?: number) => StackFrame[];
   beforeSend: (event: Record<string, unknown>, hint: { originalException?: unknown }) => Record<string, unknown>;
   beforeSendTransaction: (event: Record<string, unknown>, hint: object) => unknown;
   beforeSendSpan: (span: Record<string, unknown>) => unknown;
@@ -10,7 +12,8 @@ type SentryHooks = {
 };
 
 const initMock = vi.hoisted(() => vi.fn());
-vi.mock('@sentry/nextjs', () => ({
+vi.mock('@sentry/nextjs', async (importOriginal) => ({
+  defaultStackParser: (await importOriginal<typeof import('@sentry/nextjs')>()).defaultStackParser,
   init: initMock,
   addEventProcessor: vi.fn(),
   requestDataIntegration: vi.fn(),
@@ -27,15 +30,20 @@ describe('web server Sentry config', () => {
       code: '22P02',
       severity: 'ERROR',
     });
-    const failure = new DrizzleQueryError(selectUser, [email], cause);
+    const failure = new DrizzleQueryError(selectUser, [`x\n    at ${email}`], cause);
     const { message } = failure;
+    failure.stack = `Error: ${message}\n    at findUser (/app/packages/web/.next/server/chunks/12.js:7:8)`;
+    const [realFrame, valueFrame] = hooks.stackParser(failure.stack, 1);
+    expect(valueFrame.filename).toBe(email);
+    // What the SDK does with the build directory before `beforeSend` runs.
+    const sentFrame = { ...realFrame, filename: 'app:///_next/server/chunks/12.js' };
 
     const event = hooks.beforeSend(
       {
         exception: {
           values: [
             { type: 'PostgresError', value: cause.message },
-            { type: 'Error', value: message },
+            { type: 'Error', value: message, stacktrace: { frames: [sentFrame, valueFrame] } },
           ],
         },
       },
@@ -52,7 +60,20 @@ describe('web server Sentry config', () => {
     for (const payload of sent) {
       expect(JSON.stringify(payload)).toContain('= $1');
     }
+    // Only the live error in the hint tells which of the two frames is real.
+    expect(event.exception).toMatchObject({ values: [{}, { stacktrace: { frames: [sentFrame] } }] });
     // The SQLSTATE tag the connection alert reads is still added.
     expect(event.tags).toMatchObject({ 'postgres.error_code': '22P02' });
+  });
+
+  it('reads the stack of a long, hostile value in little time', async () => {
+    await import('../sentry.server.config');
+    const { stackParser } = initMock.mock.calls[0][0] as SentryHooks;
+    const line = `${'at )'.repeat(100)}${' '.repeat(600)}x\n`;
+    const { stack = '' } = new DrizzleQueryError(selectUser, [line.repeat(200)]);
+    const start = performance.now();
+    expect(stackParser(stack, 1).length).toBeGreaterThan(0);
+    // The SDK's own parser takes over ten seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

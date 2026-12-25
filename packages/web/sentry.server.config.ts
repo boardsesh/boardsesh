@@ -5,6 +5,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
 import { redactQueryValuesFromEvent, redactQueryValuesFromLog } from '@boardsesh/db/client/redact-query-values';
+import { boundedStackParser } from '@boardsesh/db/client/stack-lines';
 import {
   redactSensitiveSpanUrls,
   resolveWebTracesSampleRate,
@@ -29,6 +30,10 @@ Sentry.init({
   enabled: isProductionSentryEnvironment(),
 
   environment: resolveSentryEnvironment(),
+
+  // Reading a stack happens before every hook, on text that can hold a climber's
+  // own. See db/client/stack-lines.
+  stackParser: boundedStackParser(Sentry.defaultStackParser),
 
   // Normalise postgres.js and Drizzle wrapper shapes into queryable SQLSTATE
   // tags. Production alerts can now match `postgres.error_code:53300` without

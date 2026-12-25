@@ -1,7 +1,9 @@
 /**
  * Sentry reads a stack as text, message included, so a value can arrive as a
  * stack frame (#9156). The frames here come out of the SDK's own parser, and the
- * real ones are what Sentry groups on: whatever the values are, exactly those stay.
+ * real ones are what Sentry groups on. Of the frames an event arrives with, exactly
+ * those stay. Sentry stops at 50, so a value with that many lines that read as one
+ * leaves an event without real frames before any of this runs.
  */
 import * as Sentry from '@sentry/node';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
@@ -142,9 +144,68 @@ describe('stack frames of a failed query', () => {
     expect(framesSent(reworded)).toEqual([[]]);
   });
 
+  it.each([
+    ['in the middle of the value', (message: string) => message.slice(0, -secret.length)],
+    ['to its first line', (message: string) => message.split('\n')[0]],
+    ['to nothing', () => ''],
+  ])('go when a message was shortened after its stack was printed: %s', (_name, shorten) => {
+    const failure = new DrizzleQueryError(insertComment, [`x\n    at climb (/a:1:2)\n at ${secret} (native)`]);
+    const copy = new Error(shorten(failure.message));
+    copy.stack = failure.stack;
+    failure.message = shorten(failure.message);
+    for (const shortened of [failure, copy]) {
+      expect(JSON.stringify(eventFrom(shortened))).toContain(secret);
+      expect(framesSent(shortened)).toEqual([[]]);
+    }
+  });
+
+  it('stay when another error of the event repeats the start of the message', () => {
+    const failure = new DrizzleQueryError(insertComment, [`x\n    at ${secret}`]);
+    const [start] = failure.message.split('\n');
+    const around = new Error(start, { cause: failure });
+    const behind = new DrizzleQueryError(insertComment, [`x\n    at ${secret}`], new Error(start));
+    for (const error of [around, behind]) {
+      const realFrames = framesOf(eventFrom(error)).map((frames) =>
+        frames.filter((frame) => frame.filename !== secret),
+      );
+      expect(realFrames.every((frames) => frames.length > 0)).toBe(true);
+      expect(framesSent(error)).toEqual(realFrames);
+    }
+  });
+
+  it('stay when the error has no name, so its stack starts with the message', () => {
+    const failure = new DrizzleQueryError(insertComment, [`x\n    at ${secret}`]);
+    failure.stack = `${failure.message}\n    at save (/app/src/save.ts:1:2)`;
+    expect(framesSent(failure)).toEqual([[expect.objectContaining({ function: 'save' })]]);
+  });
+
+  it('go when the value spells only a part of a real one', () => {
+    const failure = new DrizzleQueryError(insertComment, ['x\n    at save (/src/save.ts:1:2)']);
+    failure.stack = `Error: ${failure.message}\n    at save (/app/src/save.ts:1:23)`;
+    expect(framesSent(failure)).toEqual([[expect.objectContaining({ filename: '/app/src/save.ts', colno: 23 })]]);
+  });
+
+  it('stay on every error of a group', () => {
+    const writes = Array.from({ length: 40 }, (_, index) => {
+      const failure = new DrizzleQueryError(insertComment, [`x\n    at ${secret}`]);
+      failure.stack = `Error: ${failure.message}\n    at write${index} (/app/src/writes.ts:${index + 1}:1)`;
+      return failure;
+    });
+    const event = { exception: { values: writes.flatMap((write) => eventFrom(write).exception.values) } };
+    const originalException = new AggregateError(writes, 'Some writes failed');
+    const names = framesOf(redactQueryValuesFromEvent(event, { originalException })).map((frames) =>
+      frames.map((frame) => frame.function),
+    );
+    expect(names).toEqual(writes.map((_, index) => [`write${index}`]));
+  });
+
   it('are left alone on an error that has nothing to do with a query', () => {
     const error = new Error(`Nobody is at ${secret}\n    at the wall`, { cause: new Error('Board not found') });
     expect(framesSent(error)).toEqual(framesOf(eventFrom(error)));
+
+    const frames = [{ filename: '/app/a.ts', function: 'save', lineno: 1, colno: 2 }];
+    const withoutHint = { exception: { values: [{ value: 'Board not found', stacktrace: { frames } }] } };
+    expect(framesOf(redactQueryValuesFromEvent(withoutHint))).toEqual([frames]);
   });
 
   it('are found for a captured string and for an object that holds the error', () => {
@@ -194,6 +255,24 @@ describe('the time it takes', () => {
     // It takes a few milliseconds. The pattern this guards against took over five seconds.
     expect(performance.now() - start).toBeLessThan(1000);
     expect(event.extra.logMessage).toBe(`[import] failed: Failed query: ${insertComment}\nparams: [redacted]`);
+  });
+
+  it('stays short when a second value repeats the start of what Postgres said about the first', () => {
+    const value = `x${'"'.repeat(64_000)}`;
+    const driverError = invalidUuid(value);
+    const repeated = 'invalid input syntax for type uuid: "'.repeat(14_000) + '"'.repeat(256_000);
+    const error = new DrizzleQueryError(insertComment, [value, repeated], driverError);
+    const event = { ...eventFrom(error), extra: { logMessage: `[import] ${driverError.message}` } };
+
+    const start = performance.now();
+    redactQueryValuesFromEvent(event, { originalException: error });
+    // A plain search for the whole driver message took over ten seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(event.exception.values.map(({ value: sent }) => sent)).toEqual([
+      'invalid input syntax for type uuid: "[redacted]"',
+      `Failed query: ${insertComment}\nparams: [redacted]`,
+    ]);
+    expect(event.extra.logMessage).toBe('[import] invalid input syntax for type uuid: "[redacted]"');
   });
 
   it('stays short when an error around the query has a very long message of its own', () => {

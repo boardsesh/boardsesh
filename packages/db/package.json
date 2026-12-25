@@ -71,6 +71,11 @@
       "import": "./src/client/redact-query-values.ts",
       "default": "./src/client/redact-query-values.ts"
     },
+    "./client/stack-lines": {
+      "types": "./src/client/stack-lines.ts",
+      "import": "./src/client/stack-lines.ts",
+      "default": "./src/client/stack-lines.ts"
+    },
     "./fixed-system-owner-order": {
       "types": "./src/fixed-system-owner-order.ts",
       "import": "./src/fixed-system-owner-order.ts",

@@ -207,6 +207,29 @@ describe('redactQueryValuesFromEvent', () => {
   });
 
   it.each([
+    ['short', `no $& thing "${email}"`, 'x: no $& thing "[redacted]" at the wall'],
+    // Behind a long one the rest of the text goes too.
+    ['long', `no $& thing "${email}${'x'.repeat(300)}"`, 'x: no $& thing "[redacted]"'],
+  ])('finds a %s driver message in other text, and in the stack of the error', (_name, message, expected) => {
+    const failure = Object.assign(new Error(message), { code: '22023', severity: 'ERROR' });
+    const attached = {
+      code: '22023',
+      severity: 'ERROR',
+      message,
+      stack: `error: ${message}\n    at a (/a:1:2)`,
+    };
+    const event = { message: `x: ${message} at the wall`, extra: { attached } };
+    // The attached copy has to be safe on its own as well.
+    const alone = structuredClone(event.extra);
+    redactQueryValuesFromEvent(event, { originalException: failure });
+    expect(event.message).toBe(expected);
+    for (const { stack } of [event.extra.attached, redactQueryValuesFromEvent(alone).attached]) {
+      expect(stack).toMatch(/^error: no \$& thing "\[redacted\]"/);
+      expect(stack).not.toContain(email);
+    }
+  });
+
+  it.each([
     'table name "ticks" specified more than once',
     '"board_stats" is not a materialized view',
     'remaining connection slots are reserved for roles with privileges of the "pg_use_reserved_connections" role',

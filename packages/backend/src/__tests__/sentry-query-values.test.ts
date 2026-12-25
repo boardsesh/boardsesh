@@ -73,9 +73,11 @@ function expectNoValues(text: string): void {
 }
 
 describe('Sentry and the values of a failed query', () => {
+  let options: Sentry.NodeOptions;
+
   beforeAll(async () => {
     await import('../instrument');
-    const [options] = initMock.mock.calls[0] as [Sentry.NodeOptions];
+    [options] = initMock.mock.calls[0] as [Sentry.NodeOptions];
     const { init } = await vi.importActual<typeof import('@sentry/node')>('@sentry/node');
     init({
       ...options,
@@ -158,6 +160,41 @@ describe('Sentry and the values of a failed query', () => {
     expect(failedQuery?.stacktrace?.frames.at(-1)?.filename).toContain('sentry-query-values.test.ts');
   });
 
+  it('reads the stack of a query with long, hostile values in little time', async () => {
+    const line = `${'at )'.repeat(100)}${' '.repeat(600)}x\n`;
+    const start = performance.now();
+    Sentry.captureException(new DrizzleQueryError(insertUser, [userId, line.repeat(200)], invalidUuid()));
+
+    expectNoValues(await sentText());
+    // Without `stackParser` in the options this takes over ten seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(sent[0].exception?.values.at(-1)?.stacktrace?.frames.at(-1)?.filename).toContain('sentry-query-values');
+  });
+
+  it('sends the event when a value reads as a file name the SDK cannot decode', async () => {
+    // On its own the SDK throws a URIError here, out of `captureException`.
+    Sentry.captureException(new DrizzleQueryError(insertUser, [userId, `meet ${email} at 100%25`]));
+
+    expectNoValues(await sentText());
+    const [failedQuery] = sent[0].exception?.values ?? [];
+    expect(failedQuery.value).toBe(`Failed query: ${insertUser}\nparams: [redacted]`);
+    expect(failedQuery.stacktrace?.frames.at(-1)?.filename).toContain('sentry-query-values.test.ts');
+  });
+
+  it('sends no value from an attached driver error, whatever its wording', async () => {
+    // An error of `pg`, pg-boss's driver, has no `PostgresError` in its stack to go by.
+    const message = `text search configuration "${email}" does not exist`;
+    const reason = Object.assign(new Error(message), { severity: 'ERROR', code: '42704' });
+    Sentry.addBreadcrumb({ category: 'console', message: 'search failed', data: { arguments: [reason] } });
+    Sentry.captureException(new Error('Could not search'), { extra: { reason } });
+
+    expectNoValues(await sentText());
+    expect(sent[0].extra?.reason).toMatchObject({
+      message: 'text search configuration "[redacted]" does not exist',
+      stack: expect.stringContaining('sentry-query-values.test.ts'),
+    });
+  });
+
   it('sends logger.error and Sentry.logger lines without values', async () => {
     const failure = new DrizzleQueryError(insertUser, [userId, email], invalidUuid());
     const backendLogger = createBackendLogger({
@@ -216,5 +253,13 @@ describe('Sentry and the values of a failed query', () => {
     expectNoValues(await sentText());
     expect(sent.some((payload) => payload.type === 'transaction')).toBe(true);
     expect(sent.some((payload) => Array.isArray(payload.breadcrumbs))).toBe(true);
+  });
+
+  it('cleans a span that is sent on its own, without its transaction', () => {
+    const { message } = new DrizzleQueryError(insertUser, [userId, email]);
+    const span = { span_id: 'a', trace_id: 'b', start_timestamp: 1, description: message, data: { reason: message } };
+    const redacted = JSON.stringify(options.beforeSendSpan?.(span));
+    expectNoValues(redacted);
+    expect(redacted).toContain('values ($1, $2)');
   });
 });
