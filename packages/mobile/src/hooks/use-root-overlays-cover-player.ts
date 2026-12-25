@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { useSegments } from 'expo-router';
+import { useSegmentsInSight } from '../lib/see-through-screen';
 import { isPlayerRoute, isVideoRoute } from '../lib/route-segments';
 
 /**
@@ -21,6 +21,6 @@ import { isPlayerRoute, isVideoRoute } from '../lib/route-segments';
  * under the open and swipe-to-close animations.
  */
 export function useRootOverlaysCoverPlayer(): boolean {
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   return (isPlayerRoute(segments) || isVideoRoute(segments)) && Platform.OS !== 'ios';
 }

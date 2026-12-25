@@ -86,7 +86,7 @@ vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
 // Null for whoever can't post a video here.
-const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void; picking: boolean } | null }));
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void } | null }));
 vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 vi.mock('../use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn(async () => {}) }));
 
@@ -193,7 +193,7 @@ describe('climb menu commands through the root command host', () => {
 
     it('goes straight to the picker for whoever can post here, once the sheet it came from is gone', async () => {
       const order: string[] = [];
-      posting.now = { picking: false, pick: (target) => order.push(JSON.stringify(target)) };
+      posting.now = { pick: (target) => order.push(JSON.stringify(target)) };
       const dismissSourceSheet = async () => {
         order.push('dismiss');
         return { status: 'dismissed' as const };
@@ -208,7 +208,7 @@ describe('climb menu commands through the root command host', () => {
 
     it('does not open the picker over a sheet that stays', async () => {
       const pick = vi.fn();
-      posting.now = { picking: false, pick };
+      posting.now = { pick };
       const dismissSourceSheet = vi.fn(async () => ({ status: 'aborted' as const }));
       renderRow({ climb, boardConfig: board, dismissSourceSheet });
       add();

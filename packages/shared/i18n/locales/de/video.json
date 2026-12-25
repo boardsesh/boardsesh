@@ -204,6 +204,8 @@
     "gettingFromPhotos": "Dein Video wird aus Fotos geholt",
     "gettingLong": "Ein langes Video kann eine Minute dauern.",
     "gettingLongFromPhotos": "Ein langes Video kann eine Minute dauern. Aus iCloud wird es erst geladen.",
+    "gettingLast": "Dein letztes Video wird noch kopiert",
+    "gettingLastThen": "Deine Fotos öffnen sich, sobald das fertig ist.",
     "unreadable": "Dieses Video können wir nicht lesen",
     "pickAnother": "Anderes auswählen",
     "portraitTitle": "Videos müssen hochkant sein und den Bildschirm füllen",

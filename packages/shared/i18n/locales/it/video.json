@@ -204,6 +204,8 @@
     "gettingFromPhotos": "Recupero del tuo video da Foto",
     "gettingLong": "Un video lungo può richiedere un minuto.",
     "gettingLongFromPhotos": "Un video lungo può richiedere un minuto. Se è su iCloud, prima viene scaricato.",
+    "gettingLast": "Il tuo ultimo video è ancora in fase di copia",
+    "gettingLastThen": "Le tue foto si aprono appena ha finito.",
     "unreadable": "Non riusciamo a leggere quel video",
     "pickAnother": "Scegli un altro",
     "portraitTitle": "I video devono essere verticali, a schermo intero",
