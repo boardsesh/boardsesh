@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { Fragment, type ReactNode, type Ref } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { formatCount } from '../../lib/format-climb-stats';
 import { spacing } from '../../theme/tokens';
@@ -26,48 +26,60 @@ export type RailButton = {
   ref?: Ref<ViewInstance>;
 };
 
+/** The climb: a picture, and not a glyph with a word. */
+export type RailPicture = { key: string; picture: ReactNode };
+
 const inFull = (label: string, count?: number) => (count === undefined ? label : `${label}, ${count}`);
 
-/** The buttons down the side of the video, the climb's picture last. */
-export function VideoRail({ buttons, children }: { buttons: readonly RailButton[]; children?: ReactNode }) {
+function GlyphButton({ button }: { button: RailButton }) {
+  const { icon, label, count, spoken, onPress, selected, ref } = button;
+  return (
+    <PressableSurface
+      ref={ref}
+      onPress={onPress}
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={spoken ?? inFull(label, count)}
+      accessibilityState={{ selected }}
+      style={styles.slot}
+    >
+      <LargeContentViewer title={inFull(label, count)} onActivate={onPress} style={styles.inSlot}>
+        <View style={styles.glyph}>
+          <Icon
+            name={icon}
+            size={28}
+            weight="medium"
+            color={selected ? storyColors.error : storyColors.progress}
+            maxFontSizeMultiplier={1}
+          />
+        </View>
+        <Text
+          variant="caption1"
+          emphasized
+          color={storyColors.progress}
+          style={overVideo.words}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.2}
+        >
+          {count === undefined ? label : formatCount(count)}
+        </Text>
+      </LargeContentViewer>
+    </PressableSurface>
+  );
+}
+
+/** The buttons down the side of the video, from the top. */
+export function VideoRail({ buttons }: { buttons: readonly (RailButton | RailPicture)[] }) {
   return (
     <View style={styles.rail}>
-      {buttons.map(({ key, icon, label, count, spoken, onPress, selected, ref }) => (
-        <PressableSurface
-          key={key}
-          ref={ref}
-          onPress={onPress}
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={spoken ?? inFull(label, count)}
-          accessibilityState={{ selected }}
-          style={styles.slot}
-        >
-          <LargeContentViewer title={inFull(label, count)} onActivate={onPress} style={styles.inSlot}>
-            <View style={styles.glyph}>
-              <Icon
-                name={icon}
-                size={28}
-                weight="medium"
-                color={selected ? storyColors.error : storyColors.progress}
-                maxFontSizeMultiplier={1}
-              />
-            </View>
-            <Text
-              variant="caption1"
-              emphasized
-              color={storyColors.progress}
-              style={overVideo.words}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.2}
-            >
-              {count === undefined ? label : formatCount(count)}
-            </Text>
-          </LargeContentViewer>
-        </PressableSurface>
-      ))}
-      {children}
+      {buttons.map((button) =>
+        'picture' in button ? (
+          <Fragment key={button.key}>{button.picture}</Fragment>
+        ) : (
+          <GlyphButton key={button.key} button={button} />
+        ),
+      )}
     </View>
   );
 }

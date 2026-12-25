@@ -30,6 +30,8 @@ type VideoCommentsOptions = {
  */
 export function useVideoComments({ video, canComment, isActive, leave }: VideoCommentsOptions): {
   button: RailButton | null;
+  /** False where no video has comments for them. */
+  isOffered: boolean;
   /** For the page, while they are open. The page can't be swiped away then. */
   open: OpenComments | null;
   /** The rules. Outside `open`, so that they slide away when the comments go. */
@@ -87,6 +89,7 @@ export function useVideoComments({ video, canComment, isActive, leave }: VideoCo
     [leave],
   );
   return {
+    isOffered: commentsOpen,
     button: canOpen ? { ...commentsButton(count, () => setWantsOpen(true), t, common), ref: button } : null,
     open: isOpen
       ? (stage) => (

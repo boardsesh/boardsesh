@@ -2,13 +2,14 @@ import { CREW_BOARD, HOME_WALL, NAMED_BOARD, ownVideo, takenDown, theirVideo } f
 import type { ComponentStory, StoryModule } from '../../dev/stories/types';
 import { VideoPageScene, type VideoMoment, type VideoPageSceneProps } from '../../dev/stories/VideoPageScene';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { RAIL_BUTTON_IDS, type RailButtonId, type RailLayout } from '../../lib/video-rail';
 import { AlwaysDark } from '../../providers/theme-provider';
 
 const player = (
   name: string,
   video: ShownVideo,
   moment: VideoMoment,
-  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet' | 'hasBurst'> = {},
+  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet' | 'hasBurst' | 'railLayout'> = {},
 ): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -37,6 +38,16 @@ const needsRules = ownVideo({ kind: 'failed', reason: 'rules', canTryAgain: true
 const likedBy = (isLiked: boolean, count: number) => theirVideo({ like: { liked: isLiked, count } });
 const liked = likedBy(true, 13);
 const at = 7;
+const rail = (order: readonly RailButtonId[], hidden: readonly RailButtonId[] = []): RailLayout => {
+  const isShown = (id: RailButtonId) => !hidden.includes(id);
+  const visible = {
+    like: isShown('like'),
+    comments: isShown('comments'),
+    compare: isShown('compare'),
+    climb: isShown('climb'),
+  };
+  return { order, visible };
+};
 
 const stories: StoryModule = {
   title: 'Beta videos / Player',
@@ -89,6 +100,23 @@ const stories: StoryModule = {
     liked: player('Liked', liked, 'playing', { at }),
     notLikedWithCount: player('Not liked, with 12 likes', likedBy(false, 12), 'playing', { at }),
     bigCount: player('1,234 likes', likedBy(false, 1234), 'playing', { at }),
+    railReordered: player('The buttons in another order', liked, 'playing', {
+      at,
+      railLayout: rail(['climb', 'comments', 'like', 'compare']),
+    }),
+    railOneHidden: player('Compare hidden: it is in ⋯', liked, 'playing', {
+      at,
+      railLayout: rail(RAIL_BUTTON_IDS, ['compare']),
+    }),
+    railAllHidden: player(
+      'Every button hidden: the names get the room',
+      { ...longNames, like: liked.like },
+      'playing',
+      {
+        at,
+        railLayout: rail(RAIL_BUTTON_IDS, RAIL_BUTTON_IDS),
+      },
+    ),
     likeBurst: player('Just after a double tap: the heart, held still', liked, 'playing', { at, hasBurst: true }),
   },
 };

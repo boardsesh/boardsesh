@@ -151,8 +151,9 @@ anywhere. Every list of comments is masked in the app's session recordings.
 
 ## In the app
 
-**Comments** is on the rail under Like, with the number, or the word while there is none. It is only there when
-`commentsOpen` is true. Not on one of their own that is going up, being prepared, hidden or taken down, nor for an
+**Comments** is on the rail under Like, with the number, or the word while there is none. A climber can
+[move it or put it in ⋯](video-swiping.md#the-buttons-beside-the-video). It is only there when `commentsOpen` is
+true. Not on one of their own that is going up, being prepared, hidden or taken down, nor for an
 admin with a report to decide.
 
 ### The panel

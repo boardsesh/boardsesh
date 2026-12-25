@@ -11,7 +11,8 @@ import { findSaved } from '../video-compare/find-saved';
 
 /**
  * Compare from the player: this video next to a try from the climber's own photos. Someone else's that
- * they compared before opens as they left it. `start` is null where Compare is not on offer.
+ * they compared before opens as they left it. `start` is null where Compare is not on offer for this video, and
+ * `isOffered` is false where it is on none.
  */
 export function useCompareVideo(video: ShownVideo, generation: number, isActive = true) {
   const isOn = useCompareTriesOn() === true;
@@ -55,5 +56,5 @@ export function useCompareVideo(video: ShownVideo, generation: number, isActive 
     };
     return () => void savedOrNew();
   }, [isOn, userId, stage.kind, seconds, size, climb, isMine, climber, id, generation, start]);
-  return { start: isLooking ? null : compare, isGetting, cancel };
+  return { isOffered: isOn, start: isLooking ? null : compare, isGetting, cancel };
 }

@@ -16,6 +16,7 @@ import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
 import { useComparisons } from '../../video-compare/use-comparisons';
 import { useEditorSettings } from './use-editor-settings';
+import { useRailSettings } from './use-rail-settings';
 import { useVideosPage, type VideosPage } from './use-videos-page';
 import { useWatching } from './use-watching';
 import { buildVideosModel } from './videos-model';
@@ -48,6 +49,7 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
   const editor = useEditorSettings();
   const watching = useWatching(watches);
+  const rail = useRailSettings();
 
   const onOfferChange = useCallback(
     (shown: boolean) => {
@@ -136,12 +138,13 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
       sections: [
         // Whether somebody wants their watch history kept is nobody's business, so no `Setting Changed` for it.
         ...(watches ? [buildWatchingSection(t, watching)] : []),
+        // These rows and the editor's report their own changes, so they stay out of what does that for the others.
+        ...(watches ? [rail] : []),
         ...logbook,
-        // The editor's rows report their own changes, so they stay out of what does that for the others.
         ...(adds ? editor : []),
         ...saved,
       ],
     };
-  }, [model, editor, adds, watches, watching, t]);
+  }, [model, editor, adds, watches, watching, rail, t]);
   return <MoreForm model={whole} />;
 }

@@ -41,9 +41,9 @@ export type PageLayout = {
 /**
  * Where everything goes on one page. The video is never cropped: it fills the width, and gets smaller only
  * where the screen is too short for it with the bar under it. Then the rail, and after it the names, move
- * into the black beside it.
+ * into the black beside it. Without a rail the names go on to the other edge, and nothing else moves.
  */
-export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null): PageLayout {
+export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null, hasRail = true): PageLayout {
   const { left } = insets;
   const width = screen.width - left - insets.right;
   const floor = screen.height - insets.bottom - BAR;
@@ -73,7 +73,7 @@ export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null):
       return { left: videoLeft - EDGE - beside, width: beside, bottom: bottom - UNDER_NAMES };
     }
     const from = videoLeft + EDGE;
-    const until = railFits ? videoRight - EDGE : railLeft - EDGE / 2;
+    const until = railFits || !hasRail ? videoRight - EDGE : railLeft - EDGE / 2;
     return { left: from, width: Math.min(WIDEST_NAMES, until - from), bottom: bottom - UNDER_NAMES };
   };
   const barWidth = Math.min(width, railFits ? WIDEST_BAR : Math.max(WIDEST_BAR, video.width));
