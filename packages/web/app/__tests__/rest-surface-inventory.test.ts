@@ -77,7 +77,7 @@ const VERDICTS: Record<string, Verdict> = {
   // so a transient blip can't fail a deploy or start a restart loop. ---
   'app/api/health/route.ts': 'keep-external',
 
-  // --- /api/internal/* (16) ---
+  // --- /api/internal/* (17) ---
   // Party-session / kiosk auth bridge — never delete.
   'app/api/internal/ws-auth/route.ts': 'keep-external',
   // No web consumer, but no production surface either (404s outside
@@ -107,6 +107,8 @@ const VERDICTS: Record<string, Verdict> = {
   'app/api/internal/beta-link-thumbnail/route.ts': 'keep-caller',
   'app/api/internal/revalidate-climb/route.ts': 'keep-caller',
   'app/api/internal/revalidate-marketing/route.ts': 'keep-caller',
+  // Called by the backend after it deletes the picture of a deleted account.
+  'app/api/internal/purge-avatar/route.ts': 'keep-caller',
   'app/api/internal/climb-search-cache/revalidate/route.ts': 'keep-caller',
   'app/api/internal/controllers/route.ts': 'keep-caller',
   'app/api/internal/set-password/route.ts': 'keep-caller',
@@ -283,6 +285,7 @@ describe('REST surface inventory (issue #1889)', () => {
     // #8140 adds the retained Next asset redirect used by the filesystem-miss rewrite.
     // #8870 adds marketing invalidation for directory writes and production deploys.
     // #6004 retires the internal session redirect in favor of the invite page.
-    expect(derived.size).toBe(44);
+    // #9173 adds the edge purge for the picture of a deleted account.
+    expect(derived.size).toBe(45);
   });
 });

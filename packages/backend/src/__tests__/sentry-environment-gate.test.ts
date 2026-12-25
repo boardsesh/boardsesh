@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
+import { RAILWAY_DATABASE_URL, stubRuntime } from './helpers/runtime-environment';
 
 // The gate that decides whether this process reports to the *production* Sentry
 // and PostHog projects. `@boardsesh/db`'s own node:test suite has the full matrix,
@@ -7,27 +8,6 @@ import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boards
 // guards is expensive: production issues polluted with a developer's dev-database
 // failures ("write CONNECTION_CLOSED localhost:5440"), filed under
 // `environment: production` where nobody can tell them apart from the real thing.
-//
-// Vitest sets VITEST=true and points DATABASE_URL at the localhost test database,
-// so every case restates the runtime it means rather than inheriting the runner's.
-const RAILWAY_DATABASE_URL = 'postgresql://postgres:pw@postgres.railway.internal:5432/railway';
-
-// The baseline is the production shape, so a case that forgets to name its
-// database can't quietly inherit the runner's localhost URL and pass a
-// "not production" assertion for the wrong reason.
-function stubRuntime(overrides: Record<string, string>): void {
-  const runtime = {
-    NODE_ENV: '',
-    SENTRY_ENVIRONMENT: '',
-    VITEST: '',
-    GITHUB_ACTIONS: '',
-    DATABASE_URL: RAILWAY_DATABASE_URL,
-    ...overrides,
-  };
-  for (const [name, value] of Object.entries(runtime)) {
-    vi.stubEnv(name, value);
-  }
-}
 
 describe('production Sentry gate', () => {
   afterEach(() => {

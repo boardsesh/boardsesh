@@ -1,4 +1,7 @@
 name: Mobile OTA Preview (Per-PR Branch)
+# Identify attempts even when cleanup or a failed handoff never creates a sandbox.
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && format('OTA preview PR #{0}', inputs.pr) || '' }}
 
 # Publishes a PR's JS bundle to its own self-hosted OTA branch `pr-<number>` so
 # anyone on a compatible store / TestFlight binary can load it through Test a PR
@@ -254,21 +257,35 @@ jobs:
             // update surfable. The pin step combines this conservative PR-file signal
             // with durable deployment context: a new revision, changed bases, or an
             // incomplete previous attempt reset before publishing runtime variants.
-            const hasMobileChanges = async (number) => {
+            const previewAction = async (pr) => {
+              let layers = [Number(prNumber)];
+              if (pr.head.repo?.full_name === repoFull) {
+                const { publisherLayers } =
+                  await import(`${process.env.GITHUB_WORKSPACE}/scripts/lib/ota-preview-stacks.mjs`);
+                layers = await publisherLayers(github, context.repo, pr);
+                if (!layers.length) {
+                  core.info(`Skipping PR #${prNumber}: only the top of its stack gets a preview.`);
+                  return 'skip';
+                }
+              }
+              core.setOutput('stacked', String(layers.length > 1));
               const { nativeAppAffectingPaths } =
                 await import(`${process.env.GITHUB_WORKSPACE}/scripts/lib/app-build-inputs.mjs`);
-              const files = await github.paginate(github.rest.pulls.listFiles, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: Number(number),
-                per_page: 100,
-              });
-              if (files.length >= 3000) throw new Error('PR exceeds the complete changed-file listing limit. Split the PR.');
+              const files = [];
+              for (const number of layers) {
+                const layer = await github.paginate(github.rest.pulls.listFiles, {
+                  ...context.repo, pull_number: number, per_page: 100,
+                });
+                if (layer.length >= 3000) throw new Error('PR exceeds the complete changed-file listing limit. Split the PR.');
+                files.push(...layer);
+              }
               const paths = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
               needsReset = paths.some(affectsNativeFingerprint);
               const inputs = nativeAppAffectingPaths(paths);
               core.info(`Native preview inputs: ${inputs.join(', ') || '(none; skipping build)'}`);
-              return inputs.length > 0;
+              const mobileChanges = inputs.length > 0;
+              if (!mobileChanges) cleanupReason = 'no-mobile';
+              return mobileChanges ? 'publish' : 'cleanup';
             };
 
             if (context.eventName === 'pull_request') {
@@ -281,13 +298,8 @@ jobs:
                 forkSkip = isFork;
                 cleanupReason = 'closed';
               } else {
-                const mobileChanges = await hasMobileChanges(pr.number);
-                // A PR can remove its last mobile change after publishing. Run on
-                // every synchronization and reconcile that transition to cleanup
-                // instead of leaving the previous revision surfable.
-                action = isFork ? 'skip' : mobileChanges ? 'publish' : 'cleanup';
+                action = isFork ? 'skip' : await previewAction(pr);
                 forkSkip = isFork;
-                if (!isFork && !mobileChanges) cleanupReason = 'no-mobile';
               }
             } else if (context.eventName === 'issue_comment') {
               // Exact syntax keeps accidental lookalikes inert. Comment runs use
@@ -352,11 +364,8 @@ jobs:
                 headSha = prData.head.sha;
               } else if (/^release\/(ios|android)\//.test(prData.base?.ref ?? '')) {
                 action = 'skip';
-              } else if (!(await hasMobileChanges(prNumber))) {
-                action = 'cleanup';
-                cleanupReason = 'no-mobile';
-                headSha = prData.head.sha;
               } else {
+                action = await previewAction(prData);
                 headSha = prData.head.sha;
               }
             }
@@ -390,6 +399,7 @@ jobs:
           HEAD_SHA: ${{ steps.decide.outputs.head_sha }}
           PR_NATIVE_RESET: ${{ steps.decide.outputs.needs_reset }}
           REQUESTED_RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
+          STACKED: ${{ steps.decide.outputs.stacked }}
         with:
           github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
@@ -473,11 +483,13 @@ jobs:
                 throw new Error('Pinned release tag moved; refusing to replace its runtime.');
               }
             }
+            // Replay the full tip against main, including changes inherited from lower PRs.
+            const sourceBase = process.env.STACKED === 'true' ? { ref: 'main', sha: main.commit.sha } : pr.base;
             const bases = {
               version: releaseTag ? 3 : 2,
               mainSha: main.commit.sha,
-              sourceBaseRef: pr.base.ref,
-              sourceBaseSha: pr.base.sha,
+              sourceBaseRef: sourceBase.ref,
+              sourceBaseSha: sourceBase.sha,
               ...(releaseTag ? { releaseTag, releaseSha, releaseRuntime } : {}),
             };
             const baseKeys = ['version', 'mainSha', 'sourceBaseRef', 'sourceBaseSha'];
@@ -513,7 +525,7 @@ jobs:
             core.setOutput('release_sha', releaseSha);
             core.setOutput('release_runtime', releaseRuntime);
             // Only automatic pushes can reuse; an explicit request always retries publication.
-            const canCheckReuse = !releaseTag && context.eventName === 'pull_request' && !nativeReset &&
+            const canCheckReuse = process.env.STACKED !== 'true' && !releaseTag && context.eventName === 'pull_request' && !nativeReset &&
               sameDeployment && sameBases && previousStatus === 'success';
             core.setOutput('reuse_candidate', canCheckReuse
               ? JSON.stringify({ deployment: previous, status: previousStatus }) : '');
