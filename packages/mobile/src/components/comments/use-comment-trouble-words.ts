@@ -16,6 +16,7 @@ export function useCommentTroubleWords(trouble: CommentTrouble | null): string |
       parentGone: t('comment.refused.parentGone'),
       offline: t('comment.offline'),
       busy: t('comment.busy'),
+      audience: t('comment.audienceNotChanged'),
       failed: you('mobile.comments.sendError'),
     }),
     [t, you],

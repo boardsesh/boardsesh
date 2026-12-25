@@ -22,6 +22,7 @@ const untouched = () => ({
   write: async (): Promise<unknown> => true,
   take: async (): Promise<unknown> => true,
   report: async (): Promise<unknown> => true,
+  setAudience: async (): Promise<unknown> => true,
   written: [] as Written[],
   /** What was asked of the server about a comment, in order. */
   sent: [] as unknown[][],
@@ -109,6 +110,10 @@ vi.mock('../../../lib/comments/comment-requests', () => ({
   removeCommentFromVideo: async (uuid: string) => {
     server.sent.push(['remove', uuid]);
     return server.take();
+  },
+  setCommentAudience: async (...what: unknown[]) => {
+    server.sent.push(['audience', ...what]);
+    return server.setAudience();
   },
   reportComment: async (...what: unknown[]) => {
     server.sent.push(['report', ...what]);

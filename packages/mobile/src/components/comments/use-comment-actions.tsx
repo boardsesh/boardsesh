@@ -56,6 +56,8 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
 
   /** The ones that are being taken away. Another one doesn't have to wait for them. */
   const taking = useRef(new Set<string>());
+  /** How many of those the server was asked for. Its list still has them, so nobody reads that before the last. */
+  const going = useRef(0);
   const take = async (action: 'delete' | 'remove', comment: Comment) => {
     const account = captureAuthCredentialGeneration();
     const name = comment.userDisplayName?.trim();
@@ -91,13 +93,16 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
     let isSure = await ask(words.title);
     while (isSure && isAuthCredentialGenerationCurrent(account)) {
       const settle = countBy?.(-1);
+      going.current += 1;
       const putBack = await takeOut(client, on, comment);
       try {
         await (action === 'delete' ? deleteComment : removeCommentFromVideo)(comment.uuid);
+        going.current -= 1;
         settle?.(true);
-        refreshCounts(client, on, -1);
+        refreshCounts(client, on, -1, going.current === 0);
         return;
       } catch (error) {
+        going.current -= 1;
         reportHandledError(error, { tags: { source: 'comment', op: action } });
         settle?.(false);
         if (!isAuthCredentialGenerationCurrent(account)) {
@@ -105,7 +110,9 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
         }
         putBack();
         // It may have gone all the same, with only the answer lost.
-        refreshThread(client, on);
+        if (going.current === 0) {
+          refreshThread(client, on);
+        }
         isSure = await ask(words.failed);
       }
     }

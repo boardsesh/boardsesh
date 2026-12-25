@@ -1322,6 +1322,7 @@
       "gone": "You can’t comment on this any more.",
       "parentGone": "That comment is gone, so you can’t reply to it."
     },
+    "audienceNotChanged": "Your comment is up, but who can see it didn’t change. Try again.",
     "busy": "That was a lot at once. Try again in a minute.",
     "offline": "You’re offline. Post it when you have signal.",
     "options": "Comment options",

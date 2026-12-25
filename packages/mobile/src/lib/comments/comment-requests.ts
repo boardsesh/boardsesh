@@ -8,6 +8,7 @@ import {
   type GetCommentsQueryResponse,
 } from '@boardsesh/graphql/operations';
 import { REMOVE_COMMENT_FROM_CLIMB_VIDEO } from '@boardsesh/graphql/operations/climb-videos';
+import { SET_CONTENT_AUDIENCE, type PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
 import { REPORT_COMMENT, type CommentReportReason } from '@boardsesh/graphql/operations/comment-reports';
 import type { Comment, SocialEntityType } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../graphql/client';
@@ -29,6 +30,13 @@ export async function readComments(
     input: { entityType, entityId, ...(parentCommentUuid ? { parentCommentUuid } : {}), sortBy: 'new', limit, offset },
   });
   return answer.comments;
+}
+
+/** Who can see one of their own. */
+export async function setCommentAudience(commentUuid: string, privacy: PrivacyPublicationInput): Promise<void> {
+  await getHttpClient().request(SET_CONTENT_AUDIENCE, {
+    input: { entityType: 'comment', entityId: commentUuid, ...privacy },
+  });
 }
 
 /** Their own. */
