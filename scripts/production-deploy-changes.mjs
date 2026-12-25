@@ -195,10 +195,17 @@ function isBackendAffecting(filePath) {
   );
 }
 
+// GitHub's own files: workflows, actions and settings. None of them is in the
+// web image. The two actions that redeploy the Railway services still count as
+// web, and production-deploy.yml is a control file.
+function isCiOnlyFile(filePath) {
+  return filePath.startsWith('.github/') && !/^\.github\/actions\/railway-(?:redeploy|rollback)\//.test(filePath);
+}
+
 function isWebAffecting(filePath) {
   return !(
     filePath === 'scripts/deploy-timings.ts' ||
-    filePath === '.github/workflows/expo-web-comparison.yml' ||
+    isCiOnlyFile(filePath) ||
     filePath === 'scripts/build-expo-web-export.sh' ||
     filePath === 'scripts/lib/prepare-expo-web-production.sh' ||
     filePath === 'scripts/lib/verify-expo-web-production.sh' ||
