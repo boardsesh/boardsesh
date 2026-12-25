@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createQueryWrapper } from '@/app/test-utils/test-providers';
-import { useWsAuthToken } from '../use-ws-auth-token';
+import { useSessionUserId, useWsAuthToken } from '../use-ws-auth-token';
 import {
   accessTokenRefreshFailures,
   isBrowserAccessToken,
@@ -218,24 +218,14 @@ describe('useWsAuthToken', () => {
     expect(result.current.error).toBe('Session expired');
   });
 
-  it('isAuthenticated defaults to false before data loads', () => {
-    mockFetch.mockReturnValue(new Promise(() => {}));
+  it('knows who is signed in before their token is there', () => {
+    const { result, rerender } = renderHook(() => useSessionUserId());
+    expect(result.current).toBe('user-1');
+    expect(mockFetch).not.toHaveBeenCalled();
 
-    const { result } = renderHook(() => useWsAuthToken(), {
-      wrapper: createQueryWrapper(),
-    });
-
-    expect(result.current.isAuthenticated).toBe(false);
-  });
-
-  it('token defaults to null before data loads', () => {
-    mockFetch.mockReturnValue(new Promise(() => {}));
-
-    const { result } = renderHook(() => useWsAuthToken(), {
-      wrapper: createQueryWrapper(),
-    });
-
-    expect(result.current.token).toBeNull();
+    mockUseSession.mockReturnValue({ status: 'unauthenticated', data: null });
+    rerender();
+    expect(result.current).toBeNull();
   });
 
   it('returns loading when session status is loading', () => {

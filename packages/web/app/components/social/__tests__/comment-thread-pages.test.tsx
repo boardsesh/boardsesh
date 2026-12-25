@@ -32,10 +32,8 @@ const { request, showMessage, live } = vi.hoisted(() => ({
   live: { next: null as ((update: { commentUpdates: object }) => void) | null },
 }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({
+  useSessionUserId: () => 'me',
   useWsAuthToken: () => ({ token: 'token-1', isAuthenticated: true }),
-}));
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: { user: { id: 'me' } }, status: 'authenticated' }),
 }));
 vi.mock('@/app/components/providers/snackbar-provider', () => ({ useSnackbar: () => ({ showMessage }) }));
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request }) }));
