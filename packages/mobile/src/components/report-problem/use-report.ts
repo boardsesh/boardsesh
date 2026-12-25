@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
-import { withoutRequest } from '../../lib/graphql/without-request';
 import { block } from '../../lib/user-blocks/blocked-users';
 import type { BlockTrouble } from '../../lib/user-blocks/block-trouble';
 import { useConfirm } from '../../providers/dialog-provider';
@@ -138,7 +137,7 @@ export function useReport<Reason extends string>({
       const trouble = troubleOf(error);
       if (trouble !== 'gone') {
         if (trouble === 'failed') {
-          reportHandledError(withoutRequest(error), { tags: { source, op: 'report' } });
+          reportHandledError(error, { tags: { source, op: 'report' } });
         }
         show?.();
         if (!end(mine)) {

@@ -34,6 +34,8 @@ and transaction hooks remove `user` and persistent device IDs. The app-owned Exp
 public React Native Sentry startup APIs, removing native event users and device IDs
 without patching Sentry. Android has separate error and transaction callbacks; the Apple
 `beforeSend` callback covers both. No account identity is assigned to Sentry.
+Neither Sentry nor Observe gets the contents of a failed request, see
+[What a report says about a failed request](#what-a-report-says-about-a-failed-request).
 
 There is no iOS `beforeSendTransaction` to add, and none is missing. sentry-cocoa has no such
 option: `SentryOptions` exposes `beforeSend`, `beforeSendSpan` and `beforeSendLog`, and
@@ -92,10 +94,13 @@ person deletion is separate P2 work.
 
 Native startup installs the crash handler before module loading; `Sentry.init`
 installs the JS integrations (**uncaught exceptions** and **unhandled promise
-rejections**). The global
-`ErrorUtils` wrapper (`global-error-capture.ts`) and the Expo Router `ErrorBoundary`
-(`app/_layout.tsx`) both report through `reportError`. Crashes and render errors land
-in Sentry with no extra work.
+rejections**). The Expo Router `ErrorBoundary` (`app/_layout.tsx`) reports through
+`reportError`. Crashes and render errors land in Sentry with no extra work.
+
+Uncaught errors pass a stack of `ErrorUtils` handlers. Importing `expo-observe` puts
+Observe's own on top of Sentry's and of `global-error-capture.ts`, and it sends the
+message as it is. So `observe-bootstrap.ts` ends with `keepRequestsOutOfUncaughtErrors()`,
+which has to stay the top one.
 
 **App hangs / ANRs.** `enableAppHangTracking` (iOS) reports a main-thread freeze
 longer than `appHangTimeoutInterval` (2s) as an App Hang; Android ANR detection (5s
@@ -119,9 +124,13 @@ Use the helpers in `src/lib/error-reporting.ts` (they route to `captureToSentry`
   operation, retry delay, and source. Request variables and coordinates stay out
   of that breadcrumb. Other `RATE_LIMITED` operations remain warnings. Use it in
   catch blocks, GraphQL-WS handlers, and the React Query caches.
-- `reportError(error, { level, tags, extra })` — raw passthrough. Use only when
+- `reportError(error, { level, tags, extra })` — no filters. Use only when
   the caller already owns the severity (e.g. auth: a 401 is an `error`, a network
   blip is a `warning`).
+
+Pass the error as you caught it. Both helpers take the request out of it, and they
+do that last, because the filters read the server's answer. Don't put a request's
+variables into `tags` or `extra`: nothing can tell those from what you meant to send.
 
 `level` maps to the Sentry severity, `tags` become Sentry tags (string-coerced), and
 `extra` becomes scope extras. Always pass a `tags.source` (and an `op` where it helps)
@@ -134,11 +143,59 @@ so events group in Sentry: `react-query`, `native-auth`, `queue-mutation`,
   `onError` report every query/mutation failure once `retry` is exhausted. This is
   the chokepoint for API / GraphQL-HTTP / REST failures; don't re-report at
   individual `useQuery`/`useMutation` call sites. A query that keeps failing re-fires
-  `onError` on every refetch (focus / reconnect / remount), but Sentry groups those
-  into one issue by stack fingerprint — the event count climbs without spawning
-  duplicates, so no extra `queryHash` dedup is needed (unlike the old PostHog setup).
+  `onError` on every refetch (focus / reconnect / remount), and Sentry puts those
+  into one issue per operation and code. `extra.queryKey` and `extra.mutationKey` hold
+  the key's name and the shape of the rest: `["searchClimbs",{"text":"<string>"}]`.
+  Only the name of a board and a missing value (`null`) are said as they are. The
+  query's hash is left out, because React Query makes it of the whole key.
 - Direct **GraphQL-WS** ops (`@boardsesh/queue-react`, `@boardsesh/playlists-react`)
   bypass React Query, so their catch sites report explicitly.
+
+### What a report says about a failed request
+
+graphql-request writes the whole request into the message of its error: the document,
+every variable, and the server's answer. That message is the title in Sentry and the
+whole record in Observe. So what both get is a different error, made in
+`lib/graphql/without-request.ts`:
+
+| | In the report |
+| --- | --- |
+| The operation's name | Yes, from the document (`GraphQL SaveTick failed: …`) |
+| The server's code, or the HTTP status without one | Yes: `BAD_USER_INPUT`, `status 502` |
+| The server's own words | No. A refusal often repeats what it refused, and nothing marks the ones that don't |
+| The words of `GRAPHQL_VALIDATION_FAILED` | Yes. They are about the document, which is a constant of ours, and name a field of the schema |
+| A variable of the wrong shape | The variable, the place in it and the field: `Variable "$input" got an invalid value: Field "extra" is not defined by type "ReportInput"`. Not the value |
+| The document, the variables, the answer | No |
+
+A resolver error that has to be told apart in Sentry needs a code. Without one it says
+`status 200`.
+
+**Grouping.** Every failed request throws from the same line of the client, so Sentry's
+own grouping made catch-alls of them. They carry a fingerprint now:
+`graphql-request-failed`, the operation, the code or status. A caller's own fingerprint
+wins, and `GRAPHQL_VALIDATION_FAILED` keeps the one it had. The stack of a reported one
+starts at the code that reported it, because the one from the client has no frame of
+ours in it.
+
+**Where it's done.** The rule is one function, at every way out:
+
+| What | Where |
+| --- | --- |
+| `reportHandledError`, `reportError`, shared code that gets them injected | `reportError`, for Sentry and Observe alike |
+| Uncaught errors, in Observe and in React Native's own handler | `keepRequestsOutOfUncaughtErrors()` |
+| Uncaught errors, unhandled rejections and direct `captureToSentry` calls, in Sentry | `beforeSend` (`lib/sentry-before-send.ts`) |
+| Breadcrumbs, console lines among them | `beforeBreadcrumb` (same file) |
+
+It follows `cause` and the `errors` of an `AggregateError`, finds the message inside an
+error or an extra that was built from it, and also reads the websocket's
+`GraphQLOperationError`.
+
+**What JavaScript can't reach.** A render error that no boundary catches goes from React
+straight to React Native's fatal handler. The JavaScript event is clean, the text of the
+native crash after it is not, in Sentry as in Observe. An error made of nothing but the
+server's words, with no failed request next to it, looks like any other error. Reports
+that were already waiting on the phone, and phones on an older bundle, send what they
+had.
 
 ### What NOT to report (avoid noise)
 
