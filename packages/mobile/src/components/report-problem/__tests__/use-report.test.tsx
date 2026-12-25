@@ -287,27 +287,36 @@ describe('the block that goes with it', () => {
 
 describe('a report that hides something', () => {
   const steps = {
-    hide: () => app.happened.push('hide'),
-    show: () => app.happened.push('show'),
+    hide: (reason: string) => app.happened.push(`hide ${reason}`),
+    show: (reason: string) => app.happened.push(`show ${reason}`),
     refresh: () => app.happened.push('refresh'),
   };
 
   it('hides it first and marks its lists as old before the block', async () => {
     const result = open(steps);
     await settled(() => result.current.send({ ...report, alsoBlock: true }));
-    expect(app.happened).toEqual(['hide', 'send BULLYING: In every comment.', 'refresh', 'block sam']);
+    expect(app.happened).toEqual(['hide BULLYING', 'send BULLYING: In every comment.', 'refresh', 'block sam']);
   });
 
   it('brings it back when it did not arrive, and leaves the lists as they are', async () => {
     const result = open({ ...steps, send: failing });
     await settled(() => result.current.send({ ...report, alsoBlock: true }));
-    expect(app.happened).toEqual(['hide', 'show']);
+    expect(app.happened).toEqual(['hide BULLYING', 'show BULLYING']);
+  });
+
+  it('leaves alone what the next account has hidden by then', async () => {
+    const { send, end } = held();
+    const result = open({ ...steps, send: () => send().then(failing) });
+    await settled(() => result.current.send(report));
+    app.account = 2;
+    await end();
+    expect(app.happened).toEqual(['hide BULLYING', 'send']);
   });
 
   it('keeps it away when it was gone already', async () => {
     const result = open({ ...steps, send: failing, troubleOf: () => 'gone' });
     await settled(() => result.current.send(report));
-    expect(app.happened).toEqual(['hide', 'refresh']);
+    expect(app.happened).toEqual(['hide BULLYING', 'refresh']);
     expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'not-asked' });
   });
 });

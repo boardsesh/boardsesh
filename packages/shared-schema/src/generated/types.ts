@@ -10211,7 +10211,7 @@ export type NotificationEvent = {
 
 export type NotificationType =
   | 'app_feedback_reply'
-  /** To everyone who reported a link: it stays on, and they still don't see it. */
+  /** To everyone who reported a link: we didn't take it off, and they still don't see it. */
   | 'beta_link_report_left_on'
   /** To everyone who reported a link: we took it off. */
   | 'beta_link_report_taken_off'

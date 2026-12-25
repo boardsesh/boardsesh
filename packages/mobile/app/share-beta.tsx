@@ -6,12 +6,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { Text } from '../src/components/Text';
+import { useAttachTrouble } from '../src/components/beta-link/use-attach-trouble';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 import { ShareBetaAscentRow } from '../src/components/share-beta/ShareBetaAscentRow';
 import { ShareBetaView } from '../src/components/share-beta/ShareBetaView';
 import { useTypographyStyles, type TypographyScale } from '../src/hooks/use-typography-styles';
 import { track } from '../src/lib/analytics';
-import { extractGraphqlMessage } from '../src/lib/graphql/extract-error-message';
 import {
   useAscentCaptionMatches,
   useAttachBetaLink,
@@ -50,6 +50,7 @@ function ShareBetaScreen() {
   const { showToast } = useToast();
   const { data: profile } = useProfile();
   const attach = useAttachBetaLink();
+  const troubleOf = useAttachTrouble();
 
   // Best-effort: fetch the reel's thumbnail + caption so we can preview the post
   // and auto-match the climb. Never blocks the manual picker.
@@ -149,18 +150,18 @@ function ShareBetaScreen() {
             router.back();
           },
           onError: (error: unknown) => {
-            // Surface the backend message verbatim — it carries the useful
+            // Mostly the backend message verbatim — it carries the useful
             // guidance ("post isn't available", "already attached to <climb>",
             // "temporarily blocking us"). Show it INLINE, not as a toast: the
             // modal stays open so the user can pick another climb, and a toast
             // would render behind the sheet where they'd never see it.
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            setAttachError(extractGraphqlMessage(error) ?? t('mobile.betaVideos.attachError'));
+            setAttachError(troubleOf(error));
           },
         },
       );
     },
-    [attach, attachLink, hasCaption, isSearching, link, router, showToast, t],
+    [attach, attachLink, hasCaption, isSearching, link, router, showToast, t, troubleOf],
   );
 
   const renderItem = useCallback(
