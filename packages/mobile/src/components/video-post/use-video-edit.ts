@@ -37,8 +37,10 @@ export function useVideoEdit(
   clipMs: number,
   onShow: (atMs: number, isDone: boolean) => void,
   first: readonly Sticker[] = NO_STICKERS,
+  saved?: VideoEdit,
+  maxDuration?: number,
 ) {
-  const [initial] = useState(() => first.reduce(addSticker, defaultEdit(clipMs)));
+  const [initial] = useState(() => first.reduce(addSticker, saved ?? defaultEdit(clipMs)));
   const [edit, setEdit] = useState(initial);
   // Taps and drags can come faster than React draws.
   const latest = useRef(initial);
@@ -79,7 +81,8 @@ export function useVideoEdit(
     (control: EditControl, toMs: number, isDone: boolean) => {
       const { current } = latest;
       beforeDrag.current ??= current;
-      const next = control === 'cover' ? moveCover(current, toMs) : moveTrim(current, clipMs, control, toMs);
+      const next =
+        control === 'cover' ? moveCover(current, toMs) : moveTrim(current, clipMs, control, toMs, maxDuration);
       take(next);
       const now = Date.now();
       if (isDone || now - drawnAt.current >= SEEK_EVERY_MS) {
@@ -92,7 +95,7 @@ export function useVideoEdit(
       }
       onShow(controlTime(next, control), isDone);
     },
-    [take, keepStep, clipMs, onShow],
+    [take, keepStep, clipMs, onShow, maxDuration],
   );
   /** Any change that is done in one go. Fast ones with the same name are taken back together. */
   const change = useCallback(
@@ -107,10 +110,10 @@ export function useVideoEdit(
   );
   const nudge = useCallback(
     (control: EditControl, byMs: number) => {
-      const next = change((now) => nudged(now, clipMs, control, byMs), `nudge ${control}`);
+      const next = change((now) => nudged(now, clipMs, control, byMs, maxDuration), `nudge ${control}`);
       onShow(controlTime(next, control), true);
     },
-    [change, clipMs, onShow],
+    [change, clipMs, onShow, maxDuration],
   );
   const toggleSound = useCallback(
     () => void change((now) => ({ ...now, muted: !now.muted }), latest.current.muted ? 'sound on' : 'sound off'),

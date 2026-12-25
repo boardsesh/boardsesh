@@ -120,3 +120,9 @@ describe('toPostInput', () => {
     expect(toPostInput(edit(500, 30_000), 30_000)).toMatchObject({ trimStartMs: 500, trimEndMs: 30_000 });
   });
 });
+
+it('keeps the end of a long private take while nudging the start', () => {
+  const original = edit(0, 180000);
+  expect(nudge(original, 180000, 'start', 33, 180000).trim).toEqual({ startMs: 33, endMs: 180000 });
+  expect(nudge(original, 180000, 'start', 33).trim.endMs).toBe(60033);
+});

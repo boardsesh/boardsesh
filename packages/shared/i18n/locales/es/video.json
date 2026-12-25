@@ -742,7 +742,22 @@
     "chooseLog": "Elige una entrada para los vídeos seleccionados. Solo verás el mismo ángulo y sentido.",
     "noLogs": "No hay entradas que coincidan. Registra un intento o elige vídeos con el mismo ángulo y sentido.",
     "changeFailed": "No se guardaron todos los cambios. Revisa los vídeos e inténtalo de nuevo.",
-    "unavailable": "No se puede abrir el vídeo. Comprueba el archivo, el espacio libre y la conexión a la nube."
+    "unavailable": "No se puede abrir el vídeo. Comprueba el archivo, el espacio libre y la conexión a la nube.",
+    "record": "Grabar",
+    "import": "Importar vídeos",
+    "stop": "Parar y guardar",
+    "again": "Grabar otro intento",
+    "cameraNotice": "Permite el acceso a la cámara para grabar tus intentos aquí.",
+    "allowCamera": "Dar acceso a la cámara",
+    "flip": "Cambiar de cámara",
+    "filming": "Grabando · {{time}}",
+    "saved": "Guardados aquí · {{number}}",
+    "cameraFailed": "No se guardó esta grabación. Comprueba el permiso de la cámara y el espacio libre.",
+    "silent": "Los vídeos se graban sin sonido. Mantén esta pantalla abierta mientras grabas.",
+    "save": "Guardar cambios",
+    "original": "El vídeo original se conserva aunque lo recortes.",
+    "importPartial": "Guardados {{saved}} de {{total}}. Revisa los demás vídeos y el espacio libre.",
+    "importFailed": "No se han podido importar los vídeos. Comprueba el espacio libre e inténtalo de nuevo."
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
