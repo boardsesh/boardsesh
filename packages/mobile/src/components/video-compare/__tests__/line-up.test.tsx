@@ -204,6 +204,20 @@ describe('LineUpHint', () => {
     expect(screen.getByText('lineUp.hintGhost')).toBeTruthy();
   });
 
+  it('says what happened once, not again when a clash comes and goes', () => {
+    const done = { did: 'linedUp', number: 2 } as const;
+    const { rerender } = render(hint({ done }));
+    rerender(hint({ done, clashes: [3] }));
+    rerender(hint({ done }));
+    rerender(hint({ done, clashes: [3] }));
+    expect(said).toEqual(['lineUp.didLineUp 2', 'lineUp.clash 3', 'lineUp.clash 3']);
+  });
+
+  it('shows the way to the next move after the first one', () => {
+    render(hint({ done: { did: 'linedUp', number: 1, isOnly: true } }));
+    expect(last()).toBe('lineUp.didLineUpFirst');
+  });
+
   it('says the same words again when it happened again', () => {
     const { rerender } = render(hint({ done: { did: 'removed' } }));
     rerender(hint({ done: { did: 'removed' } }));

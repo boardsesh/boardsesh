@@ -54,6 +54,7 @@
     "clashMany_one": "Doesn’t fit with {{count}} move. This replaces it.",
     "clashMany_other": "Doesn’t fit with {{count}} moves. This replaces them.",
     "didLineUp": "Move {{number}} lined up",
+    "didLineUpFirst": "Move 1 lined up. Drag the bar below to the next one.",
     "didChange": "Move {{number}} changed",
     "didReplace": "Move {{number}} replaced",
     "didReplaceMany_one": "{{count}} move replaced",

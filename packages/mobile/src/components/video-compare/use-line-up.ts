@@ -6,6 +6,7 @@ import {
   clashesWith,
   ghostAt,
   guessAt,
+  hasLeft,
   moveOn,
   playheadForBoth,
   settleMove,
@@ -18,11 +19,13 @@ import {
 import { hapticSuccess } from '../../lib/haptics';
 import { lastFrameOf } from './frames';
 import { useLineUpCourse, type LineUpCourse } from './use-line-up-course';
+import { useLineUpHolds, type Holds } from './use-line-up-holds';
 import type { SyncedPlayers } from './use-synced-players';
 
 /** What the last tap did, with the numbers it did it to. */
 export type LineUpDone =
-  | { did: 'linedUp' | 'changed'; number: number }
+  | { did: 'linedUp'; number: number; isOnly?: boolean }
+  | { did: 'changed'; number: number }
   | { did: 'replaced'; numbers: readonly number[] }
   | { did: 'removed' };
 
@@ -31,12 +34,16 @@ type Shown = {
   move: LinedUpMove;
   /** Something was moved by hand since the climber came here. */
   changed: boolean;
+  /** Done lines it up as well. Not after Undo: that match was just taken back. */
+  keep: boolean;
   /** Fingers moved the ghost, so it stays where they put it. */
   ghostByHand: boolean;
 };
 type Undoable = LineUpDone & { before: { moves: readonly LinedUpMove[]; shown: Shown } };
 
-const untouched = (move: LinedUpMove): Shown => ({ move, changed: false, ghostByHand: false });
+const untouched = (move: LinedUpMove): Shown => ({ move, changed: false, keep: false, ghostByHand: false });
+/** One list for every time there are none, so nothing draws again for it. */
+const NO_CLASHES: readonly number[] = [];
 
 export type LineUp = {
   at: SideTimes;
@@ -55,13 +62,13 @@ export type LineUp = {
   /** Both videos, to a moment on the course. */
   seekBoth: (to: number) => void;
   goToMove: (index: number) => void;
-  onHold: (isHeld: boolean) => void;
-  /** Fingers moved the ghost. */
+  onHold: Holds;
+  /** Fingers started to move the ghost, or are done. */
   onPlace: () => void;
   save: () => void;
   remove: () => void;
   undo: () => void;
-  /** Keeps what is on screen and plays on from there. */
+  /** Keeps what was matched by hand and plays on from here. */
   finish: () => void;
   /** Leaves out what was not lined up yet. The moves that were stay. */
   close: () => void;
@@ -83,7 +90,7 @@ export function useLineUp(
 ): { lineUp: LineUp | null; open: () => void } {
   const [shown, setShown] = useState<Shown | null>(null);
   const [done, setDone] = useState<Undoable | null>(null);
-  const [isHeld, setHeld] = useState(false);
+  const { isHeld, onHold, letGo } = useLineUpHolds();
   const cameFrom = useRef({ timeline, playhead: 0 });
   // Read by drags that are still on their way when the step closes.
   const lining = useRef(false);
@@ -92,8 +99,8 @@ export function useLineUp(
   const isNew = shown !== null && index === -1;
   const at = shown?.move.at;
   // A lined-up move that is being changed keeps its old place on the course until it is saved.
-  const corrected = isNew && shown.changed && !isHeld ? shown.move : null;
-  const { course, forget } = useLineUpCourse({ seconds, moves, timeline, corrected });
+  const corrected = isNew && shown.keep && !isHeld ? shown.move : null;
+  const { course, kept, forget } = useLineUpCourse({ seconds, moves, timeline, corrected });
   const playhead = useSharedValue(0);
   useEffect(() => {
     if (at) {
@@ -130,9 +137,9 @@ export function useLineUp(
     standBy();
     forget();
     setDone(null);
-    setHeld(false);
+    letGo();
     show(untouched(known ?? spotAt({ timeline, dots: timeline.dots }, from, randomUUID())));
-  }, [deck, dot, moves, timeline, standBy, forget, show, spotAt]);
+  }, [deck, dot, moves, timeline, standBy, forget, letGo, show, spotAt]);
 
   const seek = useMemo(() => {
     const seekIn = (side: Side) => (to: number) => {
@@ -140,12 +147,19 @@ export function useLineUp(
         return;
       }
       players[side].currentTime = to;
-      setShown(
-        (last) => last && { ...last, changed: true, move: { ...last.move, at: { ...last.move.at, [side]: to } } },
-      );
+      setShown((last) => {
+        if (!last) {
+          return last;
+        }
+        const next = { ...last.move, at: { ...last.move.at, [side]: to } };
+        // Dragging both on to the next move must not take the last one along.
+        const saved = moves.find(({ id }) => id === next.id);
+        const id = saved && hasLeft(saved.at, next.at) ? randomUUID() : next.id;
+        return { ...last, changed: true, keep: true, move: { ...next, id } };
+      });
     };
     return { a: seekIn('a'), b: seekIn('b') };
-  }, [players]);
+  }, [players, moves]);
   const newId = isNew ? shown.move.id : null;
   const seekBoth = useCallback(
     (to: number) => {
@@ -164,9 +178,19 @@ export function useLineUp(
     },
     [moves, show],
   );
-  const onPlace = useCallback(() => setShown((last) => last && { ...last, changed: true, ghostByHand: true }), []);
+  const onPlace = useCallback(
+    () =>
+      setShown(
+        (last) => last && { changed: true, keep: true, ghostByHand: true, move: { ...last.move, ghost: ghost.get() } },
+      ),
+    [ghost],
+  );
 
   const clashes = useMemo(() => (shown ? clashesWith(moves, shown.move) : []), [moves, shown]);
+  const clashNumbers = useMemo(
+    () => (isHeld || clashes.length === 0 ? NO_CLASHES : clashes.map((move) => moves.indexOf(move) + 1)),
+    [isHeld, clashes, moves],
+  );
   // A new spot has the ghost where the moves around it put it, or where the move it is
   // about to replace had it, until the climber places it. Split never shows it.
   const inherited = clashes.at(0)?.ghost;
@@ -193,13 +217,16 @@ export function useLineUp(
       return;
     }
     const { before, move, moves: next, replaced } = settled;
-    const how: LineUpDone =
-      replaced.length > 0
-        ? { did: 'replaced', numbers: replaced.map((old) => moves.indexOf(old) + 1) }
-        : { did: isNew ? 'linedUp' : 'changed', number: next.indexOf(move) + 1 };
+    const number = next.indexOf(move) + 1;
+    const how = (): LineUpDone => {
+      if (replaced.length > 0) {
+        return { did: 'replaced', numbers: replaced.map((old) => moves.indexOf(old) + 1) };
+      }
+      return isNew ? { did: 'linedUp', number, isOnly: next.length === 1 } : { did: 'changed', number };
+    };
     hapticSuccess();
     forget();
-    setDone({ ...how, before: { moves, shown: before } });
+    setDone({ ...how(), before: { moves, shown: before } });
     setShown(untouched(move));
     onLinedUp(next);
   }, [settle, moves, isNew, forget, onLinedUp]);
@@ -218,7 +245,7 @@ export function useLineUp(
     if (done) {
       forget();
       setDone(null);
-      show(done.before.shown);
+      show({ ...done.before.shown, keep: false });
       onMoves([...done.before.moves]);
     }
   }, [done, forget, show, onMoves]);
@@ -229,19 +256,19 @@ export function useLineUp(
     setDone(null);
   }, []);
   const finish = useCallback(() => {
-    const settled = settle();
-    if (!settled) {
+    if (!shown) {
       return;
     }
-    const { before, move } = settled;
-    if (before.changed) {
+    // Scrubbing on to check a match leaves it behind, but it still counts.
+    const settled = shown.keep ? settle() : kept && settleMove(moves, kept);
+    if (settled) {
       hapticSuccess();
       onLinedUp(settled.moves);
     }
-    resume((next) => playheadForBoth(next, move.at), true);
-    onFinish(before.changed ? settled.moves.length : moves.length);
+    resume((next) => playheadForBoth(next, shown.move.at), true);
+    onFinish((settled ?? { moves }).moves.length);
     leave();
-  }, [settle, moves, onLinedUp, resume, onFinish, leave]);
+  }, [shown, settle, kept, moves, onLinedUp, resume, onFinish, leave]);
   const close = useCallback(() => {
     const { timeline: before, playhead: from } = cameFrom.current;
     // Other moves make another clock, which shows the same frames at another time.
@@ -269,7 +296,7 @@ export function useLineUp(
     at: shown.move.at,
     number: index === -1 ? null : index + 1,
     changed: shown.changed,
-    clashes: isHeld ? [] : clashes.map((move) => moves.indexOf(move) + 1),
+    clashes: clashNumbers,
     done,
     moves,
     course,
@@ -277,7 +304,7 @@ export function useLineUp(
     seek,
     seekBoth,
     goToMove,
-    onHold: setHeld,
+    onHold,
     onPlace,
     save,
     remove,

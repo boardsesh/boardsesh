@@ -46,7 +46,7 @@ export const LineUpStrips = memo(function LineUpStrips({
           clashes={clashes}
           onSeek={seek[side]}
           onPin={goToMove}
-          onHold={onHold}
+          onHold={onHold[side]}
         />
       ))}
     </PostHogMaskView>

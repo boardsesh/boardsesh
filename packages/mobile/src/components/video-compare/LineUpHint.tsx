@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
@@ -8,6 +8,7 @@ import { storyColors } from '../story-player/story-palette';
 import { TextAction } from '../TextAction';
 import { COMPARE_TEXT_SCALE } from './compare-styles';
 import { CompareText } from './CompareText';
+import { useClashWords } from './use-clash-words';
 import type { LineUp, LineUpDone } from './use-line-up';
 
 type LineUpHintProps = Pick<LineUp, 'clashes' | 'done' | 'undo'> & { mode: CompareMode };
@@ -26,26 +27,25 @@ export function LineUpHint({ mode, clashes, done, undo }: LineUpHintProps) {
         ? t('lineUp.didReplaceMany', { count: numbers.length })
         : t('lineUp.didReplace', { number: numbers[0] });
     }
-    return last.did === 'changed'
-      ? t('lineUp.didChange', { number: last.number })
-      : t('lineUp.didLineUp', { number: last.number });
-  };
-  const words = () => {
-    if (clashes.length > 0) {
-      return clashes.length > 1
-        ? t('lineUp.clashMany', { count: clashes.length })
-        : t('lineUp.clash', { number: clashes[0] });
+    if (last.did === 'changed') {
+      return t('lineUp.didChange', { number: last.number });
     }
-    return done ? whatHappened(done) : hint;
+    return last.isOnly ? t('lineUp.didLineUpFirst') : t('lineUp.didLineUp', { number: last.number });
   };
-  const shown = words();
-  const canUndo = done !== null && clashes.length === 0;
-  // Also when the step opens, because the button that had the focus is gone.
+  const clash = useClashWords(clashes);
+  const shown = clash ?? (done ? whatHappened(done) : hint);
+  const canUndo = done !== null && clash === null;
+  // Words that only come back are not said: "Move 2 lined up" would sound like it happened again.
   // Queued, because a filmstrip says its new time just before this.
-  // `done` as well: the same words twice are two things that happened.
+  const said = useRef<{ clash: string | null; done: LineUpDone | null } | null>(null);
   useEffect(() => {
-    announceQueued(shown);
-  }, [shown, done]);
+    const before = said.current;
+    said.current = { clash, done };
+    // The first time as well, because the button that had the focus is gone.
+    if (!before || (clash !== null && clash !== before.clash) || (clash === null && done && done !== before.done)) {
+      announceQueued(shown);
+    }
+  }, [clash, done, shown]);
   // The hint keeps its room under everything else, so the videos stay put when the words change.
   return (
     <View style={styles.hint}>

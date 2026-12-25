@@ -146,12 +146,16 @@ and a tap on a number goes there.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
   nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
   because lining up is a quick repeated commit. Close and Done are in the top bar.
+- **Dragging both strips on is the next move.** Half a second or more in the same direction in both videos
+  (`hasLeft`) starts a new move. Less, or only one video, corrects the move it was on.
 - **The newest match wins.** Climbers don't go backwards, so a move that is later in one video and earlier in
   the other, or within `CLOSEST_MOVES` of another, can't stand next to it. `settleMove` takes the old one out.
   We say so before the tap (never while a finger is dragging) and Undo brings it back. Refusing the new one
   was a dead end: the older one is just as likely to be wrong.
-- **Each move is saved as it is lined up.** Done also keeps what was moved by hand and not lined up yet, then
-  plays on from there. Close and Android's Back leave only that out. Undo goes back one tap.
+- **Each move is saved as it is lined up.** Done also keeps the last new match made by hand, on screen or
+  scrubbed away from to check it, then plays on from where the videos are. Close and Android's Back leave
+  only that out. Undo goes back one tap, and Done after it leaves out what was undone. A change to a move
+  that was already lined up counts only while it is on screen.
 - **A new spot is a guess** (`guessAt`): between two moves both climbers are the same share of the way there.
   The clock that plays has the faster one wait at the move instead, and starting from that put the new move
   on top of the old one.

@@ -113,13 +113,16 @@ describe('useScrub', () => {
     const onMark = vi.fn<(index: number) => void>();
     const onSeek = vi.fn<(to: number) => void>();
     renderHook(() => useScrub({ width: 360, total: 60, stops: [], marks: [10, 30], onMark, onSeek }));
-    fingers.tap.onEnd({ x: 184 });
+    fingers.tap.onEnd({ x: 184, y: 10 });
     expect(onMark).toHaveBeenLastCalledWith(1);
     expect(onSeek).not.toHaveBeenCalled();
     fingers.pan.onStart({ x: 184 });
     expect(onSeek.mock.lastCall?.[0]).toBeCloseTo(184 / 6);
-    fingers.tap.onEnd({ x: 240 });
+    fingers.tap.onEnd({ x: 240, y: 10 });
     expect(onSeek).toHaveBeenLastCalledWith(40);
+    // Below the pins it is that spot in this one video.
+    fingers.tap.onEnd({ x: 180, y: 40 });
+    expect(onSeek).toHaveBeenLastCalledWith(30);
     expect(onMark).toHaveBeenCalledOnce();
   });
 
@@ -154,6 +157,9 @@ describe('usePlaceGhost', () => {
     fingers.pan.onUpdate({ translationX: 30, translationY: 0 });
     expect(onPlace).toHaveBeenCalledOnce();
     expect(ghost.value).toMatchObject({ x: 0.1, y: 0 });
+    // And again at the end: lining up halfway left the rest of the drag out.
+    fingers.pan.onEnd({});
+    expect(onPlace).toHaveBeenCalledTimes(2);
   });
 
   it.each([

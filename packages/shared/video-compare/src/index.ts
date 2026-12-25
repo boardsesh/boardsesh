@@ -14,6 +14,7 @@ export {
 export {
   cameraMoved,
   clashesWith,
+  hasLeft,
   CLOSEST_MOVES,
   ghostAt,
   mirrorGhosts,

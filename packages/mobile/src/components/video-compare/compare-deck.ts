@@ -83,7 +83,7 @@ export class CompareDeck {
   /**
    * Starts on a new line-up, paused, once the videos are loaded. A deck that was
    * already going stays on the frame it shows. A new one opens at `first`, and
-   * goes on looping when it rested on the same line-up.
+   * goes on looping when it rested on the same line-up and opens inside the loop.
    */
   load(timeline: Timeline, first: Opening = FROM_THE_START) {
     const { state } = this;
@@ -93,7 +93,7 @@ export class CompareDeck {
     this.view = null;
     this.carryOut(openAt(timeline, state ? kept : first.at, state?.rate ?? first.rate));
     const { loop = null, timeline: madeOn = timeline } = this.rested;
-    if (!state && loop && madeOn === timeline) {
+    if (!state && loop && madeOn === timeline && first.at >= loop[0] && first.at <= loop[1]) {
       this.send({ type: 'loop', loop });
     }
   }

@@ -21,10 +21,12 @@ import { LineUpActions } from './LineUpActions';
 import { LineUpHint } from './LineUpHint';
 import { LineUpScrubber } from './LineUpScrubber';
 import { LineUpStrips } from './LineUpStrips';
+import { useClashWords } from './use-clash-words';
 import { useLineUp } from './use-line-up';
 import { useSyncedPlayers } from './use-synced-players';
 
 const HALF = 0.5;
+const NO_CLASHES: readonly number[] = [];
 
 export type CompareBodyProps = {
   /** The screen's own top bar. Lining up puts its own in that place. */
@@ -88,6 +90,7 @@ export function CompareTogether({
     [t],
   );
   const { lineUp, open } = useLineUp(synced, { onLinedUp: keepLinedUp, onMoves: keepMoves, onFinish: finished });
+  const clash = useClashWords(lineUp?.clashes ?? NO_CLASHES);
   useEffect(() => {
     if (ready && opensLiningUp.current) {
       opensLiningUp.current = false;
@@ -125,7 +128,14 @@ export function CompareTogether({
         <SheetTopBar
           title={t('lineUp.title')}
           leading={{ kind: 'close', onPress: lineUp.close, accessibilityHint: t('lineUp.closeHint') }}
-          trailing={{ label: common('actions.done'), kind: 'confirm', prominent: true, onPress: lineUp.finish }}
+          trailing={{
+            label: common('actions.done'),
+            kind: 'confirm',
+            prominent: true,
+            onPress: lineUp.finish,
+            // Done lines up what is on screen as well.
+            accessibilityHint: clash ?? undefined,
+          }}
         />
       ) : (
         bar

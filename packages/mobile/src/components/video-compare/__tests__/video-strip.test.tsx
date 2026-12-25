@@ -176,7 +176,9 @@ describe('the lined-up moves on a strip', () => {
     move(3);
     expect(value()).toBe('0:03.00, lineUp.beforeFirst');
     move(12);
-    expect(value()).toBe('0:12.00, lineUp.afterMove 2');
+    expect(value()).toBe('0:12.00, lineUp.onMove 2 2');
+    move(13);
+    expect(value()).toBe('0:13.00, lineUp.afterMove 2');
   });
 });
 

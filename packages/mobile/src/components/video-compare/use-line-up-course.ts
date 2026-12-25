@@ -41,5 +41,5 @@ export function useLineUpCourse({ seconds, moves, timeline, corrected }: CourseI
     const shifted = buildTimeline({ seconds, moves: withKept });
     return { timeline: shifted, dots: shifted.dots.filter((_, index) => withKept[index] !== kept) };
   }, [kept, moves, seconds, timeline]);
-  return { course, forget };
+  return { course, kept, forget };
 }

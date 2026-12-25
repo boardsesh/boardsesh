@@ -6,6 +6,8 @@ import { nearestStop } from './nearest-stop';
 
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
+/** Pins hang from the top of a track. A tap below them means that moment, however close a pin is. */
+const MARK_DEPTH = 24;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
 export const SEEK_EVERY_MS = 60;
 
@@ -88,8 +90,8 @@ export function useScrub({
           runOnJS(onRelease)();
         }
       });
-    const tap = Gesture.Tap().onEnd(({ x }) => {
-      const mark = nearestStop(markPlaces, x - gutter, STOP_REACH);
+    const tap = Gesture.Tap().onEnd(({ x, y }) => {
+      const mark = y <= MARK_DEPTH ? nearestStop(markPlaces, x - gutter, STOP_REACH) : -1;
       if (mark !== -1 && onMark) {
         runOnJS(hapticSelection)();
         runOnJS(onMark)(mark);

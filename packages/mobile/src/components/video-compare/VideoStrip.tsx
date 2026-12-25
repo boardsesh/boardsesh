@@ -20,6 +20,7 @@ import { MovePin } from './MovePin';
 import { StripArrow } from './StripArrow';
 import { STRIP_HEIGHT, stillsAcross, StripStills } from './StripStills';
 import { useScrub } from './use-scrub';
+import { useSpokenPlace } from './use-spoken-place';
 import { useStripFrames } from './use-strip-frames';
 
 const PLAYHEAD = 3;
@@ -102,18 +103,7 @@ export const VideoStrip = memo(function VideoStrip({
     },
     [last, place, onSeek],
   );
-  /** The moment, and between which moves it is, for whoever can't see the pins. */
-  const spoken = useCallback(
-    (moment: number) => {
-      const passed = pins.filter((pin) => pin <= moment).length;
-      if (pins.length === 0) {
-        return formatFrame(moment);
-      }
-      const where = passed === 0 ? t('lineUp.beforeFirst') : t('lineUp.afterMove', { number: passed });
-      return `${formatFrame(moment)}, ${where}`;
-    },
-    [pins, t],
-  );
+  const spoken = useSpokenPlace(pins, formatFrame);
   const step = useCallback(
     ({ nativeEvent }: AccessibilityActionEvent) => {
       nudge(nativeEvent.actionName === 'increment' ? 0.5 : -0.5);

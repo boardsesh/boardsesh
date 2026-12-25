@@ -103,6 +103,22 @@ describe('lining up one move after the other', () => {
     expect(lined.mock.calls).toEqual([[1], [2], [3], [4], [5]]);
   });
 
+  it('makes the next move, and leaves the last one, when both strips are dragged on', () => {
+    const { result, open, stopOn, save, lineUp } = start([]);
+    open();
+    [2, 5, 8].forEach((at) => {
+      stopOn(at, at + 1);
+      expect(lineUp()).toMatchObject({ number: null, clashes: [] });
+      save();
+    });
+    expect(result.current.moves.map(({ at }) => at)).toEqual([2, 5, 8].map((a) => ({ a, b: a + 1 })));
+    // A few frames, or one video only, is still a correction.
+    stopOn(8.3, 9.3);
+    expect(lineUp()).toMatchObject({ number: 3, changed: true });
+    act(() => lineUp().seek.a(6));
+    expect(lineUp()).toMatchObject({ number: 3, changed: true });
+  });
+
   it('starts without anything in the way when one climber waits at a move', () => {
     const slower: LinedUpMove[] = [
       { id: 'one', at: { a: 5, b: 5 }, ghost: LOW },
@@ -142,10 +158,14 @@ describe('lining up one move after the other', () => {
   it('says nothing about a move in the way until the finger lifts', () => {
     const { open, stopOn, lineUp } = start(MOVES);
     open();
-    act(() => lineUp().onHold(true));
+    act(() => {
+      lineUp().onHold.a(true);
+      lineUp().onHold.b(true);
+    });
     stopOn(8, 12);
+    act(() => lineUp().onHold.a(false));
     expect(lineUp().clashes).toEqual([]);
-    act(() => lineUp().onHold(false));
+    act(() => lineUp().onHold.b(false));
     expect(lineUp().clashes).toEqual([2]);
   });
 
@@ -296,6 +316,53 @@ describe('leaving', () => {
     expect(result.current.moves).toEqual(MOVES);
     expect(lined).not.toHaveBeenCalled();
     expect(onFinish).toHaveBeenCalledWith(2);
+  });
+
+  it.each([
+    ['a replacement', 0, 'replaced'],
+    ['a change', 10, 'changed'],
+  ])('leaves %s that was undone out on Done', (_what, from, did) => {
+    const { result, go, open, stopOn, save, lineUp, onFinish } = start(MOVES);
+    go(from);
+    open();
+    stopOn(8, 12);
+    save();
+    expect(lineUp().done).toMatchObject({ did });
+    act(() => lineUp().undo());
+    act(() => lineUp().finish());
+    expect(result.current.moves).toEqual(MOVES);
+    expect(onFinish).toHaveBeenCalledWith(2);
+  });
+
+  it('keeps a match on Done after scrubbing on to check it, with its ghost', () => {
+    const { result, land, open, stopOn, lineUp, onFinish } = start([]);
+    const byHand = { x: -0.2, y: 0, scale: 0.8, turn: 12 };
+    open();
+    stopOn(3, 8);
+    act(() => {
+      result.current.synced.ghost.value = byHand;
+      lineUp().onPlace();
+    });
+    act(() => lineUp().seekBoth(12));
+    expect(lineUp().changed).toBe(false);
+    act(() => lineUp().finish());
+    land();
+    expect(result.current.moves).toEqual([{ id: 'new 1', at: { a: 3, b: 8 }, ghost: byHand }]);
+    expect(onFinish).toHaveBeenCalledWith(1);
+    expect(spots()).toEqual([7, 12]);
+  });
+
+  it('plays on from where the climber is on Done, also outside the old loop', () => {
+    const { result, land, go, lineUp, open } = start(MOVES);
+    go(7);
+    act(() => result.current.synced.deck.toggleLoop());
+    land();
+    open();
+    act(() => lineUp().seekBoth(15));
+    act(() => lineUp().finish());
+    land();
+    expect(result.current.synced.view).toMatchObject({ phase: 'running', loop: null });
+    expect(spots()).toEqual([15, 15]);
   });
 
   it('goes back to the same moment on Close, paused and still looping', () => {

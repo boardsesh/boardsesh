@@ -35,5 +35,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: storyColors.progress,
   },
-  clash: { borderRadius: 4, backgroundColor: storyColors.error },
+  // Over its neighbours, or a move close by could hide it.
+  clash: { zIndex: 1, borderRadius: 4, backgroundColor: storyColors.error },
 });

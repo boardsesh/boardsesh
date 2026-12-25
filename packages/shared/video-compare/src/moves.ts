@@ -1,6 +1,9 @@
 import { GHOST_AT_REST, SIDES, type GhostPlacement, type LinedUpMove, type LinedUpPair, type SideTimes } from './types';
 import { INSTANT } from './timeline';
 
+/** Both videos this much further on, or back, are on another move. Less is a correction. */
+const NEXT_MOVE = 0.5;
+
 /** Two moves closer than this in either video can't be told apart on the scrubber. */
 export const CLOSEST_MOVES = 0.2;
 
@@ -23,6 +26,12 @@ export function clashesWith(moves: readonly LinedUpMove[], placed: LinedUpMove):
 /** The lined-up move that is on this very spot in both videos. */
 export function moveOn(moves: readonly LinedUpMove[], at: SideTimes): LinedUpMove | undefined {
   return moves.find((move) => SIDES.every((side) => Math.abs(move.at[side] - at[side]) < CLOSEST_MOVES));
+}
+
+/** Whether both videos have left a move in the same direction, for the next one or the one before. */
+export function hasLeft(from: SideTimes, to: SideTimes): boolean {
+  const steps = SIDES.map((side) => to[side] - from[side]);
+  return steps.every((step) => step >= NEXT_MOVE) || steps.every((step) => step <= -NEXT_MOVE);
 }
 
 /** Adds a move, or changes the one with the same id. It takes the place of every move it clashes with. */
