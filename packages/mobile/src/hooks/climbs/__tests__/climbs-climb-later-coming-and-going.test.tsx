@@ -239,10 +239,14 @@ describe('useClimbsClimbLater, coming and going', () => {
       expect(climbs.shelf.pending).toBe(true);
     });
 
-    it('lets them through at once with no signal while the saves load', () => {
+    it('waits for the saves with no signal too, and no longer than with one', () => {
       climbLaterStore.reset();
       mocks.offline = true;
-      expect(openClimbs({ climbCount: 0 }).pendings).not.toContain(true);
+      const climbs = openClimbs({ climbCount: 0 });
+      pass(CLIMB_LATER_ANSWER_MS - 1);
+      expect(climbs.shelf.pending).toBe(true);
+      pass(1);
+      expect(climbs.shelf.pending).toBe(false);
     });
 
     it('lets them through, and asks for nothing, on a server without Climb later', () => {

@@ -165,6 +165,10 @@ export function useClimbsClimbLater(
     // Most climbers have nothing saved: no state for them, so no render.
     if (hasNothingToShow()) {
       released.current.add(viewerBoard);
+      // Only a shelf left from before: leaving Climbs would count it as seen.
+      if (latest.current.showing) {
+        setShowing(null);
+      }
       return;
     }
     const record = readClimbLaterShelf(viewer);
@@ -247,7 +251,12 @@ export function useClimbsClimbLater(
     }
     if (fitting) {
       const savedAt = fitting.climbs.flatMap((climb) => saveOfListedClimb(climb)?.savedAt ?? []);
-      settle(isAtTop() && hasSettledClimbLaterSave(savedAt, nowMs()) ? 'up' : 'lapsed');
+      // A shelf that was up on this board is only read again, at another angle or
+      // after a look at another board, so its newest saves are enough. One that went
+      // on this board needs an older save, like a new showing: or a climb saved from
+      // Climbs would bring it back under the climber's thumb.
+      const carriesOn = current?.turn === 'continuing' && boardKey !== null && !released.current.has(boardKey);
+      settle(isAtTop() && (carriesOn || hasSettledClimbLaterSave(savedAt, nowMs())) ? 'up' : 'lapsed');
     }
   }, [current, isWaiting, nothingToShow, name, fitting, boardKey, isAtTop]);
 
@@ -268,7 +277,7 @@ export function useClimbsClimbLater(
   const visible = isUp && name === '' && fitting !== null && fitting.climbs.length > 0;
 
   const isViewerKnown = isGymViewerResolved(authLoading, isAuthenticated, userId ?? undefined);
-  const mayHaveSaves = (storeStatus === 'loading' && !isOffline) || (storeStatus === 'ready' && hasSaves);
+  const mayHaveSaves = storeStatus === 'loading' || (storeStatus === 'ready' && hasSaves);
   const isHeld = boardKey !== null && !released.current.has(boardKey);
   // `current` is null for the moment before the first judgement: the first-connect
   // card must not mount, and spend a launch, in that moment.

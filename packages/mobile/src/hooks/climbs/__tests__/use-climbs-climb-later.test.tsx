@@ -176,6 +176,35 @@ describe('useClimbsClimbLater', () => {
       expect(climbs.shelf).toMatchObject({ visible: false, pending: false, fitting: null });
     });
 
+    it('stays with only new saves left when the angle changes', () => {
+      mocks.fits.set('kilter', ['fresh', 'old']);
+      hold(save('fresh', at(25, 9, 50)), save('old', at(24, 18)));
+      const climbs = openClimbs();
+      climbs.see();
+      mocks.fits.set('kilter', ['fresh']);
+      hold(save('fresh', at(25, 9, 50)));
+      climbs.change({});
+      expect(climbs.shelf.visible).toBe(true);
+      climbs.change({ board: { ...kilter, angle: 45 } });
+      expect(climbs.shelf).toMatchObject({ visible: true, fitting: { angle: 45, climbs: [{ uuid: 'fresh' }] } });
+    });
+
+    it('does not count a board or angle picked away from Climbs as a sight of the shelf', () => {
+      const climbs = openClimbs();
+      climbs.see();
+      setFocus(false);
+      const leftAt = readClimbLaterShelf('ana').lastSeenAt;
+      pass(10 * MINUTE);
+      climbs.change({ board: { ...kilter, angle: 45 } });
+      expect(readClimbLaterShelf('ana').lastSeenAt).toBe(leftAt);
+      // Nor the next look at Climbs, when there is nothing left to show.
+      hold();
+      setFocus(true);
+      pass(10 * MINUTE);
+      setFocus(false);
+      expect(readClimbLaterShelf('ana').lastSeenAt).toBe(leftAt);
+    });
+
     it("never draws another board's or another account's climbs while its own are read", () => {
       const climbs = openClimbs();
       climbs.see();

@@ -179,7 +179,7 @@ Climbs heads its list with up to six saved climbs, once a day, until the climber
 **When it is due.** The climber is signed in, has not hidden it, and has a saved climb that fits the bound board. On top of that, one of these holds:
 
 - **A new showing.** The shelf has not been shown on this local day, and one of the climbs that fit was saved more than 30 minutes ago. Without that last part, saving a climb from Climbs and coming back from the player would push the list down.
-- **The same visit.** Climbs was last left, with the shelf up, less than 30 minutes ago. Opening a climb, changing tab or the app being killed does not end a visit.
+- **The same visit.** Climbs was last left, with the shelf up, less than 30 minutes ago. Opening a climb, changing tab or the app being killed does not end a visit. While the shelf is up, another angle reads it again with any saves that fit, new ones too. Once it has gone from a board, it needs an older save there again.
 
 The day is used up when half the shelf has been on screen with Climbs in front, not when it is drawn. A visit that goes on only moves `lastSeenAt`, so one that runs past midnight leaves the next day unused. A phone clock moved back is not a visit. All 30-minute figures are guesses.
 
@@ -195,4 +195,4 @@ The day is used up when half the shelf has been on screen with Climbs in front, 
 
 **The climbs** come from `smartPlaylist(type: CLIMB_LATER)` with `onlyActiveBoard`, the same query, cache and offline read as the list's "Fits my board". They open at the wall's angle and the way round they were saved; "saved at 40°" shows when that angle is another one. With nothing saved, or once hidden, nothing is read. The last tile, **See all**, counts the saves on every board and shows when there are more than the cards.
 
-**With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up: up to 600 ms with rows on screen, 2 seconds without, and not at all while the saves load with no signal. That happens once per board. After they were let through, a later look for the shelf can bring it up, but does not take them away first.
+**With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up: up to 600 ms with rows on screen, 2 seconds without, with or without a signal. That happens once per board. After they were let through, a later look for the shelf can bring it up, but does not take them away first.
