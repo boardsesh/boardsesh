@@ -36,6 +36,8 @@ export const userClimbLater = pgTable(
   },
   (table) => ({
     uniqueClimb: uniqueIndex('user_climb_later_user_climb_unique').on(table.userId, table.boardType, table.climbUuid),
+    // Deleting a climb deletes its saves, whoever made them.
+    climbIdx: index('user_climb_later_climb_idx').on(table.boardType, table.climbUuid),
     syncCursorIdx: index('user_climb_later_sync_cursor_idx').on(table.userId, table.updatedAt, table.id),
   }),
 );

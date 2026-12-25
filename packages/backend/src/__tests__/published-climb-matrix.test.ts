@@ -990,39 +990,26 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
 
   describe('a list someone else made', () => {
     const PLAYLIST = 'matrix-playlist';
+    const HELD = [PRIVATE_PUBLISHED, UNLISTED, DRAFT];
 
     beforeAll(async () => {
-      // A public account's public playlist and liked list, holding the private
+      // A public account's playlist, liked and Climb later lists, holding the private
       // author's published climb, its unlisted one and its draft.
-      const [playlist] = await db
+      const [{ playlistId }] = await db
         .insert(schema.playlists)
         .values({ uuid: PLAYLIST, boardType: BOARD, layoutId: LAYOUT_ID, name: 'Matrix playlist', isPublic: true })
-        .returning({ id: schema.playlists.id });
-      await db
-        .insert(schema.playlistOwnership)
-        .values({ playlistId: playlist.id, userId: PUBLIC_SENDER, role: 'owner' });
-      await db.insert(schema.playlistClimbs).values([
-        { playlistId: playlist.id, climbUuid: PRIVATE_PUBLISHED, angle: ANGLE, position: 0 },
-        { playlistId: playlist.id, climbUuid: UNLISTED, angle: ANGLE, position: 1 },
-        { playlistId: playlist.id, climbUuid: DRAFT, angle: ANGLE, position: 2 },
-      ]);
-      await db.insert(schema.userFavorites).values([
-        { userId: PUBLIC_SENDER, boardName: BOARD, climbUuid: PRIVATE_PUBLISHED, angle: ANGLE },
-        { userId: PUBLIC_SENDER, boardName: BOARD, climbUuid: UNLISTED, angle: ANGLE },
-        { userId: PUBLIC_SENDER, boardName: BOARD, climbUuid: DRAFT, angle: ANGLE },
-      ]);
+        .returning({ playlistId: schema.playlists.id });
+      await db.insert(schema.playlistOwnership).values({ playlistId, userId: PUBLIC_SENDER, role: 'owner' });
+      const placed = HELD.map((climbUuid, position) => ({ playlistId, climbUuid, angle: ANGLE, position }));
+      await db.insert(schema.playlistClimbs).values(placed);
+      const held = HELD.map((climbUuid) => ({ userId: PUBLIC_SENDER, climbUuid, angle: ANGLE }));
+      await db.insert(schema.userFavorites).values(held.map((row) => ({ ...row, boardName: BOARD })));
+      await db.insert(schema.userClimbLater).values(held.map((row) => ({ ...row, boardType: BOARD })));
     });
 
     const inPlaylist = async (ctx: ConnectionContext, boardScoped: boolean) => {
-      const page = await playlistClimbs(
-        undefined,
-        {
-          input: boardScoped
-            ? { playlistId: PLAYLIST, boardName: BOARD, layoutId: LAYOUT_ID }
-            : { playlistId: PLAYLIST },
-        },
-        ctx,
-      );
+      const scope = boardScoped ? { boardName: BOARD, layoutId: LAYOUT_ID } : {};
+      const page = await playlistClimbs(undefined, { input: { playlistId: PLAYLIST, ...scope } }, ctx);
       return { uuids: page.climbs.map((climb) => climb.uuid).sort(), totalCount: page.totalCount };
     };
 
@@ -1045,15 +1032,23 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
       },
     );
 
+    const inSmartList = async (type: 'LIKED_CLIMBS' | 'CLIMB_LATER', ctx: ConnectionContext) => {
+      const page = await smartPlaylist(undefined, { input: { type, userId: PUBLIC_SENDER } }, ctx);
+      return { uuids: page.climbs.map((climb) => climb.uuid).sort(), totalCount: page.totalCount };
+    };
+
     it("shows another climber's liked unlisted climb, and the draft to its owner alone", async () => {
-      const liked = async (ctx: ConnectionContext) => {
-        const page = await smartPlaylist(undefined, { input: { type: 'LIKED_CLIMBS', userId: PUBLIC_SENDER } }, ctx);
-        return { uuids: page.climbs.map((climb) => climb.uuid).sort(), totalCount: page.totalCount };
-      };
       for (const ctx of [ctxFor(STRANGER), anonymous, ctxFor(PUBLIC_SENDER)]) {
-        expect(await liked(ctx)).toEqual(published);
+        expect(await inSmartList('LIKED_CLIMBS', ctx)).toEqual(published);
       }
-      expect(await liked(ctxFor(PRIVATE_AUTHOR))).toEqual(withDraft);
+      expect(await inSmartList('LIKED_CLIMBS', ctxFor(PRIVATE_AUTHOR))).toEqual(withDraft);
+    });
+
+    it("shows Climb later to its own climber alone, without somebody else's draft", async () => {
+      expect(await inSmartList('CLIMB_LATER', ctxFor(PUBLIC_SENDER))).toEqual(published);
+      for (const ctx of [ctxFor(STRANGER), anonymous, ctxFor(FOLLOWER), ctxFor(PRIVATE_AUTHOR)]) {
+        expect(await inSmartList('CLIMB_LATER', ctx)).toEqual({ uuids: [], totalCount: 0 });
+      }
     });
   });
 

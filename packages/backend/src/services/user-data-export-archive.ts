@@ -19,7 +19,7 @@ import type { AuroraBoardName, BoardName } from '@boardsesh/shared-schema';
 import { buildAuroraJsonExport, type ExportCircuitRow } from './user-data-export-format';
 
 import type { ArchivePlaylist, BoardseshUserDataArchive } from './user-data-export-archive-types';
-import { climbLaterArchiveBudget, readArchiveClimbLater } from './user-data-export-climb-later';
+import { climbLaterArchiveBudget, climbLaterTableExists, readArchiveClimbLater } from './user-data-export-climb-later';
 
 export type * from './user-data-export-archive-types';
 
@@ -39,7 +39,12 @@ function checkedRowCount(total: number, rows: readonly unknown[]): number {
 }
 
 /** Indexed, user-scoped aggregates reject oversized source data before fetching it. */
-async function checkArchiveBudget(database: DbInstance, userId: string, boardType: BoardName): Promise<void> {
+async function checkArchiveBudget(
+  database: DbInstance,
+  userId: string,
+  boardType: BoardName,
+  hasClimbLater: boolean,
+): Promise<void> {
   const climbVisibility = sprayClimbVisibilityCondition(
     { boardType: boardClimbs.boardType, layoutId: boardClimbs.layoutId },
     userId,
@@ -123,7 +128,7 @@ async function checkArchiveBudget(database: DbInstance, userId: string, boardTyp
       })
       .from(boardClimbs)
       .where(and(eq(boardClimbs.userId, userId), eq(boardClimbs.boardType, boardType), climbVisibility)),
-    climbLaterArchiveBudget(database, userId, boardType),
+    hasClimbLater ? climbLaterArchiveBudget(database, userId, boardType) : { rows: 0, bytes: 0 },
   ]);
   const sourceRows =
     Number(tickBudget[0]?.count ?? 0) +
@@ -159,7 +164,8 @@ export async function buildUserDataArchive(
   if (!user) {
     throw new Error('EXPORT_USER_MISSING');
   }
-  await checkArchiveBudget(database, userId, boardType);
+  const hasClimbLater = await climbLaterTableExists(database);
+  await checkArchiveBudget(database, userId, boardType, hasClimbLater);
   signal?.throwIfAborted();
   let loadedRows = 0;
   const climbVisibility = sprayClimbVisibilityCondition(
@@ -249,13 +255,10 @@ export async function buildUserDataArchive(
     .limit(MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1);
   loadedRows = checkedRowCount(loadedRows, favorites);
   signal?.throwIfAborted();
-  const climbLater = await readArchiveClimbLater(
-    database,
-    userId,
-    boardType,
-    MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1,
-  );
-  loadedRows = checkedRowCount(loadedRows, climbLater);
+  const climbLater = hasClimbLater
+    ? await readArchiveClimbLater(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1)
+    : undefined;
+  loadedRows = checkedRowCount(loadedRows, climbLater ?? []);
   signal?.throwIfAborted();
   const playlistRows = await database
     .select({
@@ -412,7 +415,7 @@ export async function buildUserDataArchive(
       createdAt: timestamp(favorite.createdAt),
       updatedAt: timestamp(favorite.updatedAt),
     })),
-    climbLater,
+    ...(climbLater ? { climbLater } : {}),
     playlists: [...archivedPlaylists.values()],
     climbs: climbs.map((climb) => ({ ...climb, updatedAt: timestamp(climb.updatedAt) })),
     offlineWriteDelivery: deliveryRows.map((delivery) => ({

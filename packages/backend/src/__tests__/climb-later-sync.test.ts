@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { getTableColumns, sql } from 'drizzle-orm';
+import type { DbInstance } from '@boardsesh/db/client';
 import { WORKER_ROLE_DATA_GRANTS } from '@boardsesh/db/job-queue-schema';
 import { userClimbLater } from '@boardsesh/db/schema';
 import type { SyncCursorInput, SyncResult } from '@boardsesh/shared-schema';
@@ -17,6 +18,7 @@ import {
   remove,
   resetClimbLaterFixtures,
   save,
+  storedSaves,
   STRANGER,
   tick,
   WALL_CLIMB,
@@ -171,6 +173,55 @@ describe('the data export', () => {
     expect(grants).toHaveLength(1);
     expect(grants[0]?.privileges).toEqual(['SELECT']);
     expect([...(grants[0]?.columns ?? [])].sort()).toEqual(columns.sort());
+  });
+
+  /** Runs in a transaction that is always rolled back, so the change never outlives the test. */
+  const rolledBack = async (change: (database: DbInstance) => Promise<void>) => {
+    const undo = new Error('undo');
+    await expect(
+      db.transaction(async (tx) => {
+        await change(tx as unknown as DbInstance);
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
+  };
+
+  it('is still made before the migration has created the table, without the saves', async () => {
+    await save({ climbUuid: 'cl-a', savedAt: SAVED });
+    await tick({ uuid: 'cl-tick', climbUuid: 'cl-b', climbedAt: AFTER });
+    await rolledBack(async (database) => {
+      await database.execute(sql`ALTER TABLE user_climb_later RENAME TO user_climb_later_elsewhere`);
+      const archive = await buildUserDataArchive(database, OWNER, 'kilter', '2026-W10');
+      expect(archive.ticks).toHaveLength(1);
+      expect(archive).not.toHaveProperty('climbLater');
+    });
+    expect(await storedSaves()).toHaveLength(1);
+    expect(await buildUserDataArchive(db, OWNER, 'kilter', '2026-W10')).toHaveProperty('climbLater');
+  });
+
+  it('fails out loud when its login may not read the saves', async () => {
+    await rolledBack(async (database) => {
+      await database.execute(sql`CREATE ROLE climb_later_no_saves`);
+      await database.execute(sql`GRANT SELECT ON ALL TABLES IN SCHEMA public TO climb_later_no_saves`);
+      await database.execute(sql`REVOKE SELECT ON user_climb_later FROM climb_later_no_saves`);
+      await database.execute(sql`SET LOCAL ROLE climb_later_no_saves`);
+      await expect(buildUserDataArchive(database, OWNER, 'kilter', '2026-W10')).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+    });
+  });
+
+  it('names the climber’s own draft, and not somebody else’s', async () => {
+    await save({ climbUuid: 'cl-a', savedAt: SAVED });
+    await save({ climbUuid: 'cl-b', savedAt: AFTER });
+    await db.execute(sql`UPDATE board_climbs SET is_draft = true, user_id = ${OWNER} WHERE uuid = 'cl-a'`);
+    await db.execute(sql`UPDATE board_climbs SET is_draft = true, user_id = ${STRANGER} WHERE uuid = 'cl-b'`);
+
+    const archive = await buildUserDataArchive(db, OWNER, 'kilter', '2026-W10');
+    expect(archive.climbLater).toEqual([
+      expect.objectContaining({ climbUuid: 'cl-a', climbName: 'Name of cl-a' }),
+      expect.objectContaining({ climbUuid: 'cl-b', climbName: null }),
+    ]);
   });
 
   it('keeps a save on a wall the climber can no longer see, without the climb’s name', async () => {

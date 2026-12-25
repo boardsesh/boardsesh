@@ -31,6 +31,8 @@ What the rule does not catch:
 
 - A send logged by hand for "yesterday" keeps today's time of day. It takes the climb off only when that time falls after the save.
 - A MoonBoard send really logged at 12:00:00 UTC, before the save and synced after it, takes the climb off.
+- The same hole with an import: a MoonBoard climb sent on Monday, saved on Tuesday before noon UTC, and imported after that, comes off. Monday's noon is within 24 hours of the save, and the import is newer than it.
+- A save whose reply got lost is sent again by the phone. If the climb was removed on another phone in between, the retry puts it back: the row and its time are gone, so the server cannot tell the retry from a new save. The climber removes it once more.
 
 The phone runs the same rule over its own copy of the ticks. Change `sendTakesClimbOff`, the phone's copy and this section together.
 
@@ -49,12 +51,14 @@ Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a 
 | `addClimbLater(input)` | Saves, or saves again with the angle, mirror and time of the newest save. An older save arriving late changes nothing. 120 a minute. |
 | `removeClimbLater(input)` | Takes a climb off. 120 a minute. |
 | `clearClimbLater(savedBefore)` | Takes off everything saved up to that time, on every board. Returns how many rows went, climbs sent since included. 10 a minute. |
-| `myClimbLater` | The entries, at most 2,000. What the save button reads. 60 a minute. |
+| `myClimbLater` | The entries, all of them. What the save button reads. 60 a minute. |
 | `smartPlaylist(type: CLIMB_LATER)` | The list as climbs, with the sorts, filters and paging of the other smart lists. |
 | `playlistSetters(smartType: CLIMB_LATER)` | The setters on it, for the filter sheet. |
 | `syncClimbLater` | The phones' pull. Every row as stored, climbs sent since included. |
 
-**`savedAt`** is when the climber tapped save, by their phone. A time in the future counts as now, or it would outlive the sends that follow. It is kept to the millisecond, the precision a phone reads and sends.
+**`savedAt`** is when the climber tapped save, by their phone. A time in the future counts as now, or it would outlive the sends that follow. It is kept to the millisecond, the precision a phone reads and sends. A time before 2016-01-01 is refused with `BAD_USER_INPUT`, here and in the other two writes: every read scans the logbook from the oldest save on, so one save from a phone with a broken clock would make every read of that climber's list scan all of it.
+
+**A climber can hold 5,000 saves** (`CLIMB_LATER_LIMIT`), over all boards. `myClimbLater` returns up to the same number, so no save is ever left out of it. Past it, `addClimbLater` refuses a new climb with `CLIMB_LATER_FULL` and a message to show. Saving a climb that is already there still works, under a duplicate's uuid too. Old saves are never deleted to make room. The count is of rows, so climbs sent since are in it; clearing the list removes those as well. Saves arriving at the same moment can go slightly over, which is left as it is.
 
 **A remove names the save it removes.** `removeClimbLater.savedAt` is the `savedAt` that was read from the list, not the time of the tap. A save made since on another phone is newer, so it stays. Left out, the climb goes whenever it was saved. `savedBefore` works the same way for a clear: pass the newest `savedAt` on screen.
 
@@ -70,4 +74,4 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 - Deleting a climb deletes its saves (`deleteClimbReferenceRows`). The trigger writes a tombstone for each climber.
 - Deleting an account deletes its saves by cascade.
-- The data export holds every row, in `climbLater`. The export's worker login has its own list of columns it may read, in `packages/db/src/user-data-export-grants.ts`: a new column needs adding there too.
+- The data export holds every row, in `climbLater`. A climb the climber may not read, on a private wall or somebody else's draft, is in it without its name. The export worker can start before the migration has created the table, so it asks for the table first and leaves `climbLater` out when it is not there. The export's worker login has its own list of columns it may read, in `packages/db/src/user-data-export-grants.ts`: a new column needs adding there too.

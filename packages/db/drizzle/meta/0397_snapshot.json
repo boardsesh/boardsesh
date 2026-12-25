@@ -1,5 +1,5 @@
 {
-  "id": "739e63c2-6b74-43ef-ada1-6d0f1edc942c",
+  "id": "85d08bc7-261c-46df-bccb-9acfb742aacf",
   "prevId": "282c64cd-0547-4444-8150-ad816e7a6422",
   "version": "7",
   "dialect": "postgresql",
@@ -14636,6 +14636,27 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "user_climb_later_climb_idx": {
+          "name": "user_climb_later_climb_idx",
+          "columns": [
+            {
+              "expression": "board_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "climb_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

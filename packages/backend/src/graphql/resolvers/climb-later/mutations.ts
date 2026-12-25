@@ -1,13 +1,16 @@
 import { and, eq, lte, sql } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
+import type { z } from 'zod';
 import type { AddClimbLaterInput, ConnectionContext, RemoveClimbLaterInput } from '@boardsesh/shared-schema';
-import { boardClimbAliases, userClimbLater } from '@boardsesh/db/schema';
-import { findCanonicalClimbUuid, resolvedAliasUuid } from '@boardsesh/db/queries';
+import { userClimbLater } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
+import { refuseWhenFull, savesOfClimb } from './limit';
 import {
   AddClimbLaterInputSchema,
   ClearClimbLaterSavedBeforeSchema,
+  InputValidationError,
   RemoveClimbLaterInputSchema,
 } from '../../../validation/schemas';
 
@@ -18,6 +21,21 @@ function savedAtOrNow(savedAt: string | null | undefined): Date {
   return sent > now ? now : sent;
 }
 
+/**
+ * Bad input with the code that says so. A queued write that is refused without one
+ * is sent again, ten times, and holds up every write queued behind it.
+ */
+function validateWrite<T>(schema: z.ZodSchema<T>, input: unknown, fieldName: string): T {
+  try {
+    return validateInput(schema, input, fieldName);
+  } catch (error) {
+    if (error instanceof InputValidationError) {
+      throw new GraphQLError(error.message, { extensions: { code: 'BAD_USER_INPUT' } });
+    }
+    throw error;
+  }
+}
+
 export const climbLaterMutations = {
   addClimbLater: async (
     _: unknown,
@@ -26,7 +44,7 @@ export const climbLaterMutations = {
   ): Promise<boolean> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 120, 'addClimbLater');
-    const { boardType, climbUuid, angle, isMirror, savedAt } = validateInput(AddClimbLaterInputSchema, input, 'input');
+    const { boardType, climbUuid, angle, isMirror, savedAt } = validateWrite(AddClimbLaterInputSchema, input, 'input');
     const seen = { angle: angle ?? null, isMirror: isMirror ?? false, savedAt: savedAtOrNow(savedAt) };
 
     await db.transaction(async (tx) => {
@@ -36,6 +54,7 @@ export const climbLaterMutations = {
       if (boardType === 'spray') {
         await lockSprayClimbAgainstDelete(tx, climbUuid);
       }
+      await refuseWhenFull(tx, ctx.userId!, boardType, climbUuid);
       await tx
         .insert(userClimbLater)
         .values({ userId: ctx.userId!, boardType, climbUuid, ...seen })
@@ -56,25 +75,13 @@ export const climbLaterMutations = {
   ): Promise<boolean> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 120, 'removeClimbLater');
-    const { boardType, climbUuid, savedAt } = validateInput(RemoveClimbLaterInputSchema, input, 'input');
+    const { boardType, climbUuid, savedAt } = validateWrite(RemoveClimbLaterInputSchema, input, 'input');
 
     // The list shows one entry for every duplicate of the climb that was saved,
     // so all of them go, each leaving a tombstone for the uuid the phone holds.
-    // A chain of aliases that never ends has no canonical climb: the read keeps
-    // such a save under its own uuid, and so does this.
-    const canonicalUuid = (await findCanonicalClimbUuid(db, boardType, climbUuid)) ?? climbUuid;
-    const savedCanonicalUuid = sql`COALESCE((
-      SELECT ${resolvedAliasUuid} FROM ${boardClimbAliases}
-      WHERE ${and(
-        eq(boardClimbAliases.boardType, userClimbLater.boardType),
-        eq(boardClimbAliases.aliasUuid, userClimbLater.climbUuid),
-      )}
-    ), ${userClimbLater.climbUuid})`;
     await db.delete(userClimbLater).where(
       and(
-        eq(userClimbLater.userId, ctx.userId!),
-        eq(userClimbLater.boardType, boardType),
-        sql`${savedCanonicalUuid} = ${canonicalUuid}`,
+        await savesOfClimb(db, ctx.userId!, boardType, climbUuid),
         // A later save, made on another phone since, stays.
         savedAt ? lte(userClimbLater.savedAt, new Date(savedAt)) : undefined,
       ),
@@ -89,7 +96,7 @@ export const climbLaterMutations = {
   ): Promise<number> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'clearClimbLater');
-    const validatedSavedBefore = validateInput(ClearClimbLaterSavedBeforeSchema, savedBefore, 'savedBefore');
+    const validatedSavedBefore = validateWrite(ClearClimbLaterSavedBeforeSchema, savedBefore, 'savedBefore');
     const removed = await db
       .delete(userClimbLater)
       .where(and(eq(userClimbLater.userId, ctx.userId!), lte(userClimbLater.savedAt, new Date(validatedSavedBefore))))

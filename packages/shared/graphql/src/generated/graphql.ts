@@ -160,7 +160,7 @@ export type AddClimbLaterInput = {
   /**
    * When the climber saved it, ISO-8601. Sent by a queued offline save, so a send
    * logged since then still takes the climb off. A time in the future counts as
-   * now. Omitted means now.
+   * now, and one before 2016 is refused. Omitted means now.
    */
   savedAt?: InputMaybe<Scalars['String']['input']>;
 };
@@ -7154,8 +7154,9 @@ export type Mutation = {
   /**
    * Save a climb to climb later. Idempotent, so the offline mutation queue can
    * safely retry: a climb already saved takes the angle, mirror and savedAt of
-   * the latest save, and an older save arriving late changes nothing. Always
-   * returns true. At most 120 a minute.
+   * the latest save, and an older save arriving late changes nothing. A climber
+   * with 5,000 saves is refused a new climb with CLIMB_LATER_FULL, and can still
+   * save one of those again. Always returns true. At most 120 a minute.
    */
   addClimbLater: Scalars['Boolean']['output'];
   /** Add a climb to a playlist. */
@@ -12268,9 +12269,10 @@ export type Query = {
    */
   myBoards: UserBoardConnection;
   /**
-   * The climbs on the caller's own Climb later list, newest save first, at most
-   * 2,000. A climb they flashed or sent after saving it, at any angle, is left
-   * out, and so is one they can no longer read. Requires authentication.
+   * The climbs on the caller's own Climb later list, newest save first. Every
+   * save is returned: a climber can hold at most 5,000. A climb they flashed or
+   * sent after saving it, at any angle, is left out, and so is one they can no
+   * longer read. Requires authentication.
    */
   myClimbLater: Array<ClimbLaterEntry>;
   /** The signed-in buyer's own orders, newest first. Requires authentication. */

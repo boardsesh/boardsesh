@@ -125,6 +125,18 @@ describe('addClimbLater', () => {
     expect(await storedSaves()).toEqual([]);
   });
 
+  it('refuses a time before 2016, in all three writes', async () => {
+    const tooEarly = '2015-12-31T23:59:59.999Z';
+    const badInput = { extensions: { code: 'BAD_USER_INPUT' } };
+    await expect(save({ climbUuid: 'cl-a', savedAt: tooEarly })).rejects.toMatchObject(badInput);
+    await expect(remove({ climbUuid: 'cl-a', savedAt: tooEarly })).rejects.toMatchObject(badInput);
+    await expect(clear(tooEarly)).rejects.toMatchObject(badInput);
+    expect(await storedSaves()).toEqual([]);
+
+    await save({ climbUuid: 'cl-a', savedAt: '2016-01-01T00:00:00.000Z' });
+    expect(await listed()).toEqual(['cl-a']);
+  });
+
   it('allows 120 saves a minute', async () => {
     for (let attempt = 0; attempt < 120; attempt += 1) {
       await save({ climbUuid: 'cl-a', savedAt: MONDAY });

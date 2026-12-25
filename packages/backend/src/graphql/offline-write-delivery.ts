@@ -41,7 +41,13 @@ function isSingleRootMutation(info: GraphQLResolveInfo): boolean {
 
 // These are resolver pre-write verdicts. Generic INTERNAL_SERVER_ERROR, network,
 // permission and post-commit failures are ambiguous and never establish rejection.
-const PRECOMMIT_REJECTIONS = new Set(['BAD_USER_INPUT', 'VALIDATION_ERROR', 'CLIMB_NOT_FOUND', 'TICK_UUID_CONFLICT']);
+const PRECOMMIT_REJECTIONS = new Set([
+  'BAD_USER_INPUT',
+  'VALIDATION_ERROR',
+  'CLIMB_NOT_FOUND',
+  'CLIMB_LATER_FULL',
+  'TICK_UUID_CONFLICT',
+]);
 
 // Only updateTick verifies a selected board before changing the tick.
 const UPDATE_TICK_BOARD_REJECTIONS = new Set(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE']);

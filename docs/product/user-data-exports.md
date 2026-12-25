@@ -9,7 +9,9 @@ sheet. They can save the JSON file or send it to another app. Expo web keeps
 
 Boardsesh JSON supports every shared `SUPPORTED_BOARDS` entry, including
 MoonBoard, Woods, and spray walls. Schema version 1 contains account identity,
-ticks, favorites, owned playlists, and authored climbs including drafts. It
+ticks, favorites, Climb later saves, owned playlists, and authored climbs
+including drafts. The saves are in `climbLater`, climbs sent since included. The
+field is missing from a snapshot made before the database had that table. It
 preserves raw/canonical identifiers, statuses, notes, mirror flags, ratings,
 dates, board/layout references, playlist order, and raw climb frames. Bigint IDs
 are strings; unresolved climb references remain present. This is a personal
@@ -18,7 +20,7 @@ export.
 
 Spray-wall climb metadata follows wall access when the snapshot is generated.
 If a wall becomes private or gym membership ends, personal tick notes, favorites,
-and playlist references remain in the export, while inaccessible climb names and
+Climb later saves, and playlist references remain in the export, while inaccessible climb names and
 authored definitions are omitted. Climbs on the climber's own private walls remain
 available.
 

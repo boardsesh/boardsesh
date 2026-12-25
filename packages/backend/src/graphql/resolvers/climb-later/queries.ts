@@ -4,10 +4,8 @@ import { executeRows } from '@boardsesh/db/client';
 import { withSerialPlan } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import { applyRateLimit, requireAuthenticated } from '../shared/helpers';
+import { CLIMB_LATER_LIMIT } from './limit';
 import { climbLaterOrder, openClimbLaterSql, savedAtIsoSql } from './open-list';
-
-/** The most entries `myClimbLater` returns. */
-export const CLIMB_LATER_LIMIT = 2_000;
 
 type EntryRow = { board_type: string; climb_uuid: string; angle: number | null; is_mirror: boolean; saved_at: string };
 

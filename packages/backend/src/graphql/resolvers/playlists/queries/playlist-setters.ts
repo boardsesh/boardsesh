@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { isRecommendationType } from '@boardsesh/db/queries';
+import { isRecommendationType, withSerialPlan } from '@boardsesh/db/queries';
+import { db } from '../../../../db/client';
 import { canViewUserActivity } from '../../../../services/privacy';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { PLAYLIST_SETTERS_LIMIT, PlaylistSettersInputSchema } from '../../../../validation/schemas';
@@ -71,13 +72,16 @@ export const playlistSetters = async (
       if (viewerUserId !== userId) {
         return [];
       }
-      source = climbLaterViewSource(userId, { boardName: parsedInput.boardName });
-    } else {
-      if (!(await canViewUserActivity(viewerUserId, userId))) {
-        throw new Error('Playlist not found');
-      }
-      source = logbookViewSource(smartType, { userId, boardName: parsedInput.boardName }, viewerUserId);
+      // Joins the catalogue and the logbook, so the serial plan its other reads take.
+      const saved = climbLaterViewSource(userId, { boardName: parsedInput.boardName });
+      return withSerialPlan(db, (tx) =>
+        fetchPlaylistSetters(saved, parsedInput.search || undefined, PLAYLIST_SETTERS_LIMIT, tx),
+      );
     }
+    if (!(await canViewUserActivity(viewerUserId, userId))) {
+      throw new Error('Playlist not found');
+    }
+    source = logbookViewSource(smartType, { userId, boardName: parsedInput.boardName }, viewerUserId);
   }
 
   return fetchPlaylistSetters(source, parsedInput.search || undefined, PLAYLIST_SETTERS_LIMIT);

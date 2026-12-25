@@ -105,7 +105,7 @@ export type BoardseshUserDataArchive = {
   user: { id: string; name: string | null; email: string | null; createdAt: string };
   ticks: ArchiveTick[];
   favorites: ArchiveFavorite[];
-  /** Absent from archives made before Climb later existed. */
+  /** Absent from archives made before the database had Climb later. */
   climbLater?: ArchiveClimbLater[];
   playlists: ArchivePlaylist[];
   climbs: ArchiveClimb[];

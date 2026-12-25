@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import type { DbInstance } from '@boardsesh/db/client';
-import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { executeFirstRow, type DbInstance } from '@boardsesh/db/client';
+import { climbDraftVisibilityCondition, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { boardClimbAliases, boardClimbs, userClimbLater } from '@boardsesh/db/schema';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { ArchiveClimbLater } from './user-data-export-archive-types';
@@ -13,13 +13,36 @@ const aliasJoin = and(
   eq(userClimbLater.boardType, boardClimbAliases.boardType),
 );
 
-/** The climb behind a save. A climb on a wall the climber can no longer see keeps its row and loses its name. */
+/**
+ * The climb behind a save. A climb on a wall the climber can no longer see, or
+ * one that is somebody else's draft, keeps its row and loses its name.
+ */
 const climbJoin = (userId: string) =>
   and(
     eq(userClimbLater.boardType, boardClimbs.boardType),
     sql`COALESCE(${boardClimbAliases.canonicalUuid}, ${userClimbLater.climbUuid}) = ${boardClimbs.uuid}`,
+    climbDraftVisibilityCondition(
+      { boardType: boardClimbs.boardType, userId: boardClimbs.userId, isDraft: boardClimbs.isDraft },
+      userId,
+    ),
     sprayClimbVisibilityCondition({ boardType: boardClimbs.boardType, layoutId: boardClimbs.layoutId }, userId),
   );
+
+/**
+ * Whether migration 0397 has created the table. The export worker can start
+ * before the migration has run. Without this every export would fail in that
+ * gap, and two failed runs keep a climber from exporting until the next week.
+ *
+ * It asks for the table and nothing else, so an export the login may not read
+ * still fails out loud.
+ */
+export async function climbLaterTableExists(database: DbInstance): Promise<boolean> {
+  const row = await executeFirstRow<{ present: boolean }>(
+    database,
+    sql`SELECT to_regclass('public.user_climb_later') IS NOT NULL AS present`,
+  );
+  return row?.present === true;
+}
 
 /** The climber's saves on a board, counted before any are read. */
 export async function climbLaterArchiveBudget(
