@@ -61,11 +61,11 @@ func makeClip(
     writer.startSession(atSourceTime: .zero)
     for frame in 0..<clipFrames {
         if sound, frame % 30 == 0 {
-            while !tone.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+            while !tone.isReadyForMoreMediaData { try await wait(for: writer) }
             expect(tone.append(try oneSecondTone(from: frame / 30)), "append sound")
         }
         guard frames.contains(frame) else { continue }
-        while !picture.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+        while !picture.isReadyForMoreMediaData { try await wait(for: writer) }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
         fill(buffer!, brightness: brightness(ofFrame: frame), in: shown ?? CGRect(x: 0, y: 0, width: 320, height: 240))
@@ -78,6 +78,12 @@ func makeClip(
     await writer.finishWriting()
     expect(writer.status == .completed, "clip was not written: \(String(describing: writer.error))")
     return url
+}
+
+/// A writer that failed is never ready again.
+private func wait(for writer: AVAssetWriter) async throws {
+    expect(writer.status == .writing, "the clip stopped: \(String(describing: writer.error))")
+    try await Task.sleep(nanoseconds: 1_000_000)
 }
 
 private func fill(_ buffer: CVPixelBuffer, brightness: UInt8, in shown: CGRect) {
@@ -339,19 +345,41 @@ private func testWhole() async throws {
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
 }
 
+/// Names a test when it starts. One that never ends says so, shows what every thread waits for, and fails:
+/// all of them together take half a minute. On a thread of its own, because a stuck test can hold up any queue.
+private func run(_ name: String, limit seconds: Int = 180, _ test: () async throws -> Void) async throws {
+    note("\(name) started")
+    let done = DispatchSemaphore(value: 0)
+    Thread.detachNewThread {
+        guard done.wait(timeout: .now() + .seconds(seconds)) == .timedOut else { return }
+        note("\(name) is still running after \(seconds) seconds")
+        let threads = Process()
+        threads.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+        threads.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "2", "-file", "/dev/stderr"]
+        if (try? threads.run()) != nil { threads.waitUntilExit() }
+        note("\(name) FAILED: it never ended")
+        exit(1)
+    }
+    try await test()
+    done.signal()
+}
+
+/// Straight out, so that it is in the log of a run that gets cancelled too.
+private func note(_ line: String) { FileHandle.standardError.write(Data("\(line)\n".utf8)) }
+
 @main
 private struct VideoCutterTests {
     static func main() async throws {
-        try await testRange()
-        testSize()
-        try await testSourceFolder()
-        testErrors()
-        try await testCut()
-        try await testUnevenPicture()
-        try await testLimit()
-        try await testWhole()
-        try await testLayers()
-        try await testOpening()
+        try await run("testRange", testRange)
+        try await run("testSize", testSize)
+        try await run("testSourceFolder", testSourceFolder)
+        try await run("testErrors", testErrors)
+        try await run("testCut", testCut)
+        try await run("testUnevenPicture", testUnevenPicture)
+        try await run("testLimit", testLimit)
+        try await run("testWhole", testWhole)
+        try await run("testLayers", testLayers)
+        try await run("testOpening", testOpening)
         print("VideoCutterTests passed")
     }
 }
