@@ -46,16 +46,17 @@ struct FirstFrame {
     }
 }
 
-/// The whole cut as one instruction for `LayerCompositor`.
+/// A stretch of the cut for `LayerCompositor`: the clip with its layers, or the opening before it.
 final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
     let timeRange: CMTimeRange
     let enablePostProcessing = false
     /// Layers come and go between two frames of a still picture, so no frame may be reused.
     let containsTweening = true
+    /// None for the opening: it covers the whole frame.
     let requiredSourceTrackIDs: [NSValue]?
     let passthroughTrackID = kCMPersistentTrackID_Invalid
 
-    fileprivate let track: CMPersistentTrackID
+    fileprivate let track: CMPersistentTrackID?
     fileprivate let clipSize: CGSize
     fileprivate let toFrame: CGAffineTransform
     fileprivate let frame: CGSize
@@ -64,12 +65,12 @@ final class LayerInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
 
     /// `toFrame` moves the clip, `clipSize` large as stored, to its place in the finished frame, both from the top left.
     init(
-        timeRange: CMTimeRange, track: CMPersistentTrackID, clipSize: CGSize, toFrame: CGAffineTransform,
+        timeRange: CMTimeRange, track: CMPersistentTrackID?, clipSize: CGSize, toFrame: CGAffineTransform,
         frame: CGSize, painter: LayerPainter, first: FirstFrame?
     ) {
         self.timeRange = timeRange
         self.track = track
-        requiredSourceTrackIDs = [NSNumber(value: track)]
+        requiredSourceTrackIDs = track.map { [NSNumber(value: $0)] } ?? []
         self.clipSize = clipSize
         self.toFrame = toFrame
         self.frame = frame
@@ -116,11 +117,27 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
 
     private func compose(_ request: AVAsynchronousVideoCompositionRequest) throws -> CVPixelBuffer {
         guard let edit = request.videoCompositionInstruction as? LayerInstruction,
-              let source = edit.first.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
-                ?? request.sourceFrame(byTrackID: edit.track),
               let output = request.renderContext.newPixelBuffer()
-        else { throw VideoCutError.cut("A frame of the video could not be read") }
+        else { throw VideoCutError.cut("A frame of the video could not be drawn") }
         let bounds = CGRect(origin: .zero, size: edit.frame)
+        let black = CIImage(color: .black).cropped(to: bounds)
+        let video = try edit.track.map {
+            try clip(from: $0, of: edit, for: request, in: bounds).composited(over: black)
+        } ?? black
+        let layers = try edit.painter.picture(at: request.compositionTime.seconds)
+        let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
+        context.render(image, to: output, bounds: bounds, colorSpace: nil)
+        return output
+    }
+
+    /// The clip in its place.
+    private func clip(
+        from track: CMPersistentTrackID, of edit: LayerInstruction,
+        for request: AVAsynchronousVideoCompositionRequest, in bounds: CGRect
+    ) throws -> CIImage {
+        guard let source = edit.first.flatMap({ request.compositionTime < $0.until ? $0.picture : nil })
+            ?? request.sourceFrame(byTrackID: track)
+        else { throw VideoCutError.cut("A frame of the video could not be read") }
         // A clip can store more of the picture than players show. `clipSize` is only the part they show.
         let shown = CVImageBufferGetCleanRect(source)
         let clip = CIImage(cvPixelBuffer: source, options: Self.raw).cropped(to: shown)
@@ -131,13 +148,8 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
             tx: 0, ty: edit.clipSize.height
         ).concatenating(edit.toFrame).concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height))
         // Stretched past its edges first, or the outer pixels would blend with nothing and darken.
-        let video = clip.clampedToExtent()
+        return clip.clampedToExtent()
             .transformed(by: place, highQualityDownsample: true)
             .cropped(to: clip.extent.applying(place).integral.intersection(bounds))
-            .composited(over: CIImage(color: .black).cropped(to: bounds))
-        let layers = try edit.painter.picture(at: (request.compositionTime - edit.timeRange.start).seconds)
-        let image = layers.map { CIImage(cvPixelBuffer: $0, options: Self.raw).composited(over: video) } ?? video
-        context.render(image, to: output, bounds: bounds, colorSpace: nil)
-        return output
     }
 }

@@ -297,14 +297,19 @@ struct VideoCutEdit {
         videoComposition.instructions = [instruction]
         if !request.layers.isEmpty || request.opening != nil {
             videoComposition.customVideoCompositorClass = LayerCompositor.self
-            videoComposition.instructions = [LayerInstruction(
-                timeRange: instruction.timeRange, track: video.trackID, clipSize: size, toFrame: toFrame, frame: target,
-                painter: try LayerPainter(
-                    request.layers.map { $0.later(by: lead.seconds) }, opening: request.opening,
-                    frame: target, roots: request.sourceRoots
-                ),
-                first: try await FirstFrame.read(video, of: composition, at: lead)
-            )]
+            let painter = try LayerPainter(
+                request.layers.map { $0.later(by: lead.seconds) }, opening: request.opening,
+                frame: target, roots: request.sourceRoots
+            )
+            func stretch(_ start: CMTime, _ end: CMTime, of track: CMPersistentTrackID?, first: FirstFrame?) -> LayerInstruction {
+                LayerInstruction(timeRange: CMTimeRange(start: start, end: end), track: track, clipSize: size,
+                                 toFrame: toFrame, frame: target, painter: painter, first: first)
+            }
+            let first = try await FirstFrame.read(video, of: composition, at: lead)
+            // Apart, so that the opening needs no picture of the clip. As one stretch, AVFoundation's export stood
+            // still for ever in 10 of 31 runs of testOpening. Like this it did in none of 31.
+            videoComposition.instructions = (lead > .zero ? [stretch(.zero, lead, of: nil, first: nil)] : [])
+                + [stretch(lead, composition.duration, of: video.trackID, first: first)]
         }
         videoComposition.renderSize = target
         // No colour properties on purpose. The H.264 preset already turns HDR into
@@ -313,7 +318,7 @@ struct VideoCutEdit {
     }
 
     /// Puts the clip behind the opening. What plays under the opening is the start of the clip itself, over
-    /// and over when it is short: nobody sees it, but it has frames at the clip's own pace, and an empty
+    /// and over when it is short. It is never drawn, but it has frames at the clip's own pace, and an empty
     /// stretch would leave that to AVFoundation.
     private static func fill(
         _ video: AVMutableCompositionTrack, from track: AVAssetTrack, window: CMTimeRange, lead: CMTime
