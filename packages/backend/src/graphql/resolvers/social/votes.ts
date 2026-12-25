@@ -215,14 +215,19 @@ export const socialVoteMutations = {
           await executor.update(dbSchema.votes).set({ value }).where(eq(dbSchema.votes.id, existing.id));
         }
       } else {
-        // No existing vote — insert
-        await executor.insert(dbSchema.votes).values({
-          userId,
-          entityType: entityType as SocialEntityType,
-          entityId,
-          value,
-        });
-        isFirstVote = true;
+        // No existing vote — insert. The same climber's other request can land in
+        // between: then theirs counts, and it is the one that tells the owner.
+        const inserted = await executor
+          .insert(dbSchema.votes)
+          .values({
+            userId,
+            entityType: entityType as SocialEntityType,
+            entityId,
+            value,
+          })
+          .onConflictDoNothing()
+          .returning({ id: dbSchema.votes.id });
+        isFirstVote = inserted.length > 0;
       }
       return isFirstVote;
     };

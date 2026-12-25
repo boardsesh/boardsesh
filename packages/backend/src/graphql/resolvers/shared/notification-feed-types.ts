@@ -113,8 +113,8 @@ export function boardAccessNoticeCondition(sent: SentAboutEntity, viewerId: stri
 
 /**
  * False for a notice about a like on a video that was taken back, or whose climber
- * deleted their account. The row stays, so liking again within the hour shows it again
- * and doesn't write a second one.
+ * deleted their account. The row stays, so liking again shows it again as it was, read
+ * or not, and nobody writes a second one.
  */
 export function likeStandsCondition(sent: SentAboutEntity) {
   const like = alias(schema.votes, 'privacy_notification_like');

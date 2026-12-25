@@ -368,7 +368,8 @@ async function writeInlineNotification(
     commentId = comment?.id;
   } else {
     // Deduplicate: check if a similar notification already exists recently.
-    // A row stored unnamed matches too, as in the worker's isDuplicate.
+    // A row stored unnamed matches too, as in the worker's isDuplicate. For a like
+    // on a video one of any age counts: it comes back by itself (`likeStandsCondition`).
     const [existing] = await db
       .select({ id: dbSchema.notifications.id })
       .from(dbSchema.notifications)
@@ -380,7 +381,9 @@ async function writeInlineNotification(
           eq(dbSchema.notifications.recipientId, recipientId),
           eq(dbSchema.notifications.type, notificationType),
           eq(dbSchema.notifications.entityId, event.entityId),
-          sql`${dbSchema.notifications.createdAt} > NOW() - INTERVAL '1 hour'`,
+          notificationType === 'vote_on_climb_video'
+            ? undefined
+            : sql`${dbSchema.notifications.createdAt} > NOW() - INTERVAL '1 hour'`,
         ),
       )
       .limit(1);

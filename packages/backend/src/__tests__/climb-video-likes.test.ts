@@ -6,7 +6,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { socialCommentMutations, socialCommentQueries } from '../graphql/resolvers/social/comments';
-import { socialVoteQueries } from '../graphql/resolvers/social/votes';
+import { socialVoteMutations, socialVoteQueries } from '../graphql/resolvers/social/votes';
 import { runHostedBetaCleanup } from '../services/hosted-beta/lifecycle';
 import { forgetVideo } from '../services/hosted-beta/reports';
 import { signedOut, viewer } from './helpers/climb-video-world';
@@ -129,12 +129,41 @@ describe('liking a video', () => {
   });
 });
 
+describe('two likes from one climber at the same moment', () => {
+  it.each(['climb_video', 'climb'] as const)('both answer with the one like that is there, on a %s', async (type) => {
+    const entityId = type === 'climb' ? world.on.climbUuid : await world.addVideo();
+    const { stranger } = world.people;
+    const isWaiting = sql`SELECT 1 FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'insert into "votes"%'`;
+    const input = { entityType: type, entityId, value: 1 };
+    let second: Promise<unknown> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.insert(votes).values({ userId: stranger, entityType: type, entityId, value: 1 });
+      // It finds no like, because the first is not committed, and stops where it writes its own.
+      second = expect(socialVoteMutations.vote(null, { input }, as('stranger'))).resolves.toMatchObject({
+        upvotes: 1,
+        userVote: 1,
+      });
+      await vi.waitFor(async () => expect([...(await db.execute(isWaiting))]).toHaveLength(1), { timeout: 5000 });
+    });
+    await second;
+    await expect(db.select().from(votes).where(eq(votes.entityId, entityId))).resolves.toHaveLength(1);
+  });
+});
+
 describe('likes in a list', () => {
   it('says how many there are and whether one is the viewer’s, in the same query', async () => {
     const [first, second, none] = [await world.addVideo(), await world.addVideo(), await world.addVideo()];
-    await like(first, as('stranger'));
-    await like(first, as('follower'));
-    await like(second, as('follower'));
+    // Straight into the table: the notice about a like is written later, and its
+    // queries would end up among the counted ones below.
+    const { stranger, follower } = world.people;
+    await db.insert(votes).values(
+      [
+        { userId: stranger, entityId: first },
+        { userId: follower, entityId: first },
+        { userId: follower, entityId: second },
+      ].map((vote) => ({ ...vote, entityType: 'climb_video' as const, value: 1 })),
+    );
 
     await expect(likesInList(as('stranger'))).resolves.toEqual({
       [first]: [2, true],

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import type * as GraphQLModule from 'graphql';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext, SocialEvent } from '@boardsesh/shared-schema';
@@ -109,7 +109,7 @@ it('tells the climber once, in one line for each video, with the climb', async (
   await expect(inbox()).resolves.toMatchObject({ unread: 1 });
 });
 
-it.each(writers)('%s sends it live with the climb, once an hour, and never as a push', async (_writer, send) => {
+it.each(writers)('%s sends it live with the climb, once, and never as a push', async (_writer, send) => {
   const id = await world.addVideo();
   const { owner, stranger } = world.people;
   await db.insert(votes).values({ userId: stranger, entityType: 'climb_video', entityId: id, value: 1 });
@@ -149,6 +149,24 @@ it.each(writers)(
     await expect(rowsAbout(detached)).resolves.toEqual([]);
   },
 );
+
+it.each(writers)('%s writes no second one for a like that comes back after an hour', async (_writer, send) => {
+  const id = await world.addVideo();
+  const { stranger } = world.people;
+  const likeOfTheirs = { userId: stranger, entityType: 'climb_video' as const, entityId: id, value: 1 };
+  await db.insert(votes).values(likeOfTheirs);
+  await send(liked(id, stranger));
+  const read = { createdAt: sql`NOW() - INTERVAL '61 minutes'`, readAt: sql`NOW()` };
+  await db.update(notifications).set(read).where(eq(notifications.entityId, id));
+  await db.delete(votes).where(eq(votes.entityId, id));
+  await expect(inbox()).resolves.toEqual(nothing);
+
+  await db.insert(votes).values(likeOfTheirs);
+  await send(liked(id, stranger));
+  await expect(rowsAbout(id)).resolves.toHaveLength(1);
+  // It is back as it was: they read it already, so the bell stays quiet.
+  await expect(inbox()).resolves.toMatchObject({ unread: 0, groups: [{ actorCount: 1, isRead: true }] });
+});
 
 it('goes when the like is taken back, and is there again when they like it again', async () => {
   const id = await world.addVideo();

@@ -210,13 +210,13 @@ export class NotificationWorker {
     const recipients = await resolveVoteRecipients(event.entityType, event.entityId);
 
     for (const recipient of recipients) {
-      // Deduplicate: skip if same actor voted on same entity recently (1 hour)
+      // Deduplicate: same actor, same entity, within an hour. Ever for a video: see `likeStandsCondition`.
       const isDuplicate = await this.isDuplicate(
         event.actorId,
         recipient.recipientId,
         recipient.notificationType,
         event.entityId,
-        60,
+        recipient.notificationType === 'vote_on_climb_video' ? null : 60,
       );
       if (isDuplicate) {
         continue;

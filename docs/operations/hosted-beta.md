@@ -343,8 +343,8 @@ The app sends it with the same `vote` mutation as a like on a log: once to like,
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
   push. The inbox groups it per video, and it carries the climb and the board type, so an app without words for it
   shows its general line and opens the climb. Nobody hears about their own like, or across a block.
-- **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again within an
-  hour brings the old one back and writes no second one.
+- **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again, however
+  much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity, but nobody can write one yet: `addComment` refuses `climb_video`. Neither
   the feed of everybody's comments nor the feeds of followers will ever show one.
 

@@ -3,8 +3,9 @@ import { publishSocialEvent } from '../events';
 import { socialVoteMutations } from '../graphql/resolvers/social/votes';
 import { validateEntityExists } from '../graphql/resolvers/social/entity-validation';
 
-const { rows, insertVote, updateVote, deleteVote } = vi.hoisted(() => ({
+const { rows, landed, insertVote, updateVote, deleteVote } = vi.hoisted(() => ({
   rows: vi.fn().mockResolvedValue([]),
+  landed: vi.fn().mockResolvedValue([{ id: 1 }]),
   insertVote: vi.fn(),
   updateVote: vi.fn(),
   deleteVote: vi.fn(),
@@ -13,7 +14,12 @@ const { rows, insertVote, updateVote, deleteVote } = vi.hoisted(() => ({
 vi.mock('../db/client', () => ({
   db: {
     select: () => ({ from: () => ({ where: () => ({ limit: rows }) }) }),
-    insert: () => ({ values: insertVote }),
+    insert: () => ({
+      values: (vote: unknown) => {
+        insertVote(vote);
+        return { onConflictDoNothing: () => ({ returning: landed }) };
+      },
+    }),
     update: () => ({ set: () => ({ where: updateVote }) }),
     delete: () => ({ where: deleteVote }),
   },
@@ -59,6 +65,12 @@ describe('vote notifications', () => {
     expect(publishSocialEvent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'vote.cast', entityType: 'comment', entityId: 'target-1', actorId: 'voter' }),
     );
+  });
+
+  it('leaves the telling to the other request when that one was first', async () => {
+    landed.mockResolvedValueOnce([]);
+    await vote('comment', 1);
+    expect(publishSocialEvent).not.toHaveBeenCalled();
   });
 
   it('removes a repeated like quietly', async () => {
