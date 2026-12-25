@@ -275,6 +275,110 @@ describe('Foreground personal storage', () => {
     await second.archive.close();
   });
 
+  async function interruptedUpgrade(movieWritten: boolean, storage = provider()) {
+    const phoneState = await phone();
+    const { sync, archive, catalog } = phoneState;
+    await sync.connect();
+    sync.stop();
+    // Older clients reserved a digest before the first put, with no folder marker.
+    await catalog.db.runAsync("DELETE FROM preferences WHERE key='personal-folder'", []);
+    await catalog.db.runAsync('UPDATE clips SET synced=NULL WHERE id=?', [clip.id]);
+    remote.clear();
+    if (movieWritten) {
+      remote.set(movieName(clip.id), video);
+    }
+    const migrated = new PersonalSync(archive, storage);
+    archive.sync = migrated;
+    await migrated.start();
+    return { archive, catalog, migrated };
+  }
+
+  it.each([false, true])('resumes an older partial under the retained grant (movie present %s)', async (written) => {
+    const { archive, catalog, migrated } = await interruptedUpgrade(written);
+    await migrated.retry();
+    expect(migrated.status).toBe('current');
+    expect(remote.has((await catalog.setting('personal-folder'))!)).toBe(true);
+    expect(remote.get(movieName(clip.id))).toBe(video);
+    expect((await catalog.find(clip.id))?.synced).toBeTruthy();
+    await archive.close();
+  });
+
+  it.each([false, true])('can cancel an older upload at full quota (movie present %s)', async (written) => {
+    const storage = provider();
+    storage.put = vi.fn().mockRejectedValue(Object.assign(new Error('Full'), { code: 'ERR_NO_SPACE' }));
+    const { archive, catalog, migrated } = await interruptedUpgrade(written, storage);
+    await migrated.removeRemote(clip.id);
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(recordings()).toEqual([]);
+    expect(await catalog.find(clip.id)).toMatchObject({ digest: null, synced: null });
+    expect(disk.get(archive.movie(clip.id).uri)).toBe(video);
+    await archive.close();
+  });
+
+  it('preserves a reserved digest and remote movie when local bytes changed at equal size', async () => {
+    const { archive, catalog, migrated } = await interruptedUpgrade(true);
+    const original = await catalog.find(clip.id);
+    disk.set(archive.movie(clip.id).uri, 'x'.repeat(video.length));
+    const next = fixture({ bytes: video.length });
+    disk.set(archive.movie(next.id).uri, video);
+    await catalog.stage(next);
+    await catalog.setState(next.id, 'ready');
+    await migrated.retry();
+    expect(migrated.status).toBe('unavailable');
+    expect(remote.get(movieName(next.id))).toBe(video);
+    expect((await catalog.find(next.id))?.synced).toBeTruthy();
+    expect(await catalog.find(clip.id)).toEqual(original);
+    await expect(migrated.removeRemote(clip.id)).rejects.toThrow();
+    expect(remote.get(movieName(clip.id))).toBe(video);
+    await archive.close();
+  });
+
+  it('rejects a fresh grant without evidence and verifies a pending movie before reconnecting', async () => {
+    const { archive, catalog, migrated } = await interruptedUpgrade(false);
+    await migrated.disconnect();
+    const original = await catalog.find(clip.id);
+    await migrated.connect();
+    expect(migrated.enabled).toBe(false);
+    expect(remote.size).toBe(0);
+    remote.set(movieName(clip.id), 'x'.repeat(video.length));
+    await migrated.connect();
+    expect(migrated.enabled).toBe(false);
+    expect(remote.size).toBe(1);
+    expect(await catalog.find(clip.id)).toEqual(original);
+    remote.set(movieName(clip.id), video);
+    await migrated.connect();
+    expect(migrated.status).toBe('current');
+    expect(recordings()).toHaveLength(2);
+    expect(disk.size).toBe(1);
+    await archive.close();
+  });
+
+  it('requires all completed associations but tolerates an unwritten reservation', async () => {
+    const { archive, catalog, migrated } = await interruptedUpgrade(false);
+    await migrated.disconnect();
+    const complete = fixture({ bytes: video.length });
+    await catalog.stage(complete);
+    await catalog.setState(complete.id, 'ready');
+    const digest = (await catalog.find(clip.id))?.digest;
+    if (!digest) {
+      throw new Error('Expected a reserved upload');
+    }
+    await catalog.db.runAsync('UPDATE clips SET synced=revision,digest=? WHERE id=?', [digest, complete.id]);
+    const revision = (await catalog.find(complete.id))!.revision;
+    remote.set(movieName(complete.id), video);
+    await migrated.connect();
+    expect(migrated.enabled).toBe(false);
+    expect(remote.has(movieName(clip.id))).toBe(false);
+    remote.set(
+      manifestName(complete.id, revision),
+      JSON.stringify({ version: 1, owner: 'owner', clip: complete, revision, digest }),
+    );
+    await migrated.connect();
+    expect(migrated.status).toBe('current');
+    expect(remote.get(movieName(clip.id))).toBe(video);
+    await archive.close();
+  });
+
   it('rejects another folder while the original one still holds recordings', async () => {
     const { archive, sync } = await phone();
     await sync.connect();

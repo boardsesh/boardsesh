@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import type { Archive } from './archive';
+import type { ClipRow } from './catalog';
 import { manifestName, movieName } from './manifests';
 import { validId } from './types';
 
@@ -15,7 +16,10 @@ function unavailable(): never {
 export async function confirmFolder(
   archive: Archive,
   names: ReadonlySet<string>,
-  create?: (name: string) => Promise<void>,
+  access:
+    | 'remove'
+    | { verify: (id: string, row: ClipRow) => Promise<void> }
+    | { create: (name: string) => Promise<void> },
 ) {
   const prior = await archive.run(() => archive.catalog.setting('personal-folder'));
   if (prior && names.has(prior)) {
@@ -28,22 +32,40 @@ export async function confirmFolder(
     ),
   );
   if (linked.length) {
-    // Older archives have no marker. Only adopt an existing folder when it can
-    // account for every acknowledged association. Never silently move a partial.
+    // Every completed transfer must still be present. A reservation can predate
+    // both files if the app stopped between saving the digest and the first put.
+    const acknowledged = linked.filter(({ synced }) => synced !== null);
     if (
       prior ||
-      linked.some(({ id, synced }) => !synced || !names.has(movieName(id)) || !names.has(manifestName(id, synced)))
+      acknowledged.some(
+        ({ id, synced }) => !synced || !names.has(movieName(id)) || !names.has(manifestName(id, synced)),
+      )
     ) {
       unavailable();
     }
+    // On upgrade the native layer still pins the consented SAF tree or Apple
+    // identity. A new picker selection replaces that grant, so require proof
+    // before saving consent. A filename alone is insufficient for a partial.
+    if (access !== 'remove' && 'verify' in access && !acknowledged.length) {
+      const pending = linked.find(({ id }) => names.has(movieName(id)));
+      if (!pending) {
+        unavailable();
+      }
+      const row = await archive.run(() => archive.catalog.find(pending.id));
+      if (!row?.digest) {
+        unavailable();
+      }
+      await access.verify(pending.id, row);
+    }
   }
-  if (!create) {
+  // Removing an interrupted upload must work even if the provider is full.
+  if (access === 'remove' || 'verify' in access) {
     return;
   }
   let marker = [...names].find((name) => name.endsWith('.0.json') && validId(name.slice(0, -7)));
   if (!marker) {
     marker = manifestName(randomUUID(), 0);
-    await create(marker);
+    await access.create(marker);
   }
   const name = marker;
   await archive.run(() =>

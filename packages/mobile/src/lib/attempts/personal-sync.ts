@@ -1,5 +1,4 @@
-import { File, Paths } from 'expo-file-system';
-import { randomUUID } from 'expo-crypto';
+import { withTransferFile, withVerifiedMovie } from './personal-transfer';
 import type { AttemptStorage } from '../../../modules/attempt-storage/src';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
@@ -104,7 +103,9 @@ export class PersonalSync {
         this.check(generation);
         const names = await this.provider.list(this.key);
         this.check(generation);
-        await confirmFolder(this.archive, new Set(names));
+        await confirmFolder(this.archive, new Set(names), {
+          verify: (id, row) => withVerifiedMovie(this.archive, this.provider, id, row, () => this.check(generation)),
+        });
         this.check(generation);
         await this.saveConsent(true);
         this.check(generation);
@@ -198,22 +199,8 @@ export class PersonalSync {
     }
   }
 
-  private async scratch<Result>(task: (file: File) => Promise<Result>) {
-    const file = new File(this.archive.root, '.transfer-' + randomUUID());
-    const original = file.uri;
-    try {
-      return await task(file);
-    } finally {
-      // File.move mutates file.uri. Never follow it to the final movie.
-      const leftover = new File(original);
-      if (leftover.exists) {
-        leftover.delete();
-      }
-    }
-  }
-
   private async readManifest(id: string, revision: number, generation: number) {
-    return this.scratch(async (file) => {
+    return withTransferFile(this.archive, async (file) => {
       this.ready(generation);
       await this.provider.get(this.key, manifestName(id, revision), file.uri);
       this.ready(generation);
@@ -224,19 +211,24 @@ export class PersonalSync {
     });
   }
 
+  private bindFolder(names: ReadonlySet<string>, generation: number) {
+    return confirmFolder(this.archive, names, {
+      create: (name) =>
+        withTransferFile(this.archive, async (file) => {
+          await file.write('{}');
+          this.ready(generation);
+          await this.provider.put(this.key, name, file.uri);
+          this.ready(generation);
+        }),
+    });
+  }
+
   private async reconcile(generation: number) {
     const { archive } = this;
     const listing = await this.provider.list(this.key);
     this.ready(generation);
     const names = new Set(listing);
-    await confirmFolder(archive, names, (name) =>
-      this.scratch(async (file) => {
-        await file.write('{}');
-        this.ready(generation);
-        await this.provider.put(this.key, name, file.uri);
-        this.ready(generation);
-      }),
-    );
+    await this.bindFolder(names, generation);
     this.ready(generation);
     const remote = latestManifests(listing);
     const known = await archive.run(() =>
@@ -293,7 +285,9 @@ export class PersonalSync {
           continue;
         }
       }
-      await this.upload(clip.id, row, generation);
+      if ((await this.upload(clip.id, row, generation)) === 'changed') {
+        trouble = { code: 'ERR_UNAVAILABLE' };
+      }
     }
     if (trouble) {
       throw trouble;
@@ -311,6 +305,10 @@ export class PersonalSync {
       }
       digest = await provider.checksum(key, movie.uri);
       this.ready(generation);
+      // The reserved digest may already protect the only intact copy at the provider.
+      if (row.digest && digest !== row.digest) {
+        return 'changed';
+      }
       // Reserve the recording before a provider may hold it. A concurrent cleanup checks this marker.
       const reserved = digest;
       await archive.run(async () => {
@@ -332,7 +330,7 @@ export class PersonalSync {
     if (latest?.revision !== row.revision) {
       pause();
     }
-    await this.scratch(async (file) => {
+    await withTransferFile(this.archive, async (file) => {
       await file.write(JSON.stringify(manifest));
       this.ready(generation);
       await provider.put(key, manifestName(id, row.revision), file.uri);
@@ -341,27 +339,7 @@ export class PersonalSync {
     await archive.run(() =>
       archive.catalog.db.runAsync('UPDATE clips SET digest=?,synced=? WHERE id=?', [manifest.digest, row.revision, id]),
     );
-  }
-
-  private async checkedCopy(id: string, row: ClipRow, generation: number, consume: (file: File) => Promise<void>) {
-    const clip = readClip(JSON.parse(row.payload));
-    if (Paths.availableDiskSpace < clip.bytes + 1024 * 1024) {
-      throw Object.assign(new Error('Storage full'), { code: 'ERR_NO_SPACE' });
-    }
-    await this.scratch(async (file) => {
-      this.ready(generation);
-      await this.provider.get(this.key, movieName(id), file.uri);
-      if (
-        !file.exists ||
-        file.size !== clip.bytes ||
-        !row.digest ||
-        (await this.provider.checksum(this.key, file.uri)) !== row.digest
-      ) {
-        throw new Error('Invalid copy');
-      }
-      this.ready(generation);
-      await consume(file);
-    });
+    return 'uploaded';
   }
 
   download(id: string) {
@@ -385,11 +363,17 @@ export class PersonalSync {
         this.ready(generation);
         await archive.run(() => archive.markDownloaded(id));
       } else {
-        await this.checkedCopy(id, row, generation, (file) =>
-          archive.run(async () => {
-            this.ready(generation);
-            await archive.installDownload(id, file, digest);
-          }),
+        await withVerifiedMovie(
+          archive,
+          this.provider,
+          id,
+          row,
+          () => this.ready(generation),
+          (file) =>
+            archive.run(async () => {
+              this.ready(generation);
+              await archive.installDownload(id, file, digest);
+            }),
         );
       }
       this.ready(generation);
@@ -413,24 +397,30 @@ export class PersonalSync {
         throw new Error('Different copy');
       }
       // Re-read the actual movie before discarding the permanent local copy, even after reconnect.
-      await this.checkedCopy(id, row, generation, () =>
-        archive.run(async () => {
-          const latest = await archive.catalog.find(id);
-          this.ready(generation);
-          if (latest?.revision !== row.revision || latest.synced !== row.revision) {
-            throw new Error('Selection changed');
-          }
-          archive.finishRepair(id);
-          await archive.catalog.setState(id, 'evicting');
-          const movie = archive.movie(id);
-          try {
+      await withVerifiedMovie(
+        archive,
+        this.provider,
+        id,
+        row,
+        () => this.ready(generation),
+        () =>
+          archive.run(async () => {
+            const latest = await archive.catalog.find(id);
             this.ready(generation);
-            movie.delete();
-          } finally {
-            await archive.catalog.setState(id, movie.exists ? 'ready' : 'remote');
-            notifyArchive();
-          }
-        }),
+            if (latest?.revision !== row.revision || latest.synced !== row.revision) {
+              throw new Error('Selection changed');
+            }
+            archive.finishRepair(id);
+            await archive.catalog.setState(id, 'evicting');
+            const movie = archive.movie(id);
+            try {
+              this.ready(generation);
+              movie.delete();
+            } finally {
+              await archive.catalog.setState(id, movie.exists ? 'ready' : 'remote');
+              notifyArchive();
+            }
+          }),
       );
     });
   }
@@ -448,7 +438,7 @@ export class PersonalSync {
       }
       const names = await provider.list(key);
       this.ready(generation);
-      await confirmFolder(archive, new Set(names));
+      await confirmFolder(archive, new Set(names), 'remove');
       this.ready(generation);
       // A second phone may already have removed these documents. A matching
       // folder and verified local original make an explicit retry idempotent.
