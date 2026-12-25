@@ -1,14 +1,15 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/shared-schema';
+import { useClimbLaterLoss } from '../../hooks/use-climb-later-loss';
 import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
-import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 import { toggleClimbLater, type ClimbLaterTarget } from '../../lib/climb-later/climb-later-session';
 import { hapticError, hapticSelection } from '../../lib/haptics';
 import { createClimbLaterNews, type ClimbLaterNewsStore } from './climb-later-news';
 import { resolveClimbLaterOffer, type ClimbLaterOffer } from './climb-later-on-player';
+import { useIsPlayerInSight } from './use-is-player-in-sight';
 import type { WallControlState } from './wall-control';
 
 /** What a Climb later button in the player draws from. It reads for itself whether the climb is saved. */
@@ -25,6 +26,8 @@ type PlayerClimbLaterInput = {
   /** The board the climb is drawn on, at the angle on screen. */
   boardConfig: { boardName: string; angle: number };
   isMirrored: boolean;
+  /** The player beside the tabs, not the page over them. */
+  isPane: boolean;
   isSignedIn: boolean;
   isBoardConnected: boolean;
   wallState: WallControlState;
@@ -42,6 +45,7 @@ export function usePlayerClimbLater({
   climb,
   boardConfig: { boardName, angle },
   isMirrored,
+  isPane,
   isSignedIn,
   isBoardConnected,
   wallState,
@@ -50,11 +54,12 @@ export function usePlayerClimbLater({
   boardHasLights,
 }: PlayerClimbLaterInput): {
   climbLater: PlayerClimbLater;
-  climbKey: string | null;
-  climbLaterNews: ClimbLaterNewsStore;
+  /** For the top bar (`PlayerTopCaption`): the news, and the climb on screen as the news names it. */
+  climbLaterLine: { climbLaterNews: ClimbLaterNewsStore; climbKey: string | null };
 } {
   const { t } = useTranslation('common');
-  const tell = useTell();
+  const sayLoss = useClimbLaterLoss();
+  const isPlayerInSight = useIsPlayerInSight(isPane);
   const isReady = useClimbLaterStatus() === 'ready' && isSignedIn;
   const offer = useMemo(
     () => resolveClimbLaterOffer({ isReady, isBoardConnected, wallState, hasBoard, hasBluetooth, boardHasLights }),
@@ -84,15 +89,15 @@ export function usePlayerClimbLater({
       return;
     }
     const tap = toggleClimbLater(target, 'player', (reason) => {
-      const words = reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed');
-      if (shownClimb.current !== climbKey) {
-        // Another climb is up, or the player has gone: say which climb it was. iOS draws a toast behind a player.
-        void tell(words, climbName);
+      // The top bar says it while the climber can read it there: the player shows
+      // this climb still, nothing lies over it, and the line has room. One place only.
+      if (shownClimb.current !== climbKey || !news.hasRoom() || !isPlayerInSight()) {
+        sayLoss(climbName)(reason);
         return;
       }
       news.show(climbKey, reason);
       hapticError();
-      announceQueued(words);
+      announceQueued(reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed'));
     });
     if (!tap) {
       return;
@@ -101,8 +106,8 @@ export function usePlayerClimbLater({
     const isAdded = tap.action === 'added';
     news.show(climbKey, isAdded ? 'saved' : 'removed');
     announceQueued(isAdded ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
-  }, [target, climbKey, climbName, news, tell, t]);
+  }, [target, climbKey, climbName, news, sayLoss, isPlayerInSight, t]);
 
   const climbLater = useMemo(() => ({ target, offer, toggle }), [target, offer, toggle]);
-  return { climbLater, climbKey, climbLaterNews: news };
+  return { climbLater, climbLaterLine: { climbLaterNews: news, climbKey } };
 }

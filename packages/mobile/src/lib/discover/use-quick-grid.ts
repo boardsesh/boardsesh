@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 import { useClimbLaterCount, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import {
@@ -33,8 +33,17 @@ export function useQuickGrid<Playlist extends QuickGridPlaylist>({
   // From the phone's own list, not the server's counts: those never name it, and
   // a climb just saved shows its tile with no signal.
   const climbLaterCount = useClimbLaterCount();
+  const climbLaterIsKnown = useClimbLaterStatus() === 'ready';
+  // The empty lists were drawn before this phone knew its saves. The empty tile
+  // stays out of them from then on: coming in first, it would push the last one
+  // off the grid. A save brings the tile, and lifts this.
+  const [isTooLate, setIsTooLate] = useState(false);
+  const isTooLateNow = enabled && smartCounts != null && climbLaterCount === 0 && (isTooLate || !climbLaterIsKnown);
+  if (isTooLateNow !== isTooLate) {
+    setIsTooLate(isTooLateNow);
+  }
   // Known to be empty, so not signed out, loading or on a server without it.
-  const climbLaterIsEmpty = useClimbLaterStatus() === 'ready' && climbLaterCount === 0;
+  const climbLaterIsEmpty = climbLaterIsKnown && climbLaterCount === 0 && !isTooLateNow;
 
   // My climbs holds drafts too (its Drafts side), so a climber with only drafts
   // still gets its tile.

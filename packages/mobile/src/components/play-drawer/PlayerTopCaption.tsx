@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
@@ -43,6 +43,10 @@ export function PlayerTopCaption({
   dismissPlayerAndWait,
 }: PlayerTopCaptionProps) {
   const last = useClimbLaterNews(climbLaterNews);
+  useLayoutEffect(() => {
+    climbLaterNews.setRoom(!outranksClimbLater);
+    return () => climbLaterNews.setRoom(false);
+  }, [climbLaterNews, outranksClimbLater]);
   // Never the last climb's words, not even for the frame before they are cleared.
   const news = last !== null && last.climbKey === climbKey && !outranksClimbLater ? last.news : null;
   // Runs while something else has the line too: old news never comes back.

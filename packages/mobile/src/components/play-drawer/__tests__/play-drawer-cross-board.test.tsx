@@ -26,6 +26,7 @@ import {
   queueItem,
 } from './helpers/cross-board-climbs';
 import { climbLaterStore } from '@boardsesh/climb-actions';
+import { connectedBluetooth } from './helpers/connected-bluetooth';
 import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
@@ -816,11 +817,19 @@ describe('PlayDrawer and Climb later (#6002)', () => {
     const target = { boardType: 'kilter', climbUuid: TWELVE_CLIMB.uuid, angle: 40, isMirror: false };
     const { climbLater } = recorded.actionBar.at(-1) as { climbLater: { toggle: () => void } };
     expect(climbLater).toMatchObject({ target, offer: { isReady: true, place: 'besideWall' } });
-    const menu = { onToggleClimbLater: climbLater.toggle, hidden: { climbLater: false } };
-    expect(recorded.actionsMenu.at(-1)).toMatchObject(menu);
+    expect(recorded.actionsMenu.at(-1)).toMatchObject({ onToggleClimbLater: climbLater.toggle });
+    expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: false } });
     const drawn = recorded.board.length;
     act(() => climbLaterStore.replaceAll([{ ...target, savedAt: '2026-01-01' }], climbLaterStore.getWriteStamp()));
     expect(recorded.board).toHaveLength(drawn);
+    // The same button state on a phone that holds the board: ⋯ only.
+    bluetoothContext.value = connectedBluetooth(null);
+    lightbulbState.localConnected = true;
+    const openTarget = { climb: climbOn('kilter', 1, 40, 'PREVIEW'), nonce: 1 };
+    const pane = { presentation: 'pane' as const, boardConfig: TWELVE_BY_TWELVE, openTarget, onOpenQueue: vi.fn() };
+    render(createElement(PlayDrawer, pane));
+    const linked = { wallControlState: 'put_on_wall', climbLater: { offer: { isReady: true, place: null } } };
+    expect(recorded.actionBar.at(-1)).toMatchObject(linked);
     act(() => climbLaterStore.reset());
   });
 });
@@ -2150,17 +2159,6 @@ describe('PlayDrawer controls position (#6229)', () => {
 // wall, so the dark board doesn't read as a Bluetooth failure.
 describe('PlayDrawer stale-climb hold', () => {
   const LAST_ON_WALL_AT = Date.parse('2026-10-20T08:00:00.000Z');
-
-  function connectedBluetooth(staleCurrentHold: { queueItemUuid: string; lastCurrentChangeAt: number } | null) {
-    return {
-      isConnected: true,
-      staleCurrentHold,
-      reassertWall: vi.fn(),
-      armUndoWallChangeToast: vi.fn(),
-      sendFramesToBoard: vi.fn(async () => true),
-      wallHeldByOtherUser: false,
-    };
-  }
 
   it('reads the held current climb as dark, re-lights it on a tap, with no last-on-the-wall line', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');

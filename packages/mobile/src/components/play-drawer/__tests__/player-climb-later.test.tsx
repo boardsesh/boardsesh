@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   hapticSelection: vi.fn(),
   hapticError: vi.fn(),
   screenReader: false,
+  toast: vi.fn(),
+  dismissTo: vi.fn(),
+  /** The app's own pages, bottom first. */
+  pages: ['(tabs)', 'play'],
 }));
 vi.mock('react-native', () => ({
   View: ({ children, testID }: { children?: ReactNode; testID?: string }) => <div data-testid={testID}>{children}</div>,
@@ -69,6 +73,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../hooks/use-capped-text-props', () => ({ useCappedTextProps: () => ({}) }));
 vi.mock('../../../hooks/use-screen-reader-enabled', () => ({ useScreenReaderEnabled: () => mocks.screenReader }));
 vi.mock('../../../hooks/use-tell', () => ({ useTell: () => mocks.tell }));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.toast }) }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
@@ -78,12 +83,18 @@ vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: mocks.announce }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: mocks.hapticSelection, hapticError: mocks.hapticError }));
-const router = { push: mocks.push };
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+const router = { push: mocks.push, dismissTo: mocks.dismissTo };
+const navigationRef = {
+  isReady: () => true,
+  getCurrentRoute: () => ({ name: mocks.pages.at(-1) }),
+  getRootState: () => ({ key: 'app', index: mocks.pages.length - 1, routes: mocks.pages.map((name) => ({ name })) }),
+};
+vi.mock('expo-router', () => ({ useRouter: () => router, useNavigationContainerRef: () => navigationRef }));
 const translation = { t: (key: string) => key };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 
 import { startClimbLaterSession } from '../../../lib/climb-later/climb-later-session';
+import { publishSheetVisibility } from '../../../lib/sheet-visibility-store';
 import type { DismissSurfaceAndWait } from '../../create-climb/use-create-climb-navigation';
 import { CLIMB_LATER_LINE_MS, PlayerTopCaption } from '../PlayerTopCaption';
 import { PlayerClimbLaterBookmark } from '../PlayerClimbLaterButton';
@@ -111,16 +122,25 @@ type PlayerProps = {
   climb?: typeof CRIMP;
   isMirrored?: boolean;
   isSignedIn?: boolean;
+  isPane?: boolean;
   captions?: Partial<Record<keyof typeof NO_CAPTIONS, string>>;
   dismissPlayerAndWait?: DismissSurfaceAndWait;
 };
 /** The parts of the player that Climb later touches, wired as `PlayCore` does. */
-function Player({ climb = CRIMP, isMirrored = false, isSignedIn = true, captions, dismissPlayerAndWait }: PlayerProps) {
+function Player({
+  climb = CRIMP,
+  isMirrored = false,
+  isSignedIn = true,
+  isPane = false,
+  captions,
+  dismissPlayerAndWait,
+}: PlayerProps) {
   playerRenders += 1;
-  const { climbLater, climbKey, climbLaterNews } = usePlayerClimbLater({
+  const { climbLater, climbLaterLine } = usePlayerClimbLater({
     climb,
     boardConfig: BOARD,
     isMirrored,
+    isPane,
     isSignedIn,
     isBoardConnected: false,
     wallState: 'connect',
@@ -135,8 +155,7 @@ function Player({ climb = CRIMP, isMirrored = false, isSignedIn = true, captions
         caption={resolveTopBarCaption({ ...NO_CAPTIONS, ...captions })}
         frame={FRAME}
         height={44}
-        climbLaterNews={climbLaterNews}
-        climbKey={climbKey}
+        {...climbLaterLine}
         dismissPlayerAndWait={dismissPlayerAndWait}
       />
       {climbLater.offer.place === 'besideWall' ? <PlayerClimbLaterBookmark climbLater={climbLater} /> : null}
@@ -160,6 +179,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   mocks.screenReader = false;
+  mocks.pages = ['(tabs)', 'play'];
   mocks.request.mockReset().mockResolvedValue({});
   playerRenders = 0;
   end = startClimbLaterSession({ userId: 'viewer', queryClient: new QueryClient(), offlineEnabled: () => false });
@@ -168,6 +188,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   end();
+  publishSheetVisibility(false);
   climbLaterStore.reset();
   vi.useRealTimers();
 });
@@ -301,15 +322,71 @@ describe('a save that is lost', () => {
     expect(mocks.announce).toHaveBeenCalledExactlyOnceWith('climbLater.savedTo');
   });
 
-  it('says it in a dialog once the player is closed', async () => {
+  // One place says it, wherever the climber is by then.
+  const saidIn = () => ({
+    line: line()?.includes('errors') ?? false,
+    dialog: mocks.tell.mock.calls.length,
+    toast: mocks.toast.mock.calls.length,
+  });
+  it.each<[string, PlayerProps, (view: ReturnType<typeof render>) => void, ReturnType<typeof saidIn>]>([
+    ['in the top bar, on the player', {}, () => {}, { line: true, dialog: 0, toast: 0 }],
+    [
+      'in a toast, back in the tabs',
+      {},
+      ({ unmount }) => {
+        unmount();
+        mocks.pages = ['(tabs)'];
+      },
+      { line: false, dialog: 0, toast: 1 },
+    ],
+    [
+      'in a dialog, with the player closed over another modal',
+      {},
+      ({ unmount }) => {
+        unmount();
+        mocks.pages = ['(tabs)', 'wall-display'];
+      },
+      { line: false, dialog: 1, toast: 0 },
+    ],
+    [
+      'in a dialog, under a page over the player',
+      {},
+      () => (mocks.pages = ['(tabs)', 'play', 'compare']),
+      { line: false, dialog: 1, toast: 0 },
+    ],
+    [
+      'in a dialog, under a sheet over the player',
+      {},
+      () => publishSheetVisibility(true),
+      { line: false, dialog: 1, toast: 0 },
+    ],
+    [
+      'in a dialog, while the wall has the line',
+      {},
+      ({ rerender }) => rerender(<Player captions={{ busyWallCaption: 'Sam is up' }} />),
+      { line: false, dialog: 1, toast: 0 },
+    ],
+    [
+      'in the top bar of the pane',
+      { isPane: true },
+      () => (mocks.pages = ['(tabs)']),
+      { line: true, dialog: 0, toast: 0 },
+    ],
+    [
+      'in a dialog, under a page over the pane',
+      { isPane: true },
+      () => (mocks.pages = ['(tabs)', 'compare']),
+      { line: false, dialog: 1, toast: 0 },
+    ],
+  ])('is said once: %s', async (_place, props, move, expected) => {
     let fail = (_error: unknown) => {};
     mocks.request.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
-    const { unmount } = render(<Player />);
+    const view = render(<Player {...props} />);
     tap();
-    unmount();
+    act(() => move(view));
     await act(async () => fail(new Error('no')));
     await settle();
-    expect(mocks.tell).toHaveBeenCalledExactlyOnceWith('climbLater.errors.failed', 'Crimp Line');
+    expect(saidIn()).toEqual(expected);
   });
 });
 
@@ -375,12 +452,28 @@ describe('See list', () => {
     seeList();
     expect(dismissPlayerAndWait).toHaveBeenCalledOnce();
     expect(mocks.push).not.toHaveBeenCalled();
+    mocks.pages = ['(tabs)'];
     await act(async () => close({ status: 'dismissed' }));
     expect(mocks.push).toHaveBeenCalledExactlyOnceWith(...LIST);
   });
 
+  it('goes back to the tabs from a player opened on a page over them', async () => {
+    mocks.pages = ['(tabs)', 'users/[userId]/index', 'play'];
+    const dismissPlayerAndWait = vi.fn(async () => {
+      mocks.pages = ['(tabs)', 'users/[userId]/index'];
+      return { status: 'dismissed' as const };
+    });
+    render(<Player dismissPlayerAndWait={dismissPlayerAndWait as unknown as DismissSurfaceAndWait} />);
+    tap();
+    seeList();
+    await settle();
+    expect(mocks.dismissTo).toHaveBeenCalledExactlyOnceWith(...LIST);
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
   it('opens it beside the pane, which stays', () => {
-    render(<Player />);
+    mocks.pages = ['(tabs)'];
+    render(<Player isPane />);
     tap();
     seeList();
     expect(mocks.push).toHaveBeenCalledExactlyOnceWith(...LIST);

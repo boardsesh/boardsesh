@@ -1815,10 +1815,11 @@ export function PlayCore({
   // A wall with lights to put a climb on (LEDs, or a wall device); without one
   // the wall button's row folds.
   const playerHasWall = hasBluetooth && playerBoardHasLights;
-  const { climbLater, climbKey, climbLaterNews } = usePlayerClimbLater({
+  const { climbLater, climbLaterLine } = usePlayerClimbLater({
     climb: displayedClimb,
     boardConfig: renderBoardConfig,
     isMirrored,
+    isPane,
     isSignedIn: isAuthenticated && !isAnonymous,
     isBoardConnected: phoneLinked,
     wallState: wallControl.state,
@@ -3623,8 +3624,7 @@ export function PlayCore({
                                 caption={topBarCaption}
                                 frame={topListContextFrame}
                                 height={chromeButtonSize}
-                                climbLaterNews={climbLaterNews}
-                                climbKey={climbKey}
+                                {...climbLaterLine}
                                 dismissPlayerAndWait={dismissPlayerAndWait}
                               />
                             }

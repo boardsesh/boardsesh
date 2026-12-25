@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { announceQueued } from '../lib/announce-queued';
@@ -7,13 +6,15 @@ import {
   putOnClimbLater,
   takeOffClimbLater,
   toggleClimbLater,
-  type ClimbLaterFailure,
   type ClimbLaterTarget,
 } from '../lib/climb-later/climb-later-session';
-import { hapticError, hapticSelection } from '../lib/haptics';
-import { smartPlaylistHref, type SmartPlaylistOpenSource } from '../lib/smart-playlists';
+import { hapticSelection } from '../lib/haptics';
+import type { SmartPlaylistOpenSource } from '../lib/smart-playlists';
+import { isWallDisplayOpen } from '../lib/wall-display-presence';
 import { useToast } from '../providers/toast-provider';
 import type { ClimbLaterSource } from './use-climb-later';
+import { useClimbLaterLoss } from './use-climb-later-loss';
+import { useGoToClimbLaterList } from './use-go-to-climb-later-list';
 
 /** Where a save can lead straight to the list: "See list" opens it with the same source. */
 export type ClimbLaterTapSource = Extract<ClimbLaterSource, SmartPlaylistOpenSource>;
@@ -22,33 +23,34 @@ export type ClimbLaterTaps = {
   /**
    * Save the climb, or take it off when it is saved, and say so. `quiet` is for
    * a tap over the player or a sheet, where iOS draws a toast behind: a tick in
-   * the hand and a spoken line instead.
+   * the hand and a spoken line instead. The Wall display is known here, so its
+   * pages do not have to say so. `climbName` is for a loss that is told later.
    */
-  toggle: (target: ClimbLaterTarget, source: ClimbLaterTapSource, options?: { quiet?: boolean }) => void;
+  toggle: (
+    target: ClimbLaterTarget,
+    source: ClimbLaterTapSource,
+    options?: { quiet?: boolean; climbName?: string },
+  ) => void;
   /** Take the climb off, with Undo. Never saves it. */
-  takeOff: (target: ClimbLaterTarget, source: ClimbLaterSource) => void;
+  takeOff: (target: ClimbLaterTarget, source: ClimbLaterSource, climbName?: string) => void;
 };
 
 /**
  * Climb later taps that say what happened in a toast: "See list" after a save,
- * Undo after a removal, and the reason when one is lost. The same object until
+ * Undo after a removal, and the reason when one is lost. A full list is known
+ * once the save is sent, which can be hours later: that reason is a toast where
+ * one can be seen by then, and a dialog where it cannot. The same object until
  * the language changes. It reads no save, so its owner never renders for one.
  */
 export function useClimbLaterTaps(): ClimbLaterTaps {
   const { t } = useTranslation('common');
   const { showToast } = useToast();
-  const router = useRouter();
+  const sayWhy = useClimbLaterLoss();
+  const goToList = useGoToClimbLaterList();
 
   return useMemo(() => {
-    const failureWords = (reason: ClimbLaterFailure) =>
-      reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed');
-    const onFailure = (reason: ClimbLaterFailure) => showToast(failureWords(reason), 'error');
-    const onQuietFailure = (reason: ClimbLaterFailure) => {
-      hapticError();
-      announceQueued(failureWords(reason));
-    };
-
-    const takeOff: ClimbLaterTaps['takeOff'] = (target, source) => {
+    const takeOff: ClimbLaterTaps['takeOff'] = (target, source, climbName) => {
+      const onFailure = sayWhy(climbName);
       const taken = takeOffClimbLater(target, source, onFailure);
       if (taken) {
         showToast(t('climbLater.removedFrom'), 'success', undefined, {
@@ -58,9 +60,10 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       }
     };
 
-    const toggle: ClimbLaterTaps['toggle'] = (target, source, { quiet = false } = {}) => {
-      if (quiet) {
-        const tap = toggleClimbLater(target, source, onQuietFailure);
+    const toggle: ClimbLaterTaps['toggle'] = (target, source, { quiet = false, climbName } = {}) => {
+      const onFailure = sayWhy(climbName);
+      if (quiet || isWallDisplayOpen()) {
+        const tap = toggleClimbLater(target, source, onFailure);
         if (tap) {
           hapticSelection();
           announceQueued(tap.action === 'added' ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
@@ -70,14 +73,14 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       // The store at the moment of the tap, as in `toggleClimbLater`: a quick
       // double tap saves and removes.
       if (climbLaterStore.getSave(target)) {
-        takeOff(target, source);
+        takeOff(target, source, climbName);
       } else if (toggleClimbLater(target, source, onFailure)) {
         showToast(t('climbLater.savedTo'), 'success', undefined, {
           label: t('climbLater.seeList'),
-          onPress: () => router.push(smartPlaylistHref('CLIMB_LATER', source), { withAnchor: true }),
+          onPress: () => goToList(source),
         });
       }
     };
     return { toggle, takeOff };
-  }, [t, showToast, router]);
+  }, [t, showToast, sayWhy, goToList]);
 }

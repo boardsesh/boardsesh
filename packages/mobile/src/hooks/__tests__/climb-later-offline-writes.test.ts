@@ -220,6 +220,17 @@ describe('clearing the list', () => {
       ['create', 'one'],
     ]);
   });
+
+  it('waits for the saves tapped before it while the database is locked, and spares one tapped after', async () => {
+    const locked = withFailingTransactions(db, 1, LOCK_MESSAGE);
+    await Promise.all([
+      ...['one', 'two', 'three'].map((climbUuid) => addClimbLaterLocal(locked, 'viewer', save(climbUuid))),
+      clearClimbLaterLocal(locked, 'viewer', T2),
+      addClimbLaterLocal(locked, 'viewer', save('since', T3)),
+    ]);
+    expect(await saved()).toEqual([{ climb_uuid: 'since', angle: 40, saved_at: T3 }]);
+    expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...save('since', T3) }]);
+  });
 });
 
 describe('a phone whose clock is years behind', () => {

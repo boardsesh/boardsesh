@@ -34,7 +34,11 @@ export function MiniPlayerClimbLaterButton({
   // On a tablet the bar stays under the player, where iOS draws a toast behind it.
   const quiet = isPlayerRoute(useSegments());
   const save = useCallback(
-    () => toggle(climbLaterTargetOf(climb, climbBoard, climb.mirrored === true), 'player', { quiet }),
+    () =>
+      toggle(climbLaterTargetOf(climb, climbBoard, climb.mirrored === true), 'player', {
+        quiet,
+        climbName: climb.name,
+      }),
     [toggle, climb, climbBoard, quiet],
   );
   const handlePress = useCallback(() => runClimbAction(save), [runClimbAction, save]);

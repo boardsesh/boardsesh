@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
-import { useRouter } from 'expo-router';
-import { smartPlaylistHref } from '../../lib/smart-playlists';
+import { useGoToClimbLaterList } from '../../hooks/use-go-to-climb-later-list';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
 import { usePushAfterPlayerDismiss } from './use-push-after-player-dismiss';
 
@@ -9,12 +8,7 @@ import { usePushAfterPlayerDismiss } from './use-push-after-player-dismiss';
  * the tabs, so the player goes first. The pane beside the tabs stays up.
  */
 export function useSeeClimbLaterList(dismissPlayerAndWait: DismissSurfaceAndWait | undefined): () => void {
-  const router = useRouter();
+  const goToList = useGoToClimbLaterList();
   const leavePlayer = usePushAfterPlayerDismiss(dismissPlayerAndWait, 'player-climb-later-list');
-  // With Discover's first page under it, for Back.
-  const openList = useCallback(
-    () => router.push(smartPlaylistHref('CLIMB_LATER', 'player'), { withAnchor: true }),
-    [router],
-  );
-  return useCallback(() => leavePlayer(openList), [leavePlayer, openList]);
+  return useCallback(() => leavePlayer(() => goToList('player')), [leavePlayer, goToList]);
 }

@@ -16,11 +16,18 @@ export type ClimbLaterNewsStore = {
   get: () => ClimbLaterNewsEntry | null;
   show: (climbKey: string, news: ClimbLaterNews) => void;
   clear: () => void;
+  /**
+   * Whether the top bar has room for the line now. False until it says so, and
+   * again once it is gone: a reason nobody could read there is told another way.
+   */
+  hasRoom: () => boolean;
+  setRoom: (hasRoom: boolean) => void;
   subscribe: (listener: () => void) => () => void;
 };
 
 export function createClimbLaterNews(): ClimbLaterNewsStore {
   let current: ClimbLaterNewsEntry | null = null;
+  let isRoomFree = false;
   const listeners = new Set<() => void>();
   const set = (next: ClimbLaterNewsEntry | null) => {
     if (current === next) {
@@ -36,6 +43,10 @@ export function createClimbLaterNews(): ClimbLaterNewsStore {
     // A new object each time, so the same words twice stay up as long as once.
     show: (climbKey, news) => set({ climbKey, news }),
     clear: () => set(null),
+    hasRoom: () => isRoomFree,
+    setRoom: (hasRoom) => {
+      isRoomFree = hasRoom;
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

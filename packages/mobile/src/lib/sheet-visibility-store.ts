@@ -19,8 +19,9 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-const getSnapshot = (): boolean => visible;
+/** For a decision made once, at an event. A component that draws from it uses the hook. */
+export const isAnySheetVisible = (): boolean => visible;
 const getServerSnapshot = (): boolean => false;
 export function useAnySheetVisible(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, isAnySheetVisible, getServerSnapshot);
 }

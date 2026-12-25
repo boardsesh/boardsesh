@@ -58,7 +58,7 @@ describe('MiniPlayerClimbLaterButton', () => {
   it('saves the climb on the bar, on its board, at the angle and the way round it is up', () => {
     render(<MiniPlayerClimbLaterButton climb={climb} climbBoard={board} size={44} wideLayout={false} />);
     fireEvent.click(button());
-    expect(mocks.toggle).toHaveBeenCalledExactlyOnceWith(TARGET, 'player', { quiet: false });
+    expect(mocks.toggle).toHaveBeenCalledExactlyOnceWith(TARGET, 'player', { quiet: false, climbName: climb.name });
     expect(mocks.run).toHaveBeenCalledOnce();
   });
 
@@ -74,6 +74,6 @@ describe('MiniPlayerClimbLaterButton', () => {
     render(<MiniPlayerClimbLaterButton climb={climb} climbBoard={board} size={44} wideLayout />);
     expect(button().dataset).toMatchObject({ icon: 'save', color: 'grey' });
     fireEvent.click(button());
-    expect(mocks.toggle).toHaveBeenCalledExactlyOnceWith(TARGET, 'player', { quiet: true });
+    expect(mocks.toggle).toHaveBeenCalledExactlyOnceWith(TARGET, 'player', { quiet: true, climbName: climb.name });
   });
 });
