@@ -12,7 +12,7 @@ import {
 import { randomUUID, createHash } from 'crypto';
 import { fontGradeToDifficultyId } from '@boardsesh/board-config';
 import { LAYOUTS, HOLE_PLACEMENTS } from '@boardsesh/board-constants/product-sizes';
-import type { AuroraBoardName } from '@boardsesh/shared-schema';
+import type { AuroraBoardName, ImportProgressEvent, ImportResult } from '@boardsesh/shared-schema';
 import {
   isNoMatchClimb,
   CLIMB_CHARACTERISTICS,
@@ -47,6 +47,7 @@ import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred'
 // pull can share it without pulling in this module's heavy board-config deps.
 export { normalizeTimestamp };
 export { correctFlashStatusForUser };
+export type { ImportCounts, ImportProgressEvent, ImportResult } from '@boardsesh/shared-schema';
 
 const FALLBACK_NAME_CHUNK_SIZE = 50;
 const MIN_FALLBACK_NAME_KEY_LENGTH = 3;
@@ -94,8 +95,12 @@ const auroraExportCircuitSchema = z.object({
   climbs: z.array(z.string()),
 });
 
+// Generous on purpose: Kilter's catalogue has a climb with a 1,321 character name,
+// and one refused climb refuses every climb in the file.
+export const MAX_EXPORT_CLIMB_NAME_LENGTH = 2000;
+
 const auroraExportClimbSchema = z.object({
-  name: z.string(),
+  name: z.string().max(MAX_EXPORT_CLIMB_NAME_LENGTH),
   layout: z.string(),
   created_at: z.string(),
   is_draft: z.boolean().nullable().optional(),
@@ -140,44 +145,6 @@ type ClimbNameResolutionMatch = {
   count: number;
   tier: number;
 };
-
-// ---------------------------------------------------------------------------
-// Import result types
-// ---------------------------------------------------------------------------
-
-export type ImportCounts = {
-  imported: number;
-  skipped: number;
-  failed: number;
-};
-
-export type ImportResult = {
-  ascents: ImportCounts;
-  attempts: ImportCounts;
-  circuits: ImportCounts;
-  climbs: ImportCounts;
-  unresolvedClimbs: string[];
-  unresolvedAscentClimbs: string[];
-  unresolvedAttemptClimbs: string[];
-  unresolvedCircuitClimbs: string[];
-  // Set by the streaming client when an earlier chunk committed but a later
-  // chunk failed — keeps the user from being told the whole import failed.
-  partialError?: string;
-};
-
-// ---------------------------------------------------------------------------
-// Progress event types for streaming progress reporting
-// ---------------------------------------------------------------------------
-
-export type ImportProgressEvent =
-  | { type: 'progress'; step: 'climbs'; current: number; total: number }
-  | { type: 'progress'; step: 'resolving'; message: string }
-  | { type: 'progress'; step: 'dedup'; message: string }
-  | { type: 'progress'; step: 'ascents'; current: number; total: number }
-  | { type: 'progress'; step: 'attempts'; current: number; total: number }
-  | { type: 'progress'; step: 'circuits'; current: number; total: number }
-  | { type: 'complete'; results: ImportResult }
-  | { type: 'error'; error: string };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1699,8 +1666,8 @@ export async function importJsonExportData(
       await recomputeClimbStatsBulk(db, importedAscentKeyList);
     } catch (error) {
       console.error('Error correcting flash status after JSON import:', error);
-      const msg = error instanceof Error ? error.message : 'Flash status correction failed';
-      result.partialError = result.partialError ? `${result.partialError}\n${msg}` : msg;
+      result.partialError =
+        "Your logbook is saved, but we couldn't work out which sends were flashes, so import the same file again.";
     }
   }
 

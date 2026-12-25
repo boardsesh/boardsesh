@@ -362,6 +362,36 @@ allowlist.
 The JSON and CSV import parsers are shared with web/mobile so previews and
 server-side validation agree on missing users, board mismatches, and item counts.
 
+**When an import fails.** Both endpoints answer with one sentence for the climber
+in `error` and a `code` (`LogbookImportErrorCode` in
+`packages/shared-schema/src/aurora-import.ts`). A refused request is a JSON body
+with a status; an import that breaks halfway ends its stream with
+`{ "type": "error", "error": ..., "code": ... }`.
+
+| `code`                  | Status    | When                                                       |
+| ----------------------- | --------- | ---------------------------------------------------------- |
+| `UNAUTHENTICATED`       | 401       | No session, or an expired one                              |
+| `RATE_LIMITED`          | 429       | Over the limit below; `Retry-After` says how long          |
+| `PAYLOAD_TOO_LARGE`     | 413       | Over 200 MB (Aurora JSON) or 25 MB (MoonBoard CSV)         |
+| `BAD_USER_INPUT`        | 400       | The file has the wrong shape, or it was cut off on the way |
+| `INTERNAL_SERVER_ERROR` | in stream | Something broke on our side                                |
+| `SERVICE_UNAVAILABLE`   | in stream | The database was out of reach                              |
+| none                    | 503       | The sign-in check every REST route shares was out of reach |
+
+- For a file with the wrong shape, `error` names the climb, circuit or CSV line
+  and the field that is off: `We couldn't read the ascent of "Proj" in this file:
+  "angle" should be a number.` It gives no position in the list, because clients
+  send a long logbook in batches.
+- The full failure is in the backend log only, with the database's own code as
+  `errorCode`. Never put `error.message` in an answer: it is written for us.
+- Limits are per climber and minute: 120 requests for Aurora (one file is many
+  requests of 500 ascents or attempts), 10 for MoonBoard (one file is one).
+- A climb name in an Aurora export may be up to 2,000 characters. The longest in
+  the Kilter catalogue has 1,321.
+- www prints `error` as it is, under its own translated heading. The app prints
+  neither field: it shows its own translated "Import failed. Try again." or, when
+  a later batch fails, "Import partially finished. Re-importing the file is safe."
+
 ## Adding a provider
 
 1. Implement `IntegrationProviderImpl` (`integrations/types.ts`):
