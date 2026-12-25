@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 function workflow(name: string): string {
   return readFileSync(`.github/workflows/${name}`, 'utf8');
@@ -30,6 +31,14 @@ function mappingEntry(source: string, key: string, indentation: number): string 
 }
 
 describe('PR workflow capacity controls', () => {
+  it.each(['db-migration-renumber-dispatch.yml', 'db-migration-renumber.yml'])(
+    'keeps %s dispatch-only so a migration merge cannot restart every PR',
+    (name) => {
+      const triggers = (parse(workflow(name)) as { on: Record<string, unknown> }).on;
+      expect(Object.keys(triggers)).toEqual(['workflow_dispatch']);
+    },
+  );
+
   it.each([
     ['claude-code-review.yml', 'cancel-in-progress: true'],
     ['dev-db-docker.yml', "cancel-in-progress: ${{ github.event_name == 'pull_request' }}"],

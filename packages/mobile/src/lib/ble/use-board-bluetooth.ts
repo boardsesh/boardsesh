@@ -44,6 +44,7 @@ import { requestBleRuntimePermissionStatus, requestOptionalNotificationPermissio
 import { describeBlePermissionDenial } from './android-location-permission';
 import { alertBluetoothPermissionDenied, alertBluetoothUnavailable } from './bluetooth-unavailable-alert';
 import { useBrowserBluetoothGuidance } from './use-browser-bluetooth-guidance';
+import { useIosConnectionRetry } from './use-ios-connection-retry';
 import { manufacturerCompanyId } from './advertisement';
 import { classifyBleDisconnect, isAndroidGattFailure } from './disconnect-category';
 import type {
@@ -716,25 +717,13 @@ export function useBoardBluetooth({
   // on connect/drop. Gates the dead-link teardown so a single transient write
   // error never drops a live board — see MOONBOARD_WRITE_FAILURE_DROP_THRESHOLD.
   const moonboardWriteFailureStreakRef = useRef(0);
-  // True while a connect attempt is running. Guards against a second
-  // concurrent connect (double-tapped lightbulb): both attempts would share
-  // the singleton BLE manager, and the first attempt's scan teardown kills
-  // the second attempt's scan, stranding the picker.
+  // Serialize connects so one scan's teardown cannot strand another picker.
   const connectInFlightRef = useRef(false);
   // A native snapshot requested before a deliberate connect/disconnect must
   // not be adopted after that attempt settles, even for the same board key.
   const nativeReconciliationGenerationRef = useRef(0);
-  // The "Try again" button on the permission-denied alert starts a second
-  // connect long after the first one returned. These three refs let it do that
-  // safely:
-  //  - connectRef: the current connect, or null once the hook has unmounted, so
-  //    a button left on screen can't drive a dead hook.
-  //  - activeConfigIdentityRef: the board config in view right now. A retry for
-  //    a config the climber has since left is dropped, because its frames and
-  //    reconnect handle belong to the other board.
-  //  - nextPermissionAttemptRef: the `attempt` the next connect reports on
-  //    Bluetooth Permission Denied. A retry sets it; every connect reads it and
-  //    puts it back to 1, so an ordinary bulb tap always counts as a first ask.
+  // The permission alert can outlive the request. "Try again" needs the
+  // mounted connect, the same wall and the next permission attempt number.
   const connectRef = useRef<
     | ((
         initialFrames?: string,
@@ -745,8 +734,10 @@ export function useBoardBluetooth({
       ) => Promise<boolean>)
     | null
   >(null);
-  const activeConfigIdentityRef = useRef('');
-  activeConfigIdentityRef.current = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
+  const boardIdentity = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
+  const activeConfigIdentityRef = useRef(boardIdentity);
+  activeConfigIdentityRef.current = boardIdentity;
+  const retryRef = useIosConnectionRetry(boardIdentity);
   const nextPermissionAttemptRef = useRef(1);
   const connectDiagnosticRef = useRef<DiagnosticOperation | null>(null);
   // True after an explicit user disconnect, false again on the next deliberate
@@ -1884,6 +1875,8 @@ export function useBoardBluetooth({
       const reconnectDeviceId = targetExpired ? undefined : targetDeviceId;
       connectInFlightRef.current = true;
       const requestGeneration = ++nativeReconciliationGenerationRef.current;
+      const retry = Platform.OS === 'ios' ? new AbortController() : null;
+      retryRef.current = retry;
       const connectionIdentity = connectionConfigIdentity(boardName, layoutId, sizeId, setIds, boardUuid);
       const connectDiagnostic = beginDiagnosticOperation('ble', 'connect', {
         userInitiated: true,
@@ -1966,6 +1959,7 @@ export function useBoardBluetooth({
         const adapter = createBluetoothAdapter(connectDevicePicker, scanFamilyForBoard(boardName), {
           ...adapterOptionsForBoard(boardName),
           onDiagnosticPhase: connectDiagnostic.step,
+          ...(retry && { retrySignal: retry.signal }),
           canRetryConnection: () =>
             isAppActive() &&
             connectRef.current !== null &&
@@ -2502,6 +2496,7 @@ export function useBoardBluetooth({
         if (connectDiagnosticRef.current === connectDiagnostic) {
           connectDiagnosticRef.current = null;
         }
+        retryRef.current = null;
         connectInFlightRef.current = false;
         setLoading(false);
         if (offerPermissionRetry) {
@@ -2534,6 +2529,7 @@ export function useBoardBluetooth({
     },
     [
       handleDisconnection,
+      retryRef,
       beginConnectionLifetime,
       consumeConnectionLifetime,
       createConnectionHandle,
@@ -2582,6 +2578,7 @@ export function useBoardBluetooth({
       keptBoardReleaseSettledRef.current = false;
       nativeReconciliationGenerationRef.current += 1;
       const teardownGeneration = nativeReconciliationGenerationRef.current;
+      retryRef.current?.abort();
       backgroundAdoptSendGateRef.current = false;
       unsubDisconnectRef.current?.();
       unsubDisconnectRef.current = null;
@@ -2619,7 +2616,7 @@ export function useBoardBluetooth({
         keptBoardReleaseSettledRef.current = true;
       }
     },
-    [consumeConnectionLifetime, onConnectionChange, writeActivityStore],
+    [consumeConnectionLifetime, onConnectionChange, retryRef, writeActivityStore],
   );
 
   const disconnect = useCallback(
@@ -3195,6 +3192,7 @@ export function useBoardBluetooth({
     () =>
       subscribeRememberedBoardsSignOut(() => {
         nativeReconciliationGenerationRef.current += 1;
+        retryRef.current?.abort();
         forgetConnectedBoard();
         knownBoardDevicesSignedOutRef.current = true;
         for (const device of knownBoardDevicesRef.current) {
@@ -3204,7 +3202,7 @@ export function useBoardBluetooth({
         hangUpKeepsBoardRef.current = null;
         forgetNativeBoardWhileIdle();
       }),
-    [forgetConnectedBoard, forgetNativeBoardWhileIdle, writeKnownBoardDevices],
+    [forgetConnectedBoard, forgetNativeBoardWhileIdle, retryRef, writeKnownBoardDevices],
   );
 
   // Clean up on unmount

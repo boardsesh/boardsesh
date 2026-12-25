@@ -397,6 +397,8 @@ describe('WebSocket connection context client IP', () => {
     expect(response).not.toContain(token);
   });
 
+  const aliases = (field: string) => Array.from({ length: 20 }, (_, index) => `field${index}: ${field}`).join(' ');
+
   it.each([
     [
       'deep named fragment',
@@ -406,7 +408,9 @@ describe('WebSocket connection context client IP', () => {
     ],
     [
       'expensive aliases',
-      `{ ${Array.from({ length: 5001 }, (_, index) => `field${index}: __typename`).join(' ')} }`,
+      `{ ${aliases('__type(name: "Query") { ...Outer }')} }
+      fragment Outer on __Type { ${aliases('ofType { ...Inner }')} }
+      fragment Inner on __Type { ${aliases('name')} }`,
       'Query Cost limit of 5000',
     ],
     [

@@ -1,4 +1,5 @@
 import type { boardBleNative, NativeBlePrepareBoardConnectionOptions } from '../../../modules/live-activity/src/index';
+import type { BleAdapterOptions } from './types';
 
 type NativeBoard = NonNullable<typeof boardBleNative>;
 
@@ -26,10 +27,18 @@ export class NativeIosConnection {
   private configuration?: NativeBlePrepareBoardConnectionOptions;
   private state: 'none' | 'pending' | 'ready' | 'failed' = 'none';
   private token?: string;
+  private cancelPendingRetry?: () => Promise<void> | undefined;
   attempts = 0;
   retrySucceeded = false;
 
   invalidate() {
+    const disconnect = this.cancelPendingRetry?.();
+    this.reset();
+    return disconnect;
+  }
+
+  private reset() {
+    this.cancelPendingRetry = undefined;
     this.generation = Symbol();
     this.configuration = undefined;
     this.token = undefined;
@@ -37,12 +46,12 @@ export class NativeIosConnection {
   }
 
   adopt() {
-    this.invalidate();
+    this.reset();
     latestPreparation = this.generation;
   }
 
   async prepare(native: NativeBoard, configuration: NativeBlePrepareBoardConnectionOptions) {
-    this.invalidate();
+    this.reset();
     const generation = this.generation;
     latestPreparation = generation;
     this.state = 'pending';
@@ -92,7 +101,7 @@ export class NativeIosConnection {
     }
   }
 
-  async connect(native: NativeBoard, deviceId: string, generation: symbol, canRetry?: () => boolean) {
+  async connect(native: NativeBoard, deviceId: string, generation: symbol, options: BleAdapterOptions) {
     this.assertCurrent(generation);
     const configuration = this.configuration;
     if (!configuration || !this.token) {
@@ -106,6 +115,7 @@ export class NativeIosConnection {
     }
 
     const startedAt = Date.now();
+    const { canRetryConnection: canRetry, retrySignal } = options;
     const retryIsFresh = () => {
       const elapsed = Date.now() - startedAt;
       return elapsed >= 0 && elapsed <= RETRY_START_WINDOW_MS;
@@ -116,6 +126,9 @@ export class NativeIosConnection {
       this.assertCurrent(generation);
       return result;
     } catch (error) {
+      if (isNativeConnectTimeout(error) && retrySignal?.aborted) {
+        throw new Error('Device selection cancelled');
+      }
       if (
         !isNativeConnectTimeout(error) ||
         generation !== this.generation ||
@@ -132,6 +145,9 @@ export class NativeIosConnection {
     // the second connect behind the first one's terminal callback.
     const freshToken = await native.prepareBoardConnection(configuration);
     this.assertCurrent(generation);
+    if (retrySignal?.aborted) {
+      throw new Error('Device selection cancelled');
+    }
     if (generation !== latestPreparation || !canRetry() || !retryIsFresh()) {
       throw new Error('Board connection preparation superseded');
     }
@@ -140,17 +156,36 @@ export class NativeIosConnection {
     }
     this.token = freshToken;
     this.attempts = 2;
-    const result = await native.connectPreparedBoard(deviceId, freshToken);
-    // A disconnect before the native promise resolves has no JS device yet.
-    // Release our late link only if no other adapter prepared or adopted one.
-    if (generation !== latestPreparation) {
-      throw new Error('Board connection preparation superseded');
+    // Swift can relight the wall before this promise resolves. Cancel on
+    // invalidation, while the native connection is still pending. A different
+    // preparation or adoption now owns the singleton and must be left alone.
+    let disconnect: Promise<void> | undefined;
+    const cancel = () => {
+      if (generation === this.generation && generation === latestPreparation) {
+        disconnect ??= native.disconnect().catch(() => {});
+      }
+      return disconnect;
+    };
+    this.cancelPendingRetry = cancel;
+    retrySignal?.addEventListener('abort', cancel);
+    try {
+      const result = await native.connectPreparedBoard(deviceId, freshToken);
+      if (generation !== latestPreparation || generation !== this.generation || !canRetry() || retrySignal?.aborted) {
+        await cancel();
+        throw new Error('Board connection preparation superseded');
+      }
+      this.retrySucceeded = true;
+      return result;
+    } catch (error) {
+      if (retrySignal?.aborted) {
+        throw new Error('Device selection cancelled');
+      }
+      throw error;
+    } finally {
+      retrySignal?.removeEventListener('abort', cancel);
+      if (this.cancelPendingRetry === cancel) {
+        this.cancelPendingRetry = undefined;
+      }
     }
-    if (generation !== this.generation || !canRetry()) {
-      await native.disconnect().catch(() => {});
-      throw new Error('Board connection preparation superseded');
-    }
-    this.retrySucceeded = true;
-    return result;
   }
 }

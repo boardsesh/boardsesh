@@ -395,7 +395,7 @@
   },
   "privacy": {
     "title": "Datenschutzerklärung",
-    "lastUpdated": "Zuletzt aktualisiert: 24. Dezember 2026",
+    "lastUpdated": "Zuletzt aktualisiert: 25. Dezember 2026",
     "intro1": "Boardsesh ist eine quelloffene App, die Kletter-Trainingsboards (Kilter, Tension, MoonBoard) über Bluetooth steuert. Diese Erklärung sagt dir, welche Daten wir erheben, wozu, und was wir damit machen.",
     "intro2ProductAnalytics": "Kurz gesagt: Wir erheben nur, was die App zum Laufen braucht. Wir verkaufen deine Daten nicht, in Boardsesh gibt es keine Werbung, und wir geben nichts an Datenhändler weiter. Wir werben für Boardsesh auf Reddit und Instagram, und auf unserer Website umfassen Analysen die Messung dieser Anzeigen mit Meta und Reddit, wie unten beschrieben.",
     "collect": {
@@ -491,7 +491,7 @@
       "onWebBody": " Melde dich an unter ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " und öffne „Einstellungen“ über dein Profilbild — unter „Konto“ findest du denselben Button „Konto löschen“.",
-      "permanent": "Das Löschen passiert sofort und ist endgültig. Nach der Bestätigung entfernen wir deine E-Mail-Adresse, deinen Benutzernamen, deine Routenbuch-Einträge, deine Warteschlangen-Daten und die Historie deiner Sitzungen von unseren Servern. Das lässt sich nicht rückgängig machen."
+      "permanent": "Das Löschen passiert sofort und ist endgültig. Nach der Bestätigung entfernen wir deine E-Mail-Adresse, deinen Benutzernamen, dein Profilbild, deine Routenbuch-Einträge, deine Warteschlangen-Daten und die Historie deiner Sitzungen von unseren Servern. Das lässt sich nicht rückgängig machen."
     },
     "children": {
       "title": "Kinder",

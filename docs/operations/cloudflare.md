@@ -1346,6 +1346,9 @@ credentials, saved language cookies and Flight requests stay uncached.
 2. Give the web service a dedicated `CLOUDFLARE_CLIMB_PURGE_TOKEN` scoped to
    Cache Purge on boardsesh.com only, and `CLOUDFLARE_CLIMB_ZONE_ID` for that
    zone. Set them together. Keep the CI configuration token separate.
+   The same pair clears the profile picture of a deleted account from
+   `media.boardsesh.com`, by URL prefix (`/api/internal/purge-avatar`,
+   [user-media-storage.md](user-media-storage.md#when-an-account-is-deleted)).
 3. On the first candidate the server purges an unused probe tag. Success is
    remembered for one hour and failure for one minute. Verify an eligible
    anonymous GET twice from one Cloudflare location, with no cache-busting

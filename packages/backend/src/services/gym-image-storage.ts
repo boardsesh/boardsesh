@@ -5,8 +5,8 @@ import { ALLOWED_IMAGE_SIZES } from '@boardsesh/shared-schema';
 import { deleteFromS3, getMediaPublicBaseUrl, isS3Configured, uploadToS3 } from '../storage/s3';
 import { MIME_TO_EXT } from '../lib/image-mime';
 import { resizedVariantKey, writeImageVariants } from '../lib/image-resize';
+import { storedImagePath } from '../lib/stored-image-path';
 import { logger } from '../utils/logger';
-import { backendPublicUrl } from '../utils/public-urls';
 
 export type GymImageKind = 'photo' | 'logo';
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -18,38 +18,6 @@ const LEGACY_IMAGE_PATH = new RegExp(
   `^/static/(gym-photos|gym-logos)/(${UUID_PATTERN})\\.(jpg|jpeg|png|gif|webp)(?:\\?v=[\\w-]+)?$`,
   'i',
 );
-const RESIZED_IMAGE_SUFFIX = new RegExp(`@(?:${ALLOWED_IMAGE_SIZES.join('|')})\\.jpg$`);
-
-/** Absolute display/CDN spellings still reference the same owned object family. */
-function managedImagePath(storedUrl: string): string | null {
-  if (storedUrl.startsWith('/static/')) {
-    return storedUrl;
-  }
-  try {
-    const parsed = new URL(storedUrl);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-      return null;
-    }
-    for (const base of ['https://api.boardsesh.com', 'https://ws.boardsesh.com', backendPublicUrl()]) {
-      const backend = new URL(base);
-      const prefix = backend.pathname.replace(/\/+$/, '');
-      if (parsed.origin === backend.origin && parsed.pathname.startsWith(`${prefix}/static/`)) {
-        return parsed.pathname.slice(prefix.length).replace(RESIZED_IMAGE_SUFFIX, '');
-      }
-    }
-    const mediaBase = getMediaPublicBaseUrl();
-    if (mediaBase) {
-      const media = new URL(mediaBase);
-      const prefix = `${media.pathname.replace(/\/+$/, '')}/`;
-      if (parsed.origin === media.origin && parsed.pathname.startsWith(prefix)) {
-        return `/static/${parsed.pathname.slice(prefix.length)}`.replace(RESIZED_IMAGE_SUFFIX, '');
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 /** A distinct key per upload keeps an uncommitted or refused replacement invisible. */
 export async function storeVersionedGymImage(
@@ -114,7 +82,7 @@ export function managedGymImageKey(
   if (!storedUrl) {
     return null;
   }
-  const storedPath = managedImagePath(storedUrl);
+  const storedPath = storedImagePath(storedUrl, getMediaPublicBaseUrl());
   if (!storedPath) {
     return null;
   }
