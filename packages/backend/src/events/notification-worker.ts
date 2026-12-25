@@ -20,6 +20,7 @@ import {
   resolveClimbCreatedFollowerRecipients,
   resolveClimbCreatedSubscriptionRecipients,
 } from './recipient-resolution';
+import { standingComment } from './standing-comment';
 import { logger } from '../utils/logger';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
@@ -539,12 +540,10 @@ export class NotificationWorker {
     // Resolve commentId from uuid if provided
     let commentId: number | undefined;
     if (commentUuid) {
-      const [comment] = await db
-        .select({ id: dbSchema.comments.id })
-        .from(dbSchema.comments)
-        .where(eq(dbSchema.comments.uuid, commentUuid))
-        .limit(1);
-      commentId = comment?.id;
+      commentId = (await standingComment(commentUuid))?.id;
+      if (commentId === undefined) {
+        return;
+      }
     }
 
     // The broker acknowledges an event only after its whole handler, feed
@@ -600,11 +599,7 @@ export class NotificationWorker {
     // Fetch comment body preview if applicable
     let commentBody: string | undefined;
     if (commentUuid) {
-      const [comment] = await db
-        .select({ body: dbSchema.comments.body })
-        .from(dbSchema.comments)
-        .where(eq(dbSchema.comments.uuid, commentUuid))
-        .limit(1);
+      const comment = await standingComment(commentUuid);
       if (comment?.body) {
         commentBody = comment.body.length > 100 ? comment.body.slice(0, 100) + '...' : comment.body;
       }
