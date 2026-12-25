@@ -21,7 +21,7 @@ vi.mock('@boardsesh/db/queries/sessions/inferred', async (importActual) => ({
   reconcileImportedTicks: vi.fn(async () => undefined),
 }));
 
-const { auroraExportSchema, importJsonExportData, MAX_EXPORT_CLIMB_NAME_LENGTH } = await import('./json-import');
+const { auroraExportSchema, importJsonExportData } = await import('./json-import');
 
 type ImportDb = Parameters<typeof importJsonExportData>[0];
 const db = { transaction: async (work: (tx: unknown) => Promise<unknown>) => work(db) } as unknown as ImportDb;
@@ -51,18 +51,18 @@ describe('the last step of an import', () => {
 });
 
 describe('the length of a climb name', () => {
-  const exportWithName = (name: string) => ({
-    user: { username: 'climber' },
-    climbs: [{ name, layout: 'Kilter Board Original', created_at: '2026-01-02', holds: [] }],
-  });
+  const accepts = (name: string) =>
+    auroraExportSchema.safeParse({
+      user: { username: 'climber' },
+      climbs: [{ name, layout: 'Kilter Board Original', created_at: '2026-01-02', holds: [] }],
+    }).success;
 
   it('takes the longest name in the Kilter catalogue', () => {
-    expect(auroraExportSchema.safeParse(exportWithName('x'.repeat(1321))).success).toBe(true);
+    expect(accepts('\u{1F38C}'.repeat(1321))).toBe(true);
   });
 
-  it('stops at the maximum', () => {
-    const longest = 'x'.repeat(MAX_EXPORT_CLIMB_NAME_LENGTH);
-    expect(auroraExportSchema.safeParse(exportWithName(longest)).success).toBe(true);
-    expect(auroraExportSchema.safeParse(exportWithName(`${longest}x`)).success).toBe(false);
+  it.each(['x', '\u{1F38C}'])('stops after 2,000 characters of %s', (character) => {
+    expect(accepts(character.repeat(2000))).toBe(true);
+    expect(accepts(character.repeat(2001))).toBe(false);
   });
 });

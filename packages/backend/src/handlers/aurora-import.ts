@@ -11,6 +11,7 @@ import {
   readLogbookImportBody,
   refuseLogbookFile,
 } from './logbook-import-http';
+import { describeRefusedAuroraValue } from './logbook-import-refused-value';
 import { db } from '../db/client';
 import { logger } from '../utils/logger';
 
@@ -103,7 +104,7 @@ export async function handleAuroraImport(req: IncomingMessage, res: ServerRespon
   }
 
   const userId = await authenticateLogbookImport(req, res);
-  if (!userId || !(await admitLogbookImport(res, userId, 'auroraImport', AURORA_IMPORT_REQUESTS_PER_MINUTE))) {
+  if (!userId || !(await admitLogbookImport(req, res, userId, 'auroraImport', AURORA_IMPORT_REQUESTS_PER_MINUTE))) {
     return;
   }
 
@@ -138,7 +139,7 @@ export async function handleAuroraImport(req: IncomingMessage, res: ServerRespon
     });
     writeImportEvent(res, { type: 'complete', results });
   } catch (error) {
-    writeImportEvent(res, logbookImportFailure('AuroraImport', error));
+    writeImportEvent(res, logbookImportFailure('AuroraImport', error, describeRefusedAuroraValue(error, data)));
   } finally {
     res.end();
   }

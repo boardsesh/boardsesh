@@ -36,6 +36,7 @@ import {
   canWriteUpstreamPlaylist,
   upstreamPlaylistSkipLogLine,
 } from '@boardsesh/sync-runtime';
+import { exportClimbNameSchema } from './export-climb-name';
 import { normalizeTimestamp } from './normalize-timestamp';
 import { correctFlashStatusForUser } from './flash-status-correction';
 import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
@@ -95,12 +96,8 @@ const auroraExportCircuitSchema = z.object({
   climbs: z.array(z.string()),
 });
 
-// Generous on purpose: Kilter's catalogue has a climb with a 1,321 character name,
-// and one refused climb refuses every climb in the file.
-export const MAX_EXPORT_CLIMB_NAME_LENGTH = 2000;
-
 const auroraExportClimbSchema = z.object({
-  name: z.string().max(MAX_EXPORT_CLIMB_NAME_LENGTH),
+  name: exportClimbNameSchema,
   layout: z.string(),
   created_at: z.string(),
   is_draft: z.boolean().nullable().optional(),

@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import type { ImportProgressEvent, ImportResult } from './json-import';
 import type { AuroraBoardName } from '@boardsesh/shared-schema';
+import { webClientIdentityHeaders } from '@/app/lib/client-identity';
 
 const CHUNK_SIZE = 500;
 
@@ -85,7 +86,7 @@ async function sendChunk(
   }
 
   const endpoint = `${options.backendUrl.replace(/\/+$/, '')}/api/aurora-import`;
-  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const headers = new Headers({ 'Content-Type': 'application/json', ...webClientIdentityHeaders() });
   if (options.authToken) {
     headers.set('Authorization', `Bearer ${options.authToken}`);
   }
@@ -281,8 +282,8 @@ export async function streamImport(
       const chunkResult = await sendChunk(chunk, onEvent, options);
       merged = mergeResults(merged, chunkResult);
     } catch (error) {
-      // Earlier chunks may have already committed server-side. Capture the
-      // failure with rich context, attach a partialError to the merged result,
+      // Capture the failure with rich context. Earlier chunks have already
+      // committed server-side, so then attach a partialError to the merged result
       // and let the UI render the summary panel as a partial success.
       const message = error instanceof Error ? error.message : 'Import failed';
       Sentry.captureException(error, {
@@ -300,6 +301,11 @@ export async function streamImport(
           mergedSoFar: merged,
         },
       });
+      if (i === 0) {
+        // Nothing came in before this, so it is a failed import and not a partial one.
+        onEvent({ type: 'error', error: message });
+        return;
+      }
       merged = {
         ...merged,
         partialError: merged.partialError ? `${merged.partialError}\n${message}` : message,

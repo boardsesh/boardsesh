@@ -24,7 +24,7 @@ function readKey(container: unknown, key: PropertyKey): unknown {
   return container && typeof container === 'object' ? (container as Record<PropertyKey, unknown>)[key] : undefined;
 }
 
-function quoteName(name: string): string {
+export function quoteName(name: string): string {
   // Whole characters, so an emoji at the cut isn't split in two.
   const characters = Array.from(name.trim().slice(0, MAX_QUOTED_NAME_LENGTH * 2));
   const shortened = characters.slice(0, MAX_QUOTED_NAME_LENGTH).join('');
@@ -50,6 +50,9 @@ function describeRow(section: string, row: unknown): string {
 function describeValue(issue: FileIssue, value: unknown): string {
   if (value === undefined || value === '') {
     return 'is missing';
+  }
+  if (issue.code === 'custom') {
+    return issue.message;
   }
   if (issue.code === 'too_big' && typeof value === 'string') {
     return `is longer than ${issue.maximum.toLocaleString('en-US')} characters`;

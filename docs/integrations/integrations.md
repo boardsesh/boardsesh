@@ -374,23 +374,35 @@ with a status; an import that breaks halfway ends its stream with
 | `RATE_LIMITED`          | 429       | Over the limit below; `Retry-After` says how long          |
 | `PAYLOAD_TOO_LARGE`     | 413       | Over 200 MB (Aurora JSON) or 25 MB (MoonBoard CSV)         |
 | `BAD_USER_INPUT`        | 400       | The file has the wrong shape, or it was cut off on the way |
+| `BAD_USER_INPUT`        | in stream | The file holds a value we can't save                       |
 | `INTERNAL_SERVER_ERROR` | in stream | Something broke on our side                                |
 | `SERVICE_UNAVAILABLE`   | in stream | The database was out of reach                              |
 | none                    | 503       | The sign-in check every REST route shares was out of reach |
 
-- For a file with the wrong shape, `error` names the climb, circuit or CSV line
-  and the field that is off: `We couldn't read the ascent of "Proj" in this file:
-  "angle" should be a number.` It gives no position in the list, because clients
-  send a long logbook in batches.
+- For a problem with the file, `error` names the climb, circuit or CSV line and the
+  field that is off: `We couldn't read the ascent of "Proj" in this file: "angle"
+  should be a number.` It gives no position in the list, because clients send a long
+  logbook in batches.
+- Some values have the right type and still can't be saved, such as the date
+  `unknown` or the angle `40.5`. `logbook-import-refused-value.ts` looks for them
+  only after an import has failed on one. A bad value in a row the import leaves out
+  (a climb we don't know, an ascent already in the logbook) stops nothing, so a check
+  up front would refuse files that import today.
 - The full failure is in the backend log only, with the database's own code as
   `errorCode`. Never put `error.message` in an answer: it is written for us.
 - Limits are per climber and minute: 120 requests for Aurora (one file is many
-  requests of 500 ascents or attempts), 10 for MoonBoard (one file is one).
-- A climb name in an Aurora export may be up to 2,000 characters. The longest in
-  the Kilter catalogue has 1,321.
-- www prints `error` as it is, under its own translated heading. The app prints
-  neither field: it shows its own translated "Import failed. Try again." or, when
-  a later batch fails, "Import partially finished. Re-importing the file is safe."
+  requests of 500 ascents or attempts), 10 for MoonBoard (one file is one). A request
+  over the limit logs `[rate-limit] rejected`, with the client that sent it.
+- A climb name in an Aurora export may be up to 2,000 characters, with an emoji
+  counted as one. The longest in the Kilter catalogue is 1,321 emoji. The database
+  index on climb names has a limit of its own, 2,704 bytes after compression, so a
+  long name in Chinese, Japanese, Korean or Cyrillic can be refused below 2,000
+  characters. The answer then says that a climb name is too long.
+- www prints `error` as it is. When the first request fails it stands under "Import
+  Failed". When a later one does, the dialog shows what came in, with `error` below
+  its own translated "Import was interrupted" note. The app prints neither field: it
+  shows its own translated "Import failed. Try again." or, when a later batch fails,
+  "Import partially finished. Re-importing the file is safe."
 
 ## Adding a provider
 

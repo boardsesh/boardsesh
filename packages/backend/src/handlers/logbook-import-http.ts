@@ -1,7 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { ZodError } from 'zod';
 import type { LogbookImportErrorCode, LogbookImportFailedEvent } from '@boardsesh/shared-schema';
+import { CLIENT_IDENTITY_HEADER, UNKNOWN_CLIENT } from '@boardsesh/shared-schema/client-identity';
 import { isDatabaseUnavailableCode } from '../graphql/mask-error';
+import { resolveClientIdentity } from '../services/client-usage';
 import { logger } from '../utils/logger';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import { RateLimitError } from '../utils/rate-limiter';
@@ -48,6 +50,7 @@ export async function authenticateLogbookImport(req: IncomingMessage, res: Serve
 
 /** False when this climber is over the limit and the answer has already been sent. */
 export async function admitLogbookImport(
+  req: IncomingMessage,
   res: ServerResponse,
   userId: string,
   operation: string,
@@ -60,7 +63,13 @@ export async function admitLogbookImport(
     if (!(error instanceof RateLimitError)) {
       throw error;
     }
-    logger.warn('[rate-limit] rejected', { operation, userId });
+    // The line the GraphQL limiter writes, so one search finds both.
+    logger.warn('[rate-limit] rejected', {
+      operation,
+      client: resolveClientIdentity(req.headers[CLIENT_IDENTITY_HEADER]).clientIdentityRaw ?? UNKNOWN_CLIENT,
+      userId,
+      transport: 'http',
+    });
     refuse(
       res,
       429,
@@ -136,9 +145,19 @@ export function refuseLogbookFile(res: ServerResponse, body: unknown, validation
 /**
  * Logs an import that broke halfway and returns what the climber is told. The
  * error itself is written for us, so it goes to the log and never in the answer.
+ *
+ * `fileProblem` is what is wrong with their file, when that is what broke it.
  */
-export function logbookImportFailure(logTag: string, error: unknown): LogbookImportFailedEvent {
+export function logbookImportFailure(
+  logTag: string,
+  error: unknown,
+  fileProblem: string | null,
+): LogbookImportFailedEvent {
   const errorCode = getPostgresErrorCode(error);
+  if (fileProblem) {
+    logger.warn(`[${logTag}] Import stopped at a value in the file`, { errorCode }, error);
+    return { type: 'error', error: fileProblem, code: 'BAD_USER_INPUT' };
+  }
   logger.error(`[${logTag}] Import failed`, { errorCode }, error);
   return {
     type: 'error',

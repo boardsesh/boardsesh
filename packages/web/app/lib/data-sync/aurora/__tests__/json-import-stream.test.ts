@@ -142,7 +142,7 @@ describe('streamImport', () => {
   });
 
   describe('error handling', () => {
-    it('captures non-ok response with JSON error body as partialError', async () => {
+    it("ends a refused first request with the server's sentence", async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(
         mockFetchResponse(null, {
           ok: false,
@@ -154,14 +154,10 @@ describe('streamImport', () => {
       const received: ImportProgressEvent[] = [];
       await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
 
-      const complete = received.find((e) => e.type === 'complete');
-      expect(complete).toBeDefined();
-      if (complete?.type === 'complete') {
-        expect(complete.results.partialError).toBe('Bad request data');
-      }
+      expect(received.at(-1)).toEqual({ type: 'error', error: 'Bad request data' });
     });
 
-    it('captures generic message on non-ok response with non-JSON body as partialError', async () => {
+    it('ends with a generic message on a non-ok response with a non-JSON body', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue({
         ok: false,
         status: 500,
@@ -172,24 +168,16 @@ describe('streamImport', () => {
       const received: ImportProgressEvent[] = [];
       await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
 
-      const complete = received.find((e) => e.type === 'complete');
-      expect(complete).toBeDefined();
-      if (complete?.type === 'complete') {
-        expect(complete.results.partialError).toBe('Import failed');
-      }
+      expect(received.at(-1)).toEqual({ type: 'error', error: 'Import failed' });
     });
 
-    it('captures missing response body as partialError', async () => {
+    it('ends with an error when the response has no body', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockFetchResponse(null));
 
       const received: ImportProgressEvent[] = [];
       await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
 
-      const complete = received.find((e) => e.type === 'complete');
-      expect(complete).toBeDefined();
-      if (complete?.type === 'complete') {
-        expect(complete.results.partialError).toBe('No response body');
-      }
+      expect(received.at(-1)).toEqual({ type: 'error', error: 'No response body' });
     });
 
     it('skips malformed JSON lines without throwing', async () => {
@@ -214,7 +202,7 @@ describe('streamImport', () => {
       expect(warnSpy).toHaveBeenCalledWith('Failed to parse import stream line:', 'not valid json');
     });
 
-    it('captures server error events as partialError', async () => {
+    it("ends with the server's sentence when the first stream fails", async () => {
       const errorEvent: ImportProgressEvent = {
         type: 'error',
         error: 'Database connection failed',
@@ -225,11 +213,7 @@ describe('streamImport', () => {
       const received: ImportProgressEvent[] = [];
       await streamImport('kilter', { user: { username: 'test' }, ascents: [1] }, (e) => received.push(e));
 
-      const complete = received.find((e) => e.type === 'complete');
-      expect(complete).toBeDefined();
-      if (complete?.type === 'complete') {
-        expect(complete.results.partialError).toBe('Database connection failed');
-      }
+      expect(received.at(-1)).toEqual({ type: 'error', error: 'Database connection failed' });
     });
 
     it('skips malformed JSON in remaining buffer without throwing', async () => {
@@ -245,7 +229,7 @@ describe('streamImport', () => {
       expect(warnSpy).toHaveBeenCalledWith('Failed to parse import stream buffer:', 'not json at all');
     });
 
-    it('captures interruption when server stream ends without a complete or error event', async () => {
+    it('ends with an error when the server stream ends without a complete or error event', async () => {
       // Stream with only progress events, no complete/error
       const progressOnly: ImportProgressEvent = {
         type: 'progress',
@@ -258,25 +242,17 @@ describe('streamImport', () => {
       const received: ImportProgressEvent[] = [];
       await streamImport('kilter', { user: { username: 'test' }, ascents: [1] }, (e) => received.push(e));
 
-      const complete = received.find((e) => e.type === 'complete');
-      expect(complete).toBeDefined();
-      if (complete?.type === 'complete') {
-        expect(complete.results.partialError).toContain('Import was interrupted');
-      }
+      expect(received.at(-1)).toEqual({ type: 'error', error: expect.stringContaining('Import was interrupted') });
     });
 
-    it('captures interruption when server stream is completely empty', async () => {
+    it('ends with an error when the server stream is completely empty', async () => {
       const stream = createMockReadableStream([]);
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockFetchResponse(stream));
 
       const received: ImportProgressEvent[] = [];
       await streamImport('kilter', { user: { username: 'test' } }, (e) => received.push(e));
 
-      const complete = received.find((e) => e.type === 'complete');
-      expect(complete).toBeDefined();
-      if (complete?.type === 'complete') {
-        expect(complete.results.partialError).toContain('Import was interrupted');
-      }
+      expect(received.at(-1)).toEqual({ type: 'error', error: expect.stringContaining('Import was interrupted') });
     });
   });
 
@@ -402,8 +378,9 @@ describe('streamImport', () => {
       );
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      const body = JSON.parse(fetchSpy.mock.calls[0][1]!.body as string);
-      expect(body.skipFinalization).toBe(false);
+      const { body: sentBody, headers } = fetchSpy.mock.calls[0][1]!;
+      expect(JSON.parse(sentBody as string).skipFinalization).toBe(false);
+      expect(new Headers(headers).get('x-boardsesh-client')).toMatch(/^boardsesh-web\//);
     });
 
     it('handles empty data by sending a single empty chunk', async () => {

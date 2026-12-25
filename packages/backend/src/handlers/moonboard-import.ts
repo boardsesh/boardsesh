@@ -10,6 +10,7 @@ import {
   readLogbookImportBody,
   refuseLogbookFile,
 } from './logbook-import-http';
+import { describeRefusedMoonBoardValue } from './logbook-import-refused-value';
 import { db } from '../db/client';
 import { importMoonBoardExportData } from '../services/moonboard-import';
 
@@ -67,7 +68,10 @@ export async function handleMoonBoardImport(req: IncomingMessage, res: ServerRes
   }
 
   const userId = await authenticateLogbookImport(req, res);
-  if (!userId || !(await admitLogbookImport(res, userId, 'moonBoardImport', MOONBOARD_IMPORT_REQUESTS_PER_MINUTE))) {
+  if (
+    !userId ||
+    !(await admitLogbookImport(req, res, userId, 'moonBoardImport', MOONBOARD_IMPORT_REQUESTS_PER_MINUTE))
+  ) {
     return;
   }
 
@@ -88,13 +92,12 @@ export async function handleMoonBoardImport(req: IncomingMessage, res: ServerRes
     'X-Content-Type-Options': 'nosniff',
   });
 
+  const { data } = validationResult.data;
   try {
-    const results = await importMoonBoardExportData(db, userId, validationResult.data.data, (event) =>
-      writeImportEvent(res, event),
-    );
+    const results = await importMoonBoardExportData(db, userId, data, (event) => writeImportEvent(res, event));
     writeImportEvent(res, { type: 'complete', results });
   } catch (error) {
-    writeImportEvent(res, logbookImportFailure('MoonBoardImport', error));
+    writeImportEvent(res, logbookImportFailure('MoonBoardImport', error, describeRefusedMoonBoardValue(error, data)));
   } finally {
     res.end();
   }

@@ -1,8 +1,6 @@
-import { createServer, type Server } from 'node:http';
-import { connect, type AddressInfo } from 'node:net';
+import { connect } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type * as JsonImport from '@boardsesh/aurora-sync/json-import';
-import { MAX_EXPORT_CLIMB_NAME_LENGTH } from '@boardsesh/aurora-sync/json-import';
 import { resetAllRateLimits } from '../utils/rate-limiter';
 
 const mocks = vi.hoisted(() => ({
@@ -21,8 +19,9 @@ vi.mock('@boardsesh/aurora-sync/json-import', async (importOriginal) => ({
   importJsonExportData: mocks.importAurora,
 }));
 
-import { AURORA_IMPORT_REQUESTS_PER_MINUTE, handleAuroraImport } from '../handlers/aurora-import';
-import { handleMoonBoardImport, MOONBOARD_IMPORT_REQUESTS_PER_MINUTE } from '../handlers/moonboard-import';
+import { AURORA_IMPORT_REQUESTS_PER_MINUTE } from '../handlers/aurora-import';
+import { MOONBOARD_IMPORT_REQUESTS_PER_MINUTE } from '../handlers/moonboard-import';
+import { serveLogbookImports } from './helpers/logbook-import-server';
 
 /** A failed query as drizzle throws it: the SQL and its values in the message, the reason on `cause`. */
 function failedQuery(code: string): Error {
@@ -43,30 +42,29 @@ const moonBoardFile = (row: Record<string, unknown> = {}) => ({ data: { logs: [{
 const imports = [
   {
     path: '/aurora',
+    operation: 'auroraImport',
     file: auroraFile({ ascents: [auroraAscent] }),
+    fileWithRefusedValue: auroraFile({ ascents: [{ ...auroraAscent, count: 1.5 }] }),
     importer: mocks.importAurora,
     limit: AURORA_IMPORT_REQUESTS_PER_MINUTE,
   },
   {
     path: '/moonboard',
+    operation: 'moonBoardImport',
     file: moonBoardFile(),
+    fileWithRefusedValue: moonBoardFile({ attempts: 1e12 }),
     importer: mocks.importMoonBoard,
     limit: MOONBOARD_IMPORT_REQUESTS_PER_MINUTE,
   },
 ];
 
-let server: Server;
-let origin: string;
+let server: Awaited<ReturnType<typeof serveLogbookImports>>;
 
 beforeAll(async () => {
-  server = createServer((req, res) => {
-    void (req.url === '/aurora' ? handleAuroraImport(req, res) : handleMoonBoardImport(req, res));
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  server = await serveLogbookImports();
 });
 
-afterAll(() => new Promise((resolve) => server.close(resolve)));
+afterAll(() => server.close());
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -76,23 +74,16 @@ beforeEach(() => {
   mocks.importMoonBoard.mockResolvedValue({ imported: 1 });
 });
 
-const post = (path: string, body: unknown, climber = 'climber-1') =>
-  fetch(origin + path, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${climber}`, 'Content-Type': 'application/json' },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  });
-
 /** The answer of a refused file: the status, and the sentence www prints. */
 async function refusal(path: string, body: unknown) {
-  const response = await post(path, body);
+  const response = await server.post(path, body);
   const answer = (await response.json()) as { error: string; code: string };
   return { status: response.status, code: answer.code, error: answer.error };
 }
 
-describe.each(imports)('POST $path', ({ path, file, importer, limit }) => {
+describe.each(imports)('POST $path', ({ path, operation, file, fileWithRefusedValue, importer, limit }) => {
   it('streams the result of an import that works', async () => {
-    const response = await post(path, file);
+    const response = await server.post(path, file);
     expect(response.status).toBe(200);
     expect(JSON.parse(await response.text())).toEqual({ type: 'complete', results: { imported: 1 } });
   });
@@ -104,7 +95,8 @@ describe.each(imports)('POST $path', ({ path, file, importer, limit }) => {
     const error = failedQuery(failure.databaseCode);
     importer.mockRejectedValue(error);
 
-    const body = await (await post(path, file)).text();
+    // Not the file's fault this time, even if there is something wrong with it.
+    const body = await (await server.post(path, fileWithRefusedValue)).text();
 
     expect(JSON.parse(body)).toEqual({
       type: 'error',
@@ -120,10 +112,12 @@ describe.each(imports)('POST $path', ({ path, file, importer, limit }) => {
 
   it('stops a climber over the limit before reading the file, and nobody else', async () => {
     for (let request = 0; request < limit; request += 1) {
-      expect((await post(path, file)).status).toBe(200);
+      expect((await server.post(path, file)).status).toBe(200);
     }
 
-    const refused = await post(path, 'not even JSON');
+    const refused = await server.post(path, 'not even JSON', 'climber-1', {
+      'x-boardsesh-client': 'boardsesh-web/0.1.0',
+    });
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(await refused.json()).toEqual({
@@ -131,18 +125,22 @@ describe.each(imports)('POST $path', ({ path, file, importer, limit }) => {
       error: 'That was a lot of imports at once, so wait a minute and import the same file again.',
     });
     expect(importer).toHaveBeenCalledTimes(limit);
-    expect((await post(path, file, 'climber-2')).status).toBe(200);
+    expect((await server.post(path, file, 'climber-2')).status).toBe(200);
+    // How we find out that a limit is too low, and for which client.
+    expect(mocks.logger.warn.mock.calls).toEqual([
+      ['[rate-limit] rejected', { operation, client: 'boardsesh-web/0.1.0', userId: 'climber-1', transport: 'http' }],
+    ]);
   });
 
   it('asks a signed-out climber to sign in', async () => {
     mocks.validate.mockResolvedValue({ available: true, auth: null });
     const signIn = { code: 'UNAUTHENTICATED', error: 'Sign in again to import your logbook.' };
 
-    const expired = await post(path, file);
+    const expired = await server.post(path, file);
     expect(expired.status).toBe(401);
     expect(await expired.json()).toEqual(signIn);
 
-    const anonymous = await fetch(origin + path, { method: 'POST', body: '{}' });
+    const anonymous = await fetch(server.origin + path, { method: 'POST', body: '{}' });
     expect(anonymous.status).toBe(401);
     expect(await anonymous.json()).toEqual(signIn);
   });
@@ -168,7 +166,7 @@ it('answers a file that is too big once the client has sent all of it', async ()
   const megabyte = 1024 * 1024;
   // By hand, because `fetch` in Node reads an early answer. A client that sends its
   // whole body first only gets one if the server takes all of it in.
-  const socket = connect((server.address() as AddressInfo).port, '127.0.0.1').pause();
+  const socket = connect(server.port, '127.0.0.1').pause();
   socket.write(
     `POST /moonboard HTTP/1.1\r\nHost: backend\r\nAuthorization: Bearer climber-1\r\nContent-Length: ${60 * megabyte}\r\n\r\n`,
   );
@@ -186,7 +184,7 @@ it('answers a file that is too big once the client has sent all of it', async ()
 });
 
 describe('what is wrong with the file', () => {
-  const longName = '\u{1F9D7}'.repeat(MAX_EXPORT_CLIMB_NAME_LENGTH);
+  const longName = '\u{1F9D7}'.repeat(2001);
 
   it.each([
     {
