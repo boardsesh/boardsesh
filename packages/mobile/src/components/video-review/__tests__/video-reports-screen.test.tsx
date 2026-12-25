@@ -368,14 +368,16 @@ describe('climbers who can’t post', () => {
       stopped = stopped.filter(({ climber }) => climber.id !== id);
       return true;
     });
-    const listed = () => screen.getAllByRole('button', { name: /^Let Climber \d+ post$/ }).length;
+    // By label: to look for a role, every row is measured, and that is slow with this many.
+    const listed = () => screen.getAllByLabelText(/^Let Climber \d+ post$/).length;
     await open();
     expect(listed()).toBe(25);
-    await tap('Let Climber 3 post');
+    fireEvent.click(screen.getByLabelText('Let Climber 3 post'));
+    await settled();
     expect(listed()).toBe(24);
     await tap('Show more');
     expect(listed()).toBe(29);
-    expect(screen.getByRole('button', { name: 'Let Climber 25 post' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.getByLabelText('Let Climber 25 post')).toBeTruthy();
+    expect(text()).not.toContain('Show more');
   });
 });
