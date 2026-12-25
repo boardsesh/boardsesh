@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import type { ClimbLaterFailure } from '../../hooks/use-climb-later';
+import type { ClimbLaterLoss } from '../../hooks/use-climb-later-loss-words';
 
 /** What the last Climb later tap came to. */
-export type ClimbLaterNews = 'saved' | 'removed' | ClimbLaterFailure;
+export type ClimbLaterNews = 'saved' | 'removed' | ClimbLaterLoss;
 
 /** About this climb and no other, whatever the player shows by the time there is something to say. */
 export type ClimbLaterNewsEntry = { climbKey: string; news: ClimbLaterNews };

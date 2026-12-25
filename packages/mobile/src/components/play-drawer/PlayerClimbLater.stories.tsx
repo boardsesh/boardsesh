@@ -41,6 +41,7 @@ const SCENES: Record<string, Scene> = {
   saidSavedInWorkout: { state: 'disconnected', workout: true, climbLater: { isSaved: true, news: 'saved' } },
   saidRemoved: { state: 'disconnected', climbLater: { news: 'removed' } },
   saidFailed: { state: 'disconnected', climbLater: { news: 'failed' } },
+  saidNotRemoved: { state: 'disconnected', climbLater: { isSaved: true, news: 'notRemoved' } },
   saidFull: { state: 'disconnected', climbLater: { news: 'full' } },
 };
 

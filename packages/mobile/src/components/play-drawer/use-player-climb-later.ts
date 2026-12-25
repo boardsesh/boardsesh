@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/shared-schema';
 import { useClimbLaterLoss } from '../../hooks/use-climb-later-loss';
+import { resolveClimbLaterLoss, useClimbLaterLossWords } from '../../hooks/use-climb-later-loss-words';
 import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { announceQueued } from '../../lib/announce-queued';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
@@ -62,6 +63,7 @@ export function usePlayerClimbLater({
 } {
   const { t } = useTranslation('common');
   const sayLoss = useClimbLaterLoss();
+  const wordsForLoss = useClimbLaterLossWords();
   const isPlayerInSight = useIsPlayerInSight(isPane);
   const isReady = useClimbLaterStatus() === 'ready' && isSignedIn;
   const offer = useMemo(
@@ -109,9 +111,10 @@ export function usePlayerClimbLater({
         sayLoss(lost, climbName)(reason);
         return;
       }
-      news.show(climbKey, reason);
+      const loss = resolveClimbLaterLoss(lost, reason);
+      news.show(climbKey, loss);
       hapticError();
-      announceQueued(reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed'));
+      announceQueued(wordsForLoss(loss));
     });
     if (!tap) {
       return;
@@ -120,7 +123,7 @@ export function usePlayerClimbLater({
     const isAdded = tap.action === 'added';
     news.show(climbKey, isAdded ? 'saved' : 'removed');
     announceQueued(isAdded ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
-  }, [target, climbKey, climbName, news, sayLoss, isPlayerInSight, t]);
+  }, [target, climbKey, climbName, news, sayLoss, wordsForLoss, isPlayerInSight, t]);
 
   const climbLater = useMemo(() => ({ target, offer, toggle }), [target, offer, toggle]);
   return { climbLater, climbLaterLine: { climbLaterNews: news, climbKey } };
