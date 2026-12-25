@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 /** Enough of `react-native-reanimated` to run Compare's hooks: values change at once, on one thread. */
 export const reanimated = {
+  ReduceMotion: { Never: 'never' },
   Easing: { linear: (progress: number) => progress },
   runOnJS: <Callback>(callback: Callback) => callback,
   runOnUI: <Worklet>(worklet: Worklet) => worklet,

@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function touchStickers(chosen: string | null = null) {
+function touchStickers(chosen: string | null = null, playhead = shared(0)) {
   const laid = {
     value: [
       { id: 'board', place: MIDDLE },
@@ -43,6 +43,8 @@ function touchStickers(chosen: string | null = null) {
     laid: laid as never,
     sizes: shared({ board: SIZE, flash: SIZE }),
     chosen: chosenNow as never,
+    playhead,
+    card: { id: 'before', untilMs: 0 },
     onGrab: (id: string) => void heard.push(`grab ${id}`),
     onPlace: (id: string, place: StickerPlace) => void heard.push([id, place]),
     onTap: (id: string | null) => void heard.push(['tap', id]),
@@ -106,6 +108,21 @@ describe('one finger', () => {
       ['tap', 'flash'],
       ['tap', null],
     ]);
+  });
+});
+
+describe('while the board before the video fills the frame', () => {
+  it('leaves what is under it alone, and a tap anywhere picks that board', () => {
+    const { placeOf } = touchStickers('flash', shared(-1));
+    act(() => {
+      fingers.pan.onBegin({ x: 135, y: 240 });
+      move(50, 50);
+      fingers.pinch.onStart({ focalX: 135, focalY: 48 });
+      fingers.pinch.onUpdate({ scale: 2 });
+      fingers.pan.onFinalize({});
+      fingers.tap.onEnd({ x: 135, y: 240 });
+    });
+    expect([placeOf('board'), placeOf('flash')?.scale, heard]).toEqual([MIDDLE, 1, [['tap', 'before']]]);
   });
 });
 

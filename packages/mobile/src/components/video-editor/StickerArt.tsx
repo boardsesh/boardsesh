@@ -1,12 +1,14 @@
 import { memo, useEffect, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Sticker, TextLook } from '@boardsesh/video-edit';
 import { HighlightBoardThumbnail } from '../highlight-share/HighlightBoardThumbnail';
 import { Icon } from '../Icon';
 import { storyColors } from '../story-player/story-palette';
 import { textStyles } from '../../theme/typography';
 import { Text } from '../Text';
+import { BoardCard } from './BoardCard';
 import type { StickerClimb } from './sticker-climb';
+import { ClimbName, GradeLine } from './StickerWords';
 import { useStickerNames } from './use-sticker-names';
 
 // Drawn in points of the design frame, 540 wide, and made to fit from the outside. The phone's own text
@@ -45,9 +47,12 @@ export const StickerArt = memo(function StickerArt({ sticker, climb, onShown, on
   }, [waits, onShown]);
   switch (sticker.kind) {
     case 'board':
+      if (sticker.content.show === 'before') {
+        return <BoardCard climb={climb} onShown={onShown} onFailed={onFailed} />;
+      }
       return climb.board ? (
         <View style={styles.board}>
-          <Name name={climb.name} style={styles.boardName} />
+          <ClimbName name={climb.name} style={styles.boardName} />
           <HighlightBoardThumbnail
             target={climb.board.highlight}
             frames={climb.board.frames}
@@ -55,14 +60,14 @@ export const StickerArt = memo(function StickerArt({ sticker, climb, onShown, on
             onArtDisplayed={onShown}
             onArtError={onFailed}
           />
-          <Line line={climb.line} style={styles.boardLine} />
+          <GradeLine line={climb.line} style={styles.boardLine} />
         </View>
       ) : null;
     case 'nameGrade':
       return (
         <View style={styles.nameGrade}>
-          <Name name={climb.name} style={styles.name} />
-          <Line line={climb.line} style={styles.line} />
+          <ClimbName name={climb.name} style={styles.name} />
+          <GradeLine line={climb.line} style={styles.line} />
         </View>
       );
     case 'flash':
@@ -89,37 +94,6 @@ export const StickerArt = memo(function StickerArt({ sticker, climb, onShown, on
     }
   }
 });
-
-type WordsProps = { style: StyleProp<TextStyle> };
-
-/** Two lines, and smaller letters for what doesn't fit in those. */
-const Name = ({ name, style }: WordsProps & { name: string }) => (
-  <Text
-    allowFontScaling={false}
-    numberOfLines={2}
-    adjustsFontSizeToFit
-    minimumFontScale={0.4}
-    color="#FFFFFF"
-    style={style}
-  >
-    {name}
-  </Text>
-);
-
-/** "V3 · 40°" on a line of its own. It gets smaller before a grade would be cut. */
-const Line = ({ line, style }: WordsProps & { line: string | null }) =>
-  line ? (
-    <Text
-      allowFontScaling={false}
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.4}
-      color="#FFFFFF"
-      style={style}
-    >
-      {line}
-    </Text>
-  ) : null;
 
 const Glyph = ({ name }: { name: 'flash.fill' | 'check.small' }) => (
   <Icon name={name} size={30} weight="bold" color={storyColors.onFill} maxFontSizeMultiplier={1} />

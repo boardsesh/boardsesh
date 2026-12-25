@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreMedia
 import CoreVideo
 import Foundation
 import ImageIO
@@ -46,15 +47,44 @@ struct VideoLayer {
     let width: Double
     /// Clockwise.
     let rotationDegrees: Double
-    /// Seconds from the start of the cut. The layer is gone in the frame at `end`, nil keeps it to the last frame.
+    /// Seconds from where the clip starts. The layer is gone in the frame at `end`, nil keeps it to the last frame.
     let start: Double
     let end: Double?
+    /// Shows all of the picture, as large as fits, with black around it and nothing of the video. It has no
+    /// use for a place, a size or a turn.
+    var coversFrame = false
 
     /// Frame times are rounded to the file's own clock, so allow for less than half a frame.
     private static let clockSlack = 0.0005
 
     func isShown(at seconds: Double) -> Bool {
         seconds >= start - Self.clockSlack && seconds < (end ?? .infinity) - Self.clockSlack
+    }
+
+    /// The same layer on a clip that starts `lead` seconds into the finished video. Never before the clip.
+    func later(by lead: Double) -> VideoLayer {
+        VideoLayer(imageUri: imageUri, center: center, width: width, rotationDegrees: rotationDegrees,
+                   start: max(0, start) + lead, end: end.map { $0 + lead })
+    }
+}
+
+/// A picture that fills the frame before the clip starts. It adds its time to the video.
+struct VideoOpening {
+    static let longest = 10.0
+
+    let imageUri: String
+    let seconds: Double
+
+    func length() throws -> CMTime {
+        guard seconds.isFinite, seconds > 0, seconds <= Self.longest else {
+            throw VideoCutError.layer("The opening cannot be \(seconds) seconds long")
+        }
+        return CMTime(seconds: seconds, preferredTimescale: 60_000)
+    }
+
+    fileprivate var layer: VideoLayer {
+        VideoLayer(imageUri: imageUri, center: CGPoint(x: 0.5, y: 0.5), width: 1, rotationDegrees: 0,
+                   start: 0, end: seconds, coversFrame: true)
     }
 }
 
@@ -81,16 +111,17 @@ final class LayerPainter: @unchecked Sendable {
     private var painted: (shown: [Int], picture: CVPixelBuffer)?
 
     /// Decodes every picture once, so a missing or broken one stops the cut before it starts.
-    init(_ layers: [VideoLayer], frame: CGSize, roots: [URL]) throws {
+    init(_ layers: [VideoLayer], opening: VideoOpening? = nil, frame: CGSize, roots: [URL]) throws {
         self.frame = frame
-        placed = try layers.map { layer in
+        placed = try (layers + (opening.map { [$0.layer] } ?? [])).map { layer in
             guard let file = try? VideoCutJob.localFile(layer.imageUri, inside: roots),
                   Self.isWholePNG(file), let source = CGImageSourceCreateWithURL(file as CFURL, nil),
                   let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                   let across = facts[kCGImagePropertyPixelWidth] as? CGFloat,
                   let down = facts[kCGImagePropertyPixelHeight] as? CGFloat, across > 0, down > 0
             else { throw Self.unreadable(layer) }
-            let width = max(1, (frame.width * layer.width).rounded())
+            let wanted: CGFloat = layer.coversFrame ? min(frame.width, frame.height * across / down) : frame.width * layer.width
+            let width = max(1, wanted.rounded())
             return Placed(layer: layer, source: source, size: CGSize(width: width, height: max(1, (width * down / across).rounded())))
         }
         decoded.totalCostLimit = Self.memoryLimit
@@ -127,6 +158,10 @@ final class LayerPainter: @unchecked Sendable {
         canvas.interpolationQuality = .high
         for index in shown {
             let (layer, size) = (placed[index].layer, placed[index].size)
+            if layer.coversFrame {
+                canvas.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+                canvas.fill(CGRect(origin: .zero, size: frame))
+            }
             canvas.saveGState()
             // Core Graphics counts up from the bottom, where a positive angle turns anticlockwise.
             canvas.translateBy(x: layer.center.x * frame.width, y: (1 - layer.center.y) * frame.height)
