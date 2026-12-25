@@ -4,6 +4,7 @@ import { drawingOf, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoCutError } from '../../../modules/video-cut/src';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { releaseClip } from '../temporary-share-image';
+import { COPY_MAX_BYTES } from '../video-post/smaller-copy';
 import { cutWithDrawing, takePicture } from './exporter';
 
 /** No edge of a picture may be longer than this. The exporter makes a smaller one larger again. */
@@ -65,7 +66,13 @@ export async function drawClip({
     }
     const { startMs, endMs } = edit.trim;
     const { uri } = await cutWithDrawing(
-      { sourceUri, startSeconds: startMs / 1000, endSeconds: endMs / 1000, muted: edit.muted },
+      {
+        sourceUri,
+        startSeconds: startMs / 1000,
+        endSeconds: endMs / 1000,
+        muted: edit.muted,
+        maxBytes: COPY_MAX_BYTES,
+      },
       drawing,
       pictures,
       { signal: stopping.signal, onProgress },

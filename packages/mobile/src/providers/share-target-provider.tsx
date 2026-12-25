@@ -8,6 +8,9 @@ import { reportHandledError } from '../lib/error-reporting';
 import { useShareIntent, type ShareIntent } from 'expo-share-intent';
 import { useTranslation } from 'react-i18next';
 import { isBetaVideoUrl } from '@boardsesh/shared-schema';
+import { useOpenSharedVideo } from '../components/share-video/use-open-shared-video';
+import { incomingVideo } from '../lib/share-video/incoming-video';
+import { receiveVideo } from '../lib/share-video/receive-video';
 import { useAuth } from './auth-provider';
 import { HighlightShareProvider } from './highlight-share-provider';
 import { useToast } from './toast-provider';
@@ -52,7 +55,7 @@ export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'tex
  * Share-target receiver for the beta-video flow. Reads links shared into the app
  * from another app's share sheet (Instagram / TikTok) via expo-share-intent and
  * routes to the /share-beta picker. Attaching happens on that screen — this
- * provider never writes.
+ * provider never writes. A video goes to "Which climb?" (/share-video) instead.
  *
  * Auth survival mirrors DeepLinkProvider: a link that arrives while signed out is
  * stashed in AsyncStorage and replayed once `useAuth().isAuthenticated` flips
@@ -79,6 +82,8 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
   // without resubscribing on every auth change.
   const isAuthenticatedRef = useRef(isAuthenticated);
   isAuthenticatedRef.current = isAuthenticated;
+
+  useOpenSharedVideo();
 
   const navigateToShare = useCallback(
     (link: string) => {
@@ -125,6 +130,12 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
   // false, so this effect short-circuits on the next run rather than looping.
   useEffect(() => {
     if (!hasShareIntent) {
+      return;
+    }
+    const video = incomingVideo(shareIntent.files);
+    if (video) {
+      resetShareIntent();
+      receiveVideo(video, isAuthenticatedRef.current);
       return;
     }
     const link = extractSharedLink(shareIntent);

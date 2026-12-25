@@ -41,14 +41,16 @@ describe('the ways to the queues', () => {
     cleanup();
     app.canReviewSpray = true;
     render(<ModerationQueueLinks />);
-    expect(screen.queryByRole('button', { name: 'Reported videos' })).toBeNull();
+    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Spraywall reports']);
   });
 
-  it('open the reported videos for an admin', () => {
+  it('open the reported videos and the reported climbers for an admin', () => {
     app.isAdmin = true;
     render(<ModerationQueueLinks />);
-    fireEvent.click(screen.getByRole('button', { name: 'Reported videos' }));
-    expect(app.pushed).toEqual(['/moderation/videos']);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map(({ textContent }) => textContent)).toEqual(['Reported videos', 'Reported climbers']);
+    buttons.forEach((button) => fireEvent.click(button));
+    expect(app.pushed).toEqual(['/moderation/videos', '/moderation/climbers']);
   });
 });
 

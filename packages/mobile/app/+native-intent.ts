@@ -9,7 +9,8 @@ import { isShortLinkHost, shortLinkRoute } from '../src/lib/routing/short-link-r
 // dataUrl=<key>` URL; without this redirect Expo Router treats that as an
 // unmatched route and shows +not-found. Send it to the home route — the
 // ShareTargetProvider then reads the shared link from the native module and
-// routes on to /share-beta after auth + URL validation. Android delivers shares
+// routes on to /share-beta after auth + URL validation, or to /share-video for a
+// video. Android delivers shares
 // through an ACTION_SEND intent (no deep-link path), so it falls through here
 // unchanged and the provider handles it the same way.
 

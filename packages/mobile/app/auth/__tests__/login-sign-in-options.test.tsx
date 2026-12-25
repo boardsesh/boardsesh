@@ -44,6 +44,9 @@ vi.mock('../../../src/providers/auth-provider', () => ({
   useAuth: () => ({ signInWithCredentials: auth.signInWithCredentials }),
 }));
 vi.mock('../../../src/lib/error-reporting', () => ({ reportError: vi.fn() }));
+vi.mock('../../../src/components/share-video/WaitingVideoLine', () => ({
+  WaitingVideoLine: () => createElement('p', null, 'a video is waiting'),
+}));
 vi.mock('../../../src/hooks/use-native-oauth-sign-in', () => ({
   useNativeOAuthSignIn: ({ setError }: { setError: (message: string | null) => void }) => {
     oauth.setError = setError;
@@ -137,12 +140,14 @@ describe('LoginScreen layout', () => {
 
     const headline = screen.getByText('nativeStart.tagline');
     const detail = screen.getByText('nativeStart.taglineDetail');
+    const waitingVideo = screen.getByText('a video is waiting');
     const oauthButtons = screen.getByTestId('oauth-buttons');
     const divider = screen.getByText('nativeStart.orUseEmail');
     const emailForm = screen.getByTestId('email-form');
 
     expect(isBefore(headline, detail)).toBe(true);
-    expect(isBefore(detail, oauthButtons)).toBe(true);
+    expect(isBefore(detail, waitingVideo)).toBe(true);
+    expect(isBefore(waitingVideo, oauthButtons)).toBe(true);
     expect(isBefore(oauthButtons, divider)).toBe(true);
     expect(isBefore(divider, emailForm)).toBe(true);
     expect(screen.queryByText('nativeStart.orContinueWith')).toBeNull();

@@ -18,6 +18,7 @@ import { sprayClimbVisibilityCondition, sprayReferenceVisibilityCondition } from
 import { readableSocialEntityIds } from './entity-read-access';
 import { GraphQLError } from 'graphql';
 import { validateEntityExists } from './entity-validation';
+import { requireAllowedWords } from '../../../services/comment-filter';
 import { lockReferencedClimb } from '../climbs/spray-climb-lock';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
 import { publishSocialEvent } from '../../../events/index';
@@ -437,6 +438,25 @@ export const socialCommentQueries = {
  */
 type CommentExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
+/** The name and picture a comment shows for whoever wrote it. */
+async function loadCommentAuthor(executor: CommentExecutor, userId: string) {
+  const [user] = await executor
+    .select({
+      name: dbSchema.users.name,
+      image: dbSchema.users.image,
+      displayName: dbSchema.userProfiles.displayName,
+      avatarUrl: dbSchema.userProfiles.avatarUrl,
+    })
+    .from(dbSchema.users)
+    .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
+    .where(eq(dbSchema.users.id, userId))
+    .limit(1);
+  return {
+    userDisplayName: user?.displayName || user?.name || undefined,
+    userAvatarUrl: user?.avatarUrl || user?.image || undefined,
+  };
+}
+
 /**
  * Write one comment row and shape it the way every comment reader expects: the
  * author's display name and avatar resolved, counters at zero, timestamps as
@@ -445,7 +465,8 @@ type CommentExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * Deliberately does no validation, no rate limiting and publishes nothing — the
  * caller owns those, because they differ by surface. `addComment` validates the
  * entity and the parent and announces a `comment.created`; `reportClimb` has
- * already validated its proposal and stays out of the activity feed.
+ * already validated its proposal and stays out of the activity feed. The reason
+ * in a report may quote the words it is about, so the word filter is not here.
  */
 export async function insertComment(params: {
   userId: string;
@@ -480,24 +501,12 @@ export async function insertComment(params: {
     })
     .returning();
 
-  // Fetch user info
-  const [user] = await executor
-    .select({
-      name: dbSchema.users.name,
-      image: dbSchema.users.image,
-      displayName: dbSchema.userProfiles.displayName,
-      avatarUrl: dbSchema.userProfiles.avatarUrl,
-    })
-    .from(dbSchema.users)
-    .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
-    .where(eq(dbSchema.users.id, userId))
-    .limit(1);
+  const author = await loadCommentAuthor(executor, userId);
 
   return {
     uuid: inserted.uuid,
     userId: inserted.userId,
-    userDisplayName: user?.displayName || user?.name || undefined,
-    userAvatarUrl: user?.avatarUrl || user?.image || undefined,
+    ...author,
     entityType: inserted.entityType,
     entityId: inserted.entityId,
     parentCommentUuid: parentCommentUuid || null,
@@ -537,6 +546,7 @@ export const socialCommentMutations = {
 
     const validated = validateInput(AddCommentInputSchema, input, 'input');
     const { entityType, entityId, parentCommentUuid, body } = validated;
+    requireAllowedWords(body);
     const userId = ctx.userId!;
 
     await validateEntityExists(entityType, entityId, userId);
@@ -674,6 +684,7 @@ export const socialCommentMutations = {
 
     const validated = validateInput(UpdateCommentInputSchema, input, 'input');
     const { commentUuid, body } = validated;
+    requireAllowedWords(body);
     const userId = ctx.userId!;
 
     const [comment] = await db.select().from(dbSchema.comments).where(eq(dbSchema.comments.uuid, commentUuid)).limit(1);
@@ -706,18 +717,7 @@ export const socialCommentMutations = {
       return updatedComments;
     });
 
-    // Fetch enriched data for the response
-    const [user] = await db
-      .select({
-        name: dbSchema.users.name,
-        image: dbSchema.users.image,
-        displayName: dbSchema.userProfiles.displayName,
-        avatarUrl: dbSchema.userProfiles.avatarUrl,
-      })
-      .from(dbSchema.users)
-      .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
-      .where(eq(dbSchema.users.id, userId))
-      .limit(1);
+    const author = await loadCommentAuthor(db, userId);
 
     // Fetch vote data from vote_counts
     const { upvotes, downvotes } = await getCommentVoteCounts(commentUuid);
@@ -765,8 +765,7 @@ export const socialCommentMutations = {
     const updateResult = {
       uuid: updated.uuid,
       userId: updated.userId,
-      userDisplayName: user?.displayName || user?.name || undefined,
-      userAvatarUrl: user?.avatarUrl || user?.image || undefined,
+      ...author,
       entityType: updated.entityType,
       entityId: updated.entityId,
       parentCommentUuid,

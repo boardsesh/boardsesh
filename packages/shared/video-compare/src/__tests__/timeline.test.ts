@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildAround,
   buildTimeline,
   cameraMoved,
   GHOST_AT_REST,
@@ -18,6 +19,17 @@ import {
 } from '../index';
 
 const move = (id: string, a: number, b: number, ghost = GHOST_AT_REST): LinedUpMove => ({ id, at: { a, b }, ghost });
+
+describe('buildAround', () => {
+  it('plays both through a match without a stop, as far as both videos go', () => {
+    const middle = buildAround({ a: 20, b: 30 }, { a: 6, b: 9 }, 1);
+    expect(middle).toMatchObject({ total: 2, dots: [1], legs: [{ from: { a: 5, b: 8 }, to: { a: 7, b: 10 } }] });
+    const early = buildAround({ a: 20, b: 30 }, { a: 0.5, b: 9 }, 1);
+    expect(early.legs).toMatchObject([{ from: { a: 0, b: 8.5 }, to: { a: 1.5, b: 10 } }]);
+    const late = buildAround({ a: 20, b: 30 }, { a: 6, b: 29.75 }, 1);
+    expect(late.legs).toMatchObject([{ from: { a: 5, b: 28.75 }, to: { a: 6.25, b: 30 } }]);
+  });
+});
 
 describe('buildTimeline', () => {
   it('starts both videos together when nothing is lined up', () => {

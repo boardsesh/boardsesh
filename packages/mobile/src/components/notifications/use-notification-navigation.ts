@@ -72,6 +72,7 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  * - A notice about the climber's own video opens that video, on why it is off
  *   the climb when it is. One about a video they reported opens the climb: that
  *   video is never on their screens again.
+ * - `climber_report_answered` opens the profile of the climber they reported.
  * - everything climb-bearing opens the climb.
  *
  * Two rows are deliberately coarser than they look:
@@ -234,6 +235,13 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
           );
         } else {
           router.push('/boards');
+        }
+        return;
+      }
+
+      if (notification.type === 'climber_report_answered') {
+        if (notification.entityId) {
+          router.push({ pathname: '/users/[userId]', params: { userId: notification.entityId } });
         }
         return;
       }

@@ -51,4 +51,16 @@ export const fullScreenCovers = [
       ...createClimbRouteAnimation(),
     })}
   />,
+  // "Which climb?" for a video that another app shared. The Post screen opens over it, so the two are
+  // presented the same way.
+  <Stack.Screen
+    key="share-video"
+    name="share-video"
+    options={() => ({
+      presentation: createClimbUsesModalCard() ? 'modal' : 'transparentModal',
+      headerShown: false,
+      gestureEnabled: false,
+      ...createClimbRouteAnimation(),
+    })}
+  />,
 ];

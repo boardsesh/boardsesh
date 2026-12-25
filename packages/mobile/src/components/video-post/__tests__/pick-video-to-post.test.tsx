@@ -118,10 +118,12 @@ describe('usePickVideoToPost', () => {
     expect([phone.discarded, phone.questions, result.current.picking]).toEqual([[], [], false]);
   });
 
-  it('does nothing when the climber picks nothing', async () => {
-    phone.picks = [[]];
-    await pick();
-    expect([phone.opened, phone.questions]).toEqual([[], []]);
+  it('does nothing when nothing comes from the picker, and opens it again when they ask', async () => {
+    phone.picks = [[], [asset('good.mov')]];
+    const result = await pick();
+    expect([phone.opened, phone.questions, result.current.picking]).toEqual([[], [], false]);
+    await act(() => result.current.pick(target));
+    expect(phone.opened).toHaveLength(1);
   });
 
   it('says no to more than 250 MB on a build that can not cut, and offers the picker again', async () => {
