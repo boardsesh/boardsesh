@@ -5,6 +5,7 @@ import { allowAnalytics, app } from './fake-app';
 import { list } from './fake-list';
 import { settled, startOver } from './watching';
 
+import { takenDown } from '../../../dev/fixtures/videos';
 import { post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
@@ -105,13 +106,16 @@ describe('a look', () => {
     const { unmount } = await open();
     await starts(0);
     runs(0, 2);
-    // A glance at the notifications is the same look.
+    // A glance at the notifications is the same look, though the app then asks for their answer again.
     goes('inactive');
     goes('active');
+    act(() => allowAnalytics(undefined));
+    act(() => allowAnalytics('first'));
     expect(looks()).toEqual([]);
     goes('inactive');
     goes('background');
-    expect([looks().length, app.flushes]).toEqual([1, 1]);
+    expect(looks()).toMatchObject([{ watchedMs: 2000 }]);
+    expect(app.flushes).toBe(1);
     goes('active');
     unmount();
     expect(looks()).toHaveLength(1);
@@ -152,6 +156,14 @@ describe('nothing is said about', () => {
     expect(looks()).toEqual([]);
   });
 
+  it('a video of somebody else that is not there for everybody', async () => {
+    const { unmount } = await open([{ ...videos[0], stage: takenDown('CHECKING') }]);
+    await starts(0);
+    runs(0, 3);
+    unmount();
+    expect(looks()).toEqual([]);
+  });
+
   it('a video an admin checks', async () => {
     const { unmount } = await open(videos.slice(0, 1), {
       list: undefined,
@@ -167,9 +179,9 @@ describe('nothing is said about', () => {
     const { unmount } = await open();
     await starts(0);
     runs(0, 2);
-    act(() => allowAnalytics(false));
+    act(() => allowAnalytics(null));
     // On again before it ends doesn't cover what came before.
-    act(() => allowAnalytics(true));
+    act(() => allowAnalytics('second'));
     runs(0, 2);
     unmount();
     expect(looks()).toEqual([{ id: 'video-1', watchedAt: expect.any(String) }]);

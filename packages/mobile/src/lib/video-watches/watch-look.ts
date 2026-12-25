@@ -15,15 +15,15 @@ type OpenLook = {
   isSlowed: boolean;
   openedClimb: boolean;
   putOnBoard: boolean;
-  /** Whether how they watch may be kept. False from the first moment they don't allow it. */
-  mayTell: boolean;
+  /** The Allow this look started under. Null from the first moment there is none, or another one. */
+  allow: string | null;
   forgetConsent: () => void;
 };
 
 export type WatchLookIO = {
   now: () => number;
-  /** Whether they allow analytics on this phone right now, by their own answer. */
-  mayTellHow: () => boolean;
+  /** The Allow under which how they watch may be kept now. Null when it may not, undefined when nobody knows yet. */
+  detailAllow: () => string | null | undefined;
   /** Calls when that may have changed. */
   onConsent: (listener: () => void) => () => void;
   keep: (look: Look, generation: number) => void;
@@ -93,7 +93,7 @@ export class WatchLook {
     const look: Look = { id: armed.videoId, watchedAt: new Date(this.io.now()).toISOString() };
     const { furthest, watched, replays, isSlowed: slowedDown, openedClimb, putOnBoard } = open;
     this.io.keep(
-      open.mayTell && this.io.mayTellHow()
+      open.allow !== null && this.io.detailAllow() === open.allow
         ? {
             ...look,
             furthestMs: Math.round(furthest * 1000),
@@ -116,10 +116,14 @@ export class WatchLook {
       isSlowed: false,
       openedClimb: false,
       putOnBoard: false,
-      mayTell: this.io.mayTellHow(),
-      // Off and on again during a look is still off for this look.
+      allow: this.io.detailAllow() ?? null,
+      // Off and on again during a look is still off for this look. Not known is neither: a glance at the
+      // notifications has the app ask for their answer again, and `end` wants to know it.
       forgetConsent: this.io.onConsent(() => {
-        open.mayTell &&= this.io.mayTellHow();
+        const now = this.io.detailAllow();
+        if (now !== undefined && now !== open.allow) {
+          open.allow = null;
+        }
       }),
     };
     return open;

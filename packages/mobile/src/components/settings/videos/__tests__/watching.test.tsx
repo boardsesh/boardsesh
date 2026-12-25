@@ -43,14 +43,14 @@ vi.mock('../../../../lib/video-watches/video-watches', () => ({
     setOff: (isOff: boolean) => app.happened.push(isOff ? 'phone off' : 'phone on'),
     empty: () => app.happened.push('phone empty'),
   },
-}));
-vi.mock('../../../../lib/video-watches/watch-requests', () => ({
-  watchHistory: async () => {
+  askWatchHistory: async () => {
     if (app.isDown) {
       throw new Error('no answer');
     }
     return { ...app.server };
   },
+}));
+vi.mock('../../../../lib/video-watches/watch-requests', () => ({
   setWatchHistory: async (isOn: boolean) => {
     await reach(isOn ? 'on' : 'off');
     app.server = { ...app.server, isOn };

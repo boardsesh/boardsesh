@@ -111,16 +111,23 @@ for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber
   for every try.
 - **Not counted:** their own videos, one an admin opens from a report, one that is not there for everybody, and anybody
   who is signed out.
-- **How they watched** goes along only while they allow analytics on this phone by their own answer: how far, how long,
-  replays, slower than 1×, **Open climb** and **Put on board**. Not allowed at any moment of a look means none of it for
-  that look, also when they allow it again. Saying no strips it from the looks that still wait on the phone.
+- **How they watched** goes along only under an Allow of their own to a text that named it: how far, how long, replays,
+  slower than 1×, **Open climb** and **Put on board**. Without one that never gets into the phone's list, so it isn't
+  sent either. The "on" outside the regions where we ask is not an Allow.
+- **Which text that was**, only the account knows. The app asks `videoWatchDetail` when it starts, after every change of
+  their answer, and again on coming back or finding a signal when there was no reply. The reply counts for that account,
+  sign-in and Allow only. No reply counts as no, also from a server that is too old to say. An Allow given on this phone
+  to the new text counts at once (`watch-detail.ts`).
+- **The whole look, or nothing.** Not allowed at any moment of a look means none of it for that look, also when they
+  allow it again. Coming back from a glance the app asks for their answer again and doesn't know it for a moment. That
+  is no "No", but a look that ends right then loses how they watched. A "No" strips it from the looks that still wait.
 - **It costs no render.** `WatchLook` is a plain object that adds up what the player already reports 20 times a second.
   How far and how long come from the video's own clock, so the phone's can jump.
 - **Waiting for a signal.** Looks wait on the phone, 100 at most, for one account. They go 10 seconds after a look, 50
   at a time, and also when the app goes to the background, comes back or finds a signal. A look leaves the phone's list
   once the server has it. Signing out, Clear and the switch empty the list and stop a request that is on its way.
 - **A failed send is silent.** No message, and never an error report: the error of a request carries all that was sent.
-  `reportError` drops it by the name of the mutation.
+  `reportError` drops it by the name of the mutation. A failed switch or Clear does get a message, and no report either.
 
 **Settings › Videos** has **Remember what I watched** and **Clear what I watched**, for whoever can watch. Off clears
 too, and the question before it says so. The line under them says what is kept for this account now: which videos and

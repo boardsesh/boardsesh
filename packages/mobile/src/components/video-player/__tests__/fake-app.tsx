@@ -85,14 +85,14 @@ const untouched = () => ({
   /** How often it was told to send that without waiting. */
   flushes: 0,
   clock: Date.parse('2026-12-25T18:00:00.000Z'),
-  /** Whether they allow analytics on this phone. */
-  mayTellHow: true,
+  /** The Allow under which how they watch may be kept. Null for none, undefined while nobody knows. */
+  detailAllow: 'first' as string | null | undefined,
 });
 
 const consent = new Set<() => void>();
-/** They turn analytics on or off, wherever they are. */
-export const allowAnalytics = (isAllowed: boolean) => {
-  app.mayTellHow = isAllowed;
+/** They turn analytics on or off, wherever they are, or this phone asks for their answer again. */
+export const allowAnalytics = (allow: string | null | undefined) => {
+  app.detailAllow = allow;
   consent.forEach((listener) => listener());
 };
 
@@ -344,7 +344,7 @@ export const modules = {
     createWatchLook: () =>
       new WatchLook({
         now: () => app.clock,
-        mayTellHow: () => app.mayTellHow,
+        detailAllow: () => app.detailAllow,
         onConsent: (listener) => {
           consent.add(listener);
           return () => consent.delete(listener);
