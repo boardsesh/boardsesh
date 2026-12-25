@@ -9,6 +9,13 @@ import { MAX_BYTES } from './video-post';
 
 /** Below this, sending the picked video is quicker than waiting for a copy. */
 export const COPY_OVER_BYTES = 100 * 1024 * 1024;
+/**
+ * What any copy may weigh, for Boardsesh and for Instagram: the one that goes up is also the one that goes to
+ * Reels. On an iPhone it gets there through the clipboard, and Meta asks for less than 50 MB. An encoder can
+ * end up a little over what it was asked for, so it is asked for less. Without a limit a minute came to 120 MB
+ * and more.
+ */
+export const COPY_MAX_BYTES = 45_000_000;
 
 type ClipToPost = {
   uri: string;
@@ -62,7 +69,13 @@ export async function makeSmallerCopy(
     return null;
   }
   const { trim, muted } = clip.edit;
-  const request = { sourceUri: clip.uri, startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted };
+  const request = {
+    sourceUri: clip.uri,
+    startSeconds: trim.startMs / 1000,
+    endSeconds: trim.endMs / 1000,
+    muted,
+    maxBytes: COPY_MAX_BYTES,
+  };
   let tookMs = 0;
   /** Only the last go counts: not the time they were away. */
   const timed: CutterIO['cut'] = async (...cut) => {

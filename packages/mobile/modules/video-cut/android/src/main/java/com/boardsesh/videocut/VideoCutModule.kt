@@ -38,8 +38,13 @@ internal class LayerRecord : Record {
     fun toLayer() = VideoLayer(imageUri, centerX, centerY, width, rotationDegrees, startSeconds, endSeconds)
 }
 
+private class ReservedCut {
+    val job = Job()
+    @Volatile var maxBytes: Long? = null
+}
+
 class VideoCutModule : Module() {
-    private val jobs = ConcurrentHashMap<String, Job>()
+    private val cuts = ConcurrentHashMap<String, ReservedCut>()
 
     override fun definition() = ModuleDefinition {
         Name("BoardseshVideoCut")
@@ -49,8 +54,14 @@ class VideoCutModule : Module() {
         // Synchronous, so a cut can be cancelled before its async call has started.
         Function("reserveCut") {
             val id = UUID.randomUUID().toString()
-            jobs[id] = Job()
+            cuts[id] = ReservedCut()
             id
+        }
+
+        // Before `cut` or `edit`. Its own function and not one more argument for those: a build that
+        // doesn't know the limit refuses the argument, while JS can see that this function is missing.
+        Function("limitCut") { id: String, maxBytes: Long ->
+            cuts[id]?.maxBytes = maxBytes
         }
 
         AsyncFunction("cut") Coroutine { id: String, sourceUri: String, start: Double, end: Double, muted: Boolean ->
@@ -71,26 +82,27 @@ class VideoCutModule : Module() {
 
         // Safe for an id that has finished: it only drops the reservation.
         Function("cancelCut") { id: String ->
-            jobs.remove(id)?.cancel()
+            cuts.remove(id)?.job?.cancel()
             Unit
         }
 
         OnDestroy {
-            jobs.keys.toList().forEach { jobs.remove(it)?.cancel() }
+            cuts.keys.toList().forEach { cuts.remove(it)?.job?.cancel() }
         }
     }
 
     private suspend fun cut(
         id: String, sourceUri: String, start: Double, end: Double, muted: Boolean, edit: VideoEdit
     ): Map<String, Any> {
-        val job = jobs[id] ?: throw cancelledError()
+        val reserved = cuts[id] ?: throw cancelledError()
+        val job = reserved.job
         val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
         val output = File(context.cacheDir, "video-cut/${UUID.randomUUID()}.mp4")
         try {
             val cut = withContext(job) {
                 val source = localFile(sourceUri, ownFolders(context))
                 output.parentFile?.mkdirs()
-                VideoCutter(context).cut(source, output, start, end, muted, edit) { fraction ->
+                VideoCutter(context).cut(source, output, start, end, muted, edit, reserved.maxBytes) { fraction ->
                     sendEvent("onCutProgress", mapOf("id" to id, "fraction" to fraction))
                 }
             }
@@ -105,7 +117,7 @@ class VideoCutModule : Module() {
             output.delete()
             throw if (failure is CancellationException || job.isCancelled) cancelledError() else cutError(failure)
         } finally {
-            jobs.remove(id)
+            cuts.remove(id)
         }
     }
 
