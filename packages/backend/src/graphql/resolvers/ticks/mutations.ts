@@ -27,10 +27,9 @@ import { queueBoardStatsPublish } from '../board-presence/stats';
 import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
-import { validateAndEnrichBetaLinkInsert, type BetaLinkInsertPlan } from './beta-link-insert';
+import { describeNewBetaLink, validateAndEnrichBetaLinkInsert, type BetaLinkInsertPlan } from './beta-link-insert';
 import { deleteTickSocialRows } from './tick-social-cleanup';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
-import { getInstagramMediaId } from '../../../lib/instagram-meta';
 import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
 import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
 import { resolveClimbCatalogPresence } from '../../../db/queries/climbs';
@@ -1163,6 +1162,10 @@ export const tickMutations = {
         // First, before any row lock: the climber's tick lock, so the grouping below
         // sees an import's ticks rather than racing it (docs/data/inferred-sessions.md).
         await lockTicksForLiveSave(tx, userId);
+        const newLink =
+          attachedVideoUrl && betaPlan.action === 'insert'
+            ? await describeNewBetaLink(tx, { ...validatedInput, climbUuid, link: attachedVideoUrl }, betaPlan, 'skip')
+            : null;
         // A spray climb can be hard-deleted by its setter while nobody has
         // logged it (`deleteClimb`, #5960). The visibility check above ran
         // outside this transaction, so it cannot stop a delete committing
@@ -1335,25 +1338,20 @@ export const tickMutations = {
         }
 
         // Attach the video URL as community beta for this climb if the user
-        // provided one on a successful ascent and the helper said to insert
+        // provided one on a successful ascent and the helpers said to insert
         // (i.e. it wasn't a same-climb dup we silently skipped). The
         // (boardType, climbUuid, link) PK makes re-submission idempotent.
-        if (attachedVideoUrl && betaPlan.action === 'insert') {
+        if (newLink) {
           await tx
             .insert(dbSchema.boardBetaLinks)
             .values({
               boardType: validatedInput.boardType,
               climbUuid,
-              link: attachedVideoUrl,
-              shortcode: getInstagramMediaId(attachedVideoUrl),
-              videoIdentity: betaLinkIdentity(attachedVideoUrl),
+              ...newLink,
               tickUuid: createdTick.uuid,
               boardId: createdTick.boardId,
               // Open the beta video at the angle where the climber logged it.
               angle: validatedInput.angle,
-              isListed: true,
-              thumbnail: betaPlan.thumbnail,
-              foreignUsername: betaPlan.foreignUsername,
               createdAt: now,
               createdByUserId: userId,
             })
@@ -1509,6 +1507,7 @@ export const tickMutations = {
     try {
       await retryTickMutationOnChangedSurface(() =>
         db.transaction(async (tx) => {
+          const newLink = await describeNewBetaLink(tx, { ...validated, link: normalizedLink }, betaPlan, 'throw');
           // The validation fetch deliberately held no database locks. Its tick
           // may now belong to the merge survivor, so derive the context again.
           let tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
@@ -1542,15 +1541,10 @@ export const tickMutations = {
             .values({
               boardType: validated.boardType,
               climbUuid: validated.climbUuid,
-              link: normalizedLink,
-              shortcode: getInstagramMediaId(normalizedLink),
-              videoIdentity: betaLinkIdentity(normalizedLink),
+              ...newLink,
               tickUuid: tickContext.tickUuid,
               boardId: tickContext.boardId,
               angle: tickContext.angle,
-              isListed: true,
-              thumbnail: betaPlan.thumbnail,
-              foreignUsername: betaPlan.foreignUsername,
               createdAt: now,
               createdByUserId: userId,
             })

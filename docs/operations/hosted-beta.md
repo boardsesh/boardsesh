@@ -595,9 +595,10 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
   links. **Try again** asks for those.
 - **Messages** are dialogs, not toasts: on iOS a toast draws behind the player.
 
-Not there yet: reporting a profile ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
+Not in the app yet: reporting a profile ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
 Instagram or TikTok link on a climb ([#9124](https://github.com/boardsesh/boardsesh/issues/9124)). The server
-has no way to take either one. Settle both before posting opens to everybody.
+takes both, see [climbers](../product/climber-reports.md) and [links](../product/beta-link-reports.md). Settle both
+before posting opens to everybody.
 
 The states are in `VideoTrust.stories.tsx`, `BlockedClimbers.stories.tsx` and `VideoReports.stories.tsx`:
 `vp run mobile:ios-shots -- --story video-trust--report`, `--story blocked-climbers--list` and

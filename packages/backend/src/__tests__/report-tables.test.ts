@@ -157,6 +157,6 @@ describe('lockAccounts', () => {
   });
 
   it('has nothing to do for nobody', async () => {
-    await expect(db.transaction((tx) => lockAccounts(tx, [null, undefined]))).resolves.toBeUndefined();
+    await expect(db.transaction((tx) => lockAccounts(tx, [null, undefined]))).resolves.toEqual(new Set());
   });
 });

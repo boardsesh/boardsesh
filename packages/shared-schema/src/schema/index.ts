@@ -37,6 +37,7 @@ import { hostedBetaTypeDefs } from './hosted-beta';
 import { climbVideosTypeDefs } from './climb-videos';
 import { climbVideoReportsTypeDefs } from './climb-video-reports';
 import { climberReportsTypeDefs } from './climber-reports';
+import { betaLinkReportsTypeDefs } from './beta-link-reports';
 import { reportNoticesTypeDefs } from './report-notices';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
@@ -108,6 +109,7 @@ export const typeDefs = [
   climbVideosTypeDefs,
   climbVideoReportsTypeDefs,
   climberReportsTypeDefs,
+  betaLinkReportsTypeDefs,
   reportNoticesTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,

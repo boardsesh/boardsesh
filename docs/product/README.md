@@ -20,6 +20,7 @@ a production rollout or a physical-device result.
 
 | Document | Path |
 | --- | --- |
+| [Reporting a beta link](beta-link-reports.md) | `beta-link-reports.md` |
 | [Blocking another climber](blocking.md) | `blocking.md` |
 | [Climb list rows](climb-list-rows.md) | `climb-list-rows.md` |
 | [Climb lists, the player and the queue](climb-lists-and-queue.md) | `climb-lists-and-queue.md` |
