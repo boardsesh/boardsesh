@@ -57,8 +57,11 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     generation,
     isDrawn: onTop === 'drawn',
   });
-  const { uri: keptUri, edit: keptEdit } = post ?? {};
-  const kept = useMemo(() => (keptUri && keptEdit ? { uri: keptUri, edit: keptEdit } : null), [keptUri, keptEdit]);
+  const { uri: keptUri, edit: keptEdit, isCut = false } = post ?? {};
+  const kept = useMemo(
+    () => (keptUri && keptEdit ? { uri: keptUri, edit: keptEdit, isCut } : null),
+    [keptUri, keptEdit, isCut],
+  );
   const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,

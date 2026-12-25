@@ -389,7 +389,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
 
   return {
     setOwner,
-    async post({ uri, climb, edit, clipMs }) {
+    async post({ uri, climb, edit, clipMs, isCut }) {
       const poster = owner;
       if (poster === null) {
         throw new PostNotQueued('signed-out');
@@ -411,6 +411,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
           clipMs,
           file,
           bytes,
+          isCut,
           stage: { kind: 'copying' },
           percent: 0,
           landed: 0,

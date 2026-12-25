@@ -5,7 +5,7 @@ import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { isCopiedSmaller } from '../../lib/video-post/phone-copy';
 import { PostNotQueued } from '../../lib/video-post/post-engine-io';
-import { NoSmallerCopy, type PickedClip } from '../../lib/video-post/smaller-copy';
+import { NoSmallerCopy, type ClipToSend, type PickedClip } from '../../lib/video-post/smaller-copy';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { dropVideoDraft, type VideoDraft } from './open-post-video';
 import { useSmallerCopy } from './use-smaller-copy';
@@ -72,8 +72,8 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
       setPosting(true);
       // Boardsesh never gets the stickers, not even as numbers.
       const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000 };
-      const send = (clip: Pick<PickedClip, 'uri' | 'edit' | 'clipMs'>) =>
-        videoPostActions.post({ uri: clip.uri, climb, edit: clip.edit, clipMs: clip.clipMs });
+      const send = (clip: Omit<ClipToSend, 'release'>) =>
+        videoPostActions.post({ uri: clip.uri, climb, edit: clip.edit, clipMs: clip.clipMs, isCut: clip.isCut });
       const sendSmaller = async () => {
         const copy = await make(picked);
         try {
@@ -83,7 +83,7 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
         }
       };
       flight.current = Promise.all([
-        isCopiedSmaller(bytes) ? sendSmaller() : send(picked),
+        isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
         readStill(player, edit),
       ]).then(
         ([id, still]) => {

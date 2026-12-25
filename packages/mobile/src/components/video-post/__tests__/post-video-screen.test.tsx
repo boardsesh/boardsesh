@@ -146,6 +146,7 @@ const READY: ReelShare = {
   failure: null,
   hasOpened: false,
   share: vi.fn(),
+  making: null,
 };
 const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
   target: {

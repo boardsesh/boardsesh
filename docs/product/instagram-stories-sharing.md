@@ -75,7 +75,8 @@ On Android or when you choose **None**, Boardsesh copies the caption when you op
 
 Climbers who can post a video to a climb get **Share to Reels** right after they tap Post, with the same
 video, the Board or Text sticker, and the caption to copy. On an iPhone the caption is copied after
-Instagram has opened, for the reason above. See
+Instagram has opened, for the reason above. A large video that was made smaller to post is not cut a second time for
+Instagram. Any other copy that takes longer than a second shows how far it is. See
 [Posting a video from a climb](../operations/hosted-beta.md#posting-a-video-from-a-climb).
 
 ## Full-screen cards
@@ -146,7 +147,7 @@ The `BoardseshInstagramShare` module opens the Instagram editors. The app calls 
 
 For a Reel, Meta requires an app ID and media: a video on [iOS](https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram), or a video or image on [Android](https://developers.facebook.com/documentation/android/sharing-to-reels-instagram). The sticker is optional on both. Boardsesh always sends a video. Without a sticker, iOS leaves its item off the pasteboard and Android grants Instagram read access to the video alone.
 
-Store builds from before `openReel` don’t have the method. On those builds, and when Instagram isn’t installed, `isReelVideoAvailable()` returns false and `openReelVideo()` returns `unavailable` without opening anything. No screen sends a video on its own yet.
+Store builds from before `openReel` don’t have the method. On those builds, and when Instagram isn’t installed, `isReelVideoAvailable()` returns false and `openReelVideo()` returns `unavailable` without opening anything.
 
 The video and sticker must be files in the app cache. Meta asks for a video of 3 to 60 seconds, and recommends under 50 MB on iOS. The native methods don’t check either limit. On iOS the whole video is written to the clipboard and loaded into memory on the way, so a screen that sends one should bring it within those limits first.
 
@@ -157,11 +158,11 @@ Instagram can clear the iPhone clipboard while it imports a video, so a screen t
 `packages/mobile/modules/video-cut` writes a trimmed copy of a local video, so Instagram can receive the part the climber picked. The original file is never changed.
 
 - **Input.** A video in the app's cache or documents folder, plus a start and end in seconds. A link that leads out of those folders is refused.
-- **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but an app that is killed halfway, or right after handing a video over, leaves its file there. The next launch deletes what is over an hour old (`sweep-clip-leftovers.ts`).
+- **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but an app that is killed halfway, or right after handing a video over, leaves its file there. The next launch deletes what is over an hour old (`sweep-clip-leftovers.ts`). It does the same in `boardsesh-reel-clips`, where a cut that already went up is copied to for Instagram.
 - **Accuracy.** Every cut is re-encoded, so it starts and ends within one frame of the request. On Android it opens on the frame that was on screen at the start, and the sound can run up to 27 ms past the end because AAC comes in fixed blocks. Sound that starts before the picture or outlasts it is left out. That avoids black at either end, but the result can be shorter than asked for.
 - **Still parts.** When a cut ends on a frame that stays up, as in a screen recording, that frame is held to the end. A range that starts or lies inside such a still works too.
 - **HDR.** Clips become standard range. On Android this needs Android 10 and a graphics driver with `GL_EXT_YUV_target`. Without either, an HDR clip fails with `ERR_CUT`. The Android emulator has no such driver, so test HDR on a phone.
-- **Limits.** Keep the app open while cutting. iOS stops the export when the app goes to the background, which also ends in `ERR_CUT`. Clips above 60 frames a second keep their frame rate.
+- **Limits.** Keep the app open while cutting. iOS stops the export when the app goes to the background, which also ends in `ERR_CUT`. `cutVideoAgainWhenBack()` in `lib/video-post/phone-copy.ts` starts such a cut over once the app is back. Clips above 60 frames a second keep their frame rate.
 - **Older builds.** `isVideoCutAvailable()` is false in a browser and in binaries without the module. Hide the feature there.
 
 Android uses `androidx.media3:media3-transformer` at the version `expo-audio` pins. Gradle picks the newest media3 it finds for each library, so move them together or the app mixes versions. `video-cut-module.test.ts` checks this. The module adds four Android libraries, about 1.2 MB before shrinking.

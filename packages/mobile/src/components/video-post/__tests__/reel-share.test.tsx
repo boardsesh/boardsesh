@@ -27,6 +27,7 @@ const { phone } = vi.hoisted(() => ({
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v' }) }));
 vi.mock('../../../lib/analytics', () => ({ track: (...event: unknown[]) => phone.tracked.push(event) }));
+vi.mock('../../../lib/auth-store', () => ({}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../highlight-share/render-artwork', () => ({
   renderInstagramArtwork: ({ style }: { style: string }, _generation: number, signal: AbortSignal) => {
@@ -105,7 +106,7 @@ const target = {
 const opens = vi.fn();
 type Source = { edit?: VideoEdit; keptEdit?: VideoEdit; from?: VideoPostTarget };
 async function open({ edit = WHOLE, keptEdit = edit, from = target }: Source = {}) {
-  const kept = { uri: 'kept/one.mov', edit: keptEdit };
+  const kept = { uri: 'kept/one.mov', edit: keptEdit, isCut: false };
   const view = renderHook(() =>
     useReelShare({
       target: from,
@@ -223,7 +224,7 @@ describe('Share to Reels', () => {
     await share();
     await share();
     expect(phone.cuts).toEqual([
-      [{ sourceUri: 'picked.mov', startSeconds: 2, endSeconds: 18, muted: false }, { signal: expect.anything() }],
+      [{ sourceUri: 'picked.mov', startSeconds: 2, endSeconds: 18, muted: false }, expect.anything()],
     ]);
     expect(phone.opened).toMatchObject([{ videoUri: 'cache/cut.mp4' }, { videoUri: 'cache/cut.mp4' }]);
     expect(phone.released).toEqual([]);

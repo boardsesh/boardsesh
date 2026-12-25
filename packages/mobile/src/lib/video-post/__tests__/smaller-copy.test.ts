@@ -129,6 +129,7 @@ describe('a smaller copy', () => {
       uri: 'copy.mp4',
       clipMs: 44_980,
       edit: { trim: { startMs: 0, endMs: 44_980 }, muted: true, coverAtMs: 25_000 },
+      isCut: true,
     });
     expect(onProgress.mock.calls).toEqual([[0], [0.43]]);
     expect(phone.counted).toEqual([
@@ -149,7 +150,7 @@ describe('a smaller copy', () => {
     const copying = start(FITS);
     phone.goes[0].done();
     const copy = await copying;
-    expect(copy).toMatchObject({ uri: 'picked.mov', edit: EDIT, clipMs: 60_000 });
+    expect(copy).toMatchObject({ uri: 'picked.mov', edit: EDIT, clipMs: 60_000, isCut: false });
     expect([phone.discarded, outcomes(), phone.reported]).toEqual([['copy.mp4'], ['kept-original'], []]);
     // The picked file is not ours to delete here.
     copy?.release();
@@ -208,6 +209,7 @@ describe('when the climber is in another app', () => {
   it('starts over by itself once they are back, and only times that go', async () => {
     const copying = start();
     phone.goes[0].options.onProgress(0.8);
+    phone.now = 25_000;
     phone.turns(false);
     phone.goes[0].fail(cutError('ERR_CUT'));
     await settled();

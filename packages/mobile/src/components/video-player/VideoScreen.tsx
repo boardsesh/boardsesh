@@ -104,8 +104,8 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   const shareToReels = useCallback(() => {
     isHandedOver.current = false;
     if (post && !isLive) {
-      const { uri, edit, clipMs, bytes } = post;
-      setReel({ pickedUri: '', kept: { uri, edit }, edit, clipMs, bytes, release: () => {} });
+      const { uri, edit, clipMs, bytes, isCut } = post;
+      setReel({ pickedUri: '', kept: { uri, edit, isCut }, edit, clipMs, bytes, release: () => {} });
       return;
     }
     const clipMs = (seconds ?? 0) * 1000;

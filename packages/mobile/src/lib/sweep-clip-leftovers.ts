@@ -6,6 +6,8 @@ import { hasPickedVideos } from './picked-videos';
 const CLIP_FOLDERS = ['video-cut', 'view-snapshot'] as const;
 /** Where the phone's picker puts its copies. Photos for other screens lie there too, and stay. */
 const PICKER_FOLDER = 'ImagePicker';
+/** Where `temporary-share-image.ts` puts whole videos for Instagram, and downloads. All of it is ours. */
+const SHARED_FOLDER = 'boardsesh-reel-clips';
 const isVideo = ({ name }: CacheDirEntry) => /\.(mov|mp4|m4v)$/i.test(name);
 /** By then Instagram has long read a clip it was handed right before the app was closed. */
 const LEFTOVER_AFTER_MS = 60 * 60 * 1000;
@@ -34,5 +36,7 @@ export async function sweepClipLeftovers(): Promise<number> {
   // No screen gets its picked video back after a restart, so these are all left over, until one is picked.
   // From then on the age says nothing: an iPhone's copy can keep the date on which it was filmed.
   freedBytes += await sweepFolder(PICKER_FOLDER, (entry) => isVideo(entry) && !hasPickedVideos());
+  // The same goes here: a video picked for a sticker is moved to this folder, and keeps its date.
+  freedBytes += await sweepFolder(SHARED_FOLDER, () => !hasPickedVideos());
   return freedBytes;
 }

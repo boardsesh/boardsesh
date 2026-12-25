@@ -45,6 +45,7 @@ export const post = (changes: Partial<PostView> = {}): PostView => ({
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   bytes: 30 * 1024 * 1024,
+  isCut: false,
   status: UPLOADING,
   percent: 43,
   uri: 'file:///kept/video-1.mp4',

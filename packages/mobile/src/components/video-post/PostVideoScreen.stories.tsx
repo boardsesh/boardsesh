@@ -85,11 +85,13 @@ type SentStoryProps = Pick<StoryRenderControls, 'onReady' | 'onError'> & {
   status: PostStatus;
   percent?: number;
   hasOpened?: boolean;
-  /** The copy with their stickers in it: how far it is, or that it failed. */
-  drawn?: number | 'failed';
+  /** How far the copy for Instagram is. */
+  making?: number;
+  /** That copy has their stickers in it, or it should have had. */
+  drawn?: 'fine' | 'failed';
 };
 
-function SentStory({ status, percent = 100, hasOpened = false, drawn, onReady, onError }: SentStoryProps) {
+function SentStory({ status, percent = 100, hasOpened = false, making, drawn, onReady, onError }: SentStoryProps) {
   // The sticker is an image, so it has to be there before the picture is taken.
   useEffect(() => Image.getSize(FLAT, onReady, onError), [onReady, onError]);
   const [choice, choose] = useState<ReelShare['choice']>(drawn === undefined ? 'beta' : 'none');
@@ -101,14 +103,12 @@ function SentStory({ status, percent = 100, hasOpened = false, drawn, onReady, o
     choose,
     stickerImage: FLAT,
     plan: { cut: true, extra: 'none', fit: 'ok' },
-    isSharing: typeof drawn === 'number',
+    isSharing: making !== undefined,
     failure: drawn === 'failed' ? 'drawing' : null,
     hasOpened,
     share: noop,
-    drawn:
-      drawn === undefined
-        ? undefined
-        : { percent: typeof drawn === 'number' ? drawn : null, stop: noop, sharePlain: noop },
+    making: making === undefined ? null : { percent: making, stop: noop },
+    drawn: drawn && { sharePlain: noop },
   };
   return (
     <AlwaysDark>
@@ -222,7 +222,13 @@ const stories: StoryModule = {
       name: 'On its way: making the copy with stickers',
       layout: 'fullscreen',
       readiness: 'explicit',
-      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} drawn={42} />,
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} making={42} drawn="fine" />,
+    },
+    cutting: {
+      name: 'On its way: making the copy without stickers',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} making={42} />,
     },
     stuck: {
       name: 'On its way: the stickers could not be added',

@@ -347,11 +347,11 @@ describe('sharing their own video', () => {
 
   it('gives Instagram the file on this phone with its own edit, and stops playing for that long', async () => {
     const edit = { ...defaultEdit(20_000), trim: { startMs: 4_000, endMs: 10_000 }, coverAtMs: 5_000 };
-    await openPost(UPLOADING, { edit });
+    await openPost(UPLOADING, { edit, isCut: true });
     await loads();
     await press('Share to Reels');
     expect(app.reel).toMatchObject({
-      kept: { uri: 'file:///kept/video-1.mp4', edit },
+      kept: { uri: 'file:///kept/video-1.mp4', edit, isCut: true },
       edit,
       clipMs: 20_000,
       target: 'climb-1 at 6a/V3, from the climb',

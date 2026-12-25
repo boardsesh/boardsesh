@@ -96,6 +96,7 @@ vi.mock('../use-reel-share', () => ({
       failure: null,
       hasOpened: false,
       share: () => {},
+      making: null,
       ...phone.reel,
     };
   },
@@ -264,13 +265,13 @@ describe('what Instagram gets', () => {
   it('is the picked video with their edit, or the queue’s copy with the queue’s own', async () => {
     // Of a large video the queue has only the part that was kept.
     const edit = { ...PLAIN, trim: { startMs: 0, endMs: 8_000 }, coverAtMs: 5_000 } as VideoEdit;
-    phone.post = { uri: 'kept.mp4', edit, status: { kind: 'queued' } };
+    phone.post = { uri: 'kept.mp4', edit, isCut: true, status: { kind: 'queued' } };
     await open();
     await tap('Post');
     expect(phone.source).toMatchObject({
       pickedUri: 'try.mov',
       edit: { trim: { startMs: 0, endMs: 19_000 }, coverAtMs: null },
-      kept: { uri: 'kept.mp4', edit },
+      kept: { uri: 'kept.mp4', edit, isCut: true },
     });
   });
 
@@ -342,7 +343,7 @@ describe('a video under three seconds, which Reels does not take', () => {
 });
 
 describe('making that copy', () => {
-  const drawn = { percent: 42 as number | null, stop: vi.fn(), sharePlain: vi.fn() };
+  const drawn = { sharePlain: vi.fn() };
   const share = vi.fn();
   const follow = async (reel: Partial<ReelShare>) => {
     phone.reel = { share, ...reel };
@@ -350,17 +351,27 @@ describe('making that copy', () => {
     await tap('Post');
   };
 
-  it('says how far it is, once out loud, and can be stopped', async () => {
-    await follow({ drawn, isSharing: true });
+  it.each([
+    ['with stickers', { drawn }],
+    ['of only the kept part', {}],
+  ])('says how far it is, once out loud, and can be stopped: one %s', async (_what, reel) => {
+    const stop = vi.fn();
+    await follow({ ...reel, isSharing: true, making: { percent: 42, stop } });
     expect(says('Making your video, 42%. Keep Boardsesh open.')).toBe(true);
     expect(native.said).toContain('Making your video. Keep Boardsesh open.');
     await tap('Cancel');
-    expect(drawn.stop).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalledOnce();
   });
 
-  it.each([['drawing' as const], ['phone-full' as const]])('offers it plain when it fails: %s', async (failure) => {
-    await follow({ drawn: { ...drawn, percent: null }, failure });
-    expect(says(failure === 'drawing' ? /Try again, or share it without them/ : /This phone is full/)).toBe(true);
+  it.each([
+    ['drawing', /Try again, or share it without them/],
+    ['phone-full', /This phone is full/],
+    // They asked for it without them, and that didn't work either.
+    ['clip', /ready for Instagram/],
+    ['instagram', /Instagram didn’t open/],
+  ] as const)('offers it plain, or once more with them, when it fails: %s', async (failure, words) => {
+    await follow({ drawn, failure });
+    expect(says(words)).toBe(true);
     await tap('Try again');
     expect(share).toHaveBeenCalled();
     drawn.sharePlain.mockClear();

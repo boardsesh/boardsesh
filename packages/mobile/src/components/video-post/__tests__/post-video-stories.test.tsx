@@ -85,6 +85,7 @@ describe('the stories of posting a video', () => {
     ['live', 'Open Instagram again'],
     ['failed', 'Try again'],
     ['making', '42%'],
+    ['cutting', 'Making your video, 42%. Keep Boardsesh open.'],
     ['stuck', 'Share without them'],
     ['link', 'Add a reel link'],
   ])('%s shows "%s"', (key, words) => {
@@ -97,5 +98,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(13));
+  it('covers every story in the file', () => expect(registry).toHaveLength(14));
 });

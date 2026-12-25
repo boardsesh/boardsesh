@@ -71,7 +71,7 @@ describe('usePosting', () => {
       result.current.post(edit, player);
       result.current.post(edit, player);
     });
-    expect(phone.posts).toEqual([{ uri: 'try.mov', climb: { uuid: 'abc' }, edit, clipMs: 19_000 }]);
+    expect(phone.posts).toEqual([{ uri: 'try.mov', climb: { uuid: 'abc' }, edit, clipMs: 19_000, isCut: false }]);
     expect([result.current.isPosting, result.current.sent]).toEqual([true, null]);
     phone.finish('one');
     await settled();

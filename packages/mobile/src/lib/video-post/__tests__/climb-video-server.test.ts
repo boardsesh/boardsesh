@@ -17,6 +17,7 @@ const post: VideoPost = {
   clipMs: 20_000,
   file: 'video-1.mp4',
   bytes: PART + 5,
+  isCut: false,
   stage: { kind: 'uploading' },
   percent: 0,
   landed: 0,

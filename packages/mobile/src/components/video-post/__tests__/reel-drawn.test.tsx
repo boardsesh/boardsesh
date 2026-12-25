@@ -17,6 +17,7 @@ const { phone } = vi.hoisted(() => ({
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v' }) }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
+vi.mock('../../../lib/auth-store', () => ({}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (phone.reported += 1) }));
 vi.mock('../../highlight-share/render-artwork', () => ({
   renderInstagramArtwork: async () => {
@@ -108,7 +109,7 @@ afterEach(cleanup);
 describe('a video with everything drawn into it', () => {
   it('goes without a sticker of Instagram’s own, because it has one already', async () => {
     const { now, share } = await open();
-    expect(now()).toMatchObject({ choices: ['none'], choice: 'none', drawn: { percent: null } });
+    expect(now()).toMatchObject({ choices: ['none'], choice: 'none', making: null, drawn: {} });
     await share();
     await act(async () => making[0].done());
     expect(phone.opened).toMatchObject([{ videoUri: 'drawn-1.mp4', stickerUri: undefined }]);
@@ -118,11 +119,11 @@ describe('a video with everything drawn into it', () => {
   it('counts up while it is made, and is made once', async () => {
     const { now, share } = await open();
     await share();
-    expect([now().isSharing, now().drawn?.percent]).toEqual([true, 0]);
+    expect([now().isSharing, now().making?.percent]).toEqual([true, 0]);
     act(() => making[0].progress(0.426));
-    expect(now().drawn?.percent).toBe(42);
+    expect(now().making?.percent).toBe(42);
     await act(async () => making[0].done());
-    expect([now().isSharing, now().drawn?.percent, now().hasOpened]).toEqual([false, null, true]);
+    expect([now().isSharing, now().making, now().hasOpened]).toEqual([false, null, true]);
     await share();
     expect([making.length, phone.opened.length]).toEqual([1, 2]);
   });
@@ -130,14 +131,14 @@ describe('a video with everything drawn into it', () => {
   it('stops with Cancel, and opens nothing after that', async () => {
     const { now, share } = await open();
     await share();
-    act(() => now().drawn?.stop());
-    expect([making[0].signal.aborted, now().isSharing, now().drawn?.percent]).toEqual([true, false, null]);
+    act(() => now().making?.stop());
+    expect([making[0].signal.aborted, now().isSharing, now().making]).toEqual([true, false, null]);
     // It was done just before that: its file goes, and its last word is not shown.
     await act(async () => {
       making[0].progress(0.99);
       making[0].done();
     });
-    expect([phone.opened, phone.released, now().failure, now().drawn?.percent]).toEqual([
+    expect([phone.opened, phone.released, now().failure, now().making]).toEqual([
       [],
       [['drawn-1.mp4', false]],
       null,
@@ -150,7 +151,7 @@ describe('a video with everything drawn into it', () => {
   it('is drawn on the queue’s copy with the trim of that copy, when the phone cleared the picked one', async () => {
     const sticker = newSticker('1', { kind: 'flash' });
     const edit = { ...addSticker(TRIMMED, sticker), muted: true, coverAtMs: 5_000 };
-    const kept = { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), 16_000) };
+    const kept = { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), 16_000), isCut: true };
     const { share } = await open(edit, kept);
     await share();
     expect(making[0]).toMatchObject({ from: 'picked.mov', edit });

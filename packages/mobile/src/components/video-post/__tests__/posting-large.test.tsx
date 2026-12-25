@@ -130,6 +130,7 @@ describe('posting a large video', () => {
         climb: { uuid: 'abc' },
         edit: { ...edit, trim: { startMs: 0, endMs: 45_000 }, coverAtMs: 25_000, layers: [] },
         clipMs: 45_000,
+        isCut: true,
       },
     ]);
     // The queue is still copying it, and nothing can be stopped any more.
@@ -149,7 +150,7 @@ describe('posting a large video', () => {
     phone.canCut = canCut;
     const { now } = await open(bytes);
     expect([phone.cuts, now().making]).toEqual([[], null]);
-    expect(phone.posts).toMatchObject([{ uri: 'picked.mov', edit: { trim: edit.trim }, clipMs: 60_000 }]);
+    expect(phone.posts).toMatchObject([{ uri: 'picked.mov', edit: { trim: edit.trim }, clipMs: 60_000, isCut: false }]);
   });
 
   it('makes one copy for a double tap', async () => {
