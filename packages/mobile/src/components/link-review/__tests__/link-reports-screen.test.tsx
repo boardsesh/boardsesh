@@ -320,7 +320,11 @@ describe('leave it on', () => {
         .map((each) => each.disabled);
     await decideOn(0, 'Leave it on');
     expect(isLocked()).toEqual([true, true, false, false]);
+    // The answer for one card leaves the sheet of another one open.
+    await decideOn(1, 'Take it off');
     await late.arrive(true);
+    expect(sheet().getByRole<HTMLButtonElement>('button', { name: 'Take it off' }).disabled).toBe(false);
+    await tap('cancel', sheet());
     expect(isLocked()).toEqual([false, false]);
   });
 

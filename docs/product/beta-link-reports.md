@@ -186,7 +186,7 @@ A link that came with a board's own list was added by nobody, so nobody hears ab
 
 In the app a tap on `beta_link_taken_off` asks for the reason and says it in a dialog, with legal@boardsesh.com for
 somebody who doesn't agree. When the link was put back by hand it says "Your link is back on the climb". The two for a
-reporter open the climb, when they can still open it.
+reporter open the climb. When they can't open it any more, a tap only marks the notice as read.
 
 ## Who learns what
 
