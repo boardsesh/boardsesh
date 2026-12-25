@@ -37,6 +37,7 @@ import {
   upstreamPlaylistSkipLogLine,
 } from '@boardsesh/sync-runtime';
 import { exportClimbNameSchema } from './export-climb-name';
+import { keepOneRowPerClimb } from './imported-climb-rows';
 import { normalizeTimestamp } from './normalize-timestamp';
 import { correctFlashStatusForUser } from './flash-status-correction';
 import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
@@ -1052,9 +1053,7 @@ export async function importJsonExportData(
   if (data.climbs.length > 0) {
     type ClimbRow = typeof boardClimbs.$inferInsert;
 
-    // Split climbs into drafts and published
-    const draftClimbs = data.climbs.filter((c) => c.is_draft === true);
-    const publishedClimbs = data.climbs.filter((c) => c.is_draft !== true);
+    const publishedClimbs = data.climbs.filter((climb) => climb.is_draft !== true);
 
     // For published climbs, skip creating a placeholder only when a REAL catalog
     // climb (user_id IS NULL) already covers the name ON THE SAME LAYOUT. Keying
@@ -1099,43 +1098,10 @@ export async function importJsonExportData(
       }
     }
 
-    // Build rows for draft climbs (always imported)
-    const draftRows: ClimbRow[] = [];
-    for (const climb of draftClimbs) {
-      const layoutId = resolveLayoutName(boardType, climb.layout);
-      if (layoutId == null) {
-        result.climbs.failed++;
-        continue;
-      }
-
-      const coordMap = buildCoordinateMap(boardType, layoutId);
-      const frames = convertHoldsToFrames(climb.holds, coordMap, boardType);
-      if (!frames) {
-        result.climbs.failed++;
-        continue;
-      }
-
-      const edges = computeEdgesFromHolds(climb.holds);
-
-      draftRows.push(
-        buildImportedClimbRow({
-          userId,
-          boardType,
-          layoutId,
-          setterUsername: data.user.username,
-          name: climb.name,
-          description: climb.description,
-          frames,
-          edges,
-          createdAt: climb.created_at,
-          isDraft: true,
-        }),
-      );
-    }
-
-    // Build rows for published climbs that don't already exist
-    const publishedRows: ClimbRow[] = [];
-    for (const climb of publishedClimbs) {
+    // Build a row for every draft, and for every published climb the catalog doesn't have.
+    const rowsInFile: ClimbRow[] = [];
+    for (const climb of data.climbs) {
+      const isDraft = climb.is_draft === true;
       // Resolve the layout FIRST — the skip decision is per (layout, name).
       const layoutId = resolveLayoutName(boardType, climb.layout);
       if (layoutId == null) {
@@ -1143,7 +1109,7 @@ export async function importJsonExportData(
         continue;
       }
 
-      if (existingPublishedKeys.has(publishedClimbKey(layoutId, climb.name))) {
+      if (!isDraft && existingPublishedKeys.has(publishedClimbKey(layoutId, climb.name))) {
         result.climbs.skipped++;
         continue;
       }
@@ -1155,12 +1121,10 @@ export async function importJsonExportData(
         continue;
       }
 
-      const edges = computeEdgesFromHolds(climb.holds);
-
       // Published-but-uncatalogued climbs import UNLISTED (see buildImportedClimbRow):
       // per-user placeholders that anchor the importer's ticks without polluting
       // catalog search with a duplicate of the real climb.
-      publishedRows.push(
+      rowsInFile.push(
         buildImportedClimbRow({
           userId,
           boardType,
@@ -1169,16 +1133,19 @@ export async function importJsonExportData(
           name: climb.name,
           description: climb.description,
           frames,
-          edges,
+          edges: computeEdgesFromHolds(climb.holds),
           createdAt: climb.created_at,
-          isDraft: false,
+          isDraft,
         }),
       );
     }
 
-    const totalRows = draftRows.length + publishedRows.length;
+    const climbRows = keepOneRowPerClimb(rowsInFile);
+    result.climbs.skipped += rowsInFile.length - climbRows.length;
+    const draftRows = climbRows.filter((row) => row.isDraft);
+    const publishedRows = climbRows.filter((row) => !row.isDraft);
 
-    if (totalRows > 0) {
+    if (climbRows.length > 0) {
       await db.transaction(async (tx) => {
         // Insert draft climbs with upsert (re-import updates them)
         for (let i = 0; i < draftRows.length; i += BATCH_SIZE) {
@@ -1242,8 +1209,11 @@ export async function importJsonExportData(
         }
 
         // Populate denormalized required_set_ids and compatible_size_ids
-        const allInsertedUuids = [...draftRows.map((r) => r.uuid), ...publishedRows.map((r) => r.uuid)];
-        await populateDenormalizedColumns(tx, boardType, allInsertedUuids);
+        await populateDenormalizedColumns(
+          tx,
+          boardType,
+          climbRows.map((row) => row.uuid),
+        );
       });
     }
 
@@ -1505,6 +1475,7 @@ export async function importJsonExportData(
 
   // Step 8: Import circuits as playlists (separate transaction per circuit
   // so one failure doesn't roll back others or abort the tick transaction)
+  const savedCircuitIds = new Set<string>();
   for (let ci = 0; ci < data.circuits.length; ci++) {
     const circuit = data.circuits[ci];
     const resolvedClimbs = resolveCircuitClimbUuids(circuit.climbs, nameToUuid);
@@ -1629,9 +1600,13 @@ export async function importJsonExportData(
       // logged with full context by the guard. Telling the climber their import
       // FAILED when we chose not to overwrite someone else's playlist would be
       // wrong, and the UI renders all three counts.
-      if (outcome === 'refused') {
+      //
+      // A circuit the file lists twice has one id, so its second row wrote the same
+      // playlist again. That is one playlist, and the climber should read one.
+      if (outcome === 'refused' || savedCircuitIds.has(circuitAuroraId)) {
         result.circuits.skipped++;
       } else {
+        savedCircuitIds.add(circuitAuroraId);
         result.circuits.imported++;
       }
     } catch (error) {

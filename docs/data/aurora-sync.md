@@ -843,6 +843,8 @@ changes, and the `/api/board-credentials/kilter/handoff` +
 
 - **Same file re-imported**: Deterministic `auroraId` based on `sha256(climbUuid:angle:climbedAt:type)` ensures `onConflictDoUpdate` handles idempotency.
 - **Cross-source (API + JSON)**: Before inserting, existing ticks are fetched and matched by `(climbUuid, angle, climbedAt)` with normalized timestamps. Matching entries are skipped.
+- **One climb listed twice in the file**: A climb's id comes from the climber, board, layout, name and `created_at`, so both rows get the same id, and Postgres refuses an insert that has one id twice (#9205). `keepOneRowPerClimb` keeps one: a published row beats a draft, otherwise the later row stays. The other counts as skipped. Logs on the climb are not touched, since they find it by name.
+- **One circuit listed twice in the file**: Each circuit is written on its own, so the second row updates the playlist the first one made. The climber sees one imported and one skipped.
 
 Both keys are frozen, and neither includes mirror (#3521). The synthetic `auroraId` is persisted on every imported tick, so changing its inputs rewrites ids that existing rows already carry — which breaks the upsert path that in-place corrections run through, and is a migration, not a refactor. Adding mirror to the cross-source key alone is worse: two records differing only by orientation would then both pass dedup while still hashing to the same `auroraId`, and Postgres rejects two such rows in one `ON CONFLICT DO UPDATE` batch (`21000`), failing the chunk. The trade-off is that a mirrored and a non-mirrored log of the same climb at the same second collapse to one row.
 
