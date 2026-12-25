@@ -337,6 +337,8 @@ describe('mutations with no droppable input fields', () => {
 
   it.each([
     ['AddFavorite', { table_name: 'user_favorites', operation: 'create' }, 'AddFavoriteInput'],
+    ['AddClimbLater', { table_name: 'user_climb_later', operation: 'create' }, 'AddClimbLaterInput'],
+    ['RemoveClimbLater', { table_name: 'user_climb_later', operation: 'delete' }, 'RemoveClimbLaterInput'],
     ['CreatePlaylist', { table_name: 'playlists', operation: 'create' }, 'CreatePlaylistInput'],
   ])('%s: one send, no retry, the rejection thrown unchanged', async (mutationName, target, inputType) => {
     const rejection = unknownField('climbRevision', inputType);

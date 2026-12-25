@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({
@@ -12,18 +14,35 @@ const native = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../../modules/live-activity/src/index', () => ({ boardBleNative: native }));
+const appState = vi.hoisted(() => ({ addEventListener: vi.fn() }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: appState }));
 
 import { NativeIosBleAdapter } from '../native-ios-adapter';
 import { connectRetryProperties } from '../transport-diagnostics';
+import { useIosConnectionRetry } from '../use-ios-connection-retry';
 
 const configuration = { boardName: 'kilter', layoutId: 1, sizeId: 1, configKey: 'kilter::1::1::wall' };
 const timeout = Object.assign(new Error('Bluetooth connection timed out'), { code: 'BLE_CONNECT_FAILED' });
 
-function setup() {
+function setup(retrySignal?: AbortSignal) {
   const picker = vi.fn(async () => 'selected');
   const canRetryConnection = vi.fn(() => true);
-  const adapter = new NativeIosBleAdapter(picker, 'aurora', { canRetryConnection });
+  const adapter = new NativeIosBleAdapter(picker, 'aurora', { canRetryConnection, retrySignal });
   return { picker, canRetryConnection, adapter };
+}
+
+async function startPendingRetry(signal: AbortSignal) {
+  const { adapter } = setup(signal);
+  const pending = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  native.connectPreparedBoard.mockImplementationOnce(() => {
+    started.resolve();
+    return pending.promise;
+  });
+  await adapter.prepareBoardConnection(configuration);
+  const connection = adapter.requestAndConnect();
+  await started.promise;
+  return { adapter, connection, pending };
 }
 
 beforeEach(() => {
@@ -134,29 +153,97 @@ describe('native iOS connection timeout during Put on board', () => {
     await expect(adapter.write(new Uint8Array([1]))).rejects.toThrow('Not connected');
   });
 
-  it('releases an untracked link when disconnected during the second native request', async () => {
-    const { adapter } = setup();
-    native.connectPreparedBoard.mockImplementationOnce(async () => {
-      await adapter.disconnect();
-    });
-    await adapter.prepareBoardConnection(configuration);
-    await expect(adapter.requestAndConnect()).rejects.toThrow('superseded');
+  it.each(['board switch', 'background', 'unmount'])('cancels the native retry immediately on %s', async (event) => {
+    const remove = vi.fn();
+    appState.addEventListener.mockReturnValue({ remove });
+    const hook = renderHook((wall: string) => useIosConnectionRetry(wall), { initialProps: 'wall-a' });
+    const retry = new AbortController();
+    hook.result.current.current = retry;
+    const { adapter, connection, pending } = await startPendingRetry(retry.signal);
+    const change = appState.addEventListener.mock.calls[0][1];
+    hook.rerender('wall-a');
+    change('inactive');
+    expect(native.disconnect).not.toHaveBeenCalled();
+    if (event === 'board switch') {
+      hook.rerender('wall-b');
+      hook.rerender('wall-a');
+    } else if (event === 'background') {
+      change('background');
+      change('active');
+    } else {
+      hook.unmount();
+    }
+    // The bridge has not replied. Waiting for it gives Swift time to relight.
+    expect(native.disconnect).toHaveBeenCalledOnce();
+    if (event === 'background') {
+      pending.reject(new Error('Bluetooth connection cancelled'));
+    } else {
+      pending.resolve();
+    }
+    await expect(connection).rejects.toThrow('Device selection cancelled');
+    expect(adapter.getLastConnectRetrySucceeded()).toBe(false);
+    expect(native.disconnect).toHaveBeenCalledOnce();
+    await expect(adapter.write(new Uint8Array([1]))).rejects.toThrow('Not connected');
+    hook.unmount();
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it('disconnects before the second native request settles and never again on late success', async () => {
+    const retry = new AbortController();
+    const { adapter, connection, pending } = await startPendingRetry(retry.signal);
+    await adapter.disconnect();
+    expect(native.disconnect).toHaveBeenCalledOnce();
+    retry.abort();
+    const newer = setup().adapter;
+    newer.adoptConnection('newer');
+    pending.resolve();
+    await expect(connection).rejects.toThrow('superseded');
     expect(native.disconnect).toHaveBeenCalledOnce();
     await expect(adapter.write(new Uint8Array([1]))).rejects.toThrow('Not connected');
   });
 
-  it('never disconnects a newer native adoption when the old retry settles', async () => {
-    const { adapter } = setup();
+  it.each(['adoption', 'preparation'])('leaves a newer %s alone on cancellation and settlement', async (event) => {
+    const retry = new AbortController();
+    const { adapter, connection, pending } = await startPendingRetry(retry.signal);
     const newer = setup().adapter;
-    native.connectPreparedBoard.mockImplementationOnce(async () => {
-      await adapter.disconnect();
+    if (event === 'adoption') {
       newer.adoptConnection('newer');
-    });
-    await adapter.prepareBoardConnection(configuration);
-    await expect(adapter.requestAndConnect()).rejects.toThrow('superseded');
+    } else {
+      await newer.prepareBoardConnection({ ...configuration, configKey: 'other' });
+    }
+    retry.abort();
+    await adapter.disconnect();
     expect(native.disconnect).not.toHaveBeenCalled();
-    await newer.write(new Uint8Array([1]));
-    expect(native.write).toHaveBeenCalledOnce();
+    pending.resolve();
+    await expect(connection).rejects.toThrow('superseded');
+    expect(native.disconnect).not.toHaveBeenCalled();
+    if (event === 'adoption') {
+      await newer.write(new Uint8Array([1]));
+      expect(native.write).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('does not release a settled link when the retry signal fires later', async () => {
+    const retry = new AbortController();
+    const { adapter } = setup(retry.signal);
+    await adapter.prepareBoardConnection(configuration);
+    await adapter.requestAndConnect();
+    retry.abort();
+    expect(native.disconnect).not.toHaveBeenCalled();
+    await adapter.write(new Uint8Array([1]));
+  });
+
+  it('never starts a second connect when cancelled while restaging', async () => {
+    const retry = new AbortController();
+    const { adapter } = setup(retry.signal);
+    await adapter.prepareBoardConnection(configuration);
+    native.prepareBoardConnection.mockImplementationOnce(async () => {
+      retry.abort();
+      return 'fresh';
+    });
+    await expect(adapter.requestAndConnect()).rejects.toThrow('Device selection cancelled');
+    expect(native.connectPreparedBoard).toHaveBeenCalledOnce();
+    expect(native.disconnect).not.toHaveBeenCalled();
   });
 
   it('does not retry a legacy connection without native token ownership', async () => {

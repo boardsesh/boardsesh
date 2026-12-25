@@ -43,6 +43,9 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   //   re-graded climb in the band it just left.
   // ['sessionWorkouts'] — a session's workout blocks (#6903) are tallied from
   //   its ticks on read, so a tick landing, edited or deleted moves them.
+  // ['smartPlaylist', 'CLIMB_LATER'] — a send takes a climb off the list. The
+  //   network read of what is saved (['myClimbLater']) stays out on purpose: a
+  //   tick must not cost a request for the whole list.
   // ['climbLogs'] — everyone's logs on a climb hold the viewer's own row, so a
   //   queued save changes it once the server has it.
   boardsesh_ticks: [
@@ -62,6 +65,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['smartPlaylist', 'RECOMMENDED_HIDDEN_GEMS'],
     ['smartPlaylist', 'RECOMMENDED_FRESH'],
     ['smartPlaylist', 'PROJECTS'],
+    ['smartPlaylist', 'CLIMB_LATER'],
     ['mySmartPlaylistCounts'],
   ],
 
@@ -104,6 +108,15 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['favoriteStatus'],
     ['smartPlaylist', 'LIKED_CLIMBS'],
     ['mySmartPlaylistCounts'],
+  ],
+
+  // ['localTicks', 'climbLater']: which climbs are saved, read from SQLite. It
+  //   sits under ['localTicks'] because a send takes a climb off, so every tick
+  //   that lands, moves or goes re-reads it with no key of its own.
+  // ['smartPlaylist', 'CLIMB_LATER']: the list itself.
+  user_climb_later: [
+    ['localTicks', 'climbLater'],
+    ['smartPlaylist', 'CLIMB_LATER'],
   ],
 
   // Follow changes affect Following searches on every board. This platform-neutral

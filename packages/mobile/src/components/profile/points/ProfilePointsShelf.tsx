@@ -1,6 +1,6 @@
-// The Points section of your own Profile (#8409), connected. It reads the same
-// standing as the drawer's row and the Your points screen (one cache entry),
-// so the screen opens warm. The gate is the server's: while the
+// The Points section of your own Profile (#8409), connected, and the way in to
+// the Your points screen. It reads the same standing as that screen (one cache
+// entry), so the screen opens warm. The gate is the server's: while the
 // `contribution-points` flag is off for this climber the standing comes back
 // null and the shelf draws nothing. Until the first answer it draws a still
 // placeholder only when this phone's last answer had points

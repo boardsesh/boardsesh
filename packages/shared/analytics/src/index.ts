@@ -446,3 +446,12 @@ export {
   type VideoSwipeOutcome,
   type VideoSwipeTimedProps,
 } from './video-player-events';
+
+// Saving a climb for later (mobile, #6002). Out of SHARED_EVENTS: www has no save button.
+export {
+  CLIMB_LATER_EVENTS,
+  climbLaterToggled,
+  type ClimbLaterEventName,
+  type ClimbLaterSource,
+  type ClimbLaterToggledProps,
+} from './climb-later-events';

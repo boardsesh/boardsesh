@@ -470,17 +470,17 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
   // Spray climbs are created server-side, so retrying a hard-deleted
   // climb would only block later writes for all ten attempts.
   // `addFavorite` and `addClimbToPlaylist` answer it too for a spray climb its
-  // setter has deleted since the write was queued (`deleteClimb`, #5960); the
-  // drainer settles those as acknowledged first (`isClimbReferenceToDeletedClimb`).
+  // setter has deleted since the write was queued (`deleteClimb`, #5960).
   'CLIMB_NOT_FOUND',
+  'CLIMB_LATER_FULL', // The drainer drops this one, and those references, first (`isDroppedWrite`).
 ]);
 
 /**
- * Outbox tables whose CREATE only points at a climb: a favourite, a playlist
- * entry. Ticks are deliberately absent: a refused tick is a lost logbook entry
+ * Outbox tables whose CREATE only points at a climb: a favourite, a save for later,
+ * a playlist entry. Ticks are deliberately absent: a refused tick is a lost logbook entry
  * the climber must hear about, so it keeps dead-lettering.
  */
-const CLIMB_REFERENCE_CREATE_TABLES: ReadonlySet<string> = new Set(['user_favorites', 'playlist_climbs']);
+const CLIMB_REFERENCE_CREATE_TABLES = new Set(['user_favorites', 'user_climb_later', 'playlist_climbs']);
 
 /**
  * Settle references to a deleted spray climb (#5960) or edits to a deleted tick.

@@ -143,7 +143,7 @@ describe('durable climb write dependencies', () => {
     await expect(enqueue(db, 'board_climbs', 'update', {}, 'self', { dependsOnKey: 'self' })).rejects.toThrow('itself');
   });
 
-  it.each(['user_favorites', 'playlist_climbs'])(
+  it.each(['user_favorites', 'user_climb_later', 'playlist_climbs'])(
     'retains %s additions until a rejected offline climb is repaired',
     async (tableName) => {
       await enqueue(db, 'board_climbs', 'create', { uuid: 'climb', boardType: 'spray' }, 'create', { entityKey });
