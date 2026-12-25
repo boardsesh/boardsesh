@@ -21,6 +21,7 @@ export const GET_CLIMB_VIDEO_ACCESS = gql`
     climbVideoAccess {
       canPost
       canWatch
+      commentsOpen
       postingStopped
       rulesAccepted
       rulesVersion
@@ -65,6 +66,7 @@ export const CLIMB_VIDEO_FIELDS = gql`
     namesLostBoard
     likeCount
     viewerLiked
+    commentCount
   }
 `;
 
@@ -147,6 +149,13 @@ export const ACCEPT_CLIMB_VIDEO_RULES = gql`
 export const DELETE_CLIMB_VIDEO = gql`
   mutation DeleteClimbVideo($id: ID!) {
     deleteClimbVideo(id: $id)
+  }
+`;
+
+/** Takes a comment off the climber's own video. */
+export const REMOVE_COMMENT_FROM_CLIMB_VIDEO = gql`
+  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {
+    removeCommentFromClimbVideo(commentUuid: $commentUuid)
   }
 `;
 

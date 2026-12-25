@@ -493,9 +493,9 @@
   "rules": {
     "title": "Avant de publier",
     "agree": "Accepter",
-    "public": "Les vidéos sont publiques, sauf si ton compte ou le Spraywall est privé.",
+    "public": "Les vidéos et les commentaires sont publics, sauf si ton compte ou le Spraywall est privé.",
     "people": "Demande à toutes les personnes reconnaissables. Pour un enfant, demande à un parent.",
-    "reports": "Tout le monde peut signaler une vidéo. Nous retirons celles qui enfreignent les règles.",
+    "reports": "Tout le monde peut signaler une vidéo ou un commentaire. Nous retirons ce qui enfreint les règles.",
     "read": "Lire les règles",
     "see": "Voir les règles",
     "newer": "Les règles viennent de changer. Lis-les, puis accepte.",

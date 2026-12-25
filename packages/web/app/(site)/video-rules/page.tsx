@@ -12,6 +12,7 @@ const SECTIONS = [
   { section: 'post', items: ['climb', 'yours', 'people'] },
   { section: 'avoid', items: ['children', 'abuse', 'violence', 'details', 'agreed', 'taken', 'offTopic'] },
   { section: 'watch', items: ['everyone', 'account', 'wall', 'remove'] },
+  { section: 'comments', items: ['read', 'rules', 'remove', 'report'] },
   { section: 'report', items: ['how', 'hide', 'who'] },
   { section: 'after', items: ['tell', 'again', 'delete', 'stop', 'wall'] },
 ] as const;
@@ -27,9 +28,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The rules a climber accepts in the app before their first video on a climb
- * (`acceptClimbVideoRules`). When something in them changes that a climber has to
- * agree to, raise `CLIMB_VIDEO_RULES_VERSION` in the same change.
+ * The rules a climber accepts in the app before their first video on a climb or their
+ * first comment on one (`acceptClimbVideoRules`). When something in them changes that a
+ * climber has to agree to, raise `CLIMB_VIDEO_RULES_VERSION` in the same change.
  */
 export default async function VideoRulesPage() {
   const { t } = await getServerTranslation('marketing');

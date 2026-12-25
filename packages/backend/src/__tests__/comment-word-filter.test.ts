@@ -49,17 +49,9 @@ beforeEach(async () => {
   await db.delete(dbSchema.comments).where(eq(dbSchema.comments.userId, WRITER));
 });
 
-// Videos take likes before they take comments, so every comment on one is refused earlier.
-const COMMENTABLE = SocialEntityTypeSchema.options.filter((entityType) => entityType !== 'climb_video');
-
 describe('the word filter on comments', () => {
-  it.each(COMMENTABLE)('refuses a new comment on a %s and stores nothing', async (entityType) => {
+  it.each(SocialEntityTypeSchema.options)('refuses a new comment on a %s and stores nothing', async (entityType) => {
     await expect(add(entityType, REFUSED)).rejects.toMatchObject(refusal);
-    expect(await commentsOfWriter()).toEqual([]);
-  });
-
-  it('refuses any comment on a video, whatever it says', async () => {
-    await expect(add('climb_video', 'Heel hook the start')).rejects.toThrow('Videos take no comments yet');
     expect(await commentsOfWriter()).toEqual([]);
   });
 

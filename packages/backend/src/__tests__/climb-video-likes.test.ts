@@ -5,7 +5,6 @@ import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
-import { socialCommentMutations, socialCommentQueries } from '../graphql/resolvers/social/comments';
 import { socialVoteMutations, socialVoteQueries } from '../graphql/resolvers/social/votes';
 import { runHostedBetaCleanup } from '../services/hosted-beta/lifecycle';
 import { forgetVideo } from '../services/hosted-beta/reports';
@@ -204,44 +203,6 @@ describe('likes in a list', () => {
       [0, 0],
       [0, 0],
     ]);
-  });
-});
-
-describe('comments on a video', () => {
-  const entityOf = (entityId: string) => ({ entityType: 'climb_video', entityId });
-
-  it('can’t be written yet, and the thread reads as empty', async () => {
-    const id = await world.addVideo();
-    const input = { ...entityOf(id), body: 'Nice' };
-    await expect(socialCommentMutations.addComment(null, { input }, as('stranger'))).rejects.toThrow(
-      'Videos take no comments yet',
-    );
-    await expect(db.select().from(comments).where(eq(comments.entityId, id))).resolves.toEqual([]);
-    await expect(socialCommentQueries.comments(null, { input: entityOf(id) }, as('stranger'))).resolves.toMatchObject({
-      comments: [],
-      totalCount: 0,
-    });
-  });
-
-  it('would stay under the video, and out of the feed of everybody’s comments', async () => {
-    const id = await world.addVideo();
-    const { stranger, setter } = world.people;
-    const body = 'Only here ' + id;
-    const rows = [entityOf(id), { entityType: 'climb', entityId: world.on.climbUuid }].map((on) => ({
-      ...on,
-      entityType: on.entityType as schema.SocialEntityType,
-      uuid: randomUUID(),
-      userId: stranger,
-      body,
-    }));
-    await db.insert(comments).values(rows);
-    const thread = await socialCommentQueries.comments(null, { input: entityOf(id) }, as('follower'));
-    expect(thread.comments.map(({ uuid }) => uuid)).toEqual([rows[0].uuid]);
-    for (const reader of [viewer(setter), as('owner'), signedOut()]) {
-      const feed = await socialCommentQueries.globalCommentFeed(null, { input: { limit: 50 } }, reader);
-      const shown = feed.comments.filter((comment) => comment.body === body).map(({ uuid }) => uuid);
-      expect(shown).toEqual([rows[1].uuid]);
-    }
   });
 });
 

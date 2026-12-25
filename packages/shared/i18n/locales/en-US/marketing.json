@@ -345,8 +345,8 @@
   },
   "videoRules": {
     "title": "Video rules",
-    "version": "Version {{version}}, December 24, 2026",
-    "intro": "You can post a video to a climb on Boardsesh. You agree to these rules once, before your first video. If there is something new to agree to, we ask you again before your next one.",
+    "version": "Version {{version}}, December 25, 2026",
+    "intro": "You can post a video to a climb on Boardsesh, and comment on videos. You agree to these rules once, before your first video or comment. If there is something new to agree to, we ask you again before your next one.",
     "opening": "We're opening videos to a few climbers at a time, so you may not see them in your app yet.",
     "post": {
       "title": "What to post",
@@ -372,6 +372,13 @@
       "remove": "You can delete your video whenever you want. If somebody saved a copy, we can't delete that one.",
       "contact": "Can't find your video in the app? Email us from the address of your account, and we delete it for you:"
     },
+    "comments": {
+      "title": "Comments",
+      "read": "Everyone who can watch a video can read the comments on it.",
+      "rules": "No sexual content, hate, threats or bullying, no private details, and no ads or spam. We take down comments that break this.",
+      "remove": "You can delete your own comment whenever you want. The climber who posted the video can take any comment off it.",
+      "report": "In the app you can report a comment. You won't see that comment again, and an admin looks at it. We don't tell the climber who wrote it who reported it."
+    },
     "report": {
       "title": "Report a video",
       "how": "In the app you can report a video that breaks these rules, or one you're in without having agreed. You won't see that video again.",
@@ -384,7 +391,7 @@
       "tell": "We take it down and tell you why.",
       "again": "You can ask us once to look again.",
       "delete": "We delete it 30 days after taking it down. If you asked us to look again, we keep it at least until we've answered.",
-      "stop": "If it is serious, or it happens again, we can stop you posting videos.",
+      "stop": "If it is serious, or it happens again, we can stop you posting videos and commenting on them.",
       "wall": "The owner of a spray wall can take your video off their wall. That is up to them, so we can't put it back. We delete it 30 days later."
     },
     "rights": {
@@ -395,7 +402,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: December 24, 2026",
+    "lastUpdated": "Last updated: December 25, 2026",
     "intro1": "Boardsesh is an open-source app for controlling climbing training boards (Kilter, Tension, MoonBoard) over Bluetooth. This policy explains what data we collect, why, and what we do with it.",
     "intro2ProductAnalytics": "The short version: we collect only what we need to make the app work. We do not sell your data, there are no ads in Boardsesh, and we do not share data with data brokers. We do advertise Boardsesh on Reddit and Instagram, and on our website analytics includes measuring those ads with Meta and Reddit, as described below.",
     "collect": {
@@ -404,6 +411,8 @@
       "accountBody": "When you create an account, we store your email address and username. Your email is used for authentication. Your username is displayed on your profile and visible to other users in sessions and social features.",
       "activityLabel": "Climb activity.",
       "activityBody": "When you log a send or attempt, we store the climb details, grade, date, and any notes you add. This powers your logbook and progression tracking.",
+      "watchedLabel": "Videos you watch.",
+      "watchedBody": "When you are signed in, we remember which climb videos you watched and when, under our legitimate interest in showing you ones you haven’t seen. Only if you allowed analytics and our question about it named this, we also remember how you watched: how far you got, for how long, whether you replayed it or slowed it down, and whether you opened the climb or put it on your board. We use that to pick which videos to show you, and to see whether slow motion and replays are used. If you turn analytics off while you are signed in, we delete those details. If you turn it off while you are signed out, that doesn’t reach your account, so do it again once you are signed in. You can turn all of this off or clear it at any time in the app’s settings, and turning it off clears it too. A data export you asked for earlier keeps its copy for up to 14 days. The climber who posted a video never sees who watched it. We delete what we remember about a video 180 days after you last watched it.",
       "locationLabel": "Location.",
       "locationBody": "If you grant location permission, we use your approximate location to help you discover nearby sessions. We do not track your location in the background or store location history.",
       "productAnalyticsLabel": "Product analytics.",

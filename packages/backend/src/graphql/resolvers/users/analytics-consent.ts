@@ -1,25 +1,25 @@
-import { desc, eq, sql } from 'drizzle-orm';
-import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import type {
   AnalyticsConsent,
   ConnectionContext,
   ConsentRegion,
   SetAnalyticsConsentInput,
 } from '@boardsesh/shared-schema';
-import {
-  consentPromptRequired,
-  isAnalyticsConsentChoice,
-  isConsentSource,
-  normalizeConsentCountry,
-} from '@boardsesh/consent';
+import { consentPromptRequired, normalizeConsentCountry } from '@boardsesh/consent';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import type { DbTransaction } from '../../../db/after-commit';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { SetAnalyticsConsentInputSchema } from '../../../validation/schemas';
+import {
+  consentColumns,
+  readLatestConsent,
+  toAnalyticsConsent,
+  type ConsentEventRow,
+} from '../../../services/analytics/account-consent';
 import { enqueuePosthogPersonDeletion } from '../../../services/analytics/posthog-person-deletion';
-
-/** The primary pool or a transaction on it: both are a `PgDatabase`. */
-type DrizzleExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
+import { forgetHowTheyWatched } from '../../../services/hosted-beta/watches';
+import { logger } from '../../../utils/logger';
 
 /**
  * Advisory-lock namespace for consent writes (ASCII "CNST"). Two-int form so it
@@ -33,44 +33,6 @@ const ANALYTICS_CONSENT_LOCK_NAMESPACE = 0x434e5354;
  * against a looping client.
  */
 const SET_ANALYTICS_CONSENT_RATE_LIMIT = 20;
-
-type ConsentEventRow = Pick<dbSchema.UserAnalyticsConsentEvent, 'analytics' | 'version' | 'source' | 'decidedAt'>;
-
-function toAnalyticsConsent(row: ConsentEventRow): AnalyticsConsent {
-  // The table's CHECK constraints make both of these unreachable; the guards
-  // narrow `text` to the wire unions without a cast.
-  if (!isAnalyticsConsentChoice(row.analytics) || !isConsentSource(row.source)) {
-    throw new Error('user_analytics_consent_events row holds a value outside its CHECK constraint');
-  }
-  return {
-    analytics: row.analytics,
-    version: row.version,
-    source: row.source,
-    decidedAt: row.decidedAt.toISOString(),
-  };
-}
-
-const consentColumns = {
-  analytics: dbSchema.userAnalyticsConsentEvents.analytics,
-  version: dbSchema.userAnalyticsConsentEvents.version,
-  source: dbSchema.userAnalyticsConsentEvents.source,
-  decidedAt: dbSchema.userAnalyticsConsentEvents.decidedAt,
-};
-
-/**
- * The account's current answer: the newest row. {@link nextDecidedAt} keeps a
- * user's rows at least 1 ms apart, so `id` only breaks a tie for rows written
- * some other way (a manual fix), in insert order.
- */
-async function readLatestConsent(executor: DrizzleExecutor, userId: string): Promise<ConsentEventRow | null> {
-  const [latest] = await executor
-    .select(consentColumns)
-    .from(dbSchema.userAnalyticsConsentEvents)
-    .where(eq(dbSchema.userAnalyticsConsentEvents.userId, userId))
-    .orderBy(desc(dbSchema.userAnalyticsConsentEvents.decidedAt), desc(dbSchema.userAnalyticsConsentEvents.id))
-    .limit(1);
-  return latest ?? null;
-}
 
 /**
  * Whether a grant should give way to the answer the account already holds.
@@ -132,6 +94,19 @@ function nextDecidedAt(userId: string) {
 }
 
 /**
+ * In a savepoint, because the answer has to be written whatever happens here. What
+ * stays behind is never added to again, and goes with the next look they send or the
+ * daily purge.
+ */
+async function clearHowTheyWatched(transaction: DbTransaction, userId: string): Promise<void> {
+  try {
+    await transaction.transaction((savepoint) => forgetHowTheyWatched(savepoint, userId));
+  } catch (error) {
+    logger.error('[HostedBeta] A "No thanks" left how they watched, the daily purge clears it', error);
+  }
+}
+
+/**
  * Append one answer, compare-and-set for grants and any conditional recovered
  * write. A per-user advisory lock serializes concurrent device answers.
  *
@@ -142,6 +117,9 @@ function nextDecidedAt(userId: string) {
  * signed-in climber with the account id and their email, so an account whose
  * first answer is No thanks can still have a person. A repeated denial queues
  * nothing: the first one already did, and nothing was captured since.
+ *
+ * Every denial also clears how they watched climb videos, which only an account
+ * that allows analytics keeps ({@link clearHowTheyWatched}).
  */
 export async function setAnalyticsConsentForUser(
   userId: string,
@@ -173,6 +151,9 @@ export async function setAnalyticsConsentForUser(
         decidedAt: nextDecidedAt(userId),
       })
       .returning(consentColumns);
+    if (input.analytics === 'denied') {
+      await clearHowTheyWatched(transaction, userId);
+    }
     if (input.analytics === 'denied' && latest?.analytics !== 'denied') {
       // Fail-soft: a missing job is logged, and the withdrawal still commits.
       await enqueuePosthogPersonDeletion(transaction, { distinctId: userId, reason: 'consent_withdrawn' });

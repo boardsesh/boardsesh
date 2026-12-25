@@ -13,7 +13,7 @@ import { db } from '../../../db/client';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
 import { applyRateLimit, validateInput } from '../shared/helpers';
-import { canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
+import { areCommentsOpen, canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
 import { listFittingBoards, NO_BOARDS } from './boards';
 import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema, PlaybackIdsSchema } from './input';
 import { listVideos } from './list';
@@ -46,15 +46,17 @@ async function linksTo(ids: string[], viewerId: string | null): Promise<Map<stri
 export const climbVideoQueries = {
   climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {
     const viewerId = viewerOf(ctx);
-    const [isOpen, isWatchable, postingStopped, acceptedVersion] = await Promise.all([
+    const [isOpen, isWatchable, commentsOpen, postingStopped, acceptedVersion] = await Promise.all([
       isPostingOpen(ctx),
       canWatch(ctx),
+      areCommentsOpen(ctx),
       viewerId !== null && isPostingStopped(viewerId),
       viewerId === null ? null : acceptedRulesVersion(viewerId),
     ]);
     return {
       canPost: isOpen && !postingStopped,
       canWatch: isWatchable,
+      commentsOpen,
       postingStopped,
       rulesAccepted: countsAsAccepted(acceptedVersion),
       rulesVersion: CLIMB_VIDEO_RULES_VERSION,

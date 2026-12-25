@@ -52,6 +52,7 @@ export function reviewItem({
       layoutId: null,
       likeCount: 0,
       viewerLiked: false,
+      commentCount: 0,
       ...video,
     },
     revision: 4,

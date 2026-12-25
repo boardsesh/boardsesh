@@ -2801,6 +2801,27 @@
       "when": 1798176589514,
       "tag": "0399_climb_video_likes",
       "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798176673969,
+      "tag": "0400_climb_video_watches",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798181441223,
+      "tag": "0401_notification_comment_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798182193904,
+      "tag": "0402_comment_reports",
+      "breakpoints": true
     }
   ]
 }

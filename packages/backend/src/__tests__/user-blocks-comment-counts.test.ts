@@ -94,6 +94,17 @@ async function comment(userId: string, item: Item, parentCommentId?: number): Pr
   return created;
 }
 
+const report = (commentUuid: string, reporterId: string) =>
+  db.insert(schema.commentReports).values({
+    commentUuid,
+    reporterId,
+    authorId: BEN,
+    entityType: 'climb',
+    entityId: CLIMB,
+    reason: 'ABUSE',
+    seenBody: 'Rude',
+  });
+
 type Counted = { uuid?: string; commentCount: number };
 const countOn = (rows: Counted[], uuid: string) => rows.find((row) => row.uuid === uuid)?.commentCount;
 const onClimb = `input: { boardType: "kilter", climbUuid: "${CLIMB}" }`;
@@ -172,6 +183,23 @@ describe('the number of comments', () => {
     }
     expect(await threadTotal(CARA, item)).toBe(2);
     expect(await threadTotal(null, item)).toBe(2);
+  });
+
+  // The same rule holds for a comment that the viewer reported (docs/product/comment-reports.md).
+  it.each(COUNTS_ON_CARAS)('in %s leaves out what the viewer reported', async (_name, item, read) => {
+    const [, bens] = [await comment(ANNA, item), await comment(BEN, item)];
+    await comment(CARA, item, bens.id);
+    await report(bens.uuid, ANNA);
+    expect([await read(ANNA), await threadTotal(ANNA, item)]).toEqual([1, 1]);
+    // The thread counts its first level, and the number beside it the answers too.
+    expect([await read(BEN), await threadTotal(BEN, item)]).toEqual([3, 2]);
+  });
+
+  it('on your own log leaves out what you reported', async () => {
+    const [, bens] = [await comment(CARA, logOf(ANNA)), await comment(BEN, logOf(ANNA))];
+    await report(bens.uuid, ANNA);
+    expect([await ownLogCount(ANNA), await threadTotal(ANNA, logOf(ANNA))]).toEqual([1, 1]);
+    expect(await threadTotal(CARA, logOf(ANNA))).toBe(2);
   });
 
   it('on one proposal a vote answers with matches the thread too', async () => {

@@ -31,6 +31,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     "Posting is open to this climber. They may still have to accept the rules first."
     canPost: Boolean!
     canWatch: Boolean!
+    """
+    Comments on videos are on for this viewer. Signed out they can be read and not
+    written. Whoever writes one has to accept the rules first, as for a video.
+    """
+    commentsOpen: Boolean!
     "Whether they accepted the rules for videos that count now."
     rulesAccepted: Boolean!
     "The version that counts now. Send it with acceptClimbVideoRules."
@@ -152,6 +157,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     likeCount: Int!
     "Whether this viewer liked it. False signed out."
     viewerLiked: Boolean!
+    """
+    How many comments and replies this viewer can read under it. 0 while commentsOpen is
+    false. Read them with comments: entityType climb_video, and the id.
+    """
+    commentCount: Int!
   }
 
   "Links to one video. They give access until they end, so never save or share them."
@@ -172,7 +182,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
   }
 
   extend enum SocialEntityType {
-    "A video on a climb, by its id. It takes likes and no downvotes, and no comments yet."
+    """
+    A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+    replies to those but not to a reply. addComment and updateComment on one can fail with
+    CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+    again) and CLIMB_VIDEO_POSTING_STOPPED.
+    """
     climb_video
   }
 
@@ -216,5 +231,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     deleteClimbVideo(id: ID!): Boolean!
     "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
     setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+    """
+    Take somebody's comment off your own video. Replies to it stay, under an empty place,
+    as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+    for a comment that isn't on a video of yours.
+    """
+    removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
   }
 `;

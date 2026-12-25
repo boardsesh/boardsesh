@@ -93,7 +93,10 @@ export const analyticsConsentTypeDefs = /* GraphQL */ `
     day (YYYY-MM-DD) re-runs a missed day, from yesterday back to 30 days ago; without it, yesterday.
     """
     snapshotActiveUsers(day: String): ActiveUsersSnapshotResult!
-    "HTTP cron credentials only. Deletes user_activity_days rows older than 60 days."
+    """
+    HTTP cron credentials only. Deletes user_activity_days rows older than 60 days, which
+    rowsDeleted counts, and climb_video_watches rows older than 180 days.
+    """
     purgeExpiredUserActivity: UserActivityPurgeResult!
   }
 `;

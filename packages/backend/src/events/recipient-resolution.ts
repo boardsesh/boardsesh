@@ -15,8 +15,8 @@ export type RecipientInfo = {
  * item's entity type. Typed over every owned entity type, so a type added to
  * the owner table fails typecheck here until it has a notification. A comment's
  * own author is an exception: they hear about replies through `comment_reply`.
- * Videos take no comments yet, so they have none either. A proposal has no
- * owner, so it is not here.
+ * The climber who posted a video hears of no comment yet (#9147). A proposal has
+ * no owner, so it is not here.
  */
 const COMMENT_ON_OWNED_ITEM: Record<Exclude<OwnedEntityType, 'comment' | 'climb_video'>, NotificationType> = {
   tick: 'comment_on_tick',

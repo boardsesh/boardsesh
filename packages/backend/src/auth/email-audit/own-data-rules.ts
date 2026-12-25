@@ -65,6 +65,7 @@ export const OWN_DATA_RULES: OwnDataRules = Object.freeze({
     Object.freeze({ table: 'user_follow_requests', column: 'recipient_id' }),
     Object.freeze({ table: 'user_blocks', column: 'blocked_id' }),
     Object.freeze({ table: 'climber_reports', column: 'climber_id' }),
+    Object.freeze({ table: 'comment_reports', column: 'author_id' }),
     // An admin grants the role; the grantor's `granted_by` stays own data.
     Object.freeze({ table: 'community_roles', column: 'user_id' }),
   ]),

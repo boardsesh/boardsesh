@@ -23,6 +23,7 @@ const KEY = videoAccessKey(1);
 const access: ClimbVideoAccess = {
   canPost: true,
   canWatch: true,
+  commentsOpen: true,
   rulesAccepted: false,
   rulesVersion: 3,
   postingStopped: false,
