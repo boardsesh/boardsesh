@@ -49,6 +49,7 @@ export function reviewItem({
       appeal: null,
       board: null,
       namesLostBoard: false,
+      layoutId: null,
       ...video,
     },
     revision: 4,

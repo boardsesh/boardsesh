@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
@@ -7,6 +7,7 @@ import type {
   ClimbVideoBoardChoices,
   ClimbVideoAccess,
   ClimbVideoPlayback,
+  ClimbVideoPlaybackItem,
 } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
@@ -14,17 +15,33 @@ import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
 import { listFittingBoards, NO_BOARDS } from './boards';
-import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema } from './input';
+import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema, PlaybackIdsSchema } from './input';
 import { listVideos } from './list';
 
 const PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 /**
- * Both lists together. Whoever is signed out is counted by IP address, and at a gym
+ * Both lists and a single video, together. Whoever is signed out is counted by IP address, and at a gym
  * many phones can share one. It keeps the database free. It does not stop anybody
  * from collecting public videos.
  */
 const LISTS_A_MINUTE = 300;
+/** For one video or for ten: either is one query, and the signing costs next to nothing. */
+const PLAYBACKS_A_MINUTE = 120;
+
+/** Links to those of these videos that this viewer may watch, by the id of the video. One query. */
+async function linksTo(ids: string[], viewerId: string | null): Promise<Map<string, ClimbVideoPlayback>> {
+  const watchable = await db
+    .select()
+    .from(videos)
+    .where(and(inArray(videos.id, ids), climbVideoWatchableCondition(viewerId)));
+  return new Map(
+    watchable.map((video) => {
+      const { hlsUrl, mp4Url, posterUrl, expiresAt } = signPlayback(video);
+      return [video.id, { hlsUrl, mp4Url, posterUrl, expiresAt }];
+    }),
+  );
+}
 
 export const climbVideoQueries = {
   climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {
@@ -69,6 +86,17 @@ export const climbVideoQueries = {
     });
   },
 
+  // Null for an id that is no video id too: a link can hold anything, and the answer is the same.
+  climbVideo: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext): Promise<ClimbVideo | null> => {
+    if (!(await canWatch(ctx))) {
+      return null;
+    }
+    await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
+    const { success: isVideoId } = ClimbVideoIdSchema.safeParse(id);
+    const [video] = isVideoId ? await listVideos(viewerOf(ctx), eq(videos.id, id), { limit: 1 }) : [];
+    return video ?? null;
+  },
+
   // No switch, like changing the board of a video: taking one off has to stay possible.
   climbVideoBoards: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideoBoardChoices> => {
     const viewerId = viewerOf(ctx);
@@ -89,15 +117,30 @@ export const climbVideoQueries = {
     if (!(await canWatch(ctx))) {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
-    await applyRateLimit(ctx, 120, 'climb-video-playback');
-    const [video] = await db
-      .select()
-      .from(videos)
-      .where(and(eq(videos.id, validateInput(ClimbVideoIdSchema, id)), climbVideoWatchableCondition(viewerOf(ctx))));
-    if (!video) {
+    await applyRateLimit(ctx, PLAYBACKS_A_MINUTE, 'climb-video-playback');
+    const videoId = validateInput(ClimbVideoIdSchema, id);
+    const links = (await linksTo([videoId], viewerOf(ctx))).get(videoId);
+    if (!links) {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
-    const { hlsUrl, mp4Url, posterUrl, expiresAt } = signPlayback(video);
-    return { hlsUrl, mp4Url, posterUrl, expiresAt };
+    return links;
+  },
+
+  // Leaves out whatever this viewer can't watch, and doesn't say which those were or why.
+  climbVideoPlaybacks: async (
+    _: unknown,
+    { ids }: { ids: string[] },
+    ctx: ConnectionContext,
+  ): Promise<ClimbVideoPlaybackItem[]> => {
+    if (!(await canWatch(ctx))) {
+      return [];
+    }
+    await applyRateLimit(ctx, PLAYBACKS_A_MINUTE, 'climb-video-playback');
+    const videoIds = validateInput(PlaybackIdsSchema, ids);
+    const links = await linksTo(videoIds, viewerOf(ctx));
+    return videoIds.flatMap((id) => {
+      const playback = links.get(id);
+      return playback ? [{ id, playback }] : [];
+    });
   },
 };

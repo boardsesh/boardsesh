@@ -2454,6 +2454,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
   /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
@@ -2570,6 +2572,13 @@ export type ClimbVideoPlayback = {
   /** One file in the largest size up to 1080, for saving or for playing two videos side by side. */
   mp4Url: Scalars['String']['output'];
   posterUrl: Scalars['String']['output'];
+};
+
+export type ClimbVideoPlaybackItem = {
+  __typename?: 'ClimbVideoPlaybackItem';
+  /** The video that the links are for. */
+  id: Scalars['ID']['output'];
+  playback: ClimbVideoPlayback;
 };
 
 export type ClimbVideoPostingStop = {
@@ -12020,11 +12029,21 @@ export type Query = {
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
+  /**
+   * One video, as the lists give it: also your own that is not ready or is taken down.
+   * Null for any other that you can't watch, and that never says why.
+   */
+  climbVideo?: Maybe<ClimbVideo>;
   climbVideoAccess: ClimbVideoAccess;
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
+  /**
+   * The links of climbVideoPlayback to several videos, in the order asked for and each video
+   * once. One with nothing to watch is left out. More than 10 ids is an error.
+   */
+  climbVideoPlaybacks: Array<ClimbVideoPlaybackItem>;
   /** For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100. */
   climbVideoPostingStops: Array<ClimbVideoPostingStop>;
   /** For admins. The longest waiting first, 20 at a time, at most 50. */
@@ -13266,6 +13285,11 @@ export type QueryClimbUpdateReceiptArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryClimbVideoBoardsArgs = {
   alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
   boardName: Scalars['String']['input'];
@@ -13275,6 +13299,11 @@ export type QueryClimbVideoBoardsArgs = {
 /** Root query type for all read operations. */
 export type QueryClimbVideoPlaybackArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoPlaybacksArgs = {
+  ids: Array<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -19787,6 +19816,7 @@ export type ClimbVideoReportsQuery = {
         boardName: string;
         climbUuid: string;
         climbName?: string | null;
+        layoutId?: number | null;
         difficulty?: string | null;
         angle: number;
         isMirror: boolean;
@@ -19895,6 +19925,7 @@ export type ClimbVideoFieldsFragment = {
   boardName: string;
   climbUuid: string;
   climbName?: string | null;
+  layoutId?: number | null;
   difficulty?: string | null;
   angle: number;
   isMirror: boolean;
@@ -19935,6 +19966,7 @@ export type ClimbVideosQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
     isMirror: boolean;
@@ -19977,6 +20009,7 @@ export type UserVideosQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
     isMirror: boolean;
@@ -20005,6 +20038,47 @@ export type UserVideosQuery = {
   }>;
 };
 
+export type ClimbVideoQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type ClimbVideoQuery = {
+  __typename?: 'Query';
+  climbVideo?: {
+    __typename?: 'ClimbVideo';
+    id: string;
+    boardName: string;
+    climbUuid: string;
+    climbName?: string | null;
+    layoutId?: number | null;
+    difficulty?: string | null;
+    angle: number;
+    isMirror: boolean;
+    state: ClimbVideoState;
+    failure?: ClimbVideoFailure | null;
+    isMine: boolean;
+    postedAt: string;
+    durationMs?: number | null;
+    width?: number | null;
+    height?: number | null;
+    hasAudio?: boolean | null;
+    posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    board?: {
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    } | null;
+  } | null;
+};
+
 export type ClimbVideoPlaybackQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -20018,6 +20092,25 @@ export type ClimbVideoPlaybackQuery = {
     posterUrl: string;
     expiresAt: string;
   };
+};
+
+export type ClimbVideoPlaybacksQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+export type ClimbVideoPlaybacksQuery = {
+  __typename?: 'Query';
+  climbVideoPlaybacks: Array<{
+    __typename?: 'ClimbVideoPlaybackItem';
+    id: string;
+    playback: {
+      __typename?: 'ClimbVideoPlayback';
+      hlsUrl: string;
+      mp4Url: string;
+      posterUrl: string;
+      expiresAt: string;
+    };
+  }>;
 };
 
 export type PostClimbVideoMutationVariables = Exact<{
@@ -20084,6 +20177,7 @@ export type SetClimbVideoBoardMutation = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
     isMirror: boolean;
@@ -25233,6 +25327,7 @@ export const ClimbVideoFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -28078,6 +28173,7 @@ export const ClimbVideoReportsDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -28380,6 +28476,7 @@ export const ClimbVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -28493,6 +28590,7 @@ export const UserVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -28540,6 +28638,100 @@ export const UserVideosDocument = {
     },
   ],
 } as unknown as DocumentNode<UserVideosQuery, UserVideosQueryVariables>;
+export const ClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoQuery, ClimbVideoQueryVariables>;
 export const ClimbVideoPlaybackDocument = {
   kind: 'Document',
   definitions: [
@@ -28582,6 +28774,64 @@ export const ClimbVideoPlaybackDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbVideoPlaybackQuery, ClimbVideoPlaybackQueryVariables>;
+export const ClimbVideoPlaybacksDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoPlaybacks' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'ids' } },
+          type: {
+            kind: 'NonNullType',
+            type: {
+              kind: 'ListType',
+              type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoPlaybacks' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'ids' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'ids' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'playback' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'hlsUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'mp4Url' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'expiresAt' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoPlaybacksQuery, ClimbVideoPlaybacksQueryVariables>;
 export const PostClimbVideoDocument = {
   kind: 'Document',
   definitions: [
@@ -28827,6 +29077,7 @@ export const SetClimbVideoBoardDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },

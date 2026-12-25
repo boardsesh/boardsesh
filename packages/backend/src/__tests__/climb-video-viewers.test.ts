@@ -29,17 +29,22 @@ function sightOf(list: ClimbVideo[], id: string): Sight {
   return video.posterUrl ? 'watch' : 'listed';
 }
 
-/** What one person sees of a video: on the climb, on the climber's profile, and with its id in hand. */
+/** What one person sees of a video: on the climb, on the climber's profile, and with its id in hand, in three ways. */
 async function look(person: Person, id: string, { boardName, climbUuid }: Target, userId: string = world.people.owner) {
   const ctx = person === 'signedOut' ? signedOut() : viewer(world.people[person]);
+  const fits = (hlsUrl: string) => (hlsUrl.includes(id) ? 'watch' : 'wrong video');
   const link = await climbVideoQueries.climbVideoPlayback(null, { id }, ctx).then(
-    ({ hlsUrl }) => (hlsUrl.includes(id) ? 'watch' : 'wrong video'),
+    ({ hlsUrl }) => fits(hlsUrl),
     (error: unknown) => {
       expect(error).toMatchObject({ message: 'Video unavailable', extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } });
       return 'nothing';
     },
   );
+  const [linked] = await climbVideoQueries.climbVideoPlaybacks(null, { ids: [id] }, ctx);
+  const single = await climbVideoQueries.climbVideo(null, { id }, ctx);
   return {
+    single: single ? sightOf([single], id) : 'nothing',
+    batch: linked ? fits(linked.playback.hlsUrl) : 'nothing',
     climb: sightOf(await climbVideoQueries.climbVideos(null, { boardName, climbUuid }, ctx), id),
     profile: sightOf(await climbVideoQueries.userVideos(null, { userId }, ctx), id),
     link,
@@ -53,7 +58,8 @@ async function expectSight(id: string, on: Target, expected: Partial<Record<Pers
   for (const person of everybody) {
     const sight = expected[person] ?? 'nothing';
     seen[person] = await look(person, id, on);
-    wanted[person] = { climb: sight, profile: sight, link: sight === 'watch' ? 'watch' : 'nothing' };
+    const link = sight === 'watch' ? 'watch' : 'nothing';
+    wanted[person] = { climb: sight, profile: sight, single: sight, link, batch: link };
   }
   expect(seen).toEqual(wanted);
 }
@@ -167,7 +173,9 @@ describe('who sees a climb video', () => {
     await expect(look('stranger', id, on, '')).resolves.toEqual({
       climb: 'nothing',
       profile: 'nothing',
+      single: 'nothing',
       link: 'nothing',
+      batch: 'nothing',
     });
   });
 });

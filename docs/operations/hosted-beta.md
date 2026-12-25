@@ -260,18 +260,25 @@ climber's doing.
 
 ### Watching videos on a climb
 
-`climbVideos` lists the videos on a climb, `userVideos` those of one climber, and
-`climbVideoPlayback` gives the links to one. With the watching switch off, the lists are empty and there are
-no links. Beta links, `betaLinks` and the pilot screens are not affected.
+| Query | Gives |
+|---|---|
+| `climbVideos` | The videos on a climb |
+| `userVideos` | Those of one climber |
+| `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
+| `climbVideoPlayback(id)` | The links to one |
+| `climbVideoPlaybacks(ids)` | The links to at most 10, for a player that swipes. No app screen uses it yet |
 
-One condition decides who may watch, for the lists and for the links: `climbVideoWatchableCondition`
+With the watching switch off, the lists are empty, `climbVideo` is null and there are no links. Beta links,
+`betaLinks` and the pilot screens are not affected.
+
+One condition decides who may watch, for all five: `climbVideoWatchableCondition`
 in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
 
 | Video | Who may watch |
 |---|---|
 | Of a normal account | Everyone who can open the climb |
 | Of a private account | Approved followers |
-| On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name and the grade of the climb, to delete it |
+| On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name, the layout and the grade of the climb, to delete it |
 | On a climb that is hidden, unlisted, a draft or withdrawn | Its climber. On a spray wall, drafts are shared with everyone who can see the wall |
 | Being checked or taken down (`hidden_at`) | Its climber. Admins see it in their queue only |
 | Reported by the viewer | Everyone else as above. Never again the climber who reported it |
@@ -282,10 +289,16 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
   or a follower counts from then on. **Links that are out keep working until they end**, at most two
   hours, except after a delete or a take-down.
 - `climbVideoPlayback` gives the same `CLIMB_VIDEO_UNAVAILABLE` for a video that is private, one that
-  failed and one that never was.
+  failed and one that never was. `climbVideo` is null and `climbVideoPlaybacks` leaves the video out, for the same
+  reasons and also without saying which. An id that is no video id counts as one that never was. More than 10 ids
+  is an error, before anything is looked up.
+- A climber gets their own video from `climbVideo` in every state, also failed or taken down, as in the lists.
+- `layoutId` on a video is the climb's, so the app can open the climb from a profile without having that board on
+  the phone. For a Spraywall it is the wall. It is null when the viewer can't open the climb, like the name.
 - A list is one database query, and one more for the boards when a video in it has one. The backend signs the
-  links itself, so no list and no link waits for the Worker.
-- The two lists together answer 300 times a minute, and `climbVideoPlayback` 120 times. That is per account, or per
+  links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
+- The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
+  `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
   IP address for somebody who is signed out, so all signed-out phones at one gym can share it. It keeps
   the database free. It doesn't stop somebody from collecting videos that are public anyway: the signature is for all
   files of one video, so the link to a cover opens the video too.
@@ -1053,6 +1066,10 @@ halfway. To stop those too:
 **Video Server Deploy** by hand, then change it on Railway. The links end when the Worker has the new
 key. A deploy that starts by itself takes a changed secret along too, so don't leave one on GitHub for later. Nobody can watch until the backend has it too. Uploads and removals go on. Do the same when the
 key may have leaked. For one video, delete it.
+
+**Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
+the admins' queue in apps that already ask for it (`board` and `layoutId` so far). Fix it forward, or roll
+the app update back first and the backend after it.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder

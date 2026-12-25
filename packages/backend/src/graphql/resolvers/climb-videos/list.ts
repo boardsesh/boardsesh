@@ -22,7 +22,7 @@ export const accountFields = {
 
 /**
  * Videos with everything that a ClimbVideo says. Add the WHERE. Without
- * `opensClimb` the name and the grade of the climb are always there.
+ * `opensClimb` the name, the layout and the grade of the climb are always there.
  */
 export function selectVideos(isWatchable: SQL<boolean>, opensClimb?: SQL) {
   return (
@@ -31,6 +31,7 @@ export function selectVideos(isWatchable: SQL<boolean>, opensClimb?: SQL) {
         video: videos,
         isWatchable,
         climbName: boardClimbs.name,
+        layoutId: boardClimbs.layoutId,
         difficulty: consensusDifficultyExpr,
         climber: accountFields,
       })
@@ -38,7 +39,7 @@ export function selectVideos(isWatchable: SQL<boolean>, opensClimb?: SQL) {
       .innerJoin(users, eq(users.id, videos.userId))
       .leftJoin(userProfiles, eq(userProfiles.userId, videos.userId))
       // Only somebody's own video can be on a climb they may not open. Then the
-      // name and the grade stay out.
+      // name, the layout and the grade stay out.
       .leftJoin(
         boardClimbs,
         and(eq(boardClimbs.uuid, videos.climbUuid), eq(boardClimbs.boardType, videos.boardName), opensClimb),
@@ -65,7 +66,7 @@ export const describeClimber = ({ id, name, image, displayName, avatarUrl }: Nam
 
 /** Also says why a video is hidden. Only its climber and the admins' queue ever get to a row like that. */
 export function describeVideo(
-  { video, isWatchable, climbName, difficulty, climber }: VideoRow,
+  { video, isWatchable, climbName, layoutId, difficulty, climber }: VideoRow,
   viewerId: string | null,
   onBoard: BoardOnVideo | undefined,
 ): ClimbVideo {
@@ -74,6 +75,7 @@ export function describeVideo(
     boardName: video.boardName,
     climbUuid: video.climbUuid,
     climbName,
+    layoutId,
     difficulty: getGradeLabel(difficulty, video.boardName) || null,
     angle: video.angle,
     isMirror: video.isMirror,

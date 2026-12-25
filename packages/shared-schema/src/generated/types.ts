@@ -2457,6 +2457,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
   /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
@@ -2573,6 +2575,13 @@ export type ClimbVideoPlayback = {
   /** One file in the largest size up to 1080, for saving or for playing two videos side by side. */
   mp4Url: Scalars['String']['output'];
   posterUrl: Scalars['String']['output'];
+};
+
+export type ClimbVideoPlaybackItem = {
+  __typename?: 'ClimbVideoPlaybackItem';
+  /** The video that the links are for. */
+  id: Scalars['ID']['output'];
+  playback: ClimbVideoPlayback;
 };
 
 export type ClimbVideoPostingStop = {
@@ -12023,11 +12032,21 @@ export type Query = {
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
+  /**
+   * One video, as the lists give it: also your own that is not ready or is taken down.
+   * Null for any other that you can't watch, and that never says why.
+   */
+  climbVideo?: Maybe<ClimbVideo>;
   climbVideoAccess: ClimbVideoAccess;
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
+  /**
+   * The links of climbVideoPlayback to several videos, in the order asked for and each video
+   * once. One with nothing to watch is left out. More than 10 ids is an error.
+   */
+  climbVideoPlaybacks: Array<ClimbVideoPlaybackItem>;
   /** For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100. */
   climbVideoPostingStops: Array<ClimbVideoPostingStop>;
   /** For admins. The longest waiting first, 20 at a time, at most 50. */
@@ -13269,6 +13288,11 @@ export type QueryClimbUpdateReceiptArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryClimbVideoBoardsArgs = {
   alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
   boardName: Scalars['String']['input'];
@@ -13278,6 +13302,11 @@ export type QueryClimbVideoBoardsArgs = {
 /** Root query type for all read operations. */
 export type QueryClimbVideoPlaybackArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoPlaybacksArgs = {
+  ids: Array<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -18912,6 +18941,7 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoFailure: ClimbVideoFailure;
   ClimbVideoNotice: ResolverTypeWrapper<ClimbVideoNotice>;
   ClimbVideoPlayback: ResolverTypeWrapper<ClimbVideoPlayback>;
+  ClimbVideoPlaybackItem: ResolverTypeWrapper<ClimbVideoPlaybackItem>;
   ClimbVideoPostingStop: ResolverTypeWrapper<ClimbVideoPostingStop>;
   ClimbVideoRemovedReason: ClimbVideoRemovedReason;
   ClimbVideoReport: ResolverTypeWrapper<ClimbVideoReport>;
@@ -19800,6 +19830,7 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoClimber: ClimbVideoClimber;
   ClimbVideoNotice: ClimbVideoNotice;
   ClimbVideoPlayback: ClimbVideoPlayback;
+  ClimbVideoPlaybackItem: ClimbVideoPlaybackItem;
   ClimbVideoPostingStop: ClimbVideoPostingStop;
   ClimbVideoReport: ClimbVideoReport;
   ClimbVideoReviewItem: ClimbVideoReviewItem;
@@ -21825,6 +21856,7 @@ export type ClimbVideoResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   namesLostBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   posterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -21896,6 +21928,15 @@ export type ClimbVideoPlaybackResolvers<
   hlsUrl?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   mp4Url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   posterUrl?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoPlaybackItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoPlaybackItem'] = ResolversParentTypes['ClimbVideoPlaybackItem'],
+> = ResolversObject<{
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  playback?: Resolver<ResolversTypes['ClimbVideoPlayback'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -27470,6 +27511,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbUpdateReceiptArgs, 'boardType' | 'clientMutationId' | 'climbUuid'>
   >;
+  climbVideo?: Resolver<
+    Maybe<ResolversTypes['ClimbVideo']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoArgs, 'id'>
+  >;
   climbVideoAccess?: Resolver<ResolversTypes['ClimbVideoAccess'], ParentType, ContextType>;
   climbVideoBoards?: Resolver<
     ResolversTypes['ClimbVideoBoardChoices'],
@@ -27482,6 +27529,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryClimbVideoPlaybackArgs, 'id'>
+  >;
+  climbVideoPlaybacks?: Resolver<
+    Array<ResolversTypes['ClimbVideoPlaybackItem']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoPlaybacksArgs, 'ids'>
   >;
   climbVideoPostingStops?: Resolver<
     Array<ResolversTypes['ClimbVideoPostingStop']>,
@@ -30521,6 +30574,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbVideoClimber?: ClimbVideoClimberResolvers<ContextType>;
   ClimbVideoNotice?: ClimbVideoNoticeResolvers<ContextType>;
   ClimbVideoPlayback?: ClimbVideoPlaybackResolvers<ContextType>;
+  ClimbVideoPlaybackItem?: ClimbVideoPlaybackItemResolvers<ContextType>;
   ClimbVideoPostingStop?: ClimbVideoPostingStopResolvers<ContextType>;
   ClimbVideoReport?: ClimbVideoReportResolvers<ContextType>;
   ClimbVideoReviewItem?: ClimbVideoReviewItemResolvers<ContextType>;

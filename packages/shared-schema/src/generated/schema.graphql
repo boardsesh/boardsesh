@@ -8267,6 +8267,8 @@ type ClimbVideo {
   climbUuid: String!
   "Null when the viewer can't open the climb, such as an own video on a wall that is private now."
   climbName: String
+  "The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it."
+  layoutId: Int
   "The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb."
   difficulty: String
   angle: Int!
@@ -8304,14 +8306,30 @@ type ClimbVideoPlayback {
   expiresAt: String!
 }
 
+type ClimbVideoPlaybackItem {
+  "The video that the links are for."
+  id: ID!
+  playback: ClimbVideoPlayback!
+}
+
 extend type Query {
   climbVideoAccess: ClimbVideoAccess!
   "Videos on a climb: your own that are not ready first, then the newest. At most 50."
   climbVideos(boardName: String!, climbUuid: String!): [ClimbVideo!]!
   "A climber's videos in the same order. 50 at a time, at most 100."
   userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
+  """
+  One video, as the lists give it: also your own that is not ready or is taken down.
+  Null for any other that you can't watch, and that never says why.
+  """
+  climbVideo(id: ID!): ClimbVideo
   "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
   climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+  """
+  The links of climbVideoPlayback to several videos, in the order asked for and each video
+  once. One with nothing to watch is left out. More than 10 ids is an error.
+  """
+  climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
   "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
   climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
 }

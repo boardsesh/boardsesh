@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { expect } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../db/client';
@@ -34,11 +35,13 @@ export async function climbVideoBoardWorld() {
       .values({ kind: 'board', resourceId: uuid, userId, status: 'approved' })
       .onConflictDoNothing();
 
-  /** The board of this video in the list of its climb, for this viewer. Undefined when the video isn't in it. */
+  /** The board of this video for this viewer, in the list of its climb and on its own. Undefined when it isn't there. */
   async function boardSeenBy(id: string, ctx: ConnectionContext) {
     const [video] = await db.select().from(schema.hostedBetaVideos).where(eq(schema.hostedBetaVideos.id, id));
     const list = await climbVideoQueries.climbVideos(null, video, ctx);
-    return list.find((candidate) => candidate.id === id)?.board;
+    const listed = list.find((candidate) => candidate.id === id);
+    await expect(climbVideoQueries.climbVideo(null, { id }, ctx)).resolves.toEqual(listed ?? null);
+    return listed?.board;
   }
 
   return {
