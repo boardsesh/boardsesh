@@ -3,18 +3,18 @@ import { WatchLook, type Look } from '../watch-look';
 
 const START = Date.parse('2026-12-25T18:00:00.000Z');
 let clock: number;
-let mayTell: boolean;
+let allow: string | null | undefined;
 let kept: { look: Look; generation: number }[];
 const consent = new Set<() => void>();
-const answer = (isAllowed: boolean) => {
-  mayTell = isAllowed;
+const answer = (next: typeof allow) => {
+  allow = next;
   consent.forEach((listener) => listener());
 };
 
 const createLook = () =>
   new WatchLook({
     now: () => clock,
-    mayTellHow: () => mayTell,
+    detailAllow: () => allow,
     onConsent: (listener) => {
       consent.add(listener);
       return () => consent.delete(listener);
@@ -30,7 +30,7 @@ function plays(look: WatchLook, from: number, to: number, rate = 1) {
 
 beforeEach(() => {
   clock = START;
-  mayTell = true;
+  allow = 'first';
   kept = [];
   consent.clear();
 });
@@ -136,28 +136,49 @@ describe('without analytics it only says that they watched', () => {
     look.disarm();
   };
 
-  it('from the start', () => {
-    mayTell = false;
+  it.each([null, undefined])('from the start: %s', (none) => {
+    allow = none;
     watched();
     expect(kept).toEqual(only);
   });
 
   it('when they turn it off halfway, also when it is on again by the end', () => {
     watched(() => {
-      answer(false);
-      answer(true);
+      answer(null);
+      answer('first');
     });
     expect(kept).toEqual(only);
   });
 
-  it('when they turn it on halfway', () => {
-    mayTell = false;
-    watched(() => answer(true));
+  it.each([null, undefined])('when it is only allowed halfway, after %s', (before) => {
+    allow = before;
+    watched(() => answer('first'));
+    expect(kept).toEqual(only);
+  });
+
+  it('when it ends under another Allow, though nobody heard of a No in between', () => {
+    watched(() => answer('second'));
     expect(kept).toEqual(only);
   });
 
   it('when nobody told us that they turned it off', () => {
-    watched(() => (mayTell = false));
+    watched(() => (allow = null));
     expect(kept).toEqual(only);
   });
+
+  it('when it ends while nobody knows what they answered', () => {
+    watched(() => answer(undefined));
+    expect(kept).toEqual(only);
+  });
+});
+
+it('goes on with how they watch after a moment in which nobody knew what they answered', () => {
+  const look = createLook();
+  look.arm('video-1', 1);
+  plays(look, 0, 2);
+  answer(undefined);
+  plays(look, 2, 3);
+  answer('first');
+  look.end();
+  expect(kept[0].look).toMatchObject({ watchedMs: 3000, furthestMs: 3000 });
 });

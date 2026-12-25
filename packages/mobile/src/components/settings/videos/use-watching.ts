@@ -6,13 +6,8 @@ import { isAuthCredentialGenerationCurrent } from '../../../lib/auth-store';
 import { useConnectivity } from '../../../lib/connectivity/use-connectivity';
 import { reportHandledError } from '../../../lib/error-reporting';
 import { hapticSelection } from '../../../lib/haptics';
-import { videoWatches } from '../../../lib/video-watches/video-watches';
-import {
-  clearWatched,
-  setWatchHistory,
-  watchHistory,
-  type WatchHistory,
-} from '../../../lib/video-watches/watch-requests';
+import { askWatchHistory, videoWatches } from '../../../lib/video-watches/video-watches';
+import { clearWatched, setWatchHistory, type WatchHistory } from '../../../lib/video-watches/watch-requests';
 import { useConfirm } from '../../../providers/dialog-provider';
 import { useToast } from '../../../providers/toast-provider';
 import type { WatchingState } from './watching-section';
@@ -31,7 +26,7 @@ export function useWatching(watches: boolean): WatchingState {
   const queryKey = useMemo(() => ['videoWatchHistory', generation] as const, [generation]);
   const { data, isError, isFetching, refetch } = useQuery<Shown>({
     queryKey,
-    queryFn: watchHistory,
+    queryFn: askWatchHistory,
     enabled: watches,
     staleTime: 0,
   });

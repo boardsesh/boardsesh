@@ -1,11 +1,12 @@
 import { createMMKV } from 'react-native-mmkv';
 import { captureAuthCredentialGeneration } from '../auth-store';
 import { nowMs } from '../clock';
-import { getConsentSnapshot, isAttributionAuthorityGranted, subscribeConsent } from '../consent-state';
+import { subscribeConsent } from '../consent-state';
 import { isSignedInAs } from '../is-signed-in-as';
-import { sendLooks } from './watch-requests';
+import { detailAllow, hearWatchHistory, isDetailUnasked, mayTellHow } from './watch-detail';
 import { WatchLook } from './watch-look';
-import { WatchQueue, type WatchQueueIO } from './watch-queue';
+import { WatchQueue } from './watch-queue';
+import { sendLooks, type WatchHistory } from './watch-requests';
 
 // Its own MMKV instance with one key, for the one account it names.
 const STORAGE_ID = 'boardsesh-video-watches-v1';
@@ -21,23 +22,6 @@ function quietly<Answer>(use: () => Answer): Answer | null {
   } catch {
     return null;
   }
-}
-
-/** False for a moment after every start and sign-in. */
-export function isConsentKnown(): boolean {
-  const { loaded, authSettled, accountResolved, flagsResolved } = getConsentSnapshot();
-  return loaded && authSettled && accountResolved && flagsResolved;
-}
-
-/**
- * Their own Allow, not the "on" outside the regions where we ask: that one isn't on the account, so the server
- * would throw the detail away.
- */
-function mayTellHow(): ReturnType<WatchQueueIO['mayTellHow']> {
-  if (isAttributionAuthorityGranted()) {
-    return 'yes';
-  }
-  return isConsentKnown() ? 'no' : 'unknown';
 }
 
 export const videoWatches = new WatchQueue({
@@ -57,7 +41,52 @@ export const videoWatches = new WatchQueue({
 export const createWatchLook = () =>
   new WatchLook({
     now: nowMs,
-    mayTellHow: isAttributionAuthorityGranted,
+    detailAllow,
     onConsent: subscribeConsent,
     keep: (look, generation) => videoWatches.keep(look, generation),
   });
+
+/** Strips what may not be told from the looks that wait, and sends them once it is known what may. */
+export function settleDetail() {
+  const how = mayTellHow();
+  if (how === 'no') {
+    videoWatches.dropDetail();
+  }
+  if (how !== 'unknown') {
+    videoWatches.flush();
+  }
+}
+
+/** For Settings, and for the start of the app: how their history stands at the server. */
+export async function askWatchHistory(): Promise<WatchHistory> {
+  const history = await hearWatchHistory();
+  if (history.isOn) {
+    settleDetail();
+  }
+  return history;
+}
+
+/**
+ * Asks about their history where this phone needs it: whether how they watch may be told, and whether the
+ * history is on again when it was off here. Never throws. Without an answer nothing changes: what is off stays
+ * off, and how they watch stays untold.
+ */
+export async function learnWatchHistory(): Promise<void> {
+  const { switched } = videoWatches;
+  try {
+    const { isOn } = await askWatchHistory();
+    // Not when they turned the switch meanwhile, or signed out: this was asked before that.
+    if (switched === videoWatches.switched) {
+      videoWatches.setOff(!isOn);
+    }
+  } catch {
+    // Asked again when they come back to the app or find a signal.
+  }
+}
+
+/** The same, only when there is an Allow that nobody asked the server about yet. */
+export const learnDetail = () => {
+  if (isDetailUnasked()) {
+    void learnWatchHistory();
+  }
+};

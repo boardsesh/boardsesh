@@ -368,12 +368,13 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
 
 - **`saveClimbVideoWatches`** takes up to 50 looks and always answers true. What this climber may not watch
   (`climbVideoWatchableCondition`), their own videos, ids that don't exist and entries that make no sense are left
-  out without a word. The phone sends what it knows; the server decides about the detail.
+  out without a word. The server decides about the detail, whatever a phone sends.
 - **Only an Allow to a text that named it.** An Allow says which text was on the screen (`copyVersion`), and
   `WATCH_DETAIL_COPY_VERSION` in `@boardsesh/consent` is the first one that names how somebody watches. An older app
   sends no number, so its Allow doesn't count. Nobody is asked again. See
   [which text they agreed to](../analytics/analytics-consent.md#which-text-they-agreed-to).
-- **`videoWatchDetail`** says whether we keep the detail for them now. Settings › Videos tells them.
+- **`videoWatchDetail`** says whether we keep the detail for them now. Settings › Videos tells them, and the app keeps
+  the detail off the phone until this says yes.
 - **A "No thanks" is written also when the clearing fails.** The next look they send clears what is left, and so does
   the daily job, for everybody whose newest answer doesn't allow it.
 - **A phone can send late, twice, or together with another one.** Nothing goes back: not the last time, not the

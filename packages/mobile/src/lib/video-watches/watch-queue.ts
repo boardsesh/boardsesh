@@ -17,7 +17,7 @@ export type WatchQueueIO = {
   generation: () => number;
   /** Whether the token on this phone is this account's. */
   isSignedInAs: (account: string) => Promise<boolean>;
-  /** Whether how they watch may be told. Unknown until this start of the app knows their answer. */
+  /** Whether how they watch may be told. Unknown until the server has said so since the app started. */
   mayTellHow: () => 'yes' | 'no' | 'unknown';
 };
 
@@ -31,6 +31,7 @@ export class WatchQueue {
   private account: string | null = null;
   private generation = -1;
   private isOff = false;
+  private turns = 0;
   private looks: readonly Look[] = [];
   private round = 0;
   private sending: { round: number; stop: AbortController } | null = null;
@@ -41,6 +42,7 @@ export class WatchQueue {
   /** Who is signed in, or null. What another account left on this phone goes. */
   setAccount(account: string | null) {
     this.startOver();
+    this.turns += 1;
     this.account = account;
     this.generation = this.io.generation();
     const stored = account === null ? null : this.io.storage.read();
@@ -56,6 +58,11 @@ export class WatchQueue {
   /** Whether this phone thinks the history is off. */
   get thinksItIsOff(): boolean {
     return this.isOff;
+  }
+
+  /** Another number after every turn of the switch and for every account, so an older answer can be told by it. */
+  get switched(): number {
+    return this.turns;
   }
 
   /** `generation` is of the account that watched. Only the one that is signed in keeps anything. */
@@ -85,6 +92,7 @@ export class WatchQueue {
 
   /** The switch, here or by what the server says. Off also empties it. */
   setOff(isOff: boolean) {
+    this.turns += 1;
     if (isOff === this.isOff) {
       return;
     }
@@ -92,7 +100,7 @@ export class WatchQueue {
     this.empty();
   }
 
-  /** They said no to analytics. That they watched something stays. */
+  /** How they watch may not be told. That they watched something stays. */
   dropDetail() {
     if (this.looks.some(hasDetail)) {
       this.looks = this.looks.map(withoutDetail);
@@ -103,6 +111,7 @@ export class WatchQueue {
   /** The account is leaving. Nothing of it stays on this phone. */
   forget() {
     this.startOver();
+    this.turns += 1;
     this.account = null;
     this.isOff = false;
     this.looks = [];

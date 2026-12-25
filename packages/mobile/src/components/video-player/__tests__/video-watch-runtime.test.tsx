@@ -8,6 +8,7 @@ const { phone } = vi.hoisted(() => ({
   phone: {
     account: 'alex' as string | null,
     generation: 1,
+    canWatch: true,
     isOffline: false,
     kept: new Map<string, string>(),
     appState: new Set<(next: string) => void>(),
@@ -15,8 +16,11 @@ const { phone } = vi.hoisted(() => ({
     /** What the server got, and how its switch stands. */
     sent: [] as { from: string | null; looks: readonly Look[] }[],
     isOn: true,
+    hasDetail: true,
     asked: 0,
     isDown: false,
+    /** Holds back what the server says about the switch, until the test lets it go. */
+    gate: null as Promise<void> | null,
   },
 }));
 vi.mock('react-native', () => ({
@@ -39,6 +43,9 @@ vi.mock('../../../lib/is-signed-in-as', () => ({ isSignedInAs: async (account: s
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => phone.generation }));
 vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: phone.account }) }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: phone.account !== null }) }));
+vi.mock('../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ canWatch: phone.canWatch }),
+}));
 vi.mock('../../../lib/connectivity/connectivity-store', () => ({
   getConnectivitySnapshot: () => ({ effectiveOffline: phone.isOffline }),
   subscribeConnectivity: (listener: () => void) => {
@@ -55,7 +62,12 @@ vi.mock('../../../lib/video-watches/watch-requests', () => ({
   },
   watchHistory: async () => {
     phone.asked += 1;
-    return { isOn: phone.isOn, hasDetail: false };
+    const { isOn, hasDetail, isDown, gate } = phone;
+    await gate;
+    if (isDown) {
+      throw new Error('No signal');
+    }
+    return { isOn, hasDetail };
   },
 }));
 
@@ -99,12 +111,16 @@ beforeEach(() => {
   phone.connection.clear();
   Object.assign(phone, {
     account: 'alex',
-    generation: 1,
+    // Another sign-in for every test: what the app heard about their Allow in the one before doesn't count.
+    generation: phone.generation + 1,
+    canWatch: true,
     isOffline: false,
     sent: [],
     isOn: true,
+    hasDetail: true,
     asked: 0,
     isDown: false,
+    gate: null,
   });
   grantAnalyticsForTest();
 });
@@ -136,22 +152,61 @@ describe('looks that wait on the phone', () => {
     expect(ids()).toEqual([['one']]);
   });
 
-  it('go at the next start, once this phone knows their answer about analytics', async () => {
-    const view = await starts();
-    await waits('one');
+  /** The app starts again. Nobody has said yet what this climber allows, and the server not to which text. */
+  async function startsAgain(view: Awaited<ReturnType<typeof starts>>) {
     view.unmount();
+    // Another sign-in for the phone, so what it heard before doesn't count.
+    phone.generation += 1;
     updateConsentState({ accountResolved: false });
     await starts();
-    expect(ids()).toEqual([]);
+  }
+  const isKnown = async () => {
     act(() => updateConsentState({ accountResolved: true, sdkReady: true }));
     await settled();
+  };
+
+  it('go at the next start, once the server said that their Allow covers how they watched', async () => {
+    const view = await starts();
+    await waits('one');
+    let answers = () => {};
+    phone.gate = new Promise((resolve) => (answers = resolve));
+    await startsAgain(view);
+    expect(phone.asked).toBe(1);
+    await isKnown();
+    expect([phone.asked, ids()]).toEqual([2, []]);
+    answers();
+    await settled();
     expect(phone.sent).toEqual([{ from: 'alex', looks: [look('one')] }]);
+  });
+
+  it('go once there is a signal to ask the server with', async () => {
+    const view = await starts();
+    await waits('one');
+    phone.isDown = true;
+    phone.isOffline = true;
+    await startsAgain(view);
+    await isKnown();
+    Object.assign(phone, { isDown: false, isOffline: false, asked: 0 });
+    act(() => phone.connection.forEach((listener) => listener()));
+    await settled();
+    expect(phone.asked).toBe(1);
+    expect(phone.sent).toEqual([{ from: 'alex', looks: [look('one')] }]);
+  });
+
+  it('go without how they watched when their Allow does not cover it any more', async () => {
+    const view = await starts();
+    await waits('one');
+    phone.hasDetail = false;
+    await startsAgain(view);
+    await isKnown();
+    expect(phone.sent).toEqual([{ from: 'alex', looks: [{ id: 'one', watchedAt: look('one').watchedAt }] }]);
   });
 
   it('lose how they watched on the phone itself when they say no', async () => {
     await starts();
     await waits('one');
     expect(phone.kept.get('looks')).toContain('watchedMs');
+    phone.isDown = true;
     act(() => updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } }));
     expect(phone.kept.get('looks')).toContain('one');
     expect(phone.kept.get('looks')).not.toContain('watchedMs');
@@ -160,12 +215,12 @@ describe('looks that wait on the phone', () => {
   it('are gone after signing out, and never go with the next account', async () => {
     const view = await starts();
     await waits('one');
-    phone.generation = 2;
+    phone.generation += 1;
     phone.account = null;
     clearAccountScopedCaches();
     view.rerender(<VideoWatchRuntime />);
     expect(phone.kept.has('looks')).toBe(false);
-    phone.generation = 3;
+    phone.generation += 1;
     phone.account = 'blake';
     view.rerender(<VideoWatchRuntime />);
     await settled();
@@ -179,7 +234,7 @@ describe('looks that wait on the phone', () => {
     await waits('one');
     view.unmount();
     phone.account = 'blake';
-    phone.generation = 2;
+    phone.generation += 1;
     await starts();
     expect(phone.sent).toEqual([]);
     expect(phone.kept.has('looks')).toBe(false);
@@ -187,23 +242,61 @@ describe('looks that wait on the phone', () => {
 });
 
 describe('a history that is off', () => {
-  it('is asked about once per start, and only where it was off', async () => {
+  /** It was off when the app started, and then it starts again. */
+  async function startsOff() {
+    // Without an Allow there is nothing else to ask the server.
+    updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
     const view = await starts();
-    expect(phone.asked).toBe(0);
     videoWatches.setOff(true);
     phone.isOn = false;
     view.unmount();
+    return view;
+  }
+
+  it('is asked about once per start, and only where it was off', async () => {
+    await startsOff();
+    expect(phone.asked).toBe(0);
     const again = await starts();
     expect(phone.asked).toBe(1);
-    videoWatches.keep(look('one'), 1);
+    videoWatches.keep(look('one'), phone.generation);
     expect(videoWatches.thinksItIsOff).toBe(true);
     again.unmount();
     phone.isOn = true;
     await starts();
     expect(phone.asked).toBe(2);
-    videoWatches.keep(look('two'), 1);
+    videoWatches.keep(look('two'), phone.generation);
     videoWatches.flush();
     await settled();
     expect(ids()).toEqual([['two']]);
+  });
+
+  it('is on again when they switch it on, also when the start of the app hears "off" after that', async () => {
+    await startsOff();
+    let answers = () => {};
+    phone.gate = new Promise((resolve) => (answers = resolve));
+    await starts();
+    videoWatches.setOff(false);
+    answers();
+    await settled();
+    expect([phone.asked, videoWatches.thinksItIsOff]).toEqual([1, false]);
+  });
+
+  it('stays off when they switch it off, also when the start of the app hears "on" after that', async () => {
+    let answers = () => {};
+    phone.gate = new Promise((resolve) => (answers = resolve));
+    await starts();
+    expect(phone.asked).toBe(1);
+    videoWatches.setOff(true);
+    answers();
+    await settled();
+    expect(videoWatches.thinksItIsOff).toBe(true);
+  });
+
+  it('is not asked about for somebody who can not watch', async () => {
+    phone.canWatch = false;
+    videoWatches.setOff(true);
+    await starts();
+    act(() => phone.appState.forEach((listener) => listener('active')));
+    expect(phone.asked).toBe(0);
   });
 });
