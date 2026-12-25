@@ -117,6 +117,11 @@ export class CompareDeck {
     return { at: this.playhead, rate: this.rate, loop: this.state ? this.state.loop : this.rested.loop };
   }
 
+  /** Whether it has any use for what the players report. Not before the first `load`, nor on stand-by. */
+  get listens(): boolean {
+    return this.state !== null;
+  }
+
   /** Whether this player was told to play and has not been stopped since. */
   expects(side: Side): boolean {
     return this.state?.going[side] ?? false;

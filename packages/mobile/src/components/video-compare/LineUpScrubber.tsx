@@ -8,9 +8,9 @@ import { useSpokenPlace } from './use-spoken-place';
 
 /** Moves both videos while lining up, to get close to the next move or back to an earlier one. */
 export function LineUpScrubber({
-  lineUp: { at, course, playhead, seekBoth, onHold },
+  lineUp: { at, course, clashes, playhead, seekBoth, onHold },
 }: {
-  lineUp: Pick<LineUp, 'at' | 'course' | 'playhead' | 'seekBoth' | 'onHold'>;
+  lineUp: Pick<LineUp, 'at' | 'course' | 'clashes' | 'playhead' | 'seekBoth' | 'onHold'>;
 }) {
   const { t } = useTranslation('video');
   const grab = useCallback(() => onHold.both(true), [onHold]);
@@ -27,6 +27,7 @@ export function LineUpScrubber({
       onSeek={seekBoth}
       onRelease={release}
       accessibilityLabel={t('lineUp.bothVideos')}
+      clashes={clashes}
       spoken={spoken}
     />
   );

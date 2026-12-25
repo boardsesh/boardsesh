@@ -7,7 +7,7 @@ import { nearestStop } from './nearest-stop';
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
 /** Pins hang from the top of a track. A tap below them means that moment, however close a pin is. */
-const MARK_DEPTH = 24;
+export const MARK_DEPTH = 24;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
 export const SEEK_EVERY_MS = 60;
 

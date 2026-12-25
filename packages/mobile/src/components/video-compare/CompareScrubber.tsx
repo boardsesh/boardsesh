@@ -33,6 +33,8 @@ type CompareScrubberProps = {
   onSeek: (to: number) => void;
   onRelease: () => void;
   accessibilityLabel: string;
+  /** Numbers of the dots the spot on screen can't be next to. */
+  clashes?: readonly number[];
   /** For lining up: numbers on the dots, no clock below, and these words for a moment. */
   spoken?: (moment: number) => string;
 };
@@ -48,6 +50,7 @@ export const CompareScrubber = memo(function CompareScrubber({
   onSeek,
   onRelease,
   accessibilityLabel,
+  clashes,
   spoken,
 }: CompareScrubberProps) {
   const numbered = spoken !== undefined;
@@ -111,7 +114,7 @@ export const CompareScrubber = memo(function CompareScrubber({
             {numbered ? <Animated.View style={[styles.thumb, styles.bigThumb, thumbStyle]} /> : null}
             {dots.map((time, index) =>
               numbered ? (
-                <MovePin key={time} number={index + 1} left={place(time)} />
+                <MovePin key={time} number={index + 1} left={place(time)} clashes={clashes?.includes(index + 1)} />
               ) : (
                 <View key={time} style={[styles.dot, { left: place(time) - DOT / 2 }]} />
               ),

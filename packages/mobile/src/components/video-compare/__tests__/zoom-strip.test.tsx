@@ -23,7 +23,7 @@ vi.mock('react-native', () => ({
     },
     select: (choices: { default?: unknown }) => choices.default,
   },
-  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
   View: function View({ children, onLayout, accessibilityLabel, accessibilityValue, onAccessibilityAction }: BoxProps) {
     useEffect(() => onLayout?.({ nativeEvent: { layout: { width: 300 } } }), [onLayout]);
     const perform = (actionName: string) => onAccessibilityAction?.({ nativeEvent: { actionName } });
@@ -42,7 +42,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('./fake-reanimated')).reanimated,
-  default: { View: () => null },
+  default: { View: ({ children }: { children?: ReactNode }) => <div>{children}</div> },
 }));
 vi.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children?: ReactNode }) => children,
@@ -70,11 +70,18 @@ vi.mock('../../PressableSurface', () => ({
     />
   ),
 }));
-vi.mock('../use-scrub', () => ({ useScrub: () => null }));
+vi.mock('../use-strip-pan', () => ({
+  SECOND: 60,
+  useStripPan: ({ at, onSeek }: { at: number; onSeek: (to: number) => void }) => ({
+    gesture: null,
+    spot: { value: at * 60, get: () => at * 60 },
+    goTo: onSeek,
+  }),
+}));
 
-import { FRAME_SECONDS } from '../frames';
-import { useStripFrames } from '../use-strip-frames';
-import { VideoStrip } from '../VideoStrip';
+import { FRAME_SECONDS, frameSecondsOf, onFrame } from '../frames';
+import { useTileStills } from '../use-tile-stills';
+import { ZoomStrip } from '../ZoomStrip';
 
 const still = (at: number) => ({ at });
 function fakePlayer(load: (at: number) => Promise<unknown[]> = async (at) => [still(at)]) {
@@ -82,17 +89,19 @@ function fakePlayer(load: (at: number) => Promise<unknown[]> = async (at) => [st
   return { player: { generateThumbnailsAsync } as unknown as VideoPlayer, generateThumbnailsAsync };
 }
 const PINS = [6, 12];
-async function show(at: number, pins: readonly number[] = []) {
+async function show(at: number, pins: readonly number[] = [], seconds = 20) {
   const onSeek = vi.fn<(to: number) => void>();
   const { player } = fakePlayer();
   const strip = (moment: number) => (
-    <VideoStrip
+    <ZoomStrip
       name="Sam"
       player={player}
-      seconds={20}
+      seconds={seconds}
       aspect={1}
       flipped={false}
       at={moment}
+      stops={0}
+      isHeld={false}
       pins={pins}
       clashes={[]}
       onSeek={onSeek}
@@ -113,7 +122,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('VideoStrip', () => {
+describe('ZoomStrip', () => {
   it('moves one frame per tap on an arrow, also when taps come faster than renders', async () => {
     const { onSeek } = await show(8);
     const forward = screen.getByLabelText('lineUp.frameForward Sam');
@@ -161,6 +170,16 @@ describe('VideoStrip', () => {
   });
 });
 
+describe('the picture on a strip', () => {
+  it('is drawn around the line only, however long the video is', async () => {
+    await show(300, [], 600);
+    const stills = screen.getAllByTestId('still');
+    // Three halves of 300 points on either side, in tiles of 56.
+    expect(stills.length).toBeGreaterThan(14);
+    expect(stills.length).toBeLessThan(20);
+  });
+});
+
 describe('the lined-up moves on a strip', () => {
   it('numbers them', async () => {
     await show(8, PINS);
@@ -182,30 +201,86 @@ describe('the lined-up moves on a strip', () => {
   });
 });
 
-describe('useStripFrames', () => {
-  it('reads one still at a time, each from the middle of its part', async () => {
+describe('the stills around the line', () => {
+  type Reading = Parameters<typeof useTileStills>[0];
+  const reading = (player: VideoPlayer, over: Partial<Reading> = {}): Reading => ({
+    player,
+    count: 20,
+    tileSeconds: 1,
+    height: 56,
+    middle: 5,
+    reach: 2,
+    paused: false,
+    ...over,
+  });
+  const asked = (load: { mock: { calls: number[][][] } }) => load.mock.calls.map(([[at]]) => at);
+
+  it('come one at a time, the nearest first, each as a new map', async () => {
     const waiting: ((frames: unknown[]) => void)[] = [];
     const { player, generateThumbnailsAsync } = fakePlayer(() => new Promise((resolve) => waiting.push(resolve)));
-    const { result } = renderHook(() => useStripFrames(player, 20, 2, 56));
-    expect(generateThumbnailsAsync).toHaveBeenCalledTimes(1);
-    await act(async () => waiting[0]([still(5)]));
-    expect(result.current).toEqual([still(5)]);
-    await act(async () => waiting[1]([still(15)]));
-    expect(result.current).toEqual([still(5), still(15)]);
-    expect(generateThumbnailsAsync.mock.calls.map(([[at]]) => at)).toEqual([5, 15]);
+    const { result } = renderHook(() => useTileStills(reading(player)));
+    expect(asked(generateThumbnailsAsync)).toEqual([5.5]);
+    const before = result.current;
+    await act(async () => waiting[0]([still(5.5)]));
+    // The React Compiler would draw nothing for a map that changed in place.
+    expect(result.current).not.toBe(before);
+    expect([...result.current.keys()]).toEqual([5]);
+    for (let next = 1; next < 5; next += 1) {
+      await act(async () => waiting[next]([still(next)]));
+    }
+    expect(asked(generateThumbnailsAsync)).toEqual([5.5, 6.5, 4.5, 7.5, 3.5]);
   });
 
-  it('stops reading when the step closes, and does without on a video it can not read', async () => {
-    const waiting: ((frames: unknown[]) => void)[] = [];
-    const slow = fakePlayer(() => new Promise((resolve) => waiting.push(resolve)));
-    const { unmount } = renderHook(() => useStripFrames(slow.player, 20, 3, 56));
-    unmount();
-    await act(async () => waiting[0]([still(3)]));
-    expect(slow.generateThumbnailsAsync).toHaveBeenCalledTimes(1);
-
-    const broken = fakePlayer(() => Promise.reject(new Error('unreadable')));
-    const { result } = renderHook(() => useStripFrames(broken.player, 20, 3, 56));
+  it('wait while a finger drags, then go on around the new place', async () => {
+    const { player, generateThumbnailsAsync } = fakePlayer();
+    const { rerender } = renderHook((over: Partial<Reading>) => useTileStills(reading(player, over)), {
+      initialProps: { paused: true } as Partial<Reading>,
+    });
     await act(async () => {});
-    expect(result.current).toEqual([]);
+    expect(generateThumbnailsAsync).not.toHaveBeenCalled();
+    rerender({ paused: false, middle: 0, reach: 1 });
+    await act(async () => {});
+    expect(asked(generateThumbnailsAsync)).toEqual([0.5, 1.5]);
+  });
+
+  it('are still there the next time, except the ones far away', async () => {
+    const { player, generateThumbnailsAsync } = fakePlayer();
+    const { unmount } = renderHook(() => useTileStills(reading(player)));
+    await act(async () => {});
+    unmount();
+    generateThumbnailsAsync.mockClear();
+    const { result, rerender } = renderHook((over: Partial<Reading>) => useTileStills(reading(player, over)), {
+      initialProps: {} as Partial<Reading>,
+    });
+    expect([...result.current.keys()]).toHaveLength(5);
+    await act(async () => {});
+    expect(generateThumbnailsAsync).not.toHaveBeenCalled();
+    rerender({ middle: 15 });
+    await act(async () => {});
+    expect([...result.current.keys()].sort((one, other) => one - other)).toEqual([13, 14, 15, 16, 17]);
+  });
+
+  it('stay away on a video that can not be read', async () => {
+    const { player } = fakePlayer(() => Promise.reject(new Error('unreadable')));
+    const { result } = renderHook(() => useTileStills(reading(player)));
+    await act(async () => {});
+    expect(result.current.size).toBe(0);
+  });
+});
+
+describe('a frame', () => {
+  const lasts = (frameRate: number | null) => frameSecondsOf({ videoTrack: { frameRate } });
+  it('lasts as long as the file says', () => {
+    expect([lasts(25), lasts(60), lasts(240)]).toEqual([1 / 25, 1 / 60, 1 / 60]);
+    expect([lasts(null), lasts(0), frameSecondsOf({})]).toEqual([FRAME_SECONDS, FRAME_SECONDS, FRAME_SECONDS]);
+  });
+
+  it('is stopped on in its middle, and stays the same one', () => {
+    const middle = onFrame(10.01, 0.04);
+    expect(middle).toBeCloseTo(10.02);
+    expect(onFrame(middle, 0.04)).toBeCloseTo(10.02);
+    // A frame that starts here, give or take a rounding error.
+    expect(onFrame(3 * 0.1, 0.1)).toBeCloseTo(0.35);
+    expect(onFrame(0.3 - 1e-12, 0.1)).toBeCloseTo(0.35);
   });
 });

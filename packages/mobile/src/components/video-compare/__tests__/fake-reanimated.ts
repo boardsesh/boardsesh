@@ -22,4 +22,5 @@ export const reanimated = {
     });
   },
   withTiming: (target: unknown) => target,
+  cancelAnimation: () => {},
 };

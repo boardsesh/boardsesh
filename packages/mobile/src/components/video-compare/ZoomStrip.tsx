@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -9,31 +9,34 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { VideoPlayer } from 'expo-video';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from './CompareText';
 import { formatFrame } from './format-clock';
-import { FRAME_SECONDS, lastFrameOf } from './frames';
+import { frameSecondsOf, lastFrameOf } from './frames';
 import { MovePin } from './MovePin';
 import { StripArrow } from './StripArrow';
-import { STRIP_HEIGHT, stillsAcross, StripStills } from './StripStills';
-import { useScrub } from './use-scrub';
+import { STRIP_HEIGHT } from './StripStills';
+import { StripTiles } from './StripTiles';
 import { useSpokenPlace } from './use-spoken-place';
-import { useStripFrames } from './use-strip-frames';
+import { SECOND, useStripPan } from './use-strip-pan';
 
-const PLAYHEAD = 3;
+const LINE = 3;
 const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
-const NO_STOPS: readonly number[] = [];
 
-type VideoStripProps = {
+type ZoomStripProps = {
   name: string;
   player: VideoPlayer;
   seconds: number;
   aspect: number;
   flipped: boolean;
   at: number;
+  /** Goes up when something else takes over from a drag. */
+  stops: number;
+  /** A finger is moving one of the videos. */
+  isHeld: boolean;
   /** The lined-up moves in this video, in order. */
   pins: readonly number[];
   /** Numbers of the ones the spot on screen can't be next to. */
@@ -43,65 +46,48 @@ type VideoStripProps = {
   onHold: (isHeld: boolean) => void;
 };
 
-/** One video as a row of stills, to stop it on an exact frame. */
-export const VideoStrip = memo(function VideoStrip({
+/** A few seconds of one video, sliding under a fixed line, to stop it on an exact frame. */
+export const ZoomStrip = memo(function ZoomStrip({
   name,
   player,
   seconds,
   aspect,
   flipped,
   at,
+  stops,
+  isHeld,
   pins,
   clashes,
   onSeek,
   onPin,
   onHold,
-}: VideoStripProps) {
+}: ZoomStripProps) {
   const { t } = useTranslation('video');
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const count = stillsAcross(width, aspect);
-  const stills = useStripFrames(player, seconds, count, STRIP_HEIGHT);
-
+  // Read once: asking a player anything waits for it.
+  const [frame] = useState(() => frameSecondsOf(player));
   const last = lastFrameOf(seconds);
-  const place = useSharedValue(at);
-  const now = useRef(at);
-  now.current = at;
-  const seek = useCallback((to: number) => onSeek(Math.min(last, Math.max(0, to))), [last, onSeek]);
-  const isHeld = useRef(false);
-  const grab = useCallback(() => {
-    isHeld.current = true;
-    onHold(true);
-  }, [onHold]);
-  const release = useCallback(() => {
-    isHeld.current = false;
-    onHold(false);
-  }, [onHold]);
-  const gesture = useScrub({
+  const { gesture, spot, goTo } = useStripPan({
     width,
-    total: seconds,
-    stops: NO_STOPS,
+    at,
+    stops,
+    last,
+    frame,
     marks: pins,
     onMark: onPin,
-    follow: place,
-    onGrab: grab,
-    onSeek: seek,
-    onRelease: release,
+    onSeek,
+    onHold,
   });
-  // The scrubber below moves this strip too. Under a finger it is already ahead of the seeks.
-  useEffect(() => {
-    if (!isHeld.current) {
-      place.value = at;
-    }
-  }, [at, place]);
+
+  const now = useRef(at);
+  now.current = at;
   const nudge = useCallback(
     (by: number) => {
-      const to = Math.min(last, Math.max(0, now.current + by));
-      now.current = to;
-      place.value = to;
-      onSeek(to);
+      now.current = Math.min(last, Math.max(0, now.current + by));
+      goTo(now.current);
     },
-    [last, place, onSeek],
+    [last, goTo],
   );
   const spoken = useSpokenPlace(pins, formatFrame);
   const step = useCallback(
@@ -113,9 +99,8 @@ export const VideoStrip = memo(function VideoStrip({
     },
     [nudge, spoken],
   );
-  const playheadStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: seconds > 0 ? (place.value / seconds) * width : 0 }],
-  }));
+  const film = { width: seconds * SECOND };
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: width / 2 - spot.value }] }));
 
   return (
     <View>
@@ -128,7 +113,7 @@ export const VideoStrip = memo(function VideoStrip({
         </CompareText>
       </View>
       <View style={styles.row}>
-        <StripArrow icon="chevron.left" label={t('lineUp.frameBack', { name })} by={-FRAME_SECONDS} onNudge={nudge} />
+        <StripArrow icon="chevron.left" label={t('lineUp.frameBack', { name })} by={-frame} onNudge={nudge} />
         <GestureDetector gesture={gesture}>
           <View
             style={styles.touch}
@@ -141,24 +126,33 @@ export const VideoStrip = memo(function VideoStrip({
             accessibilityActions={ACTIONS}
             onAccessibilityAction={step}
           >
-            <StripStills stills={stills} count={count} flipped={flipped} />
-            <Animated.View style={[styles.playhead, playheadStyle]} />
-            {pins.map((pin, index) => (
-              <MovePin
-                key={pin}
-                number={index + 1}
-                left={seconds > 0 ? (pin / seconds) * width : 0}
-                clashes={clashes.includes(index + 1)}
-              />
-            ))}
+            <View style={styles.window}>
+              <Animated.View style={[styles.film, film, slide]}>
+                {width > 0 ? (
+                  <StripTiles
+                    player={player}
+                    seconds={seconds}
+                    aspect={aspect}
+                    flipped={flipped}
+                    width={width}
+                    spot={spot}
+                    paused={isHeld}
+                  />
+                ) : null}
+              </Animated.View>
+            </View>
+            <View style={styles.line} pointerEvents="none" />
+            {/* Above the line, so a number stays readable on it. */}
+            <View style={styles.pins} pointerEvents="none">
+              <Animated.View style={[styles.film, film, slide]}>
+                {pins.map((pin, index) => (
+                  <MovePin key={pin} number={index + 1} left={pin * SECOND} clashes={clashes.includes(index + 1)} />
+                ))}
+              </Animated.View>
+            </View>
           </View>
         </GestureDetector>
-        <StripArrow
-          icon="chevron.right"
-          label={t('lineUp.frameForward', { name })}
-          by={FRAME_SECONDS}
-          onNudge={nudge}
-        />
+        <StripArrow icon="chevron.right" label={t('lineUp.frameForward', { name })} by={frame} onNudge={nudge} />
       </View>
     </View>
   );
@@ -175,13 +169,17 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[1] },
   touch: { flex: 1, height: STRIP_HEIGHT },
-  playhead: {
+  window: { ...StyleSheet.absoluteFill, borderRadius: 8, overflow: 'hidden' },
+  film: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  pins: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  line: {
     position: 'absolute',
-    left: -PLAYHEAD / 2,
+    left: '50%',
+    marginLeft: -LINE / 2,
     top: -4,
     bottom: -4,
-    width: PLAYHEAD,
-    borderRadius: PLAYHEAD / 2,
+    width: LINE,
+    borderRadius: LINE / 2,
     backgroundColor: storyColors.progress,
   },
 });

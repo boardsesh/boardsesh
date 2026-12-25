@@ -57,7 +57,11 @@ function show(at: number) {
   const seekBoth = vi.fn<(to: number) => void>();
   const playhead = { value: at, get: () => at };
   const onHold = { a: () => {}, b: () => {}, both: () => {} };
-  render(<LineUpScrubber lineUp={{ at: { a: at, b: at }, course, playhead: playhead as never, seekBoth, onHold }} />);
+  render(
+    <LineUpScrubber
+      lineUp={{ at: { a: at, b: at }, course, clashes: [], playhead: playhead as never, seekBoth, onHold }}
+    />,
+  );
   return { seekBoth, value: screen.getByLabelText('lineUp.bothVideos').dataset.value };
 }
 

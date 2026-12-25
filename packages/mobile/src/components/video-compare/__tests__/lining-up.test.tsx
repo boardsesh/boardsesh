@@ -4,6 +4,7 @@ import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { LinedUpMove } from '@boardsesh/video-compare';
 import { FRAME_SECONDS } from '../frames';
+import { newest } from './fake-video';
 
 describe('lining up one move after the other', () => {
   it('stays open, so five moves take one visit', () => {
@@ -130,6 +131,51 @@ describe('lining up one move after the other', () => {
     act(() => lineUp().remove());
     save();
     expect(ids()).toEqual(['one', 'new 3']);
+  });
+});
+
+describe('a video under a finger', () => {
+  const scrubbing = () =>
+    ['mine.mov', 'theirs.mp4'].map((file) => newest(file).scrubbingModeOptions.scrubbingModeEnabled);
+
+  it('knows it, until the last finger lifts', () => {
+    const { open, lineUp } = start(MOVES);
+    open();
+    act(() => lineUp().onHold.a(true));
+    expect([scrubbing(), lineUp().isHeld]).toEqual([[true, false], true]);
+    act(() => lineUp().onHold.both(true));
+    expect(scrubbing()).toEqual([true, true]);
+    act(() => lineUp().onHold.both(false));
+    expect(scrubbing()).toEqual([true, false]);
+    act(() => lineUp().onHold.a(false));
+    expect([scrubbing(), lineUp().isHeld]).toEqual([[false, false], false]);
+  });
+
+  it('can play again after Done, whatever a finger still does', () => {
+    const { result, land, open, lineUp } = start(MOVES);
+    open();
+    const { onHold, finish } = lineUp();
+    act(() => onHold.b(true));
+    act(finish);
+    act(() => onHold.b(true));
+    land();
+    expect(scrubbing()).toEqual([false, false]);
+    expect(result.current.synced.view.phase).toBe('running');
+  });
+
+  it('gives its strip up when anything else decides where it is', () => {
+    const { open, lineUp, stopOn, save } = start(MOVES);
+    open();
+    const { stops } = lineUp();
+    stopOn(7);
+    expect(lineUp().stops).toBe(stops);
+    save();
+    expect(lineUp().stops).toBe(stops + 1);
+    act(() => lineUp().seekBoth(15));
+    act(() => lineUp().goToMove(0));
+    act(() => lineUp().remove());
+    act(() => lineUp().undo());
+    expect(lineUp().stops).toBe(stops + 5);
   });
 });
 

@@ -15,6 +15,7 @@ class FakePlayer {
   playing = false;
   playbackRate = 1;
   muted = false;
+  scrubbingModeOptions = { scrubbingModeEnabled: false };
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
   private readonly listeners = new Map<string, Set<Listener>>();
 
