@@ -3257,6 +3257,75 @@ export type CommentDeleted = {
 /** Union of possible comment update events. */
 export type CommentEvent = CommentAdded | CommentDeleted | CommentUpdated;
 
+/** One climber's report of a comment. For admins. */
+export type CommentReport = {
+  __typename?: 'CommentReport';
+  /** The words the reporter read. Null when they are still the same. */
+  bodyThen?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<CommentReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type CommentReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the comment away for everybody. */
+  | 'REMOVE';
+
+/** What is wrong with a comment. */
+export type CommentReportReason =
+  /** Hate, threats or bullying. */
+  | 'ABUSE'
+  /** About a child, or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Nudity or sex. */
+  | 'SEXUAL'
+  | 'SPAM';
+
+/** A comment with a report that waits for an admin. */
+export type CommentReviewItem = {
+  __typename?: 'CommentReviewItem';
+  author: ClimbVideoClimber;
+  /** The words now. Null when its author deleted it, or whatever it was on is gone. */
+  body?: Maybe<Scalars['String']['output']>;
+  commentUuid: Scalars['ID']['output'];
+  /** Null when the comment is gone. */
+  commentedAt?: Maybe<Scalars['String']['output']>;
+  entityId: Scalars['String']['output'];
+  /** What the comment is on. */
+  entityType: SocialEntityType;
+  /** An admin stopped the author posting videos and commenting on them. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** The words of the comment that this one answers, while both are there. */
+  repliesTo?: Maybe<Scalars['String']['output']>;
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<CommentReport>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type CommentReviewPage = {
+  __typename?: 'CommentReviewPage';
+  items: Array<CommentReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every comment that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
+};
+
 /** Event when a comment is updated. */
 export type CommentUpdated = {
   __typename?: 'CommentUpdated';
@@ -7946,6 +8015,14 @@ export type Mutation = {
    * cannot open. A note has at most 500 characters, and at least 10 for OTHER.
    */
   reportClimber: Scalars['Boolean']['output'];
+  /**
+   * Report a comment. It is gone for the reporter at once and for good, with everything
+   * under it. For everybody else nothing changes until an admin decides. Once per
+   * comment, and true as well when they reported it before.
+   * BAD_USER_INPUT for their own comment, NOT_FOUND for one they cannot read. A note has
+   * at most 500 characters, and at least 10 for OTHER.
+   */
+  reportComment: Scalars['Boolean']['output'];
   /** Report a problem with a gym listing. Same rules as reportBoard. */
   reportGym: DirectoryReportSubmitResult;
   /**
@@ -8091,6 +8168,13 @@ export type Mutation = {
    * DEALT_WITH needs a note, at most 500 characters.
    */
   resolveClimberReports: Scalars['Boolean']['output'];
+  /**
+   * For admins. REMOVE deletes the comment and answers every report on it. KEEP answers
+   * the ones up to the last that the admin saw. Later ones keep waiting, and so does the
+   * comment then.
+   * COMMENT_REPORTS_CHANGED when none of them waits any more: load the queue again.
+   */
+  resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
@@ -9301,6 +9385,13 @@ export type MutationReportClimberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportCommentArgs = {
+  commentUuid: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: CommentReportReason;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportGymArgs = {
   input: ReportGymInput;
 };
@@ -9420,6 +9511,13 @@ export type MutationResolveClimberReportsArgs = {
   climberId: Scalars['ID']['input'];
   decision: ClimberReportDecision;
   note?: InputMaybe<Scalars['String']['input']>;
+  upTo: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveCommentReportsArgs = {
+  commentUuid: Scalars['ID']['input'];
+  decision: CommentReportDecision;
   upTo: Scalars['ID']['input'];
 };
 
@@ -12161,6 +12259,11 @@ export type Query = {
    * order, it never grants access to it. Requires authentication.
    */
   cncOrder?: Maybe<CncOrder>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a comment by
+   * the admin who asks: a report about one waits for another admin.
+   */
+  commentReports: CommentReviewPage;
   /** Get comments for an entity. */
   comments: CommentConnection;
   /** Get all community role assignments. */
@@ -13427,6 +13530,12 @@ export type QueryCncLayoutArgs = {
 /** Root query type for all read operations. */
 export type QueryCncOrderArgs = {
   licenceId: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryCommentReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -19070,6 +19179,11 @@ export type ResolversTypes = ResolversObject<{
   CommentConnection: ResolverTypeWrapper<CommentConnection>;
   CommentDeleted: ResolverTypeWrapper<CommentDeleted>;
   CommentEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CommentEvent']>;
+  CommentReport: ResolverTypeWrapper<CommentReport>;
+  CommentReportDecision: CommentReportDecision;
+  CommentReportReason: CommentReportReason;
+  CommentReviewItem: ResolverTypeWrapper<CommentReviewItem>;
+  CommentReviewPage: ResolverTypeWrapper<CommentReviewPage>;
   CommentUpdated: ResolverTypeWrapper<CommentUpdated>;
   CommentsInput: CommentsInput;
   CommitSprayWallVersionInput: CommitSprayWallVersionInput;
@@ -19949,6 +20063,9 @@ export type ResolversParentTypes = ResolversObject<{
   CommentConnection: CommentConnection;
   CommentDeleted: CommentDeleted;
   CommentEvent: ResolversUnionTypes<ResolversParentTypes>['CommentEvent'];
+  CommentReport: CommentReport;
+  CommentReviewItem: CommentReviewItem;
+  CommentReviewPage: CommentReviewPage;
   CommentUpdated: CommentUpdated;
   CommentsInput: CommentsInput;
   CommitSprayWallVersionInput: CommitSprayWallVersionInput;
@@ -22353,6 +22470,50 @@ export type CommentEventResolvers<
   ParentType extends ResolversParentTypes['CommentEvent'] = ResolversParentTypes['CommentEvent'],
 > = ResolversObject<{
   __resolveType: TypeResolveFn<'CommentAdded' | 'CommentDeleted' | 'CommentUpdated', ParentType, ContextType>;
+}>;
+
+export type CommentReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CommentReport'] = ResolversParentTypes['CommentReport'],
+> = ResolversObject<{
+  bodyThen?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  note?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['CommentReportDecision']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['CommentReportReason'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CommentReviewItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CommentReviewItem'] = ResolversParentTypes['CommentReviewItem'],
+> = ResolversObject<{
+  author?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  body?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  commentUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  commentedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  entityId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  entityType?: Resolver<ResolversTypes['SocialEntityType'], ParentType, ContextType>;
+  postingStopped?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  repliesTo?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['CommentReport']>, ParentType, ContextType>;
+  upTo?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  waitingReports?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  waitingSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CommentReviewPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CommentReviewPage'] = ResolversParentTypes['CommentReviewPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['CommentReviewItem']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
 export type CommentUpdatedResolvers<
@@ -25422,6 +25583,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReportClimberArgs, 'reason' | 'userId'>
   >;
+  reportComment?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportCommentArgs, 'commentUuid' | 'reason'>
+  >;
   reportGym?: Resolver<
     ResolversTypes['DirectoryReportSubmitResult'],
     ParentType,
@@ -25546,6 +25713,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResolveClimberReportsArgs, 'climberId' | 'decision' | 'upTo'>
+  >;
+  resolveCommentReports?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveCommentReportsArgs, 'commentUuid' | 'decision' | 'upTo'>
   >;
   resolveDirectoryReport?: Resolver<
     ResolversTypes['DirectoryReport'],
@@ -27685,6 +27858,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryCncOrderArgs, 'licenceId'>
+  >;
+  commentReports?: Resolver<
+    ResolversTypes['CommentReviewPage'],
+    ParentType,
+    ContextType,
+    Partial<QueryCommentReportsArgs>
   >;
   comments?: Resolver<
     ResolversTypes['CommentConnection'],
@@ -30714,6 +30893,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CommentConnection?: CommentConnectionResolvers<ContextType>;
   CommentDeleted?: CommentDeletedResolvers<ContextType>;
   CommentEvent?: CommentEventResolvers<ContextType>;
+  CommentReport?: CommentReportResolvers<ContextType>;
+  CommentReviewItem?: CommentReviewItemResolvers<ContextType>;
+  CommentReviewPage?: CommentReviewPageResolvers<ContextType>;
   CommentUpdated?: CommentUpdatedResolvers<ContextType>;
   CommunityRoleAssignment?: CommunityRoleAssignmentResolvers<ContextType>;
   CommunitySetting?: CommunitySettingResolvers<ContextType>;

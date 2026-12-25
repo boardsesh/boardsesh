@@ -48,6 +48,8 @@ CREATE TABLE user_blocks (blocker_id text NOT NULL REFERENCES users(id), blocked
   created_at timestamp NOT NULL DEFAULT now(), PRIMARY KEY (blocker_id, blocked_id));
 CREATE TABLE climber_reports (id bigserial PRIMARY KEY, climber_id text NOT NULL REFERENCES users(id),
   reporter_id text REFERENCES users(id), resolved_by text REFERENCES users(id));
+CREATE TABLE comment_reports (id bigserial PRIMARY KEY, author_id text NOT NULL REFERENCES users(id),
+  reporter_id text REFERENCES users(id), resolved_by text REFERENCES users(id));
 CREATE TABLE resource_grants (kind text NOT NULL, resource_id text NOT NULL, user_id text NOT NULL REFERENCES users(id),
   status text NOT NULL DEFAULT 'pending', invited_by text REFERENCES users(id), PRIMARY KEY (kind, resource_id, user_id));
 `;

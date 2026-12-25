@@ -11,23 +11,16 @@ import { logger } from '../../../utils/logger';
 import { accountFields, describeClimber } from '../climb-videos/list';
 import { notFound } from '../privacy/errors';
 import { applyRateLimit, validateInput } from '../shared/helpers';
+import { answersUpTo, MAX_REPORTS_SHOWN, placeOnItem, reportPageSize } from '../shared/report-queue';
 import { requireAdmin } from '../social/roles';
 import { ReportIdSchema, ResolveClimberReportsSchema } from './input';
 
-const PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 50;
-const MAX_REPORTS_SHOWN = 50;
-
-/**
- * The reports of these climbers, so many of each: the ones that wait, oldest first, and
- * then the newest answered. Whatever is left out is then newer than what an admin saw.
- */
+/** The reports of these climbers, so many of each. */
 async function readReports(climberIds: string[]) {
   const ranked = db
     .select({
       id: reports.id,
-      place: sql<number>`row_number() OVER (PARTITION BY ${reports.climberId}
-        ORDER BY CASE WHEN ${reports.resolvedAt} IS NULL THEN ${reports.id} END, ${reports.id} DESC)`.as('place'),
+      place: placeOnItem(reports.climberId, reports).as('place'),
     })
     .from(reports)
     .where(inArray(reports.climberId, climberIds))
@@ -66,7 +59,7 @@ export const climberReviewQueries = {
   ): Promise<ClimberReviewPage> => {
     await requireAdmin(ctx);
     await applyRateLimit(ctx, 60, 'climber-reports');
-    const size = Math.min(Math.max(limit ?? PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const size = reportPageSize(limit);
     const after = cursor ? validateInput(ReportIdSchema, cursor, 'cursor') : 0;
     // An admin doesn't hear that they were reported either, not even from the count.
     const isWaiting = and(isNull(reports.resolvedAt), ne(reports.climberId, ctx.userId!));
@@ -106,15 +99,15 @@ export const climberReviewQueries = {
     const items = page.map(({ climber: account, oldest, since, total, postingStopped }) => {
       const climber = describeClimber(account);
       const own = reportRows.filter(({ report }) => report.climberId === climber.id);
-      // An answer is only for what is in here. When another admin answers between the
-      // two queries nothing in here waits, and nothing up to the oldest does either.
-      const lastWaiting = own.filter(({ report }) => !report.resolvedAt).at(-1);
       return {
         climber,
         reports: own.map((row) => describeReport(row, climber)),
         waitingReports: total,
         waitingSince: since!.toISOString(),
-        upTo: String(lastWaiting?.report.id ?? oldest),
+        upTo: answersUpTo(
+          own.map(({ report }) => report),
+          oldest,
+        ),
         postingStopped,
       };
     });

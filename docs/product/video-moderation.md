@@ -7,7 +7,7 @@ are stored and played is in [hosted-beta.md](../operations/hosted-beta.md#videos
 
 This is about videos that we store. An Instagram or TikTok link on a climb has
 [its own reports](beta-link-reports.md), and so do [climbs](climb-moderation.md),
-[boards and gyms](directory-reports.md) and [climbers](climber-reports.md).
+[boards and gyms](directory-reports.md), [climbers](climber-reports.md) and [comments](comment-reports.md).
 
 ## The reasons
 
@@ -156,8 +156,8 @@ count.
 1. `climbVideoReports` has the video that waits longest first, with the reports on it, at most 50 of them. The
    playback links in it work for a hidden video too.
 2. `resolveClimbVideoReports` answers everything that waits for one video at once.
-3. `setClimbVideoPosting` stops a climber posting videos and [commenting on them](video-comments.md), or allows both again. `climbVideoPostingStops` lists who is stopped.
-   Their videos stay up. Posting answers `CLIMB_VIDEO_POSTING_STOPPED`. An upload whose links are out
+3. `setClimbVideoPosting` stops a climber posting videos and [commenting on them](video-comments.md), or allows both
+   again. `climbVideoPostingStops` lists who is stopped. Their videos and comments stay up. Both answer `CLIMB_VIDEO_POSTING_STOPPED`. An upload whose links are out
    [still lands](../operations/hosted-beta.md#recovery-and-rollback), so look at their latest videos too.
 
 An admin's own videos are in the queue as well, with who reported them. There are too few admins to keep them out.

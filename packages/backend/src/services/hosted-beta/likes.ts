@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { climbVideoEntityId, climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
   boardClimbs,
+  commentReports,
   comments,
   hostedBetaVideos as videos,
   notifications,
@@ -103,7 +104,7 @@ export async function enrichVideoLikesAndReplies(targets: SocialNotice[], recipi
 
 /**
  * Deletes what climbers attached to a video: its likes, its comments with their likes,
- * and the notices about those. Nothing in the database points from them to the video,
+ * the reports about those comments, and the notices about all of it. Nothing in the database points from them to the video,
  * so run it where the row of a video is deleted, before that.
  *
  * The notices about a report stay. They have no entity type, and outlive the video.
@@ -126,4 +127,8 @@ export async function deleteVideoSocialRows(tx: DbTransaction, videoId: string) 
   await tx.delete(votes).where(isAboutIt(votes));
   await tx.delete(voteCounts).where(isAboutIt(voteCounts));
   await tx.delete(comments).where(inArray(comments.id, commentIds));
+  // Also about comments that went before. The words are kept with the report.
+  await tx
+    .delete(commentReports)
+    .where(and(eq(commentReports.entityType, 'climb_video'), eq(commentReports.entityId, videoId)));
 }

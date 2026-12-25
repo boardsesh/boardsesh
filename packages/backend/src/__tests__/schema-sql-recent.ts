@@ -60,4 +60,6 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0396_climber_and_beta_link_reports'))};
   ${migration('0397_climb_video_board')};
   ${migration('0399_climb_video_watches')};
+  DROP TABLE IF EXISTS comment_reports;
+  ${migration('0400_comment_reports')};
 `;

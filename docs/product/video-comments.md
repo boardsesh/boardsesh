@@ -16,14 +16,15 @@ minute. Watching has to be on for the climber as well.
 Off means an empty list, a count of 0, no live updates, and `CLIMB_VIDEO_COMMENTS_OFF` for whoever writes.
 `ClimbVideoAccess.commentsOpen` tells the app which it is, so it can leave the whole thing out.
 
-**Don't turn it on for everybody before climbers can report a comment.** Both stores ask for that, and the rules on
-www say they can.
+**Don't turn it on for everybody before the app can [report a comment](comment-reports.md).** Both stores ask for that,
+and the rules on www say climbers can.
 
 ## Who may read and write
 
 Whoever may watch the video, and only while it is up. A video that is being checked or taken down has no thread, also
 for its own climber, and neither has one that isn't ready.
 
+- **A comment you reported** is gone for you, with everything under it. See [comment-reports.md](comment-reports.md).
 - **Blocks** work both ways. Neither sees what the other wrote, nor what others wrote under it, and it isn't in the
   count. See [blocking.md](blocking.md).
 - **Private accounts.** The climber who posted the video reads everything under it. Everybody else reads a comment by
@@ -45,8 +46,8 @@ Editing a comment asks all of the same. Deleting your own asks nothing.
 
 ## The count
 
-`ClimbVideo.commentCount` counts comments and replies that this viewer can read: not the ones that are deleted, not
-those across a block, and none when the thread is closed to them. A reply whose comment went with somebody's account
+`ClimbVideo.commentCount` counts comments and replies that this viewer can read: not the ones that are deleted, that
+they reported or that are across a block, and none when the thread is closed to them. A reply whose comment went with somebody's account
 isn't counted either, because the thread has no place for it. One query for a whole list.
 
 ## Taking a comment away
@@ -56,7 +57,9 @@ isn't counted either, because the thread has no place for it. One query for a wh
   with every switch off, on a video that is hidden, and for a comment of somebody they blocked. The author isn't told.
   A comment on somebody else's video and one that never was get the same `NOT_FOUND`.
 
-Both do the same thing (`social/comment-removal.ts`), for comments on everything else too:
+- **An admin** takes away a comment that was [reported](comment-reports.md#for-admins).
+
+All three do the same thing (`social/comment-removal.ts`), for comments on everything else too:
 
 - With replies under it, the comment stays as an empty place and the replies stay under it. Without any it is gone.
 - Its words leave the inboxes and the feeds, and an open thread drops it live.

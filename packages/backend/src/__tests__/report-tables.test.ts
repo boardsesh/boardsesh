@@ -5,7 +5,7 @@ import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { lockAccounts } from '../services/lock-accounts';
 
-const { betaLinkRemovals, betaLinkReports, climberReports, users } = schema;
+const { betaLinkRemovals, betaLinkReports, climberReports, commentReports, users } = schema;
 
 let climber: string;
 let reporter: string;
@@ -59,6 +59,32 @@ describe('reports about a climber', () => {
     await expect(reports()).resolves.toMatchObject([nobody, nobody]);
     await deleteAccount(climber);
     await expect(reports()).resolves.toEqual([]);
+  });
+});
+
+describe('reports about a comment', () => {
+  const report = (change: Partial<typeof commentReports.$inferInsert> = {}) => {
+    const comment = {
+      commentUuid: randomUUID(),
+      entityType: 'climb',
+      entityId: 'this-climb',
+      seenBody: 'Rude',
+    } as const;
+    return db
+      .insert(commentReports)
+      .values({ ...comment, authorId: climber, reporterId: reporter, reason: 'ABUSE', ...change });
+  };
+
+  it('has one per climber and comment, ever, and never about your own', async () => {
+    const commentUuid = randomUUID();
+    await report({ commentUuid, resolvedAt: new Date(), resolvedBy: admin, outcome: 'KEEP' });
+    await expect(report({ commentUuid })).rejects.toMatchObject(refusedBy('comment_reports_reporter_idx'));
+    await report({ commentUuid, reporterId: other });
+    await report();
+    // Without a reporter they are not the same.
+    await report({ commentUuid, reporterId: null });
+    await report({ commentUuid, reporterId: null });
+    await expect(report({ reporterId: climber })).rejects.toMatchObject(refusedBy('comment_reports_not_own'));
   });
 });
 
