@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Caler les mouvements",
     "hint": "Fais glisser chaque bande jusqu’au même mouvement.",
+    "hintZoom": "Fais glisser chaque bande jusqu’au même mouvement. Pince une vidéo pour zoomer.",
     "hintGhost": "Arrête les deux sur le même mouvement. Puis fais glisser la vidéo transparente jusqu’à ce que les prises coïncident.",
     "here": "Caler ici",
     "linedUp": "Calé",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} mouvements remplacés",
     "closeHint": "Les mouvements que tu as calés restent.",
     "bothVideos": "Moment dans les deux vidéos",
+    "playMatch": "Lire ce moment au ralenti",
+    "stopMatch": "Arrêter la lecture",
     "beforeFirst": "avant le mouvement 1",
     "afterMove": "après le mouvement {{number}}",
     "atStart": "Calées au début",

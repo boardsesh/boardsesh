@@ -9,14 +9,12 @@ import { aspectOf } from './stage-layout';
 import type { LineUp } from './use-line-up';
 import { ZoomStrip } from './ZoomStrip';
 
-type LineUpStripsProps = Pick<
-  LineUp,
-  'at' | 'moves' | 'clashes' | 'isHeld' | 'onStrip' | 'seek' | 'goToMove' | 'onHold'
-> & {
+type LineUpStripsProps = Pick<LineUp, 'at' | 'moves' | 'clashes' | 'onStrip' | 'seek' | 'goToMove' | 'onHold'> & {
   players: Record<Side, VideoPlayer>;
   videos: Record<Side, ComparedVideo>;
   names: Record<Side, string>;
   seconds: SideTimes;
+  isBusy: boolean;
 };
 
 /** Each video on its own strip. Masked like the stage: these are stills of the same videos. */
@@ -28,7 +26,7 @@ export const LineUpStrips = memo(function LineUpStrips({
   at,
   moves,
   clashes,
-  isHeld,
+  isBusy,
   onStrip,
   seek,
   goToMove,
@@ -48,7 +46,7 @@ export const LineUpStrips = memo(function LineUpStrips({
           flipped={videos[side].flipped}
           at={at[side]}
           onStrip={onStrip[side]}
-          isHeld={isHeld}
+          isBusy={isBusy}
           pins={pins[side]}
           clashes={clashes}
           onSeek={seek[side]}

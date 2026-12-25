@@ -1,16 +1,23 @@
 import { useCallback, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { playheadForBoth } from '@boardsesh/video-compare';
+import { hapticSelection } from '../../lib/haptics';
+import { spacing } from '../../theme/tokens';
 import { CompareScrubber } from './CompareScrubber';
 import { formatClock } from './format-clock';
+import { TransportButton } from './TransportButton';
 import type { LineUp } from './use-line-up';
 import { useSpokenPlace } from './use-spoken-place';
 
-/** Moves both videos while lining up, to get close to the next move or back to an earlier one. */
+/** For both videos while lining up: plays the match, and gets close to the next move or back to an earlier one. */
 export function LineUpScrubber({
-  lineUp: { at, course, clashes, playhead, seekBoth, onHold },
+  lineUp: { at, course, clashes, playhead, isPlaying, togglePlay, seekBoth, goToMove, onHold },
 }: {
-  lineUp: Pick<LineUp, 'at' | 'course' | 'clashes' | 'playhead' | 'seekBoth' | 'onHold'>;
+  lineUp: Pick<
+    LineUp,
+    'at' | 'course' | 'clashes' | 'playhead' | 'isPlaying' | 'togglePlay' | 'seekBoth' | 'goToMove' | 'onHold'
+  >;
 }) {
   const { t } = useTranslation('video');
   const sought = useRef<number | null>(null);
@@ -34,18 +41,40 @@ export function LineUpScrubber({
   }, [onHold, seekBoth]);
   const spoken = useSpokenPlace(course.dots, formatClock);
   return (
-    <CompareScrubber
-      playhead={playhead}
-      total={course.timeline.total}
-      dots={course.dots}
-      loop={null}
-      elapsed={playheadForBoth(course.timeline, at)}
-      onGrab={grab}
-      onSeek={seek}
-      onRelease={release}
-      accessibilityLabel={t('lineUp.bothVideos')}
-      clashes={clashes}
-      spoken={spoken}
-    />
+    <View style={styles.row}>
+      <TransportButton
+        // Not pause: it goes back to the match instead of holding the frame.
+        icon={isPlaying ? 'stop.fill' : 'play.fill'}
+        label={isPlaying ? t('lineUp.stopMatch') : t('lineUp.playMatch')}
+        disabled={false}
+        onPress={() => {
+          hapticSelection();
+          togglePlay();
+        }}
+      />
+      <View style={styles.scrubber}>
+        <CompareScrubber
+          playhead={playhead}
+          total={course.timeline.total}
+          dots={course.dots}
+          loop={null}
+          elapsed={playheadForBoth(course.timeline, at)}
+          onGrab={grab}
+          onSeek={seek}
+          onRelease={release}
+          // The same as a number on a strip, which leaves an unsaved match behind.
+          onDot={goToMove}
+          accessibilityLabel={t('lineUp.bothVideos')}
+          clashes={clashes}
+          spoken={spoken}
+        />
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // In line with the arrows of the strips above.
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing[1] },
+  scrubber: { flex: 1 },
+});

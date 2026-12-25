@@ -43,6 +43,7 @@
   "lineUp": {
     "title": "Alinear movimientos",
     "hint": "Desliza cada tira hasta el mismo movimiento.",
+    "hintZoom": "Desliza cada tira hasta el mismo movimiento. Pellizca un vídeo para ampliarlo.",
     "hintGhost": "Detén los dos en el mismo movimiento. Luego arrastra el vídeo transparente hasta que coincidan las presas.",
     "here": "Alinear aquí",
     "linedUp": "Alineado",
@@ -61,6 +62,8 @@
     "didReplaceMany_other": "{{count}} movimientos sustituidos",
     "closeHint": "Los movimientos que alineaste se conservan.",
     "bothVideos": "Momento en los dos vídeos",
+    "playMatch": "Reproducir este momento a cámara lenta",
+    "stopMatch": "Detener la reproducción",
     "beforeFirst": "antes del movimiento 1",
     "afterMove": "después del movimiento {{number}}",
     "atStart": "Alineados desde el principio",
