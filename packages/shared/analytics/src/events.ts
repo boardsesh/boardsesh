@@ -1698,7 +1698,7 @@ export const SHARED_EVENTS = {
   // 'abandoned-disabled' | 'database-locked' | 'schema-stale' |
   // 'watermark-regression' | 'permanent-miss' | 'artifact-invalid' |
   // 'artifact-truncated' | 'network' | 'unknown' | 'unknown-exit' — for
-  // grouping. The verbatim text stays on `errorMessage`. Dashboards that
+  // grouping. `errorMessage` has the text, minus a failed request. Dashboards that
   // ENUMERATE reasons need 'artifact-truncated' (issue #4394's exact
   // decoded-size gate), 'abandoned-removed' (#4406) and the two 'abandoned-*'
   // de-list reasons (#4452) added; failure-rate queries (`aborted = false`) pick
