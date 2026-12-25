@@ -1,20 +1,24 @@
 import { describe, it, expect } from 'vite-plus/test';
-import { readFileSync, readdirSync } from 'fs';
-import { buildSchema, parse, visit, type DocumentNode, type GraphQLSchema } from 'graphql';
-import { validateOperation as validate } from '../graphql/query-validation';
+import { readFileSync } from 'fs';
+import { buildSchema, visit, type DocumentNode, type GraphQLSchema } from 'graphql';
+import { parseOperation as parse, validateOperation as validate } from '../graphql/query-validation';
 import { typeDefs } from '@boardsesh/shared-schema';
 import * as publicOperations from '@boardsesh/graphql/operations';
-import * as accountOperations from '@boardsesh/graphql/operations/account';
-import * as analyticsConsentOperations from '@boardsesh/graphql/operations/analytics-consent';
-import * as proposalOperations from '@boardsesh/graphql/operations/proposals';
 import * as queueSessionOperations from '@boardsesh/graphql/operations/queue-session';
-import * as appWorkoutOperations from '@boardsesh/graphql/operations/app-workouts';
-import * as connectedAppOperations from '@boardsesh/graphql/operations/connected-apps';
-import * as partnerSessionHistoryOperations from '@boardsesh/graphql/operations/partner-session-history';
-import * as privacyOperations from '@boardsesh/graphql/operations/privacy';
-import * as sprayDetectionOperations from '@boardsesh/graphql/operations/spray-detection';
-import * as userDataExportOperations from '@boardsesh/graphql/operations/user-data-export';
 import * as generatedOperations from '@boardsesh/graphql/generated/graphql';
+import {
+  allShippedOperations,
+  controllerOperations,
+  extractTemplateConst,
+  isOverHalfOfALimit,
+  mobileOperations,
+  nativeIosOperations,
+  rawFetchOperations,
+  readMobileOperationsSource,
+  sharedOperations,
+  syncPullOperations,
+  type ShippedOperation,
+} from './helpers/shipped-operations';
 
 // Build a fresh schema from the raw typeDefs inside this test's `graphql`
 // instance. Importing the backend's `schema` object crosses the boundary
@@ -48,19 +52,14 @@ function readNativeIosQueueUpdatesOperation(): string {
   return queryMatch[1];
 }
 
-// Pull the body of a backtick-template `const NAME = \`...\`` out of a source
-// file. Used to read mobile's SUBSCRIPTION_CLIMB_FIELDS without importing the
-// mobile package (which pulls RN-only deps into this backend test).
-function extractTemplateConst(source: string, constName: string): string {
-  const match = source.match(new RegExp(`${constName}\\s*=\\s*\`([\\s\\S]*?)\``));
-  if (!match?.[1]) {
-    throw new Error(`Could not extract ${constName} template literal from mobile operations.ts`);
+/** One test for each operation: the server takes it, with the depth, cost and length limits. */
+function itTakes(operations: ShippedOperation[]): void {
+  for (const [name, source] of operations) {
+    const operationName = /(?:query|mutation|subscription)\s+(\w+)/.exec(source)?.[1];
+    it(`${operationName} in ${name} validates with depth and cost limits`, () => {
+      expect(validate(schema, parse(source)).map((error) => error.message)).toEqual([]);
+    });
   }
-  return match[1];
-}
-
-function readMobileOperationsSource(): string {
-  return readFileSync(new URL('../../../../packages/mobile/src/lib/graphql/operations.ts', import.meta.url), 'utf-8');
 }
 
 function readMobileSubscriptionClimbFields(): string {
@@ -119,57 +118,11 @@ function climbFieldNames(operationSource: string): Set<string> {
  * errors. One ~10ms unit test is cheap insurance.
  */
 describe('shared-schema operations validate against the executable schema', () => {
-  // Pull every exported value that looks like a GraphQL operation string.
-  // operations.ts uses plain template-literal strings (not gql tags), so we
-  // duck-type by checking it starts with `mutation`/`query`/`subscription`
-  // after optional whitespace.
-  const operationEntries: Array<[string, string]> = [];
-  const operationModules = [
-    ['operations', publicOperations],
-    ['operations/account', accountOperations],
-    ['operations/analytics-consent', analyticsConsentOperations],
-    ['operations/proposals', proposalOperations],
-    ['operations/queue-session', queueSessionOperations],
-    ['operations/app-workouts', appWorkoutOperations],
-    ['operations/connected-apps', connectedAppOperations],
-    ['operations/partner-session-history', partnerSessionHistoryOperations],
-    ['operations/privacy', privacyOperations],
-    ['operations/spray-detection', sprayDetectionOperations],
-    ['operations/user-data-export', userDataExportOperations],
-  ] as const;
-
-  for (const [moduleName, moduleOperations] of operationModules) {
-    for (const [name, value] of Object.entries(moduleOperations)) {
-      if (typeof value !== 'string') {
-        continue;
-      }
-      if (!/^\s*(query|mutation|subscription)\b/i.test(value)) {
-        continue;
-      }
-      operationEntries.push([`${moduleName}.${name}`, value]);
-    }
-  }
-
-  it('found at least one exported operation to validate', () => {
-    expect(operationEntries.length).toBeGreaterThan(0);
+  it('finds operations in modules that the index leaves out', () => {
+    const names = sharedOperations.map(([name]) => name);
+    expect(names).toEqual(expect.arrayContaining(['queue-session.EVENTS_REPLAY', 'climb-search.SEARCH_CLIMBS']));
   });
-
-  for (const [name, source] of operationEntries) {
-    it(`${name} parses and validates against the schema`, () => {
-      let document: DocumentNode;
-      try {
-        document = parse(source);
-      } catch (error) {
-        throw new Error(`Operation ${name} failed to parse: ${(error as Error).message}`);
-      }
-
-      const errors = validate(schema, document);
-      if (errors.length > 0) {
-        const detail = errors.map((e, i) => `  ${i + 1}. ${e.message}`).join('\n');
-        throw new Error(`Operation ${name} has GraphQL validation errors:\n${detail}`);
-      }
-    });
-  }
+  itTakes(sharedOperations);
 });
 
 describe('generated web documents satisfy the shared transport limits', () => {
@@ -184,33 +137,10 @@ describe('generated web documents satisfy the shared transport limits', () => {
 });
 
 describe('all mobile operation strings satisfy the shared transport limits', () => {
-  const source = readMobileOperationsSource();
-  const templates = new Map(
-    [...source.matchAll(/(?:export\s+)?const\s+(\w+)\s*=\s*(?:gql)?`([\s\S]*?)`/g)].map((match) => [
-      match[1],
-      match[2],
-    ]),
-  );
-  templates.set('PLAYLIST_FIELDS', publicOperations.PLAYLIST_FIELDS);
-  for (const [, name, literal] of source.matchAll(/export const (\w+) = (\d+);/g)) {
-    templates.set(name, literal);
-  }
-
-  function resolveTemplate(template: string, resolving: Set<string> = new Set()): string {
-    return template.replace(/\$\{(\w+)\}/g, (_placeholder, name: string) => {
-      const replacement = templates.get(name);
-      if (!replacement || resolving.has(name)) {
-        throw new Error(`Unresolved mobile operation template: ${name}`);
-      }
-      return resolveTemplate(replacement, new Set([...resolving, name]));
-    });
-  }
-
-  const operations = [...templates].filter(([, template]) => /^\s*(query|mutation|subscription)\b/m.test(template));
   it('finds mobile-only operations including subscriptions and fragment-prefixed queries', () => {
-    // Re-exported documents are checked in publicOperations above.
-    expect(operations.length).toBeGreaterThan(20);
-    expect(operations.map(([name]) => name)).toEqual(
+    // Re-exported documents are checked as shared operations above.
+    expect(mobileOperations.length).toBeGreaterThan(20);
+    expect(mobileOperations.map(([name]) => name)).toEqual(
       expect.arrayContaining([
         'GET_PROFILE',
         'CREATE_PARTNER_WORKOUT_SESSION',
@@ -219,100 +149,38 @@ describe('all mobile operation strings satisfy the shared transport limits', () 
       ]),
     );
   });
-  for (const [name, template] of operations) {
-    it(`${name} validates with depth and cost limits`, () => {
-      expect(validate(schema, parse(resolveTemplate(template))).map((error) => error.message)).toEqual([]);
-    });
-  }
+  itTakes(mobileOperations);
 });
 
-describe('raw web and mobile fetch documents satisfy the shared transport limits', () => {
-  function readOperationStrings(directory: URL): Array<[string, string]> {
-    return readdirSync(directory, { withFileTypes: true }).flatMap((entry): Array<[string, string]> => {
-      if (entry.name === '__tests__' || entry.name.includes('.test.')) {
-        return [];
-      }
-      const sourceUrl = new URL(entry.name, directory);
-      if (entry.isDirectory()) {
-        return readOperationStrings(new URL(`${entry.name}/`, directory));
-      }
-      if (!/\.tsx?$/.test(entry.name)) {
-        return [];
-      }
-      const source = readFileSync(sourceUrl, 'utf-8');
-      return [...source.matchAll(/(['`])\s*((?:query|mutation|subscription)\s+[A-Z][\s\S]*?)\1/g)].map((match) => {
-        const operation = match[2].replace(/\$\{(\w+)\}/g, (_placeholder, name: string) =>
-          extractTemplateConst(source, name),
-        );
-        return [sourceUrl.pathname, operation];
-      });
-    });
-  }
-  // Codegen does not collect plain fetch documents. Include the SSR readers and
-  // native device registration as well as the generated web documents above.
-  const documents = [
-    ...readOperationStrings(new URL('../../../../packages/web/app/', import.meta.url)),
-    ...readOperationStrings(new URL('../../../../packages/mobile/src/notifications/', import.meta.url)),
-  ];
+describe('raw fetch documents satisfy the shared transport limits', () => {
   it('finds the raw fetch operation corpus', () => {
     // Public climb related content now uses the shared generated operation,
     // covered above, instead of an inline web fetch document.
-    expect(documents.length).toBeGreaterThanOrEqual(18);
+    expect(rawFetchOperations.length).toBeGreaterThanOrEqual(18);
+    expect(syncPullOperations.map(([name]) => name)).toContain('SyncDeletions');
   });
-  for (const [sourcePath, source] of documents) {
-    const document = parse(source);
-    const name = document.definitions.find((definition) => definition.kind === 'OperationDefinition')?.name?.value;
-    it(`${name} in ${sourcePath} validates with depth and cost limits`, () => {
-      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
-    });
-  }
+  itTakes([...rawFetchOperations, ...syncPullOperations]);
 });
 
 describe('controller operation strings satisfy the shared transport limits', () => {
-  const sourcePaths = [
-    '../../../../embedded/projects/board-controller/src/main.cpp',
-    '../../../../embedded/projects/board-controller/src/gym/client.h',
-    '../../../../embedded/libs/graphql-ws-client/src/graphql_ws_client.cpp',
-  ];
-  const documents = sourcePaths.flatMap((sourcePath) => {
-    const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf-8');
-    // C++ concatenates adjacent string literals. Read the actual firmware
-    // documents so expanding a controller selection cannot silently break it.
-    return [...source.matchAll(/"(?:query|mutation|subscription) [A-Z][^"\n]*(?:"\s*"[^"\n]*)*"/g)].map(([literal]) =>
-      literal.replace(/"\s*"/g, '').slice(1, -1),
-    );
-  });
   it('finds every current controller operation', () => {
-    expect(documents).toHaveLength(4);
+    expect(controllerOperations).toHaveLength(4);
   });
-  for (const source of documents) {
-    const document = parse(source);
-    const name = document.definitions.find((definition) => definition.kind === 'OperationDefinition')?.name?.value;
-    it(`${name} validates with depth and cost limits`, () => {
-      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
-    });
-  }
+  itTakes(controllerOperations);
 });
 
 describe('native iOS operations satisfy the shared transport limits', () => {
-  const sourcePaths = [
-    '../../../../packages/mobile/modules/live-activity/ios/SessionWebSocketManager.swift',
-    '../../../../packages/mobile/modules/live-activity/ios/LiveActivityModule.swift',
-  ];
-  const documents = sourcePaths.flatMap((sourcePath) => {
-    const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf-8');
-    return [...source.matchAll(/"""\s*((?:query|mutation|subscription) [\s\S]*?)"""/g)].map((match) => match[1]);
-  });
   it('finds every current native iOS operation', () => {
-    expect(documents).toHaveLength(5);
+    expect(nativeIosOperations).toHaveLength(5);
   });
-  for (const source of documents) {
-    const document = parse(source);
-    const name = document.definitions.find((definition) => definition.kind === 'OperationDefinition')?.name?.value;
-    it(`${name} validates with depth and cost limits`, () => {
-      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
-    });
-  }
+  itTakes(nativeIosOperations);
+});
+
+describe("the limits on an operation's text", () => {
+  it('are more than twice as long as every operation we ship', () => {
+    const tooClose = allShippedOperations.filter(([, source]) => isOverHalfOfALimit(source));
+    expect(tooClose.map(([name]) => name)).toEqual([]);
+  });
 });
 
 /**

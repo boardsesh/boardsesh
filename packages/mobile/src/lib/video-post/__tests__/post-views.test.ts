@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLIMB, MB, PART_MS, settle, startApp, wait } from './fake-phone';
+import { CLIMB, MB, PART_MS, restart, settle, signedIn, startApp, wait } from './fake-phone';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,6 +22,9 @@ describe('views', () => {
     expect(list.map(({ id }) => id)).toEqual([first, second]);
     expect(otherList.map(({ id }) => id)).toEqual([other]);
     expect(app.views.onClimb('kilter', 'climb-1')).toBe(list);
+    const everything = app.views.all();
+    expect(everything.map(({ id }) => id)).toEqual([first, second, other]);
+    expect(app.views.all()).toBe(everything);
 
     await wait(PART_MS / 2);
     expect(app.view(first)).not.toBe(before.first);
@@ -42,5 +45,13 @@ describe('views', () => {
     app.signIn('alex');
     const id = await app.engine.post(app.pick());
     expect(app.view(id)?.uri).toBe(`alex/${id}.mp4`);
+  });
+
+  it('know which copies this phone cut itself, also after the app was closed', async () => {
+    const before = signedIn({ phone: { online: false } });
+    const cut = await before.engine.post(before.pick(MB, { isCut: true }));
+    const whole = await before.engine.post(before.pick());
+    const app = restart(before);
+    expect([app.view(cut)?.isCut, app.view(whole)?.isCut]).toEqual([true, false]);
   });
 });

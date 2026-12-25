@@ -56,7 +56,6 @@ import { useUserReadRefresh } from '../../../src/hooks/use-user-read-refresh';
 import { trackPlaylistMadePublic } from '../../../src/lib/analytics-playlist';
 import { useConnectivity } from '../../../src/lib/connectivity/use-connectivity';
 import {
-  buildQuickGridTiles,
   discoverMutedLine,
   generatedPlaylistDisplay,
   mixesForBoard,
@@ -65,13 +64,13 @@ import {
   mixKindKey,
   mixSizeName,
   type MixPreference,
-  PERSONAL_SMART_PLAYLIST_TYPES,
   pickDiscoverHero,
   QUICK_GRID_LIMIT,
   quickGridTileKey,
   RECOMMENDED_SMART_PLAYLIST_TYPES,
   withoutRepeatedLists,
 } from '../../../src/lib/discover/discover-hub-model';
+import { useQuickGrid } from '../../../src/lib/discover/use-quick-grid';
 import { buildDiscoverLadder, isDiscoverLadderNeeded } from '../../../src/lib/discover/discover-ladder';
 import {
   MORE_FROM_BOARDSESH_EXCLUDED_KINDS,
@@ -341,34 +340,13 @@ export default function DiscoverLibrary() {
   const ownLoading = showGrid && (ownPlaylistsLoading || (isAuthenticated && activeBoardLoading));
   const savedOtherBoards = savedOtherBoardsCount ?? 0;
 
-  // My climbs holds drafts too (its Drafts side), so a climber with only drafts
-  // still gets its tile.
-  const smartCountsByType = useMemo(
-    () =>
-      new Map(
-        (smartCounts ?? []).map((smartCount) => [
-          smartCount.type,
-          smartCount.count + (smartCount.type === 'CREATED_CLIMBS' ? myDraftCount : 0),
-        ]),
-      ),
-    [smartCounts, myDraftCount],
-  );
-
-  const gridTiles = useMemo(() => {
-    if (!showGrid || !isAuthenticated) {
-      return [];
-    }
-    return buildQuickGridTiles<Playlist>({
-      saved: savedPlaylists,
-      own: ownPlaylists,
-      // Until the counts land, no smart list: a tile that later says "0 climbs"
-      // would shuffle the grid.
-      smart:
-        smartCounts == null
-          ? []
-          : PERSONAL_SMART_PLAYLIST_TYPES.map((type) => ({ type, count: smartCountsByType.get(type) ?? 0 })),
-    });
-  }, [showGrid, isAuthenticated, savedPlaylists, ownPlaylists, smartCounts, smartCountsByType]);
+  const { gridTiles, smartCountsByType } = useQuickGrid<Playlist>({
+    enabled: showGrid && isAuthenticated,
+    saved: savedPlaylists,
+    own: ownPlaylists,
+    smartCounts,
+    myDraftCount,
+  });
   const gridPlaylistCount = gridTiles.filter((tile) => tile.kind !== 'smart').length;
   // "All your playlists" only when the grid could not show them all.
   // Saved includes the climber's own pinned playlists, which the grid shows once,

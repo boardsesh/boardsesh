@@ -29,12 +29,20 @@ export function activityTicksQueryKey(viewerId: string) {
  * also what turns This week over to a new week after midnight on Sunday.
  */
 export function useActivityTicks(enabled: boolean): ActivityTick[] | undefined {
+  return useActivityTicksRead(enabled).ticks;
+}
+
+/**
+ * The same read, for a caller that must tell "not read yet" from "no answer":
+ * `isLoading` ends with a failed read and with a logbook that is not complete.
+ */
+export function useActivityTicksRead(enabled: boolean): { ticks: ActivityTick[] | undefined; isLoading: boolean } {
   const localReads = useOfflineDownloadsEnabled();
   const wanted = enabled && localReads;
-  const { userId: viewerId } = useStoredUserId(wanted);
+  const { userId: viewerId, isLoading: viewerLoading } = useStoredUserId(wanted);
   const isFocused = useIsFocused();
   const backgrounded = useIsAppBackgrounded();
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: activityTicksQueryKey(viewerId ?? ''),
     // Changes arrive through the invalidations on the key. A declined read is
     // stale at once, so the next visit to Home asks again once the sync is done.
@@ -53,5 +61,5 @@ export function useActivityTicks(enabled: boolean): ActivityTick[] | undefined {
       return readActivityTicksLocal(db, viewerId);
     },
   });
-  return data ?? undefined;
+  return { ticks: data ?? undefined, isLoading: wanted && (viewerLoading || (!!viewerId && isPending)) };
 }

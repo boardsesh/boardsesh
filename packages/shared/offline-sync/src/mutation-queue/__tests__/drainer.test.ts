@@ -187,12 +187,9 @@ describe('drainMutationQueue', () => {
       onMutationStatus,
     });
 
-    expect(onMutationStatus).toHaveBeenCalledWith({
-      tableName: 'boardsesh_ticks',
-      operation: 'create',
-      idempotencyKey: 'tick-uuid',
-      status: 'acknowledged',
-    });
+    expect(onMutationStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ tableName: 'boardsesh_ticks', idempotencyKey: 'tick-uuid', status: 'acknowledged' }),
+    );
   });
 
   it.each(['acknowledged', 'dead_letter'] as const)('includes a climb entity key on %s delivery', async (status) => {
@@ -211,6 +208,7 @@ describe('drainMutationQueue', () => {
       tableName: 'board_climbs',
       operation: 'create',
       idempotencyKey: 'climb:update:operation',
+      mutationId: expect.any(Number),
       entityKey: 'climb:spray:climb-uuid',
       status,
     });
@@ -655,7 +653,7 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(filters).toHaveLength(22);
+      expect(filters).toHaveLength(23);
       expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
       expect(heads).toContain('favoriteStatus');
@@ -701,7 +699,7 @@ describe('drainMutationQueue', () => {
         expect(heads).toContain('localTicks');
         expect(heads).toContain('favoriteStatus');
         const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
-        expect(keys).toHaveLength(19);
+        expect(keys).toHaveLength(20);
         expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);

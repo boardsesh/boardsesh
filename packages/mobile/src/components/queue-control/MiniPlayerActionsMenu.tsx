@@ -14,6 +14,7 @@ import {
   type PlayDrawerHiddenButtons,
   type PlayDrawerMenuRow,
 } from '../play-drawer/play-drawer-menu-rows';
+import { usePickVideoFor } from '../climb-videos/use-add-video';
 import { iconMap } from '../icon-map';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
@@ -26,7 +27,7 @@ import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueu
 
 /**
  * The MiniPlayer ⋯'s order, as Music orders its own: what you keep (Favourite,
- * Add to playlist, Share), the queue (and Wall display, `withWallDisplayRow`),
+ * Add to playlist, Share, Climb later), the queue (and Wall display, `withWallDisplayRow`),
  * the wall (Mirror, Change angle), the
  * climb itself (Add beta video, Edit, Fork), Climb view settings and Open in
  * the Kilter / Tension app (the player's ⋯ groups those two the same way), then
@@ -34,7 +35,8 @@ import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueu
  * is already on the wall, and ✓ is right beside ⋯.
  */
 export const MINI_PLAYER_MENU_GROUPS: ClimbMenuGroups = [
-  ['favorite', 'playlist', 'share'],
+  // Climb later goes last here: the three before it draw as one row of icons.
+  ['favorite', 'playlist', 'share', 'climbLater'],
   ['openQueue'],
   ['mirror', 'angle'],
   ['betaVideo', 'edit', 'fork'],
@@ -57,6 +59,7 @@ export function miniPlayerMenuHiddenButtons(
     // The MiniPlayer always has its own Log, so ⋯ never stands in for it.
     tick: false,
     playNext: true,
+    climbLater: hidden('climbLater'),
     favorite: hidden('favorite'),
     share: hidden('share'),
     queue: hidden('queue'),
@@ -223,8 +226,10 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   const viewOptionsHref = climbViewSettingsHref(segments);
   const handleOpenViewOptions = useCallback(() => router.push(viewOptionsHref), [router, viewOptionsHref]);
 
-  // Log ascent, Add beta video and Report are left to `useClimbActions`' root
-  // openers (`useDrawerHost()`), which are the right ones off `/play`.
+  // Log ascent, Report and, for whoever can't post one here, Add beta video are
+  // left to `useClimbActions`' root openers (`useDrawerHost()`), which are the
+  // right ones off `/play`.
+  const pickVideo = usePickVideoFor();
   const items = useClimbActions({
     climb,
     boardConfig: climbBoard,
@@ -232,6 +237,7 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
     currentUserId,
     isAuthenticated,
     onSelectPlaylist: handleSelectPlaylist,
+    onAddBetaVideo: pickVideo ?? undefined,
     onOpenQueue: openQueue,
     onOpenViewOptions: handleOpenViewOptions,
     mirrorControl,

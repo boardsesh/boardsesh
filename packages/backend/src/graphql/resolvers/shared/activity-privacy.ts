@@ -1,23 +1,29 @@
-import { and, eq, exists, isNotNull, isNull, not, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import {
   boardGymListedCondition,
   climbDraftVisibilityCondition,
+  climbVideoEntityId,
+  climbVideoWatchableCondition,
   ownedOrPublicClimbCondition,
   playlistClimbEntityClimbUuid,
   playlistClimbEntityPlaylistUuid,
   sessionCoMemberTickCondition,
   sprayClimbVisibilityCondition,
-  unavailableCatalogClimbCondition,
 } from '@boardsesh/db/queries';
 import { playlistVisibilityCondition } from '../playlists/helpers/enrichment';
 import { gymVisibleCondition } from '../social/gym-visibility';
 import { DIRECTORY_NOTICE_TYPES } from '../social/directory-reports/notice-types';
 import { entityActorVisibilityCondition } from './actor-visibility';
 import { commentPrivacyCondition } from './comment-privacy';
-import { NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE } from './notification-feed-types';
+import {
+  alwaysShownCondition,
+  boardAccessNoticeCondition,
+  NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE,
+  socialNoticeStandsCondition,
+} from './notification-feed-types';
 import {
   contentVisibilityCondition,
   entityOwnerCondition,
@@ -58,7 +64,7 @@ function readableClimbCondition(
  * unlisted climb stays out of browse surfaces, so everything about it does
  * too; only its own page, read by reference, shows its logs and thread.
  */
-function listedClimbCondition(
+export function listedClimbCondition(
   climb: { userId: SQLWrapper; isDraft: SQLWrapper; isListed: SQLWrapper; boardType: SQLWrapper; layoutId: SQLWrapper },
   viewerId: string | null | undefined,
 ): SQL {
@@ -165,56 +171,6 @@ export function sessionTickVisibleCondition(
 }
 
 /**
- * Beta follows its author, its tick and its climb. The board it was filmed on
- * never hides it; readers blank `boardId` instead (`visibleBoardIdentityIds`).
- */
-export function betaPrivacyCondition(
-  viewerId: string | null | undefined,
-  beta: {
-    boardType: SQLWrapper;
-    climbUuid: SQLWrapper;
-    link: SQLWrapper;
-    createdByUserId: SQLWrapper;
-    tickUuid: SQLWrapper;
-  } = schema.boardBetaLinks,
-): SQL {
-  const tick = alias(schema.boardseshTicks, 'privacy_beta_tick');
-  const climb = alias(schema.boardClimbs, 'privacy_beta_climb');
-  return and(
-    contentVisibilityCondition(
-      'beta',
-      sql`${beta.boardType} || ':' || ${beta.climbUuid} || ':' || ${beta.link}`,
-      beta.createdByUserId,
-      viewerId,
-    ),
-    or(
-      isNull(beta.tickUuid),
-      exists(
-        queryBuilder
-          .select({ id: tick.id })
-          .from(tick)
-          .where(and(eq(tick.uuid, beta.tickUuid), tickPrivacyCondition(viewerId, tick))),
-      ),
-    ),
-    exists(
-      queryBuilder
-        .select({ uuid: climb.uuid })
-        .from(climb)
-        .where(
-          and(
-            eq(climb.uuid, beta.climbUuid),
-            eq(climb.boardType, beta.boardType),
-            not(unavailableCatalogClimbCondition(sql`privacy_beta_climb.`)),
-            // Beta is listed (recent beta, profiles, the climb's own section):
-            // an unlisted climb's beta stays out like its logs.
-            listedClimbCondition(climb, viewerId),
-          ),
-        ),
-    ),
-  )!;
-}
-
-/**
  * Whether a session may surface for this viewer somewhere they did not open it
  * by link: a feed or a listing. The session's own policy without the unlisted
  * link, plus its host and anyone who joined it, so an unlisted session's link
@@ -311,6 +267,8 @@ function terminalSocialEntityPrivacyCondition(
   const climb = alias(schema.boardClimbs, 'privacy_entity_climb');
   const proposal = alias(schema.climbProposals, 'privacy_entity_proposal');
   const gym = alias(schema.gyms, 'privacy_entity_gym');
+  // Not an alias, because the rule about who may watch names the table itself.
+  const video = schema.hostedBetaVideos;
   return sql`CASE
     WHEN ${entityType} = 'tick' THEN ${exists(
       queryBuilder
@@ -394,6 +352,17 @@ function terminalSocialEntityPrivacyCondition(
         // reads and discovery alike.
         .where(and(eq(gym.uuid, entityId), isNull(gym.deletedAt), gymVisibleCondition(gym, viewerId, discovery))),
     )}
+    WHEN ${entityType} = 'climb_video' THEN ${
+      // Never in a feed of things nobody asked for: a video and its thread are found where the video is.
+      discovery
+        ? sql`false`
+        : exists(
+            queryBuilder
+              .select({ id: video.id })
+              .from(video)
+              .where(and(eq(video.id, climbVideoEntityId(entityId)), climbVideoWatchableCondition(viewerId))),
+          )
+    }
     ELSE false END`;
 }
 
@@ -432,38 +401,8 @@ export function notificationPrivacyCondition(
   const feedbackMessage = alias(schema.appFeedbackMessages, 'privacy_notification_feedback_message');
   const deletedBoard = alias(schema.userBoards, 'privacy_notification_deleted_board');
   const deletedGym = alias(schema.gyms, 'privacy_notification_deleted_gym');
-  const accessGrant = alias(schema.resourceGrants, 'privacy_notification_access_grant');
-  const accessBoard = alias(schema.userBoards, 'privacy_notification_access_board');
-  const liveBoard = (ownerId?: string) =>
-    exists(
-      queryBuilder
-        .select({ id: accessBoard.id })
-        .from(accessBoard)
-        .where(
-          and(
-            eq(accessBoard.uuid, notification.entityId),
-            isNull(accessBoard.deletedAt),
-            isNull(accessBoard.mergedIntoBoardUuid),
-            ownerId === undefined ? undefined : eq(accessBoard.ownerId, ownerId),
-          ),
-        ),
-    );
-  const boardGrant = (userId: SQLWrapper, status: 'pending' | 'approved') =>
-    exists(
-      queryBuilder
-        .select({ userId: accessGrant.userId })
-        .from(accessGrant)
-        .where(
-          and(
-            eq(accessGrant.kind, 'board'),
-            eq(accessGrant.resourceId, notification.entityId),
-            eq(accessGrant.userId, userId),
-            eq(accessGrant.status, status),
-          ),
-        ),
-    );
   return or(
-    and(eq(notification.type, 'new_follower'), notBlockedCondition(notification.actorId, viewerId)),
+    alwaysShownCondition(notification, viewerId),
     // A directory notice (a report, a staff action on a board) about a board or
     // gym that has since been deleted stays with the people it went to: they
     // could read it when it was sent, which is when the sender checked
@@ -530,24 +469,10 @@ export function notificationPrivacyCondition(
           .where(and(eq(followRequest.requesterId, notification.actorId), eq(followRequest.recipientId, viewerId))),
       ),
     ),
-    // Asking to climb on a board names the climber to the board's owner,
-    // whatever the climber's activity privacy, while the request still waits.
-    and(
-      eq(notification.type, 'board_access_requested'),
-      sql`${notification.entityType}::text = 'board'`,
-      boardGrant(notification.actorId, 'pending'),
-      liveBoard(viewerId),
-    ),
-    // The owner's yes names them to the climber they let in, while that
-    // climber is still a member of the board.
-    and(
-      eq(notification.type, 'board_access_approved'),
-      sql`${notification.entityType}::text = 'board'`,
-      boardGrant(sql`${viewerId}`, 'approved'),
-      liveBoard(),
-    ),
+    boardAccessNoticeCondition(notification, viewerId),
     and(
       notInArray(notification.type, [...NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE]),
+      socialNoticeStandsCondition(notification),
       or(
         isNull(notification.actorId),
         and(

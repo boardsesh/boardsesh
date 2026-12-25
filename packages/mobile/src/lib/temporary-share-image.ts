@@ -104,13 +104,21 @@ export function stagePickedClip(uri: string, generation: number) {
 }
 
 /**
+ * A place in the cache for a clip that is about to be made there, with an extension such as `.mp4`. Call
+ * `release` when nothing shows or sends it any more. It goes by itself when somebody else signs in.
+ */
+export function reserveClip(extension: string, generation: number) {
+  const file = new File(shareDirectory(CLIP_CACHE, generation), `${randomUUID()}${extension}`);
+  return { file, release: trackTemporaryFile(file, generation) };
+}
+
+/**
  * Instagram's handoff only reads from the app's cache. This copies in a clip that
  * lives somewhere else. Call `release` when nothing shows or sends the copy any more.
  */
 export async function copyClipForSharing(uri: string, generation: number) {
   const extension = /\.[a-z\d]+$/i.exec(uri)?.[0] ?? '.mp4';
-  const file = new File(shareDirectory(CLIP_CACHE, generation), `${randomUUID()}${extension}`);
-  const release = trackTemporaryFile(file, generation);
+  const { file, release } = reserveClip(extension, generation);
   try {
     await new File(uri).copy(file);
   } catch (error) {

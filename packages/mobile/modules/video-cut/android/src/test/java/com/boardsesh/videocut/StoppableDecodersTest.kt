@@ -69,6 +69,23 @@ class StoppableDecodersTest {
     }
 
     @Test
+    fun `leaves the run-in on the sound only when told to`() {
+        val asked = mutableListOf<Format>()
+        val decoders = Proxy.newProxyInstance(
+            Codec.DecoderFactory::class.java.classLoader, arrayOf(Codec.DecoderFactory::class.java)
+        ) { _, _, given ->
+            asked += given[0] as Format
+            fake<Codec> { true }
+        } as Codec.DecoderFactory
+        val iphone = Format.Builder().setSampleRate(48_000).setEncoderDelay(2_112).setEncoderPadding(300).build()
+        for (keepRunIn in listOf(false, true)) {
+            StoppableDecoders(decoders, keepRunIn).createForAudioDecoding(iphone, null)
+        }
+        assertEquals(listOf(2_112 to 300, 0 to 0), asked.map { it.encoderDelay to it.encoderPadding })
+        assertEquals(48_000, asked.last().sampleRate)
+    }
+
+    @Test
     fun `does not wait for a player that is gone`() {
         val player = HandlerThread("player").apply { start() }
         val decoders = decoders()

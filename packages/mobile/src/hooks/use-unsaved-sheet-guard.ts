@@ -11,6 +11,7 @@ export function useUnsavedSheetGuard({
   onClose,
   onDiscard,
   scope,
+  question,
 }: {
   visible: boolean;
   dirty: boolean;
@@ -18,11 +19,13 @@ export function useUnsavedSheetGuard({
   onClose: () => void;
   onDiscard?: () => void;
   scope?: string;
+  /** For a screen that asks in its own words, without a second line. */
+  question?: { title: string; confirm: string };
 }) {
   const confirm = useConfirm();
   const { t } = useTranslation('common');
-  const latest = useRef({ visible, dirty, busy, onClose, onDiscard, scope });
-  latest.current = { visible, dirty, busy, onClose, onDiscard, scope };
+  const latest = useRef({ visible, dirty, busy, onClose, onDiscard, scope, question });
+  latest.current = { visible, dirty, busy, onClose, onDiscard, scope, question };
   const generation = useRef(0);
   const prompting = useRef(false);
   useEffect(() => {
@@ -45,9 +48,9 @@ export function useUnsavedSheetGuard({
     const requestedGeneration = generation.current;
     try {
       const discard = await confirm({
-        title: t('unsavedChanges.title'),
-        message: t('unsavedChanges.message'),
-        confirmLabel: t('unsavedChanges.discard'),
+        title: current.question?.title ?? t('unsavedChanges.title'),
+        message: current.question ? undefined : t('unsavedChanges.message'),
+        confirmLabel: current.question?.confirm ?? t('unsavedChanges.discard'),
         cancelLabel: t('unsavedChanges.keepEditing'),
         destructive: true,
       });

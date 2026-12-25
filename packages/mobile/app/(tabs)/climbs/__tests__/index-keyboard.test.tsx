@@ -397,13 +397,13 @@ vi.mock('expo-router/react-navigation', async () => {
 vi.mock('../../../../src/hooks/use-native-root-header', () => ({ useNativeRootHeader: () => mocks.nativeRootHeader }));
 vi.mock('../../../../src/hooks/use-glass-capability', () => ({ useGlassCapability: () => true }));
 
-// The cards above the list (tips, archived-wall notice, the gym's "New here?"
-// shelf, the connect-step card) have their own suites and pull expo-haptics,
-// expo-secure-store and the Bluetooth provider into the graph; these cases are
-// about the keyboard. No gym board is bound here, so the shelf never shows.
+// The cards above the list (tips, archived-wall notice, both shelves, the
+// connect-step card) have their own suites and pull expo-haptics, secure-store
+// and Bluetooth into the graph; these cases are about the keyboard.
 vi.mock('../../../../src/components/climbs/ClimbsListHeaderCards', () => ({ ClimbsListHeaderCards: () => null }));
-vi.mock('../../../../src/hooks/climbs/use-climbs-gym-picks', () => ({
-  useClimbsGymPicks: () => ({ visible: false, picks: [], gymName: null, onOpenPick: () => {}, onDismiss: () => {} }),
+vi.mock('../../../../src/hooks/climbs/use-climbs-gym-picks', () => ({ useClimbsGymPicks: () => ({ visible: false }) }));
+vi.mock('../../../../src/hooks/climbs/use-climbs-climb-later', () => ({
+  useClimbsClimbLater: () => ({ visible: false, pending: false }),
 }));
 vi.mock('../../../../src/components/onboarding/FirstConnectCard', () => ({
   FirstConnectCard: () => null,

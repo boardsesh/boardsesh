@@ -2,16 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
+import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { reelPlan } from '../../lib/video-post/reel-plan';
 import { AlwaysDark } from '../../providers/theme-provider';
+import VideoBoardSheet, { type VideoBoardSheetProps } from '../climb-videos/VideoBoardSheet';
 import type { Audience } from './audience';
+import { GettingVideo } from './GettingVideo';
 import { OnItsWay } from './OnItsWay';
 import { PostForm } from './PostForm';
 import { ReelLinkSheetView } from './ReelLinkSheet';
 import type { ReelShare } from './use-reel-share';
 import { useSentWords } from './use-sent-words';
+import type { MakingCopy } from './use-smaller-copy';
 import { useVideoEdit } from './use-video-edit';
 import { VideoFrame } from './VideoFrame';
 import type { VideoPostTarget } from './video-post-target';
@@ -37,9 +42,24 @@ const styles = StyleSheet.create({ footage: { width: '100%', height: '100%', bac
 const flat = () => <View style={styles.footage} />;
 const footage = <VideoFrame aspect={PORTRAIT}>{flat()}</VideoFrame>;
 
-type PostStoryProps = { on?: VideoPostTarget; audience?: Audience; clipMs?: number };
+type PostStoryProps = {
+  /** Undefined for a climber without any board. */
+  board?: ClimbVideoBoard | null;
+  on?: VideoPostTarget;
+  audience?: Audience;
+  clipMs?: number;
+  isDrawn?: boolean;
+  making?: MakingCopy;
+};
 
-function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000 }: PostStoryProps) {
+function PostStory({
+  board,
+  on = ON_KILTER,
+  audience = 'everyone',
+  clipMs = 24_000,
+  isDrawn = false,
+  making,
+}: PostStoryProps) {
   const editor = useVideoEdit(clipMs, noop);
   const playhead = useSharedValue(editor.edit.trim.startMs);
   return (
@@ -47,45 +67,62 @@ function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000 }: P
       <PostForm
         target={on}
         audience={audience}
+        board={board === undefined ? null : { board, boardName: on.climb.boardName, onPress: noop }}
         clipMs={clipMs}
         editor={editor}
-        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop }}
+        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
         reel={{
           state: 'ready',
-          plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1 }, { canCut: true, isIphone: true }),
+          plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1, isDrawn }, { canCut: true, isIphone: true }),
+          hasStickers: isDrawn,
         }}
         video={footage}
         stills={flat}
-        isPosting={false}
+        isPosting={making !== undefined}
+        making={making ?? null}
         problem={null}
         onCancel={noop}
+        onEdit={noop}
         onPost={noop}
       />
     </AlwaysDark>
   );
 }
 
+const GettingStory = ({ isLastOne = false }) => (
+  <AlwaysDark>
+    <GettingVideo target={ON_KILTER} audience="everyone" isLastOne={isLastOne} onCancel={noop} />
+  </AlwaysDark>
+);
+
 type SentStoryProps = Pick<StoryRenderControls, 'onReady' | 'onError'> & {
   status: PostStatus;
   percent?: number;
   hasOpened?: boolean;
+  /** How far the copy for Instagram is. */
+  making?: number;
+  /** That copy has their stickers in it, or it should have had. */
+  drawn?: 'fine' | 'failed';
 };
 
-function SentStory({ status, percent = 100, hasOpened = false, onReady, onError }: SentStoryProps) {
+function SentStory({ status, percent = 100, hasOpened = false, making, drawn, onReady, onError }: SentStoryProps) {
   // The sticker is an image, so it has to be there before the picture is taken.
   useEffect(() => Image.getSize(FLAT, onReady, onError), [onReady, onError]);
-  const [choice, choose] = useState<ReelShare['choice']>('beta');
+  const [choice, choose] = useState<ReelShare['choice']>(drawn === undefined ? 'beta' : 'none');
   const reel: ReelShare = {
     state: 'ready',
-    choices: ['beta', 'text', 'none'],
+    // What is drawn into it can't be moved or swapped any more.
+    choices: drawn === undefined ? ['beta', 'text', 'none'] : ['none'],
     choice,
     choose,
     stickerImage: FLAT,
     plan: { cut: true, extra: 'none', fit: 'ok' },
-    isSharing: false,
-    failure: null,
+    isSharing: making !== undefined,
+    failure: drawn === 'failed' ? 'drawing' : null,
     hasOpened,
     share: noop,
+    making: making === undefined ? null : { percent: making, stop: noop },
+    drawn: drawn && { sharePlain: noop },
   };
   return (
     <AlwaysDark>
@@ -138,11 +175,68 @@ function LinkStory({ onReady }: Pick<StoryRenderControls, 'onReady'>) {
   );
 }
 
+function BoardsStory({ list, onReady }: Pick<VideoBoardSheetProps, 'list'> & Pick<StoryRenderControls, 'onReady'>) {
+  const [visible, setVisible] = useState(true);
+  const [chosen, setChosen] = useState<string | null>(NAMED_BOARD.uuid);
+  const close = useCallback(() => setVisible(false), []);
+  return (
+    <VideoBoardSheet
+      boardName="kilter"
+      boards={list === 'ready' ? [NAMED_BOARD, CREW_BOARD, HOME_WALL] : [NAMED_BOARD]}
+      chosenUuid={chosen}
+      list={list}
+      visible={visible}
+      onPick={setChosen}
+      onAskAgain={noop}
+      onClose={close}
+      onFullyDismissed={noop}
+      onPresented={onReady}
+    />
+  );
+}
+
 const stories: StoryModule = {
   title: 'Beta videos / Post a video',
   stories: {
-    post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory /> },
+    getting: {
+      name: 'Getting the video from the phone',
+      layout: 'fullscreen',
+      render: () => <GettingStory />,
+    },
+    'last-one': {
+      name: 'Waiting for the last video',
+      layout: 'fullscreen',
+      render: () => <GettingStory isLastOne />,
+    },
+    post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory board={NAMED_BOARD} /> },
     long: { name: 'Post: a video of 1:30', layout: 'fullscreen', render: () => <PostStory clipMs={90_000} /> },
+    homeWall: {
+      name: 'Post: a board others don’t see',
+      layout: 'fullscreen',
+      render: () => <PostStory board={HOME_WALL} />,
+    },
+    crewBoard: {
+      name: 'Post: a board that not everyone can open',
+      layout: 'fullscreen',
+      render: () => <PostStory board={CREW_BOARD} />,
+    },
+    noBoard: {
+      name: 'Post: no board picked',
+      layout: 'fullscreen',
+      render: () => <PostStory board={null} />,
+    },
+    boards: {
+      name: 'Which board?',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <BoardsStory list="ready" onReady={onReady} />,
+    },
+    boardsOffline: {
+      name: 'Which board? Without a signal',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <BoardsStory list="failed" onReady={onReady} />,
+    },
     private: {
       name: 'Post: a private account',
       layout: 'fullscreen',
@@ -152,6 +246,16 @@ const stories: StoryModule = {
       name: 'Post: a spray wall',
       layout: 'fullscreen',
       render: () => <PostStory on={ON_A_WALL} audience="wall" />,
+    },
+    stickers: {
+      name: 'Post: with stickers for Instagram',
+      layout: 'fullscreen',
+      render: () => <PostStory isDrawn />,
+    },
+    smaller: {
+      name: 'Post: making a smaller copy',
+      layout: 'fullscreen',
+      render: () => <PostStory making={{ percent: 43, canStop: true }} />,
     },
     uploading: {
       name: 'On its way: 62%',
@@ -184,6 +288,24 @@ const stories: StoryModule = {
       render: (controls) => (
         <SentStory {...controls} status={{ kind: 'failed', reason: 'kept-dropping', canTryAgain: true }} percent={62} />
       ),
+    },
+    making: {
+      name: 'On its way: making the copy with stickers',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} making={42} drawn="fine" />,
+    },
+    cutting: {
+      name: 'On its way: making the copy without stickers',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} making={42} />,
+    },
+    stuck: {
+      name: 'On its way: the stickers could not be added',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} drawn="failed" />,
     },
     link: {
       name: 'Add a reel link',

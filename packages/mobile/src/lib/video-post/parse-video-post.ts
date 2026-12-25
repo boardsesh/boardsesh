@@ -60,10 +60,14 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     id,
     owner,
     climb,
+    // Never a reason to give up the video: one from an older app has no such field.
+    boardUuid: text(saved.boardUuid) ? saved.boardUuid : null,
     edit,
     clipMs,
     file,
     bytes,
+    // Not sure means no. Then a video only gets cut once more for Instagram.
+    isCut: saved.isCut === true,
     stage,
     percent: finite(percent) ? Math.min(Math.max(Math.floor(percent), 0), 99) : 0,
     // Not sure means nothing, so the climber is asked before all of it goes over mobile data.

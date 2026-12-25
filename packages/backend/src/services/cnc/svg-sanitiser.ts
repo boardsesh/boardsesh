@@ -1,5 +1,6 @@
 // Keep CNC's XML parser isolated from native config plugins' hoisted dependency.
 import { DOMParser, XMLSerializer, type Element, type Node } from 'cnc-xmldom';
+import { clipForMessage } from '../../utils/clip-for-message';
 
 /**
  * A buyer's SVG, audited and rewritten before it is ever stored.
@@ -213,7 +214,7 @@ function auditAttributes(element: Element, elementName: string): SvgSanitiseResu
     // belt to that brace: any name carrying `:on` at a prefix boundary is
     // refused whatever the parser decided the local part was.
     if (localNameOf(name).startsWith('on') || name.includes(':on')) {
-      return reject('event_handler', `<${elementName}> carries the event handler "${name}".`);
+      return reject('event_handler', `<${elementName}> carries the event handler "${clipForMessage(name)}".`);
     }
 
     if (value.toLowerCase().includes('javascript:')) {
@@ -260,7 +261,7 @@ function walkElement(element: Element, tally: WalkTally): SvgSanitiseResult | nu
   const name = localNameOf(element.nodeName);
 
   if (!ALLOWED_ELEMENTS.has(name)) {
-    return reject('disallowed_element', `<${name}> is not an element a build pack may contain.`);
+    return reject('disallowed_element', `<${clipForMessage(name)}> is not an element a build pack may contain.`);
   }
 
   const attributeProblem = auditAttributes(element, name);

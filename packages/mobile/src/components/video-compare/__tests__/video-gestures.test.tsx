@@ -5,7 +5,8 @@ import { GHOST_AT_REST, type GhostPlacement } from '@boardsesh/video-compare';
 
 type Finger = Partial<Record<string, number>>;
 type Handlers = Record<string, (event: Finger, moved?: boolean) => void>;
-const { fingers, ticks } = vi.hoisted(() => ({
+const { fingers, settings, ticks } = vi.hoisted(() => ({
+  settings: new Map<string, unknown>(),
   fingers: {} as Record<'pan' | 'tap' | 'pinch' | 'turn', Handlers>,
   ticks: { count: 0 },
 }));
@@ -18,6 +19,7 @@ vi.mock('react-native-gesture-handler', () => {
       {},
       {
         get: (_target, setting: string) => (given: unknown) => {
+          settings.set(`${name} ${setting}`, given);
           if (typeof given === 'function') {
             fingers[name][setting] = given as Handlers[string];
           }
@@ -52,6 +54,7 @@ import { useScrub } from '../use-scrub';
 
 beforeEach(() => {
   vi.useFakeTimers();
+  settings.clear();
   ticks.count = 0;
 });
 afterEach(() => {
@@ -69,12 +72,22 @@ describe('nearestStop', () => {
 });
 
 describe('useScrub', () => {
-  function scrub(stops: number[] = [], gutter = 0) {
+  function scrub(stops: number[] = [], gutter = 0, onCutOff?: () => void) {
     const onSeek = vi.fn<(to: number) => void>();
     const onRelease = vi.fn();
     const follow = { value: 0 };
     renderHook(() =>
-      useScrub({ gutter, width: 360, total: 60, stops, follow: follow as never, onSeek, onGrab: () => {}, onRelease }),
+      useScrub({
+        gutter,
+        width: 360,
+        total: 60,
+        stops,
+        follow: follow as never,
+        onSeek,
+        onGrab: () => {},
+        onRelease,
+        onCutOff,
+      }),
     );
     return { onSeek, onRelease, follow };
   }
@@ -101,6 +114,17 @@ describe('useScrub', () => {
     expect(onRelease).toHaveBeenCalledOnce();
   });
 
+  it('takes 4 points sideways for a drag, and gives up on none, unless its page turns up and down', () => {
+    const offsets = () => ['pan activeOffsetX', 'pan failOffsetY'].map((name) => settings.get(name));
+    scrub();
+    expect(offsets()).toEqual([[-4, 4], undefined]);
+    renderHook(() => useScrub({ yieldsAt: 10, width: 360, total: 60, stops: [], onSeek: () => {} }));
+    expect(offsets()).toEqual([
+      [-10, 10],
+      [-10, 10],
+    ]);
+  });
+
   it('counts from where the track starts, not from the edge a thumb can also hold', () => {
     const { onSeek } = scrub([], 16);
     for (const x of [16, 196, 4, 390]) {
@@ -109,10 +133,50 @@ describe('useScrub', () => {
     expect(onSeek.mock.calls).toEqual([[0], [30], [0], [60]]);
   });
 
+  it('tells which stop a tap is on to whoever asks, and drags past it', () => {
+    const onStop = vi.fn<(index: number) => void>();
+    const onSeek = vi.fn<(to: number) => void>();
+    renderHook(() => useScrub({ gutter: 16, width: 360, total: 60, stops: [0, 30], onStop, onSeek }));
+    fingers.tap.onEnd({ x: 200 });
+    expect(onStop).toHaveBeenLastCalledWith(1);
+    // In the room beside the track.
+    fingers.tap.onEnd({ x: 2 });
+    expect(onStop).toHaveBeenLastCalledWith(0);
+    expect(onSeek).not.toHaveBeenCalled();
+    fingers.pan.onStart({ x: 200 });
+    expect(onSeek).toHaveBeenLastCalledWith(30);
+    fingers.tap.onEnd({ x: 256 });
+    expect(onSeek).toHaveBeenLastCalledWith(40);
+    expect(onStop).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets go when the phone takes the touch away', () => {
+    const { onRelease } = scrub();
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onFinalize({}, false);
+    expect(onRelease).toHaveBeenCalledOnce();
+  });
+
   it('lets go only of what it took hold of', () => {
     const { onRelease } = scrub();
     fingers.pan.onFinalize({}, false);
     expect(onRelease).not.toHaveBeenCalled();
+  });
+
+  it('says so instead, to whoever asks, when the phone takes a drag away', () => {
+    const cutOff = vi.fn();
+    const { onSeek, onRelease } = scrub([], 0, cutOff);
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onEnd({ x: 120 });
+    fingers.pan.onFinalize({}, false);
+    expect(onSeek.mock.calls).toEqual([[10], [20]]);
+    expect(onRelease).not.toHaveBeenCalled();
+    expect(cutOff).toHaveBeenCalledOnce();
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onEnd({ x: 120 });
+    fingers.pan.onFinalize({}, true);
+    expect(onRelease).toHaveBeenCalledOnce();
+    expect(cutOff).toHaveBeenCalledOnce();
   });
 });
 
@@ -133,6 +197,9 @@ describe('usePlaceGhost', () => {
     fingers.pan.onUpdate({ translationX: 30, translationY: 0 });
     expect(onPlace).toHaveBeenCalledOnce();
     expect(ghost.value).toMatchObject({ x: 0.1, y: 0 });
+    // And again at the end: lining up halfway left the rest of the drag out.
+    fingers.pan.onEnd({});
+    expect(onPlace.mock.calls).toEqual([[GHOST_AT_REST], [ghost.value]]);
   });
 
   it.each([

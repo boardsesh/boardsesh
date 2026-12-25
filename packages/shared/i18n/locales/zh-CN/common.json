@@ -573,6 +573,7 @@
           "board": "浏览线路或更换训练板",
           "session": "上次训练，或开始攀爬活动",
           "projects": "你已记录尝试但尚未完攀的线路",
+          "climbLater": "你已保存但尚未完攀的线路",
           "newBenchmarks": "你的训练板有新的 Benchmark 时显示。",
           "playlists": "寻找你尚未记录攀爬的线路",
           "climbingNow": "可以加入的进行中活动",
@@ -1090,7 +1091,8 @@
     "back": "返回",
     "done": "完成",
     "retry": "重试",
-    "loading": "正在加载…"
+    "loading": "正在加载…",
+    "ok": "好的"
   },
   "ariaLabels": {
     "close": "关闭",
@@ -1262,7 +1264,7 @@
     "signInPrompt": "登录后即可发表评论。",
     "discussionTitle": "讨论",
     "empty": "还没有评论，来说两句吧。",
-    "deleted": "[已删除]",
+    "deleted": "这条评论已不在了。",
     "edited": "（已编辑）",
     "userFallback": "用户",
     "reply": "回复",
@@ -1289,6 +1291,51 @@
       "delete": "删除评论失败",
       "reply": "发表回复失败",
       "loadReplies": "加载回复失败"
+    },
+    "refused": {
+      "words": "这条内容不能发布。换个说法再试一次。",
+      "off": "视频评论目前已关闭。",
+      "stopped": "你目前不能评论视频。",
+      "gone": "这里已经不能评论了。",
+      "parentGone": "那条评论已不在了，无法回复。"
+    },
+    "audienceNotChanged": "评论已发布，但可见范围没有改变。请重试。",
+    "busy": "操作太频繁，请一分钟后再试。",
+    "offline": "你已离线。有信号后再发布吧。",
+    "options": "评论选项",
+    "hideReplies": "收起回复",
+    "showMore": "显示更多",
+    "loadFailed": "评论没有加载出来。",
+    "replyingTo": "正在回复 {{name}}",
+    "replyingToUnknown": "正在回复一条评论",
+    "stopReplying": "取消回复",
+    "deleteAsk": {
+      "title": "删除这条评论？",
+      "body": "所有人都不会再看到它。",
+      "bodyWithReplies": "所有人都不会再看到它。下面的回复会保留。",
+      "failed": "删除失败，请重试。"
+    },
+    "remove": {
+      "action": "从你的视频移除",
+      "title": "移除这条评论？",
+      "body": "所有人都不会再看到它。我们不会通知 {{name}}。",
+      "bodyWithReplies": "所有人都不会再看到它。下面的回复会保留。我们不会通知 {{name}}。",
+      "bodyUnknown": "所有人都不会再看到它。我们不会通知评论者。",
+      "bodyUnknownWithReplies": "所有人都不会再看到它。下面的回复会保留。我们不会通知评论者。",
+      "confirm": "移除",
+      "failed": "移除失败，请重试。"
+    },
+    "report": {
+      "title": "举报评论",
+      "reason": {
+        "abuse": "仇恨、威胁或霸凌",
+        "sexual": "裸露或色情",
+        "childOrPrivate": "涉及儿童或私人信息",
+        "spam": "垃圾信息",
+        "other": "其他"
+      },
+      "sent": "谢谢。你不会再看到这条评论。",
+      "wasGone": "这条评论已经不在了。"
     }
   },
   "vote": {
@@ -1431,5 +1478,33 @@
     "continue": "继续使用 Boardsesh",
     "formPending": "术语问卷还在准备中。你仍然可以在「设置 → 通用 → 帮助翻译」中参与改进。",
     "formDescription": "填写 Google 问卷，帮我们把攀岩术语翻得更地道。"
+  },
+  "climbLater": {
+    "title": "稍后攀爬",
+    "rail": "稍后攀爬",
+    "saved": "已保存",
+    "save": "保存到“稍后攀爬”",
+    "remove": "从“稍后攀爬”移除",
+    "savedTo": "已保存到“稍后攀爬”",
+    "removedFrom": "已从“稍后攀爬”移除",
+    "seeList": "查看清单",
+    "undo": "撤销",
+    "hint": "将此线路留在你的清单中",
+    "shelf": {
+      "caption_one": "{{count}} 条适合 {{board}}",
+      "caption_other": "{{count}} 条适合 {{board}}",
+      "savedAt": "保存于 {{angle}}°",
+      "seeAll_one": "查看全部 {{count}} 条",
+      "seeAll_other": "查看全部 {{count}} 条",
+      "hiddenToast": "已隐藏。可在“显示选项”中重新开启。",
+      "dismissAria": "隐藏“稍后攀爬”",
+      "show": "显示“稍后攀爬”",
+      "showDescription": "每天一次，当你保存的线路适合你的训练板时显示。"
+    },
+    "errors": {
+      "failed": "保存失败，请重试。",
+      "notRemoved": "移除失败，线路仍在清单中。请重试。",
+      "full": "你的“稍后攀爬”清单已满。请先移除一些线路，再重试。"
+    }
   }
 }

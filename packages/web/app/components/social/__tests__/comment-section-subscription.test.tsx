@@ -6,10 +6,11 @@
  * crawler. Hence a test that watches the client factory, not the UI.
  */
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import CommentSection from '../comment-section';
+import { REFUSALS } from './refused-comment';
 
 vi.mock('react-i18next', () => ({
   useTranslation: (ns?: string) => ({
@@ -17,6 +18,12 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'en-US' },
   }),
   Trans: ({ children }: { children?: React.ReactNode }) => children ?? null,
+}));
+
+const site = vi.hoisted(() => ({
+  said: [] as string[],
+  /** How the next request ends. */
+  answer: async (): Promise<unknown> => ({}),
 }));
 
 let mockAuthState = { token: 'test-token', isLoading: false, isAuthenticated: true, error: null };
@@ -29,11 +36,11 @@ vi.mock('next-auth/react', () => ({
 }));
 
 vi.mock('@/app/components/providers/snackbar-provider', () => ({
-  useSnackbar: () => ({ showMessage: vi.fn() }),
+  useSnackbar: () => ({ showMessage: (words: string) => void site.said.push(words) }),
 }));
 
 vi.mock('@/app/lib/graphql/client', () => ({
-  createGraphQLHttpClient: () => ({ request: vi.fn() }),
+  createGraphQLHttpClient: () => ({ request: () => site.answer() }),
 }));
 
 vi.mock('@/app/lib/backend-url', () => ({
@@ -51,10 +58,6 @@ vi.mock('@/app/lib/realtime/graphql-client', () => ({
 vi.mock('@boardsesh/graphql/operations', () => ({
   ADD_COMMENT: 'ADD_COMMENT',
   COMMENT_UPDATES_SUBSCRIPTION: 'COMMENT_UPDATES_SUBSCRIPTION',
-}));
-
-vi.mock('../comment-form', () => ({
-  default: () => <div data-testid="comment-form" />,
 }));
 
 vi.mock('../comment-list', () => ({
@@ -96,5 +99,40 @@ describe('CommentSection live updates', () => {
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
     view.unmount();
     expect(mockRelease).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a new comment', () => {
+  beforeEach(() => {
+    mockAuthState = { token: 'test-token', isLoading: false, isAuthenticated: true, error: null };
+    Object.assign(site, { said: [], answer: async () => ({}) });
+  });
+
+  const field = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+  const post = (words: string) => {
+    render(<CommentSection entityType="climb" entityId="climb-1" />);
+    fireEvent.change(field(), { target: { value: words } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  };
+
+  it.each(REFUSALS)('that does not go up %s says so, and keeps the words', async (_why, answer, words) => {
+    site.answer = answer;
+    post('My words');
+    await waitFor(() => expect(site.said).toEqual([words ?? 'Failed to post comment']));
+    await waitFor(() => expect(field().disabled).toBe(false));
+    expect(field().value).toBe('My words');
+  });
+
+  it('keeps the words while they are not signed in yet', async () => {
+    mockAuthState = { token: null as unknown as string, isLoading: false, isAuthenticated: true, error: null };
+    post('My words');
+    await waitFor(() => expect(site.said).toEqual(['Failed to post comment']));
+    expect(field().value).toBe('My words');
+  });
+
+  it('empties the field once it is up', async () => {
+    post('My words');
+    await waitFor(() => expect(field().value).toBe(''));
+    expect(site.said).toEqual([]);
   });
 });

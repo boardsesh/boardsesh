@@ -3,8 +3,7 @@ import type { DirectoryNotice, GroupedNotification, NotificationType } from '@bo
 import { actorSummary, notificationCopy } from '../notification-copy';
 import { ALL_TYPES } from './notification-types';
 
-// Pure module: no jsdom, no mocks. The table below is the contract against web's
-// `notification-item.tsx`: if either side drifts, the two apps say different things.
+// Keep notification copy in sync with web's `notification-item.tsx`.
 
 const FALLBACKS = { primary: 'Someone', secondary: 'someone' };
 
@@ -40,6 +39,7 @@ describe('notificationCopy', () => {
     ['board_access_requested', 'items.boardAccessRequested'],
     ['board_access_approved', 'items.boardAccessApproved'],
     ['logbook_import_arrived', 'items.logbookImportArrived'],
+    ['referral_milestone', 'items.referralMilestone'],
     ['year_recap_ready', 'items.yearRecapReady'],
     ['comment_reply', 'items.commentReply'],
     ['comment_on_tick', 'items.commentOnTick'],
@@ -50,6 +50,7 @@ describe('notificationCopy', () => {
     ['comment_on_gym', 'items.commentOnGymGeneric'],
     ['vote_on_tick', 'items.voteOnTick'],
     ['vote_on_comment', 'items.voteOnComment'],
+    ['vote_on_climb_video', 'items.voteOnClimbVideoGeneric'],
     ['proposal_created', 'items.proposalCreated'],
     ['proposal_approved', 'items.proposalApproved'],
     ['proposal_rejected', 'items.proposalRejected'],
@@ -81,17 +82,10 @@ describe('notificationCopy', () => {
   });
 
   it('names the completed wall without referring to an actor', () => {
-    expect(
-      notificationCopy(
-        makeNotification({
-          type: 'spray_wall_detection_completed',
-          actorCount: 0,
-          actors: [],
-          sprayWallName: 'Garage wall',
-        }),
-        'Someone',
-      ),
-    ).toEqual({ textI18nKey: 'items.sprayWallReady', params: { wall: 'Garage wall' } });
+    const type = 'spray_wall_detection_completed';
+    const finished = makeNotification({ type, actorCount: 0, actors: [], sprayWallName: 'Garage wall' });
+    const copy = notificationCopy(finished, 'Someone');
+    expect(copy).toEqual({ textI18nKey: 'items.sprayWallReady', params: { wall: 'Garage wall' } });
   });
 
   it('covers every NotificationType the schema declares', () => {

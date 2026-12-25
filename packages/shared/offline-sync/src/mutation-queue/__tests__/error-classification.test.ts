@@ -763,6 +763,7 @@ describe('permanent GraphQL verdicts served over HTTP 200 (issue #5295)', () => 
     expect(Array.from(PERMANENT_GRAPHQL_ERROR_CODES).sort()).toEqual([
       'BAD_REQUEST',
       'BAD_USER_INPUT',
+      'CLIMB_LATER_FULL',
       'CLIMB_NOT_FOUND',
       'FORBIDDEN',
       'GRAPHQL_VALIDATION_FAILED',
@@ -772,8 +773,7 @@ describe('permanent GraphQL verdicts served over HTTP 200 (issue #5295)', () => 
   });
 
   it('dead-letters CLIMB_NOT_FOUND — the spray tick whose climb is gone can never win a retry', () => {
-    // `saveTick` refuses missing or inaccessible spray climbs (#6032).
-    // A hard-deleted climb cannot reappear through this outbox.
+    // `saveTick` refuses missing or inaccessible spray climbs (#6032), and none comes back.
     expect(isPermanentRejection(graphqlRejection('CLIMB_NOT_FOUND'))).toBe(true);
     expect(isRetryable(graphqlRejection('CLIMB_NOT_FOUND'))).toBe(false);
   });

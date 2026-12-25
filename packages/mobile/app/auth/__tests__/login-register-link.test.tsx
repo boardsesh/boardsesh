@@ -78,6 +78,7 @@ vi.mock('../../../src/providers/theme-provider', () => ({
   // `Text` reads this one, and `undefined` is its documented no-provider path.
   useOptionalTheme: () => undefined,
 }));
+vi.mock('../../../src/components/share-video/WaitingVideoLine', () => ({ WaitingVideoLine: () => null }));
 vi.mock('../../../src/hooks/use-native-oauth-sign-in', () => ({
   useNativeOAuthSignIn: () => ({ signIn: vi.fn(), inProgress: false }),
 }));

@@ -9,16 +9,36 @@ sheet. They can save the JSON file or send it to another app. Expo web keeps
 
 Boardsesh JSON supports every shared `SUPPORTED_BOARDS` entry, including
 MoonBoard, Woods, and spray walls. Schema version 1 contains account identity,
-ticks, favorites, owned playlists, and authored climbs including drafts. It
+ticks, favorites, Climb later saves, owned playlists, and authored climbs
+including drafts. The saves are in `climbLater`, climbs sent since included. The
+field is missing from a snapshot made before the database had that table. It
 preserves raw/canonical identifiers, statuses, notes, mirror flags, ratings,
 dates, board/layout references, playlist order, and raw climb frames. Bigint IDs
 are strings; unresolved climb references remain present. This is a personal
 climbing archive, not a board catalogue, authentication backup, or wall-photo
 export.
 
+`videoWatches` lists the videos on climbs of that board that the climber
+[watched](../operations/hosted-beta.md#what-a-climber-watched): the video, its
+climb and angle, when, and how when analytics is allowed. It never says who
+posted a video, and leaves out videos whose account is gone. When the rest of the
+archive leaves no room for all of them within the row limit, the newest stay and
+`videoWatchesLeftOut` says how many older ones are missing. A snapshot made before
+the database had that table doesn't have these fields.
+
+A new worker can start before the migration for `climbLater` or `videoWatches` has
+run. It asks whether the table is there and leaves the field out when it isn't. The
+worker's grants come a moment after the migration, in the same step. An export in
+that moment fails with `permission denied` and uses its one automatic retry. It is
+not left out silently, or a grant that somebody forgot would never be noticed.
+
+An export is a copy. Clearing the watch history, switching it off or a "No
+thanks" to analytics doesn't change one that was made before: it keeps what it
+says for up to 14 days, and the privacy policy says so.
+
 Spray-wall climb metadata follows wall access when the snapshot is generated.
 If a wall becomes private or gym membership ends, personal tick notes, favorites,
-and playlist references remain in the export, while inaccessible climb names and
+Climb later saves, and playlist references remain in the export, while inaccessible climb names and
 authored definitions are omitted. Climbs on the climber's own private walls remain
 available.
 
@@ -88,7 +108,8 @@ serialized JSON limit; cached archive reads enforce the same cap from Content-Le
 and actual streamed bytes. `EXPORT_TOO_LARGE` stops the job without an automatic
 retry or a partial upload. The climber's underlying records remain untouched; an
 operator must arrange another full-fidelity export path for histories above these
-limits. Preflight counts can race with writes, so bounded queries and the final
+limits. Watched videos are the exception: they never make an export too large in
+rows, because the oldest are left out. Preflight counts can race with writes, so bounded queries and the final
 serialized-byte check remain necessary. A single source field can still require
 temporary memory before its size is detected.
 

@@ -448,16 +448,17 @@ export async function fetchPlaylistView(
  * filter), grouped on `board_climbs.setter_username`. That is the column the
  * view's setter filter matches, exactly (`inArray`), so filtering the list to a
  * returned username leaves `climbCount` rows. `search` is a case-insensitive
- * username prefix. It needs no `withSerialPlan`: there are no LATERAL stats or
- * grade lookups here, just one grouped scan of the source's rows.
+ * username prefix. There are no LATERAL stats or grade lookups here, so most
+ * sources need no `withSerialPlan`; one whose rows do passes its transaction.
  */
 export async function fetchPlaylistSetters(
   source: PlaylistViewSource,
   search: string | undefined,
   limit: number,
+  database: Pick<typeof db, 'select'> = db,
 ): Promise<Array<{ username: string; climbCount: number }>> {
   const setter = UNIFIED_TABLES.climbs.setterUsername;
-  const rows = await db
+  const rows = await database
     .select({ username: setter, climbCount: sql<number>`count(*)::int` })
     .from(source.rows)
     .innerJoin(UNIFIED_TABLES.climbs, source.climbJoin)

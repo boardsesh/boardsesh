@@ -16,6 +16,7 @@ const ICONS: Record<ClimbActionId, IconName> = {
   angle: 'angle',
   playlist: 'playlist',
   favorite: 'favorite',
+  climbLater: 'save',
   tick: 'tick',
   editEntry: 'edit',
   betaVideo: 'video',
@@ -35,6 +36,7 @@ const HOOK_ORDER: ClimbActionId[] = [
   'playNext',
   'mirror',
   'angle',
+  'climbLater',
   'playlist',
   'favorite',
   'tick',
@@ -56,12 +58,30 @@ function item(id: ClimbActionId): ClimbActionItem {
 const EVERY_ITEM = HOOK_ORDER.map(item);
 
 const NOTHING_HIDDEN: PlayDrawerMenuRowOptions = {
-  hidden: { playNext: true, tick: false, favorite: false, share: false, queue: false, mirror: false, angle: false },
+  hidden: {
+    playNext: true,
+    tick: false,
+    climbLater: true,
+    favorite: false,
+    share: false,
+    queue: false,
+    mirror: false,
+    angle: false,
+  },
   isActiveClimb: false,
 };
 const EVERYTHING_HIDDEN: PlayDrawerMenuRowOptions = {
   ...NOTHING_HIDDEN,
-  hidden: { playNext: true, tick: false, favorite: true, share: true, queue: true, mirror: true, angle: true },
+  hidden: {
+    playNext: true,
+    tick: false,
+    climbLater: true,
+    favorite: true,
+    share: true,
+    queue: true,
+    mirror: true,
+    angle: true,
+  },
 };
 const hiding = (button: keyof PlayDrawerMenuRowOptions['hidden']): PlayDrawerMenuRowOptions => ({
   ...NOTHING_HIDDEN,
@@ -103,6 +123,7 @@ describe('buildPlayDrawerMenuRows', () => {
       'openQueue',
       'mirror',
       'angle',
+      'climbLater',
       'playlist',
       'favorite',
       'share',
@@ -116,7 +137,7 @@ describe('buildPlayDrawerMenuRows', () => {
     ]);
     expect(rows.filter((row) => row.dividerBefore).map((row) => row.id)).toEqual([
       'mirror',
-      'playlist',
+      'climbLater',
       'betaVideo',
       'viewOptions',
       'report',
@@ -200,7 +221,7 @@ describe('buildPlayDrawerMenuRows', () => {
   it('disables no row, whatever board the climb is on', () => {
     const rows = buildPlayDrawerMenuRows(EVERY_ITEM, EVERYTHING_HIDDEN);
     expect(rows.some((row) => row.disabled)).toBe(false);
-    expect(rows).toHaveLength(15);
+    expect(rows).toHaveLength(16);
   });
 
   it('carries each item title, its SF Symbol and the action it runs', () => {

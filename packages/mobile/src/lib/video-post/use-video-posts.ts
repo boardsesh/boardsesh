@@ -1,10 +1,18 @@
 import { useSyncExternalStore } from 'react';
-import type { PostView } from './post-views';
+import { NO_POSTS, type PostView } from './post-views';
 import { postViews, videoPosts } from './video-posts';
 
 /** The signed-in climber's videos on their way to this climb, in the order they go up. */
 export function useVideoPosts({ boardName, climbUuid }: { boardName: string; climbUuid: string }): readonly PostView[] {
   const read = () => postViews.onClimb(boardName, climbUuid);
+  return useSyncExternalStore(videoPosts.subscribe, read, read);
+}
+
+const noPosts = () => NO_POSTS;
+
+/** The signed-in climber's videos on their way to any climb. None while `enabled` is false: on someone else's page. */
+export function useAllVideoPosts(enabled: boolean): readonly PostView[] {
+  const read = enabled ? postViews.all : noPosts;
   return useSyncExternalStore(videoPosts.subscribe, read, read);
 }
 

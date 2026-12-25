@@ -94,9 +94,12 @@ function Offer({
     openCompare(last.id, false);
   }, [last, pick]);
 
-  const isAdding = posting?.picking === true;
   const add = useCallback(
-    () => posting?.pick(videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored)),
+    () =>
+      posting?.pick({
+        ...videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored),
+        isFromLog: true,
+      }),
     [posting, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored],
   );
 
@@ -118,7 +121,6 @@ function Offer({
         title: t('offer.compare'),
         onPress: press,
         loading: picking,
-        disabled: isAdding,
         // VoiceOver comes back to the button when the picker closes. Android reads the live region above.
         accessibilityLabel: picking && Platform.OS === 'ios' ? words : undefined,
       }
@@ -128,9 +130,7 @@ function Offer({
       ? {
           title: t('offer.addVideo'),
           onPress: add,
-          loading: isAdding,
           disabled: picking,
-          accessibilityLabel: isAdding && Platform.OS === 'ios' ? t('post.getting') : undefined,
         }
       : null;
   // A send is for showing. A try is for working out the next one.

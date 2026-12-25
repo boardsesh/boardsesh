@@ -1,0 +1,120 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useTell } from '../../hooks/use-tell';
+import { shownRow } from '../../lib/climb-videos/shown-video';
+import { useConnectivity } from '../../lib/connectivity/use-connectivity';
+import type { ClimbVideoDecision, ClimbVideoPostingStop } from '../../lib/video-post/climb-video-report-requests';
+import type { ClimbVideoReportReason } from '../../lib/video-post/climb-video-requests';
+import { askForReviewLinks, type ReviewItem } from '../../lib/video-review/review-queue';
+import { usePostingStops, useVideoDecisions, useVideoReviewQueue } from '../../lib/video-review/use-video-review';
+import { useChangePosting } from '../moderation/use-change-posting';
+import { useQueueDecisions } from '../moderation/use-queue-decisions';
+import { useQueueGate } from '../moderation/use-queue-gate';
+import { useQueuePages } from '../moderation/use-queue-pages';
+import { openVideo } from '../video-player/open-video';
+import { TakeDownSheet } from './TakeDownSheet';
+import { VideoReportsView, type ReviewRow } from './VideoReportsView';
+
+/** The same object each time: the player asks again when it is another one. */
+const REVIEW = { askForLinks: askForReviewLinks };
+
+const watch = ({ video }: ReviewItem) =>
+  openVideo({
+    // Watched as it is on the climb. Nothing on the player is about the admin.
+    video: shownRow({ ...video, isMine: false, removedReason: null, removedUntil: null, appeal: null }),
+    review: REVIEW,
+  });
+
+/** Community › Reported videos, for global admins. */
+export function VideoReportsScreen() {
+  const { t } = useTranslation('video');
+  const { effectiveOffline } = useConnectivity();
+  const tell = useTell();
+  const { canReview, closed } = useQueueGate();
+  const queue = useVideoReviewQueue(canReview);
+  const { items, refetch: refetchVideos } = queue;
+  const { stops, refetch: refetchStops, ...stopped } = usePostingStops(canReview);
+  // Only the videos are waited for: who can't post is asked again on the side, and must not hold up another try.
+  const refetch = useCallback(() => {
+    void refetchStops();
+    return refetchVideos();
+  }, [refetchVideos, refetchStops]);
+  const pages = useQueuePages({ ...queue, refetch });
+  const { decide, setPosting } = useVideoDecisions();
+
+  const { states, run, forget } = useQueueDecisions();
+  const { busyClimberId, changePosting } = useChangePosting(setPosting);
+  const [takingDown, setTakingDown] = useState<ReviewItem | null>(null);
+
+  const answer = useCallback(
+    (item: ReviewItem, decision: ClimbVideoDecision, reason: ClimbVideoReportReason | null) => {
+      const { id } = item.video;
+      void run(
+        id,
+        () => decide(item, decision, reason),
+        (trouble) => {
+          // A failed one can be tried again from the sheet. What changed has to be read first.
+          setTakingDown((open) => (open?.video.id === id && trouble !== 'failed' ? null : open));
+          if (trouble === 'gone') {
+            void tell(t('review.gone'));
+          }
+        },
+      );
+    },
+    [run, decide, tell, t],
+  );
+  const startTakeDown = useCallback(
+    (item: ReviewItem) => {
+      forget(item.video.id);
+      setTakingDown(item);
+    },
+    [forget],
+  );
+  const leaveUp = useCallback((item: ReviewItem) => answer(item, 'LEAVE_UP', null), [answer]);
+  const setPostingFor = useCallback(
+    (item: ReviewItem, allowed: boolean) => changePosting(item.video.climber, allowed),
+    [changePosting],
+  );
+  const allowPosting = useCallback(
+    (climber: ClimbVideoPostingStop['climber']) => changePosting(climber, true),
+    [changePosting],
+  );
+  const rows = useMemo<ReviewRow[]>(
+    () => items.map((item) => ({ item, state: states.get(item.video.id) ?? 'idle' })),
+    [items, states],
+  );
+  if (closed) {
+    return closed;
+  }
+  const state = takingDown && states.get(takingDown.video.id);
+  return (
+    <>
+      <VideoReportsView
+        {...pages}
+        rows={rows}
+        stops={stops}
+        hasMoreStops={stopped.hasNextPage}
+        isLoadingStops={stopped.isFetchingNextPage}
+        busyClimberId={busyClimberId}
+        isOffline={effectiveOffline}
+        onMoreStops={() => void stopped.fetchNextPage()}
+        onAllowPosting={allowPosting}
+        onWatch={watch}
+        onTakeDown={startTakeDown}
+        onLeaveUp={leaveUp}
+        onSetPosting={setPostingFor}
+      />
+      {takingDown ? (
+        <TakeDownSheet
+          key={takingDown.video.id}
+          item={takingDown}
+          isOffline={effectiveOffline}
+          isWorking={state === 'working'}
+          hasFailed={state === 'failed'}
+          onTakeDown={(reason) => answer(takingDown, 'TAKE_DOWN', reason)}
+          onClose={() => setTakingDown(null)}
+        />
+      ) : null}
+    </>
+  );
+}

@@ -1,12 +1,10 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
-import { listVideos } from '../graphql/resolvers/climb-videos/list';
-import { climbVideoWorld, letWatch, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
+import { climbVideoWorld, signedOut, switchVideosOn, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
 
 const videos = schema.hostedBetaVideos;
 type Target = { boardName: string; climbUuid: string };
@@ -31,31 +29,22 @@ function sightOf(list: ClimbVideo[], id: string): Sight {
   return video.posterUrl ? 'watch' : 'listed';
 }
 
-const everything = { limit: 100 };
-/** What one person sees of a video: on the climb, on the climber's profile, and with its id in hand. */
+/** What one person sees of a video: on the climb, on the climber's profile, and with its id in hand, in three ways. */
 async function look(person: Person, id: string, { boardName, climbUuid }: Target, userId: string = world.people.owner) {
-  if (person === 'signedOut') {
-    // Nobody signed out gets past the switches yet, so ask the rule itself.
-    const onClimb = and(eq(videos.boardName, boardName), eq(videos.climbUuid, climbUuid));
-    const [playable] = await db
-      .select({ id: videos.id })
-      .from(videos)
-      .where(and(eq(videos.id, id), climbVideoWatchableCondition(null)));
-    return {
-      climb: sightOf(await listVideos(null, onClimb, everything), id),
-      profile: sightOf(await listVideos(null, eq(videos.userId, userId), everything), id),
-      link: playable ? 'watch' : 'nothing',
-    };
-  }
-  const ctx = viewer(world.people[person]);
+  const ctx = person === 'signedOut' ? signedOut() : viewer(world.people[person]);
+  const fits = (hlsUrl: string) => (hlsUrl.includes(id) ? 'watch' : 'wrong video');
   const link = await climbVideoQueries.climbVideoPlayback(null, { id }, ctx).then(
-    ({ hlsUrl }) => (hlsUrl.includes(id) ? 'watch' : 'wrong video'),
+    ({ hlsUrl }) => fits(hlsUrl),
     (error: unknown) => {
       expect(error).toMatchObject({ message: 'Video unavailable', extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } });
       return 'nothing';
     },
   );
+  const [linked] = await climbVideoQueries.climbVideoPlaybacks(null, { ids: [id] }, ctx);
+  const single = await climbVideoQueries.climbVideo(null, { id }, ctx);
   return {
+    single: single ? sightOf([single], id) : 'nothing',
+    batch: linked ? fits(linked.playback.hlsUrl) : 'nothing',
     climb: sightOf(await climbVideoQueries.climbVideos(null, { boardName, climbUuid }, ctx), id),
     profile: sightOf(await climbVideoQueries.userVideos(null, { userId }, ctx), id),
     link,
@@ -69,7 +58,8 @@ async function expectSight(id: string, on: Target, expected: Partial<Record<Pers
   for (const person of everybody) {
     const sight = expected[person] ?? 'nothing';
     seen[person] = await look(person, id, on);
-    wanted[person] = { climb: sight, profile: sight, link: sight === 'watch' ? 'watch' : 'nothing' };
+    const link = sight === 'watch' ? 'watch' : 'nothing';
+    wanted[person] = { climb: sight, profile: sight, single: sight, link, batch: link };
   }
   expect(seen).toEqual(wanted);
 }
@@ -80,7 +70,7 @@ const onlyListed = { owner: 'listed' } as const;
 beforeEach(async () => {
   await db.delete(videos);
   world = await climbVideoWorld();
-  letWatch(Object.values(world.people));
+  switchVideosOn();
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -93,6 +83,7 @@ type Case = {
   audience?: 'followers' | 'only_me';
   /** The climber was let on the wall. */
   isMember?: boolean;
+  reportedBy?: keyof ClimbVideoWorld['people'];
   expected: Partial<Record<Person, Sight>>;
 };
 const unfinished = { generation: null, width: null, height: null, durationMs: null, hasAudio: null };
@@ -128,7 +119,18 @@ describe('who sees a climb video', () => {
       'a climb on a board that is not released',
       { climb: { boardType: 'quantum', layoutId: 999_999 }, expected: watchedBy('owner') },
     ],
-    ['a video that is taken down', { video: { hiddenAt: new Date() }, expected: watchedBy('owner') }],
+    ['a video that is hidden while we check', { video: { hiddenAt: new Date() }, expected: watchedBy('owner') }],
+    [
+      'a video that is taken down',
+      { video: { hiddenAt: new Date(), takenDownAt: new Date() }, expected: watchedBy('owner') },
+    ],
+    [
+      'a video that one climber reported',
+      {
+        reportedBy: 'follower',
+        expected: watchedBy('signedOut', 'stranger', 'pending', 'member', 'insider', 'setter', 'owner'),
+      },
+    ],
     ['an unfinished video', { video: { ...unfinished, status: 'PROCESSING' }, expected: onlyListed }],
     ['a video that is not done, with files', { video: { status: 'PROCESSING' }, expected: onlyListed }],
     ['a failed video', { video: { ...unfinished, status: 'FAILED', failureReason: 'NO_VIDEO' }, expected: onlyListed }],
@@ -139,7 +141,7 @@ describe('who sees a climb video', () => {
     ['a ready video of unknown size', { video: { width: null, height: null }, expected: onlyListed }],
     ['a video whose climb is on another board', { video: { boardName: 'tension' }, expected: onlyListed }],
     ['a clip from the pilot', { video: { postedAt: null }, expected: {} }],
-  ])('%s', async (_name, { video, climb, onWall, isPrivate, audience, isMember, expected }) => {
+  ])('%s', async (_name, { video, climb, onWall, isPrivate, audience, isMember, reportedBy, expected }) => {
     const on = await world.addClimb({ ...(onWall && world.onWall), ...climb });
     on.boardName = video?.boardName ?? on.boardName;
     const id = await world.addVideo(on, video);
@@ -151,6 +153,10 @@ describe('who sees a climb video', () => {
     }
     if (isMember) {
       await world.letOnWall([world.people.owner]);
+    }
+    if (reportedBy) {
+      const reporterId = world.people[reportedBy];
+      await db.insert(schema.climbVideoReports).values({ videoId: id, reporterId, reason: 'NOT_THE_CLIMB' });
     }
     await expectSight(id, on, expected);
   });
@@ -167,7 +173,9 @@ describe('who sees a climb video', () => {
     await expect(look('stranger', id, on, '')).resolves.toEqual({
       climb: 'nothing',
       profile: 'nothing',
+      single: 'nothing',
       link: 'nothing',
+      batch: 'nothing',
     });
   });
 });

@@ -28,6 +28,8 @@ export function fakeServer() {
   const server = {
     rows,
     asked: [] as string[],
+    /** The board of each request for an upload. */
+    boards: [] as (string | null)[],
     removed: [] as string[],
     /** One entry per request to come: what to do instead of answering. */
     trouble: [] as ('lose the reply' | Error | null)[],
@@ -53,13 +55,14 @@ export function fakeServer() {
     },
     async post(post: VideoPost): Promise<UploadTicket> {
       server.asked.push(post.id);
+      server.boards.push(post.boardUuid);
       const trouble = server.trouble.shift() ?? null;
       if (trouble instanceof Error) {
         throw trouble;
       }
       const { id, bytes, owner } = post;
       if (server.removed.includes(id)) {
-        return { state: 'REMOVED', partSize: PART, urls: [], uploadedParts: [] };
+        return { state: 'REMOVED', failure: null, partSize: PART, urls: [], uploadedParts: [] };
       }
       const row = rows.get(id) ?? { bytes, owner, parts: new Set(), result: { state: 'UPLOADING', failure: null } };
       rows.set(id, row);
@@ -67,8 +70,8 @@ export function fakeServer() {
         throw connectionLost();
       }
       const urls = Array.from({ length: Math.ceil(bytes / PART) }, (_, at) => `https://parts/${id}/${at + 1}?${links}`);
-      const { state } = row.result;
-      return { state, partSize: PART, urls: state === 'UPLOADING' ? urls : [], uploadedParts: [...row.parts] };
+      const { state, failure } = row.result;
+      return { state, failure, partSize: PART, urls: state === 'UPLOADING' ? urls : [], uploadedParts: [...row.parts] };
     },
     async find({ id }: VideoPost): Promise<PostResult | null> {
       const trouble = server.findTrouble.shift();
@@ -269,7 +272,7 @@ export function startApp({
     pick: (bytes = 30 * MB, more: Partial<NewPost> = {}): NewPost => {
       const uri = `picked-${disk.picked.size + 1}`;
       disk.picked.set(uri, bytes);
-      return { uri, climb: CLIMB, edit: defaultEdit(20_000), clipMs: 20_000, ...more };
+      return { uri, climb: CLIMB, boardUuid: null, edit: defaultEdit(20_000), clipMs: 20_000, isCut: false, ...more };
     },
   });
 }

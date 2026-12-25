@@ -11,9 +11,9 @@ import {
   createAccessoryPresentationStore,
   type AccessoryPresentationEvent,
 } from '../../src/components/queue-control/accessory-presentation';
+import { LinkReportHost } from '../../src/components/link-reports/LinkReportHost';
 import { QueueBottomAccessory } from '../../src/components/queue-control/QueueBottomAccessory';
 import { CompareReelHost } from '../../src/components/video-compare/CompareReelHost';
-import { VideoPostHost } from '../../src/components/video-post/VideoPostHost';
 import { useAccessoryHostRoute } from '../../src/hooks/use-accessory-host-route';
 import { useClimbsTabBarSearch, useClimbsTabBarSearchAvailable } from '../../src/hooks/use-climbs-tab-bar-search';
 import { useTabChrome } from '../../src/hooks/use-bottom-accessory';
@@ -216,7 +216,7 @@ export default function TabLayout() {
 
   return (
     <CompareReelHost isPane>
-      <VideoPostHost isPane>
+      <LinkReportHost isPane>
         <TabLayoutView
           nativeTabBar={nativeTabBar}
           deviceLayout={deviceLayout}
@@ -243,7 +243,7 @@ export default function TabLayout() {
             ) : null
           }
         />
-      </VideoPostHost>
+      </LinkReportHost>
     </CompareReelHost>
   );
 }

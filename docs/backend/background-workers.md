@@ -221,13 +221,13 @@ reads. Without it they write ticks with no session, as before.
 
 The export family adds SELECT on account email/creation date, tick notes and
 other archived climbing fields, authored climb frames/drafts, aliases, grade
-labels, favorites, and owned-playlist collections. Private offline delivery
+labels, favorites, climb later saves, and owned-playlist collections. Private offline delivery
 evidence adds SELECT only on its owner predicate and archived identity, queue
 state, acceptance/rejection and reconciliation timestamps. Operation binding
 hashes and the remaining receipt metadata stay unreadable; receipts remain
 unwritable by this worker. It adds no credential access or application-table
-writes. The lists in `packages/db/src/job-queue-schema.ts`
-are authoritative and a restricted-role export test proves them. Supply this
+writes. The list in `packages/db/src/user-data-export-grants.ts`
+is authoritative and a restricted-role export test proves it. Supply this
 worker with `PRIVATE_*` storage configuration before the backend deploys with
 `user-data-export` running (hold it in `BATCH_FAMILIES_DISABLED` until then). See [user-data-exports.md](../product/user-data-exports.md).
 
@@ -635,8 +635,12 @@ reserved system users, and read `id`, plus `created_at` for the community
 recap below; never `name`, `email` or `image`. For `export-board-snapshots` it also reads the catalogue
 tables (`board_products`, `board_layouts`, `board_product_sizes`,
 `board_placement_roles`, `board_leds`, `board_kits`, `board_difficulty_grades`,
-`board_attempts`, and `board_beta_links` without `created_by_user_id`,
-`tick_uuid` and `board_id`). Its deletion replay observer needs
+`board_attempts`, and the approved columns of `board_beta_links`, with
+`created_by_user_id`, `tick_uuid` and `board_id` only to leave personal links
+out), and which beta links an admin took off: `video_identity`, `board_type`,
+`climb_uuid` and `reason` of `beta_link_removals`, never whose log a link hung
+on or which admin it was. That list is `BOARD_SNAPSHOT_GRANTS` in
+`packages/db/src/board-snapshot-grants.ts`. Its deletion replay observer needs
 `pg_read_all_stats` as well, which the migrator cannot grant: the admin runs
 `GRANT pg_read_all_stats TO boardsesh_worker_batch WITH ADMIN FALSE, INHERIT
 TRUE, SET FALSE` once when provisioning the login, and the family refuses to run

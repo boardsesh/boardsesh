@@ -18,6 +18,7 @@ const openers = vi.hoisted(() => ({
   setCurrentClimb: vi.fn(),
 }));
 
+const climbLaterTaps = vi.hoisted(() => ({ toggle: vi.fn(), takeOff: vi.fn() }));
 vi.mock('../../AppMenu', () => ({
   AppMenu: (props: { actions: { label: string }[]; children?: ReactNode; onSelectIndex: (index: number) => void }) =>
     createElement(
@@ -82,9 +83,13 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useFavoriteStatus: () => ({ data: false }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
+vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => climbLaterTaps }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
+// Null for whoever can't post a video here.
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void } | null }));
+vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 vi.mock('../use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn(async () => {}) }));
 
 import { ClimbMenu, ClimbMenusProvider, useClimbMenu } from '../ClimbActionsMenu';
@@ -113,6 +118,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
   unregister?.();
   unregister = undefined;
+  posting.now = null;
   cleanup();
 });
 
@@ -182,5 +188,50 @@ describe('climb menu commands through the root command host', () => {
     await waitFor(() => expect(openPlaylistInRoute).toHaveBeenCalledExactlyOnceWith(climb, board));
     expect(openers.openAddToPlaylist).not.toHaveBeenCalled();
     expect(presenters.playlist).not.toHaveBeenCalled();
+  });
+
+  it('takes a climb off Climb later from a row of that list, and from no other row', async () => {
+    const onRemoveFromClimbLater = vi.fn();
+    const { unmount } = renderRow({ climb, boardConfig: board, onRemoveFromClimbLater });
+    fireEvent.click(screen.getByText('common:climbLater.remove'));
+    await waitFor(() => expect(onRemoveFromClimbLater).toHaveBeenCalledOnce());
+    unmount();
+    renderRow({ climb, boardConfig: board });
+    expect(screen.queryByText('common:climbLater.remove')).toBeNull();
+  });
+
+  describe('Add beta video', () => {
+    const add = () => fireEvent.click(screen.getByText('mobile.climbActions.addBetaVideo'));
+
+    it('goes straight to the picker for whoever can post here, once the sheet it came from is gone', async () => {
+      const order: string[] = [];
+      posting.now = { pick: (target) => order.push(JSON.stringify(target)) };
+      const dismissSourceSheet = async () => {
+        order.push('dismiss');
+        return { status: 'dismissed' as const };
+      };
+      renderRow({ climb: { ...climb, mirrored: true }, boardConfig: { ...board, angle: 25 }, dismissSourceSheet });
+      add();
+      await waitFor(() => expect(order).toHaveLength(2));
+      expect(order[0]).toBe('dismiss');
+      expect(JSON.parse(order[1] ?? '')).toMatchObject({ climb: { uuid: 'climb-1', angle: 25, isMirror: true } });
+      expect(openers.openAddBetaVideo).not.toHaveBeenCalled();
+    });
+
+    it('does not open the picker over a sheet that stays', async () => {
+      const pick = vi.fn();
+      posting.now = { pick };
+      const dismissSourceSheet = vi.fn(async () => ({ status: 'aborted' as const }));
+      renderRow({ climb, boardConfig: board, dismissSourceSheet });
+      add();
+      await waitFor(() => expect(dismissSourceSheet).toHaveBeenCalledOnce());
+      expect(pick).not.toHaveBeenCalled();
+    });
+
+    it('opens the sheet it always opened for everyone else', async () => {
+      renderRow({ climb, boardConfig: board });
+      add();
+      await waitFor(() => expect(openers.openAddBetaVideo).toHaveBeenCalledOnce());
+    });
   });
 });

@@ -58,6 +58,11 @@
           "seeAll": "Alle ansehen",
           "unknownClimb": "Unbekannter Boulder"
         },
+        "climbLater": {
+          "seeAll": "Alle ansehen",
+          "seeAllCount_one": "{{count}} ansehen",
+          "seeAllCount_other": "Alle {{count}} ansehen"
+        },
         "newBenchmarks": {
           "titleVerified": "Neue verifizierte Boulder",
           "titleBenchmarks": "Neue Benchmark-Boulder",
@@ -95,7 +100,8 @@
           "offline": "Kein Netz. Frische Beta taucht wieder auf, sobald du online bist.",
           "offlineMode": "Offline-Modus ist an. Frische Beta taucht wieder auf, sobald du ihn ausschaltest.",
           "unknownClimb": "Unbekannter Boulder",
-          "openClimb": "{{climb}} öffnen"
+          "openClimb": "{{climb}} öffnen",
+          "watchAll": "Alle ansehen"
         }
       }
     },

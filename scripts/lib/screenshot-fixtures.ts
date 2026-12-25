@@ -9,6 +9,8 @@
  * vitest project without dragging Node builtins into that graph.
  */
 
+import * as addedFieldReplay from './screenshot-added-field-replay';
+import { REPLAY_DEFAULT_RESPONSES, type ReplayDefaultResponse } from './screenshot-replay-defaults';
 import * as tickReplay from './screenshot-tick-replay';
 
 /** Prefix every line the screenshot backend logs, so a tee'd capture log is greppable. */
@@ -169,14 +171,6 @@ export const SESSION_REST_CADENCE_SELECTION =
   'source isRunning anchorAt pausedElapsedSeconds lastFiredBeatAt lastTickQueueItemUuid lastTickStatus ' +
   'setByParticipantId } ' +
   'revision serverNow isSnapshot action }';
-
-/**
- * The selection a pinned GetSessionWorkoutHeadlines recording predates: the
- * board a headline's target grade is on (#7027), selected straight after
- * `mainTargetGrade`. Nullable, so it replays as null: the card then reads the
- * grade on the shared scale, exactly as it rendered when recorded.
- */
-const WORKOUT_HEADLINE_BOARD_SELECTION = 'mainTargetGrade mainTargetBoardType';
 
 /**
  * The selection a pinned GetSession recording predates: whether the session is
@@ -383,7 +377,20 @@ export function replayCompatibleFixtureResponse(
     return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
   }
   if (operationName === 'GetSessionWorkoutHeadlines') {
-    return replayWorkoutHeadlinesWithoutBoard(requestQuery, fixture);
+    const recorded = normalizeDocument(fixture.query);
+    return addedFieldReplay.replayWorkoutHeadlinesWithoutBoard(
+      normalizeDocument(requestQuery),
+      recorded,
+      fixture.response,
+    );
+  }
+  if (operationName === 'GetPublicProfile') {
+    const recorded = normalizeDocument(fixture.query);
+    return addedFieldReplay.replayPublicProfileWithoutStanding(
+      normalizeDocument(requestQuery),
+      recorded,
+      fixture.response,
+    );
   }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
     return replayTicksWithoutCharacteristics(requestQuery, fixture);
@@ -790,46 +797,6 @@ function replaySmartPlaylistWithoutUnfilteredCount(
   }
   return {
     response: { ...response, data: { ...data, smartPlaylist: { ...result, unfilteredCount: null } } },
-  };
-}
-
-function replayWorkoutHeadlinesWithoutBoard(
-  requestQuery: string,
-  fixture: GraphqlFixtureFile,
-): { response: unknown } | null {
-  const normalized = normalizeDocument(requestQuery);
-  const pieces = normalized.split(WORKOUT_HEADLINE_BOARD_SELECTION);
-  // Exactly one copy, straight after `mainTargetGrade`, and no other change.
-  if (pieces.length !== 2 || normalized.split('mainTargetBoardType').length !== 2) {
-    return null;
-  }
-  if (pieces.join('mainTargetGrade') !== normalizeDocument(fixture.query)) {
-    return null;
-  }
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
-    return null;
-  }
-  const response = fixture.response;
-  const data = fixture.response.data;
-  const headlines = data.sessionWorkoutHeadlines;
-  if (!Array.isArray(headlines)) {
-    return null;
-  }
-  // A recording that already carries the board was made with it, so it is not this case.
-  if (!headlines.every((headline) => isRecord(headline) && headline.mainTargetBoardType === undefined)) {
-    return null;
-  }
-  return {
-    response: {
-      ...response,
-      data: {
-        ...data,
-        sessionWorkoutHeadlines: headlines.map((headline: Record<string, unknown>) => ({
-          ...headline,
-          mainTargetBoardType: null,
-        })),
-      },
-    },
   };
 }
 
@@ -2073,100 +2040,7 @@ export function composeBatchedResponse(
 // Replay defaults
 // ---------------------------------------------------------------------------
 
-/** One operation replay may answer without a recording, and why that is honest. */
-export type ReplayDefaultResponse = {
-  /** The whole response body, `data` envelope included, as a fixture stores it. */
-  response: unknown;
-  /** Why this answer is true of the recording account whatever was recorded. */
-  reason: string;
-};
-
-/**
- * Fixed replies for queries missing from the recording. These avoid a new
- * production capture for answers independent of the recorded data.
- * See docs/qa/mobile-screenshot-fixtures.md for the recording rules.
- *
- * Only add a query when BOTH of these hold:
- *  - the answer is the same for the recording account on every screen (a
- *    capability flag, an empty inbox) — never a list or a count a screenshot
- *    shows;
- *  - the app already renders correctly on that answer.
- *
- * The moment a fixture for the operation is recorded, the default stops
- * applying and the ordinary keyed lookup takes over, changed variables
- * included. The drift test (`screenshot-fixture-drift.test.ts`) fails on an
- * entry the app no longer sends, on one that is also recorded, and on a body
- * that does not answer the current document.
- */
-export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResponse>> = {
-  GetMyClimbOpinion: {
-    response: { data: { getMyClimbOpinion: null } },
-    reason: 'the captured tick form predates personal opinion prefills',
-  },
-  SyncClimbOpinions: {
-    response: {
-      data: {
-        climbOpinionReadsEnabled: false,
-        syncClimbOpinions: {
-          documents: [],
-          cursor: { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' },
-          hasMore: false,
-        },
-      },
-    },
-    reason: 'the recorded account predates opinion sync and has no opinion checkpoint',
-  },
-  QueueCapabilitiesProbe: {
-    response: {
-      data: { queueState: { fields: [] }, currentClimbChanged: { fields: [] } },
-    },
-    reason: 'recorded queue sessions retain legacy documents without additive server capabilities',
-  },
-  PrivacySettings: {
-    response: {
-      data: {
-        privacySettings: {
-          isPrivate: false,
-          privacyRevision: 0,
-          defaultSessionAudience: 'public',
-          anonymousOnForeignBoards: false,
-          enabled: false,
-        },
-      },
-    },
-    reason: 'privacy rollout is disabled for the existing screenshot capture account',
-  },
-  ProfileAdminFlag: {
-    response: { data: { profile: null } },
-    reason: 'the screenshots account is not an admin',
-  },
-  // Historical sessions predate server workouts. Crew headline batches now
-  // have genuine recordings in the pinned overlay and require exact coverage.
-  GetSessionWorkouts: {
-    response: { data: { sessionWorkouts: [] } },
-    reason: 'no recorded session followed a workout stored on the server',
-  },
-  GetPartnerAppsEnabled: {
-    response: { data: { partnerAppsEnabled: false } },
-    reason: 'partner apps are off in production, where the set is recorded',
-  },
-  GetUserPublicPlaylists: {
-    response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
-    reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
-  },
-  GetGymPicks: {
-    response: { data: { gymPicks: [] } },
-    reason: 'the recorded gyms predate staff picks and Climbs hides the New here? shelf when empty',
-  },
-  GetNewBenchmarksForMe: {
-    response: { data: { newBenchmarksForMe: [] } },
-    reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
-  },
-  GetMyDraftClimbCount: {
-    response: { data: { myDraftClimbCount: 0 } },
-    reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',
-  },
-};
+export { REPLAY_DEFAULT_RESPONSES } from './screenshot-replay-defaults';
 
 /** This operation's replay default, or `null` when it has none. */
 export function replayDefaultResponse(operationName: string): ReplayDefaultResponse | null {

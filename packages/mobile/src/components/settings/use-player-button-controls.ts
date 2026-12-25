@@ -50,10 +50,11 @@ export function usePlayerButtonControls() {
   const shareLabel = t('mobile.settings.playerButtons.buttons.share');
   const angleLabel = t('mobile.settings.playerButtons.buttons.angle');
   const playNextLabel = t('mobile.settings.playerButtons.buttons.playNext');
+  const climbLaterLabel = t('climbLater.title');
   const mirrorDescription = t('mobile.settings.playerButtons.mirrorDescription');
   const angleDescription = t('mobile.settings.playerButtons.angleDescription');
 
-  // The six buttons that share four places around Log (two ends when ⏮ ⏭
+  // The buttons that share four places around Log (two ends when ⏮ ⏭
   // are on), in the climber's order. The resolver chooses which fit; all other
   // applicable actions remain in ⋯. Log and the wall button are fixed.
   const controls = useMemo<PlayerButtonControl[]>(() => {
@@ -64,6 +65,7 @@ export function usePlayerButtonControls() {
       share: shareLabel,
       angle: angleLabel,
       playNext: playNextLabel,
+      climbLater: climbLaterLabel,
     };
     // Two buttons only appear on some boards; their rows say which.
     const descriptions: Partial<Record<PlayerButtonId, string>> = {
@@ -85,6 +87,7 @@ export function usePlayerButtonControls() {
     shareLabel,
     angleLabel,
     playNextLabel,
+    climbLaterLabel,
     mirrorDescription,
     angleDescription,
   ]);

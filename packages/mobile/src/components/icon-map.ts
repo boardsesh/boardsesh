@@ -105,6 +105,8 @@ export const iconMap = {
   edit: { ios: 'pencil', android: 'pencil-outline' },
   pin: { ios: 'pin', android: 'pin-outline' },
   'pin.fill': { ios: 'pin.fill', android: 'pin' },
+  // Climb later (#6002): the outline saves a climb, `saved.fill` says it is saved.
+  save: { ios: 'bookmark', android: 'bookmark-outline' },
   // A playlist's save count on its cover stamp (Discover round 5).
   'saved.fill': { ios: 'bookmark.fill', android: 'bookmark' },
   transfer: { ios: 'arrow.left.arrow.right', android: 'swap-horizontal' },
@@ -211,6 +213,8 @@ export const iconMap = {
   // "active board" on the same 168pt thumb, and two checkmarks 82pt apart
   // meaning different things is unreadable.
   'person.check': { ios: 'person.crop.circle.badge.checkmark', android: 'account-check-outline' },
+  // "You blocked Sam", and the climbers you blocked.
+  blocked: { ios: 'nosign', android: 'cancel' },
   people: { ios: 'person.2', android: 'account-multiple-outline' },
   'people.fill': { ios: 'person.2.fill', android: 'account-multiple' },
   discord: { ios: 'bubble.left.and.bubble.right.fill', android: 'message-text' },
@@ -224,9 +228,12 @@ export const iconMap = {
   'play.fill': { ios: 'play.fill', android: 'play' },
   pause: { ios: 'pause', android: 'pause' },
   'pause.fill': { ios: 'pause.fill', android: 'pause' },
+  'frame.back': { ios: 'backward.frame.fill', android: 'step-backward' },
+  'frame.forward': { ios: 'forward.frame.fill', android: 'step-forward' },
   'sound.on': { ios: 'speaker.wave.2.fill', android: 'volume-high' },
   'sound.off': { ios: 'speaker.slash.fill', android: 'volume-off' },
   'minus.circle': { ios: 'minus.circle', android: 'minus-circle-outline' },
+  'stop.fill': { ios: 'stop.fill', android: 'stop' },
   'end.session': { ios: 'stop.circle', android: 'stop-circle-outline' },
   // Dropping out of a session without ending it — deliberately a door-out
   // glyph, not a stop sign, so it never reads as the destructive action.
@@ -249,6 +256,7 @@ export const iconMap = {
   'chart.bar': { ios: 'chart.bar', android: 'chart-bar' },
   repeat: { ios: 'repeat', android: 'repeat' },
   'arrow.right': { ios: 'arrow.right', android: 'arrow-right' },
+  'arrow.left': { ios: 'arrow.left', android: 'arrow-left' },
   'checkmark.seal.fill': { ios: 'checkmark.seal.fill', android: 'check-decagram' },
 
   // Misc
@@ -285,6 +293,16 @@ export const iconMap = {
   camera: { ios: 'camera', android: 'camera-outline' },
   video: { ios: 'video', android: 'video-outline' },
   'video.fill': { ios: 'video.fill', android: 'video' },
+  // The video editor's tabs, and turning a sticker one step.
+  sticker: { ios: 'face.smiling', android: 'emoticon-outline' },
+  letters: { ios: 'textformat', android: 'format-letter-case' },
+  aspect: { ios: 'aspectratio', android: 'aspect-ratio' },
+  'turn.left': { ios: 'rotate.left', android: 'rotate-left' },
+  'turn.right': { ios: 'rotate.right', android: 'rotate-right' },
+  // Two videos side by side.
+  compare: { ios: 'rectangle.split.2x1', android: 'compare' },
+  // One video over the other.
+  ghost: { ios: 'square.on.square.dashed', android: 'layers-outline' },
   instagram: { ios: 'camera.fill', android: 'instagram' },
   // MaterialCommunityIcons has no standalone tiktok glyph — `play-box` is the
   // closest neutral "short-form video clip" cue and matches our visual

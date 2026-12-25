@@ -25,9 +25,10 @@ func scratchFolder(_ name: String) throws -> URL {
 /// 4 seconds, landscape samples flagged as portrait, one keyframe, with a tone when asked.
 /// A frame left out of `frames` keeps the one before it on screen, or delays the start of the picture.
 /// `shown` is the part of the stored picture that players show, if not all of it. The rest is white.
+/// `grainy` covers every frame in noise of its own, which is all an encoder has to write in a clip this plain.
 func makeClip(
     in folder: URL, sound: Bool, frames: [Int] = Array(0..<clipFrames), colour: [String: String] = [:],
-    shown: CGRect? = nil
+    shown: CGRect? = nil, grainy: Bool = false
 ) async throws -> URL {
     let url = folder.appendingPathComponent("\(sound ? "with sound" : "silent") \(UUID().uuidString).mp4")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -60,14 +61,15 @@ func makeClip(
     writer.startSession(atSourceTime: .zero)
     for frame in 0..<clipFrames {
         if sound, frame % 30 == 0 {
-            while !tone.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+            while !tone.isReadyForMoreMediaData { try await wait(for: writer) }
             expect(tone.append(try oneSecondTone(from: frame / 30)), "append sound")
         }
         guard frames.contains(frame) else { continue }
-        while !picture.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+        while !picture.isReadyForMoreMediaData { try await wait(for: writer) }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
         fill(buffer!, brightness: brightness(ofFrame: frame), in: shown ?? CGRect(x: 0, y: 0, width: 320, height: 240))
+        if grainy { addGrain(to: buffer!, seed: UInt32(frame)) }
         expect(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: frameRate)), "append")
     }
     picture.markAsFinished()
@@ -76,6 +78,12 @@ func makeClip(
     await writer.finishWriting()
     expect(writer.status == .completed, "clip was not written: \(String(describing: writer.error))")
     return url
+}
+
+/// A writer that failed is never ready again.
+private func wait(for writer: AVAssetWriter) async throws {
+    expect(writer.status == .writing, "the clip stopped: \(String(describing: writer.error))")
+    try await Task.sleep(nanoseconds: 1_000_000)
 }
 
 private func fill(_ buffer: CVPixelBuffer, brightness: UInt8, in shown: CGRect) {
@@ -89,6 +97,17 @@ private func fill(_ buffer: CVPixelBuffer, brightness: UInt8, in shown: CGRect) 
         memset(light + row * CVPixelBufferGetBytesPerRowOfPlane(buffer, 0) + Int(shown.minX), Int32(brightness), Int(shown.width))
     }
     CVPixelBufferUnlockBaseAddress(buffer, [])
+}
+
+private func addGrain(to buffer: CVPixelBuffer, seed: UInt32) {
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    let light = CVPixelBufferGetBaseAddressOfPlane(buffer, 0)!.assumingMemoryBound(to: UInt8.self)
+    var state = seed &* 7919 &+ 1
+    for index in 0..<CVPixelBufferGetBytesPerRowOfPlane(buffer, 0) * CVPixelBufferGetHeightOfPlane(buffer, 0) {
+        state = state &* 1_664_525 &+ 1_013_904_223
+        light[index] = light[index] &+ UInt8(state >> 27)
+    }
 }
 
 private func oneSecondTone(from second: Int) throws -> CMSampleBuffer {
@@ -127,6 +146,13 @@ private func storedFrames(_ url: URL) async throws -> [UInt8] {
     }
     return found
 }
+
+private func soundTracks(_ url: URL) async throws -> Int {
+    try await AVURLAsset(url: url).loadTracks(withMediaType: .audio).count
+}
+
+/// What the app asks for. The clips here are far smaller, so it must not change a thing about them.
+let roomyLimit = 45_000_000
 
 func code(_ body: () async throws -> Void) async -> String {
     do {
@@ -203,10 +229,7 @@ private func testCut() async throws {
     let output = folder.appendingPathComponent("video-cut")
     func request(_ source: URL, _ start: Double, _ end: Double, muted: Bool = false) -> VideoCutRequest {
         VideoCutRequest(sourceUri: source.absoluteString, start: start, end: end, muted: muted,
-                        sourceRoots: [folder], outputFolder: output)
-    }
-    func soundTracks(_ url: URL) async throws -> Int {
-        try await AVURLAsset(url: url).loadTracks(withMediaType: .audio).count
+                        sourceRoots: [folder], outputFolder: output, maxBytes: roomyLimit)
     }
     let clip = try await makeClip(in: folder, sound: true)
 
@@ -245,7 +268,8 @@ private func testUnevenPicture() async throws {
     let folder = try scratchFolder("uneven")
     func cut(_ source: URL, _ start: Double, _ end: Double) async throws -> VideoCutResult {
         let request = VideoCutRequest(sourceUri: source.absoluteString, start: start, end: end, muted: false,
-                                      sourceRoots: [folder], outputFolder: folder.appendingPathComponent("video-cut"))
+                                      sourceRoots: [folder], outputFolder: folder.appendingPathComponent("video-cut"),
+                                      maxBytes: roomyLimit)
         return try await VideoCutJob().run(request) { _ in }
     }
     func pictureSeconds(_ url: URL) async throws -> Double {
@@ -278,16 +302,84 @@ private func testUnevenPicture() async throws {
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
 }
 
+/// A limit takes detail away and never the end of a climb. One with room to spare changes nothing.
+private func testLimit() async throws {
+    let folder = try scratchFolder("limit")
+    let clip = try await makeClip(in: folder, sound: true, grainy: true)
+    func cut(_ maxBytes: Int?) async throws -> VideoCutResult {
+        let request = VideoCutRequest(
+            sourceUri: clip.absoluteString, start: 0, end: 4, muted: false, sourceRoots: [folder],
+            outputFolder: folder.appendingPathComponent("video-cut"), maxBytes: maxBytes
+        )
+        return try await VideoCutJob().run(request) { _ in }
+    }
+    let free = try await cut(nil)
+    for (limit, most) in [(free.bytes * 4, free.bytes * 21 / 20), (free.bytes / 3, free.bytes * 3 / 4)] {
+        let result = try await cut(limit)
+        expect(result.bytes <= most, "at most \(limit) bytes gave \(result.bytes), and \(free.bytes) without a limit")
+        expect(abs(result.seconds - 4) < 0.01, "at most \(limit) bytes gave \(result.seconds) seconds")
+        expect(result.width == 240 && result.height == 320, "a limit made it \(result.width) x \(result.height)")
+        let frames = try await storedFrames(result.url).count
+        expect(frames == clipFrames, "at most \(limit) bytes gave \(frames) frames")
+        let heard = try await soundTracks(result.url)
+        expect(heard == 1, "at most \(limit) bytes gave \(heard) sound tracks")
+    }
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
+/// A copy is as long as its sound. That must not hide a picture that ends before the climb does.
+private func testWhole() async throws {
+    let folder = try scratchFolder("whole")
+    let clip = AVURLAsset(url: try await makeClip(in: folder, sound: true))
+    for (seconds, whole) in [(4.0, true), (3.95, true), (3.8, false), (2, false)] {
+        let copy = AVMutableComposition()
+        for (kind, length) in [(AVMediaType.video, seconds), (.audio, 4)] {
+            let track = copy.addMutableTrack(withMediaType: kind, preferredTrackID: kCMPersistentTrackID_Invalid)!
+            let stretch = CMTimeRange(start: .zero, duration: CMTime(seconds: length, preferredTimescale: 600))
+            try track.insertTimeRange(stretch, of: try await clip.loadTracks(withMediaType: kind)[0], at: .zero)
+        }
+        expect(copy.duration.seconds == 4, "the copy is \(copy.duration.seconds) seconds long")
+        let got = try await VideoCutJob.isWhole(copy, asked: 4)
+        expect(got == whole, "\(seconds) of 4 seconds of picture counted as \(got ? "whole" : "cut short")")
+    }
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
+/// Names a test when it starts. One that never ends says so, shows what every thread waits for, and fails:
+/// all of them together take half a minute. On a thread of its own, because a stuck test can hold up any queue.
+private func run(_ name: String, limit seconds: Int = 180, _ test: () async throws -> Void) async throws {
+    note("\(name) started")
+    let done = DispatchSemaphore(value: 0)
+    Thread.detachNewThread {
+        guard done.wait(timeout: .now() + .seconds(seconds)) == .timedOut else { return }
+        note("\(name) is still running after \(seconds) seconds")
+        let threads = Process()
+        threads.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+        threads.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "2", "-file", "/dev/stderr"]
+        if (try? threads.run()) != nil { threads.waitUntilExit() }
+        note("\(name) FAILED: it never ended")
+        exit(1)
+    }
+    try await test()
+    done.signal()
+}
+
+/// Straight out, so that it is in the log of a run that gets cancelled too.
+private func note(_ line: String) { FileHandle.standardError.write(Data("\(line)\n".utf8)) }
+
 @main
 private struct VideoCutterTests {
     static func main() async throws {
-        try await testRange()
-        testSize()
-        try await testSourceFolder()
-        testErrors()
-        try await testCut()
-        try await testUnevenPicture()
-        try await testLayers()
+        try await run("testRange", testRange)
+        try await run("testSize", testSize)
+        try await run("testSourceFolder", testSourceFolder)
+        try await run("testErrors", testErrors)
+        try await run("testCut", testCut)
+        try await run("testUnevenPicture", testUnevenPicture)
+        try await run("testLimit", testLimit)
+        try await run("testWhole", testWhole)
+        try await run("testLayers", testLayers)
+        try await run("testOpening", testOpening)
         print("VideoCutterTests passed")
     }
 }

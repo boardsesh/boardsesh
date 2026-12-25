@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useRouter, useSegments } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { SidebarDestinations } from './SidebarDestinations';
 import { GlassSurface } from '../GlassSurface';
 import { PressableSurface } from '../PressableSurface';
@@ -101,7 +102,7 @@ function IpadSidebarComponent({ showWallCell = true }: { showWallCell?: boolean 
   const { t: tSession } = useTranslation('session');
   const { t: tPlaylists } = useTranslation('playlists');
   const router = useRouter();
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const { systemColors } = useTheme();
 
   // Default to the cold-start tab so the rail always shows a selection on first

@@ -32,17 +32,19 @@ vi.mock('react-native', () => ({
   },
   useWindowDimensions: () => ({ width: route.width, height: route.height }),
 }));
+const usePath = () =>
+  useSyncExternalStore(
+    (listener) => {
+      route.listeners.add(listener);
+      return () => {
+        route.listeners.delete(listener);
+      };
+    },
+    () => route.pathname,
+  );
 vi.mock('expo-router', () => ({
-  usePathname: () =>
-    useSyncExternalStore(
-      (listener) => {
-        route.listeners.add(listener);
-        return () => {
-          route.listeners.delete(listener);
-        };
-      },
-      () => route.pathname,
-    ),
+  usePathname: () => usePath(),
+  useSegments: () => usePath().split('/').slice(1),
   Stack: ({
     screenOptions,
     children,
@@ -66,6 +68,7 @@ vi.mock('expo-router', () => ({
 vi.mock('../../../theme/navigation', () => ({ glassStackScreenOptions: {} }));
 vi.mock('../../../hooks/use-glass-capability', () => ({ useGlassCapability: () => route.glassCapable }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ colorScheme: route.colorScheme }) }));
+import { postScreenOpens, publishRouteOnTop, setSeeThrough } from '../../../lib/see-through-screen';
 import { RootNavigationStack } from '../RootNavigationStack';
 const FrozenProvider = memo(
   ({ children }: { children: ReactNode }) => children,
@@ -112,7 +115,7 @@ describe('Android status bar icons', () => {
     rerender(createElement(RootNavigationStack, null, 'screen'));
     expect(route.statusBarStyle).toBe('dark');
   });
-  it.each(['/profile-recap', '/compare', '/post-video'])(
+  it.each(['/profile-recap', '/compare', '/video', '/post-video', '/share-video'])(
     'stays light over the always-dark %s, then follows the theme again',
     (page) => {
       render(createElement(RootNavigationStack, null, 'screen'));
@@ -122,6 +125,15 @@ describe('Android status bar icons', () => {
       expect(route.statusBarStyle).toBe('dark');
     },
   );
+  it('leaves them alone under a Post screen with nothing to see yet', () => {
+    publishRouteOnTop(['boards']);
+    render(createElement(RootNavigationStack, null, 'screen'));
+    act(() => postScreenOpens('draft', { hasVideo: false }));
+    navigate('/post-video');
+    expect(route.statusBarStyle).toBe('dark');
+    act(() => setSeeThrough('draft', false));
+    expect(route.statusBarStyle).toBe('light');
+  });
   it('leaves the iOS status bar to SystemBars', () => {
     route.platformOS = 'ios';
     render(createElement(RootNavigationStack, null, 'screen'));

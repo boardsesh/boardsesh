@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-vi.mock('../../AccessibleTextInput', async () => {
-  const { TextInput } = await import('react-native');
-  return { AccessibleTextInput: TextInput };
-});
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
   const { Pressable } = await import('react-native');
@@ -13,7 +9,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { createElement, type ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 
@@ -86,7 +82,7 @@ vi.mock('react-i18next', async () => {
   const { translateFromCatalog } = await import('./helpers/translate-from-catalog');
   const t = (key: string, opts?: Record<string, unknown>) =>
     i18n.locale ? translateFromCatalog(catalogs[i18n.locale], key, opts) : key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t, i18n: { language: 'en-US' } }) };
 });
 vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
 const logbook = vi.hoisted(() => ({
@@ -166,8 +162,16 @@ vi.mock('../ActiveHoldsSection', () => ({
   },
 }));
 
+vi.mock('../../climb-videos/use-beta-videos', () => ({
+  useBetaVideos: (_boardName: string, climbUuid: string, enabled?: boolean) => {
+    lineQueries.beta.calls.push({ climbUuid, enabled });
+    return { items: lineQueries.beta.data ?? [], inTheLine: null, isKnown: lineQueries.beta.data !== undefined };
+  },
+}));
+vi.mock('../../climb-videos/use-video-news', () => ({ useVideoNews: () => {} }));
 vi.mock('../BetaVideosSection', () => ({
-  BetaVideosSection: () => createElement('div', { 'data-testid': 'beta-videos' }),
+  BetaVideosSection: ({ leaveClimb }: { leaveClimb?: () => void }) =>
+    createElement('div', { 'data-testid': 'beta-videos', onClick: leaveClimb }),
 }));
 
 const logbookSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
@@ -218,10 +222,6 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     lineQueries.history.calls.push({ climbUuid, enabled: options?.enabled });
     return { data: lineQueries.history.data };
   },
-  useBetaLinks: (_boardName: string, climbUuid: string, enabled?: boolean) => {
-    lineQueries.beta.calls.push({ climbUuid, enabled });
-    return { data: lineQueries.beta.data };
-  },
   useFollowingClimbLogs: (boardName: string, climbUuid: string | null, options?: { enabled?: boolean }) => {
     crewQuery.calls.push({ boardName, climbUuid, enabled: options?.enabled });
     return { data: crewQuery.data };
@@ -251,9 +251,7 @@ vi.mock('../../../lib/graphql/hooks/use-followed-authors', () => ({
   },
 }));
 
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ gradeFormat: 'v_grade' }),
-}));
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v_grade' }) }));
 
 import { DeferredSections } from '../DeferredSections';
 import type { ClimbersCardActions } from '../climbers/use-climbers-sheets';
@@ -555,14 +553,13 @@ describe('DeferredSections', () => {
 
     it('is handed its ways out', () => {
       deferred.ready = true;
-      const climbersCardActions = {
-        onSeeAll: vi.fn(),
-        onOpenThread: vi.fn(),
-        onOpenProfile: vi.fn(),
-        onSignIn: vi.fn(),
-      };
+      const go = vi.fn();
+      const leaveClimb = vi.fn();
+      const climbersCardActions = { onSeeAll: go, onOpenThread: go, onOpenProfile: go, onSignIn: go, leaveClimb };
       renderSections({ contentEnabled: true, handlers: { climbersCardActions } });
       expect(climbersSection.props?.actions).toBe(climbersCardActions);
+      fireEvent.click(screen.getByTestId('beta-videos'));
+      expect(leaveClimb).toHaveBeenCalledTimes(1);
     });
   });
 

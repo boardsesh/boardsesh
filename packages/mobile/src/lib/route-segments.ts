@@ -26,8 +26,12 @@ const PROFILE_RECAP_ROUTE = 'profile-recap';
 const GYM_MAP_ROUTE = 'gym-map';
 // Two videos of one climb. Another transparentModal, opened from its logbook.
 const COMPARE_ROUTE = 'compare';
+// One video posted here. Another transparentModal, opened from its card.
+const VIDEO_ROUTE = 'video';
 // Posting a video to a climb. Another transparentModal, opened from the same places. A card on an iPad.
 const POST_VIDEO_ROUTE = 'post-video';
+// Choosing the climb for a video that another app shared. The same, opened over whatever is there.
+const SHARE_VIDEO_ROUTE = 'share-video';
 
 /** True when the focused route lives inside the bottom-tab navigator. */
 export function isTabsRoute(segments: Segments): boolean {
@@ -82,7 +86,9 @@ export function isTabsChromeRoute(segments: Segments): boolean {
     segments[0] === PROFILE_RECAP_ROUTE ||
     segments[0] === GYM_MAP_ROUTE ||
     segments[0] === COMPARE_ROUTE ||
+    segments[0] === VIDEO_ROUTE ||
     segments[0] === POST_VIDEO_ROUTE ||
+    segments[0] === SHARE_VIDEO_ROUTE ||
     segments[0] === 'privacy-consent'
   );
 }
@@ -111,9 +117,11 @@ export function isPlayerRoute(segments: Segments): boolean {
   return segments[0] === PLAYER_ROUTE;
 }
 
-/** True on the screens about the climber's own videos (`/compare`, `/post-video`), which cover the whole screen. */
+const VIDEO_ROUTES: ReadonlySet<string> = new Set([VIDEO_ROUTE, COMPARE_ROUTE, POST_VIDEO_ROUTE, SHARE_VIDEO_ROUTE]);
+
+/** True on the screens about videos, which cover the whole screen. */
 export function isVideoRoute(segments: Segments): boolean {
-  return segments[0] === COMPARE_ROUTE || segments[0] === POST_VIDEO_ROUTE;
+  return VIDEO_ROUTES.has(segments[0] ?? '');
 }
 
 /**

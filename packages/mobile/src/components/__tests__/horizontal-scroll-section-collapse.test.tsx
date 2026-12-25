@@ -5,12 +5,29 @@ import { createElement, type ReactNode } from 'react';
 
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-  ScrollView: ({ children }: { children?: ReactNode }) =>
-    createElement('div', { 'data-testid': 'shelf-scroll' }, children),
   StyleSheet: { create: (styles: unknown) => styles },
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
+}));
+vi.mock('@shopify/flash-list', () => ({
+  FlashList: ({
+    data,
+    renderItem,
+    keyExtractor,
+    ListFooterComponent,
+  }: {
+    data: string[];
+    renderItem: (row: { item: string }) => ReactNode;
+    keyExtractor: (item: string) => string;
+    ListFooterComponent?: ReactNode;
+  }) =>
+    createElement(
+      'div',
+      { 'data-testid': 'shelf-scroll' },
+      data.map((item) => createElement('div', { key: keyExtractor(item) }, renderItem({ item }))),
+      ListFooterComponent,
+    ),
 }));
 vi.mock('../SectionHeader', () => ({
   SectionHeader: ({ title, disclosure }: { title: string; disclosure?: { expanded: boolean } }) =>
@@ -33,9 +50,12 @@ const CARD = 'SHELF_CARD';
 
 function renderShelf(props: Record<string, unknown>) {
   return render(
-    createElement(HorizontalScrollSection, {
+    createElement(HorizontalScrollSection<string>, {
       title: 'Beta videos',
-      children: createElement('span', null, CARD),
+      items: [CARD],
+      renderItem: ({ item }: { item: string }) => createElement('span', null, item),
+      keyExtractor: (item: string) => item,
+      height: 96,
       ...props,
     }),
   );

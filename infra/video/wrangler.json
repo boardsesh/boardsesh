@@ -24,7 +24,10 @@
       }
     ]
   },
-  "durable_objects": { "bindings": [{ "name": "VIDEOS", "class_name": "VideoJob" }] },
+  "durable_objects": {
+    "bindings": [{ "name": "VIDEOS", "class_name": "VideoJob" }],
+    "code_update_strategy": { "mode": "deferred", "max_delay": 900 }
+  },
   "exports": { "VideoJob": { "type": "durable-object", "storage": "sqlite" } },
   "containers": [
     {

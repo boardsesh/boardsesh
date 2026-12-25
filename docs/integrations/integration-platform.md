@@ -2284,9 +2284,11 @@ Milestone 1 routes:
 as a `/static/avatars/…` path, is resolved to it) or on a sign-in provider's image
 host: Google's `lh<n>.googleusercontent.com`, Facebook's
 `platform-lookaside.fbsbx.com` and `*.fbcdn.net`. Sign in with Apple shares no
-picture. A profile can hold any URL the climber typed, and an app that fetches
-avatars on its server must never be pointed at an internal host or a cloud metadata
-service, so everything else, including credentials or a port in the URL, is `null`.
+picture. `updateProfile` takes a new picture only when we store it or Google hosts
+it, but a profile saved before that rule keeps whatever URL it had (#9174). An app
+that fetches avatars on its server must never be pointed at an internal host or a
+cloud metadata service, so everything else, including credentials or a port in the
+URL, is `null`.
 
 Milestone 3 adds `/v1/workouts` (see partner-api.md).
 

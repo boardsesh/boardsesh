@@ -272,6 +272,26 @@ describe('a like or reply while a list is still loading', () => {
     await act(async () => list.answers[0](page(row('b', { commentCount }))));
     expect(countsEverywhere(client, 'b')[0]).toEqual([2, 2]);
   });
+
+  it.each([
+    ['without it already', 0],
+    ['with it still', 1],
+  ])('takes a reply off once in an answer %s', async (_when, commentCount) => {
+    const { client } = createHarness();
+    client.removeQueries({ queryKey: LIST });
+    const list = watchList(client);
+    patchTickSocial(client, 'b', { addedReplies: -1 });
+    await act(async () => list.answers[0](page(row('b', { commentCount }))));
+    expect(countsEverywhere(client, 'b')[0][1]).toBe(0);
+  });
+});
+
+describe('a reply that went', () => {
+  it('takes one off everywhere the log is counted', () => {
+    const { client } = createHarness();
+    patchTickSocial(client, 'b', { addedReplies: -1 });
+    expect(countsEverywhere(client, 'b').map(([, replies]) => replies)).toEqual([0, 0, 0, 0]);
+  });
 });
 
 describe('a reply on a log', () => {

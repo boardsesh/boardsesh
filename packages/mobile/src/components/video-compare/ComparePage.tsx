@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing } from '../../theme/tokens';
+import { Button } from '../Button';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { CompareTopBar, type CompareTopBarProps } from './CompareTopBar';
@@ -14,6 +16,22 @@ export function ComparePage({ children, ...bar }: CompareTopBarProps & { childre
       <CompareTopBar {...bar} />
       <View style={styles.middle}>{children}</View>
     </View>
+  );
+}
+
+/** The same while files are on their way. `onCancel` is left out where there is nothing to stop. */
+export function CompareGetting({
+  words,
+  onCancel,
+  ...bar
+}: Omit<CompareTopBarProps, 'menu'> & { words: string; onCancel?: () => void }) {
+  const { t: common } = useTranslation('common');
+  return (
+    <ComparePage {...bar} menu={[]}>
+      <ActivityIndicator color={storyColors.label} accessibilityLabel={words} />
+      <ComparePageText>{words}</ComparePageText>
+      {onCancel ? <Button title={common('actions.cancel')} variant="tonal" over="content" onPress={onCancel} /> : null}
+    </ComparePage>
   );
 }
 

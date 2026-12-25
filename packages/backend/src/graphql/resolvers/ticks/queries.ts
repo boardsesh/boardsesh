@@ -17,9 +17,9 @@ import {
   sprayReferenceVisibilityCondition,
 } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
-import { tickPrivacyCondition, betaPrivacyCondition } from '../shared/activity-privacy';
+import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { countComments } from '../shared/comment-counts';
-import { commentNotBlockedCondition } from '../shared/comment-privacy';
+import { commentInSightCondition } from '../shared/comment-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
 import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
@@ -65,7 +65,7 @@ import {
 } from '../../../validation/schemas';
 import { escapeLikePattern } from '../../../utils/like-pattern';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
-import { extractInstagramHandle } from '../beta-videos/queries';
+import { fetchUserBetaClimbKeys } from './user-beta-climb-keys';
 import { selectedFieldNames, isFieldSelected } from '../shared/selected-fields';
 import { logSlowRead } from '../shared/slow-read-log';
 import type { GraphQLResolveInfo } from 'graphql';
@@ -211,49 +211,6 @@ export function buildAscentClimbConditions(validated: AscentFeedFilterInput, vie
   ];
 }
 
-/**
- * Which of these climbs carry a beta video of THIS user's — created by them,
- * matching their Instagram handle (legacy synced rows have tick_uuid NULL), or
- * directly attached to one of the given ticks. Ownership mirrors userBetaLinks
- * (the profile beta shelf). One profile lookup + one links query per call.
- * Returns `boardType:climbUuid` keys.
- */
-async function fetchUserBetaClimbKeys(
-  userId: string,
-  climbUuids: string[],
-  tickUuids: string[],
-  viewerId?: string | null,
-): Promise<Set<string>> {
-  if (climbUuids.length === 0) {
-    return new Set();
-  }
-  const profileRows = await db
-    .select({ instagramUrl: dbSchema.userProfiles.instagramUrl })
-    .from(dbSchema.userProfiles)
-    .where(eq(dbSchema.userProfiles.userId, userId))
-    .limit(1);
-  const igHandle = extractInstagramHandle(profileRows[0]?.instagramUrl ?? null);
-  // createdByUserId is unconditional, so this array is never empty — or()
-  // always gets at least one condition (single-arg or() is valid but don't
-  // let a refactor remove the guaranteed first element).
-  const ownershipConditions = [
-    eq(dbSchema.boardBetaLinks.createdByUserId, userId),
-    ...(tickUuids.length > 0 ? [inArray(dbSchema.boardBetaLinks.tickUuid, tickUuids)] : []),
-    ...(igHandle ? [eq(dbSchema.boardBetaLinks.foreignUsername, igHandle)] : []),
-  ];
-  const betaLinkRows = await db
-    .select({ boardType: dbSchema.boardBetaLinks.boardType, climbUuid: dbSchema.boardBetaLinks.climbUuid })
-    .from(dbSchema.boardBetaLinks)
-    .where(
-      and(
-        inArray(dbSchema.boardBetaLinks.climbUuid, climbUuids),
-        or(...ownershipConditions),
-        betaPrivacyCondition(viewerId),
-      ),
-    );
-  return new Set(betaLinkRows.map((row) => `${row.boardType}:${row.climbUuid}`));
-}
-
 // Shape of a row produced by the userAscentsFeed item mapper. Declared so
 // userAscentCaptionMatches (which reuses that builder) returns a typed ascent
 // row instead of unknown[]. Mirrors the GraphQL AscentFeedItem fields.
@@ -372,8 +329,8 @@ export const tickQueries = {
               .from(dbSchema.voteCounts)
               .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids))),
             // The logs are the viewer's own, and whoever owns an item reads every
-            // comment on it, except across a block.
-            countComments('tick', tickUuids, commentNotBlockedCondition(userId)),
+            // comment on it, except across a block and the ones they reported.
+            countComments('tick', tickUuids, commentInSightCondition(userId)),
           ]).catch(logFailedRead)
         : [[], new Map<string, number>()];
 

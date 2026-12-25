@@ -139,7 +139,7 @@ export const leftToSend = (posts: Posts) =>
   posts.filter((post) => isMoving(post) || (post.stage.kind === 'failed' && canTryAgain(post.stage.reason)));
 
 /** Failures that say nothing about the video. The next start of the app tries these again by itself. */
-const PASSING: readonly PostFailure[] = ['kept-dropping', 'phone-full', 'unavailable'];
+const PASSING: readonly PostFailure[] = ['kept-dropping', 'phone-full', 'unavailable', 'rules'];
 
 /** The saved posts when the app starts again. Anything that only waited for another go gets one. */
 export function wakePosts(posts: Posts, isWhole: (post: VideoPost) => boolean): Posts {

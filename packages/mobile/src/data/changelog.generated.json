@@ -1,6 +1,199 @@
 {
-  "generatedAt": "2026-12-24T16:20:00.733Z",
+  "generatedAt": "2026-12-25T14:01:01.843Z",
   "entries": [
+    {
+      "prNumber": 9201,
+      "category": "new",
+      "title": "Pick up the climbs you saved for later right from Home",
+      "mergedAt": "2026-12-25T13:52:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9201",
+      "body": "Your three newest saves show there, on whatever board they belong to\nHide or move the section in Customize Home"
+    },
+    {
+      "prNumber": 9203,
+      "category": "new",
+      "title": "See a send you want to try? Tap the bookmark beside it to save it for later.",
+      "mergedAt": "2026-12-25T13:49:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9203",
+      "body": "It is on your crew's sessions and new climbs on Home, and in other climbers' logbooks."
+    },
+    {
+      "prNumber": 9192,
+      "category": "new",
+      "title": "Climbs you saved for later now greet you above the climb list, once a day",
+      "mergedAt": "2026-12-25T13:48:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9192",
+      "body": "Only climbs that fit your board show up. Hide the row for good with the ✕"
+    },
+    {
+      "prNumber": 9211,
+      "category": "new",
+      "title": "Save a climb for later with one tap in the climb player",
+      "mergedAt": "2026-12-25T13:35:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9211",
+      "body": "Add a Climb later button to the player or the mini player in View options"
+    },
+    {
+      "prNumber": 9200,
+      "category": "new",
+      "title": "Save any climb for later from its menu, and find it in your Climb later list.",
+      "mergedAt": "2026-12-25T13:22:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9200",
+      "body": "The list keeps the angle you saw it at, and a climb leaves it once you send it."
+    },
+    {
+      "prNumber": 9244,
+      "category": "fixed",
+      "title": "On iPhone, switching boards stops a connection retry to the previous wall.",
+      "mergedAt": "2026-12-25T12:29:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9244"
+    },
+    {
+      "prNumber": 9235,
+      "category": "fixed",
+      "title": "Kilter or Tension logbook file that wouldn't import? If it listed one of your own climbs twice, it now comes in, with every log on that climb.",
+      "mergedAt": "2026-12-25T11:41:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9235"
+    },
+    {
+      "prNumber": 9232,
+      "category": "new",
+      "title": "Your points live on your Profile now: tap the Points shelf to see your rung and history",
+      "mergedAt": "2026-12-25T11:32:04Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9232"
+    },
+    {
+      "prNumber": 9191,
+      "category": "fixed",
+      "title": "Pick a long video for a climb and the Post screen opens right away. It tells you your video is on its way, and you can cancel while you wait.",
+      "mergedAt": "2026-12-25T11:17:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9191"
+    },
+    {
+      "prNumber": 9193,
+      "category": "new",
+      "title": "Start your Instagram video with the board: tap the board sticker, then Before",
+      "mergedAt": "2026-12-25T10:46:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9193",
+      "body": "Pick how long it shows, from 1 to 5 seconds"
+    },
+    {
+      "prNumber": 9189,
+      "category": "new",
+      "title": "Watch beta at double speed. When you line up two tries, you can now switch to Ghost without leaving, and play the match at any speed from ¼ to 2×.",
+      "mergedAt": "2026-12-25T09:16:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9189"
+    },
+    {
+      "prNumber": 8934,
+      "category": "new",
+      "title": "Invite your crew with a personal link and see how many climbers join and come back.",
+      "mergedAt": "2026-12-25T08:43:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8934",
+      "body": "Get a reminder halfway to your next goal, at 80% and when you reach it."
+    },
+    {
+      "prNumber": 9213,
+      "category": "fixed",
+      "title": "On iPhone and iPad, Put on board tries again automatically if the first connection times out.",
+      "mergedAt": "2026-12-25T08:18:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9213"
+    },
+    {
+      "prNumber": 9202,
+      "category": "new",
+      "title": "Report an Instagram or TikTok link on a climb. It's gone for you at once, and we check it.",
+      "mergedAt": "2026-12-25T07:47:01Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9202"
+    },
+    {
+      "prNumber": 9183,
+      "category": "new",
+      "title": "Report a climber from the ⋯ on their profile or their video. They won't know it was you.",
+      "mergedAt": "2026-12-25T04:42:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9183"
+    },
+    {
+      "prNumber": 9181,
+      "category": "fixed",
+      "title": "Android: the app stays open when you post a large video, or compare two, on a phone with less memory.",
+      "mergedAt": "2026-12-25T03:59:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9181"
+    },
+    {
+      "prNumber": 9179,
+      "category": "new",
+      "title": "Check your match when lining up two tries: play both videos around the move in slow motion, then pick up where you were.",
+      "mergedAt": "2026-12-25T03:47:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9179"
+    },
+    {
+      "prNumber": 9162,
+      "category": "new",
+      "title": "Large videos go up faster, and they're a better fit for Instagram Reels.",
+      "mergedAt": "2026-12-25T03:26:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9162"
+    },
+    {
+      "prNumber": 9126,
+      "category": "new",
+      "title": "Share a video from your photos to Boardsesh and pick its climb",
+      "mergedAt": "2026-12-25T03:26:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9126",
+      "body": "The climb you logged closest to when you filmed it is on top"
+    },
+    {
+      "prNumber": 9159,
+      "category": "new",
+      "title": "Comments with slurs or threats don't get posted any more. Swearing at the crux is still fine.",
+      "mergedAt": "2026-12-25T03:11:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9159"
+    },
+    {
+      "prNumber": 9168,
+      "category": "new",
+      "title": "Stop on the exact frame when you line up two tries: the filmstrips now slide a few seconds at a time instead of squeezing in the whole video.",
+      "mergedAt": "2026-12-25T03:02:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9168"
+    },
+    {
+      "prNumber": 9154,
+      "category": "new",
+      "title": "Lining up two tries is easier: mark every move in one go, see them numbered on both videos, and undo a wrong one.",
+      "mergedAt": "2026-12-25T02:26:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9154"
+    },
+    {
+      "prNumber": 9152,
+      "category": "fixed",
+      "title": "Share a large video to Reels right after posting it, without waiting twice.",
+      "mergedAt": "2026-12-25T01:19:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9152",
+      "body": "When Boardsesh does have to make your video first, you see how far it is and can cancel."
+    },
+    {
+      "prNumber": 9136,
+      "category": "fixed",
+      "title": "Post beta videos of any size, no trimming in Photos first",
+      "mergedAt": "2026-12-24T23:26:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9136",
+      "body": "Large videos get smaller on your phone before they upload, and you see how far along it is\nYou now see when your phone is still getting a video from Photos or iCloud"
+    },
+    {
+      "prNumber": 9114,
+      "category": "fixed",
+      "title": "Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published.",
+      "mergedAt": "2026-12-24T20:32:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9114"
+    },
+    {
+      "prNumber": 9120,
+      "category": "new",
+      "title": "Block a climber from the ⋯ on their profile. You won't see each other's comments or profiles.",
+      "mergedAt": "2026-12-24T17:47:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9120",
+      "body": "Settings › Privacy has everyone you blocked, with Unblock."
+    },
     {
       "prNumber": 9123,
       "category": "fixed",
@@ -12114,6 +12307,30 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T10:46:09Z",
+      "sha": "06067db1aef84b49532a3fcb05b4f24992af6b8f",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "107ee32e03c2bef4c5a82b720eecaadcb4b93499"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T03:26:48Z",
+      "sha": "fc062e41a68aa8e8736309346a49aec7f4a96ef8",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "9e5a0c630150a9a4619ab8c673426779cea7de0e",
+        "ios": "8ced97b1ce987304ca89e3ed25dfc2595014a024"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-24T14:08:10Z",

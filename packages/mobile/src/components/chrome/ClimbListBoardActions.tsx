@@ -22,6 +22,7 @@ import { Badge } from '../Badge';
 import { iconMap } from '../icon-map';
 import { AngleToolbarAction } from './AngleToolbarAction';
 import { GlassToolbarAction, toolbarGlyphSize, useToolbarActionSize } from './GlassActionToolbar';
+import { useClimbLaterMenuRow } from './use-climb-later-menu-row';
 import { useMyDraftsMenuRow } from './use-my-drafts-menu-row';
 
 type ClimbListBoardActionsProps = {
@@ -36,7 +37,7 @@ type ClimbListBoardActionsProps = {
 };
 
 type ListMenuRow = AppMenuAction & {
-  id: 'create' | 'myDrafts' | 'myClimbs' | 'viewOptions' | 'wallDisplay' | 'aboutBoard' | 'switchBoard';
+  id: 'create' | 'myDrafts' | 'climbLater' | 'myClimbs' | 'viewOptions' | 'wallDisplay' | 'aboutBoard' | 'switchBoard';
 };
 
 type CountedBoard = NonNullable<Parameters<typeof formatActiveBoardLabel>[0]> & BoardAngleFields;
@@ -93,10 +94,14 @@ export function ClimbListBoardActions({
   // "My drafts (3)" under Create: opens My climbs › Drafts (every board).
   const myDraftsRow = useMyDraftsMenuRow();
   const myDraftsLabel = myDraftsRow?.label ?? null;
+  // "Climb later (3)": the climbs saved for later, on every board.
+  const climbLaterRow = useClimbLaterMenuRow();
+  const climbLaterLabel = climbLaterRow?.label ?? null;
   const rows = useMemo<ListMenuRow[]>(
     () => [
       ...(createRow ? [{ id: 'create' as const, label: createRow.label, systemIcon: iconMap.plus.ios }] : []),
       ...(myDraftsLabel ? [{ id: 'myDrafts' as const, label: myDraftsLabel, systemIcon: 'doc.text' }] : []),
+      ...(climbLaterLabel ? [{ id: 'climbLater' as const, label: climbLaterLabel, systemIcon: iconMap.save.ios }] : []),
       { id: 'myClimbs', label: t('mobile.listOptions.myClimbs'), systemIcon: 'person.crop.rectangle' },
       { id: 'viewOptions', label: t('mobile.listOptions.viewOptions'), systemIcon: iconMap['view.options'].ios },
       ...(wallDisplayInMenu
@@ -125,7 +130,7 @@ export function ClimbListBoardActions({
         dividerBefore: !aboutBoardUuid,
       },
     ],
-    [createRow, myDraftsLabel, t, tSession, tBoards, wallDisplayInMenu, aboutBoardUuid],
+    [createRow, myDraftsLabel, climbLaterLabel, t, tSession, tBoards, wallDisplayInMenu, aboutBoardUuid],
   );
   const rowSignature = rows.map((row) => `${row.id}:${row.label}`).join('|');
   const handleOpenHistory = useCallback(() => {
@@ -187,6 +192,9 @@ export function ClimbListBoardActions({
                 break;
               case 'myDrafts':
                 myDraftsRow?.onPress();
+                break;
+              case 'climbLater':
+                climbLaterRow?.onPress();
                 break;
               case 'myClimbs':
                 router.push(smartPlaylistHref('CREATED_CLIMBS', 'other'), { withAnchor: true });

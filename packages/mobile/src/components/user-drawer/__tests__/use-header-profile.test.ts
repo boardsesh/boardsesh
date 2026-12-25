@@ -22,6 +22,7 @@ vi.mock('../../../lib/discover/playlist-search', () => ({ clearRecentPlaylistSea
 vi.mock('../../../lib/gym-map/gym-search-recents', () => ({ clearGymSearchRecents: vi.fn() }));
 vi.mock('../../../lib/profile-summary/cache', () => ({ clearProfileSummaryCache: vi.fn() }));
 vi.mock('../../../lib/profile-summary/choice-store', () => ({ clearRememberedProfileSummary: vi.fn() }));
+vi.mock('../../../lib/video-watches/video-watches', () => ({ videoWatches: { forget: vi.fn() } }));
 vi.mock('../../../lib/graphql/hooks', () => ({ useProfile: () => ({ data: state.profile }) }));
 
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';

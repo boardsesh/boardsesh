@@ -17,16 +17,19 @@ export function workerConfig() {
   return { origin: url.origin, token };
 }
 
+/** The switch above all others for our own videos. Deleting, reporting and the sweep never ask for it. */
+export const isVideoHostingOn = () => process.env.HOSTED_BETA_ENABLED === 'true' && workerConfig() !== null;
+
+/** The pilot screens, for the accounts in the list. Videos on a climb have switches of their own (switches.ts). */
 export function hostedBetaEnabled(userId?: string | null): boolean {
   return Boolean(
     userId &&
-    process.env.HOSTED_BETA_ENABLED === 'true' &&
     process.env.HOSTED_BETA_USER_IDS?.split(',').some((allowedId) => allowedId.trim() === userId) &&
-    workerConfig(),
+    isVideoHostingOn(),
   );
 }
 
-type Action = 'begin' | 'finish' | 'status' | 'playback' | 'delete';
+type Action = 'begin' | 'finish' | 'status' | 'playback' | 'hide' | 'show' | 'delete';
 /** What the climber chose, in whole milliseconds on the clip's own clock. */
 type VideoEdit = { trimStartMs: number; trimEndMs: number | null; muted: boolean; coverAtMs: number | null };
 
@@ -39,7 +42,7 @@ const serviceUnavailable = () =>
 async function askWorker<T>(
   id: string,
   action: Action,
-  body: { sizeBytes: number; edit?: VideoEdit } | { etags: string[] } | null,
+  body: { sizeBytes: number; edit?: VideoEdit; portraitOnly?: true } | { etags: string[] } | null,
   responseSchema: z.ZodType<T>,
 ): Promise<T | null> {
   const unavailable = serviceUnavailable();
@@ -88,12 +91,15 @@ export async function beginUpload(id: string, bytes: number) {
   return { id, partSize: PART_BYTES, urls: upload.partUrls };
 }
 
-/** Start or resume. Null when the Worker holds this id for another file, or was told to forget it. */
+/**
+ * Start or resume a video on a climb, which has to be 9:16. Null when the Worker holds this id for another file, or
+ * was told to forget it.
+ */
 export function beginEditedUpload(id: string, bytes: number, edit: VideoEdit) {
   return askWorker(
     id,
     'begin',
-    { sizeBytes: bytes, edit },
+    { sizeBytes: bytes, edit, portraitOnly: true },
     z.object({
       partUrls: partUrls(bytes),
       uploadedParts: z.array(z.number().int().min(1).max(partCount(bytes))),
@@ -107,6 +113,7 @@ export function finishUpload(id: string, etags: string[]) {
 
 const measure = z.number().int().positive();
 const mediaFacts = z.object({ width: measure, height: measure, durationMs: measure, hasAudio: z.boolean() });
+const jobStatus = z.enum(['uploading', 'processing', 'ready', 'failed', 'deleted', 'missing']);
 
 export function getStatus(id: string) {
   return callWorker(
@@ -114,7 +121,7 @@ export function getStatus(id: string) {
     'status',
     null,
     z.object({
-      status: z.enum(['uploading', 'processing', 'ready', 'failed', 'deleted', 'missing']),
+      status: jobStatus,
       generation: z.uuid().optional(),
       media: mediaFacts.optional(),
       reason: z.string().optional(),
@@ -124,6 +131,11 @@ export function getStatus(id: string) {
 
 export function playbackGrant(id: string) {
   return callWorker(id, 'playback', null, z.object({ url: grantUrl }));
+}
+
+/** Hiding ends every link that is out, but for the climber's own. The files stay, so it can be undone. */
+export function setHidden(id: string, isHidden: boolean) {
+  return callWorker(id, isHidden ? 'hide' : 'show', null, z.object({ status: jobStatus }));
 }
 
 export function removeVideo(id: string) {

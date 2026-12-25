@@ -35,7 +35,8 @@ export function SheetTopBar({ title, subtitle, leading, trailing, error }: StubP
             'data-testid': 'sheet-top-bar-leading',
             'data-kind': leading.kind,
             'aria-label': leading.accessibilityLabel,
-            onClick: leading.onPress,
+            disabled: Boolean(leading.disabled),
+            onClick: leading.disabled ? undefined : leading.onPress,
           },
           leading.kind,
         )

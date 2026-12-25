@@ -4,6 +4,9 @@
 
 import * as Sentry from '@sentry/nextjs';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
+import { redactQueryValuesFromEvent, redactQueryValuesFromLog } from '@boardsesh/db/client/redact-query-values';
+import { readOnlyCode } from '@boardsesh/db/client/source-lines';
+import { boundedStackParser } from '@boardsesh/db/client/stack-lines';
 import {
   redactSensitiveSpanUrls,
   resolveWebTracesSampleRate,
@@ -29,13 +32,19 @@ Sentry.init({
 
   environment: resolveSentryEnvironment(),
 
+  // Reading a stack happens before every hook, on text that can hold a climber's
+  // own. See db/client/stack-lines.
+  stackParser: boundedStackParser(Sentry.defaultStackParser),
+
   // Normalise postgres.js and Drizzle wrapper shapes into queryable SQLSTATE
   // tags. Production alerts can now match `postgres.error_code:53300` without
   // relying on an English message or one particular error wrapper.
   // The last steps before an event leaves, so nothing added later can carry the
-  // Cloudflare origin proof header (#7766). See redact-origin-proof.ts.
-  beforeSend: (event, hint) => redactOriginProof(tagPostgresError(event, hint)),
-  beforeSendTransaction: redactOriginProof,
+  // Cloudflare origin proof header (#7766) or the values a failed query was called
+  // with (#9156). See redact-origin-proof.ts and db/client/redact-query-values.ts.
+  beforeSend: (event, hint) => redactQueryValuesFromEvent(redactOriginProof(tagPostgresError(event, hint)), hint),
+  beforeSendTransaction: (event, hint) => redactQueryValuesFromEvent(redactOriginProof(event), hint),
+  beforeSendLog: redactQueryValuesFromLog,
 
   // Enable logs to be sent to Sentry
   enableLogs: true,
@@ -62,7 +71,7 @@ Sentry.init({
 
   // Keeps OAuth codes and session ids out of span URLs now that spans record
   // one per sampled request. See the constant's doc comment.
-  beforeSendSpan: (span) => redactOriginProof(redactSensitiveSpanUrls(span)),
+  beforeSendSpan: (span) => redactQueryValuesFromEvent(redactOriginProof(redactSensitiveSpanUrls(span))),
 
   // Next.js render internals, the tunnel's forward to Sentry, and GraphQL
   // document parsing. ~2.2M stored spans in 14 days. See the constant.
@@ -75,10 +84,13 @@ Sentry.init({
   // 'Graphql' is INTEGRATION_NAME in @sentry/node's tracing/graphql integration.
   // RequestData is replaced because `sendDefaultPii` does not cover request bodies,
   // and sign-in, registration and password routes carry credentials there.
+  // Console attaches the lines printed before an error to its event. Those stay in our
+  // own logs.
+  // ContextLines keeps its place: after it, the SDK rewrites the file names it reads.
   integrations: (defaultIntegrations) => [
-    ...defaultIntegrations.filter(
-      (integration) => integration.name !== 'Graphql' && integration.name !== 'RequestData',
-    ),
+    ...defaultIntegrations
+      .filter(({ name }) => name !== 'Graphql' && name !== 'RequestData' && name !== 'Console')
+      .map((integration) => (integration.name === 'ContextLines' ? readOnlyCode(integration) : integration)),
     Sentry.requestDataIntegration({ include: { data: false } }),
   ],
 });

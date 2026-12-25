@@ -1,6 +1,7 @@
 import {
   CONSENT_VERSION,
   isAnalyticsConsentChoice,
+  isConsentCopyVersion,
   isConsentSource,
   isRegionDefaultConsent,
   type DeviceConsentRecord,
@@ -71,13 +72,16 @@ function toDeviceAnswer(record: DeviceConsentRecord & Record<string, unknown>): 
     source: record.source,
     ownerAccountId,
   };
-  // Only a signed-in decision the account has not confirmed carries its token.
+  // Only a signed-in decision the account has not confirmed carries its token and the text it answered.
   const token = record.basedOnDecidedAt;
   if (
     ownerAccountId !== null &&
     (token === null || (typeof token === 'string' && Number.isFinite(Date.parse(token))))
   ) {
     device.basedOnDecidedAt = token;
+    if (isConsentCopyVersion(record.copyVersion)) {
+      device.copyVersion = record.copyVersion;
+    }
   }
   return device;
 }

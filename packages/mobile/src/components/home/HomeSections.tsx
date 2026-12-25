@@ -1,8 +1,11 @@
 import { memo } from 'react';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { LiveSessionsRail } from '../live-sessions/LiveSessionsRail';
 import type { HomeTopSectionId } from '../../lib/home-sections';
+import { FreshBetaGate } from './FreshBetaGate';
 import { HomeBetaSection } from './HomeBetaSection';
 import { HomeBoardSection } from './HomeBoardSection';
+import { HomeClimbLaterSection } from './HomeClimbLaterSection';
 import { HomeNewBenchmarksSection } from './HomeNewBenchmarksSection';
 import { HomePlaylistsSection } from './HomePlaylistsSection';
 import { HomeProjectsSection } from './HomeProjectsSection';
@@ -22,28 +25,35 @@ type HomeSectionsProps = {
   /** False until Home's scope has settled, so a cold start fetches Climbing now and Fresh beta once. */
   liveEnabled: boolean;
   /** Fresh beta's board: Home's selected board, in either mode. Null is every board. */
-  betaBoardType: string | null;
-  betaLayoutId: number | null;
+  betaBoard: Pick<UserBoard, 'boardType' | 'layoutId' | 'angle'> | null;
   onInvite: (sessionId: string) => void;
 };
 
 /**
  * Home's sections above the feed. Only the switched-on ones mount, so a hidden
  * section never starts its queries. Each one subscribes to its own data, so a
- * poll never rebuilds the list header around them.
+ * poll never rebuilds the list header around them. One question is asked whatever
+ * is switched on: whether Fresh beta belongs on Home by default (`FreshBetaGate`).
  */
 export const HomeSections = memo(function HomeSections({
   sectionIds,
   cardsReady,
   liveBoardUuid,
   liveEnabled,
-  betaBoardType,
-  betaLayoutId,
+  betaBoard,
   onInvite,
 }: HomeSectionsProps) {
   // The Session card offers Start, so Climbing now doesn't offer it a second time.
   const sessionCardShows = sectionIds.includes('session');
-  return sectionIds.map((sectionId) => {
+  // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
+  const projectsShow = sectionIds.includes('projects');
+  const beta = {
+    boardType: betaBoard?.boardType ?? null,
+    layoutId: betaBoard?.layoutId ?? null,
+    angle: betaBoard?.angle,
+    enabled: liveEnabled,
+  };
+  const sections = sectionIds.map((sectionId) => {
     switch (sectionId) {
       case 'week':
         return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
@@ -53,6 +63,8 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
       case 'projects':
         return cardsReady ? <HomeProjectsSection key={sectionId} /> : null;
+      case 'climbLater':
+        return cardsReady ? <HomeClimbLaterSection key={sectionId} projectsShow={projectsShow} /> : null;
       case 'newBenchmarks':
         return cardsReady ? (
           <HomeNewBenchmarksSection key={sectionId} boardUuid={liveBoardUuid} enabled={liveEnabled} />
@@ -71,9 +83,7 @@ export const HomeSections = memo(function HomeSections({
           />
         );
       case 'beta':
-        return cardsReady ? (
-          <HomeBetaSection key={sectionId} boardType={betaBoardType} layoutId={betaLayoutId} enabled={liveEnabled} />
-        ) : null;
+        return cardsReady ? <HomeBetaSection key={sectionId} {...beta} /> : null;
       default:
         // A new top section stops compiling here until it gets a case. At run
         // time it draws nothing.
@@ -81,4 +91,10 @@ export const HomeSections = memo(function HomeSections({
         return null;
     }
   });
+  return (
+    <>
+      {cardsReady ? <FreshBetaGate {...beta} /> : null}
+      {sections}
+    </>
+  );
 });

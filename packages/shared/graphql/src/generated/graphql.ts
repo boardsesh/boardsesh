@@ -144,6 +144,27 @@ export type ActivityFeedResult = {
   items: Array<ActivityFeedItem>;
 };
 
+/**
+ * Input for saving a climb to climb later (idempotent, sync-safe). One save per
+ * climb: angle and mirror say how it was seen, and are not part of its identity.
+ */
+export type AddClimbLaterInput = {
+  /** The wall angle the climb was seen at, when known */
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  /** Board type of the climb */
+  boardType: Scalars['String']['input'];
+  /** Climb UUID to save */
+  climbUuid: Scalars['String']['input'];
+  /** Whether the climb was seen mirrored. Defaults to false. */
+  isMirror?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * When the climber saved it, ISO-8601. Sent by a queued offline save, so a send
+   * logged since then still takes the climb off. A time in the future counts as
+   * now, and one before 2016 is refused. Omitted means now.
+   */
+  savedAt?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Input for adding a climb to a playlist. */
 export type AddClimbToPlaylistInput = {
   /** Board angle for this entry */
@@ -416,6 +437,54 @@ export type AdminPartnerDeveloperModerationResult = {
   developerUserId: Scalars['ID']['output'];
   /** Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban. */
   liftedBans: Array<AdminPartnerDeveloperBan>;
+};
+
+export type AdminReferralClaim = {
+  __typename?: 'AdminReferralClaim';
+  activatedAt?: Maybe<Scalars['String']['output']>;
+  excluded: Scalars['Boolean']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  retainedAt?: Maybe<Scalars['String']['output']>;
+  signedUpAt: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
+/** One invite for the admin points veto. Points only: cash is untouched. */
+export type AdminReferralInvite = {
+  __typename?: 'AdminReferralInvite';
+  activated: Scalars['Boolean']['output'];
+  /** UTC signup month, YYYY-MM: the invite's points cohort. */
+  cohortMonth: Scalars['String']['output'];
+  dealAttributed: Scalars['Boolean']['output'];
+  excluded: Scalars['Boolean']['output'];
+  /** Points the inviter holds for this invite now. */
+  livePoints: Scalars['Int']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  referredUserId: Scalars['ID']['output'];
+  retained: Scalars['Boolean']['output'];
+  signedUpAt: Scalars['String']['output'];
+  /** An admin veto is in force on either invite kind. */
+  vetoed: Scalars['Boolean']['output'];
+};
+
+/** Lasting points blocks on one inviter. They cover invites made after them too. */
+export type AdminReferralInviteBlocks = {
+  __typename?: 'AdminReferralInviteBlocks';
+  /** Every invite of this account, now and later, earns no points. */
+  allInvites: Scalars['Boolean']['output'];
+  /** UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points. */
+  months: Array<Scalars['String']['output']>;
+};
+
+/** One veto or restore of one invite kind, from the append-only audit. */
+export type AdminReferralInviteEvent = {
+  __typename?: 'AdminReferralInviteEvent';
+  /** vetoed or restored */
+  action: Scalars['String']['output'];
+  adminId: Scalars['ID']['output'];
+  createdAt: Scalars['String']['output'];
+  kind: Scalars['String']['output'];
+  reason: Scalars['String']['output'];
 };
 
 /** Result of fetching the authenticated user's playlists, paginated. */
@@ -944,6 +1013,11 @@ export type BetaLink = {
   tickUuid?: Maybe<Scalars['ID']['output']>;
 };
 
+export type BetaLinkDecision =
+  | 'LEAVE_ON'
+  /** Off the climb for NOT_THE_CLIMB, off every climb for any other reason. It stays off. */
+  | 'TAKE_OFF';
+
 /**
  * Live, unsaved metadata for a shared Instagram/TikTok URL — used by the mobile
  * share flow to preview the post and auto-match the climb from the caption
@@ -957,6 +1031,76 @@ export type BetaLinkPreview = {
   link: Scalars['String']['output'];
   thumbnail?: Maybe<Scalars['String']['output']>;
   username?: Maybe<Scalars['String']['output']>;
+};
+
+/** One climber's report of a link. For admins. */
+export type BetaLinkReport = {
+  __typename?: 'BetaLinkReport';
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** What came of it. Null while the report waits. */
+  outcome?: Maybe<BetaLinkDecision>;
+  reason: BetaLinkReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+/**
+ * What is wrong with a link, the gravest first. Any of them takes it out of the
+ * reporter's sight for good. NOT_THE_CLIMB is about that one climb, the others are
+ * about the video on every climb.
+ */
+export type BetaLinkReportReason =
+  /** Nudity, hate or abuse. */
+  | 'ABUSE'
+  /** Shows a child or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** The reporter is in it and didn't agree. */
+  | 'DID_NOT_AGREE'
+  /** The wrong climb, or not climbing. */
+  | 'NOT_THE_CLIMB'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Spam or ads. */
+  | 'SPAM';
+
+/** A video on one climb, with a report that waits for an admin. */
+export type BetaLinkReviewItem = {
+  __typename?: 'BetaLinkReviewItem';
+  /** Null when the link came with the board's own list, or when that account is gone. */
+  addedBy?: Maybe<ClimbVideoClimber>;
+  boardType: Scalars['String']['output'];
+  /** Null when the climb is gone. */
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** For lists only. It changes once the oldest report has its answer. */
+  id: Scalars['ID']['output'];
+  /** False when the link went from the climb since, or is off already. It can still be kept off. */
+  isOnClimb: Scalars['Boolean']['output'];
+  /** Opens the video on Instagram or TikTok. */
+  link: Scalars['String']['output'];
+  /** The name on Instagram or TikTok. Often not who added the link. */
+  postedBy?: Maybe<Scalars['String']['output']>;
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<BetaLinkReport>;
+  thumbnail?: Maybe<Scalars['String']['output']>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type BetaLinkReviewPage = {
+  __typename?: 'BetaLinkReviewPage';
+  items: Array<BetaLinkReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every video and climb that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 /** Someone the signed-in climber blocks. */
@@ -1937,6 +2081,21 @@ export type ClimbInput = {
   uuid: Scalars['ID']['input'];
 };
 
+/** A climb on the caller's Climb later list. */
+export type ClimbLaterEntry = {
+  __typename?: 'ClimbLaterEntry';
+  /** The wall angle it was saved at, when known */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** Board type of the climb */
+  boardType: Scalars['String']['output'];
+  /** Climb UUID. The canonical climb's, when the saved one is a duplicate of it. */
+  climbUuid: Scalars['String']['output'];
+  /** Whether it was saved mirrored */
+  isMirror: Scalars['Boolean']['output'];
+  /** When it was last saved, ISO-8601 */
+  savedAt: Scalars['String']['output'];
+};
+
 /** One climber's log on a climb, as the public per-climb list returns it. */
 export type ClimbLogItem = {
   __typename?: 'ClimbLogItem';
@@ -2359,11 +2518,20 @@ export type ClimbStatsHistoryEntry = {
 export type ClimbVideo = {
   __typename?: 'ClimbVideo';
   angle: Scalars['Int']['output'];
+  /** Null unless the video is taken down. Also null when the wall's owner took it off. */
+  appeal?: Maybe<ClimbVideoAppeal>;
+  /** Where it was filmed. Null when nobody said, or when this viewer may not know. */
+  board?: Maybe<ClimbVideoBoard>;
   boardName: Scalars['String']['output'];
   /** Null when the viewer can't open the climb, such as an own video on a wall that is private now. */
   climbName?: Maybe<Scalars['String']['output']>;
   climbUuid: Scalars['String']['output'];
   climber: ClimbVideoClimber;
+  /**
+   * How many comments and replies this viewer can read under it. 0 while commentsOpen is
+   * false. Read them with comments: entityType climb_video, and the id.
+   */
+  commentCount: Scalars['Int']['output'];
   /** The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb. */
   difficulty?: Maybe<Scalars['String']['output']>;
   /** The part that was kept, once the video is READY. So are the sizes, which are of the largest file. */
@@ -2375,19 +2543,92 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
+  likeCount: Scalars['Int']['output'];
+  /**
+   * Only ever true on your own: it names a board that you can't open any more, and others
+   * may still see that name. board is null then. setClimbVideoBoard takes it off.
+   */
+  namesLostBoard: Scalars['Boolean']['output'];
   postedAt: Scalars['String']['output'];
   /** A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch. */
   posterUrl?: Maybe<Scalars['String']['output']>;
+  /**
+   * Set when nobody else sees the video any more. It is still READY, and its
+   * climber can still play and save it. Null for everybody but its climber, and
+   * in the admins' queue.
+   */
+  removedReason?: Maybe<ClimbVideoRemovedReason>;
+  /**
+   * When the files of a video that is taken down are deleted. Null while we check a
+   * report and while an appeal waits.
+   */
+  removedUntil?: Maybe<Scalars['String']['output']>;
   state: ClimbVideoState;
+  /** Whether this viewer liked it. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
   width?: Maybe<Scalars['Int']['output']>;
 };
 
-/** What the signed-in climber can do with beta videos right now. Both are false when signed out. */
+/** What this viewer can do with beta videos right now. Signed out, only watching can be open. */
 export type ClimbVideoAccess = {
   __typename?: 'ClimbVideoAccess';
+  /** Posting is open to this climber. They may still have to accept the rules first. */
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
+  /**
+   * Comments on videos are on for this viewer. Signed out they can be read and not
+   * written. Whoever writes one has to accept the rules first, as for a video.
+   */
+  commentsOpen: Scalars['Boolean']['output'];
+  /** An admin stopped this climber posting. canPost is false too. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** Whether they accepted the rules for videos that count now. */
+  rulesAccepted: Scalars['Boolean']['output'];
+  /** The version that counts now. Send it with acceptClimbVideoRules. */
+  rulesVersion: Scalars['Int']['output'];
 };
+
+/** Whether the climber can ask us to look again at a video that is taken down. */
+export type ClimbVideoAppeal =
+  | 'AVAILABLE'
+  /** We looked again and it stays down. There is no second time. */
+  | 'DECLINED'
+  /** They asked, and we haven't answered. Nothing is deleted until we have. */
+  | 'WAITING';
+
+/** The board in a video, for a viewer who may know. */
+export type ClimbVideoBoard = {
+  __typename?: 'ClimbVideoBoard';
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Null when nobody but the climber sees the name. */
+  gymUuid?: Maybe<Scalars['ID']['output']>;
+  name: Scalars['String']['output'];
+  /** Who else sees this name. For the climber: null on somebody else's video. */
+  seenBy?: Maybe<ClimbVideoBoardViewers>;
+  uuid: Scalars['ID']['output'];
+};
+
+/** What a climber can pick from for a video of one climb. */
+export type ClimbVideoBoardChoices = {
+  __typename?: 'ClimbVideoBoardChoices';
+  /**
+   * Boards that fit the climb: their own and those they follow, the last used first.
+   * Also what they logged it on, and those of alsoBoardUuids that they may use.
+   */
+  boards: Array<ClimbVideoBoard>;
+  /** The one of their newest log of this climb in the past week. Null when that log has no board. */
+  loggedOnUuid?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Who gets to see the name of a board on a video. Everybody else sees no more than the type of board. */
+export type ClimbVideoBoardViewers =
+  | 'EVERYONE'
+  | 'NOBODY'
+  /** Climbers with access to the board, such as its followers or those it was shared with. */
+  | 'WITH_ACCESS';
 
 export type ClimbVideoClimber = {
   __typename?: 'ClimbVideoClimber';
@@ -2395,6 +2636,8 @@ export type ClimbVideoClimber = {
   displayName?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
 };
+
+export type ClimbVideoDecision = 'LEAVE_UP' | 'TAKE_DOWN';
 
 /** Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault. */
 export type ClimbVideoFailure =
@@ -2406,6 +2649,63 @@ export type ClimbVideoFailure =
   | 'TOO_LONG'
   | 'UNREADABLE';
 
+/** One page of videos on many climbs (docs/product/video-feed.md). */
+export type ClimbVideoFeed = {
+  __typename?: 'ClimbVideoFeed';
+  /** For the next page. Null on the last one. */
+  endCursor?: Maybe<Scalars['String']['output']>;
+  hasMore: Scalars['Boolean']['output'];
+  items: Array<ClimbVideoFeedItem>;
+  /** Enough is posted on this type of board for a place on Home. With false there are no items. */
+  openForHome: Scalars['Boolean']['output'];
+};
+
+export type ClimbVideoFeedItem = {
+  __typename?: 'ClimbVideoFeedItem';
+  reason: ClimbVideoFeedReason;
+  video: ClimbVideo;
+};
+
+/** Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it. */
+export type ClimbVideoFeedReason =
+  /** They follow the climber. */
+  | 'FOLLOWED'
+  /** They tried the climb and never sent it. */
+  | 'TRIED'
+  | 'YOUR_BOARD_TYPE'
+  | 'YOUR_LAYOUT'
+  /** On their layout, within 5 degrees of the angle asked for and around what they send. */
+  | 'YOUR_LEVEL';
+
+/** What a climb_video_* notification is about. The climb is in the notification itself. */
+export type ClimbVideoNotice = {
+  __typename?: 'ClimbVideoNotice';
+  /** For the climber who posted. As it was then, so ask for the video to see how it is now. */
+  removedReason?: Maybe<ClimbVideoRemovedReason>;
+  /** For somebody who reported it. */
+  reportOutcome?: Maybe<ClimbVideoReportOutcome>;
+  /** Find the video with climbVideos on the climb of the notification. It can be gone by now. */
+  videoId: Scalars['ID']['output'];
+};
+
+/** All on until the climber switches one off. Saved with the account, for all their phones. */
+export type ClimbVideoNotificationSettings = {
+  __typename?: 'ClimbVideoNotificationSettings';
+  /** A push for the same. The value stays while comments is off, and does nothing then. */
+  commentPushes: Scalars['Boolean']['output'];
+  /** Comments on their videos and replies to their comments on any video, in the inbox. Off means no push either. */
+  comments: Scalars['Boolean']['output'];
+  /** Likes on their videos, in the inbox. Never a push. */
+  likes: Scalars['Boolean']['output'];
+};
+
+/** Only what changes. What is left out or null stays as it is. */
+export type ClimbVideoNotificationSettingsInput = {
+  commentPushes?: InputMaybe<Scalars['Boolean']['input']>;
+  comments?: InputMaybe<Scalars['Boolean']['input']>;
+  likes?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 /** Links to one video. They give access until they end, so never save or share them. */
 export type ClimbVideoPlayback = {
   __typename?: 'ClimbVideoPlayback';
@@ -2416,6 +2716,100 @@ export type ClimbVideoPlayback = {
   /** One file in the largest size up to 1080, for saving or for playing two videos side by side. */
   mp4Url: Scalars['String']['output'];
   posterUrl: Scalars['String']['output'];
+};
+
+export type ClimbVideoPlaybackItem = {
+  __typename?: 'ClimbVideoPlaybackItem';
+  /** The video that the links are for. */
+  id: Scalars['ID']['output'];
+  playback: ClimbVideoPlayback;
+};
+
+export type ClimbVideoPostingStop = {
+  __typename?: 'ClimbVideoPostingStop';
+  climber: ClimbVideoClimber;
+  stoppedAt: Scalars['String']['output'];
+};
+
+/** Why nobody else sees a video. */
+export type ClimbVideoRemovedReason =
+  | 'ABUSE'
+  /** Hidden for now, while we check a report. What the report says stays with us. */
+  | 'CHECKING'
+  | 'CHILD_OR_PRIVATE'
+  | 'DID_NOT_AGREE'
+  | 'NOT_THEIRS'
+  | 'NOT_THE_CLIMB'
+  | 'OTHER'
+  /** The owner of the Spraywall took it off their wall. */
+  | 'WALL_OWNER';
+
+/** One climber's report. For admins. */
+export type ClimbVideoReport = {
+  __typename?: 'ClimbVideoReport';
+  createdAt: Scalars['String']['output'];
+  /** This report hid the video from everyone at once. */
+  hidVideo: Scalars['Boolean']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<ClimbVideoDecision>;
+  reason: ClimbVideoReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type ClimbVideoReportOutcome =
+  /** The video was gone before anybody decided: its climber or the wall's owner took it away. */
+  'GONE' | 'LEFT_UP' | 'TAKEN_DOWN';
+
+/**
+ * What is wrong with a video. The first three hide it for everyone until an admin
+ * has looked. All of them hide it from the reporter for good.
+ */
+export type ClimbVideoReportReason =
+  /** Nudity, hate or abuse. */
+  | 'ABUSE'
+  /** Shows a child or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** The reporter is in it and didn't agree. */
+  | 'DID_NOT_AGREE'
+  /** Somebody else's video. */
+  | 'NOT_THEIRS'
+  /** The wrong climb, or not climbing. */
+  | 'NOT_THE_CLIMB'
+  /** Something else. Needs a note. */
+  | 'OTHER';
+
+/** A video that waits for an admin, because of a report or because its climber asked for another look. */
+export type ClimbVideoReviewItem = {
+  __typename?: 'ClimbVideoReviewItem';
+  /** What the climber wrote with an appeal that waits. Their video.appeal is WAITING, also without a note. */
+  appealNote?: Maybe<Scalars['String']['output']>;
+  /** Links that give access until they end, so never save or share them. Null while links can't be made. */
+  playback?: Maybe<ClimbVideoPlayback>;
+  /** An admin stopped this climber posting. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** The ones that wait first, then the newest. At most 50. */
+  reports: Array<ClimbVideoReport>;
+  /** Pass this with the decision. It goes up with every report, appeal and decision. */
+  revision: Scalars['Int']['output'];
+  /** Its cover and playback work here also when it is hidden. removedReason is null when it is up. */
+  video: ClimbVideo;
+  /** How many climbers wait for an answer. 0 for an appeal alone. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report or appeal that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type ClimbVideoReviewPage = {
+  __typename?: 'ClimbVideoReviewPage';
+  items: Array<ClimbVideoReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Everything that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 export type ClimbVideoState =
@@ -2432,6 +2826,8 @@ export type ClimbVideoState =
 /** Where the parts go. The links work for a day and give access, so never save them. */
 export type ClimbVideoUpload = {
   __typename?: 'ClimbVideoUpload';
+  /** Null unless FAILED. */
+  failure?: Maybe<ClimbVideoFailure>;
   id: Scalars['ID']['output'];
   /** Bytes in every part but the last. */
   partSize: Scalars['Int']['output'];
@@ -2440,6 +2836,89 @@ export type ClimbVideoUpload = {
   uploadedParts: Array<Scalars['Int']['output']>;
   /** One link per part, in order. Empty once nothing is left to send. */
   urls: Array<Scalars['String']['output']>;
+};
+
+/**
+ * One look at one video. Send each look once it is over, with what happened since the
+ * last one that was sent. The same look twice, with the same watchedAt, counts once, so
+ * never change a watchedAt before sending it again.
+ * Leave out everything after watchedAt while the climber doesn't allow analytics. The
+ * server saves that part only when their account allows it too.
+ */
+export type ClimbVideoWatchInput = {
+  /** The furthest point they saw, in milliseconds of the video. */
+  furthestMs?: InputMaybe<Scalars['Int']['input']>;
+  /** The video. */
+  id: Scalars['ID']['input'];
+  openedClimb?: InputMaybe<Scalars['Boolean']['input']>;
+  putOnBoard?: InputMaybe<Scalars['Boolean']['input']>;
+  /** How often it started over by itself or was played again. */
+  replays?: InputMaybe<Scalars['Int']['input']>;
+  slowedDown?: InputMaybe<Scalars['Boolean']['input']>;
+  /** When this look ended by the phone's clock, as an ISO 8601 time with milliseconds. */
+  watchedAt: Scalars['String']['input'];
+  /** How long it played during this look, slow motion in real time. */
+  watchedMs?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** One climber's report of another. For admins. */
+export type ClimberReport = {
+  __typename?: 'ClimberReport';
+  /** What an admin did about it. Only admins read it. */
+  adminNote?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  /** The name the reporter saw. Null when it is still the same, or when there was none. */
+  nameThen?: Maybe<Scalars['String']['output']>;
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<ClimberReportDecision>;
+  /** The climber has another picture since, or none any more. The old one is not kept. */
+  pictureChanged: Scalars['Boolean']['output'];
+  reason: ClimberReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type ClimberReportDecision =
+  /** Needs a note about what was done. Nothing else keeps that. */
+  'DEALT_WITH' | 'NOTHING_TO_DO';
+
+/** What is wrong with a climber, the gravest first. */
+export type ClimberReportReason =
+  /** Bullying or threats. */
+  | 'BULLYING'
+  /** A name or a picture that isn't OK. */
+  | 'NAME_OR_PICTURE'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Pretending to be somebody else. */
+  | 'PRETENDING';
+
+/** A climber with a report that waits for an admin. */
+export type ClimberReviewItem = {
+  __typename?: 'ClimberReviewItem';
+  climber: ClimbVideoClimber;
+  /** An admin stopped this climber posting videos. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<ClimberReport>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type ClimberReviewPage = {
+  __typename?: 'ClimberReviewPage';
+  items: Array<ClimberReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every climber who waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 /**
@@ -2904,6 +3383,75 @@ export type CommentDeleted = {
 
 /** Union of possible comment update events. */
 export type CommentEvent = CommentAdded | CommentDeleted | CommentUpdated;
+
+/** One climber's report of a comment. For admins. */
+export type CommentReport = {
+  __typename?: 'CommentReport';
+  /** The words the reporter read. Null when they are still the same. */
+  bodyThen?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<CommentReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type CommentReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the comment away for everybody. */
+  | 'REMOVE';
+
+/** What is wrong with a comment. */
+export type CommentReportReason =
+  /** Hate, threats or bullying. */
+  | 'ABUSE'
+  /** About a child, or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** Something else. Needs a note. */
+  | 'OTHER'
+  /** Nudity or sex. */
+  | 'SEXUAL'
+  | 'SPAM';
+
+/** A comment with a report that waits for an admin. */
+export type CommentReviewItem = {
+  __typename?: 'CommentReviewItem';
+  author: ClimbVideoClimber;
+  /** The words now. Null when its author deleted it, or whatever it was on is gone. */
+  body?: Maybe<Scalars['String']['output']>;
+  commentUuid: Scalars['ID']['output'];
+  /** Null when the comment is gone. */
+  commentedAt?: Maybe<Scalars['String']['output']>;
+  entityId: Scalars['String']['output'];
+  /** What the comment is on. */
+  entityType: SocialEntityType;
+  /** An admin stopped the author posting videos and commenting on them. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** The words of the comment that this one answers, while both are there. */
+  repliesTo?: Maybe<Scalars['String']['output']>;
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<CommentReport>;
+  /** The last report in here that waits. Pass this with the decision. */
+  upTo: Scalars['ID']['output'];
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type CommentReviewPage = {
+  __typename?: 'CommentReviewPage';
+  items: Array<CommentReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every comment that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
+};
 
 /** Event when a comment is updated. */
 export type CommentUpdated = {
@@ -3502,6 +4050,172 @@ export type ConsentRegion = {
   globalPrivacyControl: Scalars['Boolean']['output'];
   /** True in the EU, EEA, UK, Switzerland and the other prompt regions, and whenever the country is unknown. */
   promptRequired: Scalars['Boolean']['output'];
+};
+
+/** The climb a history group is about: enough to name it, draw it and open it. */
+export type ContributionClimbSummary = {
+  __typename?: 'ContributionClimbSummary';
+  boardType: Scalars['String']['output'];
+  /** Encoded holds. Null when the catalogue has none. */
+  frames?: Maybe<Scalars['String']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** Null when the climb has no name. */
+  name?: Maybe<Scalars['String']['output']>;
+  uuid: Scalars['ID']['output'];
+};
+
+/**
+ * One row of the points history: the rows of one period, climb and kind group
+ * that were all live, or all taken back for the same reason. Never names or
+ * points to the climber whose action caused it.
+ */
+export type ContributionHistoryGroup = {
+  __typename?: 'ContributionHistoryGroup';
+  /** The angle every row shares, else null. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** The board type every row shares, else null. */
+  boardType?: Maybe<Scalars['String']['output']>;
+  /**
+   * The group's one climb, when you may read it. Null for a group over several
+   * climbs (first sends, strength or ratings of one day), for referrals, and
+   * for a climb you may no longer read, such as one its setter pulled back to
+   * drafts.
+   */
+  climb?: Maybe<ContributionClimbSummary>;
+  /**
+   * By kind: weeks (activeWeek), climbs (first sends, strength, ratings),
+   * climbers (setting), videos (beta) or invited climbers (referrals).
+   */
+  count: Scalars['Int']['output'];
+  kind: ContributionKindGroup;
+  /**
+   * YYYY-MM-DD: the UTC day of the server time the points were earned, or the
+   * ISO week's Monday for activeWeek. "all" for referral groups, which are
+   * lifetime groups and come first on the first page.
+   */
+  period: Scalars['String']['output'];
+  periodKind: ContributionHistoryPeriodKind;
+  points: Scalars['Int']['output'];
+  /** Set exactly when revoked is true. */
+  revokeReason?: Maybe<ContributionHistoryReason>;
+  revoked: Scalars['Boolean']['output'];
+  /** True when the group's one climb exists but you may not read it: show it as 'A climb'. */
+  unreadableClimb: Scalars['Boolean']['output'];
+};
+
+/** A page of the points history, newest period first. */
+export type ContributionHistoryPage = {
+  __typename?: 'ContributionHistoryPage';
+  /** Pass as after to read the next page. Null on the last page. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  groups: Array<ContributionHistoryGroup>;
+  hasMore: Scalars['Boolean']['output'];
+};
+
+/** How long a history group's period is. */
+export type ContributionHistoryPeriodKind =
+  /**
+   * A lifetime group, shown as "All time": period is "all". Only invite
+   * (referral) groups, which never carry a date: a date would reveal when an
+   * invited climber joined.
+   */
+  | 'all'
+  /** A UTC day: period is YYYY-MM-DD. */
+  | 'day'
+  /** An ISO week: period is its Monday, YYYY-MM-DD. */
+  | 'week';
+
+/**
+ * Why points were taken back, as the earner may see it: the history model's
+ * HistoryReason. The stored revoke reason never leaves the server. A cause
+ * that is another climber's choice (their send deleted, made private, or their
+ * account closed) always reads sendRemoved; the specific send reasons appear
+ * only on your own climbing, ratings and beta. An invite that stops counting
+ * always reads inviteRemoved.
+ */
+export type ContributionHistoryReason =
+  | 'climbDraft'
+  | 'climbHidden'
+  | 'corrected'
+  | 'inviteRemoved'
+  | 'sendDeleted'
+  | 'sendPrivate'
+  | 'sendRemoved'
+  | 'videoRemoved';
+
+/**
+ * What a history group counts, the same names as the app's history model
+ * (HistoryKindGroup in @boardsesh/contribution-points). Scarce rating bonuses
+ * fold into their field's group.
+ */
+export type ContributionKindGroup =
+  /** A week you climbed. One per ISO week. */
+  | 'activeWeek'
+  /** Another video on a climb that already had beta. */
+  | 'betaAlternative'
+  /** The first beta video on a climb. */
+  | 'betaFirst'
+  /** The first beta video at an angle where at least 5 climbers other than the setter had already sent the climb. */
+  | 'betaWanted'
+  /** Climbs you sent for the first time. */
+  | 'firstSends'
+  /** Climbs you rated for grade. */
+  | 'ratingGrade'
+  /** Climbs you rated for quality. */
+  | 'ratingQuality'
+  /** A climber you invited became active in their first week. */
+  | 'referralActivation'
+  /** A climber you invited came back. */
+  | 'referralRetention'
+  /** Your climb sent by one of its first 10 climbers. */
+  | 'settingEarly'
+  /** Your climb sent by one of its 11th to 50th climbers. */
+  | 'settingLater'
+  /** The strength bonus on your hardest new sends. */
+  | 'strength';
+
+/**
+ * The signed-in climber's contribution points (#8409): points for climbing,
+ * setting, helping and inviting, which together place you on a rung. Private
+ * to the climber. See docs/product/contribution-points.md.
+ */
+export type ContributionStanding = {
+  __typename?: 'ContributionStanding';
+  /** Points from your own climbing: active weeks, first sends and the strength bonus. Rung only. */
+  climbingPoints: Scalars['Int']['output'];
+  /** Points from climbers you invited. Rung only. 0 until you have 5 counted signups. */
+  communityPoints: Scalars['Int']['output'];
+  /** Karma (#8422): points from your ratings and beta. Counts toward the rung too. */
+  helpPoints: Scalars['Int']['output'];
+  /**
+   * Climbing + setting + help points, plus community points once you have 5
+   * counted signups. The rung is placed on this total.
+   */
+  lifetimePoints: Scalars['Int']['output'];
+  /** Points at which the next rung starts. */
+  nextRungAt: Scalars['Int']['output'];
+  /**
+   * Live points of this UTC month (server time), counted the same way as
+   * lifetimePoints and filed by history period: an active week counts in the
+   * month of its Monday. Equals the live points of this month's history
+   * groups. Invite points are left out: invite groups are lifetime groups and
+   * sit under All time, never in a month.
+   */
+  pointsThisMonth: Scalars['Int']['output'];
+  /** Your rung. Null below the first rung: there is no rung 0. */
+  rung?: Maybe<Scalars['Int']['output']>;
+  /** Points at which your current rung starts. Null below the first rung. */
+  rungFloor?: Maybe<Scalars['Int']['output']>;
+  /** Points from other climbers sending your climbs. Rung only. */
+  settingPoints: Scalars['Int']['output'];
+  /**
+   * Whether another climber's profile would show your rung and lifetime
+   * points (PublicUserProfile.contributionStanding) by the same rules it uses
+   * for them, leaving out their own flag: the contribution-points-public flag
+   * is on, your account is public and you are on a rung. Lets your Profile
+   * caption the Points section "Shown on your profile".
+   */
+  shownOnProfile: Scalars['Boolean']['output'];
 };
 
 /**
@@ -5055,14 +5769,15 @@ export type GetSmartPlaylistInput = {
   userId: Scalars['ID']['input'];
   /**
    * Sort and filters, on the logbook lists only (FIVE_STARS, MOST_REPEATED,
-   * PROJECTS, LIKED_CLIMBS). The RECOMMENDED_* lists are already ranked for the
+   * PROJECTS, LIKED_CLIMBS, CLIMB_LATER). The RECOMMENDED_* lists are already ranked for the
    * climber and reject a view with BAD_USER_INPUT. Omitted means the list's own
    * order with no filter. The position sort is the list's own order: latest
-   * five-star climb first, most attempts first, or most recently liked first.
-   * added is when the climb entered the list where the list records it (the like,
-   * on LIKED_CLIMBS), and the list's own order elsewhere. Grades and stats read
-   * the angle each row displays: activeAngle on activeBoardName's board type,
-   * else the most-ascended angle (the lower angle on a tie).
+   * five-star climb first, most attempts first, or most recently liked or saved
+   * first. added is when the climb entered the list where the list records it (the
+   * like on LIKED_CLIMBS, the save on CLIMB_LATER), and the list's own order
+   * elsewhere. Grades and stats read the angle each row displays: activeAngle on
+   * activeBoardName's board type, else the angle the climb was saved at on
+   * CLIMB_LATER, else the most-ascended angle (the lower angle on a tie).
    */
   view?: InputMaybe<PlaylistClimbViewInput>;
 };
@@ -5248,8 +5963,14 @@ export type GroupedNotification = {
   climbName?: Maybe<Scalars['String']['output']>;
   /** Climb UUID */
   climbUuid?: Maybe<Scalars['String']['output']>;
+  climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The newest comment in the group, so an app can open the thread at it. Only for
+   * comments and replies on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the most recent notification was created */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -5261,6 +5982,8 @@ export type GroupedNotification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether all notifications in the group are read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for deep-linking to a specific proposal) */
@@ -6912,11 +7635,25 @@ export type MoonBoardMethod =
 export type Mutation = {
   __typename?: 'Mutation';
   /**
+   * The climber read the rules for videos and agrees. Once per version, and true
+   * again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
+   * counts now: ask climbVideoAccess again.
+   */
+  acceptClimbVideoRules: Scalars['Boolean']['output'];
+  /**
    * Accept the current developer terms for one of the signed-in developer's apps.
    * acceptedTermsVersion must equal the current version. Accepting the version
    * the app already has changes nothing.
    */
   acceptOAuthClientTerms: OAuthClient;
+  /**
+   * Save a climb to climb later. Idempotent, so the offline mutation queue can
+   * safely retry: a climb already saved takes the angle, mirror and savedAt of
+   * the latest save, and an older save arriving late changes nothing. A climber
+   * with 5,000 saves is refused a new climb with CLIMB_LATER_FULL, and can still
+   * save one of those again. Always returns true. At most 120 a minute.
+   */
+  addClimbLater: Scalars['Boolean']['output'];
   /** Add a climb to a playlist. */
   addClimbToPlaylist: PlaylistClimb;
   /** Add a comment to an entity. */
@@ -6944,6 +7681,12 @@ export type Mutation = {
   adminUpdateBoard: AdminBoard;
   /** The live rung is done and the next rung that is not skipped goes live. Hosts only. */
   advanceCompRung: CompControlResult;
+  /**
+   * Ask us to look again at your video that is taken down. Works once. Asking again
+   * while we haven't answered changes nothing. CLIMB_VIDEO_APPEAL_CLOSED otherwise.
+   * The note is optional, at most 500 characters.
+   */
+  appealClimbVideo: Scalars['Boolean']['output'];
   approveFollowRequest: Scalars['Boolean']['output'];
   /** Owner only. Lets a waiting request in; on a board, tells the climber (board_access_approved). */
   approveResourceAccess: Scalars['Boolean']['output'];
@@ -6992,6 +7735,17 @@ export type Mutation = {
    * has an account or you already have an entry in that category.
    */
   claimCompEntry: MyCompEntry;
+  claimReferral: Scalars['Boolean']['output'];
+  claimReferralUsername: Scalars['String']['output'];
+  /**
+   * Take every climb saved at or before savedBefore (ISO-8601) off the Climb
+   * later list, on every board. A climb saved after the climber looked at the
+   * list stays. Returns how many saves were removed, including those of climbs
+   * sent since. At most 10 a minute.
+   */
+  clearClimbLater: Scalars['Int']['output'];
+  /** Forget every video you watched. The history stays on or off, as it was. */
+  clearClimbVideoWatches: Scalars['Boolean']['output'];
   /**
    * Clear a gym or board's human-curation freeze (global admin only). This does
    * not run a source sync, reverse ownership, or restore a soft-deleted row; it
@@ -7089,6 +7843,7 @@ export type Mutation = {
   createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
+  createReferralDeal: Scalars['ID']['output'];
   /** Create a new session with GPS coordinates for discovery. */
   createSession: Session;
   /**
@@ -7233,6 +7988,7 @@ export type Mutation = {
   dismissGymCluster: Scalars['Boolean']['output'];
   /** live or paused to finished. Hosts only. */
   endCompCategory: CompControlResult;
+  endReferralDeal: Scalars['Boolean']['output'];
   /**
    * End a session (active participant only). The optional `notes` is a
    * free-text end-of-session recap persisted on the session and echoed back on
@@ -7369,7 +8125,8 @@ export type Mutation = {
   /**
    * Post a video to a climb, or ask how that is going. Send the same input again to
    * get fresh links and the parts that are there. The server finishes the video by
-   * itself once the last part arrives.
+   * itself once the last part arrives. A new video fails with CLIMB_VIDEO_RULES until
+   * the climber accepted the rules: show them, then send the same input again.
    */
   postClimbVideo: ClimbVideoUpload;
   /** finished to published: the results are final. Hosts only. */
@@ -7396,7 +8153,10 @@ export type Mutation = {
    * behind, because other people's ticks point at them.
    */
   purgeDeletedSprayWallPhotos: SprayWallPhotoPurgeResult;
-  /** HTTP cron credentials only. Deletes user_activity_days rows older than 60 days. */
+  /**
+   * HTTP cron credentials only. Deletes user_activity_days rows older than 60 days, which
+   * rowsDeleted counts, and climb_video_watches rows older than 180 days.
+   */
   purgeExpiredUserActivity: UserActivityPurgeResult;
   /**
    * Move a gym's ownership to another account (global admin only) — a sold gym,
@@ -7467,6 +8227,19 @@ export type Mutation = {
   registerNotificationDevice: Scalars['Boolean']['output'];
   /** Remove a climb from a playlist. */
   removeClimbFromPlaylist: Scalars['Boolean']['output'];
+  /**
+   * Take a climb off the Climb later list. Idempotent: a climb that is not on it
+   * is a no-op. Always returns true. At most 120 a minute.
+   */
+  removeClimbLater: Scalars['Boolean']['output'];
+  /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
+  removeClimbVideoFromWall: Scalars['Boolean']['output'];
+  /**
+   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
+   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+   * for a comment that isn't on a video of yours.
+   */
+  removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
   removeCompEntrant: CompSetup;
   /** Remove a judge. Hosts only. */
@@ -7503,6 +8276,13 @@ export type Mutation = {
   reorderQueueItem: Scalars['Boolean']['output'];
   /** Replace a queue item with a new one (same UUID). */
   replaceQueueItem: ClimbQueueItem;
+  /**
+   * Report a link on a climb. The reporter never sees it again, whatever comes of it.
+   * Everybody else does until an admin takes it off. The second report of a link on the
+   * same climb is true as well, and changes nothing. BETA_LINK_UNAVAILABLE for a link
+   * that the caller can't see on that climb.
+   */
+  reportBetaLink: Scalars['Boolean']['output'];
   /**
    * Report a problem with a board. Signed in, 5 per minute, and the board must be
    * readable by the reporter. Joins the waiting report on the same board and
@@ -7546,6 +8326,28 @@ export type Mutation = {
    * (one vote + one comment per user) or opens one.
    */
   reportClimb: ReportClimbResult;
+  /**
+   * Report a video. It leaves the reporter's sight at once. Reporting it again
+   * changes nothing and is true as well. CLIMB_VIDEO_UNAVAILABLE for one they can't
+   * see, CLIMB_VIDEO_OWN for their own. A note has at most 500 characters, and at
+   * least 10 for OTHER.
+   */
+  reportClimbVideo: Scalars['Boolean']['output'];
+  /**
+   * Report a climber. Only admins learn of it, and nothing changes for anybody.
+   * While a report of theirs waits, another one changes nothing and is true as well.
+   * BAD_USER_INPUT for yourself, NOT_FOUND for an account whose profile the caller
+   * cannot open. A note has at most 500 characters, and at least 10 for OTHER.
+   */
+  reportClimber: Scalars['Boolean']['output'];
+  /**
+   * Report a comment. It is gone for the reporter at once and for good, with everything
+   * under it. For everybody else nothing changes until an admin decides. Once per
+   * comment, and true as well when they reported it before.
+   * BAD_USER_INPUT for their own comment, NOT_FOUND for one they cannot read. A note has
+   * at most 500 characters, and at least 10 for OTHER.
+   */
+  reportComment: Scalars['Boolean']['output'];
   /** Report a problem with a gym listing. Same rules as reportBoard. */
   reportGym: DirectoryReportSubmitResult;
   /**
@@ -7620,6 +8422,13 @@ export type Mutation = {
    */
   resetSprayWall: SprayWall;
   /**
+   * For admins. Answers the reports of this video on this climb that wait, up to the one
+   * the admin saw last. Later ones keep waiting, unless the video comes off every climb:
+   * that answers every report of it. BETA_LINK_REPORTS_CHANGED when none of what the
+   * admin saw waits any more: load the queue again.
+   */
+  resolveBetaLinkReports: Scalars['Boolean']['output'];
+  /**
    * Resolve a BLE serial for clients that can disambiguate. Returns a single
    * `board` when the serial is unambiguous (remembered choice, only one match,
    * or freshly created), or a list of `candidates` when several boards share
@@ -7670,6 +8479,27 @@ export type Mutation = {
    * connects and stay aligned with board-scoped ticks.
    */
   resolveBoardForUuid: ResolvedBoard;
+  /**
+   * For admins. Answers every report and the appeal that wait for this video.
+   * CLIMB_VIDEO_REVIEW_CHANGED when something came in since the revision, or when
+   * another admin was first: load the queue again. reason is what the climber is
+   * told, for TAKE_DOWN. Without it that is the gravest of the reports.
+   */
+  resolveClimbVideoReports: Scalars['Boolean']['output'];
+  /**
+   * For admins. Answers the reports about this climber that wait, up to the one the
+   * admin saw last. Later ones keep waiting, and so does the climber then.
+   * CLIMBER_REPORTS_CHANGED when none of them waits any more: load the queue again.
+   * DEALT_WITH needs a note, at most 500 characters.
+   */
+  resolveClimberReports: Scalars['Boolean']['output'];
+  /**
+   * For admins. REMOVE deletes the comment and answers every report on it. KEEP answers
+   * the ones up to the last that the admin saw. Later ones keep waiting, and so does the
+   * comment then.
+   * COMMENT_REPORTS_CHANGED when none of them waits any more: load the queue again.
+   */
+  resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
@@ -7699,6 +8529,7 @@ export type Mutation = {
    * ownership to the claimant.
    */
   reviewGymClaim: Scalars['Boolean']['output'];
+  reviewReferralBonus: Scalars['Boolean']['output'];
   /**
    * Revoke a user's write (editor) access to a gym. Only removes editors —
    * never a gym admin or plain member. Same authorization as grantGymWriteAccess.
@@ -7717,6 +8548,16 @@ export type Mutation = {
   saveAuroraCredential: AuroraCredentialStatus;
   /** Save a new climb for an Aurora-style board. */
   saveClimb: SaveClimbResult;
+  /**
+   * Remember that you watched these, at most 50 at a time. Always true. Videos that you
+   * may not watch, your own and ids that never were are left out without saying so, and
+   * with the history off all of them are.
+   *
+   * sentAt is what the phone's clock says at the moment this request leaves, again an ISO
+   * 8601 time with milliseconds. Take it anew for every try, also when the same watches
+   * are sent again: it shows how far the phone's clock is off.
+   */
+  saveClimbVideoWatches: Scalars['Boolean']['output'];
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
   /**
@@ -7745,6 +8586,12 @@ export type Mutation = {
    */
   setAnonymousOnForeignBoards: PrivacySettings;
   setClimbFromLedPositions: ClimbMatchResult;
+  /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
+  setClimbVideoBoard: ClimbVideo;
+  /** Gives back all three as they are now. What is in the inbox already stays. */
+  setClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
+  /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
+  setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
   setCommunitySettings: CommunitySetting;
   /**
@@ -7796,6 +8643,14 @@ export type Mutation = {
    * server derive the line from the stored History.
    */
   setQueue: QueueState;
+  setReferralAlerts: Scalars['Boolean']['output'];
+  /** The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed. */
+  setReferralCohortPoints: Scalars['Int']['output'];
+  setReferralExclusion: Scalars['Boolean']['output'];
+  /** Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched. */
+  setReferralInvitePoints: Scalars['Boolean']['output'];
+  /** Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched. */
+  setReferralInviterPoints: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -7856,6 +8711,8 @@ export type Mutation = {
    * must be `classic` or `aura`.
    */
   setSprayWallRenderSettings: SprayWall;
+  /** Switch the history on or off, and get how it is now. Off also clears it. */
+  setVideoWatchHistory: Scalars['Boolean']['output'];
   /** Setter override: directly set community status for your own climb. */
   setterOverrideCommunityStatus: ClimbCommunityStatus;
   /** Drop the live rung; goes on it stop counting and nothing is live until advanceCompRung. Hosts only. */
@@ -8040,9 +8897,19 @@ export type Mutation = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationAcceptClimbVideoRulesArgs = {
+  version: Scalars['Int']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationAcceptOAuthClientTermsArgs = {
   acceptedTermsVersion: Scalars['String']['input'];
   clientId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAddClimbLaterArgs = {
+  input: AddClimbLaterInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8110,6 +8977,12 @@ export type MutationAdminUpdateBoardArgs = {
 /** Root mutation type for all write operations. */
 export type MutationAdvanceCompRungArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAppealClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -8186,6 +9059,21 @@ export type MutationChooseBoardForSerialArgs = {
 /** Root mutation type for all write operations. */
 export type MutationClaimCompEntryArgs = {
   token: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClaimReferralArgs = {
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClaimReferralUsernameArgs = {
+  name: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClearClimbLaterArgs = {
+  savedBefore: Scalars['String']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8279,6 +9167,11 @@ export type MutationCreateProfileRecapShareLinkArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateProposalArgs = {
   input: CreateProposalInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateReferralDealArgs = {
+  input: ReferralDealInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8433,6 +9326,11 @@ export type MutationDismissGymClusterArgs = {
 /** Root mutation type for all write operations. */
 export type MutationEndCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationEndReferralDealArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8715,6 +9613,21 @@ export type MutationRemoveClimbFromPlaylistArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveClimbLaterArgs = {
+  input: RemoveClimbLaterInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveClimbVideoFromWallArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveCommentFromClimbVideoArgs = {
+  commentUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveCompEntrantArgs = {
   entrantUuid: Scalars['ID']['input'];
 };
@@ -8791,6 +9704,11 @@ export type MutationReplaceQueueItemArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportBetaLinkArgs = {
+  input: ReportBetaLinkInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportBoardArgs = {
   input: ReportBoardInput;
 };
@@ -8821,6 +9739,27 @@ export type MutationReportBoardLayersArgs = {
 /** Root mutation type for all write operations. */
 export type MutationReportClimbArgs = {
   input: ReportClimbInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: ClimbVideoReportReason;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportClimberArgs = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: ClimberReportReason;
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportCommentArgs = {
+  commentUuid: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: CommentReportReason;
 };
 
 /** Root mutation type for all write operations. */
@@ -8891,6 +9830,11 @@ export type MutationResetSprayWallArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationResolveBetaLinkReportsArgs = {
+  input: ResolveBetaLinkReportsInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationResolveBoardCandidatesForSerialArgs = {
   advertisedBoardType?: InputMaybe<Scalars['String']['input']>;
   boardType: Scalars['String']['input'];
@@ -8923,6 +9867,29 @@ export type MutationResolveBoardForSerialArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveBoardForUuidArgs = {
   boardUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveClimbVideoReportsArgs = {
+  decision: ClimbVideoDecision;
+  id: Scalars['ID']['input'];
+  reason?: InputMaybe<ClimbVideoReportReason>;
+  revision: Scalars['Int']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveClimberReportsArgs = {
+  climberId: Scalars['ID']['input'];
+  decision: ClimberReportDecision;
+  note?: InputMaybe<Scalars['String']['input']>;
+  upTo: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveCommentReportsArgs = {
+  commentUuid: Scalars['ID']['input'];
+  decision: CommentReportDecision;
+  upTo: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8966,6 +9933,11 @@ export type MutationReviewGymClaimArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReviewReferralBonusArgs = {
+  input: ReferralReviewInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRevokeGymWriteAccessArgs = {
   input: RevokeGymWriteAccessInput;
 };
@@ -9000,6 +9972,12 @@ export type MutationSaveAuroraCredentialArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSaveClimbArgs = {
   input: SaveClimbInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSaveClimbVideoWatchesArgs = {
+  sentAt: Scalars['String']['input'];
+  watches: Array<ClimbVideoWatchInput>;
 };
 
 /** Root mutation type for all write operations. */
@@ -9052,6 +10030,23 @@ export type MutationSetClimbFromLedPositionsArgs = {
   frames?: InputMaybe<Scalars['String']['input']>;
   positions?: InputMaybe<Array<LedCommandInput>>;
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoBoardArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoNotificationSettingsArgs = {
+  input: ClimbVideoNotificationSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoPostingArgs = {
+  allowed: Scalars['Boolean']['input'];
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9125,6 +10120,42 @@ export type MutationSetQueueArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSetReferralAlertsArgs = {
+  celebrations: Scalars['Boolean']['input'];
+  reminders: Scalars['Boolean']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralCohortPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  month: Scalars['String']['input'];
+  reason: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralExclusionArgs = {
+  dealId: Scalars['ID']['input'];
+  excluded: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInvitePointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInviterPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  reason: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSetSessionBoardPathArgs = {
   boardPath: Scalars['String']['input'];
 };
@@ -9158,6 +10189,11 @@ export type MutationSetSprayWallHiddenArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSetSprayWallRenderSettingsArgs = {
   input: SetSprayWallRenderSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetVideoWatchHistoryArgs = {
+  enabled: Scalars['Boolean']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9618,8 +10654,14 @@ export type Notification = {
   climbName?: Maybe<Scalars['String']['output']>;
   /** UUID of the climb (for navigation) */
   climbUuid?: Maybe<Scalars['String']['output']>;
+  climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body (for comment notifications) */
   commentBody?: Maybe<Scalars['String']['output']>;
+  /**
+   * The comment this is about, so an app can open the thread at it. Only for a comment
+   * or a reply on a climb_video. entityId is the video.
+   */
+  commentUuid?: Maybe<Scalars['ID']['output']>;
   /** When the notification was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
   directoryNotice?: Maybe<DirectoryNotice>;
@@ -9631,6 +10673,8 @@ export type Notification = {
   gymName?: Maybe<Scalars['String']['output']>;
   /** Whether the notification has been read */
   isRead: Scalars['Boolean']['output'];
+  /** The comment that a reply answers. Null for a comment that is no reply. */
+  parentCommentUuid?: Maybe<Scalars['ID']['output']>;
   /** Type of the proposal this notification is about (grade, classic, benchmark, hide) */
   proposalType?: Maybe<ProposalType>;
   /** Proposal UUID (for proposal notifications, to deep-link to the specific proposal) */
@@ -9689,6 +10733,12 @@ export type NotificationEvent = {
 
 export type NotificationType =
   | 'app_feedback_reply'
+  /** To everyone who reported a link: we didn't take it off, and they still don't see it. */
+  | 'beta_link_report_left_on'
+  /** To everyone who reported a link: we took it off. */
+  | 'beta_link_report_taken_off'
+  /** To whoever added a link: we took it off. Never that somebody reported it. */
+  | 'beta_link_taken_off'
   | 'board_access_approved'
   | 'board_access_requested'
   | 'board_deleted_by_staff'
@@ -9697,8 +10747,26 @@ export type NotificationType =
   | 'board_report_opened'
   | 'board_report_resolved'
   | 'board_setup_changed_by_climber'
+  /** To the climber: hidden for now, while we check a report. */
+  | 'climb_video_hidden'
+  /** To everyone who reported it: what came of it. */
+  | 'climb_video_report_resolved'
+  /** To the climber: we looked, and it is up again. */
+  | 'climb_video_restored'
+  /** To the climber: we looked again, and it stays down. */
+  | 'climb_video_stays_down'
+  /** To the climber: taken down, with the reason. Also when the wall's owner did it. */
+  | 'climb_video_taken_down'
+  /** To everyone who reported a climber: we looked at it. Never what we did. */
+  | 'climber_report_answered'
   | 'comment_on_board'
   | 'comment_on_climb'
+  /**
+   * To the climber who posted a video: somebody commented on it, or replied to a comment
+   * there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+   * in the notification, and commentUuid says which comment.
+   */
+  | 'comment_on_climb_video'
   | 'comment_on_gym'
   | 'comment_on_playlist'
   | 'comment_on_session'
@@ -9720,7 +10788,9 @@ export type NotificationType =
   | 'proposal_on_your_climb'
   | 'proposal_rejected'
   | 'proposal_vote'
+  | 'referral_milestone'
   | 'spray_wall_detection_completed'
+  | 'vote_on_climb_video'
   | 'vote_on_comment'
   | 'vote_on_tick'
   | 'year_recap_ready';
@@ -10372,7 +11442,7 @@ export type PlaylistSettersInput = {
   setIds?: InputMaybe<Scalars['String']['input']>;
   /** Size ID (user playlists only) */
   sizeId?: InputMaybe<Scalars['Int']['input']>;
-  /** Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS or LIKED_CLIMBS. A recommendation is rejected. */
+  /** Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS, LIKED_CLIMBS or the caller's own CLIMB_LATER. A recommendation is rejected. */
   smartType?: InputMaybe<SmartPlaylistType>;
   /** Whose smart list, with smartType */
   userId?: InputMaybe<Scalars['ID']['input']>;
@@ -10438,6 +11508,12 @@ export type PopularBoardConfigsInput = {
 export type PostClimbVideoInput = {
   angle: Scalars['Int']['input'];
   boardName: Scalars['String']['input'];
+  /**
+   * The board in the video. One that does not fit the climb, or that this climber may
+   * not use, is saved as none. It is not a part of which video this is: only the first
+   * request saves it, and setClimbVideoBoard changes it.
+   */
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
   /** Size of the file the phone will send. */
   bytes: Scalars['Int']['input'];
   climbUuid: Scalars['String']['input'];
@@ -11158,12 +12234,37 @@ export type PublicClimbRelatedContentInput = {
   sizeId: Scalars['Int']['input'];
 };
 
+/**
+ * What another climber's profile shows of their contribution points: the rung
+ * and the lifetime total, nothing else. The category split, points this month,
+ * the distance to the next rung and the history stay private to the climber.
+ */
+export type PublicContributionStanding = {
+  __typename?: 'PublicContributionStanding';
+  /**
+   * Climbing + setting + help points, plus community points once they have 5
+   * counted signups: the total the rung is placed on.
+   */
+  lifetimePoints: Scalars['Int']['output'];
+  /** Their rung. Always 1 or more: below the first rung the profile shows none. */
+  rung: Scalars['Int']['output'];
+};
+
 /** Public-facing user profile for social features. */
 export type PublicUserProfile = {
   __typename?: 'PublicUserProfile';
   /** Avatar URL */
   avatarUrl?: Maybe<Scalars['String']['output']>;
   canViewActivity: Scalars['Boolean']['output'];
+  /**
+   * Their rung and lifetime contribution points (#8409). Null unless the
+   * contribution-points and contribution-points-public flags are on for the
+   * service, the contribution-points flag is on for them and for you (a
+   * signed-out visitor sees it only once contribution-points-public-signed-out
+   * is on, at launch), their account is public (even to approved followers)
+   * and they are on a rung. Read in one batch for a whole list.
+   */
+  contributionStanding?: Maybe<PublicContributionStanding>;
   /** Display name */
   displayName?: Maybe<Scalars['String']['output']>;
   /** Number of followers */
@@ -11305,6 +12406,12 @@ export type Query = {
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
+  adminReferralAccounts: Array<ReferralAccount>;
+  adminReferralClaims: Array<AdminReferralClaim>;
+  adminReferralDeals: Array<ReferralDeal>;
+  adminReferralInviteBlocks: AdminReferralInviteBlocks;
+  adminReferralInviteEvents: Array<AdminReferralInviteEvent>;
+  adminReferralInvites: Array<AdminReferralInvite>;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
@@ -11346,6 +12453,13 @@ export type Query = {
    * null fields rather than throwing when the post is unavailable.
    */
   betaLinkPreview: BetaLinkPreview;
+  /** For admins. The longest waiting first, 20 at a time, at most 50. */
+  betaLinkReports: BetaLinkReviewPage;
+  /**
+   * Why a link came off, for whoever added it. Null unless this is a
+   * beta_link_taken_off notice of the climber who asks, and null once the link is back.
+   */
+  betaLinkTakenOffReason?: Maybe<BetaLinkReportReason>;
   /**
    * Get external (Instagram, TikTok) beta links for a climb.
    * Live-checks each post and omits any that have been deleted or made private.
@@ -11555,11 +12669,40 @@ export type Query = {
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
+  /**
+   * One video, as the lists give it: also your own that is not ready or is taken down.
+   * Null for any other that you can't watch, and that never says why.
+   */
+  climbVideo?: Maybe<ClimbVideo>;
   climbVideoAccess: ClimbVideoAccess;
+  /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
+  climbVideoBoards: ClimbVideoBoardChoices;
+  /**
+   * Videos on climbs of one type of board, for this viewer: what they haven't watched
+   * first. The order is made with the first page and stays as it was then. At most 20 at a
+   * time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+   * layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+   */
+  climbVideoFeed: ClimbVideoFeed;
+  climbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
+  /**
+   * The links of climbVideoPlayback to several videos, in the order asked for and each video
+   * once. One with nothing to watch is left out. More than 10 ids is an error.
+   */
+  climbVideoPlaybacks: Array<ClimbVideoPlaybackItem>;
+  /** For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100. */
+  climbVideoPostingStops: Array<ClimbVideoPostingStop>;
+  /** For admins. The longest waiting first, 20 at a time, at most 50. */
+  climbVideoReports: ClimbVideoReviewPage;
   /** Videos on a climb: your own that are not ready first, then the newest. At most 50. */
   climbVideos: Array<ClimbVideo>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never the admin
+   * who asks: a report about them waits for another one.
+   */
+  climberReports: ClimberReviewPage;
   /**
    * Everything Boardsesh sells a CNC build pack for, with prices and the
    * manufacturing choices each wall allows. Public: the configurator renders
@@ -11585,6 +12728,11 @@ export type Query = {
    * order, it never grants access to it. Requires authentication.
    */
   cncOrder?: Maybe<CncOrder>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a comment by
+   * the admin who asks: a report about one waits for another admin.
+   */
+  commentReports: CommentReviewPage;
   /** Get comments for an entity. */
   comments: CommentConnection;
   /** Get all community role assignments. */
@@ -11880,12 +13028,27 @@ export type Query = {
    * Requires authentication.
    */
   myBoards: UserBoardConnection;
+  /**
+   * The climbs on the caller's own Climb later list, newest save first. Every
+   * save is returned: a climber can hold at most 5,000. A climb they flashed or
+   * sent after saving it, at any angle, is left out, and so is one they can no
+   * longer read. Requires authentication.
+   */
+  myClimbLater: Array<ClimbLaterEntry>;
   /** The signed-in buyer's own orders, newest first. Requires authentication. */
   myCncOrders: Array<CncOrder>;
   /** The caller's own entries in a comp, in category order. Empty when signed out. */
   myCompEntries: Array<MyCompEntry>;
   /** The signed-in climber's connected apps, in every PARTNER_OAUTH_MODE. */
   myConnectedApps: ConnectedApps;
+  /**
+   * Your points history, grouped (period, climb, kind, taken back, reason).
+   * Only ever your own: there is no user argument. Null when signed out or while
+   * the contribution-points server flag is off. first is clamped to 1..50.
+   */
+  myContributionHistory?: Maybe<ContributionHistoryPage>;
+  /** Your contribution points. Null when signed out or while the contribution-points server flag is off. */
+  myContributionStanding?: Maybe<ContributionStanding>;
   myControllers: Array<ControllerInfo>;
   /**
    * Reports the viewer can act on: about boards they created, and routed to the
@@ -12066,6 +13229,8 @@ export type Query = {
    * thumbnails are already cached in our S3; no live IG/TikTok enrichment.
    */
   recentBetaLinks: Array<RecentBetaLink>;
+  referralDashboard: ReferralDashboard;
+  referralEligibility: ReferralEligibility;
   /**
    * A remix starting point: a climb on a spray wall with every hold it has since
    * lost stripped out of its frames.
@@ -12118,6 +13283,7 @@ export type Query = {
    * preferBoardType, then most saved. creators lists matching climbers.
    */
   searchPlaylists: SearchPlaylistsResult;
+  searchReferralCreators: Array<ReferralCreator>;
   /** Search for users by name or email. */
   searchUsers: UserSearchConnection;
   /**
@@ -12310,6 +13476,11 @@ export type Query = {
    * Optional layoutId/sizeId scope grades to the climbs of that layout/size via board_climbs.
    */
   syncClimbGrades: SyncResult;
+  /**
+   * Offline sync pull: the authenticated user's Climb later saves changed since
+   * the cursor, those of climbs sent since included. Same shape as syncFavorites.
+   */
+  syncClimbLater: SyncResult;
   /** Pull the signed-in climber's current votes, including withdrawn fields. */
   syncClimbOpinions: SyncResult;
   /**
@@ -12447,6 +13618,13 @@ export type Query = {
   userTicks: Array<Tick>;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
+  /**
+   * Whether we also keep how you watch them. Only with the history on, and with an Allow to
+   * analytics whose text said so.
+   */
+  videoWatchDetail: Scalars['Boolean']['output'];
+  /** Whether we remember which videos you watch. On until you switch it off. */
+  videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
   voteSummary: VoteSummary;
 };
@@ -12503,6 +13681,31 @@ export type QueryAdminPartnerAppsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryAdminReferralAccountsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralClaimsArgs = {
+  dealId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteBlocksArgs = {
+  inviterId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteEventsArgs = {
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInvitesArgs = {
+  inviterId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryAllUserPlaylistsArgs = {
   input: GetAllUserPlaylistsInput;
 };
@@ -12541,6 +13744,17 @@ export type QueryAutoApprovedGymClaimsArgs = {
 /** Root query type for all read operations. */
 export type QueryBetaLinkPreviewArgs = {
   link: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryBetaLinkReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryBetaLinkTakenOffReasonArgs = {
+  notificationUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -12779,14 +13993,58 @@ export type QueryClimbUpdateReceiptArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoBoardsArgs = {
+  alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoFeedArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  first?: InputMaybe<Scalars['Int']['input']>;
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryClimbVideoPlaybackArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoPlaybacksArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoPostingStopsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
 export type QueryClimbVideosArgs = {
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimberReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -12803,6 +14061,12 @@ export type QueryCncLayoutArgs = {
 /** Root query type for all read operations. */
 export type QueryCncOrderArgs = {
   licenceId: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryCommentReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -13093,6 +14357,12 @@ export type QueryMyCompEntriesArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyContributionHistoryArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryMyDirectoryReportsToReviewArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   includeResolved?: InputMaybe<Scalars['Boolean']['input']>;
@@ -13319,6 +14589,11 @@ export type QuerySearchPlaylistsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QuerySearchReferralCreatorsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QuerySearchUsersArgs = {
   input: SearchUsersInput;
 };
@@ -13511,6 +14786,12 @@ export type QuerySyncClimbGradesArgs = {
   sizeId?: InputMaybe<Scalars['Int']['input']>;
   snapshotClimbWatermark?: InputMaybe<SyncCursorInput>;
   sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QuerySyncClimbLaterArgs = {
+  cursor?: InputMaybe<SyncCursorInput>;
+  limit?: Scalars['Int']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13920,6 +15201,111 @@ export type RecordSessionWorkoutInput = {
   ticks: Array<SessionWorkoutTickInput>;
 };
 
+export type ReferralAccount = {
+  __typename?: 'ReferralAccount';
+  displayName?: Maybe<Scalars['String']['output']>;
+  email: Scalars['String']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralBonus = {
+  __typename?: 'ReferralBonus';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  occurrence: Scalars['Int']['output'];
+  paidAt?: Maybe<Scalars['String']['output']>;
+  reason?: Maybe<Scalars['String']['output']>;
+  reference?: Maybe<Scalars['String']['output']>;
+  ruleId: Scalars['ID']['output'];
+  status: Scalars['String']['output'];
+};
+
+export type ReferralCounts = {
+  __typename?: 'ReferralCounts';
+  activation?: Maybe<Scalars['Int']['output']>;
+  contributors?: Maybe<Scalars['Int']['output']>;
+  retention?: Maybe<Scalars['Int']['output']>;
+  signup: Scalars['Int']['output'];
+};
+
+export type ReferralCreator = {
+  __typename?: 'ReferralCreator';
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type ReferralDashboard = {
+  __typename?: 'ReferralDashboard';
+  celebrations: Scalars['Boolean']['output'];
+  /** Whether contributor points are on: show the Community builder bar and its footnote. */
+  contributorPoints: Scalars['Boolean']['output'];
+  counts: ReferralCounts;
+  deals: Array<ReferralDeal>;
+  name: Scalars['String']['output'];
+  reminders: Scalars['Boolean']['output'];
+  username?: Maybe<Scalars['String']['output']>;
+};
+
+export type ReferralDeal = {
+  __typename?: 'ReferralDeal';
+  bonuses: Array<ReferralBonus>;
+  budgetCents: Scalars['Int']['output'];
+  counts: ReferralCounts;
+  currency: Scalars['String']['output'];
+  endsAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  needsReview: Scalars['Int']['output'];
+  rules: Array<ReferralRule>;
+  startsAt: Scalars['String']['output'];
+  status: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralDealInput = {
+  applePageId?: InputMaybe<Scalars['String']['input']>;
+  budgetCents: Scalars['Int']['input'];
+  currency: Scalars['String']['input'];
+  instagram: Scalars['String']['input'];
+  rules: Array<ReferralRuleInput>;
+  shortName?: InputMaybe<Scalars['String']['input']>;
+  startsAt: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+export type ReferralEligibility = {
+  __typename?: 'ReferralEligibility';
+  canClaim: Scalars['Boolean']['output'];
+  deadline: Scalars['String']['output'];
+  dismissed: Scalars['Boolean']['output'];
+};
+
+export type ReferralReviewInput = {
+  bonusId: Scalars['ID']['input'];
+  paidAt?: InputMaybe<Scalars['String']['input']>;
+  reason?: InputMaybe<Scalars['String']['input']>;
+  reference?: InputMaybe<Scalars['String']['input']>;
+  status: Scalars['String']['input'];
+};
+
+export type ReferralRule = {
+  __typename?: 'ReferralRule';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  repeats: Scalars['Int']['output'];
+  target: Scalars['String']['output'];
+  threshold: Scalars['Int']['output'];
+};
+
+export type ReferralRuleInput = {
+  amountCents: Scalars['Int']['input'];
+  repeats: Scalars['Int']['input'];
+  target: Scalars['String']['input'];
+  threshold: Scalars['Int']['input'];
+};
+
 export type RegisterControllerInput = {
   boardName: Scalars['String']['input'];
   layoutId: Scalars['Int']['input'];
@@ -13963,6 +15349,20 @@ export type RemoveClimbFromPlaylistInput = {
   climbUuid: Scalars['String']['input'];
   /** Playlist ID */
   playlistId: Scalars['ID']['input'];
+};
+
+/** Input for taking a climb off the Climb later list (idempotent, sync-safe). */
+export type RemoveClimbLaterInput = {
+  /** Board type of the climb */
+  boardType: Scalars['String']['input'];
+  /** Climb UUID to remove. Every duplicate of the climb goes with it. */
+  climbUuid: Scalars['String']['input'];
+  /**
+   * The savedAt of the save being removed, ISO-8601: what was read from the list,
+   * not the time of the tap. A save made later, on another phone, then stays.
+   * Omitted removes the climb whenever it was saved.
+   */
+  savedAt?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Input for removing a climb from favorites (idempotent, sync-safe). */
@@ -14018,6 +15418,17 @@ export type ReorderPlaylistClimbInput = {
   newIndex: Scalars['Int']['input'];
   /** Playlist ID */
   playlistId: Scalars['ID']['input'];
+};
+
+export type ReportBetaLinkInput = {
+  boardType: Scalars['String']['input'];
+  /** The one in the BetaLink itself. The climb on screen can have another. */
+  climbUuid: Scalars['String']['input'];
+  /** Any spelling of the address will do, such as the one in the BetaLink. */
+  link: Scalars['String']['input'];
+  /** At most 500 characters, and at least 10 for OTHER. */
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: BetaLinkReportReason;
 };
 
 export type ReportBoardInput = {
@@ -14139,6 +15550,16 @@ export type RequestSprayWallDetectionInput = {
 export type ResetSprayWallInput = {
   /** The published, live wall to replace. */
   wallUuid: Scalars['ID']['input'];
+};
+
+export type ResolveBetaLinkReportsInput = {
+  boardType: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+  decision: BetaLinkDecision;
+  link: Scalars['String']['input'];
+  /** For TAKE_OFF. Left out, it is the gravest of the reports that the admin saw. */
+  reason?: InputMaybe<BetaLinkReportReason>;
+  upTo: Scalars['ID']['input'];
 };
 
 /**
@@ -15432,6 +16853,11 @@ export type SetAnalyticsConsentInput = {
    * back and nothing is written. Omitted or false keeps a denial unconditional.
    */
   conditional?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * The CONSENT_COPY_VERSION of the text a grant answered. Leave it out where that text
+   * wasn't shown: the grant then doesn't cover what only a newer text names.
+   */
+  copyVersion?: InputMaybe<Scalars['Int']['input']>;
   /** web, ios or android. */
   source: Scalars['String']['input'];
   /** The CONSENT_VERSION the client asked under. A positive integer. */
@@ -15870,6 +17296,9 @@ export type SmartPlaylistResult = {
  * - MOST_REPEATED: climbs the user has logged the most attempts on
  * - PROJECTS: climbs with the most attempts that have never been sent
  * - LIKED_CLIMBS: climbs the user has favourited
+ * - CLIMB_LATER: climbs the user saved for later and has not flashed or sent
+ *   since. Private to that user: anyone else gets an empty list. It is never in
+ *   mySmartPlaylistCounts, since apps from before it cannot read the value.
  *
  * Recommendations (ranked within climbs that fit the user's biggest board,
  * excluding ones they've already sent):
@@ -15879,6 +17308,7 @@ export type SmartPlaylistResult = {
  * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
  */
 export type SmartPlaylistType =
+  | 'CLIMB_LATER'
   | 'CREATED_CLIMBS'
   | 'FIVE_STARS'
   | 'LIKED_CLIMBS'
@@ -15892,6 +17322,13 @@ export type SmartPlaylistType =
 export type SocialEntityType =
   | 'board'
   | 'climb'
+  /**
+   * A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+   * replies to those but not to a reply. addComment and updateComment on one can fail with
+   * CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+   * again) and CLIMB_VIDEO_POSTING_STOPPED.
+   */
+  | 'climb_video'
   | 'comment'
   | 'gym'
   | 'playlist_climb'
@@ -18004,7 +19441,7 @@ export type VoteInput = {
   entityId: Scalars['String']['input'];
   /** Entity type to vote on */
   entityType: SocialEntityType;
-  /** Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it. */
+  /** Use +1 to like a session, a tick or a video. Other entities accept +1 or -1. Repeat a vote to remove it. */
   value: Scalars['Int']['input'];
 };
 
@@ -18864,6 +20301,76 @@ export type ExchangeAppleAdsAttributionMutation = {
   };
 };
 
+export type ReportBetaLinkMutationVariables = Exact<{
+  input: ReportBetaLinkInput;
+}>;
+
+export type ReportBetaLinkMutation = { __typename?: 'Mutation'; reportBetaLink: boolean };
+
+export type BetaLinkReportsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type BetaLinkReportsQuery = {
+  __typename?: 'Query';
+  betaLinkReports: {
+    __typename?: 'BetaLinkReviewPage';
+    nextCursor?: string | null;
+    totalCount: number;
+    items: Array<{
+      __typename?: 'BetaLinkReviewItem';
+      id: string;
+      boardType: string;
+      climbUuid: string;
+      climbName?: string | null;
+      link: string;
+      thumbnail?: string | null;
+      postedBy?: string | null;
+      isOnClimb: boolean;
+      waitingReports: number;
+      waitingSince: string;
+      upTo: string;
+      addedBy?: {
+        __typename?: 'ClimbVideoClimber';
+        id: string;
+        displayName?: string | null;
+        avatarUrl?: string | null;
+      } | null;
+      reports: Array<{
+        __typename?: 'BetaLinkReport';
+        id: string;
+        reason: BetaLinkReportReason;
+        note?: string | null;
+        createdAt: string;
+        outcome?: BetaLinkDecision | null;
+        resolvedAt?: string | null;
+        reporter?: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        } | null;
+      }>;
+    }>;
+  };
+};
+
+export type ResolveBetaLinkReportsMutationVariables = Exact<{
+  input: ResolveBetaLinkReportsInput;
+}>;
+
+export type ResolveBetaLinkReportsMutation = { __typename?: 'Mutation'; resolveBetaLinkReports: boolean };
+
+export type BetaLinkTakenOffReasonQueryVariables = Exact<{
+  notificationUuid: Scalars['ID']['input'];
+}>;
+
+export type BetaLinkTakenOffReasonQuery = {
+  __typename?: 'Query';
+  betaLinkTakenOffReason?: BetaLinkReportReason | null;
+};
+
 export type GetBetaLinksQueryVariables = Exact<{
   boardType: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
@@ -19059,6 +20566,38 @@ export type BoardseshGradesForAnglesQuery = {
   }>;
 };
 
+export type MyClimbLaterQueryVariables = Exact<{ [key: string]: never }>;
+
+export type MyClimbLaterQuery = {
+  __typename?: 'Query';
+  myClimbLater: Array<{
+    __typename?: 'ClimbLaterEntry';
+    boardType: string;
+    climbUuid: string;
+    angle?: number | null;
+    isMirror: boolean;
+    savedAt: string;
+  }>;
+};
+
+export type AddClimbLaterMutationVariables = Exact<{
+  input: AddClimbLaterInput;
+}>;
+
+export type AddClimbLaterMutation = { __typename?: 'Mutation'; addClimbLater: boolean };
+
+export type RemoveClimbLaterMutationVariables = Exact<{
+  input: RemoveClimbLaterInput;
+}>;
+
+export type RemoveClimbLaterMutation = { __typename?: 'Mutation'; removeClimbLater: boolean };
+
+export type ClearClimbLaterMutationVariables = Exact<{
+  savedBefore: Scalars['String']['input'];
+}>;
+
+export type ClearClimbLaterMutation = { __typename?: 'Mutation'; clearClimbLater: number };
+
 export type GetClimbLogsQueryVariables = Exact<{
   input: ClimbLogsInput;
 }>;
@@ -19209,11 +20748,203 @@ export type ClimbStatsHistoryQuery = {
   }>;
 };
 
+export type ClimbVideoNotificationSettingsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type ClimbVideoNotificationSettingsQuery = {
+  __typename?: 'Query';
+  climbVideoNotificationSettings: {
+    __typename?: 'ClimbVideoNotificationSettings';
+    likes: boolean;
+    comments: boolean;
+    commentPushes: boolean;
+  };
+};
+
+export type SetClimbVideoNotificationSettingsMutationVariables = Exact<{
+  input: ClimbVideoNotificationSettingsInput;
+}>;
+
+export type SetClimbVideoNotificationSettingsMutation = {
+  __typename?: 'Mutation';
+  setClimbVideoNotificationSettings: {
+    __typename?: 'ClimbVideoNotificationSettings';
+    likes: boolean;
+    comments: boolean;
+    commentPushes: boolean;
+  };
+};
+
+export type ReportClimbVideoMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  reason: ClimbVideoReportReason;
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ReportClimbVideoMutation = { __typename?: 'Mutation'; reportClimbVideo: boolean };
+
+export type AppealClimbVideoMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type AppealClimbVideoMutation = { __typename?: 'Mutation'; appealClimbVideo: boolean };
+
+export type RemoveClimbVideoFromWallMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type RemoveClimbVideoFromWallMutation = { __typename?: 'Mutation'; removeClimbVideoFromWall: boolean };
+
+export type ClimbVideoReportsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ClimbVideoReportsQuery = {
+  __typename?: 'Query';
+  climbVideoReports: {
+    __typename?: 'ClimbVideoReviewPage';
+    nextCursor?: string | null;
+    totalCount: number;
+    items: Array<{
+      __typename?: 'ClimbVideoReviewItem';
+      revision: number;
+      waitingSince: string;
+      waitingReports: number;
+      appealNote?: string | null;
+      postingStopped: boolean;
+      video: {
+        __typename?: 'ClimbVideo';
+        id: string;
+        boardName: string;
+        climbUuid: string;
+        climbName?: string | null;
+        layoutId?: number | null;
+        difficulty?: string | null;
+        angle: number;
+        isMirror: boolean;
+        state: ClimbVideoState;
+        failure?: ClimbVideoFailure | null;
+        isMine: boolean;
+        postedAt: string;
+        durationMs?: number | null;
+        width?: number | null;
+        height?: number | null;
+        hasAudio?: boolean | null;
+        posterUrl?: string | null;
+        removedReason?: ClimbVideoRemovedReason | null;
+        removedUntil?: string | null;
+        appeal?: ClimbVideoAppeal | null;
+        namesLostBoard: boolean;
+        likeCount: number;
+        viewerLiked: boolean;
+        commentCount: number;
+        climber: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        };
+        board?: {
+          __typename?: 'ClimbVideoBoard';
+          uuid: string;
+          name: string;
+          gymUuid?: string | null;
+          gymName?: string | null;
+          seenBy?: ClimbVideoBoardViewers | null;
+        } | null;
+      };
+      playback?: {
+        __typename?: 'ClimbVideoPlayback';
+        hlsUrl: string;
+        mp4Url: string;
+        posterUrl: string;
+        expiresAt: string;
+      } | null;
+      reports: Array<{
+        __typename?: 'ClimbVideoReport';
+        id: string;
+        reason: ClimbVideoReportReason;
+        note?: string | null;
+        hidVideo: boolean;
+        createdAt: string;
+        outcome?: ClimbVideoDecision | null;
+        resolvedAt?: string | null;
+        reporter?: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        } | null;
+      }>;
+    }>;
+  };
+};
+
+export type ResolveClimbVideoReportsMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  decision: ClimbVideoDecision;
+  revision: Scalars['Int']['input'];
+  reason?: InputMaybe<ClimbVideoReportReason>;
+}>;
+
+export type ResolveClimbVideoReportsMutation = { __typename?: 'Mutation'; resolveClimbVideoReports: boolean };
+
+export type ClimbVideoPostingStopsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type ClimbVideoPostingStopsQuery = {
+  __typename?: 'Query';
+  climbVideoPostingStops: Array<{
+    __typename?: 'ClimbVideoPostingStop';
+    stoppedAt: string;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+  }>;
+};
+
+export type SetClimbVideoPostingMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  allowed: Scalars['Boolean']['input'];
+}>;
+
+export type SetClimbVideoPostingMutation = { __typename?: 'Mutation'; setClimbVideoPosting: boolean };
+
+export type SaveClimbVideoWatchesMutationVariables = Exact<{
+  watches: Array<ClimbVideoWatchInput> | ClimbVideoWatchInput;
+  sentAt: Scalars['String']['input'];
+}>;
+
+export type SaveClimbVideoWatchesMutation = { __typename?: 'Mutation'; saveClimbVideoWatches: boolean };
+
+export type VideoWatchHistoryQueryVariables = Exact<{ [key: string]: never }>;
+
+export type VideoWatchHistoryQuery = { __typename?: 'Query'; videoWatchHistory: boolean; videoWatchDetail: boolean };
+
+export type SetVideoWatchHistoryMutationVariables = Exact<{
+  enabled: Scalars['Boolean']['input'];
+}>;
+
+export type SetVideoWatchHistoryMutation = { __typename?: 'Mutation'; setVideoWatchHistory: boolean };
+
+export type ClearClimbVideoWatchesMutationVariables = Exact<{ [key: string]: never }>;
+
+export type ClearClimbVideoWatchesMutation = { __typename?: 'Mutation'; clearClimbVideoWatches: boolean };
+
 export type ClimbVideoAccessQueryVariables = Exact<{ [key: string]: never }>;
 
 export type ClimbVideoAccessQuery = {
   __typename?: 'Query';
-  climbVideoAccess: { __typename?: 'ClimbVideoAccess'; canPost: boolean; canWatch: boolean };
+  climbVideoAccess: {
+    __typename?: 'ClimbVideoAccess';
+    canPost: boolean;
+    canWatch: boolean;
+    commentsOpen: boolean;
+    postingStopped: boolean;
+    rulesAccepted: boolean;
+    rulesVersion: number;
+  };
 };
 
 export type ClimbVideoFieldsFragment = {
@@ -19222,6 +20953,7 @@ export type ClimbVideoFieldsFragment = {
   boardName: string;
   climbUuid: string;
   climbName?: string | null;
+  layoutId?: number | null;
   difficulty?: string | null;
   angle: number;
   isMirror: boolean;
@@ -19234,7 +20966,22 @@ export type ClimbVideoFieldsFragment = {
   height?: number | null;
   hasAudio?: boolean | null;
   posterUrl?: string | null;
+  removedReason?: ClimbVideoRemovedReason | null;
+  removedUntil?: string | null;
+  appeal?: ClimbVideoAppeal | null;
+  namesLostBoard: boolean;
+  likeCount: number;
+  viewerLiked: boolean;
+  commentCount: number;
   climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+  board?: {
+    __typename?: 'ClimbVideoBoard';
+    uuid: string;
+    name: string;
+    gymUuid?: string | null;
+    gymName?: string | null;
+    seenBy?: ClimbVideoBoardViewers | null;
+  } | null;
 };
 
 export type ClimbVideosQueryVariables = Exact<{
@@ -19250,6 +20997,7 @@ export type ClimbVideosQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
     isMirror: boolean;
@@ -19262,7 +21010,22 @@ export type ClimbVideosQuery = {
     height?: number | null;
     hasAudio?: boolean | null;
     posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
+    commentCount: number;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    board?: {
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    } | null;
   }>;
 };
 
@@ -19280,6 +21043,7 @@ export type UserVideosQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
     isMirror: boolean;
@@ -19292,8 +21056,130 @@ export type UserVideosQuery = {
     height?: number | null;
     hasAudio?: boolean | null;
     posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
+    commentCount: number;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    board?: {
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    } | null;
   }>;
+};
+
+export type ClimbVideoQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type ClimbVideoQuery = {
+  __typename?: 'Query';
+  climbVideo?: {
+    __typename?: 'ClimbVideo';
+    id: string;
+    boardName: string;
+    climbUuid: string;
+    climbName?: string | null;
+    layoutId?: number | null;
+    difficulty?: string | null;
+    angle: number;
+    isMirror: boolean;
+    state: ClimbVideoState;
+    failure?: ClimbVideoFailure | null;
+    isMine: boolean;
+    postedAt: string;
+    durationMs?: number | null;
+    width?: number | null;
+    height?: number | null;
+    hasAudio?: boolean | null;
+    posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
+    commentCount: number;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    board?: {
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    } | null;
+  } | null;
+};
+
+export type ClimbVideoFeedQueryVariables = Exact<{
+  boardName: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+  angle: Scalars['Int']['input'];
+  first?: InputMaybe<Scalars['Int']['input']>;
+  after?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ClimbVideoFeedQuery = {
+  __typename?: 'Query';
+  climbVideoFeed: {
+    __typename?: 'ClimbVideoFeed';
+    endCursor?: string | null;
+    hasMore: boolean;
+    openForHome: boolean;
+    items: Array<{
+      __typename?: 'ClimbVideoFeedItem';
+      reason: ClimbVideoFeedReason;
+      video: {
+        __typename?: 'ClimbVideo';
+        id: string;
+        boardName: string;
+        climbUuid: string;
+        climbName?: string | null;
+        layoutId?: number | null;
+        difficulty?: string | null;
+        angle: number;
+        isMirror: boolean;
+        state: ClimbVideoState;
+        failure?: ClimbVideoFailure | null;
+        isMine: boolean;
+        postedAt: string;
+        durationMs?: number | null;
+        width?: number | null;
+        height?: number | null;
+        hasAudio?: boolean | null;
+        posterUrl?: string | null;
+        removedReason?: ClimbVideoRemovedReason | null;
+        removedUntil?: string | null;
+        appeal?: ClimbVideoAppeal | null;
+        namesLostBoard: boolean;
+        likeCount: number;
+        viewerLiked: boolean;
+        commentCount: number;
+        climber: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        };
+        board?: {
+          __typename?: 'ClimbVideoBoard';
+          uuid: string;
+          name: string;
+          gymUuid?: string | null;
+          gymName?: string | null;
+          seenBy?: ClimbVideoBoardViewers | null;
+        } | null;
+      };
+    }>;
+  };
 };
 
 export type ClimbVideoPlaybackQueryVariables = Exact<{
@@ -19311,6 +21197,25 @@ export type ClimbVideoPlaybackQuery = {
   };
 };
 
+export type ClimbVideoPlaybacksQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+export type ClimbVideoPlaybacksQuery = {
+  __typename?: 'Query';
+  climbVideoPlaybacks: Array<{
+    __typename?: 'ClimbVideoPlaybackItem';
+    id: string;
+    playback: {
+      __typename?: 'ClimbVideoPlayback';
+      hlsUrl: string;
+      mp4Url: string;
+      posterUrl: string;
+      expiresAt: string;
+    };
+  }>;
+};
+
 export type PostClimbVideoMutationVariables = Exact<{
   input: PostClimbVideoInput;
 }>;
@@ -19321,17 +21226,214 @@ export type PostClimbVideoMutation = {
     __typename?: 'ClimbVideoUpload';
     id: string;
     state: ClimbVideoState;
+    failure?: ClimbVideoFailure | null;
     partSize: number;
     urls: Array<string>;
     uploadedParts: Array<number>;
   };
 };
 
+export type AcceptClimbVideoRulesMutationVariables = Exact<{
+  version: Scalars['Int']['input'];
+}>;
+
+export type AcceptClimbVideoRulesMutation = { __typename?: 'Mutation'; acceptClimbVideoRules: boolean };
+
 export type DeleteClimbVideoMutationVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 export type DeleteClimbVideoMutation = { __typename?: 'Mutation'; deleteClimbVideo: boolean };
+
+export type RemoveCommentFromClimbVideoMutationVariables = Exact<{
+  commentUuid: Scalars['ID']['input'];
+}>;
+
+export type RemoveCommentFromClimbVideoMutation = { __typename?: 'Mutation'; removeCommentFromClimbVideo: boolean };
+
+export type ClimbVideoBoardsQueryVariables = Exact<{
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+  alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+export type ClimbVideoBoardsQuery = {
+  __typename?: 'Query';
+  climbVideoBoards: {
+    __typename?: 'ClimbVideoBoardChoices';
+    loggedOnUuid?: string | null;
+    boards: Array<{
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    }>;
+  };
+};
+
+export type SetClimbVideoBoardMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+}>;
+
+export type SetClimbVideoBoardMutation = {
+  __typename?: 'Mutation';
+  setClimbVideoBoard: {
+    __typename?: 'ClimbVideo';
+    id: string;
+    boardName: string;
+    climbUuid: string;
+    climbName?: string | null;
+    layoutId?: number | null;
+    difficulty?: string | null;
+    angle: number;
+    isMirror: boolean;
+    state: ClimbVideoState;
+    failure?: ClimbVideoFailure | null;
+    isMine: boolean;
+    postedAt: string;
+    durationMs?: number | null;
+    width?: number | null;
+    height?: number | null;
+    hasAudio?: boolean | null;
+    posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
+    commentCount: number;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    board?: {
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    } | null;
+  };
+};
+
+export type ReportClimberMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  reason: ClimberReportReason;
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ReportClimberMutation = { __typename?: 'Mutation'; reportClimber: boolean };
+
+export type ClimberReportsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ClimberReportsQuery = {
+  __typename?: 'Query';
+  climberReports: {
+    __typename?: 'ClimberReviewPage';
+    nextCursor?: string | null;
+    totalCount: number;
+    items: Array<{
+      __typename?: 'ClimberReviewItem';
+      waitingReports: number;
+      waitingSince: string;
+      upTo: string;
+      postingStopped: boolean;
+      climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+      reports: Array<{
+        __typename?: 'ClimberReport';
+        id: string;
+        reason: ClimberReportReason;
+        note?: string | null;
+        nameThen?: string | null;
+        pictureChanged: boolean;
+        createdAt: string;
+        outcome?: ClimberReportDecision | null;
+        adminNote?: string | null;
+        resolvedAt?: string | null;
+        reporter?: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        } | null;
+      }>;
+    }>;
+  };
+};
+
+export type ResolveClimberReportsMutationVariables = Exact<{
+  climberId: Scalars['ID']['input'];
+  decision: ClimberReportDecision;
+  upTo: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ResolveClimberReportsMutation = { __typename?: 'Mutation'; resolveClimberReports: boolean };
+
+export type ReportCommentMutationVariables = Exact<{
+  commentUuid: Scalars['ID']['input'];
+  reason: CommentReportReason;
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ReportCommentMutation = { __typename?: 'Mutation'; reportComment: boolean };
+
+export type CommentReportsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type CommentReportsQuery = {
+  __typename?: 'Query';
+  commentReports: {
+    __typename?: 'CommentReviewPage';
+    nextCursor?: string | null;
+    totalCount: number;
+    items: Array<{
+      __typename?: 'CommentReviewItem';
+      commentUuid: string;
+      entityType: SocialEntityType;
+      entityId: string;
+      body?: string | null;
+      repliesTo?: string | null;
+      commentedAt?: string | null;
+      waitingReports: number;
+      waitingSince: string;
+      upTo: string;
+      postingStopped: boolean;
+      author: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+      reports: Array<{
+        __typename?: 'CommentReport';
+        id: string;
+        reason: CommentReportReason;
+        note?: string | null;
+        bodyThen?: string | null;
+        createdAt: string;
+        outcome?: CommentReportDecision | null;
+        resolvedAt?: string | null;
+        reporter?: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        } | null;
+      }>;
+    }>;
+  };
+};
+
+export type ResolveCommentReportsMutationVariables = Exact<{
+  commentUuid: Scalars['ID']['input'];
+  decision: CommentReportDecision;
+  upTo: Scalars['ID']['input'];
+}>;
+
+export type ResolveCommentReportsMutation = { __typename?: 'Mutation'; resolveCommentReports: boolean };
 
 export type GetGlobalCommentFeedQueryVariables = Exact<{
   input?: InputMaybe<GlobalCommentFeedInput>;
@@ -19615,6 +21717,60 @@ export type DisconnectAppMutationVariables = Exact<{
 }>;
 
 export type DisconnectAppMutation = { __typename?: 'Mutation'; disconnectApp: boolean };
+
+export type GetMyContributionStandingQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetMyContributionStandingQuery = {
+  __typename?: 'Query';
+  myContributionStanding?: {
+    __typename?: 'ContributionStanding';
+    lifetimePoints: number;
+    climbingPoints: number;
+    settingPoints: number;
+    helpPoints: number;
+    communityPoints: number;
+    pointsThisMonth: number;
+    rung?: number | null;
+    rungFloor?: number | null;
+    nextRungAt: number;
+    shownOnProfile: boolean;
+  } | null;
+};
+
+export type GetMyContributionHistoryQueryVariables = Exact<{
+  first?: InputMaybe<Scalars['Int']['input']>;
+  after?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type GetMyContributionHistoryQuery = {
+  __typename?: 'Query';
+  myContributionHistory?: {
+    __typename?: 'ContributionHistoryPage';
+    cursor?: string | null;
+    hasMore: boolean;
+    groups: Array<{
+      __typename?: 'ContributionHistoryGroup';
+      period: string;
+      periodKind: ContributionHistoryPeriodKind;
+      kind: ContributionKindGroup;
+      unreadableClimb: boolean;
+      boardType?: string | null;
+      angle?: number | null;
+      count: number;
+      points: number;
+      revoked: boolean;
+      revokeReason?: ContributionHistoryReason | null;
+      climb?: {
+        __typename?: 'ContributionClimbSummary';
+        uuid: string;
+        boardType: string;
+        name?: string | null;
+        frames?: string | null;
+        layoutId: number;
+      } | null;
+    }>;
+  } | null;
+};
 
 export type CreateSessionMutationVariables = Exact<{
   input: CreateSessionInput;
@@ -20099,83 +22255,6 @@ export type HoldHeatmapQuery = {
     averageDifficulty?: number | null;
   }>;
 };
-
-export type HostedBetaEnabledQueryVariables = Exact<{ [key: string]: never }>;
-
-export type HostedBetaEnabledQuery = { __typename?: 'Query'; hostedBetaEnabled: boolean };
-
-export type HostedBetaVideosQueryVariables = Exact<{
-  boardName: Scalars['String']['input'];
-  climbUuid: Scalars['String']['input'];
-}>;
-
-export type HostedBetaVideosQuery = {
-  __typename?: 'Query';
-  hostedBetaVideos: Array<{
-    __typename?: 'HostedBetaVideo';
-    id: string;
-    status: string;
-    createdAt: string;
-    angle: number;
-    isMirror: boolean;
-    bytes: number;
-  }>;
-};
-
-export type MyHostedBetaVideosQueryVariables = Exact<{ [key: string]: never }>;
-
-export type MyHostedBetaVideosQuery = {
-  __typename?: 'Query';
-  myHostedBetaVideos: Array<{
-    __typename?: 'HostedBetaVideo';
-    id: string;
-    status: string;
-    createdAt: string;
-    angle: number;
-    isMirror: boolean;
-    bytes: number;
-  }>;
-};
-
-export type HostedBetaPlaybackQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-export type HostedBetaPlaybackQuery = {
-  __typename?: 'Query';
-  hostedBetaPlayback: { __typename?: 'HostedBetaPlayback'; url: string };
-};
-
-export type BeginHostedBetaUploadMutationVariables = Exact<{
-  input: BeginHostedBetaUploadInput;
-}>;
-
-export type BeginHostedBetaUploadMutation = {
-  __typename?: 'Mutation';
-  beginHostedBetaUpload: { __typename?: 'HostedBetaUpload'; id: string; partSize: number; urls: Array<string> };
-};
-
-export type ResumeHostedBetaUploadMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-export type ResumeHostedBetaUploadMutation = {
-  __typename?: 'Mutation';
-  resumeHostedBetaUpload: { __typename?: 'HostedBetaUpload'; id: string; partSize: number; urls: Array<string> };
-};
-
-export type FinishHostedBetaUploadMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  etags: Array<Scalars['String']['input']> | Scalars['String']['input'];
-}>;
-
-export type FinishHostedBetaUploadMutation = { __typename?: 'Mutation'; finishHostedBetaUpload: boolean };
-
-export type DeleteHostedBetaVideoMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-export type DeleteHostedBetaVideoMutation = { __typename?: 'Mutation'; deleteHostedBetaVideo: boolean };
 
 export type CreateInstagramArtworkMutationVariables = Exact<{
   input: InstagramArtworkInput;
@@ -20996,6 +23075,8 @@ export type GetGroupedNotificationsQuery = {
       sprayWallUuid?: string | null;
       sprayVersionId?: string | null;
       sprayResetOfWallUuid?: string | null;
+      commentUuid?: string | null;
+      parentCommentUuid?: string | null;
       isRead: boolean;
       createdAt: string;
       actors: Array<{
@@ -22996,6 +25077,25 @@ export type PublicClimbRelatedContentQuery = {
   };
 };
 
+export type GetPublicProfileQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+}>;
+
+export type GetPublicProfileQuery = {
+  __typename?: 'Query';
+  publicProfile?: {
+    __typename?: 'PublicUserProfile';
+    id: string;
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    instagramUrl?: string | null;
+    followerCount: number;
+    followingCount: number;
+    isFollowedByMe: boolean;
+    contributionStanding?: { __typename?: 'PublicContributionStanding'; rung: number; lifetimePoints: number } | null;
+  } | null;
+};
+
 export type QaPreviewsQueryVariables = Exact<{
   prNumbers: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
   includeBuilding?: InputMaybe<Scalars['Boolean']['input']>;
@@ -23190,24 +25290,6 @@ export type UnfollowUserMutationVariables = Exact<{
 }>;
 
 export type UnfollowUserMutation = { __typename?: 'Mutation'; unfollowUser: boolean };
-
-export type GetPublicProfileQueryVariables = Exact<{
-  userId: Scalars['ID']['input'];
-}>;
-
-export type GetPublicProfileQuery = {
-  __typename?: 'Query';
-  publicProfile?: {
-    __typename?: 'PublicUserProfile';
-    id: string;
-    displayName?: string | null;
-    avatarUrl?: string | null;
-    instagramUrl?: string | null;
-    followerCount: number;
-    followingCount: number;
-    isFollowedByMe: boolean;
-  } | null;
-};
 
 export type GetFollowersQueryVariables = Exact<{
   input: FollowListInput;
@@ -24482,6 +26564,7 @@ export const ClimbVideoFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -24506,6 +26589,27 @@ export const ClimbVideoFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'height' } },
           { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
           { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -26158,6 +28262,220 @@ export const ExchangeAppleAdsAttributionDocument = {
     },
   ],
 } as unknown as DocumentNode<ExchangeAppleAdsAttributionMutation, ExchangeAppleAdsAttributionMutationVariables>;
+export const ReportBetaLinkDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportBetaLink' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ReportBetaLinkInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportBetaLink' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportBetaLinkMutation, ReportBetaLinkMutationVariables>;
+export const BetaLinkReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'BetaLinkReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'betaLinkReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'cursor' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'link' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'thumbnail' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'postedBy' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'addedBy' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isOnClimb' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'reports' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'note' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'reporter' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'outcome' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'resolvedAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingReports' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingSince' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'upTo' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<BetaLinkReportsQuery, BetaLinkReportsQueryVariables>;
+export const ResolveBetaLinkReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ResolveBetaLinkReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ResolveBetaLinkReportsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'resolveBetaLinkReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ResolveBetaLinkReportsMutation, ResolveBetaLinkReportsMutationVariables>;
+export const BetaLinkTakenOffReasonDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'BetaLinkTakenOffReason' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'notificationUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'betaLinkTakenOffReason' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'notificationUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'notificationUuid' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<BetaLinkTakenOffReasonQuery, BetaLinkTakenOffReasonQueryVariables>;
 export const GetBetaLinksDocument = {
   kind: 'Document',
   definitions: [
@@ -26689,6 +29007,140 @@ export const BoardseshGradesForAnglesDocument = {
     },
   ],
 } as unknown as DocumentNode<BoardseshGradesForAnglesQuery, BoardseshGradesForAnglesQueryVariables>;
+export const MyClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'MyClimbLater' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myClimbLater' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'savedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MyClimbLaterQuery, MyClimbLaterQueryVariables>;
+export const AddClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AddClimbLater' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'AddClimbLaterInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'addClimbLater' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AddClimbLaterMutation, AddClimbLaterMutationVariables>;
+export const RemoveClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RemoveClimbLater' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'RemoveClimbLaterInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'removeClimbLater' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RemoveClimbLaterMutation, RemoveClimbLaterMutationVariables>;
+export const ClearClimbLaterDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ClearClimbLater' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'savedBefore' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'clearClimbLater' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'savedBefore' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'savedBefore' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClearClimbLaterMutation, ClearClimbLaterMutationVariables>;
 export const GetClimbLogsDocument = {
   kind: 'Document',
   definitions: [
@@ -27055,6 +29507,671 @@ export const ClimbStatsHistoryDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbStatsHistoryQuery, ClimbStatsHistoryQueryVariables>;
+export const ClimbVideoNotificationSettingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoNotificationSettings' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoNotificationSettings' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'likes' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'comments' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentPushes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoNotificationSettingsQuery, ClimbVideoNotificationSettingsQueryVariables>;
+export const SetClimbVideoNotificationSettingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoNotificationSettings' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoNotificationSettingsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoNotificationSettings' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'likes' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'comments' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentPushes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  SetClimbVideoNotificationSettingsMutation,
+  SetClimbVideoNotificationSettingsMutationVariables
+>;
+export const ReportClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoReportReason' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportClimbVideoMutation, ReportClimbVideoMutationVariables>;
+export const AppealClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AppealClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'appealClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AppealClimbVideoMutation, AppealClimbVideoMutationVariables>;
+export const RemoveClimbVideoFromWallDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RemoveClimbVideoFromWall' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'removeClimbVideoFromWall' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RemoveClimbVideoFromWallMutation, RemoveClimbVideoFromWallMutationVariables>;
+export const ClimbVideoReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'cursor' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'video' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'playback' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'hlsUrl' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'mp4Url' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'expiresAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revision' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingSince' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'reports' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'note' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'reporter' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'hidVideo' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'outcome' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'resolvedAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingReports' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'appealNote' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoReportsQuery, ClimbVideoReportsQueryVariables>;
+export const ResolveClimbVideoReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ResolveClimbVideoReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoDecision' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'revision' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoReportReason' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'resolveClimbVideoReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'decision' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'revision' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'revision' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ResolveClimbVideoReportsMutation, ResolveClimbVideoReportsMutationVariables>;
+export const ClimbVideoPostingStopsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoPostingStops' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'offset' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoPostingStops' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'offset' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'offset' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climber' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'stoppedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoPostingStopsQuery, ClimbVideoPostingStopsQueryVariables>;
+export const SetClimbVideoPostingDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoPosting' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'allowed' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Boolean' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoPosting' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'allowed' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'allowed' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SetClimbVideoPostingMutation, SetClimbVideoPostingMutationVariables>;
+export const SaveClimbVideoWatchesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SaveClimbVideoWatches' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'watches' } },
+          type: {
+            kind: 'NonNullType',
+            type: {
+              kind: 'ListType',
+              type: {
+                kind: 'NonNullType',
+                type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoWatchInput' } },
+              },
+            },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sentAt' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'saveClimbVideoWatches' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'watches' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'watches' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sentAt' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sentAt' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SaveClimbVideoWatchesMutation, SaveClimbVideoWatchesMutationVariables>;
+export const VideoWatchHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'VideoWatchHistory' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'videoWatchHistory' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'videoWatchDetail' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<VideoWatchHistoryQuery, VideoWatchHistoryQueryVariables>;
+export const SetVideoWatchHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetVideoWatchHistory' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'enabled' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Boolean' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setVideoWatchHistory' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'enabled' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'enabled' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SetVideoWatchHistoryMutation, SetVideoWatchHistoryMutationVariables>;
+export const ClearClimbVideoWatchesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ClearClimbVideoWatches' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'clearClimbVideoWatches' } }],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClearClimbVideoWatchesMutation, ClearClimbVideoWatchesMutationVariables>;
 export const ClimbVideoAccessDocument = {
   kind: 'Document',
   definitions: [
@@ -27073,6 +30190,10 @@ export const ClimbVideoAccessDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'canPost' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'canWatch' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'commentsOpen' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rulesAccepted' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rulesVersion' } },
               ],
             },
           },
@@ -27137,6 +30258,7 @@ export const ClimbVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -27161,6 +30283,27 @@ export const ClimbVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'height' } },
           { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
           { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -27232,6 +30375,7 @@ export const UserVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
           { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
@@ -27256,11 +30400,288 @@ export const UserVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'height' } },
           { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
           { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
   ],
 } as unknown as DocumentNode<UserVideosQuery, UserVideosQueryVariables>;
+export const ClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoQuery, ClimbVideoQueryVariables>;
+export const ClimbVideoFeedDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoFeed' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'layoutId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoFeed' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardName' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'layoutId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'layoutId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'after' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'video' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+                        },
+                      },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'endCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'openForHome' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoFeedQuery, ClimbVideoFeedQueryVariables>;
 export const ClimbVideoPlaybackDocument = {
   kind: 'Document',
   definitions: [
@@ -27303,6 +30724,64 @@ export const ClimbVideoPlaybackDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbVideoPlaybackQuery, ClimbVideoPlaybackQueryVariables>;
+export const ClimbVideoPlaybacksDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoPlaybacks' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'ids' } },
+          type: {
+            kind: 'NonNullType',
+            type: {
+              kind: 'ListType',
+              type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoPlaybacks' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'ids' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'ids' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'playback' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'hlsUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'mp4Url' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'expiresAt' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoPlaybacksQuery, ClimbVideoPlaybacksQueryVariables>;
 export const PostClimbVideoDocument = {
   kind: 'Document',
   definitions: [
@@ -27338,6 +30817,7 @@ export const PostClimbVideoDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'id' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'uploadedParts' } },
@@ -27349,6 +30829,39 @@ export const PostClimbVideoDocument = {
     },
   ],
 } as unknown as DocumentNode<PostClimbVideoMutation, PostClimbVideoMutationVariables>;
+export const AcceptClimbVideoRulesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AcceptClimbVideoRules' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'version' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'acceptClimbVideoRules' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'version' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'version' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AcceptClimbVideoRulesMutation, AcceptClimbVideoRulesMutationVariables>;
 export const DeleteClimbVideoDocument = {
   kind: 'Document',
   definitions: [
@@ -27382,6 +30895,670 @@ export const DeleteClimbVideoDocument = {
     },
   ],
 } as unknown as DocumentNode<DeleteClimbVideoMutation, DeleteClimbVideoMutationVariables>;
+export const RemoveCommentFromClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RemoveCommentFromClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'removeCommentFromClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'commentUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RemoveCommentFromClimbVideoMutation, RemoveCommentFromClimbVideoMutationVariables>;
+export const ClimbVideoBoardsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoBoards' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'alsoBoardUuids' } },
+          type: {
+            kind: 'ListType',
+            type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoBoards' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardName' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'climbUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'alsoBoardUuids' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'alsoBoardUuids' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'boards' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'loggedOnUuid' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoBoardsQuery, ClimbVideoBoardsQueryVariables>;
+export const SetClimbVideoBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoBoard' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoBoard' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SetClimbVideoBoardMutation, SetClimbVideoBoardMutationVariables>;
+export const ReportClimberDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportClimber' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimberReportReason' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportClimber' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportClimberMutation, ReportClimberMutationVariables>;
+export const ClimberReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimberReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climberReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'cursor' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'climber' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'reports' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'note' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'reporter' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'nameThen' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'pictureChanged' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'outcome' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'adminNote' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'resolvedAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingReports' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingSince' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'upTo' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimberReportsQuery, ClimberReportsQueryVariables>;
+export const ResolveClimberReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ResolveClimberReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climberId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimberReportDecision' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'upTo' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'resolveClimberReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'climberId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'climberId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'decision' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'upTo' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'upTo' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ResolveClimberReportsMutation, ResolveClimberReportsMutationVariables>;
+export const ReportCommentDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportComment' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'CommentReportReason' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportComment' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'commentUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportCommentMutation, ReportCommentMutationVariables>;
+export const CommentReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'CommentReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'commentReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'cursor' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'commentUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'entityType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'entityId' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'author' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'body' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'repliesTo' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'commentedAt' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'reports' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'note' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'reporter' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'bodyThen' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'outcome' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'resolvedAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingReports' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingSince' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'upTo' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CommentReportsQuery, CommentReportsQueryVariables>;
+export const ResolveCommentReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ResolveCommentReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'CommentReportDecision' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'upTo' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'resolveCommentReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'commentUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'commentUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'decision' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'upTo' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'upTo' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ResolveCommentReportsMutation, ResolveCommentReportsMutationVariables>;
 export const GetGlobalCommentFeedDocument = {
   kind: 'Document',
   definitions: [
@@ -28044,6 +32221,123 @@ export const DisconnectAppDocument = {
     },
   ],
 } as unknown as DocumentNode<DisconnectAppMutation, DisconnectAppMutationVariables>;
+export const GetMyContributionStandingDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyContributionStanding' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myContributionStanding' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'climbingPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'settingPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'helpPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'communityPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pointsThisMonth' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rungFloor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextRungAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'shownOnProfile' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyContributionStandingQuery, GetMyContributionStandingQueryVariables>;
+export const GetMyContributionHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyContributionHistory' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myContributionHistory' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'after' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'groups' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'period' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodKind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'kind' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'climb' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'unreadableClimb' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'points' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revoked' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revokeReason' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyContributionHistoryQuery, GetMyContributionHistoryQueryVariables>;
 export const CreateSessionDocument = {
   kind: 'Document',
   definitions: [
@@ -29402,308 +33696,6 @@ export const HoldHeatmapDocument = {
     },
   ],
 } as unknown as DocumentNode<HoldHeatmapQuery, HoldHeatmapQueryVariables>;
-export const HostedBetaEnabledDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'HostedBetaEnabled' },
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'hostedBetaEnabled' } }],
-      },
-    },
-  ],
-} as unknown as DocumentNode<HostedBetaEnabledQuery, HostedBetaEnabledQueryVariables>;
-export const HostedBetaVideosDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'HostedBetaVideos' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
-        },
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'hostedBetaVideos' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'boardName' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
-              },
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'climbUuid' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'bytes' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<HostedBetaVideosQuery, HostedBetaVideosQueryVariables>;
-export const MyHostedBetaVideosDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'MyHostedBetaVideos' },
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'myHostedBetaVideos' },
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'bytes' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<MyHostedBetaVideosQuery, MyHostedBetaVideosQueryVariables>;
-export const HostedBetaPlaybackDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'HostedBetaPlayback' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'hostedBetaPlayback' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'id' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [{ kind: 'Field', name: { kind: 'Name', value: 'url' } }],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<HostedBetaPlaybackQuery, HostedBetaPlaybackQueryVariables>;
-export const BeginHostedBetaUploadDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'mutation',
-      name: { kind: 'Name', value: 'BeginHostedBetaUpload' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-          type: {
-            kind: 'NonNullType',
-            type: { kind: 'NamedType', name: { kind: 'Name', value: 'BeginHostedBetaUploadInput' } },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'beginHostedBetaUpload' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'input' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<BeginHostedBetaUploadMutation, BeginHostedBetaUploadMutationVariables>;
-export const ResumeHostedBetaUploadDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'mutation',
-      name: { kind: 'Name', value: 'ResumeHostedBetaUpload' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'resumeHostedBetaUpload' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'id' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<ResumeHostedBetaUploadMutation, ResumeHostedBetaUploadMutationVariables>;
-export const FinishHostedBetaUploadDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'mutation',
-      name: { kind: 'Name', value: 'FinishHostedBetaUpload' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'etags' } },
-          type: {
-            kind: 'NonNullType',
-            type: {
-              kind: 'ListType',
-              type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
-            },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'finishHostedBetaUpload' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'id' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-              },
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'etags' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'etags' } },
-              },
-            ],
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<FinishHostedBetaUploadMutation, FinishHostedBetaUploadMutationVariables>;
-export const DeleteHostedBetaVideoDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'mutation',
-      name: { kind: 'Name', value: 'DeleteHostedBetaVideo' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'deleteHostedBetaVideo' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'id' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
-              },
-            ],
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<DeleteHostedBetaVideoMutation, DeleteHostedBetaVideoMutationVariables>;
 export const CreateInstagramArtworkDocument = {
   kind: 'Document',
   definitions: [
@@ -31564,6 +35556,8 @@ export const GetGroupedNotificationsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'sprayWallUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'sprayVersionId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'sprayResetOfWallUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'commentUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'parentCommentUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isRead' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
                     ],
@@ -36702,6 +40696,62 @@ export const PublicClimbRelatedContentDocument = {
     },
   ],
 } as unknown as DocumentNode<PublicClimbRelatedContentQuery, PublicClimbRelatedContentQueryVariables>;
+export const GetPublicProfileDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetPublicProfile' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'publicProfile' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'instagramUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'followingCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'contributionStanding' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetPublicProfileQuery, GetPublicProfileQueryVariables>;
 export const QaPreviewsDocument = {
   kind: 'Document',
   definitions: [
@@ -37246,51 +41296,6 @@ export const UnfollowUserDocument = {
     },
   ],
 } as unknown as DocumentNode<UnfollowUserMutation, UnfollowUserMutationVariables>;
-export const GetPublicProfileDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'GetPublicProfile' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'publicProfile' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'userId' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'instagramUrl' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'followingCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<GetPublicProfileQuery, GetPublicProfileQueryVariables>;
 export const GetFollowersDocument = {
   kind: 'Document',
   definitions: [

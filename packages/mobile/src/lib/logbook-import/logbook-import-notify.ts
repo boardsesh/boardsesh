@@ -1,6 +1,5 @@
-import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { registerNotificationDevice } from '../../notifications/device-registration';
+import { readPhonePush } from '../../notifications/phone-push';
 
 /**
  * The "Tell me when it's in" switch: hidden where this device can't get pushes,
@@ -10,15 +9,8 @@ import { registerNotificationDevice } from '../../notifications/device-registrat
 export type NotifyState = 'hidden' | 'off' | 'on';
 
 export async function readNotifyState(): Promise<NotifyState> {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
-    return 'hidden';
-  }
-  try {
-    const permission = await Notifications.getPermissionsAsync();
-    return permission.status === 'granted' ? 'on' : 'off';
-  } catch {
-    return 'hidden';
-  }
+  const phone = await readPhonePush();
+  return phone === 'ask' ? 'off' : phone;
 }
 
 /** Asks for permission and registers this device for the "your logbook is in" push. */

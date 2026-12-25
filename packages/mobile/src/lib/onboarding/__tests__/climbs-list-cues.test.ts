@@ -4,6 +4,7 @@ import { resolveClimbsListCues } from '../climbs-list-cues';
 const quiet = {
   connectCardDue: false,
   gymPicksShowing: false,
+  climbLaterShowing: false,
   revealTipArmed: false,
   hasBoard: true,
   connectConfirmationShowing: false,
@@ -14,6 +15,13 @@ describe('resolveClimbsListCues', () => {
     expect(
       resolveClimbsListCues({ ...quiet, gymPicksShowing: true, connectCardDue: true, revealTipArmed: true }),
     ).toEqual({ connectCardVisible: false, showRevealTip: false });
+  });
+
+  it('holds both back while the Climb later shelf shows, with or without the gym shelf', () => {
+    const due = { ...quiet, climbLaterShowing: true, connectCardDue: true, revealTipArmed: true };
+    expect(resolveClimbsListCues(due)).toEqual({ connectCardVisible: false, showRevealTip: false });
+    expect(resolveClimbsListCues({ ...due, connectCardDue: false }).showRevealTip).toBe(false);
+    expect(resolveClimbsListCues({ ...due, gymPicksShowing: true }).connectCardVisible).toBe(false);
   });
 
   it('brings the first-connect card back once the shelf is hidden, with the reveal tip still behind it', () => {

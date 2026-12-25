@@ -11,6 +11,7 @@ const isS3ConfiguredMock = vi.hoisted(() => vi.fn());
 const uploadToS3Mock = vi.hoisted(() => vi.fn());
 const deleteUserAvatarsFromS3Mock = vi.hoisted(() => vi.fn());
 const getFromS3Mock = vi.hoisted(() => vi.fn());
+const removeLatePictureMock = vi.hoisted(() => vi.fn(async (_userId: string) => false));
 
 vi.mock('../middleware/auth', () => ({
   validateToken: validateTokenMock,
@@ -21,6 +22,10 @@ vi.mock('../storage/s3', () => ({
   uploadToS3: uploadToS3Mock,
   deleteUserAvatarsFromS3: deleteUserAvatarsFromS3Mock,
   getFromS3: getFromS3Mock,
+}));
+
+vi.mock('../services/account-picture-removal', () => ({
+  removePictureUploadedAfterDeletion: removeLatePictureMock,
 }));
 
 const { handleAvatarUpload } = await import('../handlers/avatars');
@@ -120,6 +125,56 @@ describe('avatar upload S3 path (write-first, clean-after)', () => {
       // keepExt must match the freshly written file so it is never deleted.
       expect(deleteUserAvatarsFromS3Mock).toHaveBeenCalledWith(USER_ID, 'jpg');
     } finally {
+      await closeServer(server);
+    }
+  });
+
+  it('checks for a deleted account after the files are written, and answers 401 when it is gone', async () => {
+    validateTokenMock.mockResolvedValue({ userId: USER_ID });
+    isS3ConfiguredMock.mockReturnValue(true);
+    removeLatePictureMock.mockImplementationOnce(async () => {
+      expect(uploadToS3Mock).toHaveBeenCalledTimes(ALLOWED_IMAGE_SIZES.length + 1);
+      return true;
+    });
+
+    const { baseUrl, server } = await startAvatarServer();
+    try {
+      const response = await uploadJpegAvatar(baseUrl);
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: 'Invalid or expired token' });
+      expect(removeLatePictureMock).toHaveBeenCalledExactlyOnceWith(USER_ID);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it('also checks for a deleted account when a write failed, once the other writes have ended', async () => {
+    validateTokenMock.mockResolvedValue({ userId: USER_ID });
+    isS3ConfiguredMock.mockReturnValue(true);
+    let landLastWrite: (() => void) | undefined;
+    const lastWrite = new Promise<void>((resolve) => (landLastWrite = resolve));
+    uploadToS3Mock.mockImplementation(async (_bucket: string, _body: Buffer, key: string) => {
+      if (key.includes(`@${ALLOWED_IMAGE_SIZES[0]}.`)) {
+        throw new Error('S3 unavailable');
+      }
+      if (key.includes(`@${ALLOWED_IMAGE_SIZES[1]}.`)) {
+        await lastWrite;
+      }
+    });
+
+    const { baseUrl, server } = await startAvatarServer();
+    try {
+      const response = await uploadJpegAvatar(baseUrl);
+
+      expect(response.status).toBe(500);
+      // One size is still on its way: a check now would miss it.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(removeLatePictureMock).not.toHaveBeenCalled();
+      landLastWrite?.();
+      await vi.waitFor(() => expect(removeLatePictureMock).toHaveBeenCalledExactlyOnceWith(USER_ID));
+    } finally {
+      uploadToS3Mock.mockReset();
       await closeServer(server);
     }
   });

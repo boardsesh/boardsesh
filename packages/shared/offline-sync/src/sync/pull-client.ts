@@ -1,4 +1,4 @@
-import { markOpinionCoverage } from './climb-opinions';
+import { markTableCoverage, missingTablePattern, readServedFlag } from './optional-tables';
 import type { OfflineDatabase, QueryInvalidator, SqlExecutor } from '../database';
 import type { SyncCursorInput, SyncResult, SyncDeletionsResult } from '../types';
 import {
@@ -7,6 +7,7 @@ import {
   BOARD_DATA_TABLES,
   refreshColumnsFor,
   refreshRevisionFor,
+  type TableSyncConfig,
 } from './table-config';
 import {
   getCheckpoint,
@@ -731,7 +732,7 @@ const PAGE_LIMIT = 500;
 
 const SNAPSHOT_SUPPLEMENT_TABLES = ['board_climbs', 'board_climb_stats', 'board_climb_grades'] as const;
 
-function buildSyncQuery(queryName: string, isPerBoard: boolean, supplemental = false): string {
+function buildSyncQuery({ queryName, isPerBoard, optionalOnServer }: TableSyncConfig, supplemental = false): string {
   // Per-board pulls carry the board type plus optional layout/size scope so a
   // downloaded board is a fixed (boardType, layout, size) superset — all sets.
   // layoutId/sizeId are nullable server-side, so passing them undefined is a no-op.
@@ -754,7 +755,7 @@ function buildSyncQuery(queryName: string, isPerBoard: boolean, supplemental = f
         }
         hasMore
       }
-      ${queryName === 'syncClimbOpinions' ? 'climbOpinionReadsEnabled' : ''}
+      ${optionalOnServer?.enabledField ?? ''}
     }
   `;
 }
@@ -801,7 +802,7 @@ const CONFIRM_SPRAY_WALL_VISIBILITY_QUERY = `query ConfirmSprayWallVisibility($l
 export function listSyncPullDocuments(): SyncPullDocument[] {
   const tableDocuments = Object.values(TABLE_CONFIGS).map((config) => ({
     operationName: `${config.queryName[0].toUpperCase()}${config.queryName.slice(1)}`,
-    document: buildSyncQuery(config.queryName, config.isPerBoard),
+    document: buildSyncQuery(config),
   }));
   return [
     ...tableDocuments,
@@ -809,7 +810,7 @@ export function listSyncPullDocuments(): SyncPullDocument[] {
       const config = TABLE_CONFIGS[tableName];
       return {
         operationName: `${config.queryName[0].toUpperCase()}${config.queryName.slice(1)}SnapshotSupplement`,
-        document: buildSyncQuery(config.queryName, true, true),
+        document: buildSyncQuery(config, true),
       };
     }),
     { operationName: 'SyncDeletions', document: SYNC_DELETIONS_QUERY },
@@ -979,8 +980,8 @@ async function syncTable(
   let lastCursor: SyncCheckpoint = checkpoint ?? REFRESH_START_CURSOR;
   // An empty table never advances a checkpoint.
   const resumedFromCheckpoint = checkpoint !== null;
-  const query = buildSyncQuery(config.queryName, config.isPerBoard);
-  const supplementalQuery = buildSyncQuery(config.queryName, config.isPerBoard, true);
+  const query = buildSyncQuery(config);
+  const supplementalQuery = buildSyncQuery(config, true);
 
   let cursor: SyncCursorInput | undefined = checkpoint
     ? { updatedAt: checkpoint.updatedAt, syncSeq: checkpoint.syncSeq }
@@ -995,9 +996,9 @@ async function syncTable(
   };
 
   // The cycle token fences a wipe that started AND ended during a fetch.
-  let opinionsEnabled: boolean | undefined;
+  let served: boolean | undefined;
   const publishCoverage = async () => {
-    if (opinionsEnabled !== undefined && (await markOpinionCoverage(db, opinionsEnabled, canWrite))) {
+    if (served !== undefined && (await markTableCoverage(db, tableName, served, canWrite))) {
       invalidations.add(config.invalidateKeys);
     }
   };
@@ -1055,11 +1056,8 @@ async function syncTable(
       try {
         response = await graphqlFetch<Record<string, SyncResult>>(supplement ? supplementalQuery : query, variables);
       } catch (cause) {
-        if (
-          tableName === 'board_climb_ratings' &&
-          rejectsOptionalField(cause, /Cannot query field "(?:syncClimbOpinions|climbOpinionReadsEnabled)"/)
-        ) {
-          opinionsEnabled = false;
+        if (config.optionalOnServer && rejectsOptionalField(cause, missingTablePattern(config))) {
+          served = false;
           await publishCoverage();
           return finish(true); // Older server: do not advance this table's checkpoint.
         }
@@ -1092,10 +1090,7 @@ async function syncTable(
         cursor = { updatedAt: checkpoint!.updatedAt, syncSeq: checkpoint!.syncSeq };
         continue;
       }
-      if (tableName === 'board_climb_ratings') {
-        const mode = (response as Record<string, unknown>).climbOpinionReadsEnabled;
-        opinionsEnabled = typeof mode === 'boolean' ? mode : undefined;
-      }
+      served = readServedFlag(config, response);
       const result = response[config.queryName];
 
       // Discard a page that was in flight during a wipe or purge.
@@ -1281,7 +1276,7 @@ async function syncTable(
       }
     }
 
-    // An empty, complete page can authoritatively say there are no opinions.
+    // An empty, complete page can authoritatively say there are no rows.
     await publishCoverage();
     return finish(true);
   } finally {
@@ -4276,7 +4271,7 @@ async function performPullSync(
     if (!deletionsResult.reachedTail) {
       allPullsReachedTail = false;
     }
-    // The tombstones and all seven user tables, as one refresh. After the marker
+    // The tombstones and every user table, as one refresh. After the marker
     // on purpose: a local reader gated on `user_data_complete` (the logbook) has
     // to find it when the refetch this starts runs.
     invalidations.flush();

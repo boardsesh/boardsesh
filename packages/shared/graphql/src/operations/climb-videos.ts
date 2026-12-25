@@ -3,8 +3,14 @@ import { gql } from 'graphql-request';
 export type {
   ClimbVideo,
   ClimbVideoAccess,
+  ClimbVideoBoard,
+  ClimbVideoBoardChoices,
   ClimbVideoFailure,
+  ClimbVideoFeed,
+  ClimbVideoFeedItem,
+  ClimbVideoFeedReason,
   ClimbVideoPlayback,
+  ClimbVideoPlaybackItem,
   ClimbVideoState,
   ClimbVideoUpload,
   PostClimbVideoInput,
@@ -18,16 +24,21 @@ export const GET_CLIMB_VIDEO_ACCESS = gql`
     climbVideoAccess {
       canPost
       canWatch
+      commentsOpen
+      postingStopped
+      rulesAccepted
+      rulesVersion
     }
   }
 `;
 
-const CLIMB_VIDEO_FIELDS = gql`
+export const CLIMB_VIDEO_FIELDS = gql`
   fragment ClimbVideoFields on ClimbVideo {
     id
     boardName
     climbUuid
     climbName
+    layoutId
     difficulty
     angle
     isMirror
@@ -45,6 +56,20 @@ const CLIMB_VIDEO_FIELDS = gql`
     height
     hasAudio
     posterUrl
+    removedReason
+    removedUntil
+    appeal
+    board {
+      uuid
+      name
+      gymUuid
+      gymName
+      seenBy
+    }
+    namesLostBoard
+    likeCount
+    viewerLiked
+    commentCount
   }
 `;
 
@@ -66,6 +91,34 @@ export const GET_USER_VIDEOS = gql`
   ${CLIMB_VIDEO_FIELDS}
 `;
 
+/** For a video from a notice or a link. Null when there is nothing to show this climber. */
+export const GET_CLIMB_VIDEO = gql`
+  query ClimbVideo($id: ID!) {
+    climbVideo(id: $id) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Videos on many climbs of one type of board. Pass `endCursor` as `after` for the next page. */
+export const GET_CLIMB_VIDEO_FEED = gql`
+  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {
+    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {
+      items {
+        reason
+        video {
+          ...ClimbVideoFields
+        }
+      }
+      endCursor
+      hasMore
+      openForHome
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
 /** Ask when somebody presses play, and again once `expiresAt` has passed. */
 export const GET_CLIMB_VIDEO_PLAYBACK = gql`
   query ClimbVideoPlayback($id: ID!) {
@@ -78,12 +131,28 @@ export const GET_CLIMB_VIDEO_PLAYBACK = gql`
   }
 `;
 
+/** For the videos around the one on the screen, at most 10. What may not be watched is missing from the answer. */
+export const GET_CLIMB_VIDEO_PLAYBACKS = gql`
+  query ClimbVideoPlaybacks($ids: [ID!]!) {
+    climbVideoPlaybacks(ids: $ids) {
+      id
+      playback {
+        hlsUrl
+        mp4Url
+        posterUrl
+        expiresAt
+      }
+    }
+  }
+`;
+
 /** The same input again resumes the upload: fresh links, and the parts that are there. */
 export const POST_CLIMB_VIDEO = gql`
   mutation PostClimbVideo($input: PostClimbVideoInput!) {
     postClimbVideo(input: $input) {
       id
       state
+      failure
       partSize
       urls
       uploadedParts
@@ -91,8 +160,47 @@ export const POST_CLIMB_VIDEO = gql`
   }
 `;
 
+/** Send the `rulesVersion` of `GET_CLIMB_VIDEO_ACCESS`, once the climber agreed. */
+export const ACCEPT_CLIMB_VIDEO_RULES = gql`
+  mutation AcceptClimbVideoRules($version: Int!) {
+    acceptClimbVideoRules(version: $version)
+  }
+`;
+
 export const DELETE_CLIMB_VIDEO = gql`
   mutation DeleteClimbVideo($id: ID!) {
     deleteClimbVideo(id: $id)
   }
+`;
+
+/** Takes a comment off the climber's own video. */
+export const REMOVE_COMMENT_FROM_CLIMB_VIDEO = gql`
+  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {
+    removeCommentFromClimbVideo(commentUuid: $commentUuid)
+  }
+`;
+
+/** Which boards a video of this climb can name, and which of them climbers get to see. */
+export const GET_CLIMB_VIDEO_BOARDS = gql`
+  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {
+    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {
+      boards {
+        uuid
+        name
+        gymUuid
+        gymName
+        seenBy
+      }
+      loggedOnUuid
+    }
+  }
+`;
+
+export const SET_CLIMB_VIDEO_BOARD = gql`
+  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {
+    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
 `;

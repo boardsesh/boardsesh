@@ -7,17 +7,20 @@ import type { Climb } from '@boardsesh/shared-schema';
 const { phone } = vi.hoisted(() => ({
   phone: {
     canPost: true,
-    picking: false,
+    rulesAccepted: true,
+    /** What happens once they agree to the rules. Null until they are asked. */
+    agree: null as (() => void) | null,
     picked: [] as unknown[],
     busy: [] as unknown[],
     attached: [] as unknown[],
-    refuse: null as Error | null,
+    refuse: null as unknown,
     questions: 0,
     mounts: 0,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { primary: '#000000' } }),
@@ -30,11 +33,11 @@ vi.mock('../../../providers/dialog-provider', () => {
   return { useConfirm: () => confirm };
 });
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useAttachBetaLink: () => ({
     isPending: false,
-    mutate: (link: unknown, { onSuccess, onError }: { onSuccess: () => void; onError: (error: Error) => void }) => {
+    mutate: (link: unknown, { onSuccess, onError }: { onSuccess: () => void; onError: (error: unknown) => void }) => {
       if (phone.refuse) {
         onError(phone.refuse);
         return;
@@ -50,11 +53,20 @@ vi.mock('../../play-drawer/route-player-handoff', () => ({
 vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.canPost, canWatch: true }),
 }));
-vi.mock('../use-pick-video-to-post', () => ({
-  usePickVideoToPost: () => ({ picking: phone.picking, pick }),
+vi.mock('../open-post-video', () => ({ pickVideoToPost: (target: unknown) => phone.picked.push(target) }));
+vi.mock('../use-video-rules', () => ({
+  useVideoRules: () => ({
+    rulesAccepted: phone.rulesAccepted,
+    ask: (onAgreed: () => void) => (phone.agree = onAgreed),
+    sheet: null,
+    isOpen: phone.agree !== null,
+  }),
 }));
 vi.mock('../video-post-target', () => ({
   videoPostTarget: ({ uuid }: Climb, board: unknown, isMirror: boolean) => ({ uuid, board, isMirror }),
+}));
+vi.mock('../../climb-videos/use-beta-videos', () => ({
+  useBetaVideos: () => ({ items: [], inTheLine: null, isKnown: true }),
 }));
 vi.mock('../../play-drawer/BetaVideosSection', () => ({ BetaVideosSection: () => <p>the videos</p> }));
 vi.mock('../../CollapsibleSection', () => ({
@@ -107,10 +119,18 @@ import { resetNative } from './fake-native';
 type FieldProps = { value: string; invalid: boolean; placeholder: string; onChangeText: (text: string) => void };
 type SheetProps = { visible: boolean; header: ReactNode; children: ReactNode; onFullyDismissed: () => void };
 
-const pick = (target: unknown) => void phone.picked.push(target);
 const climb = { uuid: 'abc', name: 'Floats Your Boat' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
 const openSheet = vi.fn();
+const card = {
+  climb,
+  ...board,
+  isMirrored: true,
+  readyToRender: true,
+  mayAskForLine: true,
+  leaveClimb: undefined,
+  persistKey: 'beta',
+};
 
 function Player() {
   useEffect(() => {
@@ -118,7 +138,7 @@ function Player() {
   }, []);
   return (
     <>
-      <BetaVideosCard climb={climb} {...board} isMirrored readyToRender onAdd={openSheet} persistKey="beta" />
+      <BetaVideosCard {...card} onAdd={openSheet} />
       <ReelLinkLine boardName="kilter" climbUuid="abc" angle={40} />
     </>
   );
@@ -137,7 +157,8 @@ beforeEach(() => {
   openSheet.mockClear();
   Object.assign(phone, {
     canPost: true,
-    picking: false,
+    rulesAccepted: true,
+    agree: null,
     picked: [],
     busy: [],
     attached: [],
@@ -152,18 +173,18 @@ describe('for a climber who can not post', () => {
   it('has the + it always had, and no line about links', () => {
     phone.canPost = false;
     render(player);
-    expect(buttons()).toEqual(['mobile.betaVideos.addButton']);
+    expect(buttons()).toEqual(['Attach a beta video']);
     fireEvent.click(screen.getByRole('button'));
     expect([openSheet.mock.calls.length, phone.picked]).toEqual([1, []]);
   });
 
   it('is the same without a host around the player, as on the web', () => {
     render(<Player />);
-    expect(buttons()).toEqual(['mobile.betaVideos.addButton']);
+    expect(buttons()).toEqual(['Attach a beta video']);
   });
 
   it('has no + where there was none', () => {
-    render(<BetaVideosCard climb={climb} {...board} isMirrored readyToRender onAdd={undefined} persistKey="beta" />);
+    render(<BetaVideosCard {...card} onAdd={undefined} />);
     expect(buttons()).toEqual([]);
   });
 });
@@ -176,11 +197,20 @@ describe('for a climber who can', () => {
     expect(openSheet).not.toHaveBeenCalled();
   });
 
-  it('waits while a video is on its way out of the picker, and holds the player open', () => {
-    phone.picking = true;
-    render(player);
-    expect(screen.getByRole('button', { name: 'Add video' }).hasAttribute('disabled')).toBe(true);
+  it('asks them to agree to the rules first, and only then opens the picker', () => {
+    phone.rulesAccepted = false;
+    const { rerender } = render(player);
+    fireEvent.click(screen.getByRole('button', { name: 'Add video' }));
+    expect(phone.picked).toEqual([]);
+    rerender(
+      <VideoPostHost>
+        <Player />
+      </VideoPostHost>,
+    );
+    // Nothing may close the player under the sheet.
     expect(phone.busy.at(-1)).toEqual(['post', true, true]);
+    phone.agree?.();
+    expect(phone.picked).toEqual([{ uuid: 'abc', board, isMirror: true }]);
   });
 
   it('keeps the player as it is when the answer comes in', () => {
@@ -210,8 +240,8 @@ describe('a reel that is on Instagram already', () => {
     render(player);
     expect(screen.getByText('Already posted a reel?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add the link' }));
-    // The sheet comes in its own file.
-    await vi.waitFor(() => expect(field()).toBeTruthy());
+    // The sheet comes in its own file, which can take more than the usual second on a busy machine.
+    await vi.waitFor(() => expect(field()).toBeTruthy(), { timeout: 4000 });
   }
 
   it('gets its link from a small sheet, which goes when the link is on the climb', async () => {
@@ -239,6 +269,23 @@ describe('a reel that is on Instagram already', () => {
     await settled();
     expect(screen.getByRole('alert')).toBeTruthy();
     expect((field() as HTMLInputElement).value).toContain('DAbCdEfGhIj');
+  });
+
+  it.each([
+    ['taken off everywhere', 'BETA_LINK_TAKEN_OFF', 'We took this video off Boardsesh, so it can’t go on a climb.'],
+    [
+      'taken off this climb',
+      'BETA_LINK_NOT_THIS_CLIMB',
+      'This video doesn’t show this climb. Add it to the climb it shows.',
+    ],
+    ['on another climb already', 'INSTAGRAM_BETA_VALIDATION', 'The server’s own words.'],
+  ])('says why when the video was %s', async (_what, code, words) => {
+    phone.refuse = { response: { errors: [{ message: 'The server’s own words.', extensions: { code } }] } };
+    await openLink();
+    type('https://www.instagram.com/reel/DAbCdEfGhIj/');
+    fireEvent.click(add());
+    await settled();
+    expect(screen.getByRole('alert').textContent).toBe(words);
   });
 
   it('asks before Cancel throws a link away', async () => {

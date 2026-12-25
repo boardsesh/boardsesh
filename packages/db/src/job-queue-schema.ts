@@ -1,4 +1,5 @@
 import { PgBoss } from 'pg-boss';
+import { BOARD_SNAPSHOT_GRANTS } from './board-snapshot-grants';
 import { CLIMB_STATS_SELF_HEAL_GRANTS } from './climb-stats-worker-grants';
 import { INTEGRATION_DELIVERY_GRANTS } from './integration-delivery-grants';
 import {
@@ -18,8 +19,11 @@ import {
   jobQueueTransactionAdapter,
   type BackgroundWorkerRole,
 } from './background-jobs';
+import { CONTRIBUTION_POINTS_QUEUES } from './contribution-points-queue';
+export { CONTRIBUTION_POINTS_QUEUE } from './contribution-points-queue';
 import { PROVIDER_SYNC_GRANTS, ROUTINE_PROVIDER_EXTRA_GRANTS } from './provider-sync-grants';
 import { PRODUCT_QUEUES } from './push-sweep-queues';
+import { USER_DATA_EXPORT_GRANTS } from './user-data-export-grants';
 
 /**
  * The backend's daily popular-board-configs refresh (and the refresh a reader's
@@ -185,117 +189,6 @@ export type WorkerTableGrant = {
   privileges: readonly TablePrivilege[];
   columns?: readonly string[];
 };
-
-/** Personal archives: selected climbing and delivery fields, with no credentials or catalogue writes. */
-const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
-  { table: 'users', privileges: ['SELECT'], columns: ['id', 'name', 'email', 'created_at'] },
-  {
-    table: 'offline_write_deliveries',
-    privileges: ['SELECT'],
-    columns: [
-      'user_id',
-      'delivery_id',
-      'table_name',
-      'operation',
-      'queued_at',
-      'client_state',
-      'server_accepted_at',
-      'server_rejected_at',
-      'reconciled_reported_at',
-    ],
-  },
-  // The shared spray visibility predicate reads only access-control fields.
-  { table: 'spray_walls', privileges: ['SELECT'], columns: ['board_uuid', 'layout_id', 'deleted_at', 'hidden_at'] },
-  {
-    table: 'user_boards',
-    privileges: ['SELECT'],
-    columns: ['uuid', 'owner_id', 'gym_id', 'is_public', 'is_unlisted', 'deleted_at'],
-  },
-  {
-    table: 'resource_privacy',
-    privileges: ['SELECT'],
-    columns: ['kind', 'resource_id', 'audience', 'inherit_followers'],
-  },
-  { table: 'resource_grants', privileges: ['SELECT'], columns: ['kind', 'resource_id', 'user_id', 'status'] },
-  { table: 'user_follows', privileges: ['SELECT'], columns: ['follower_id', 'following_id'] },
-  { table: 'gym_members', privileges: ['SELECT'], columns: ['gym_id', 'user_id'] },
-  {
-    table: 'boardsesh_ticks',
-    privileges: ['SELECT'],
-    columns: [
-      'id',
-      'uuid',
-      'user_id',
-      'board_type',
-      'climb_uuid',
-      'angle',
-      'status',
-      'attempt_count',
-      'quality',
-      'difficulty',
-      'comment',
-      'is_mirror',
-      'is_benchmark',
-      'board_id',
-      'session_id',
-      'origin',
-      'climbed_at',
-      'created_at',
-      'updated_at',
-    ],
-  },
-  {
-    table: 'board_climbs',
-    privileges: ['SELECT'],
-    columns: [
-      'uuid',
-      'board_type',
-      'user_id',
-      'name',
-      'layout_id',
-      'frames',
-      'frames_count',
-      'frames_pace',
-      'angle',
-      'created_at',
-      'updated_at',
-      'is_draft',
-      'is_listed',
-      'description',
-      'characteristics',
-    ],
-  },
-  { table: 'board_climb_aliases', privileges: ['SELECT'], columns: ['board_type', 'alias_uuid', 'canonical_uuid'] },
-  { table: 'board_difficulty_grades', privileges: ['SELECT'], columns: ['board_type', 'difficulty', 'boulder_name'] },
-  {
-    table: 'user_favorites',
-    privileges: ['SELECT'],
-    columns: ['id', 'user_id', 'board_name', 'climb_uuid', 'angle', 'created_at', 'updated_at'],
-  },
-  {
-    table: 'playlists',
-    privileges: ['SELECT'],
-    columns: [
-      'id',
-      'uuid',
-      'board_type',
-      'layout_id',
-      'name',
-      'color',
-      'icon',
-      'description',
-      'is_public',
-      'created_at',
-      'updated_at',
-    ],
-  },
-  { table: 'playlist_ownership', privileges: ['SELECT'], columns: ['playlist_id', 'user_id', 'role'] },
-  {
-    table: 'playlist_climbs',
-    privileges: ['SELECT'],
-    columns: ['id', 'playlist_id', 'climb_uuid', 'angle', 'position', 'added_at', 'updated_at'],
-  },
-];
 
 /**
  * What `spray-wall-art` reads and writes: one version's photo key, frame and
@@ -572,43 +465,7 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     { table: 'board_climb_neighbors', privileges: ['SELECT', 'INSERT', 'DELETE'] },
     { table: 'board_climb_neighbor_runs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
     { table: 'board_climb_neighbor_group_runs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
-    // export-board-snapshots writes nothing. The per-layout artifacts read
-    // board_climbs, board_climb_stats and board_climb_grades (above); the
-    // catalogue artifact reads every CATALOG_SNAPSHOT_TABLES entry. Its deletion
-    // replay observer also needs pg_read_all_stats, a predefined role this
-    // migrator cannot grant: the admin grants it when provisioning the login
-    // (docs/backend/background-workers.md).
-    { table: 'board_products', privileges: ['SELECT'] },
-    { table: 'board_layouts', privileges: ['SELECT'] },
-    { table: 'board_product_sizes', privileges: ['SELECT'] },
-    { table: 'board_placement_roles', privileges: ['SELECT'] },
-    { table: 'board_leds', privileges: ['SELECT'] },
-    { table: 'board_kits', privileges: ['SELECT'] },
-    { table: 'board_difficulty_grades', privileges: ['SELECT'] },
-    { table: 'board_attempts', privileges: ['SELECT'] },
-    // Origin columns let the exporter exclude user-attached links from the
-    // immutable public catalogue. They stay outside CATALOG_SNAPSHOT_COLUMNS.
-    // A newly approved output column also needs a grant here or the export
-    // fails. job-queue-roles-snapshots.test.ts checks the restricted projection.
-    {
-      table: 'board_beta_links',
-      privileges: ['SELECT'],
-      columns: [
-        'board_type',
-        'climb_uuid',
-        'link',
-        'foreign_username',
-        'angle',
-        'thumbnail',
-        'is_listed',
-        'created_at',
-        'shortcode',
-        'video_identity',
-        'created_by_user_id',
-        'tick_uuid',
-        'board_id',
-      ],
-    },
+    ...BOARD_SNAPSHOT_GRANTS,
     ...COMMUNITY_MONTHLY_STATS_GRANTS,
   ],
 };
@@ -819,12 +676,6 @@ export async function initializeJobQueueSchema(
     });
     const { policy: _popularPolicy, ...mutablePopularOptions } = POPULAR_BOARD_CONFIGS_REFRESH_QUEUE_OPTIONS;
     await boss.updateQueue(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, mutablePopularOptions);
-    await boss.createQueue(CLIMB_POPULARITY_REFRESH_QUEUE, {
-      partition: false,
-      ...CLIMB_POPULARITY_REFRESH_QUEUE_OPTIONS,
-    });
-    const { policy: _climbPopularityPolicy, ...mutableClimbPopularityOptions } = CLIMB_POPULARITY_REFRESH_QUEUE_OPTIONS;
-    await boss.updateQueue(CLIMB_POPULARITY_REFRESH_QUEUE, mutableClimbPopularityOptions);
     await boss.createQueue(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, {
       partition: false,
       ...PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE_OPTIONS,
@@ -842,6 +693,8 @@ export async function initializeJobQueueSchema(
       [DIRECTORY_REPORT_SWEEP_QUEUE, DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS],
       ...PRODUCT_QUEUES,
       [PARTNER_CONNECTION_NOTICES_QUEUE, PARTNER_CONNECTION_NOTICES_OPTIONS],
+      [CLIMB_POPULARITY_REFRESH_QUEUE, CLIMB_POPULARITY_REFRESH_QUEUE_OPTIONS],
+      ...CONTRIBUTION_POINTS_QUEUES,
     ] as const) {
       await boss.createQueue(queue, { partition: false, ...options });
       const { policy: _policy, ...mutableOptions } = options;

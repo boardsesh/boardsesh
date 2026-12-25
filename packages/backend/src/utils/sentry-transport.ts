@@ -28,6 +28,7 @@ const SPLAT = Symbol.for('splat');
 // Defined via the global Symbol registry so the two modules agree on the key
 // without an import cycle.
 const ERROR_INSTANCE = Symbol.for('boardsesh.errorInstance');
+const LOGGED_MESSAGE = Symbol.for('boardsesh.loggedMessage');
 
 type CaptureExceptionFn = (exception: unknown, hint?: Parameters<typeof Sentry.captureException>[1]) => unknown;
 
@@ -117,7 +118,9 @@ export class SentryWinstonTransport extends TransportStream {
       captureFn(errorInstance, {
         tags: { source: 'winston-logger' },
         extra: {
-          logMessage: String(typedInfo.message),
+          // Without the metadata printed behind it. Find the whole line in our own
+          // logs, by this message and the instance.
+          logMessage: String(typedInfo[LOGGED_MESSAGE] ?? typedInfo.message),
           ...(typeof typedInfo.instanceId === 'string' ? { instanceId: typedInfo.instanceId } : {}),
         },
       });

@@ -5,7 +5,6 @@ import {
   type ConnectionContext,
   type SaveClimbResult,
   type UpdateClimbResult,
-  SUPPORTED_BOARDS,
   CLIMB_CHARACTERISTICS,
   TOGGLEABLE_CLIMB_CHARACTERISTICS,
   findCharacteristicConflict,
@@ -18,11 +17,12 @@ import type { BoardName } from '@boardsesh/board-constants';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { recomputeMissingHoldCountForClimb } from '@boardsesh/db/queries';
-import { UNIFIED_TABLES, isValidBoardName } from '../../../db/queries/util/table-select';
+import { UNIFIED_TABLES, invalidBoardNameError, isValidBoardName } from '../../../db/queries/util/table-select';
 import { publishSocialEvent } from '../../../events';
 import { notifyClimbRevalidated } from '../../../lib/web-revalidate';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdminOrLeader } from '../social/roles';
+import { enqueueClimbStateReplan } from '../../../services/contribution-points/enqueue';
 import {
   CLIMB_EDIT_CONFLICT_ERROR_CODE,
   CLIMB_EDIT_REFUSAL_CODES,
@@ -157,9 +157,7 @@ export const climbMutations = {
     const isListed = !validated.isDraft;
 
     if (!isValidBoardName(validated.boardType)) {
-      throw new Error(
-        `Invalid board type: ${String(validated.boardType)}. Must be one of ${SUPPORTED_BOARDS.join(', ')}`,
-      );
+      throw invalidBoardNameError(validated.boardType, 'board type');
     }
     const boardType = validated.boardType as BoardName;
 
@@ -673,9 +671,7 @@ export const climbMutations = {
     const validated = validateInput(UpdateClimbInputSchema, input, 'input');
 
     if (!isValidBoardName(validated.boardType)) {
-      throw new Error(
-        `Invalid board type: ${String(validated.boardType)}. Must be one of ${SUPPORTED_BOARDS.join(', ')}`,
-      );
+      throw invalidBoardNameError(validated.boardType, 'board type');
     }
     const boardType = validated.boardType as BoardName;
 
@@ -1054,9 +1050,6 @@ export const climbMutations = {
           isListed: !nextIsDraft,
           publishedAt: nextPublishedAt,
         };
-        if (validated.name !== undefined) {
-          updateSet.name = validated.name;
-        }
         // The description and the rule array were both resolved above, before the
         // transaction, so the gate could key on them. Write them only when this
         // call actually touched them — a metadata-only edit must not rewrite the
@@ -1068,17 +1061,10 @@ export const climbMutations = {
         if (characteristicsChanged) {
           updateSet.characteristics = storedCharacteristics;
         }
-        if (validated.frames !== undefined) {
-          updateSet.frames = validated.frames;
-        }
-        if (validated.angle !== undefined) {
-          updateSet.angle = validated.angle;
-        }
-        if (validated.framesCount !== undefined) {
-          updateSet.framesCount = validated.framesCount;
-        }
-        if (validated.framesPace !== undefined) {
-          updateSet.framesPace = validated.framesPace;
+        for (const field of ['name', 'frames', 'angle', 'framesCount', 'framesPace'] as const) {
+          if (validated[field] !== undefined) {
+            updateSet[field] = validated[field];
+          }
         }
         if (framesChanged && authoring.holdFingerprint !== undefined) {
           updateSet.holdFingerprint = authoring.holdFingerprint;
@@ -1090,6 +1076,10 @@ export const climbMutations = {
           .where(
             and(eq(dbSchema.boardClimbs.uuid, validated.uuid), eq(dbSchema.boardClimbs.boardType, validated.boardType)),
           );
+        // Back in drafts or republished: the climb's contribution points follow it.
+        if (nextIsDraft !== (beforeEdit.isDraft === true)) {
+          await enqueueClimbStateReplan(tx, validated.boardType, validated.uuid);
+        }
 
         // If frames changed we need to refresh the denormalized edge/set columns
         // so search filters still match, and resync board_climb_holds (which the

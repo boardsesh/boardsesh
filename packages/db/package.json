@@ -66,6 +66,26 @@
       "import": "./src/client/config.ts",
       "default": "./src/client/config.ts"
     },
+    "./client/redact-log-values": {
+      "types": "./src/client/redact-log-values.ts",
+      "import": "./src/client/redact-log-values.ts",
+      "default": "./src/client/redact-log-values.ts"
+    },
+    "./client/redact-query-values": {
+      "types": "./src/client/redact-query-values.ts",
+      "import": "./src/client/redact-query-values.ts",
+      "default": "./src/client/redact-query-values.ts"
+    },
+    "./client/source-lines": {
+      "types": "./src/client/source-lines.ts",
+      "import": "./src/client/source-lines.ts",
+      "default": "./src/client/source-lines.ts"
+    },
+    "./client/stack-lines": {
+      "types": "./src/client/stack-lines.ts",
+      "import": "./src/client/stack-lines.ts",
+      "default": "./src/client/stack-lines.ts"
+    },
     "./fixed-system-owner-order": {
       "types": "./src/fixed-system-owner-order.ts",
       "import": "./src/fixed-system-owner-order.ts",

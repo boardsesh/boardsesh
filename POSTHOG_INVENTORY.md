@@ -759,7 +759,7 @@ filters the climb list to the climber's hearts on the active board. These rows m
 
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
-| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `other`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
+| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
 | `Favorite Toggle` (changed) | adds `connected` on mobile (`mobile_play_drawer`, `play_drawer_menu`, and `mobile_climb_actions`) | `use-play-favorite.ts`, `use-climb-actions.ts` | Unchanged |
 
 Reading it:
@@ -768,6 +768,29 @@ Reading it:
   week. Before this event, `$screen` `/discover/smart/[type]` covered every smart list at once.
 - **Saved away from the wall**: `Favorite Toggle` with `action = 'added'` and `connected = false`.
   Always filter on `action = 'added'`; a removal is the same event.
+
+### Climb later
+
+A climb a climber saves to come back to, apart from hearts. Mobile only, in
+`packages/shared/analytics/src/climb-later-events.ts` and not in `SHARED_EVENTS`.
+
+| Event | Properties | Emit site | Volume |
+| --- | --- | --- | --- |
+| `Climb Later Toggled` | `action` (`added` / `removed`), `source` (`player` / `climb_menu` / `video` / `session` / `logbook` / `feed` / `list` / `shelf` / `home`: the screen the button was on) | `src/lib/climb-later/climb-later-session.ts`, the one function every save button calls | Once per tap |
+| `Climb Later Shelf Shown` | `climbs` (how many saved climbs fit the board, on the shelf or past it) | `src/hooks/climbs/use-climbs-climb-later.ts` | Once per showing, when half the shelf is on screen: at most once a day per account and phone |
+| `Climb Later Shelf Tapped` | `target` (`climb` / `hide`), `position` (the card's 0-based place; null for `hide`) | `src/components/climbs/ClimbsClimbLaterShelf.tsx` (`climb`), `use-climbs-climb-later.ts` (`hide`) | Once per tap |
+
+- Sent when the button flips, not when the server has the save. An offline tap counts, and so does a
+  write that fails later.
+- A send that takes a climb off the list sends nothing. Never read adds minus removals as the length of a list.
+- Coming back to the shelf within half an hour is the same showing and sends nothing. Its See all tile sends
+  `Smart Playlist Opened` with `source = 'climbs_shelf'`. Undo after hiding sends nothing, so `hide` counts
+  taps on the ✕, not climbers who keep it hidden.
+- **People who come back to the list**: `Smart Playlist Opened` where `type = 'CLIMB_LATER'`, by
+  `source`. Undo on the list sends `added` with `source = 'list'`: leave `list` out when counting saves.
+- Clear list sends nothing.
+- No climb, board or climber is named. `Climb Later Toggled` with `action = 'added'`, by `source`, says
+  which screens earn saves.
 
 ## No-board climbs preview
 

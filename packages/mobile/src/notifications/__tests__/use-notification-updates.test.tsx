@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   register: vi.fn(),
   setupHandlers: vi.fn(),
+  openPushedVideo: vi.fn(),
   removeHandlers: vi.fn(),
   listenAppState: vi.fn(),
   removeAppState: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('../../lib/graphql/ws-client', () => ({
   getWsClient: () => ({ subscribe: mocks.subscribe, on: mocks.onConnected }),
 }));
 vi.mock('../device-registration', () => ({ registerNotificationDevice: mocks.register }));
+vi.mock('../use-open-pushed-video', () => ({ useOpenPushedVideo: () => mocks.openPushedVideo }));
 vi.mock('../handlers', () => ({ setupNotificationHandlers: mocks.setupHandlers }));
 vi.mock('../../providers/feature-flags-provider', () => ({
   useFeatureFlagsResolved: () => mocks.flags.resolved,
@@ -79,7 +81,10 @@ describe('native notification update bridge', () => {
     expect(mocks.register).not.toHaveBeenCalled();
     expect(mocks.subscribe).not.toHaveBeenCalled();
     rerender({ authenticated: true });
-    expect(mocks.setupHandlers.mock.calls[1][1]).toMatchObject({ canNavigate: true });
+    expect(mocks.setupHandlers.mock.calls[1][1]).toMatchObject({
+      canNavigate: true,
+      onVideoComment: mocks.openPushedVideo,
+    });
     expect(mocks.register).toHaveBeenCalledOnce();
     expect(mocks.register).toHaveBeenCalledWith();
     expect(mocks.subscribe).toHaveBeenCalledTimes(2);

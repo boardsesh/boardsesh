@@ -28,6 +28,7 @@ export const SERIAL_TEST_FILES = [
   'src/services/__tests__/job-queue-transaction.test.ts',
   'src/graphql/resolvers/feedback/__tests__/conversations.test.ts',
   'src/__tests__/aurora-credentials-enqueue.test.ts',
+  'src/__tests__/climb-video-comment-pushes.test.ts',
   'src/__tests__/request-notification-push.test.ts',
   'src/__tests__/request-provider-sync.test.ts',
   'src/__tests__/provider-sync-control.test.ts',
@@ -37,6 +38,7 @@ export const SERIAL_TEST_FILES = [
   'src/__tests__/spray-wall-art-jobs.test.ts',
   'src/__tests__/spray-detection-notifications.test.ts',
   'src/__tests__/posthog-person-deletion-enqueue.test.ts',
+  'src/__tests__/account-picture-removal-queue.test.ts',
   'src/__tests__/cnc-generation.test.ts',
   'src/__tests__/cnc-computations.test.ts',
 ];

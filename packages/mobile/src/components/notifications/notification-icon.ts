@@ -3,9 +3,17 @@
 
 import type { NotificationType } from '@boardsesh/shared-schema';
 import type { IconName } from '../icon-map';
+import { isReportAnswerType, reportAnswerIcon } from './report-answer-notice';
+import { isVideoNoticeType, videoNoticeIcon } from './video-notice';
 
 /** The leading glyph for a row, matching web's icon choice per type. */
 export function notificationIconName(type: NotificationType): IconName {
+  if (isVideoNoticeType(type)) {
+    return videoNoticeIcon(type);
+  }
+  if (isReportAnswerType(type)) {
+    return reportAnswerIcon(type);
+  }
   switch (type) {
     case 'app_feedback_reply':
       return 'comment';
@@ -18,6 +26,7 @@ export function notificationIconName(type: NotificationType): IconName {
     case 'comment_reply':
     case 'comment_on_tick':
     case 'comment_on_climb':
+    case 'comment_on_climb_video':
     case 'comment_on_session':
     case 'comment_on_playlist':
     case 'comment_on_board':
@@ -26,6 +35,9 @@ export function notificationIconName(type: NotificationType): IconName {
     case 'vote_on_tick':
     case 'vote_on_comment':
       return 'hand.thumbsup';
+    case 'vote_on_climb_video':
+      // The heart they pressed.
+      return 'favorite.fill';
     case 'proposal_created':
     case 'proposal_approved':
     case 'proposal_rejected':

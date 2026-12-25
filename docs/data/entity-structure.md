@@ -102,6 +102,11 @@ Users are accounts with optional Aurora (Kilter/Tension) credential linkage and 
 | `avatarUrl`    | `user_profiles.avatar_url`    | Custom avatar, falls back to `users.image`      |
 | `instagramUrl` | `user_profiles.instagram_url` | Optional social link                            |
 
+A new `avatarUrl` has to be an avatar we store or a picture on Google's photo hosts, `lh<n>.googleusercontent.com`,
+where a Google sign-in's picture lives (`acceptedAvatarUrl` in `packages/backend/src/lib/avatar-url.ts`). Only the host
+is checked: Google serves other shared pictures there too. One that is already on the account can always be sent back,
+so an older picture on another host never stops somebody saving their name.
+
 **Relationships:**
 
 | Relationship             | Mechanism                                   | Status        |
@@ -556,7 +561,7 @@ The polymorphic social system (comments, votes, notifications) is built on a sha
 | `feed_items`         | Materialized activity feed                  | `packages/db/src/schema/app/feed.ts`               |
 | `climb_proposals`    | Community grade/classic/benchmark/hide proposals (hide = the report flow, see `docs/product/climb-moderation.md`) | `packages/db/src/schema/app/proposals.ts`          |
 | `proposal_votes`     | Weighted votes on proposals                 | `packages/db/src/schema/app/proposals.ts`          |
-| `community_roles`    | Admin/leader role assignments               | `packages/db/src/schema/app/community-roles.ts`    |
+| `community_roles`    | Admin/leader/tester role assignments. Taking one away deletes the row; the backend log line `[CommunityRoles] Role revoked` says who did it, by id | `packages/db/src/schema/app/proposals.ts`          |
 | `community_settings` | Configurable proposal thresholds            | `packages/db/src/schema/app/community-settings.ts` |
 
 ---
@@ -613,7 +618,7 @@ The polymorphic social system (comments, votes, notifications) is built on a sha
 Used for entities where deletion should preserve referential integrity:
 
 - `user_boards` — preserves FK references from ticks/sessions
-- `comments` — deleted comments show "[deleted]" if they have replies
+- `comments` — a deleted comment with replies leaves an empty place, "This comment is gone."
 - `gyms` — preserves board associations
 
 Hard delete is used for lightweight toggles:

@@ -189,6 +189,8 @@ vi.mock('../../EmptyState', () => ({
     return null;
   },
 }));
+vi.mock('../../../lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => false }));
+vi.mock('../../user-blocks/BlockedProfile', () => ({ BlockedProfile: () => null }));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../Text', () => ({ Text: () => null }));

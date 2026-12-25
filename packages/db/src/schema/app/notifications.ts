@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgTable, bigserial, bigint, text, timestamp, index, pgEnum } from 'drizzle-orm/pg-core';
 import { users } from '../auth/users';
 import { socialEntityTypeEnum, comments } from './social';
@@ -53,6 +54,25 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   // One per climber and recap year: the yearly recap is ready
   // (docs/product/year-recap-push.md). Push only, like the one above.
   'year_recap_ready',
+  // Reports about a video on a climb (docs/product/video-moderation.md). The first
+  // four go to the climber who posted it, the last one to everybody who reported it.
+  'climb_video_hidden',
+  'climb_video_taken_down',
+  'climb_video_stays_down',
+  'climb_video_restored',
+  'climb_video_report_resolved',
+  // Reports about a climber or a beta link. `beta_link_taken_off` goes to whoever
+  // added the link, the other three to everybody who reported.
+  'climber_report_answered',
+  'beta_link_taken_off',
+  'beta_link_report_taken_off',
+  'beta_link_report_left_on',
+  // Push only. The signed-in referrals dashboard owns progress and rewards.
+  'referral_milestone',
+  // To the climber who posted a video on a climb: somebody liked it. In the app only.
+  'vote_on_climb_video',
+  // To the same climber: somebody commented on it. Also a push (docs/product/video-comments.md).
+  'comment_on_climb_video',
 ]);
 
 export const notifications = pgTable(
@@ -84,6 +104,12 @@ export const notifications = pgTable(
     recipientCreatedAtIdx: index('notifications_recipient_created_at_idx').on(table.recipientId, table.createdAt),
     deduplicationIdx: index('notifications_dedup_idx').on(table.actorId, table.recipientId, table.type, table.entityId),
     createdAtIdx: index('notifications_created_at_idx').on(table.createdAt),
+    // Deleting a comment looks for the notices about it, and the foreign key empties the column.
+    commentIdx: index('notifications_comment_idx').on(table.commentId),
+    // For the notices about a like on it, which name it only here.
+    commentEntityIdx: index('notifications_comment_entity_idx')
+      .on(table.entityId)
+      .where(sql`${table.entityType} = 'comment'`),
   }),
 );
 
@@ -123,4 +149,16 @@ export type NotificationType =
   | 'gym_claim_denied'
   | 'board_setup_changed_by_climber'
   | 'logbook_import_arrived'
-  | 'year_recap_ready';
+  | 'year_recap_ready'
+  | 'climb_video_hidden'
+  | 'climb_video_taken_down'
+  | 'climb_video_stays_down'
+  | 'climb_video_restored'
+  | 'climb_video_report_resolved'
+  | 'climber_report_answered'
+  | 'beta_link_taken_off'
+  | 'beta_link_report_taken_off'
+  | 'beta_link_report_left_on'
+  | 'referral_milestone'
+  | 'vote_on_climb_video'
+  | 'comment_on_climb_video';

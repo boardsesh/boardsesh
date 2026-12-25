@@ -11,12 +11,16 @@ export const POST_FAILURES = [
   'timeout',
   'expired',
   'internal',
-  /** Taken off the climb before it was live. */
+  /** Deleted, by its climber on another phone for one, or the server no longer knows it. */
   'removed',
   /** The server does not take this video now: not on this climb, not from this account, or none at all. */
   'unavailable',
   /** The day's or the account's limit. */
   'limit',
+  /** They have to agree to the rules for videos first, or to a new version of them. */
+  'rules',
+  /** We turned off posting for this account. */
+  'stopped',
   /** The connection broke off too many times in a row. */
   'kept-dropping',
   /** The copy on this phone is gone. */
@@ -50,12 +54,19 @@ export type VideoPost = {
   id: string;
   owner: string;
   climb: PostedClimb;
+  /** The board in the video. Null when they left it out, and for a post from before there was one. */
+  boardUuid: string | null;
   edit: VideoEdit;
   /** How long the picked clip is. */
   clipMs: number;
   /** The name of the copy in the app's own folder. Never a path: the folder moves with an app update. */
   file: string;
   bytes: number;
+  /**
+   * This phone made the file for this post: only what is kept is in it, and no sound when `edit` has none.
+   * False for a video that went up as it was picked, however little of it is kept.
+   */
+  isCut: boolean;
   stage: PostStage;
   /** 0 to 99 while it uploads, and it never goes down. For showing only: it counts what is still in the air. */
   percent: number;
@@ -91,7 +102,8 @@ export const isMoving = ({ stage }: Pick<VideoPost, 'stage'>) => stage.kind === 
 /**
  * Whether Try again can help. A video the server could not use stays unusable, and so does one that
  * is no longer on the phone. A timeout counts as the video's fault: the server gives up on it for good.
- * "Unavailable" can pass, when a switch was off or the server was being updated.
+ * "Unavailable" can pass, when a switch was off or the server was being updated. "Rules" goes on by itself
+ * once they agree (`agreeToRules`), so nothing offers a plain Try again for it.
  */
 export function canTryAgain(reason: PostFailure): boolean {
   switch (reason) {
@@ -99,6 +111,7 @@ export function canTryAgain(reason: PostFailure): boolean {
     case 'phone-full':
     case 'limit':
     case 'unavailable':
+    case 'rules':
     case 'expired':
     case 'internal':
       return true;
@@ -108,6 +121,7 @@ export function canTryAgain(reason: PostFailure): boolean {
     case 'no-video':
     case 'timeout':
     case 'removed':
+    case 'stopped':
     case 'file-gone':
       return false;
   }

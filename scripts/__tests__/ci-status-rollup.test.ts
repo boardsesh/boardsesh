@@ -112,6 +112,13 @@ describe('ci-status is a complete roll-up', () => {
     ]);
   });
 
+  it('compares the GraphQL schema with the base inside the tested merge, not with a branch that moves on', () => {
+    const guards = (parse(workflowSource) as Workflow).jobs.guards;
+    const schemaStep = guards.steps?.find((step) => step.id === 'codegen-drift');
+
+    expect(schemaStep?.run).toMatch(/check-breaking-changes\.ts --base-ref HEAD\^1$/m);
+  });
+
   it('names only jobs that exist', () => {
     // A `needs:` entry naming a job that isn't there is a workflow-level error:
     // the whole run fails to start, so no check is reported at all — the same

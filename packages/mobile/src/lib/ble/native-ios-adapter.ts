@@ -1,3 +1,4 @@
+import { NativeIosConnection } from './native-ios-connection';
 import { nativeDisconnectInfo } from './transport-diagnostics';
 import type { BleConnectionDiagnostics } from '../sentry';
 import type { DiagnosticAttributes } from '../mobile-diagnostics';
@@ -6,7 +7,6 @@ import {
   boardBleNative,
   type NativeBleConfigureBoardOptions,
   type NativeBleConnectDiagnostics,
-  type NativeBlePreparedConnectResult,
   type NativeBlePrepareBoardConnectionOptions,
   type NativeBleScanEvent,
 } from '../../../modules/live-activity/src/index';
@@ -69,9 +69,16 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
   getControllerEvidence(): BleConnectionEvidence | undefined {
     return this.controllerEvidence;
   }
-  private preparationToken: string | null = null;
-  private preparationGeneration = 0;
-  private preparationState: 'none' | 'pending' | 'ready' | 'failed' = 'none';
+  private readonly connection = new NativeIosConnection();
+
+  getLastConnectAttemptCount() {
+    return this.connection.attempts;
+  }
+
+  getLastConnectRetrySucceeded() {
+    return this.connection.retrySucceeded;
+  }
+
   private disconnectCallback: ((info?: BleDisconnectInfo) => void) | null = null;
   private disconnectSubscription: { remove: () => void } | null = null;
   // Transport diagnostics of the most recently settled write (#3230): the
@@ -154,42 +161,10 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
   /** Forget the old native pairing before a picker can fail or be cancelled. */
   async prepareBoardConnection(options: NativeBlePrepareBoardConnectionOptions): Promise<void> {
     const native = this.requireNative();
-    const preparationGeneration = ++this.preparationGeneration;
-    this.preparationToken = null;
-    this.preparationState = 'pending';
     this.disconnectSubscription?.remove();
     this.disconnectSubscription = null;
     this.connectedDeviceId = null;
-    try {
-      if (typeof native.prepareBoardConnection === 'function' && typeof native.connectPreparedBoard === 'function') {
-        const preparationToken = await native.prepareBoardConnection(options);
-        if (!preparationToken) {
-          throw new Error('Native board connection preparation returned no token');
-        }
-        if (preparationGeneration !== this.preparationGeneration) {
-          throw new Error('Board connection preparation superseded');
-        }
-        this.preparationToken = preparationToken;
-      } else {
-        // This adapter may not own a JS handle to the old native link. Calling
-        // this.disconnect() would then skip the singleton's disconnect, leaving
-        // its old last-known UUID paired with the new encoder configuration.
-        await native.disconnect();
-        if (preparationGeneration !== this.preparationGeneration) {
-          throw new Error('Board connection preparation superseded');
-        }
-        await native.configureBoard(options);
-      }
-      if (preparationGeneration !== this.preparationGeneration) {
-        throw new Error('Board connection preparation superseded');
-      }
-      this.preparationState = 'ready';
-    } catch (error) {
-      if (preparationGeneration === this.preparationGeneration) {
-        this.preparationState = 'failed';
-      }
-      throw error;
-    }
+    await this.connection.prepare(native, options);
   }
 
   // The scan/select flow mirrors RNBleAdapter.requestAndConnect. Kept in lockstep
@@ -207,16 +182,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     this.controllerEvidence = { scan: evidenceCollector.snapshot() };
     this.controllerEvidence.scan.capability =
       typeof native.startScanWithEvidence === 'function' ? 'supported' : 'unsupported';
-    const preparationToken = this.preparationToken;
-    const preparationGeneration = this.preparationGeneration;
-    const usesPreparedConnection = nativeBleSupportsPreparedConnections();
-    if (
-      this.preparationState === 'pending' ||
-      this.preparationState === 'failed' ||
-      (usesPreparedConnection && !preparationToken)
-    ) {
-      throw new Error('Board connection is not prepared');
-    }
+    const generation = this.connection.beginSelection(nativeBleSupportsPreparedConnections());
     const devices = new Map<string, DiscoveredDevice>();
     let updateListener: ((devices: DiscoveredDevice[]) => void) | null = null;
     let scanStoppedListener: (() => void) | null = null;
@@ -436,21 +402,8 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     this.lastConnectDiagnostics = null;
     try {
       this.diagnosticPhase('native-connect');
-      if (preparationGeneration !== this.preparationGeneration) {
-        throw new Error('Board connection preparation superseded');
-      }
-      let preparedConnectResult: NativeBlePreparedConnectResult | void = undefined;
-      if (usesPreparedConnection) {
-        if (!preparationToken || typeof native.connectPreparedBoard !== 'function') {
-          throw new Error('Board connection is not prepared');
-        }
-        preparedConnectResult = await native.connectPreparedBoard(selectedDeviceId, preparationToken);
-      } else {
-        await native.connect(selectedDeviceId);
-      }
-      if (preparationGeneration !== this.preparationGeneration) {
-        throw new Error('Board connection preparation superseded');
-      }
+      const preparedConnectResult = await this.connection.connect(native, selectedDeviceId, generation, this.options);
+      const preparationToken = this.connection.tokenFor(generation);
       if (
         preparedConnectResult &&
         preparedConnectResult.deviceId === selectedDeviceId &&
@@ -472,6 +425,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
       // the service_missing report (#3480). Absent on older binaries (OTA JS can
       // outrun the native build) — then there's simply nothing to fetch.
       let diagnostics: NativeBleConnectDiagnostics | null = null;
+      const preparationToken = this.connection.tokenFor(generation);
       if (preparationToken && typeof native.getLastConnectDiagnosticsForDevice === 'function') {
         diagnostics = await native
           .getLastConnectDiagnosticsForDevice(selectedDeviceId, preparationToken)
@@ -495,6 +449,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
       deviceId: selectedDeviceId,
       deviceName: selectedDeviceName,
       evidence: this.controllerEvidence,
+      retrySucceeded: this.connection.retrySucceeded,
       manufacturerData: selectedManufacturerData,
       serviceData: selectedServiceData,
     };
@@ -508,6 +463,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
    * connected (via `getConnectedDevice`) and for hook-level state.
    */
   adoptConnection(deviceId: string): void {
+    this.connection.adopt();
     this.trackConnectedDevice(deviceId);
   }
 
@@ -535,9 +491,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
    * forgets it either way, as before.
    */
   async disconnect(options: BleDisconnectOptions = {}): Promise<void> {
-    this.preparationGeneration += 1;
-    this.preparationToken = null;
-    this.preparationState = 'none';
+    const pendingDisconnect = this.connection.invalidate();
     // Belt-and-suspenders: drop the disconnect subscription regardless so an
     // abandoned adapter leaves no listener behind.
     this.disconnectSubscription?.remove();
@@ -546,9 +500,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // self-clean (the 'disconnected' listener in trackConnectedDevice already
     // nulled connectedDeviceId), a blind native.disconnect() could cancel a
     // connection that was adopted by a *new* adapter after this one was
-    // abandoned. So when we no longer track a device, skip the native call.
+    // abandoned. Only an owned pending retry can disconnect without a device.
     if (!this.connectedDeviceId) {
-      return;
+      return pendingDisconnect;
     }
     const native = this.requireNative();
     this.connectedDeviceId = null;

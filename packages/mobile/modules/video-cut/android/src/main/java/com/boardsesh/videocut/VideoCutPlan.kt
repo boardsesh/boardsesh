@@ -101,6 +101,26 @@ internal fun cutSize(width: Int, height: Int): Pair<Int, Int> {
     return even(width) to even(height)
 }
 
+/**
+ * The bit rate at which the picture of a cut fits in `maxBytes` together with its sound. A phone's encoder aims
+ * at a bit rate and doesn't keep to it exactly, hence the room. The floor only counts for a cut of minutes, which
+ * then ends up over its limit instead of unwatchable.
+ */
+internal fun pictureBitsPerSecond(maxBytes: Long, lengthUs: Long, keepSound: Boolean): Int {
+    val total = maxBytes * 8 * SHARE_TO_FILL / (lengthUs / MICROS)
+    val picture = if (keepSound) total - SOUND_BITS_PER_SECOND else total
+    return picture.coerceIn(LEAST_BITS_PER_SECOND, Int.MAX_VALUE.toDouble()).toInt()
+}
+
+/**
+ * What media3 asks of an encoder when nobody gives a bit rate, from `DefaultEncoderFactory.getSuggestedBitrate()`:
+ * 17.4 Mbit/s for 1080 x 1920 at 60 frames a second.
+ */
+internal fun usualBitsPerSecond(width: Int, height: Int, frameRate: Float): Int {
+    val known = if (frameRate > 0) frameRate else 30f
+    return (width * height * known * 0.07 * 2).toInt()
+}
+
 /** The real file behind a `file://` URI, or an error when it is not inside `roots`. */
 internal fun localFile(rawUri: String, roots: List<File>): File {
     val path = runCatching { URI(rawUri) }.getOrNull()?.takeIf { it.scheme == "file" }?.path
@@ -124,4 +144,9 @@ internal const val MAX_SHORT_EDGE = 1080.0
 /** The box of the iOS 1080p export preset, so both platforms return the same size. */
 internal const val MAX_LONG_EDGE = 1920.0
 private const val ROUNDING = 1e-6
+private const val SHARE_TO_FILL = 0.95
+
+/** A clip's own AAC is copied, and this is about the most that a phone or a camera records it with. */
+private const val SOUND_BITS_PER_SECOND = 320_000
+private const val LEAST_BITS_PER_SECOND = 2_000_000.0
 private const val MAX_CAUSES = 10

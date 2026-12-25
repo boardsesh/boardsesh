@@ -45,6 +45,15 @@ type AppMenuSharedProps = {
   onPresented?: () => void;
   /** Called with the index of the tapped action, matching `actions` order. Never fires for a disabled row. */
   onSelectIndex: (index: number) => void;
+  /**
+   * What the actions act on (climb, board, slot, row set, a reported comment as
+   * it was read). Pass it wherever that can change under an open menu, as in a
+   * recycled list cell. The anchor stays mounted when it changes, and a row
+   * drawn for what was there before runs nothing: Android and web close an open
+   * menu, iOS drops the pick (`MenuOpenedOn`), or for a long press re-keys the
+   * items.
+   */
+  menuKey?: string;
   /** Caps the anchor's width (iOS: SwiftUI `frame`; Android: best-effort RN clip). */
   maxWidth?: number;
   accessibilityHint?: string;
@@ -108,13 +117,6 @@ type AppMenuLongPressAnchorProps = AppMenuSharedProps & {
   children: ReactElement;
   trigger: 'longPress';
   menuRef?: RefObject<AppMenuHandle | null>;
-  /**
-   * What the actions act on (climb, board, slot, row set). The anchor and its
-   * children stay mounted when it changes, so a recycled list cell keeps its
-   * row; only the drawn menu is retired: Android and web close an open menu,
-   * and iOS re-keys its items so one still on screen from before runs nothing.
-   */
-  menuKey?: string;
   /** Lift a list row as an opaque, rounded native preview on iOS. */
   liftPreview?: boolean;
   /** The lifted preview's opaque surface; the screen background by default. */

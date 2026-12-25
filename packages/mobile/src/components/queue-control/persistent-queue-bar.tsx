@@ -20,8 +20,8 @@
  * and this returns null.
  */
 
-import { useSegments } from 'expo-router';
 import { Platform } from 'react-native';
+import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { MATERIAL_MINI_PLAYER_CARD_GAP, TOOLBAR_RESERVE, TAB_BAR_HEIGHT, glassSize } from '../../theme/layout';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useQueueSessionId } from '../../providers/queue-provider';
@@ -41,7 +41,7 @@ import { useBarClimb } from './use-bar-climb';
 export { TOOLBAR_RESERVE, TAB_BAR_HEIGHT };
 
 export function PersistentQueueBar() {
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const { home, sidebarShell, miniPlayerHost } = useCurrentClimbSurface();
   const browserSidebar = Platform.OS === 'web' && sidebarShell;
   // sessionId-only subscription (mirrors the tab layout's own read) — a "return to

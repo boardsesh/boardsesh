@@ -16,6 +16,19 @@ type TopBarCaptionInputs = {
   upNextFirstCaption: string | null;
 };
 
+export type TopBarCaption = {
+  topBarCaption: string | null;
+  previewNoteOnLine: string | null;
+  /**
+   * What became of a Climb later tap gives way: the wall changed just now, or
+   * there is an outage. It takes the line from the standing notes for a few
+   * seconds, "you're on Kilter" too: Switch to {board} has the bookmark beside it,
+   * and that note never goes. Not one of the inputs, so a save does not render
+   * the player.
+   */
+  outranksClimbLater: boolean;
+};
+
 /**
  * Line 2 of the player's top bar holds one caption, first match wins in the
  * order of the inputs. An outage gives way to what the wall is doing right now
@@ -33,17 +46,11 @@ export function resolveTopBarCaption({
   previewNote,
   browseCaption,
   upNextFirstCaption,
-}: TopBarCaptionInputs): { topBarCaption: string | null; previewNoteOnLine: string | null } {
+}: TopBarCaptionInputs): TopBarCaption {
+  const wallNews = busyWallCaption ?? letsGoCaption ?? crewPutUpCaption;
   return {
-    topBarCaption:
-      busyWallCaption ??
-      letsGoCaption ??
-      crewPutUpCaption ??
-      otherBoardCaption ??
-      outageCaption ??
-      previewNote ??
-      browseCaption ??
-      upNextFirstCaption,
+    topBarCaption: wallNews ?? otherBoardCaption ?? outageCaption ?? previewNote ?? browseCaption ?? upNextFirstCaption,
+    outranksClimbLater: (wallNews ?? outageCaption) !== null,
     previewNoteOnLine: resolvePreviewNoteOnLine({
       previewNote,
       busyWallUp: busyWallCaption !== null,

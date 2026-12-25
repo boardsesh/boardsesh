@@ -16,7 +16,6 @@ import {
   type SetterStatsInput,
   type SimilarClimb,
   type SimilarClimbsInput,
-  SUPPORTED_BOARDS,
   USER_SPECIFIC_SEARCH_PARAMS,
 } from '@boardsesh/shared-schema';
 import type { BoardName } from '@boardsesh/board-constants';
@@ -28,7 +27,7 @@ import {
   getClimbByUuid,
   mapSearchInputToParams,
 } from '../../../db/queries/climbs/index';
-import { isValidBoardName } from '../../../db/queries/util/table-select';
+import { invalidBoardNameError, isValidBoardName } from '../../../db/queries/util/table-select';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { isSprayBoardType, sprayLayoutIsReadable, sprayLayoutIsReadableWithCapability } from './spray-read-access';
 import { findMoonBoardDuplicateMatches } from './moonboard-duplicates';
@@ -152,7 +151,7 @@ export const climbQueries = {
     const parsedInput = validateInput(ClimbSearchInputSchema, input, 'input');
     await requireAdmin(ctx, parsedInput.boardName);
     if (!isValidBoardName(parsedInput.boardName)) {
-      throw new Error(`Invalid board name: ${parsedInput.boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(parsedInput.boardName);
     }
     // Same guard as searchClimbs: a spray layout id is a guessable sequence value,
     // and an admin is not a member of every private wall.
@@ -231,7 +230,7 @@ export const climbQueries = {
     const validated = validateInput(SimilarClimbsInputSchema, input, 'input');
 
     if (!isValidBoardName(validated.boardType)) {
-      throw new Error(`Invalid board name: ${validated.boardType}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(validated.boardType);
     }
     const boardType = validated.boardType as BoardName;
 
@@ -415,7 +414,7 @@ export const climbQueries = {
 
     // Validate board name
     if (!isValidBoardName(parsedInput.boardName)) {
-      throw new Error(`Invalid board name: ${parsedInput.boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(parsedInput.boardName);
     }
 
     // Parse setIds from comma-separated string
@@ -549,7 +548,7 @@ export const climbQueries = {
     }
 
     if (!isValidBoardName(validated.boardName)) {
-      throw new Error(`Invalid board name: ${validated.boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(validated.boardName);
     }
 
     // Parse setIds from comma-separated string (same pattern as searchClimbs)
@@ -621,7 +620,7 @@ export const climbQueries = {
     validateInput(BoardNameSchema, boardName, 'boardName');
 
     if (!isValidBoardName(boardName)) {
-      throw new Error(`Invalid board name: ${boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(boardName);
     }
 
     // Validate all parameters
@@ -704,7 +703,7 @@ export const climbQueries = {
     validateInput(ExternalUUIDSchema, climbUuid, 'climbUuid');
 
     if (!isValidBoardName(boardName)) {
-      throw new Error(`Invalid board name: ${boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(boardName);
     }
 
     const rows = await db
@@ -766,7 +765,7 @@ export const climbQueries = {
     validateInput(ExternalUUIDSchema, climbUuid, 'climbUuid');
 
     if (!isValidBoardName(boardName)) {
-      throw new Error(`Invalid board name: ${boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(boardName);
     }
 
     // This query is the reconciliation read for optimistic live stats. Use the
@@ -849,7 +848,7 @@ export const climbQueries = {
     const validatedClimbUuids = validateInput(ClimbStatsForClimbsUuidsSchema, climbUuids, 'climbUuids');
 
     if (!isValidBoardName(boardName)) {
-      throw new Error(`Invalid board name: ${boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(boardName);
     }
 
     const uniqueClimbUuids = [...new Set(validatedClimbUuids)];
@@ -959,7 +958,7 @@ export const climbQueries = {
     validateInput(ExternalUUIDSchema, climbUuid, 'climbUuid');
 
     if (!isValidBoardName(boardName)) {
-      throw new Error(`Invalid board name: ${boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(boardName);
     }
 
     // The replica serves a published climb's grade to everyone. A spray wall's

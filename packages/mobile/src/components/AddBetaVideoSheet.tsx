@@ -2,7 +2,7 @@
 // Instagram opens, so the posted link can be attached on return.
 import { InlineSheetError } from './InlineSheetError';
 import { useUnsavedSheetGuard } from '../hooks/use-unsaved-sheet-guard';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
@@ -23,13 +23,10 @@ import { useHighlightShare } from '../hooks/use-highlight-share';
 import { track } from '../lib/analytics';
 import { useToast } from '../providers/toast-provider';
 import { useTheme } from '../providers/theme-provider';
-import { useFeatureFlag } from '../providers/feature-flag-context';
 import { spacing, borderRadius } from '../theme/tokens';
 import { LARGE_SNAP_POINTS } from './sheet-snap-points';
-import type { UploadState } from './hosted-beta/PrivateBetaSection';
 
 const BetaReelLauncher = lazy(() => import('./highlight-share/BetaReelLauncher'));
-const PrivateBetaSection = lazy(() => import('./hosted-beta/PrivateBetaSection'));
 
 type AddBetaVideoSheetProps = {
   visible: boolean;
@@ -60,12 +57,6 @@ export function AddBetaVideoSheet({
   const { t } = useTranslation('session');
   const { showToast } = useToast();
   const { systemColors } = useTheme();
-  const hostedBeta = useFeatureFlag('hosted-beta') === true;
-  const [privateVideosOpen, setPrivateVideosOpen] = useState(false);
-  const [uploadState, setUploadState] = useState<UploadState>('idle');
-  const showingVideos = hostedBeta && privateVideosOpen;
-  const uploading = uploadState === 'uploading';
-  const paused = uploadState === 'paused';
   const shareHighlights = useHighlightShare();
   const target = useMemo(
     () =>
@@ -87,22 +78,13 @@ export function AddBetaVideoSheet({
   const { url, change, reset, invalid, canSubmit, isPending, submit, submitError, setSubmitError } = useBetaLinkForm({
     target: linkTarget,
     visible,
-    held: uploading,
     onAttached: handleAttached,
   });
   const guard = useUnsavedSheetGuard({
     visible: visible && !!climb,
-    dirty: url.length > 0 || paused,
-    busy: isPending || uploading,
+    dirty: url.length > 0,
+    busy: isPending,
     onClose,
-    scope: climb?.uuid,
-  });
-  // Going back preserves the link draft but would discard the upload checkpoint.
-  const back = useUnsavedSheetGuard({
-    visible: visible && showingVideos,
-    dirty: paused,
-    busy: uploading,
-    onClose: () => setPrivateVideosOpen(false),
     scope: climb?.uuid,
   });
 
@@ -122,7 +104,6 @@ export function AddBetaVideoSheet({
 
   const handleFullyDismissed = useCallback(() => {
     reset();
-    setPrivateVideosOpen(false);
     onFullyDismissed?.();
   }, [onFullyDismissed, reset]);
 
@@ -190,12 +171,7 @@ export function AddBetaVideoSheet({
     />
   );
 
-  const header = showingVideos ? (
-    <SheetTopBar
-      title={t('mobile.hostedBeta.title')}
-      leading={{ kind: 'back', onPress: back.requestClose, disabled: uploading }}
-    />
-  ) : (
+  const header = (
     <SheetTopBar
       title={t('mobile.betaVideos.shareTitle')}
       leading={{ kind: 'cancel', onPress: guard.requestClose }}
@@ -209,15 +185,6 @@ export function AddBetaVideoSheet({
       }}
     />
   );
-  const privateVideos = hostedBeta && visible && climb && (
-    <Suspense fallback={showingVideos ? <ActivityIndicator /> : null}>
-      <PrivateBetaSection
-        target={{ boardName, climbUuid: climb.uuid, angle, isMirror: !!climb.mirrored }}
-        onUploadChange={setUploadState}
-        launcher={showingVideos ? undefined : { disabled: isPending, onOpen: () => setPrivateVideosOpen(true) }}
-      />
-    </Suspense>
-  );
 
   return (
     <ModalSheet
@@ -228,61 +195,56 @@ export function AddBetaVideoSheet({
       onRequestClose={guard.requestClose}
       enablePanDownToClose={guard.enablePanDownToClose}
       onFullyDismissed={handleFullyDismissed}
-      scrollable={!showingVideos}
+      scrollable
       header={header}
     >
-      {showingVideos ? (
-        privateVideos
-      ) : (
-        <View style={styles.container}>
-          <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
-          {privateVideos}
-          <View style={styles.section}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('mobile.betaVideos.pasteSectionLabel')}
-            </Text>
-            <BetaUrlField
-              value={url}
-              invalid={invalid}
-              placeholder={t('mobile.betaVideos.urlPlaceholder')}
-              onChangeText={change}
-              onSubmit={submit}
-            />
-          </View>
-
-          <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
-
-          <View style={styles.section}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('mobile.betaVideos.reelTitle')}
-            </Text>
-            {target ? (
-              <Suspense
-                fallback={
-                  <>
-                    {captionCard}
-                    <ActivityIndicator />
-                  </>
-                }
-              >
-                <BetaReelLauncher
-                  target={target}
-                  caption={caption}
-                  captionCard={captionCard}
-                  cameraButton={cameraButton}
-                  actionVariant={instagramVariant}
-                />
-              </Suspense>
-            ) : (
-              <>
-                {captionCard}
-                {cameraButton}
-              </>
-            )}
-            <Text variant="footnote">{t('mobile.betaVideos.shareBackInstructions')}</Text>
-          </View>
+      <View style={styles.container}>
+        <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
+        <View style={styles.section}>
+          <Text variant="headline" accessibilityRole="header">
+            {t('mobile.betaVideos.pasteSectionLabel')}
+          </Text>
+          <BetaUrlField
+            value={url}
+            invalid={invalid}
+            placeholder={t('mobile.betaVideos.urlPlaceholder')}
+            onChangeText={change}
+            onSubmit={submit}
+          />
         </View>
-      )}
+
+        <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
+
+        <View style={styles.section}>
+          <Text variant="headline" accessibilityRole="header">
+            {t('mobile.betaVideos.reelTitle')}
+          </Text>
+          {target ? (
+            <Suspense
+              fallback={
+                <>
+                  {captionCard}
+                  <ActivityIndicator />
+                </>
+              }
+            >
+              <BetaReelLauncher
+                target={target}
+                caption={caption}
+                captionCard={captionCard}
+                cameraButton={cameraButton}
+                actionVariant={instagramVariant}
+              />
+            </Suspense>
+          ) : (
+            <>
+              {captionCard}
+              {cameraButton}
+            </>
+          )}
+          <Text variant="footnote">{t('mobile.betaVideos.shareBackInstructions')}</Text>
+        </View>
+      </View>
     </ModalSheet>
   );
 }

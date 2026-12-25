@@ -134,4 +134,12 @@ describe('useSentWords', () => {
       spoken: 'Didn’t post. This phone is full. Free up some space and try again.',
     });
   });
+
+  it('says one that was deleted on another phone is just that, because it may well have posted', () => {
+    expect(say({ kind: 'failed', reason: 'removed', canTryAgain: false })).toMatchObject({
+      title: 'Deleted',
+      line: 'This video was deleted.',
+      spoken: 'This video was deleted.',
+    });
+  });
 });

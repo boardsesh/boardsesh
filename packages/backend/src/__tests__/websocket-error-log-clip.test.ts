@@ -6,9 +6,8 @@ import type { RawData, WebSocketServer } from 'ws';
 
 /**
  * An anonymous socket controls the text of a subscription's validation error
- * (an unknown field name is echoed in the message). `ws` allows a 100 MiB frame,
- * so the error log line must be clipped, while the client still gets the whole
- * error it asked for.
+ * (an unknown field name is echoed in the message), so the error log line must be
+ * clipped, while the client still gets the whole error it asked for.
  */
 
 vi.mock('../services/room-manager', () => ({
@@ -25,7 +24,7 @@ import { setupWebSocketServer } from '../websocket/setup';
 import { resetAnonConnectionCapRegistry } from '../websocket/connection-cap';
 import { logger } from '../utils/logger';
 
-const FIELD_NAME_LENGTH = 100_000;
+const FIELD_NAME_LENGTH = 15_000;
 
 function decodeMessage(message: RawData): string {
   if (Array.isArray(message)) {

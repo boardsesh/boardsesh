@@ -9,7 +9,7 @@ import {
 import { resolveCommunitySetting, DEFAULTS } from '../community-settings';
 import { resolveClimbNoMatch } from '../../shared/helpers';
 import { countComments } from '../../shared/comment-counts';
-import { commentNotBlockedCondition } from '../../shared/comment-privacy';
+import { commentInSightCondition } from '../../shared/comment-privacy';
 
 /**
  * Enrich a single proposal with proposer info, vote counts, climb data, and stats.
@@ -114,7 +114,7 @@ export async function enrichProposal(
           .limit(1)
       : Promise.resolve([] as { value: number }[]),
 
-    countComments('proposal', [proposal.uuid], commentNotBlockedCondition(authenticatedUserId)),
+    countComments('proposal', [proposal.uuid], commentInSightCondition(authenticatedUserId)),
   ]);
 
   const proposer = proposerRows.find((profile) => profile.id === proposal.proposerId);
@@ -297,7 +297,7 @@ export async function batchEnrichProposals(
   const commentsByProposal = await countComments(
     'proposal',
     proposals.map((p) => p.uuid),
-    commentNotBlockedCondition(authenticatedUserId),
+    commentInSightCondition(authenticatedUserId),
   );
 
   // Query 3: Batch climb data (name, frames, layoutId, setterUsername, angle)

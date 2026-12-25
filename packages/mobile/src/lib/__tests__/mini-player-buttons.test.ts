@@ -20,7 +20,17 @@ describe('Wall display in the MiniPlayer buttons', () => {
       visible: { angle: true, favorite: false },
     };
     const layout = sanitiseSectionLayout(MINI_PLAYER_BUTTONS_LAYOUT, saved);
-    expect(layout.order).toEqual(['angle', 'next', 'previous', 'mirror', 'favorite', 'wallDisplay', 'queue', 'share']);
+    expect(layout.order).toEqual([
+      'angle',
+      'next',
+      'previous',
+      'mirror',
+      'climbLater',
+      'favorite',
+      'wallDisplay',
+      'queue',
+      'share',
+    ]);
     expect(layout.visible.wallDisplay).toBe(true);
     expect(layout.visible.favorite).toBe(false);
   });
@@ -45,6 +55,7 @@ describe('Wall display in the MiniPlayer buttons', () => {
       'next',
       'previous',
       'mirror',
+      'climbLater',
       'queue',
       'favorite',
       'share',

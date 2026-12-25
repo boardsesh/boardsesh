@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import frenchConsent from '@boardsesh/i18n/locales/fr/consent.json';
+import { CONSENT_COPY_VERSION } from '@boardsesh/consent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
@@ -57,8 +58,9 @@ describe('lazy privacy details', () => {
     fireEvent.click(screen.getByRole('button', { name: frenchConsent.details }));
     const dialog = await screen.findByRole('dialog', { name: frenchConsent.privacyChoices });
     expect(within(dialog).getByText(frenchConsent.adMeasurement)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: frenchConsent.deny }));
-    expect(mocks.decide).toHaveBeenCalledWith('denied');
+    expect(within(dialog).getByText(frenchConsent.body)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: frenchConsent.allow }));
+    expect(mocks.decide).toHaveBeenCalledWith('granted', CONSENT_COPY_VERSION);
   });
 
   it('keeps the prompt and immediate choices without downloading a closed dialog', () => {
@@ -66,7 +68,9 @@ describe('lazy privacy details', () => {
     expect(screen.getByText('bannerSummary')).toBeTruthy();
     expect(mocks.load).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'allow' }));
-    expect(mocks.decide).toHaveBeenCalledWith('granted');
+    // The summary doesn't say that how they watch videos is part of it.
+    expect(screen.queryByText('body')).toBeNull();
+    expect(mocks.decide).toHaveBeenCalledWith('granted', undefined);
     expect(mocks.load).not.toHaveBeenCalled();
   });
 
@@ -102,7 +106,7 @@ describe('lazy privacy details', () => {
     expect(screen.getByRole('link', { name: 'privacyLink' }).getAttribute('href')).toBe('/privacy');
     expect(screen.getByRole('status').textContent).toBe('syncError');
     fireEvent.click(screen.getByRole('button', { name: 'deny' }));
-    expect(mocks.decide).toHaveBeenCalledWith('denied');
+    expect(mocks.decide).toHaveBeenCalledWith('denied', CONSENT_COPY_VERSION);
     expect(screen.queryByTestId('consent-banner')).toBeNull();
   });
 

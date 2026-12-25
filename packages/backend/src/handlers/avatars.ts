@@ -7,6 +7,7 @@ import { applyCorsHeaders } from './cors';
 import { guardUploadFileStream } from './http-utils';
 import { validateHttpAuthToken } from './auth-admission';
 import { isS3Configured, uploadToS3, deleteUserAvatarsFromS3 } from '../storage/s3';
+import { removePictureUploadedAfterDeletion } from '../services/account-picture-removal';
 import { logger } from '../utils/logger';
 import { buildStaticAvatarUrl } from '../lib/avatar-url';
 import { detectImageMimeType, MIME_TO_EXT } from '../lib/image-mime';
@@ -306,6 +307,13 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
       const ext = MIME_TO_EXT[uploadMimeType] || 'jpg';
       const avatarFileName = `${userId}.${ext}`;
       let avatarUrl: string;
+      // Every write to the bucket this upload started, finished or not.
+      const bucketWrites: Promise<unknown>[] = [];
+      const writeToBucket = (...upload: Parameters<typeof uploadToS3>) => {
+        const write = uploadToS3(...upload);
+        bucketWrites.push(write);
+        return write;
+      };
 
       try {
         // Store sharp's re-encode, never the raw upload: a real JPEG with a
@@ -326,7 +334,7 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
               storedBuffer,
               s3Key,
               (key, body, contentType) =>
-                uploadToS3('media', body, key, contentType, { cacheControl: MUTABLE_IMAGE_CACHE_CONTROL }),
+                writeToBucket('media', body, key, contentType, { cacheControl: MUTABLE_IMAGE_CACHE_CONTROL }),
               undefined,
               uploadMimeType,
               // Defence in depth: storedBuffer is already sharp's re-encode, so
@@ -334,7 +342,7 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
               // than fall back to storing the base bytes at every variant key.
               { rejectUndecodable: true },
             );
-            await uploadToS3('media', storedBuffer, s3Key, uploadMimeType);
+            await writeToBucket('media', storedBuffer, s3Key, uploadMimeType);
             await deleteUserAvatarsFromS3(uploadUserId, ext);
           } else {
             const filePath = path.join(AVATARS_DIR, avatarFileName);
@@ -345,6 +353,14 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
           // proxies the image and S3 public access isn't needed.
           return buildStaticAvatarUrl(avatarFileName, randomUUID());
         });
+        // The account may have been deleted while this ran, and its files looked
+        // for before these were written.
+        if (useS3 && (await removePictureUploadedAfterDeletion(uploadUserId))) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid or expired token' }));
+          resolve();
+          return;
+        }
       } catch (saveErr) {
         if (saveErr instanceof UndecodableImageError) {
           // Also covers sharp's pixel limit and other libvips errors: log the
@@ -358,6 +374,12 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
         logger.error('Failed to save avatar:', saveErr);
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Failed to save avatar' }));
+        // The other writes can have landed, or still be under way. When the
+        // account was deleted meanwhile, nobody else would remove those files.
+        if (useS3) {
+          await Promise.allSettled(bucketWrites);
+          await removePictureUploadedAfterDeletion(uploadUserId);
+        }
         resolve();
         return;
       }

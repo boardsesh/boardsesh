@@ -1102,7 +1102,7 @@ Mobile captures the account generation, account wipe epoch and nine-second
 deadline once for a tick and its outbox-only fallback. Both paths and the direct
 save use the same tick UUID. A sign-out or account wipe invalidates pending
 writes. Compacting storage interrupts sync while preserving these writes.
-Opposite taps on the same favorite, follow or playlist wait in tap order across
+Opposite taps on the same favorite, Climb later save, follow or playlist wait in tap order across
 retries. A favorite covers every angle of that climb on that board. Unfollowing
 a setter can also remove a linked user follow, so all follows wait in one queue.
 Each tap has nine seconds starting at the tap. If that time runs out before the
@@ -1478,7 +1478,7 @@ Card lifecycle, since no single event covers it:
 On sign-out (`runSignedOutCleanup`, for the explicit, forced and expiry sign-outs alike):
 
 1. Cancel any in-progress sync pull or mutation queue drain.
-2. Delete the user data tables from SQLite (`USER_DATA_TABLES_TO_CLEAR` in `packages/mobile/src/db/connection.ts`: ticks, playlists, favourites, follows, `followed_author_snapshots`, `pending_mutations` and `spray_walls`), the spray walls' climbs, and the first-ascent names. Board reference data stays, so a 150-200MB download is not fetched again. The explicit sign-out deletes the downloads too.
+2. Delete the user data tables from SQLite (`USER_DATA_TABLES_TO_CLEAR` in `packages/mobile/src/db/connection.ts`: ticks, playlists, favourites, climbs saved for later, follows, `followed_author_snapshots`, `pending_mutations` and `spray_walls`), the spray walls' climbs, and the first-ascent names. Board reference data stays, so a 150-200MB download is not fetched again. The explicit sign-out deletes the downloads too.
 3. Clear the TanStack Query cache.
 4. Reset `syncEnabledBoards`, the `offlineBoardsV1` snapshots and the sync status, through `resetOfflineAccountSettings` in `packages/mobile/src/offline/account-boundary.ts` (board names must not survive into the next account on a shared device).
 5. On new login, sync pull client fetches the new user's data (small, seconds).
@@ -1948,3 +1948,16 @@ Downloaded spray climbs count a local send at the same angle after a restart. A 
 When correcting a rejected move, a queued note inherits the repaired angle. A later deliberate angle change keeps its destination and vote time. The last correction runs after the queued edits, so an intermediate move cannot clear a vote at the final destination. Rejected spray sends use the original status and angle to distinguish a failed conversion from an edit to a confirmed send. A parked edit has never reached the server and cannot cancel a confirmed send.
 
 The SQLite views and nullable `mutation_group_uuid` column keep schema version 16. Only a server-confirmed group can expand one local edit to other tick UUIDs. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).
+
+## Tables an older server may not serve
+
+One unknown field makes GraphQL refuse the whole document, and one failed table ends the pull. A phone can run a new table before its server knows it: the app updates over the air, and the server can be rolled back. `optionalOnServer` in `table-config.ts` marks such a user table. "Cannot query field" for its query skips that table, leaves its checkpoint alone and lets the rest of the pull finish (`sync/optional-tables.ts`). Any other error still ends the pull.
+
+`optionalOnServer.coverage` names the marker that says whether the phone's copy may be read: `read` once a pull has reached the end of the table, `off` when the server does not serve it, absent before either. `user_data_complete` cannot stand in for it, because phones hold that from before the table existed. Losing deletion coverage and signing out clear the marker. `isTableCovered` reads it.
+
+| Table | Marker |
+| --- | --- |
+| `board_climb_ratings` | `checkpoint:climb-opinions-mode` |
+| `user_climb_later` | `checkpoint:climb-later-mode` |
+
+What the phone does with the climbs saved for later is in [Climb later](../product/climb-later.md#on-the-phone).

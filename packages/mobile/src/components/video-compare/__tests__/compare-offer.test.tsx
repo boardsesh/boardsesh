@@ -90,8 +90,7 @@ const board = { layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
 const show = () => render(<CompareOffer climb={climb} boardName="kilter" {...board} isMirrored style={null} />);
 const buttons = () => screen.queryAllByRole('button').map((each) => [each.textContent, each.dataset.variant]);
 /** Someone who can post a video here. */
-const canPost = (picking = false): VideoPosting => ({
-  picking,
+const canPost = (): VideoPosting => ({
   pick: (target) => void phone.posted.push(target),
   addLink: () => {},
 });
@@ -215,16 +214,13 @@ describe('CompareOffer for a climber who can post a video', () => {
   it('goes to the picker with this climb, on this board, the way it is shown', () => {
     show();
     fireEvent.click(screen.getByText('offer.addVideo'));
-    expect(phone.posted).toEqual([{ uuid: 'abc', board: { boardName: 'kilter', ...board }, isMirror: true }]);
+    expect(phone.posted).toEqual([
+      { uuid: 'abc', board: { boardName: 'kilter', ...board }, isMirror: true, isFromLog: true },
+    ]);
     expect(phone.picks).toBe(0);
   });
 
   it('opens one picker at a time', () => {
-    phone.posting = canPost(true);
-    show();
-    expect(button('post.getting')?.hasAttribute('disabled')).toBe(true);
-    expect(button()?.hasAttribute('disabled')).toBe(true);
-    cleanup();
     Object.assign(phone, { posting: canPost(), picking: true });
     show();
     expect(button('offer.addVideo')?.hasAttribute('disabled')).toBe(true);

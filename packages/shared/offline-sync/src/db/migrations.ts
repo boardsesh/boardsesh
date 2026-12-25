@@ -41,6 +41,7 @@ import { ensureMutationQueueDependencies, TICK_FAILURE_TRIGGERS } from '../mutat
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import { ensureOfflineWriteDeliveryJournal } from '../mutation-queue/delivery-journal';
 import { LOCAL_OPINION_VIEWS } from './local-opinion-views';
+import { CLIMB_LATER_TABLE_SQL } from './climb-later-table';
 
 export type Migration = {
   version: number;
@@ -485,6 +486,7 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
       DELETE FROM board_climb_ratings;
       DELETE FROM sync_meta WHERE key IN ('checkpoint:board_climb_ratings', 'checkpoint:climb-opinions-mode');
     END;
+  ${CLIMB_LATER_TABLE_SQL}
   ${TICK_FAILURE_TRIGGERS}
   ${LOCAL_OPINION_VIEWS}`);
   return classifySchemaVersion(LATEST_SCHEMA_VERSION);

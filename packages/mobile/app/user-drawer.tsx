@@ -1,5 +1,5 @@
 import { PressableSurface } from '../src/components/PressableSurface';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Stack, router, useNavigation, type NativeStackNavigationProp } from 'expo-router';
@@ -12,17 +12,17 @@ import { useProfile } from '../src/lib/graphql/hooks';
 import { useAuth } from '../src/providers/auth-provider';
 import { useTheme } from '../src/providers/theme-provider';
 import { spacing, borderRadius, shadows, overlays } from '../src/theme/tokens';
-import type { IconName } from '../src/components/icon-map';
 import { Avatar } from '../src/components/Avatar';
 import { Text } from '../src/components/Text';
 import { Icon } from '../src/components/Icon';
-import { ListRow } from '../src/components/ListRow';
+import { DrawerRow } from '../src/components/user-drawer/DrawerRow';
 import { useUserDrawer } from '../src/components/user-drawer/UserDrawerProvider';
 import { latestEntryDate } from '../src/lib/changelog';
 import { getLastSeenChangelogDate, hasUnseenChangelog } from '../src/lib/changelog-seen';
 import { hasUnseenOfflineSpotlight } from '../src/lib/offline-nudges/spotlight-unseen';
 import { hasUnseenPreviewFirstSpotlight } from '../src/lib/preview-first-spotlight';
-import { useClimbModerationEnabled, useOfflineDownloadsEnabled } from '../src/providers/feature-flags-provider';
+import { useOfflineDownloadsEnabled } from '../src/providers/feature-flags-provider';
+import { useHasModeration } from '../src/components/moderation/use-has-moderation';
 import { useActiveBoard } from '../src/lib/graphql/use-active-board';
 import { useQaMenu } from '../src/lib/qa/use-qa-menu';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
@@ -74,8 +74,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
   // the card names a board, so someone who has never picked one would carry the
   // pill forever.
   const offlineEngineEnabled = useOfflineDownloadsEnabled();
-  // Kill switch for the whole community-moderation surface. Off hides the way in.
-  const climbModerationEnabled = useClimbModerationEnabled();
+  const hasModeration = useHasModeration();
   const { data: activeBoard } = useActiveBoard();
   const spotlightReachable = offlineEngineEnabled && !!activeBoard;
   const [changelogUnseen, setChangelogUnseen] = useState(false);
@@ -254,6 +253,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
     transform: [{ translateX: -drawerWidth + drawerWidth * drawerProgress.value }],
   }));
 
+  const openReferrals = () => close(() => router.push('/referrals'));
   const handleRate = () => {
     // Set the mode now (not in the deferred callback) so the root FeedbackSheet
     // has re-rendered with it well before the deferred present() fires.
@@ -380,10 +380,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       ) : null}
 
       <View style={[styles.menuGroup, { backgroundColor: systemColors.elevatedSurface }]}>
-        {/* One row, not two: "Change board" and "My Boards" were adjacent
-                entries with the same glyph and the same chevron, and nothing on
-                screen said which one edited a board and which one switched to it
-                (#4623). /boards now does both. */}
+        {/* One entry opens /boards for both switching and editing (#4623). */}
         <DrawerRow icon="boards" title={t('userDrawer.changeBoard')} onPress={() => close(() => navigateToBoards())} />
       </View>
 
@@ -393,6 +390,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
           title={t('ariaLabels.settings')}
           onPress={() => (isAccount ? router.push('/account/settings') : close(() => navigateToSettings()))}
         />
+        {isAuthenticated ? (
+          <DrawerRow icon="person.badge.plus" title={t('referralMobile:title')} onPress={openReferrals} />
+        ) : null}
         <DrawerRow
           icon="playlist"
           title={t('userDrawer.myPlaylists')}
@@ -408,16 +408,14 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
         ) : null}
         {/* Not gated on sign-in: anyone can read what the crew is deciding, and
                 the vote buttons handle the signed-out case themselves. */}
-        {climbModerationEnabled ? (
+        {hasModeration ? (
           <DrawerRow
             icon="moderation"
             title={t('climbs:mobile.moderation.title')}
             onPress={() => close(() => navigateToModeration())}
           />
         ) : null}
-        {/* No subtitle: drawer rows are single-line menu entries (Settings,
-                About, …); the "Recent updates and fixes" line lives on the
-                changelog screen itself. The "New" pill carries the unseen cue. */}
+        {/* The "New" pill carries the unseen cue. */}
         <DrawerRow
           icon="changelog"
           title={t('userDrawer.whatsNew')}
@@ -578,33 +576,6 @@ function ProfileHeaderBody({ avatarUrl, displayName, email }: ProfileHeaderBodyP
   );
 }
 
-type DrawerRowProps = {
-  icon: IconName;
-  title: string;
-  onPress: () => void;
-  showSeparator?: boolean;
-  tintColor?: string;
-  trailing?: ReactNode;
-};
-
-function DrawerRow({ icon, title, onPress, showSeparator = true, tintColor, trailing }: DrawerRowProps) {
-  const { systemColors } = useTheme();
-  const iconColor = tintColor ?? systemColors.label;
-  return (
-    <ListRow
-      title={title}
-      leading={<Icon name={icon} size={22} color={iconColor} />}
-      trailing={trailing}
-      showChevron
-      showSeparator={showSeparator}
-      separatorInset={16}
-      onPress={onPress}
-      accessibilityLabel={title}
-      style={styles.drawerRow}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -641,9 +612,6 @@ const styles = StyleSheet.create({
   menuGroup: {
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
-  },
-  drawerRow: {
-    minHeight: 48,
   },
   newPill: {
     paddingHorizontal: spacing[2],

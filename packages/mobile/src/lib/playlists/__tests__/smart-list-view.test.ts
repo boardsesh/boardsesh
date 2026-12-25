@@ -34,7 +34,7 @@ function restingLabel(type: Parameters<typeof smartListSortModelFor>[0]): string
 
 describe('smart list views', () => {
   it('takes a view on the logbook lists only', () => {
-    expect(LOGBOOK_SMART_TYPES).toEqual(['LIKED_CLIMBS', 'FIVE_STARS', 'PROJECTS', 'MOST_REPEATED']);
+    expect(LOGBOOK_SMART_TYPES).toEqual(['LIKED_CLIMBS', 'CLIMB_LATER', 'FIVE_STARS', 'PROJECTS', 'MOST_REPEATED']);
     expect(isLogbookSmartType('RECOMMENDED_FRESH')).toBe(false);
     expect(isLogbookSmartType('not-a-list')).toBe(false);
   });
@@ -52,6 +52,7 @@ describe('smart list views', () => {
 
   it("names each list's own order for what it is", () => {
     expect(restingLabel('LIKED_CLIMBS')).toBe('mobile.filter.sort.recentlyLiked');
+    expect(restingLabel('CLIMB_LATER')).toBe('mobile.filter.sort.recentlySaved');
     expect(restingLabel('FIVE_STARS')).toBe('mobile.filter.sort.recentlyClimbed');
     expect(restingLabel('PROJECTS')).toBe('mobile.filter.sort.mostTries');
     expect(restingLabel('MOST_REPEATED')).toBe('mobile.filter.sort.mostTries');
@@ -68,6 +69,7 @@ describe('smart list views', () => {
 
   it("turns off the rows each list already passes, on top of a playlist's", () => {
     expect(smartListSheetSections('LIKED_CLIMBS', true)).toEqual({ ...playlistSheetSections(true), liked: false });
+    expect(smartListSheetSections('CLIMB_LATER', true)).toEqual(playlistSheetSections(true));
     expect(smartListSheetSections('FIVE_STARS', true)).toEqual({ ...playlistSheetSections(true), myRating: false });
     expect(smartListSheetSections('PROJECTS', true)).toEqual({ ...playlistSheetSections(true), progress: false });
     expect(smartListSheetSections('MOST_REPEATED', true)).toEqual(playlistSheetSections(true));

@@ -1,16 +1,189 @@
-import { describe, expect, it } from 'vitest';
-import { extractGraphqlCode } from '../../graphql/extract-error-message';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildSchema,
+  getNamedType,
+  isObjectType,
+  parse,
+  TypeInfo,
+  validate,
+  visit,
+  visitWithTypeInfo,
+  type DocumentNode,
+} from 'graphql';
+import { typeDefs } from '@boardsesh/shared-schema';
+
+const { server } = vi.hoisted(() => ({
+  server: { sent: [] as { document: string; variables: unknown }[], answer: {} as object },
+}));
+vi.mock('../../graphql/client', () => ({
+  getHttpClient: () => ({
+    request: async (document: string, variables?: unknown) => {
+      server.sent.push({ document, variables });
+      return server.answer;
+    },
+  }),
+}));
+
+import { videoLikes } from '../../climb-videos/video-likes';
+import * as links from '../../link-reports/beta-link-report-requests';
+import * as blocks from '../../user-blocks/user-block-requests';
+import * as comments from '../../comment-review/comment-review-requests';
+import * as climbers from '../../user-reports/climber-report-requests';
+import * as reports from '../climb-video-report-requests';
 import * as requests from '../climb-video-requests';
 
-// Until #9070 is connected.
-describe('climb video requests without a server', () => {
-  it('answer like one with the feature switched off, so nobody sees a way to post', async () => {
-    expect(await requests.climbVideoAccess()).toEqual({ canPost: false, canWatch: false });
-    expect(await requests.climbVideos('kilter', 'abc')).toEqual([]);
-    const input = {} as requests.PostClimbVideoInput;
-    for (const refused of [requests.postClimbVideo(input), requests.deleteClimbVideo('one')]) {
-      const error: unknown = await refused.catch((reason: unknown) => reason);
-      expect(extractGraphqlCode(error)).toBe('CLIMB_VIDEO_UNAVAILABLE');
-    }
+const linkAnswer: links.ResolveBetaLinkReportsInput = {
+  boardType: 'kilter',
+  climbUuid: 'abc',
+  link: 'https://www.instagram.com/reel/One/',
+  decision: 'TAKE_OFF',
+  upTo: '7',
+  reason: 'SPAM',
+};
+const linkReport: links.ReportBetaLinkInput = {
+  boardType: 'kilter',
+  climbUuid: 'abc',
+  link: 'https://www.instagram.com/reel/One/',
+  reason: 'OTHER',
+  note: 'why',
+};
+const schema = buildSchema(typeDefs.join('\n'));
+const post: requests.PostClimbVideoInput = {
+  id: 'one',
+  boardName: 'kilter',
+  climbUuid: 'abc',
+  angle: 40,
+  isMirror: false,
+  bytes: 9,
+  trimStartMs: null,
+  trimEndMs: null,
+  muted: true,
+  coverAtMs: null,
+};
+
+/** The fields of an object type that a request leaves out, which the app's own types say are always there. */
+function leftOut(document: DocumentNode) {
+  const typeInfo = new TypeInfo(schema);
+  const missing: string[] = [];
+  visit(
+    document,
+    visitWithTypeInfo(typeInfo, {
+      SelectionSet({ selections }) {
+        const type = getNamedType(typeInfo.getParentType());
+        const isSpread = selections.some(({ kind }) => kind === 'FragmentSpread');
+        if (!isObjectType(type) || isSpread || ['Query', 'Mutation'].includes(type.name)) {
+          return;
+        }
+        const asked = selections.map((field) => (field.kind === 'Field' ? field.name.value : ''));
+        missing.push(
+          ...Object.keys(type.getFields()).flatMap((field) => (asked.includes(field) ? [] : [`${type.name}.${field}`])),
+        );
+      },
+    }),
+  );
+  return missing;
+}
+
+beforeEach(() => {
+  server.sent = [];
+});
+
+describe('requests about climb videos, reports and blocks', () => {
+  it.each<[string, () => Promise<unknown>, object | undefined]>([
+    ['climbVideoAccess', () => requests.climbVideoAccess(), undefined],
+    ['acceptClimbVideoRules', () => requests.acceptClimbVideoRules(3), { version: 3 }],
+    ['postClimbVideo', () => requests.postClimbVideo(post), { input: post }],
+    ['climbVideos', () => requests.climbVideos('kilter', 'abc'), { boardName: 'kilter', climbUuid: 'abc' }],
+    ['userVideos', () => requests.userVideos('kim', 20, 40), { userId: 'kim', limit: 20, offset: 40 }],
+    [
+      'climbVideoFeed',
+      () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, 'next', 20),
+      { boardName: 'kilter', layoutId: 1, angle: 40, after: 'next', first: 20 },
+    ],
+    ['climbVideoPlayback', () => requests.climbVideoPlayback('one'), { id: 'one' }],
+    ['climbVideoPlaybacks', () => requests.climbVideoPlaybacks(['one', 'two']), { ids: ['one', 'two'] }],
+    [
+      'climbVideoBoards',
+      () => requests.climbVideoBoards('kilter', 'abc', ['board-1']),
+      { boardName: 'kilter', climbUuid: 'abc', alsoBoardUuids: ['board-1'] },
+    ],
+    ['setClimbVideoBoard', () => requests.setClimbVideoBoard('one', null), { id: 'one', boardUuid: null }],
+    ['deleteClimbVideo', () => requests.deleteClimbVideo('one'), { id: 'one' }],
+    [
+      'reportClimbVideo',
+      () => reports.reportClimbVideo('one', 'OTHER', 'why'),
+      { id: 'one', reason: 'OTHER', note: 'why' },
+    ],
+    ['appealClimbVideo', () => reports.appealClimbVideo('one', null), { id: 'one', note: null }],
+    ['removeClimbVideoFromWall', () => reports.removeClimbVideoFromWall('one'), { id: 'one' }],
+    ['climbVideoReports', () => reports.climbVideoReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    ['climbVideoPostingStops', () => reports.climbVideoPostingStops(20, 40), { limit: 20, offset: 40 }],
+    [
+      'resolveClimbVideoReports',
+      () => reports.resolveClimbVideoReports('one', 'TAKE_DOWN', 7, 'ABUSE'),
+      { id: 'one', decision: 'TAKE_DOWN', revision: 7, reason: 'ABUSE' },
+    ],
+    ['setClimbVideoPosting', () => reports.setClimbVideoPosting('kim', false), { userId: 'kim', allowed: false }],
+    [
+      'reportClimber',
+      () => climbers.reportClimber('kim', 'OTHER', 'why'),
+      { userId: 'kim', reason: 'OTHER', note: 'why' },
+    ],
+    ['climberReports', () => climbers.climberReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    [
+      'resolveClimberReports',
+      () => climbers.resolveClimberReports('kim', 'DEALT_WITH', '7', 'Talked to them.'),
+      { climberId: 'kim', decision: 'DEALT_WITH', upTo: '7', note: 'Talked to them.' },
+    ],
+    ['commentReports', () => comments.commentReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    [
+      'resolveCommentReports',
+      () => comments.resolveCommentReports('one', 'REMOVE', '7'),
+      { commentUuid: 'one', decision: 'REMOVE', upTo: '7' },
+    ],
+    ['climbVideo', () => comments.commentedVideo('one'), { id: 'one' }],
+    ['betaLinkReports', () => links.betaLinkReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    ['reportBetaLink', () => links.reportBetaLink(linkReport), { input: linkReport }],
+    ['resolveBetaLinkReports', () => links.resolveBetaLinkReports(linkAnswer), { input: linkAnswer }],
+    ['betaLinkTakenOffReason', () => links.betaLinkTakenOffReason('n1'), { notificationUuid: 'n1' }],
+    ['blockedUsers', () => blocks.blockedUsers(), undefined],
+    ['blockUser', () => blocks.blockUser('kim'), { userId: 'kim' }],
+    ['unblockUser', () => blocks.unblockUser('kim'), { userId: 'kim' }],
+  ])('%s asks what the server knows, for every field, and hands over the answer', async (field, ask, variables) => {
+    // A list for most of them, and the page of the feed has its list inside.
+    const answer: object = Object.assign([], { items: [] });
+    server.answer = { [field]: answer };
+    expect(await ask()).toBe(answer);
+    expect(server.sent.map((sent) => sent.variables)).toEqual([variables]);
+    const document = parse(server.sent[0]?.document ?? '');
+    expect(validate(schema, document)).toEqual([]);
+    expect(document.definitions[0]).toMatchObject({ selectionSet: { selections: [{ name: { value: field } }] } });
+    expect(leftOut(document)).toEqual([]);
+  });
+
+  it.each([
+    ['a climb', 'climbVideos', () => requests.climbVideos('kilter', 'abc')],
+    ['a climber', 'userVideos', () => requests.userVideos('kim', 20, 0)],
+    [
+      'the feed',
+      'climbVideoFeed',
+      () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, null),
+    ],
+  ])('hands the likes in the list of %s to every screen, unless it is older news', async (_what, field, ask) => {
+    const listOf = (video: object) => (field === 'climbVideoFeed' ? { items: [{ reason: 'TRIED', video }] } : [video]);
+    videoLikes.clear();
+    server.answer = { [field]: listOf({ id: 'one', likeCount: 4, viewerLiked: false }) };
+    const early = ask();
+    await videoLikes.wish('one', true, { liked: false, count: 4 }, async () => ({ liked: true, count: 5 }));
+    await early;
+    expect(videoLikes.get('one')).toEqual({ liked: true, count: 5 });
+    server.answer = { [field]: listOf({ id: 'one', likeCount: 7, viewerLiked: true }) };
+    await ask();
+    expect(videoLikes.get('one')).toEqual({ liked: true, count: 7 });
+  });
+
+  it('passes on what the server refuses', async () => {
+    server.answer = Promise.reject(new Error('no'));
+    await expect(requests.deleteClimbVideo('one')).rejects.toThrow('no');
   });
 });

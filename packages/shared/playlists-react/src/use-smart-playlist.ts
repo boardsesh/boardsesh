@@ -1,11 +1,5 @@
 import { useMemo } from 'react';
-import {
-  useInfiniteQuery,
-  type InfiniteData,
-  type QueryClient,
-  type QueryKey,
-  type UseInfiniteQueryResult,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, type InfiniteData, type QueryKey, type UseInfiniteQueryResult } from '@tanstack/react-query';
 import {
   GET_SMART_PLAYLIST,
   type GetSmartPlaylistInput,
@@ -69,8 +63,8 @@ export function smartPlaylistQueryKey({
 
 /**
  * The geometry segment: the active board, angle included (a view's progress and
- * rating filters read the ticks at it), or null without one. Only a request with
- * a view sends it, so only that request's key carries it.
+ * rating filters read the ticks at it), or null without one. Only a request that
+ * sends it carries it in its key.
  */
 export function smartPlaylistGeometryKey(activeBoardInput: SmartPlaylistActiveBoardInput | undefined): string | null {
   if (!activeBoardInput?.activeBoardName) {
@@ -80,7 +74,8 @@ export function smartPlaylistGeometryKey(activeBoardInput: SmartPlaylistActiveBo
   return [activeBoardName, activeAngle ?? '', activeLayoutId ?? '', activeSizeId ?? '', activeSetIds ?? ''].join('|');
 }
 
-export type UseSmartPlaylistOptions = {
+/** Which list, and which view of it, a smart list request reads. */
+export type SmartPlaylistRequest = {
   smartPlaylistType: SmartPlaylistType;
   userId: string;
   /** Stable query-key segment identifying the selected board (or 'all'). */
@@ -98,8 +93,14 @@ export type UseSmartPlaylistOptions = {
    * active-board fields, exactly as before views.
    */
   view?: PlaylistClimbsView;
-  /** The active board the view's active-board filters read. Sent only with a view. */
+  /**
+   * The active board the view's active-board filters read. Sent only with a view,
+   * and always for Climb later: its rows are graded at the wall's angle.
+   */
   activeBoardInput?: SmartPlaylistActiveBoardInput;
+};
+
+export type UseSmartPlaylistOptions = SmartPlaylistRequest & {
   /** True while the token is still resolving — disables the query until ready. */
   tokenLoading?: boolean;
   /** SSR-fetched first page so the hero + climbs paint without a spinner. */
@@ -121,6 +122,63 @@ export type UseSmartPlaylistResult = {
 };
 
 /**
+ * The active board rides along only with a view (or on Climb later), so only
+ * then is it in the key.
+ */
+const sendsActiveBoard = ({ view, smartPlaylistType }: Pick<SmartPlaylistRequest, 'view' | 'smartPlaylistType'>) =>
+  !!view || smartPlaylistType === 'CLIMB_LATER';
+
+/**
+ * One smart list as React Query reads it: `useSmartPlaylist`'s own key, request
+ * and paging. For a caller that fills the list's cache entry without mounting
+ * the list, such as a shelf that wants only the first page.
+ */
+export function smartPlaylistPagesOptions(request: SmartPlaylistRequest, executeGraphQL: ExecutePlaylistsGraphQL) {
+  const {
+    smartPlaylistType,
+    userId,
+    boardUuid,
+    boardName,
+    sizeId,
+    angle,
+    pageSize = 20,
+    view,
+    activeBoardInput,
+  } = request;
+  const geometry = sendsActiveBoard(request) ? smartPlaylistGeometryKey(activeBoardInput) : null;
+  return {
+    queryKey: smartPlaylistQueryKey({ smartPlaylistType, userId, boardUuid, sizeId, angle, geometry, view }),
+    queryFn: async ({ pageParam }: { pageParam: number }): Promise<SmartPlaylistResult> => {
+      const input: GetSmartPlaylistInput = {
+        type: smartPlaylistType,
+        userId,
+        page: pageParam,
+        pageSize,
+        ...(boardName !== undefined && { boardName }),
+        ...(sizeId !== undefined && { sizeId }),
+        ...(angle !== undefined && { angle }),
+        // Recommendations resolve the target from this specific owned board;
+        // logbook playlists ignore it.
+        ...(boardUuid ? { boardUuid } : {}),
+        // Nothing new without a view: the default request is the one sent
+        // before views existed, which an older backend still answers.
+        ...(sendsActiveBoard(request) ? activeBoardInput : {}),
+        ...(view ? { view } : {}),
+      };
+      const response = await executeGraphQL<GetSmartPlaylistQueryResponse, { input: GetSmartPlaylistInput }>(
+        GET_SMART_PLAYLIST,
+        { input },
+      );
+      return response.smartPlaylist;
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: SmartPlaylistResult, allPages: SmartPlaylistResult[]) =>
+      lastPage.hasMore ? allPages.length : undefined,
+    staleTime: 5 * 60 * 1000,
+  };
+}
+
+/**
  * Paginated smart-playlist climbs for a user. Flattens the infinite-query
  * pages into a single `allClimbs` list and surfaces the first page's `meta`.
  */
@@ -131,7 +189,7 @@ export function useSmartPlaylist({
   boardName,
   sizeId,
   angle,
-  pageSize = 20,
+  pageSize,
   view,
   activeBoardInput,
   tokenLoading = false,
@@ -143,12 +201,7 @@ export function useSmartPlaylist({
   const adapter = usePlaylistsAdapter();
   const executeGraphQL = executeGraphQLOverride ?? adapter.executeGraphQL;
 
-  // The active board rides along only with a view, so only then is it in the key.
-  const geometryKey = view ? smartPlaylistGeometryKey(activeBoardInput) : null;
-  const queryKey = useMemo(
-    () => smartPlaylistQueryKey({ smartPlaylistType, userId, boardUuid, sizeId, angle, geometry: geometryKey, view }),
-    [smartPlaylistType, userId, boardUuid, sizeId, angle, geometryKey, view],
-  );
+  const geometryKey = sendsActiveBoard({ view, smartPlaylistType }) ? smartPlaylistGeometryKey(activeBoardInput) : null;
   // While a new view loads, the rows of the same list and board under the
   // previous view stay up (the playlist rule, at the smart key's positions). A
   // new function whenever anything but the view changes, so a showing
@@ -169,33 +222,11 @@ export function useSmartPlaylist({
   }, [smartPlaylistType, userId, boardUuid, sizeId, angle, geometryKey]);
 
   const query = useInfiniteQuery({
-    queryKey,
-    queryFn: async ({ pageParam }) => {
-      const input: GetSmartPlaylistInput = {
-        type: smartPlaylistType,
-        userId,
-        page: pageParam,
-        pageSize,
-        ...(boardName !== undefined && { boardName }),
-        ...(sizeId !== undefined && { sizeId }),
-        ...(angle !== undefined && { angle }),
-        // Recommendations resolve the target from this specific owned board;
-        // logbook playlists ignore it.
-        ...(boardUuid ? { boardUuid } : {}),
-        // Nothing new without a view: the default request is the one sent
-        // before views existed, which an older backend still answers.
-        ...(view ? { ...activeBoardInput, view } : {}),
-      };
-      const response = await executeGraphQL<GetSmartPlaylistQueryResponse, { input: GetSmartPlaylistInput }>(
-        GET_SMART_PLAYLIST,
-        { input },
-      );
-      return response.smartPlaylist;
-    },
+    ...smartPlaylistPagesOptions(
+      { smartPlaylistType, userId, boardUuid, boardName, sizeId, angle, pageSize, view, activeBoardInput },
+      executeGraphQL,
+    ),
     enabled: !tokenLoading,
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => (lastPage.hasMore ? allPages.length : undefined),
-    staleTime: 5 * 60 * 1000,
     placeholderData,
     // Only seed when the current query key still matches the tuple the SSR
     // payload was fetched for. Beyond the obvious first-render case this also
@@ -219,138 +250,4 @@ export function useSmartPlaylist({
   const meta: SmartPlaylistMeta | undefined = query.data?.pages[0]?.meta ?? initialData?.meta;
 
   return { query, allClimbs, meta };
-}
-
-/** The key prefix every view of the signed-in climber's Liked list is cached under (any user, board, view). */
-export const LIKED_LIST_QUERY_KEY_PREFIX: QueryKey = ['smartPlaylist', 'LIKED_CLIMBS'];
-
-type SmartPlaylistClimb = SmartPlaylistResult['climbs'][number];
-
-/** Where an un-liked climb sat in one cached Liked view, so a rollback or a re-like can put it back. */
-type RemovedLikedRow = { queryKey: QueryKey; pageIndex: number; climbIndex: number; climb: SmartPlaylistClimb };
-
-/**
- * The rows each un-like took out, per query client and climb. Kept until the
- * climb is put back (a failed un-like, or a like again) so neither needs the
- * network to show it: a refetch can fail for the same reason the un-like did.
- * A confirmed un-like keeps its entry too, because a queued re-like has no
- * refetch to bring the row back. Only the most recent climbs are kept.
- */
-const removedLikedRows = new WeakMap<QueryClient, Map<string, RemovedLikedRow[]>>();
-
-/** How many un-liked climbs keep their rows for a re-like; the oldest goes first. */
-export const MAX_REMEMBERED_UNLIKED_CLIMBS = 50;
-
-function removedRowsFor(queryClient: QueryClient): Map<string, RemovedLikedRow[]> {
-  let rows = removedLikedRows.get(queryClient);
-  if (!rows) {
-    rows = new Map();
-    removedLikedRows.set(queryClient, rows);
-  }
-  return rows;
-}
-
-/**
- * One page with every list-wide count moved by `delta`: the total the rows
- * page by, the header's `meta.climbCount`, and a filtering view's
- * `unfilteredCount` (null on a plain view, and kept null). Each page carries
- * all three, and the screen reads them off page one, so every page moves once
- * even when the climb sat on a later page. Never below zero (#7024).
- */
-function shiftLikedListCounts(page: SmartPlaylistResult, delta: number): SmartPlaylistResult {
-  const shift = (count: number) => Math.max(0, count + delta);
-  return {
-    ...page,
-    totalCount: shift(page.totalCount),
-    // A response without meta (an older test double) stays without one.
-    ...(page.meta ? { meta: { ...page.meta, climbCount: shift(page.meta.climbCount) } } : {}),
-    ...(page.unfilteredCount == null ? {} : { unfilteredCount: shift(page.unfilteredCount) }),
-  };
-}
-
-/**
- * Drops one climb, and one from each list-wide count, from every cached page of
- * the Liked list, so an un-like shows the moment it is tapped and a Play started
- * right after drains a list without it. No request: the cached pages are edited
- * in place (#5304). The removed rows are kept for `restoreClimbToLikedList`.
- */
-export function removeClimbFromLikedList(queryClient: QueryClient, climbUuid: string): void {
-  const removed: RemovedLikedRow[] = [];
-  for (const [queryKey, cached] of queryClient.getQueriesData<InfiniteData<SmartPlaylistResult>>({
-    queryKey: LIKED_LIST_QUERY_KEY_PREFIX,
-  })) {
-    if (!cached) {
-      continue;
-    }
-    for (const [pageIndex, page] of cached.pages.entries()) {
-      const climbIndex = page.climbs.findIndex((climb) => climb.uuid === climbUuid);
-      if (climbIndex === -1) {
-        continue;
-      }
-      removed.push({ queryKey, pageIndex, climbIndex, climb: page.climbs[climbIndex] });
-      // The counts drop with the row, so the header never says "1 climb" over an
-      // empty list while the un-like waits offline (#7024).
-      queryClient.setQueryData<InfiniteData<SmartPlaylistResult>>(queryKey, (current) =>
-        current
-          ? {
-              ...current,
-              pages: current.pages.map((cachedPage) => ({
-                ...shiftLikedListCounts(cachedPage, -1),
-                climbs: cachedPage.climbs.filter((climb) => climb.uuid !== climbUuid),
-              })),
-            }
-          : current,
-      );
-      break;
-    }
-  }
-  if (removed.length === 0) {
-    return;
-  }
-  const rowsByClimb = removedRowsFor(queryClient);
-  // Re-insert so the Map's order is oldest first, then drop past the cap.
-  rowsByClimb.delete(climbUuid);
-  rowsByClimb.set(climbUuid, removed);
-  for (const oldestUuid of rowsByClimb.keys()) {
-    if (rowsByClimb.size <= MAX_REMEMBERED_UNLIKED_CLIMBS) {
-      break;
-    }
-    rowsByClimb.delete(oldestUuid);
-  }
-}
-
-/**
- * Puts a climb `removeClimbFromLikedList` took out back where it was, in every
- * cached Liked view that is still there and does not hold it again. Used when
- * the un-like fails and when the climb is liked again, so the row returns
- * without a request. A no-op when nothing was removed for the climb.
- */
-export function restoreClimbToLikedList(queryClient: QueryClient, climbUuid: string): void {
-  const rowsByClimb = removedLikedRows.get(queryClient);
-  const removed = rowsByClimb?.get(climbUuid);
-  if (!rowsByClimb || !removed) {
-    return;
-  }
-  rowsByClimb.delete(climbUuid);
-  for (const { queryKey, pageIndex, climbIndex, climb } of removed) {
-    queryClient.setQueryData<InfiniteData<SmartPlaylistResult>>(queryKey, (cached) => {
-      if (!cached || cached.pages.length === 0) {
-        return cached;
-      }
-      if (cached.pages.some((page) => page.climbs.some((cachedClimb) => cachedClimb.uuid === climbUuid))) {
-        return cached;
-      }
-      const targetPage = Math.min(pageIndex, cached.pages.length - 1);
-      return {
-        ...cached,
-        pages: cached.pages.map((page, index) => {
-          const climbs =
-            index === targetPage
-              ? [...page.climbs.slice(0, climbIndex), climb, ...page.climbs.slice(climbIndex)]
-              : page.climbs;
-          return { ...shiftLikedListCounts(page, 1), climbs };
-        }),
-      };
-    });
-  }
 }

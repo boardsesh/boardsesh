@@ -101,7 +101,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
     />
   );
   const boardLinkPrompt = <BoardLinkPrompt key={userId} viewerIsOwner={own} hasNoSends={!isFiltered} />;
-  const sessionList = useLogbookSessionList({ logbookFeed, viewerIsOwner: own, entryHandlers, fontScale });
+  const sessionList = useLogbookSessionList({ logbookFeed, userId, viewerIsOwner: own, entryHandlers, fontScale });
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const closeViewOptions = useCallback(() => setViewOptionsOpen(false), []);
   const viewOptionsLabel = t('mobile.logbook.viewOptions.title');

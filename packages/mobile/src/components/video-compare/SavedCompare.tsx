@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Side } from '@boardsesh/video-compare';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { reportError } from '../../lib/error-reporting';
 import type { Comparison, ComparisonChange } from '../../lib/video-compare/comparison';
 import { deleteComparison, updateComparison } from '../../lib/video-compare/comparison-store';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
-import { storyColors } from '../story-player/story-palette';
 import { climbLine } from './climb-line';
-import { ComparePage, ComparePageText } from './ComparePage';
+import { CompareGetting, ComparePage, ComparePageText } from './ComparePage';
 import type { CompareMenuAction } from './CompareTopBar';
 import { CompareView } from './CompareView';
+import { useCompareHosted } from './use-compare-hosted';
 import { useCompareReelSheet } from './use-compare-reel-sheet';
 import { useCompareTries } from './use-compare-tries';
 
@@ -55,13 +55,20 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
     onReady: onPicked,
   });
   const { open: openReel, sheet, isOpen: reelOpen } = useCompareReelSheet(comparison.owner, 'compare', onPicked);
+  const [generation] = useState(captureAuthCredentialGeneration);
+  const hosted = useCompareHosted(comparison.owner, generation, 'compare', onPicked);
+  const { start: pickBesideHosted } = hosted;
+  const { b: theirs } = comparison.videos;
   const pick = useCallback(() => {
-    if (other.kind === 'climber' && other.reel) {
+    if (other.kind === 'climber' && other.video) {
+      const { seconds, width, height } = theirs;
+      pickBesideHosted({ id: other.video, climb, seconds, width, height, other });
+    } else if (other.kind === 'climber' && other.reel) {
       openReel({ climb, link: other.reel, name: other.name });
     } else {
       void pickTries();
     }
-  }, [other, climb, openReel, pickTries]);
+  }, [other, theirs, climb, pickBesideHosted, openReel, pickTries]);
   const remove = useCallback(async () => {
     const ask = (title: string) =>
       confirm({
@@ -106,12 +113,10 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
   );
   const bar = { title: climb.name, subtitle: climbLine(climb, formatGrade, t), onClose };
 
-  const getting = picking ? (
-    <ComparePage {...bar} menu={[]}>
-      <ActivityIndicator color={storyColors.label} accessibilityLabel={t('offer.getting')} />
-      <ComparePageText>{t('offer.getting')}</ComparePageText>
-    </ComparePage>
-  ) : null;
+  const getting =
+    picking || hosted.isGetting ? (
+      <CompareGetting {...bar} words={t('offer.getting')} onCancel={picking ? undefined : hosted.cancel} />
+    ) : null;
   // Both videos stop under the sheet, and are back where they were if it is closed again.
   const underSheet = reelOpen ? <ComparePage {...bar} menu={[]} /> : null;
   const page = sources ? (

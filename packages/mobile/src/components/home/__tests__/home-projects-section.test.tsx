@@ -52,7 +52,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../db/queries/get-climb-art-local', () => ({ readClimbArtLocal: vi.fn(async () => []) }));
-vi.mock('../use-activity-ticks', () => ({ useActivityTicks: () => state.ticks }));
+vi.mock('../use-activity-ticks', () => ({ useActivityTicksRead: () => ({ ticks: state.ticks, isLoading: false }) }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: 'user-1', isLoading: false }),
 }));

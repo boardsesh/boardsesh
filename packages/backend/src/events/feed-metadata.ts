@@ -1,6 +1,13 @@
 import type { SocialEvent } from '@boardsesh/shared-schema';
 
 /**
+ * The comment that goes to the feeds of its author's followers, or undefined for one
+ * that stays where it is. A comment on a video is only ever read under the video.
+ */
+export const feedCommentUuid = ({ entityType, metadata }: SocialEvent): string | undefined =>
+  entityType === 'climb_video' ? undefined : metadata.commentUuid;
+
+/**
  * Build a feed item metadata object from a SocialEvent.
  * Shared between the notification worker (Redis) and inline fallback paths.
  *

@@ -34,7 +34,7 @@ import { RateLimitError } from '../utils/rate-limiter';
 import { currentStoreRpcSecret } from '../auth/current-store/authority-configuration';
 import { isWebPasswordCommandFresh } from '../auth/current-store/command-context';
 import { authenticatesPrivateAuth, readPrivateAuthCommand } from './current-store-private-transport';
-import { sendJson } from './http-utils';
+import { readBodyUpTo, sendJson } from './http-utils';
 
 export const accountEmailEndpoints = [
   ['/auth/account-email', handleAccountEmail],
@@ -61,22 +61,18 @@ const requestSchema = z.discriminatedUnion('action', [
 ]);
 type Command = z.infer<typeof requestSchema>;
 
+const MAX_COMMAND_BYTES = 8192;
+
 async function parseBody(req: IncomingMessage) {
   if (req.method !== 'POST' || req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     return null;
   }
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    size += chunk.length;
-    if (size > 8192) {
-      req.resume();
-      return null;
-    }
-    chunks.push(chunk);
+  const body = await readBodyUpTo(req, MAX_COMMAND_BYTES);
+  if (body === null) {
+    return null;
   }
   try {
-    return requestSchema.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8'))).data;
+    return requestSchema.safeParse(JSON.parse(body.toString('utf8'))).data;
   } catch {
     return null;
   }

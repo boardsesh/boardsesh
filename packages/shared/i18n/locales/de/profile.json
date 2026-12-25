@@ -112,7 +112,7 @@
       "column_other": "{{grade}}: {{count}} Begehungen"
     },
     "flashVsRedpoint": "Flash vs. Rotpunkt",
-    "vPoints": "V-Punkte",
+    "vPoints": "Gradvolumen",
     "vPointsTotal": "{{value}} gesamt",
     "weekAxisLabel": "Woche",
     "chartTooltipTotal": "Gesamt",

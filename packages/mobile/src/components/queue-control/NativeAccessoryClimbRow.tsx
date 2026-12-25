@@ -34,7 +34,6 @@ import {
   TALL_PLATTER_MIN_HEIGHT,
   accessoryPlatterGeometry,
   accessoryWidthBesideName,
-  isMiniPlayerButtonAvailable,
   miniPlayerCapacityWidth,
   miniPlayerPaneMode,
   miniPlayerPhoneGutter,
@@ -59,9 +58,9 @@ import { PaneWallControlBulb } from './PaneWallControlBulb';
 import { useAuth } from '../../providers/auth-provider';
 import { useSegments } from 'expo-router';
 import { isPlayerRoute } from '../../lib/route-segments';
-import { boardSupportsMirroring } from '@boardsesh/play-view';
 import { publishMeasuredMiniPlayerBar } from '../../lib/mini-player-measured-bar-store';
 import { MiniPlayerLeadingButtons, MiniPlayerWallDisplayButton } from './MiniPlayerButtons';
+import { useMiniPlayerButtonAvailability } from './use-mini-player-button-availability';
 import { useMiniPlayerButtons } from '../../lib/mini-player-buttons-preference';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
 import { useDeviceLayout } from '../../hooks/use-device-layout';
@@ -235,7 +234,7 @@ export function NativeAccessoryClimbRow({
   const playerLayoutId = playDrawerPaneProps?.boardConfig.layoutId ?? null;
   const paneTaken = usePhoneSplitPaneTaken();
   const playerButtons = usePlayerButtonsPreference();
-  // `isMiniPlayerButtonAvailable` drops Angle while the `/play` route is up,
+  // `useMiniPlayerButtonAvailability` drops Angle while the `/play` route is up,
   // and the bar offers no Fell / Sent then: the player has its own.
   const playerRouteUp = isPlayerRoute(useSegments());
   // Beside a player (the open Duo's pane, the iPad's player route) the bar is
@@ -356,22 +355,16 @@ export function NativeAccessoryClimbRow({
   const isDraft = climb.is_draft === true;
   const climbBoardName = climbBoard?.boardName ?? null;
   const climbLayoutId = climbBoard?.layoutId ?? null;
-  // The climb's own board, as the player decides whether it shows ⇄.
-  const supportsMirroring =
-    climbBoardName !== null && climbLayoutId !== null ? boardSupportsMirroring(climbBoardName, climbLayoutId) : false;
-  const isAvailable = useCallback(
-    (buttonId: MiniPlayerButtonId) =>
-      isMiniPlayerButtonAvailable(buttonId, {
-        inTimedBlock: workout.inTimedBlock,
-        mirror: supportsMirroring,
-        signedIn: isAuthenticated,
-        isDraft,
-        angleAdjustable,
-        playerRouteUp,
-        tablet: isTablet,
-      }),
-    [workout.inTimedBlock, supportsMirroring, isAuthenticated, isDraft, angleAdjustable, playerRouteUp, isTablet],
-  );
+  const isAvailable = useMiniPlayerButtonAvailability({
+    boardName: climbBoardName,
+    layoutId: climbLayoutId,
+    inTimedBlock: workout.inTimedBlock,
+    signedIn: isAuthenticated,
+    isDraft,
+    angleAdjustable,
+    playerRouteUp,
+    tablet: isTablet,
+  });
   const workoutOutcome = workout.shown !== null;
   const controls = useMemo(
     () =>

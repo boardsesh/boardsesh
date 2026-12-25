@@ -8,10 +8,12 @@ const saved: VideoPost = {
   id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
+  boardUuid: 'board-1',
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: '3f2504e0-4f89-41d3-9a0c-0305e82c3301.mov',
   bytes: 30_000_000,
+  isCut: true,
   stage: { kind: 'uploading' },
   percent: 43,
   landed: 8_388_608,
@@ -45,6 +47,12 @@ describe('parseVideoPosts', () => {
     ['a list of garbage', '[null,1,"a",[],{}]'],
   ])('finds no posts in %s', (_, text) => {
     expect(parseVideoPosts(text, 'alex')).toEqual({ posts: [], unread: [] });
+  });
+
+  it.each([['no'], [''], [7], [null], [{}]])('still sends one with %j for a board', (boardUuid) => {
+    const { boardUuid: _named, ...older } = saved;
+    const stored = boardUuid === 'no' ? older : { ...saved, boardUuid };
+    expect(parseAll(stored)).toEqual({ posts: [{ ...saved, boardUuid: null }], unread: [] });
   });
 
   it.each([
@@ -84,10 +92,20 @@ describe('parseVideoPosts', () => {
   });
 
   it('reads the rest of a post that lost its progress and choices', () => {
-    const lost = { percent: undefined, landed: undefined, asked: undefined, handedOver: undefined };
+    const lost = { percent: undefined, landed: undefined, asked: undefined, handedOver: undefined, isCut: undefined };
     expect(parse({ ...saved, ...lost, startedOver: undefined, mobileData: undefined })).toEqual([
-      // Not knowing whether the server was asked means asking it.
-      { ...saved, percent: 0, landed: 0, asked: true, handedOver: false, startedOver: false, mobileData: 'unasked' },
+      {
+        ...saved,
+        percent: 0,
+        landed: 0,
+        // Not knowing whether the server was asked means asking it.
+        asked: true,
+        handedOver: false,
+        startedOver: false,
+        mobileData: 'unasked',
+        // Nor whether the file is a cut: Instagram must not get more than was kept.
+        isCut: false,
+      },
     ]);
     expect(parse({ ...saved, percent: 400, landed: 90_000_000 })[0]).toMatchObject({
       percent: 99,

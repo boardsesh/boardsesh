@@ -5,32 +5,17 @@ import {
   isGraphqlValidationFailedError,
   readGraphqlRateLimit,
 } from '../graphql/extract-error-message';
-import {
-  climbVideos,
-  deleteClimbVideo,
-  postClimbVideo,
-  type ClimbVideoFailure,
-  type ClimbVideoUpload,
-} from './climb-video-requests';
+import { climbVideos, deleteClimbVideo, postClimbVideo, type ClimbVideoUpload } from './climb-video-requests';
 import type { PostEngineIO, Trouble } from './post-engine-io';
 import type { UploadTicket } from './post-upload';
-import type { PostFailure, VideoPost } from './video-post';
+import { whyItFailed } from './server-failures';
+import type { VideoPost } from './video-post';
 
 const MINUTE = 60_000;
 
-const failures: Record<ClimbVideoFailure, PostFailure> = {
-  TOO_LONG: 'too-long',
-  TOO_LARGE: 'too-large',
-  UNREADABLE: 'unreadable',
-  NO_VIDEO: 'no-video',
-  TIMEOUT: 'timeout',
-  EXPIRED: 'expired',
-  INTERNAL: 'internal',
-};
-
 /** Checks the reply before a single byte goes out: a wrong layout would send the wrong bytes to the wrong place. */
 export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, upload: ClimbVideoUpload): UploadTicket {
-  const { state, partSize, urls, uploadedParts } = upload;
+  const { state, failure, partSize, urls, uploadedParts } = upload;
   const isLaidOut =
     urls.length === 0 ||
     (Number.isSafeInteger(partSize) && partSize > 0 && urls.length === Math.ceil(bytes / partSize));
@@ -38,12 +23,12 @@ export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, uploa
   if (upload.id !== id || !isLaidOut || urls.some((url) => !url.startsWith('https://'))) {
     throw new Error('The server answered with another upload than this one');
   }
-  return { state, partSize, urls, uploadedParts };
+  return { state, failure: failure && whyItFailed(failure), partSize, urls, uploadedParts };
 }
 
 export const climbVideoServer: PostEngineIO['server'] = {
   async post(post) {
-    const { id, climb, edit, clipMs, bytes } = post;
+    const { id, climb, boardUuid, edit, clipMs, bytes } = post;
     const upload = await postClimbVideo({
       id,
       boardName: climb.boardName,
@@ -52,12 +37,13 @@ export const climbVideoServer: PostEngineIO['server'] = {
       isMirror: climb.isMirror,
       bytes,
       ...toPostInput(edit, clipMs),
+      ...(boardUuid === null ? null : { boardUuid }),
     });
     return readTicket(post, upload);
   },
   async find({ id, climb }) {
     const found = (await climbVideos(climb.boardName, climb.uuid)).find((video) => video.id === id);
-    return found ? { state: found.state, failure: found.failure && failures[found.failure] } : null;
+    return found ? { state: found.state, failure: found.failure && whyItFailed(found.failure) } : null;
   },
   async remove({ id }) {
     await deleteClimbVideo(id);
@@ -70,11 +56,18 @@ export function explainTrouble(error: unknown): Trouble {
   if (rateLimit) {
     return { kind: 'later', ms: rateLimit.retryAfterSeconds === null ? MINUTE : rateLimit.retryAfterSeconds * 1_000 };
   }
-  if (isExpectedAuthError(error)) {
+  // Busy: the part of the server that takes videos can't be reached. That is not the climber's connection.
+  if (isExpectedAuthError(error) || hasGraphqlErrorCode(error, 'CLIMB_VIDEO_BUSY')) {
     return { kind: 'later', ms: MINUTE };
   }
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_LIMIT')) {
     return { kind: 'refused', reason: 'limit' };
+  }
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_RULES')) {
+    return { kind: 'refused', reason: 'rules' };
+  }
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_POSTING_STOPPED')) {
+    return { kind: 'refused', reason: 'stopped' };
   }
   // The server knows this id as another video. Only a new id can help, which is what "internal" gets.
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_ID_REUSED')) {

@@ -17,6 +17,12 @@ describe('parseComparison', () => {
     expect(other).toEqual({ kind: 'climber', name: null, reel: null });
   });
 
+  it('keeps which posted video it was made of', () => {
+    const other = { kind: 'climber', name: 'Sam', reel: null, video: 'theirs' };
+    expect(parseComparison(stored({ other }))?.other).toEqual(other);
+    expect(parseComparison(stored({ other: { ...other, video: 7 } }))?.other).toEqual({ ...other, video: undefined });
+  });
+
   it('opens nothing it does not understand', () => {
     const { videos } = comparison();
     for (const unreadable of [

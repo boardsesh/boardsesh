@@ -152,6 +152,22 @@ export function canMoveSection<Id extends string>(
   return sectionId !== spec.lockedLast && layout.order[to] !== spec.lockedLast;
 }
 
+/**
+ * How many one-place swaps move a section past its next listed neighbour: one, plus one for each section between
+ * them that the page doesn't list. Zero when there is no listed neighbour that way.
+ */
+export function stepsToListedNeighbour<Id extends string>(
+  order: readonly Id[],
+  sectionId: Id,
+  direction: SectionMoveDirection,
+  isListed: (sectionId: Id) => boolean,
+): number {
+  const listed = order.filter(isListed);
+  const listedIndex = listed.indexOf(sectionId);
+  const neighbour = listedIndex < 0 ? undefined : listed[listedIndex + direction];
+  return neighbour === undefined ? 0 : Math.abs(order.indexOf(neighbour) - order.indexOf(sectionId));
+}
+
 /** Swaps a section with its neighbour, hidden or not. Returns the same layout when it cannot move. */
 export function withSectionMoved<Id extends string>(
   spec: SectionLayoutSpec<Id>,
@@ -180,16 +196,21 @@ export function withSectionVisible<Id extends string>(
   return { ...layout, visible: { ...layout.visible, [sectionId]: visible } };
 }
 
-/** Show all (`true`) or Hide all (`false`). The order stays as it is. */
+/**
+ * Show all (`true`) or Hide all (`false`). The order stays as it is.
+ * `isIncluded` leaves a section's switch alone, such as a row the sheet does not list.
+ */
 export function withAllSectionsVisible<Id extends string>(
   layout: SectionLayout<Id>,
   visible: boolean,
+  isIncluded: (sectionId: Id) => boolean = () => true,
 ): SectionLayout<Id> {
-  if (layout.order.every((sectionId) => layout.visible[sectionId] === visible)) {
+  const included = layout.order.filter(isIncluded);
+  if (included.every((sectionId) => layout.visible[sectionId] === visible)) {
     return layout;
   }
   const nextVisible: Record<Id, boolean> = { ...layout.visible };
-  for (const sectionId of layout.order) {
+  for (const sectionId of included) {
     nextVisible[sectionId] = visible;
   }
   return { ...layout, visible: nextVisible };

@@ -45,8 +45,9 @@ import { updateTickLocal, hasPendingTickWrite } from '../offline/update-tick-loc
 import { captureLocalWriteWindow } from '../offline/local-write-window';
 import { getLocalUserId, getWriteLockSource, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { readTickRevisionsLocal } from '../db/queries/climb-revisions-local';
-import { SHARED_EVENTS, sanitizeErrorForAnalytics } from '@boardsesh/analytics';
+import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
+import { errorTextForAnalytics } from '../lib/analytics-error-text';
 
 /**
  * The saved-tick shape useSaveTick writes into its logbook cache. Identical on
@@ -369,7 +370,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 isLockError,
                 lockSource,
                 wasOffline,
-                error: sanitizeErrorForAnalytics(error),
+                error: errorTextForAnalytics(error),
                 outcome: queued ? 'queued' : 'fell_through',
               });
 
@@ -393,6 +394,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
             void queryClient.invalidateQueries({ queryKey: ['localTicks', 'list'] });
             // Home's This week card and projects shelf read the same rows; offline, nothing drains to refresh them.
             void queryClient.invalidateQueries({ queryKey: ['localTicks', 'activity'] });
+            void queryClient.invalidateQueries({ queryKey: ['localTicks', 'climbLater'] }); // A send takes the climb off.
             startSyncCycle();
 
             return toSavedTickShape(variables.input, tickUuid);

@@ -8,7 +8,7 @@ import { runPullWrite } from './pull-write';
  *
  * Mirrors what the tombstone path does for a `board_climbs` deletion: the climb
  * row, its stats and grades, and its postings in the device-derived holds index.
- * It also drops this account's own favourite and playlist rows for the climb;
+ * It also drops this account's own favourite, climb later and playlist rows for the climb;
  * the server removed them in the same transaction and their user-scoped
  * tombstones will say the same thing on the next pull.
  *
@@ -42,10 +42,14 @@ export async function removeDeletedClimbLocally(
         climb.boardType,
         climb.uuid,
       ]);
-      // No user filter on the favourite and playlist deletes: the local database
+      // No user filter on the favourite, climb later and playlist deletes: the local database
       // holds one account's data at a time (sign-out clears it, and every write is
       // fenced by `canWrite`), so every row here is the signed-in climber's own.
       await transaction.runAsync('DELETE FROM user_favorites WHERE board_name = ? AND climb_uuid = ?', [
+        climb.boardType,
+        climb.uuid,
+      ]);
+      await transaction.runAsync('DELETE FROM user_climb_later WHERE board_type = ? AND climb_uuid = ?', [
         climb.boardType,
         climb.uuid,
       ]);

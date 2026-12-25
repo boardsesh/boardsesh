@@ -10,6 +10,7 @@ import { CompareVideo } from './CompareVideo';
 import { nudgeGhost, type GhostNudge } from './place-ghost';
 import { aspectOf, stageFrames } from './stage-layout';
 import { usePlaceGhost } from './use-place-ghost';
+import { useNudgeNames } from './use-nudge-names';
 import { useStageSize } from './use-stage-size';
 
 const HOLD_TO_HIDE_MS = 250;
@@ -26,7 +27,7 @@ type CompareStageProps = {
   fade: SharedValue<number>;
   onCrop: (side: Side, crop: VideoCrop) => void;
   /** Set while fingers move the ghost over the other video, and told when they do. */
-  onPlace: (() => void) | null;
+  onPlace: ((placed: GhostPlacement) => void) | null;
 };
 
 /** Both videos, side by side or one over the other. */
@@ -68,26 +69,13 @@ export const CompareStage = memo(function CompareStage({
   );
   const ghostLook = useMemo(() => (isGhost ? { placement: ghost, strength } : null), [isGhost, ghost, strength]);
   const move = usePlaceGhost(frames?.a ?? null, ghost, isGhost ? onPlace : null);
-  const nudges = useMemo(
-    () =>
-      ({
-        left: t('lineUp.nudge.left'),
-        right: t('lineUp.nudge.right'),
-        up: t('lineUp.nudge.up'),
-        down: t('lineUp.nudge.down'),
-        bigger: t('lineUp.nudge.bigger'),
-        smaller: t('lineUp.nudge.smaller'),
-        turnLeft: t('lineUp.nudge.turnLeft'),
-        turnRight: t('lineUp.nudge.turnRight'),
-      }) satisfies Record<GhostNudge, string>,
-    [t],
-  );
+  const nudges = useNudgeNames();
   const nudgeActions = useMemo(() => Object.entries(nudges).map(([name, label]) => ({ name, label })), [nudges]);
   const nudge = useCallback(
     ({ nativeEvent }: AccessibilityActionEvent) => {
       const next = nudgeGhost(ghost.get(), nativeEvent.actionName as GhostNudge);
       ghost.value = next;
-      onPlace?.();
+      onPlace?.(next);
       const percent = (share: number) => Math.round(share * 100);
       AccessibilityInfo.announceForAccessibility(
         t('lineUp.placed', {

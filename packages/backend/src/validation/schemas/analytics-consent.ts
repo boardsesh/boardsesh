@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ANALYTICS_CONSENT_CHOICES, CONSENT_SOURCES, CONSENT_VERSION } from '@boardsesh/consent';
+import { ANALYTICS_CONSENT_CHOICES, CONSENT_COPY_VERSION, CONSENT_SOURCES, CONSENT_VERSION } from '@boardsesh/consent';
 
 /**
  * `setAnalyticsConsent` input. The unions come from `@boardsesh/consent`, the
@@ -22,6 +22,8 @@ export const SetAnalyticsConsentInputSchema = z.object({
       return Number.isFinite(decidedAtMs) && new Date(decidedAtMs).toISOString() === candidate;
     }, 'basedOnDecidedAt must be the ISO 8601 timestamp returned by the server')
     .nullish(),
+  // Like the version: a number from a text we haven't written yet proves nothing.
+  copyVersion: z.number().int().positive().max(CONSENT_COPY_VERSION).nullish(),
   // A recovered write: compare-and-set on basedOnDecidedAt for a denial too.
   // Older clients never send it, so their denials stay unconditional.
   conditional: z.boolean().nullish(),

@@ -1,0 +1,97 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useAuthGeneration } from '../../hooks/use-auth-generation';
+import { captureAuthCredentialGeneration } from '../../lib/auth-store';
+import { VideoPostHost } from '../video-post/VideoPostHost';
+import { ClimbEnd, ClimberEnd } from './EndPage';
+import { FeedVideos } from './FeedVideos';
+import { dropVideoToWatch, videoToWatch, type VideoList, type VideosFrom, type VideoToWatch } from './open-video';
+import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
+import { VideoPager } from './VideoPager';
+
+export type VideoScreenProps = { id: string | undefined; onClose: () => void };
+
+/** The videos posted here, from the one they tapped. What they are lives only as long as the app does, so an old link closes again. */
+export function VideoScreen({ id, onClose }: VideoScreenProps) {
+  const [toWatch] = useState(() => videoToWatch(id));
+  const isGone = toWatch === null;
+  useEffect(() => {
+    if (isGone) {
+      onClose();
+    }
+    return () => {
+      if (id !== undefined) {
+        dropVideoToWatch(id);
+      }
+    };
+  }, [isGone, id, onClose]);
+  return toWatch ? <OpenVideos opened={toWatch} onClose={onClose} /> : null;
+}
+
+function OpenVideos({ opened, onClose }: { opened: VideoToWatch; onClose: () => void }) {
+  // The account that opened it. Nothing here outlives its sign-out.
+  const [generation] = useState(captureAuthCredentialGeneration);
+  const isTheirs = useAuthGeneration() === generation;
+  useEffect(() => {
+    if (!isTheirs) {
+      onClose();
+    }
+  }, [isTheirs, onClose]);
+
+  const page = { opened, generation, onClose };
+  const { list } = opened;
+  if (!list) {
+    return <OneVideo {...page} />;
+  }
+  const { from } = list;
+  if (from.kind === 'feed') {
+    return <FeedVideos {...page} list={list} feed={from.feed} />;
+  }
+  return from.kind === 'climb' ? (
+    // For Add video on the last page. The one around the play drawer is under this screen.
+    <VideoPostHost isPane>
+      <VideosOfClimb {...page} list={list} from={from} />
+    </VideoPostHost>
+  ) : (
+    <VideosOfClimber {...page} list={list} from={from} />
+  );
+}
+
+type PagesProps = { opened: VideoToWatch; generation: number; onClose: () => void };
+type ListProps<Kind extends VideosFrom['kind']> = PagesProps & {
+  list: VideoList;
+  from: Extract<VideosFrom, { kind: Kind }>;
+};
+
+function VideosOfClimb({ list, from, ...page }: ListProps<'climb'>) {
+  const { opened } = page;
+  const { links, ...live } = useClimbVideoList(opened.video, list, from);
+  const { rest, tryAgain } = live;
+  return (
+    <VideoPager
+      {...page}
+      list={live}
+      renderEnd={(end) => (
+        <ClimbEnd {...end} opened={opened} from={from} rest={rest} links={links} onTryAgain={tryAgain} />
+      )}
+    />
+  );
+}
+
+function VideosOfClimber({ list, from, ...page }: ListProps<'climber'>) {
+  const { opened } = page;
+  const live = useClimberVideoList(opened.video, list, from);
+  return (
+    <VideoPager
+      {...page}
+      list={live}
+      renderEnd={(end) => <ClimberEnd {...end} opened={opened} rest={live.rest} onTryAgain={live.tryAgain} />}
+    />
+  );
+}
+
+/** A video on its own. */
+function OneVideo(page: PagesProps) {
+  const { video } = page.opened;
+  const list = useMemo<LiveList>(() => ({ videos: [video], rest: 'all', loadMore: null, tryAgain: () => {} }), [video]);
+  return <VideoPager {...page} list={list} renderEnd={null} />;
+}
