@@ -2,6 +2,17 @@ import type { BleConnectionEvidence, BleEvidenceDevice } from './controller-evid
 import type { BleConnectionDiagnostics } from '../sentry';
 import type { DiagnosticAttributes } from '../mobile-diagnostics';
 
+export type IosFirstConnectDiagnostics = {
+  iosFirstConnectMs: number;
+  iosFirstConnectFailure?:
+    | 'link_timeout'
+    | 'services_timeout'
+    | 'characteristic_timeout'
+    | 'setup_disconnect'
+    | 'unclassified_timeout'
+    | 'other';
+};
+
 export type BleConnection = {
   evidence?: BleConnectionEvidence;
   deviceId: string;
@@ -213,6 +224,8 @@ export type BluetoothAdapter = {
   // never reached the connect, 1 for a single attempt, 2 when the adapter
   // retried. Absent on web.
   getLastConnectAttemptCount?(): number;
+  // From the prepared native request to its first result, excluding scan and retry.
+  getIosFirstConnectDiagnostics?(): IosFirstConnectDiagnostics | undefined;
   // Whether that retry won its GATT connect, even if the connect then failed
   // downstream (MTU, discovery). Needed on the failure path, where the thrown
   // error carries no `retrySucceeded`. Absent on web.

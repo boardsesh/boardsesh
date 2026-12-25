@@ -4664,14 +4664,14 @@ describe('useBoardBluetooth connect() initial frame write (#3875)', () => {
   it('fails the connect when a drop event lands during the initial write (#3875)', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-08-01T00:00:00.000Z'));
-    // The write itself RESOLVES — the adapter's own disconnect event fires while
-    // it is in flight. sendFramesToBoard therefore returns true, so the return
-    // value cannot see this at all; only the adapter identity can. If this test
-    // is the only failing one, someone replaced the identity check with a check
-    // on sendFramesToBoard's boolean.
+    // The write resolves true despite a drop. Only the adapter identity detects it.
+    const firstAttempt = { iosFirstConnectMs: 4000, iosFirstConnectFailure: 'link_timeout' };
     let dropLink: (() => void) | undefined;
     const fakeAdapter = {
       ...makeFakeAdapter(),
+      getLastConnectAttemptCount: () => 2,
+      getLastConnectRetrySucceeded: () => true,
+      getIosFirstConnectDiagnostics: () => firstAttempt,
       onDisconnect: vi.fn((handler: (info?: { source: string }) => void) => {
         dropLink = () => handler({ source: 'adapter-event' });
         return () => {};
@@ -4707,12 +4707,11 @@ describe('useBoardBluetooth connect() initial frame write (#3875)', () => {
     expect(connected).toBe(false);
     expect(result.current.isConnected).toBe(false);
     expect(mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Success')).toBeUndefined();
-    // Asserted here too, not just in the test above: this is the arm the boolean
-    // return value cannot reach, so it needs its own proof that the climber is
-    // told and the failure is recorded.
+    // Even after a recovered retry, show the drop and retain first-attempt timing.
     expect(Alert.alert).toHaveBeenCalledWith('ble.connectionFailedTitle', 'bluetooth.connectFailed');
     const failure = mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Failed');
-    expect(failure?.[1]).toMatchObject({ failureReason: 'dropped_after_connect' });
+    expect(failure?.[1]).toMatchObject({ failureReason: 'dropped_after_connect', ...firstAttempt });
+    expect(failure?.[1]).toMatchObject({ connectAttempts: 2, retried: true, retrySucceeded: true });
     // clearConnectionAfterDrop disposes the adapter on BOTH of its callers, not
     // just the write-failure one — the adapter self-cleans after firing its own
     // event, but the explicit disconnect is what stops a half-alive native link

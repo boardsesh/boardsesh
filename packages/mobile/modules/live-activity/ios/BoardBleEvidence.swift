@@ -1,5 +1,29 @@
 import Foundation
 
+struct BoardBleScanResult {
+    let deviceId: String
+    let name: String?
+    let rssi: Int
+    /// Service UUIDs from the advertisement packet. The JS layer filters scan
+    /// results by these (plus name patterns) now that the scan itself runs
+    /// unfiltered — a native service-UUID filter would hide MoonBoard
+    /// controllers, which don't reliably advertise the UART service UUID.
+    let serviceUuids: [String]
+    /// Advertisement manufacturer-specific data, lowercase hex. Captured for
+    /// PostHog reconnaissance: newer Kilter-built boxes advertise a bare name
+    /// with no `#serial@apiLevel` suffix, so the serial / LED generation may
+    /// ride here (or in `serviceData`) instead. `nil` when the packet carries
+    /// none. We parse nothing from it yet — this is recon only.
+    let manufacturerData: String?
+    /// Advertisement service-data, `{ uuid: hexBytes }`. The undocumented custom
+    /// GATT UUIDs (d9b1fad4…/191b6169…/73a2a497…) would surface here if the box
+    /// advertises them. `nil`/empty when the packet carries none.
+    let serviceData: [String: String]?
+    var localName: String? = nil
+    var cachedName: String? = nil
+    var scanId: String? = nil
+}
+
 /// Value-only, bounded observations. Never owns peripherals or performs BLE work.
 struct BoardBleEvidenceDevice {
     let deviceId: String
