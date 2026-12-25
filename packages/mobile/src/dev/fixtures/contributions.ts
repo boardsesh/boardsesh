@@ -4,6 +4,7 @@
 
 import { FIRST_RUNG_AT, LIFETIME_PERIOD, rungFor } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
+import type { PublicContributionStanding } from '../../components/profile/points/public-points-model';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 
 /**
@@ -64,6 +65,7 @@ export const STORY_STANDING: ContributionStanding = {
   rung: STORY_RUNG.rung,
   rungFloor: STORY_RUNG.floor,
   nextRungAt: STORY_RUNG.next,
+  shownOnProfile: true,
 };
 
 const DECEMBER: ContributionHistoryGroup[] = [
@@ -187,6 +189,7 @@ export const STORY_EMPTY_STANDING: ContributionStanding = {
   rung: null,
   rungFloor: null,
   nextRungAt: FIRST_RUNG_AT,
+  shownOnProfile: false,
 };
 
 /** Below the first rung with a few points: "12 points · 13 to go". */
@@ -196,6 +199,12 @@ export const STORY_NEW_CLIMBER_STANDING: ContributionStanding = {
   climbingPoints: 7,
   helpPoints: 5,
   pointsThisMonth: 12,
+};
+
+/** Priya, the public profile fixture: 1,240 points is Rung 6 on the provisional ladder. */
+export const STORY_PUBLIC_STANDING: PublicContributionStanding = {
+  rung: rungFor(1240).rung ?? 0,
+  lifetimePoints: 1240,
 };
 
 /** "Now" for the month headings, so a capture always reads "December" and "November". */

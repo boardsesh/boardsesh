@@ -21,6 +21,19 @@
     "firstRungA11y_other": "Premier échelon à {{first}} points, {{points}} points, encore {{remaining}}. Ouvre tes points.",
     "firstRungEmptyA11y": "Premier échelon à {{first}} points. Les croix, les notes et les vidéos de beta rapportent des points. Ouvre tes points."
   },
+  "public": {
+    "you": "Toi",
+    "rowA11y_one": "Échelon {{rung}}, {{points}} point. Montre où tu te situes.",
+    "rowA11y_other": "Échelon {{rung}}, {{points}} points. Montre où tu te situes.",
+    "summary_one": "{{name}} a {{points}} point sur toutes les boards.",
+    "summary_other": "{{name}} a {{points}} points sur toutes les boards.",
+    "ownerA11y_one": "{{name}}, échelon {{rung}}, {{points}} point",
+    "ownerA11y_other": "{{name}}, échelon {{rung}}, {{points}} points",
+    "youA11y_one": "Toi, échelon {{rung}}, {{points}} point. Ouvre tes points.",
+    "youA11y_other": "Toi, échelon {{rung}}, {{points}} points. Ouvre tes points.",
+    "youFirstRungA11y_one": "Toi, {{points}} point, premier échelon à {{first}} points. Ouvre tes points.",
+    "youFirstRungA11y_other": "Toi, {{points}} points, premier échelon à {{first}} points. Ouvre tes points."
+  },
   "standing": {
     "rung": "Échelon {{rung}}",
     "firstRung": "Premier échelon à {{points}} points",

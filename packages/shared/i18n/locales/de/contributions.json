@@ -21,6 +21,19 @@
     "firstRungA11y_other": "Erste Sprosse ab {{first}} Punkten, {{points}} Punkte, noch {{remaining}}. Öffnet deine Punkte.",
     "firstRungEmptyA11y": "Erste Sprosse ab {{first}} Punkten. Begehungen, Bewertungen und Beta-Videos bringen Punkte. Öffnet deine Punkte."
   },
+  "public": {
+    "you": "Du",
+    "rowA11y_one": "Sprosse {{rung}}, {{points}} Punkt. Zeigt, wo du im Vergleich stehst.",
+    "rowA11y_other": "Sprosse {{rung}}, {{points}} Punkte. Zeigt, wo du im Vergleich stehst.",
+    "summary_one": "{{name}} hat {{points}} Punkt über alle Boards hinweg.",
+    "summary_other": "{{name}} hat {{points}} Punkte über alle Boards hinweg.",
+    "ownerA11y_one": "{{name}}, Sprosse {{rung}}, {{points}} Punkt",
+    "ownerA11y_other": "{{name}}, Sprosse {{rung}}, {{points}} Punkte",
+    "youA11y_one": "Du, Sprosse {{rung}}, {{points}} Punkt. Öffnet deine Punkte.",
+    "youA11y_other": "Du, Sprosse {{rung}}, {{points}} Punkte. Öffnet deine Punkte.",
+    "youFirstRungA11y_one": "Du, {{points}} Punkt, erste Sprosse ab {{first}} Punkten. Öffnet deine Punkte.",
+    "youFirstRungA11y_other": "Du, {{points}} Punkte, erste Sprosse ab {{first}} Punkten. Öffnet deine Punkte."
+  },
   "standing": {
     "rung": "Sprosse {{rung}}",
     "firstRung": "Erste Sprosse ab {{points}} Punkten",

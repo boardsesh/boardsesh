@@ -36,6 +36,8 @@ import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
 import { ProfilePointsShelf } from './points/ProfilePointsShelf';
+import { PublicProfilePoints } from './points/PublicProfilePoints';
+import { compareOwnerOf } from './points/public-points-model';
 import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
@@ -280,7 +282,7 @@ export const ProfileScreen = memo(function ProfileScreen({
     () =>
       userId
         ? {
-            // Your own standing only. Someone else's rung needs the public read, a separate shelf.
+            // Your own standing only. Someone else's comes with their profile (`publicPoints`).
             points: isSelf ? <ProfilePointsShelf userId={userId} /> : undefined,
             benchmarks: (
               <ProfileBenchmarksShelf
@@ -325,6 +327,21 @@ export const ProfileScreen = memo(function ProfileScreen({
           }
         : undefined,
     [identityInHero, profile, currentUserId, t],
+  );
+
+  // Someone else's rung and points, from their profile read: the follower line's run and their shelf.
+  const contributionStanding = isSelf ? null : (profile?.contributionStanding ?? null);
+  const ownerName = profile?.displayName || t('mobile.unknownName');
+  const publicPoints = useMemo(
+    () =>
+      contributionStanding ? (
+        <PublicProfilePoints
+          standing={contributionStanding}
+          owner={compareOwnerOf(ownerName, profile?.avatarUrl ?? null)}
+          viewerId={currentUserId}
+        />
+      ) : undefined,
+    [contributionStanding, ownerName, profile?.avatarUrl, currentUserId],
   );
 
   const { refetch: refetchSummary, isRefetching } = query;
@@ -374,6 +391,8 @@ export const ProfileScreen = memo(function ProfileScreen({
           // One import invitation at a time: a card that already offers it stands the hero's link down.
           recapImportBoard: importHint.importHint || yearRecap.promo?.kind === 'import' ? null : yearRecap.importBoard,
           shelves,
+          publicPoints,
+          contributionStanding,
           createdClimbs,
           actions,
           scrollEdgeProps: scrollEdge?.listProps,
@@ -413,6 +432,8 @@ export const ProfileScreen = memo(function ProfileScreen({
     yearRecap.promo,
     yearRecap.importBoard,
     shelves,
+    publicPoints,
+    contributionStanding,
     createdClimbs,
     actions,
     scrollEdge,

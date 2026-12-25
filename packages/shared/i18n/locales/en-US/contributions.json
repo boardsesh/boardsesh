@@ -21,6 +21,19 @@
     "firstRungA11y_other": "First rung at {{first}} points, {{points}} points, {{remaining}} to go. Opens your points.",
     "firstRungEmptyA11y": "First rung at {{first}} points. Sends, ratings and beta videos earn points. Opens your points."
   },
+  "public": {
+    "you": "You",
+    "rowA11y_one": "Rung {{rung}}, {{points}} point. Shows how you compare.",
+    "rowA11y_other": "Rung {{rung}}, {{points}} points. Shows how you compare.",
+    "summary_one": "{{name}} has {{points}} point from every board.",
+    "summary_other": "{{name}} has {{points}} points from every board.",
+    "ownerA11y_one": "{{name}}, Rung {{rung}}, {{points}} point",
+    "ownerA11y_other": "{{name}}, Rung {{rung}}, {{points}} points",
+    "youA11y_one": "You, Rung {{rung}}, {{points}} point. Opens your points.",
+    "youA11y_other": "You, Rung {{rung}}, {{points}} points. Opens your points.",
+    "youFirstRungA11y_one": "You, {{points}} point, first rung at {{first}} points. Opens your points.",
+    "youFirstRungA11y_other": "You, {{points}} points, first rung at {{first}} points. Opens your points."
+  },
   "standing": {
     "rung": "Rung {{rung}}",
     "firstRung": "First rung at {{points}} points",

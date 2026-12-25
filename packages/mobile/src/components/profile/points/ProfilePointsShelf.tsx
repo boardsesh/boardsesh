@@ -17,9 +17,10 @@
 // that answers before the settings waits for them only until that first answer
 // or failure; a later refetch never hides a drawn row again. A failed or
 // offline read draws the caption this phone kept, public when none was. A
-// public account's shelf says "Shown on your profile" only with
-// `visibleToOthers`, which the Profile passes once other climbers' profiles
-// read your rung.
+// public account's shelf says "Shown on your profile" when the standing says
+// other climbers' profiles show your rung (`shownOnProfile`). The placeholder
+// takes that from the standing held back for your settings, else from the last
+// answer this phone kept, so that caption never arrives a line late either.
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { selectEffectiveOffline, useConnectivityField } from '../../../lib/connectivity/use-connectivity';
@@ -27,8 +28,10 @@ import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import {
   readPointsShelfHadStanding,
   readPointsShelfWasPrivate,
+  readPointsShelfWasShownOnProfile,
   rememberPointsShelfHadStanding,
   rememberPointsShelfWasPrivate,
+  rememberPointsShelfWasShownOnProfile,
 } from '../../../lib/profile-summary/points-shelf-memory';
 import { trackProfileSectionTapped } from '../../../lib/profile-summary/profile-summary-analytics';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
@@ -38,14 +41,9 @@ import { ProfilePointsShelfView } from './ProfilePointsShelfView';
 export type ProfilePointsShelfProps = {
   /** The signed-in climber: this shelf reads your own standing. */
   userId: string;
-  /** Visitors can see your rung. Off until the public rung read ships. */
-  visibleToOthers?: boolean;
 };
 
-export const ProfilePointsShelf = memo(function ProfilePointsShelf({
-  userId,
-  visibleToOthers = false,
-}: ProfilePointsShelfProps) {
+export const ProfilePointsShelf = memo(function ProfilePointsShelf({ userId }: ProfilePointsShelfProps) {
   const router = useScopedRouter();
   const { data: standing, status, fetchStatus, failureCount } = useContributionStanding(userId);
   const effectiveOffline = useConnectivityField(selectEffectiveOffline);
@@ -67,6 +65,15 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
       rememberPointsShelfHadStanding(answeredWithStanding);
     }
   }, [answeredWithStanding]);
+  // Read once on mount: it captions a public account's placeholder.
+  const [wasShownOnProfile] = useState(readPointsShelfWasShownOnProfile);
+  // Undefined until a standing with points answers.
+  const answeredShownOnProfile = standing?.shownOnProfile;
+  useEffect(() => {
+    if (answeredShownOnProfile !== undefined) {
+      rememberPointsShelfWasShownOnProfile(answeredShownOnProfile);
+    }
+  }, [answeredShownOnProfile]);
   const privacy = usePrivacySettings({ userId });
   // Read once on mount: it captions the shelf until your settings answer.
   const [wasPrivate] = useState(readPointsShelfWasPrivate);
@@ -104,7 +111,7 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
       standing={heldForPrivacy ? undefined : standing}
       loading={loading}
       isPrivate={isPrivate}
-      visibleToOthers={visibleToOthers}
+      placeholderShownOnProfile={answeredShownOnProfile ?? wasShownOnProfile}
       onOpen={openPoints}
     />
   );

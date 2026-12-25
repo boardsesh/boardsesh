@@ -21117,6 +21117,7 @@ export type GetMyContributionStandingQuery = {
     rung?: number | null;
     rungFloor?: number | null;
     nextRungAt: number;
+    shownOnProfile: boolean;
   } | null;
 };
 
@@ -24458,6 +24459,25 @@ export type PublicClimbRelatedContentQuery = {
   };
 };
 
+export type GetPublicProfileQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+}>;
+
+export type GetPublicProfileQuery = {
+  __typename?: 'Query';
+  publicProfile?: {
+    __typename?: 'PublicUserProfile';
+    id: string;
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    instagramUrl?: string | null;
+    followerCount: number;
+    followingCount: number;
+    isFollowedByMe: boolean;
+    contributionStanding?: { __typename?: 'PublicContributionStanding'; rung: number; lifetimePoints: number } | null;
+  } | null;
+};
+
 export type QaPreviewsQueryVariables = Exact<{
   prNumbers: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
   includeBuilding?: InputMaybe<Scalars['Boolean']['input']>;
@@ -24652,24 +24672,6 @@ export type UnfollowUserMutationVariables = Exact<{
 }>;
 
 export type UnfollowUserMutation = { __typename?: 'Mutation'; unfollowUser: boolean };
-
-export type GetPublicProfileQueryVariables = Exact<{
-  userId: Scalars['ID']['input'];
-}>;
-
-export type GetPublicProfileQuery = {
-  __typename?: 'Query';
-  publicProfile?: {
-    __typename?: 'PublicUserProfile';
-    id: string;
-    displayName?: string | null;
-    avatarUrl?: string | null;
-    instagramUrl?: string | null;
-    followerCount: number;
-    followingCount: number;
-    isFollowedByMe: boolean;
-  } | null;
-};
 
 export type GetFollowersQueryVariables = Exact<{
   input: FollowListInput;
@@ -30713,6 +30715,7 @@ export const GetMyContributionStandingDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'rungFloor' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'nextRungAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'shownOnProfile' } },
               ],
             },
           },
@@ -39160,6 +39163,62 @@ export const PublicClimbRelatedContentDocument = {
     },
   ],
 } as unknown as DocumentNode<PublicClimbRelatedContentQuery, PublicClimbRelatedContentQueryVariables>;
+export const GetPublicProfileDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetPublicProfile' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'publicProfile' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'instagramUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'followingCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'contributionStanding' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetPublicProfileQuery, GetPublicProfileQueryVariables>;
 export const QaPreviewsDocument = {
   kind: 'Document',
   definitions: [
@@ -39704,51 +39763,6 @@ export const UnfollowUserDocument = {
     },
   ],
 } as unknown as DocumentNode<UnfollowUserMutation, UnfollowUserMutationVariables>;
-export const GetPublicProfileDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'GetPublicProfile' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'publicProfile' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'userId' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'instagramUrl' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'followingCount' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<GetPublicProfileQuery, GetPublicProfileQueryVariables>;
 export const GetFollowersDocument = {
   kind: 'Document',
   definitions: [

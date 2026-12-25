@@ -21,6 +21,19 @@
     "firstRungA11y_other": "Primer peldaño a los {{first}} puntos, {{points}} puntos, {{remaining}} para llegar. Abre tus puntos.",
     "firstRungEmptyA11y": "Primer peldaño a los {{first}} puntos. Los encadenes, las valoraciones y los vídeos de beta suman puntos. Abre tus puntos."
   },
+  "public": {
+    "you": "Tú",
+    "rowA11y_one": "Peldaño {{rung}}, {{points}} punto. Muestra cómo te comparas.",
+    "rowA11y_other": "Peldaño {{rung}}, {{points}} puntos. Muestra cómo te comparas.",
+    "summary_one": "{{name}} tiene {{points}} punto en todos sus plafones.",
+    "summary_other": "{{name}} tiene {{points}} puntos en todos sus plafones.",
+    "ownerA11y_one": "{{name}}, peldaño {{rung}}, {{points}} punto",
+    "ownerA11y_other": "{{name}}, peldaño {{rung}}, {{points}} puntos",
+    "youA11y_one": "Tú, peldaño {{rung}}, {{points}} punto. Abre tus puntos.",
+    "youA11y_other": "Tú, peldaño {{rung}}, {{points}} puntos. Abre tus puntos.",
+    "youFirstRungA11y_one": "Tú, {{points}} punto, primer peldaño a los {{first}} puntos. Abre tus puntos.",
+    "youFirstRungA11y_other": "Tú, {{points}} puntos, primer peldaño a los {{first}} puntos. Abre tus puntos."
+  },
   "standing": {
     "rung": "Peldaño {{rung}}",
     "firstRung": "Primer peldaño a los {{points}} puntos",

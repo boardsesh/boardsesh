@@ -266,9 +266,9 @@ The app shows the standing in two places: the "Your points" row in the avatar
 drawer, and the Points section of your own Profile (section id `points`,
 after Logbook by default, left out of Edit sections while the standing is
 null). Both open the Your points screen. On a private account the section's
-caption reads "Only you see this". A public account's section has no caption
-until the app reads `shownOnProfile` (below) and passes `visibleToOthers`; the
-caption then reads "Shown on your profile".
+caption reads "Only you see this". A public account's section reads "Shown on
+your profile" when the standing's `shownOnProfile` (below) is true, and has no
+caption otherwise.
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
@@ -336,6 +336,14 @@ as the nullable `PublicUserProfile.contributionStanding { rung, lifetimePoints }
 help / invites split, invite counts, points this month and the distance to
 the next rung stay private to you; the type has no field for them.
 
+The app reads the field in `GetPublicProfile` and draws it on another
+climber's profile only: "· Rung 6" at the end of their follower line (not a
+button), and a Points shelf after Logbook with their rung and lifetime points.
+The shelf's row opens a sheet that sets their rung beside yours (your own
+`myContributionStanding`; no "You" row when that is null or you are signed
+out) above "How points work". Your own follower line never carries a rung.
+A null field draws neither.
+
 The field is null unless all of these hold:
 
 - the flags (`read-flag.ts`): `contribution-points` on for the service,
@@ -395,6 +403,18 @@ most for the service answers (1.5 s), then the token (100 ms), then the
 longer of the person answers (1.5 s) and the two queries. A rate limit or a
 failed read answers null (a failed read is logged), so the profile or list
 that selected the field still loads.
+
+Rollback floor: the app's one profile query (`GetPublicProfile`) selects
+`contributionStanding`, and `myContributionStanding` selects
+`shownOnProfile`. A server without a selected field rejects the whole
+operation, so every other climber's profile shows its error state and
+follow counts read 0. Once a bundle with these selections is published, a
+backend rollback must not go back past the commit that adds both fields
+("feat(backend): show a climber's rung and points on their profile"). The
+production OTA publish waits for the live schema
+(`scripts/mobile-ota-schema-ready.mjs`); a `pr-<number>` preview does not, so
+preview QA of a bundle that selects them waits until that backend is
+deployed.
 
 Known gap, for an owner call before `contribution-points-public` is turned
 on: points this month stay private only as a field. The lifetime total counts

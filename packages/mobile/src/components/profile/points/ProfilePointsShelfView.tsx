@@ -1,9 +1,11 @@
 // "Points" on your own Profile (#8409), as drawn: props only, so the
 // connected shelf and the stories both render it. The caption says who sees
 // it: "Only you see this" on a private account, and "Shown on your profile"
-// only once visitors can see your rung (`visibleToOthers`). Until other
-// climbers' profiles draw it, a public account's shelf has no caption, since
-// saying it is shown would not be true yet. A shelf that spaces itself
+// when the server says other climbers' profiles show your rung
+// (`ContributionStanding.shownOnProfile`). Otherwise (no rung yet, or the
+// public rung is off) there is no caption, since saying it is shown would not
+// be true. The placeholder has no standing to ask, so it takes that answer from
+// `placeholderShownOnProfile`. A shelf that spaces itself
 // (the `bare` rhythm), so drawing nothing leaves no gap. While the first read
 // runs it draws a still placeholder of the row's height at the current text
 // size only when `loading`, which the connected shelf sets only for a climber
@@ -28,11 +30,8 @@ export type ProfilePointsShelfViewProps = {
   loading?: boolean;
   /** Your account is private: the caption reads "Only you see this". */
   isPrivate?: boolean;
-  /**
-   * Visitors can see your rung on your profile: a public account's caption reads
-   * "Shown on your profile". Off until other climbers' profiles read it.
-   */
-  visibleToOthers?: boolean;
+  /** The placeholder's stand-in for `standing.shownOnProfile`, so its caption matches the row that replaces it. */
+  placeholderShownOnProfile?: boolean;
   onOpen: () => void;
 };
 
@@ -40,7 +39,7 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
   standing,
   loading = false,
   isPrivate = false,
-  visibleToOthers = false,
+  placeholderShownOnProfile = false,
   onOpen,
 }: ProfilePointsShelfViewProps) {
   const { t, i18n } = useTranslation('contributions');
@@ -67,7 +66,7 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
   let caption: string | undefined;
   if (isPrivate) {
     caption = t('shelf.captionPrivate');
-  } else if (visibleToOthers) {
+  } else if (standing ? standing.shownOnProfile : placeholderShownOnProfile) {
     caption = t('shelf.captionPublic');
   }
   return (
