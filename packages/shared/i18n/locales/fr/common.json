@@ -1475,7 +1475,8 @@
     "errors": {
       "failed": "Ça n'a pas été enregistré. Réessaie.",
       "notRemoved": "Le bloc est toujours enregistré. Réessaie.",
-      "full": "Ta liste « À grimper plus tard » est pleine. Retire quelques blocs, puis réessaie."
+      "full": "Ta liste « À grimper plus tard » est pleine. Retire quelques blocs, puis réessaie.",
+      "fullShort": "Ta liste est pleine. Retire quelques blocs."
     }
   }
 }

@@ -15,7 +15,7 @@ import { useClimbLaterOnVideo } from '../use-climb-later-on-video';
 import { VideoScreen } from '../VideoScreen';
 
 const LATER = 'Climb later';
-const SAVED_TO = 'Saved to Climb later ·';
+const SAVED_TO = 'Saved to Climb later';
 const FAILED = "That didn't save. Try again.";
 const FULL = 'Your Climb later list is full. Take some climbs off, then try again.';
 const STILL_SAVED = 'The climb is still saved. Try again.';
@@ -206,7 +206,7 @@ describe('the line after a tap', () => {
     const saidBefore = [...native.said];
     lose('failed', 0);
     await settled();
-    expect([result.current.line?.words, result.current.button?.selected]).toEqual([SAVED_TO.slice(0, -2), true]);
+    expect([result.current.line?.words, result.current.button?.selected]).toEqual([SAVED_TO, true]);
     expect([app.told, app.toldAbout, native.said]).toEqual([[FAILED], [theirVideo().climb.name], saidBefore]);
   });
 
@@ -222,7 +222,7 @@ describe('the line after a tap', () => {
       initialProps: theirVideo(),
     });
     act(() => result.current.button?.onPress());
-    expect(result.current.line?.words).toBe(SAVED_TO.slice(0, -2));
+    expect(result.current.line?.words).toBe(SAVED_TO);
     rerender(theirVideo({ climb: next }));
     expect([result.current.line, result.current.button?.selected]).toEqual([null, false]);
   });
@@ -289,4 +289,8 @@ it('says why in the sheet, where the line under it can not be seen', () => {
   expect(result.current.inSheet).toMatchObject({ isSaved: true, problem: null });
   lose('failed');
   expect(result.current.inSheet).toMatchObject({ isSaved: false, problem: FAILED });
+  act(() => result.current.inSheet?.onPress());
+  lose('full');
+  expect(result.current.inSheet?.problem).toBe('Your list is full. Take some climbs off.');
+  expect(native.said.at(-1)).toBe(FULL);
 });

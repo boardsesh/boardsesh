@@ -11,7 +11,7 @@ import { climbLine } from '../video-compare/climb-line';
 import ClimbSheet from './ClimbSheet';
 import { FeedPage } from './FeedPage';
 import { RailClimb } from './RailClimb';
-import { climbLaterButton, climbLaterLine, type ClimbLaterNews } from './use-climb-later-on-video';
+import { climbLaterButton, climbLaterLine, sheetWords, type ClimbLaterNews } from './use-climb-later-on-video';
 import { useIdlePlayback } from './use-idle-playback';
 import { VideoNames } from './VideoNames';
 import { VideoRail, type RailButton } from './VideoRail';
@@ -116,7 +116,7 @@ function LaterStory({
           place={PLACE}
           visible
           isAdded={false}
-          later={{ isSaved, problem: news === 'notSaved' ? common('climbLater.errors.failed') : null, onPress: noop }}
+          later={{ isSaved, problem: news && news !== 'saved' ? sheetWords(common, news) : null, onPress: noop }}
           onPutOnBoard={noop}
           onAddToQueue={noop}
           onOpenClimb={noop}
@@ -162,6 +162,7 @@ const stories: StoryModule = {
     sheet: later('The sheet of the climb, not saved', { isSheetOpen: true }),
     sheetSaved: later('The sheet of the climb, saved', { isSheetOpen: true, isSaved: true }),
     sheetFailed: later('The sheet of the climb, did not save', { isSheetOpen: true, news: 'notSaved' }),
+    sheetFull: later('The sheet of the climb, the list is full', { isSheetOpen: true, news: 'full' }),
   },
 };
 export default stories;

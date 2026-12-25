@@ -42,6 +42,10 @@ export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPre
   prominent: true,
 });
 
+/** One line on a small phone, which the whole story of a full list is not. That one is read out, and on the page. */
+export const sheetWords = (t: TFunction<'common'>, problem: ClimbLaterProblem): string =>
+  problem === 'full' ? t('climbLater.errors.fullShort') : problemWords(t, problem);
+
 export function climbLaterLine(t: TFunction<'common'>, news: ClimbLaterNews, onSeeList: () => void): SavedLineProps {
   const seeList = { label: t('climbLater.seeList'), onPress: onSeeList };
   if (news === 'saved') {
@@ -140,9 +144,12 @@ export function useClimbLaterOnVideo(
     [hasButton, t, isSaved, press],
   );
   const line = useMemo(() => (news ? climbLaterLine(t, news, onSeeList) : null), [news, t, onSeeList]);
-  const inSheet = useMemo(
-    () => (canSave ? { isSaved, problem: line?.isWrong ? line.words : null, onPress: press } : null),
-    [canSave, isSaved, line, press],
-  );
+  const inSheet = useMemo(() => {
+    if (!canSave) {
+      return null;
+    }
+    const problem = news && news !== 'saved' ? sheetWords(t, news) : null;
+    return { isSaved, problem, onPress: press };
+  }, [canSave, news, t, isSaved, press]);
   return { button, line, inSheet };
 }

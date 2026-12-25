@@ -16,7 +16,12 @@ import { Text } from '../Text';
 const PICTURE = { width: 96, height: 120 };
 
 /** Climb later, as the sheet shows it. */
-export type ClimbSheetLater = { isSaved: boolean; problem: string | null; onPress: () => void };
+export type ClimbSheetLater = {
+  isSaved: boolean;
+  /** Why the last tap did not work. It has one line of the bar, so no more than fits on a small phone. */
+  problem: string | null;
+  onPress: () => void;
+};
 
 type ClimbSheetProps = {
   climb: Climb;
@@ -86,6 +91,9 @@ export default function ClimbSheet({
                 }
               : undefined
           }
+          // In the bar it is in view however far they scrolled, and with its room kept the rows stay where they are.
+          error={later?.problem}
+          reserveErrorSlot={later !== null}
         />
       }
     >
@@ -130,11 +138,6 @@ export default function ClimbSheet({
           />
           <InsetGroupedActionRow icon="chevron.right" label={t('player.openClimb')} onPress={onOpenClimb} />
         </InsetGroupedList>
-        {later?.problem ? (
-          <Text variant="footnote" color={systemColors.error}>
-            {later.problem}
-          </Text>
-        ) : null}
       </View>
     </ModalSheet>
   );

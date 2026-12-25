@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Button', () => ({ Button: () => null }));
-vi.mock('../../Icon', () => ({ Icon: () => null }));
+vi.mock('../../Icon', () => ({ Icon: ({ name, color }: Glyph) => <i data-testid={name} data-color={color} /> }));
 vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children: ReactNode }) => children,
 }));
@@ -18,7 +18,9 @@ vi.mock('../../PressableSurface', () => ({
   ),
 }));
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
-vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
+vi.mock('../../video-compare/CompareText', () => ({
+  CompareText: ({ color, children }: Glyph & { children?: ReactNode }) => <span data-color={color}>{children}</span>,
+}));
 
 import { styleOf } from '../../video-post/__tests__/fake-native';
 import { pageLayout, RAIL_WIDTH } from '../page-layout';
@@ -26,6 +28,7 @@ import type { SavedLineProps } from '../SavedLine';
 import { VideoNames } from '../VideoNames';
 import { VideoRail, type RailButton } from '../VideoRail';
 
+type Glyph = { name?: string; color?: string };
 type Pressed = { accessibilityLabel?: string; hitSlop?: object; children?: ReactNode };
 const page = (saved: SavedLineProps | null, own: { line?: string; note?: string } = {}) => (
   <VideoNames
@@ -50,7 +53,7 @@ describe('the line of a save', () => {
     render(page(SAVED));
     const button = screen.getByRole('button', { name: 'See list' });
     expect(styleOf(button.parentElement).pointerEvents).toBe('box-none');
-    expect(styleOf(screen.getByText('Saved ·').parentElement).pointerEvents).toBe('none');
+    expect(styleOf(screen.getByText('Saved').parentElement).pointerEvents).toBe('none');
     // Nothing around the button takes its touch away.
     for (let each = button.parentElement; each?.hasAttribute('data-style'); each = each.parentElement) {
       expect(styleOf(each).pointerEvents).toBe('box-none');
@@ -73,13 +76,25 @@ describe('the line of a save', () => {
     const before = rows();
     expect(before.slice(-1)).toEqual(['Kilter']);
     rerender(page(SAVED));
-    expect(rows().slice(-1)).toEqual(['Saved ·See list']);
+    expect(rows().slice(-1)).toEqual(['Saved· See list']);
     expect(rows()).toHaveLength(before.length);
+  });
+
+  it('is white with a warning in front when it did not work, and its button starts without a dot', () => {
+    render(page({ ...SAVED, words: 'The list is full.', isWrong: true }));
+    const words = screen.getByText('The list is full.');
+    const warning = screen.getByTestId('warning');
+    expect([words, warning].map((each) => each.getAttribute('data-color'))).toEqual(['#FFFFFF', '#FFFFFF']);
+    expect(warning.compareDocumentPosition(words)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: 'See list' }).textContent).toBe('See list');
+    cleanup();
+    render(page(SAVED));
+    expect(screen.queryByTestId('warning')).toBeNull();
   });
 
   it('comes under how their own video is doing, which stays', () => {
     render(page(SAVED, { line: 'Posting', note: 'Almost there' }));
-    expect(rows().slice(-2)).toEqual(['PostingAlmost there', 'Saved ·See list']);
+    expect(rows().slice(-2)).toEqual(['PostingAlmost there', 'Saved· See list']);
   });
 });
 

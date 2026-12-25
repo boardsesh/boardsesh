@@ -27,7 +27,7 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 import { STORY_BOARDS } from '../../../dev/fixtures/boards';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
-import { resetNative } from '../../video-post/__tests__/fake-native';
+import { native, resetNative } from '../../video-post/__tests__/fake-native';
 import { openVideo } from '../open-video';
 
 const { board, climbs } = STORY_BOARDS.kilter;
@@ -66,6 +66,7 @@ it('saves the climb of their own video from its sheet, and says there when that 
   expect(saves.taps.map(({ action, climb }) => [action, climb.climbUuid])).toEqual([['added', 'climb-1']]);
   expect(screen.getByRole('button', { name: 'Remove from Climb later' })).toBeTruthy();
   lose('failed');
-  expect(screen.getByRole('dialog').textContent).toContain("That didn't save. Try again.");
+  expect(screen.getByTestId('sheet-top-bar-error').textContent).toBe("That didn't save. Try again.");
+  expect(native.said.at(-1)).toBe("That didn't save. Try again.");
   expect(screen.getByRole('button', { name: 'Save to Climb later' })).toBeTruthy();
 });

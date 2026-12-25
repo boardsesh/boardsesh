@@ -1475,7 +1475,8 @@
     "errors": {
       "failed": "Non salvato. Riprova.",
       "notRemoved": "Il blocco è ancora salvato. Riprova.",
-      "full": "La tua lista “Scala più tardi” è piena. Togli qualche blocco e riprova."
+      "full": "La tua lista “Scala più tardi” è piena. Togli qualche blocco e riprova.",
+      "fullShort": "La tua lista è piena. Togli qualche blocco."
     }
   }
 }

@@ -15,12 +15,30 @@ vi.mock(
   async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
 );
 vi.mock('../../ModalSheet', async () => (await import('./fake-sheets')).sheets.ModalSheet);
-vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
+const bar = vi.hoisted(() => ({ keepsRoom: undefined as boolean | undefined }));
+vi.mock('../../SheetTopBar', async () => {
+  const { SheetTopBar } = await import('../../../test/sheet-top-bar-stub');
+  type BarProps = Parameters<typeof SheetTopBar>[0] & { reserveErrorSlot?: boolean };
+  return {
+    SheetTopBar: ({ reserveErrorSlot, ...props }: BarProps) => {
+      bar.keepsRoom = reserveErrorSlot;
+      return SheetTopBar(props);
+    },
+  };
+});
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 
+import german from '@boardsesh/i18n/locales/de/common.json';
+import english from '@boardsesh/i18n/locales/en-US/common.json';
+import spanish from '@boardsesh/i18n/locales/es/common.json';
+import french from '@boardsesh/i18n/locales/fr/common.json';
+import italian from '@boardsesh/i18n/locales/it/common.json';
+import chinese from '@boardsesh/i18n/locales/zh-CN/common.json';
 import { STORY_BOARDS } from '../../../dev/fixtures/boards';
 import ClimbSheet, { type ClimbSheetLater } from '../ClimbSheet';
 
+const CATALOGS = { 'en-US': english, es: spanish, fr: french, de: german, it: italian, 'zh-CN': chinese };
+const LOCALES = Object.keys(CATALOGS) as (keyof typeof CATALOGS)[];
 const { board, climbs } = STORY_BOARDS.kilter;
 const noop = () => {};
 const sheet = (later: ClimbSheetLater | null) => {
@@ -63,7 +81,22 @@ it('has no such row where the climb can not be saved', () => {
   expect(sheet(null)).toEqual(['Add to queue', 'Open climb']);
 });
 
-it('says why it did not save', () => {
+it('says why it did not save in the bar, which does not scroll, and never moves the rows for it', () => {
+  sheet({ isSaved: false, problem: null, onPress: noop });
+  expect([screen.queryByTestId('sheet-top-bar-error'), bar.keepsRoom]).toEqual([null, true]);
+  cleanup();
   sheet({ isSaved: false, problem: 'No luck.', onPress: noop });
-  expect(document.body.textContent).toContain('No luck.');
+  expect([screen.getByTestId('sheet-top-bar-error').textContent, bar.keepsRoom]).toEqual(['No luck.', true]);
+  expect(screen.getAllByText('No luck.')).toHaveLength(1);
+  cleanup();
+  sheet(null);
+  expect(bar.keepsRoom).toBe(false);
+});
+
+it.each(LOCALES)('has words for it that fit on that one line of an iPhone SE, in %s', (locale) => {
+  const { errors } = CATALOGS[locale].climbLater;
+  // 327 points of footnote. A letter takes about 6.3 of them, and a Chinese one all 13.
+  const room = locale === 'zh-CN' ? 24 : 46;
+  const tooLong = [errors.failed, errors.notRemoved, errors.fullShort].filter((words) => words.length > room);
+  expect(tooLong).toEqual([]);
 });

@@ -1,7 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../theme/tokens';
+import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
+import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
 import { UNDER_NAMES } from './page-layout';
@@ -11,6 +13,7 @@ const ABOVE = 7;
 
 export type SavedLineProps = {
   words: string;
+  /** With a warning in front. Not in red: over a bright wall that is the hardest colour to read. */
   isWrong?: boolean;
   /** Where to go from here. A button of its own: a finger on the words is on the video. */
   action: { label: string; onPress: () => void } | null;
@@ -21,12 +24,20 @@ export function SavedLine({ words, isWrong = false, action }: SavedLineProps) {
   return (
     <View style={styles.line}>
       <View style={styles.words}>
-        <CompareText
-          variant="footnote"
-          color={isWrong ? storyColors.error : storyColors.progress}
-          style={overVideo.words}
-        >
-          {action ? `${words} ·` : words}
+        {isWrong ? (
+          <View style={styles.warning}>
+            <Icon
+              name="warning"
+              size={13}
+              weight="semibold"
+              color={storyColors.progress}
+              textVariant="footnote"
+              maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+            />
+          </View>
+        ) : null}
+        <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.shrinks]}>
+          {words}
         </CompareText>
       </View>
       {action ? (
@@ -38,7 +49,8 @@ export function SavedLine({ words, isWrong = false, action }: SavedLineProps) {
           accessibilityLabel={action.label}
         >
           <CompareText variant="footnote" emphasized color={storyColors.progress} style={overVideo.words}>
-            {action.label}
+            {/* The dot goes with the button to the next line. After a problem, which is a whole sentence, there is none. */}
+            {isWrong ? action.label : `· ${action.label}`}
           </CompareText>
         </PressableSurface>
       ) : null}
@@ -59,5 +71,14 @@ const styles = StyleSheet.create({
     paddingBottom: UNDER_NAMES,
     pointerEvents: 'box-none',
   },
-  words: { flexShrink: 1, pointerEvents: 'none' },
+  words: { flexShrink: 1, flexDirection: 'row', gap: spacing[1], pointerEvents: 'none' },
+  /** Next to the first line of the words, with the shadow that they have. */
+  warning: {
+    paddingTop: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.6,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  shrinks: { flexShrink: 1 },
 });

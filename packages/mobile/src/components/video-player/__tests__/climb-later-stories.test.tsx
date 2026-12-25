@@ -90,7 +90,7 @@ afterEach(cleanup);
 
 it.each([
   ['not-saved', ['Climb later', 'Kilter', 'Compare'], ['See list']],
-  ['just-saved', ['Saved', 'Saved to Climb later ·', 'See list', 'Compare'], ['Kilter']],
+  ['just-saved', ['Saved', 'Saved to Climb later· See list', 'Compare'], ['Kilter']],
   ['saved', ['Saved', 'Kilter'], ['See list']],
   ['failed', ['Climb later', FAILED], ['See list', 'Kilter']],
   ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', 'Kilter', FAILED]],
@@ -102,6 +102,7 @@ it.each([
   ['sheet', ['Save to Climb later'], [FAILED]],
   ['sheet-saved', ['Remove from Climb later'], [FAILED]],
   ['sheet-failed', ['Save to Climb later', FAILED], ['Remove from']],
+  ['sheet-full', ['Save to Climb later', 'Your list is full. Take some climbs off.'], ['Remove from']],
 ])('%s is drawn, and says what it should', (key, there, notThere) => {
   const found = registry.find((story) => story.id === `climb-later-on-video--${key}`);
   const onReady = vi.fn();
@@ -114,7 +115,7 @@ it.each([
 });
 
 it('has the board of the climb in every one of them', () => {
-  expect(registry).toHaveLength(13);
+  expect(registry).toHaveLength(14);
   for (const { story } of registry) {
     render(<>{story.render({ onReady: () => {}, onError: () => {} })}</>);
     expect(screen.getAllByTestId('board').length).toBeGreaterThan(0);
