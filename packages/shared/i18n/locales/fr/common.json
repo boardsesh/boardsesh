@@ -1474,7 +1474,7 @@
     "hint": "Garde ce bloc dans ta liste",
     "errors": {
       "failed": "Ça n'a pas été enregistré. Réessaie.",
-      "full": "Ta liste « À grimper plus tard » est pleine. Retire quelques blocs, puis réessaie."
+      "full": "« À grimper plus tard » est pleine. Retire d'abord quelques blocs."
     }
   }
 }

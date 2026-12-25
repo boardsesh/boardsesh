@@ -1474,7 +1474,7 @@
     "hint": "Behält diesen Boulder in deiner Liste",
     "errors": {
       "failed": "Nicht gespeichert. Versuch es noch mal.",
-      "full": "Deine Liste „Später klettern“ ist voll. Nimm ein paar Boulder raus und versuch es noch mal."
+      "full": "„Später klettern“ ist voll. Nimm erst ein paar Boulder raus."
     }
   }
 }
