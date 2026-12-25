@@ -1,5 +1,6 @@
-import { useRouter, useSegments, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { memo, useCallback } from 'react';
+import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { hapticSelection } from '../../lib/haptics';
 import { tabsActiveSegment } from '../../lib/route-segments';
 import { MaterialNavigationRailView } from './MaterialNavigationRailView';
@@ -10,7 +11,7 @@ export const MaterialNavigationRail = memo(function MaterialNavigationRail({
   showWallCell?: boolean;
 }) {
   const router = useRouter();
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   const onNavigate = useCallback(
     (segment: string) => {
       hapticSelection();

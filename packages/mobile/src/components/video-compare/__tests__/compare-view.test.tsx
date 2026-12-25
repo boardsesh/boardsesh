@@ -54,7 +54,7 @@ vi.mock('expo-video', async () => (await import('./fake-video')).expoVideo);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: HostProps) => <div>{children}</div> }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
-vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
 vi.mock('react-i18next', () => {
   const t = (key: string, values?: Record<string, unknown>) =>
@@ -124,8 +124,22 @@ vi.mock('../../BottomActionBar', () => ({
     )),
 }));
 vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ trailing }: { trailing: { label: string; onPress: () => void } }) => (
-    <button onClick={trailing.onPress}>{trailing.label}</button>
+  SheetTopBar: ({
+    trailing,
+    trailingAccessory,
+  }: {
+    trailing: { label: string; onPress: () => void };
+    trailingAccessory: ReactNode;
+  }) => (
+    <>
+      {trailingAccessory}
+      <button onClick={trailing.onPress}>{trailing.label}</button>
+    </>
+  ),
+}));
+vi.mock('../../ChromeIconButton', () => ({
+  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+    <button onClick={onPress}>{accessibilityLabel}</button>
   ),
 }));
 vi.mock('../CompareTopBar', () => ({
@@ -202,6 +216,20 @@ describe('CompareView', () => {
       press('go to the first dot');
       expect(ghost().strength.value).toBe(shown);
     }
+  });
+
+  it('changes between split and ghost while lining up, with an unsaved match and its ghost kept', () => {
+    const kept = show({ ...asGhost(), mode: 'split' });
+    press('lineUp.start');
+    press('stop both later');
+    expect(screen.queryByRole('button', { name: 'lineUp.nudge.right' })).toBeNull();
+    press('lineUp.toGhost');
+    expect(kept.now.mode).toBe('ghost');
+    press('lineUp.nudge.right');
+    press('lineUp.toSplit');
+    expect(kept.now.mode).toBe('split');
+    press('lineUp.here');
+    expect(kept.now.moves[1]).toMatchObject({ at: { a: 12, b: 15 }, ghost: { ...PLACED, x: PLACED.x + 0.01 } });
   });
 
   it('saves a ghost that was only moved with the buttons for screen readers', () => {

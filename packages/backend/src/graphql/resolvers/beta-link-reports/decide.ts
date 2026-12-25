@@ -10,6 +10,7 @@ import {
 } from '@boardsesh/db/schema';
 import { betaLinkIdentity, type ConnectionContext } from '@boardsesh/shared-schema';
 import { transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
+import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue';
 import { lockAccounts } from '../../../services/lock-accounts';
 import { linkEntityId } from '../../../services/report-answers/link-notices';
 import { sendReportAnswers, type ReportAnswer } from '../../../services/report-answers/notices';
@@ -59,11 +60,25 @@ type Removal = OnClimb & {
 };
 
 /**
+ * Every climb that holds this video, whoever added it: a link a sync wrote counts ahead of
+ * a later video for first beta as well. It reads every link there is, like `findOwnedLinks`
+ * past its two small indexes, and only when an admin takes a video off every climb.
+ */
+function findClimbsHoldingVideo(tx: DbTransaction, videoIdentity: string): Promise<OnClimb[]> {
+  return tx
+    .selectDistinct({ boardType: links.boardType, climbUuid: links.climbUuid })
+    .from(links)
+    .where(eq(betaLinkIdentitySql(links.link), videoIdentity));
+}
+
+/**
  * Takes the video off. The reason says how far that reaches (`linkNotTakenOff`), so one
  * row would do. Every climb where somebody loses a link gets a row all the same: that is
  * where their log is kept and where `betaLinkTakenOffReason` looks.
+ *
+ * Returns the climbs it wrote a row for.
  */
-async function takeOff(tx: DbTransaction, removal: Removal) {
+async function takeOff(tx: DbTransaction, removal: Removal): Promise<OnClimb[]> {
   const { boardType, climbUuid, videoIdentity, reason, adminId, ownedLinks } = removal;
   const climbs = new Map([[climbKey(removal), { boardType, climbUuid, tickUuid: null as string | null }]]);
   for (const owned of ownedLinks) {
@@ -96,6 +111,7 @@ async function takeOff(tx: DbTransaction, removal: Removal) {
         and(eq(links.videoIdentity, videoIdentity), eq(links.boardType, boardType), eq(links.climbUuid, climbUuid)),
       );
   }
+  return [...climbs.values()];
 }
 
 export const betaLinkDecisionMutations = {
@@ -145,7 +161,12 @@ export const betaLinkDecisionMutations = {
       ]);
 
       if (isTakenOff) {
-        await takeOff(tx, { boardType, climbUuid, videoIdentity, reason, adminId, ownedLinks });
+        const removedFrom = await takeOff(tx, { boardType, climbUuid, videoIdentity, reason, adminId, ownedLinks });
+        // A taken-off link neither earns nor counts ahead of a later video for first beta,
+        // but the contribution worker only sees that when it replans the climb. Under the
+        // video's lock, like a new link's key (`describeNewBetaLink`, then the insert).
+        const holding = isOffEveryClimb ? await findClimbsHoldingVideo(tx, videoIdentity) : [];
+        await enqueueBetaReplan(tx, [...removedFrom, ...holding]);
       }
       // Reports that came in while it was taken off this climb still wait. Nobody may
       // hear from us then that it is on.

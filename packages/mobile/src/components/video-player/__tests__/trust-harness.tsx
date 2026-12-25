@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import { app, resetApp } from './fake-app';
@@ -37,7 +36,12 @@ vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modu
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => app.done.push('told Sentry') }));
+vi.mock('../../../lib/error-reporting', () => ({
+  reportHandledError: (error: unknown) => {
+    app.done.push('told Sentry');
+    app.toldSentry.push(error);
+  },
+}));
 vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.boards);
 vi.mock('../../../lib/spray/use-spray-wall-archive', async () => (await import('./fake-app')).modules.walls);
 vi.mock('../../../lib/user-blocks/user-block-requests', async () => (await import('./fake-app')).modules.blockRequests);
@@ -46,7 +50,14 @@ vi.mock(
   '../../../lib/video-post/climb-video-report-requests',
   async () => (await import('./fake-app')).modules.reportRequests,
 );
+vi.mock('../../../lib/user-reports/climber-report-requests', () => ({
+  reportClimber: async (...asked: unknown[]) => {
+    app.sent.push(['reportClimber', ...asked]);
+    return viewer.reportsClimber();
+  },
+}));
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: viewer.isSignedIn }) }));
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
@@ -71,6 +82,10 @@ vi.mock('../../video-compare/ComparePage', async () => {
     ),
   };
 });
+vi.mock(
+  '../../ActivityIndicator',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.ActivityIndicator,
+);
 vi.mock('../../Button', async () => (await import('./fake-sheets')).sheets.Button);
 vi.mock(
   '../../InlineSheetError',
@@ -90,41 +105,21 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 vi.mock('../../SwitchRow', async () => (await import('./fake-sheets')).sheets.SwitchRow);
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../tick', async () => (await import('./fake-sheets')).sheets.tick);
-vi.mock('../IdlePlayer', () => ({
-  IdlePlayer: ({ notice, children }: { notice: { words: string } | string | null; children: ReactNode }) => (
-    <div data-testid="stage">
-      {typeof notice === 'string' ? null : notice?.words}
-      {children}
-    </div>
-  ),
-}));
 vi.mock('../ShareReelStep', () => ({ ShareReelStep: () => null }));
-vi.mock('../WatchPage', async () => {
-  const { CompareTopBar } = (await import('./fake-app')).modules.topBar;
-  return {
-    WatchPage: ({ children, ...bar }: { children: ReactNode } & Parameters<typeof CompareTopBar>[0]) => (
-      <>
-        <CompareTopBar {...bar} />
-        {children}
-      </>
-    ),
-  };
-});
-vi.mock('../WatchPlayer', () => ({
-  WatchPlayer: ({ children }: { children: ReactNode }) => (
-    <div data-testid="stage" data-plays>
-      {children}
-    </div>
-  ),
-}));
-vi.mock('../WhoseVideo', () => ({
-  WhoseVideo: ({ line, action }: { line?: string; action: { title: string; onPress: () => void } | null }) => (
+vi.mock('../VideoPage', async () => (await import('./fake-app')).modules.page);
+vi.mock('../VideoNames', () => ({
+  VideoNames: ({ place, line, note, action }: Words & { action: { title: string; onPress: () => void } | null }) => (
     <>
-      {line}
+      <p data-testid="whose">{[line ?? place, note].filter(Boolean).join(' / ')}</p>
       {action ? <button onClick={action.onPress}>{action.title}</button> : null}
     </>
   ),
 }));
+vi.mock('../FollowOnVideo', () => ({ FollowOnVideo: () => null }));
+vi.mock('../VideoRail', () => ({ VideoRail: () => null }));
+vi.mock('../RailClimb', () => ({ RailClimb: () => null }));
+vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
+vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
 vi.mock('../use-compare-video', () => ({ useCompareVideo: () => ({ start: null, isGetting: false }) }));
 vi.mock('../use-share-video', () => ({ useShareVideoLink: () => null, saveVideo: async () => {} }));
 
@@ -134,8 +129,12 @@ import { climbVideosKey } from '../../../lib/climb-videos/video-lists';
 import { openVideo, type VideoToWatch } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
 
+type Words = Partial<Record<'place' | 'line' | 'note', string | null>>;
 /** How the page comes in: at once, or only when a test that holds it calls `end`. */
 export const transition = { isHeld: false, end: () => {} };
+/** Whoever watches, and how a report of theirs about the climber ends. */
+const signedIn = () => ({ isSignedIn: true, reportsClimber: async (): Promise<unknown> => true });
+export const viewer = signedIn();
 export const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 export const climb = { uuid: 'climb-1', name: 'Floats Your Boat' } as Climb;
 const LIST = climbVideosKey(1, 'kilter', 'climb-1');
@@ -152,7 +151,12 @@ export function held() {
   const wait = () => new Promise<unknown>((resolve) => (end = resolve));
   return { wait, end: (result: Promise<unknown> = Promise.resolve(true)) => act(async () => end(result)) };
 }
-export const settled = () => act(async () => await vi.dynamicImportSettled());
+export const settled = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+    // React Query hands over its answers in a timer.
+    await new Promise((resolve) => setTimeout(resolve));
+  });
 export const tap = async (name: string, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();
@@ -188,6 +192,7 @@ beforeEach(() => {
   resetApp();
   goneVideos.clear();
   transition.isHeld = false;
+  Object.assign(viewer, signedIn());
   closed.mockClear();
   client = new QueryClient();
   client.setQueryData(LIST, []);

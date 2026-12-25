@@ -6,14 +6,14 @@ import type { VideoPlayer } from 'expo-video';
 import { onTopOf, type VideoEdit } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { shownTabs, useEditorTabs } from '../../lib/video-edit/editor-tabs';
-import { canDrawOnVideo } from '../../lib/video-edit/exporter';
+import { canDrawOnVideo, canOpenVideo } from '../../lib/video-edit/exporter';
 import { firstStickers, useFirstSticker } from '../../lib/video-edit/first-sticker';
 import { aspectOf } from '../video-compare/stage-layout';
 import { VideoEditor } from '../video-editor/VideoEditor';
 import type { Audience } from './audience';
 import type { VideoDraft } from './open-post-video';
 import { PlayerStills } from './PlayerStills';
-import { PostForm } from './PostForm';
+import { PostForm, type PostFormProps } from './PostForm';
 import { PostVideo, VideoPicture } from './PostVideo';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import type { PostProblem } from './use-posting';
@@ -27,6 +27,7 @@ const STILL_FOR_THE_COPY_MS = 600;
 type PostStepProps = {
   draft: VideoDraft;
   audience: Audience;
+  board: PostFormProps['board'];
   isPosting: boolean;
   making: MakingCopy | null;
   problem: PostProblem | null;
@@ -77,12 +78,23 @@ function useWayOut(making: MakingCopy | null, onStop: () => void, onLeave: () =>
 }
 
 /** The picked video, playing and being trimmed, here or in the editor. Its player goes when this does. */
-export function PostStep({ draft, audience, isPosting, making, problem, onPost, onStop, onClose }: PostStepProps) {
+export function PostStep({
+  draft,
+  audience,
+  board,
+  isPosting,
+  making,
+  problem,
+  onPost,
+  onStop,
+  onClose,
+}: PostStepProps) {
   const { target, video, bytes } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
   const aspect = aspectOf(video);
   const [canDraw] = useState(canDrawOnVideo);
+  const [canOpen] = useState(canOpenVideo);
   const tabs = shownTabs(useEditorTabs(), canDraw);
   const firstSticker = useFirstSticker();
   const [first] = useState(() =>
@@ -96,7 +108,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
     first,
   );
   const { read, forget } = editor;
-  const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt } = usePostPreview(
+  const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt, showCard } = usePostPreview(
     uri,
     clipMs,
     read,
@@ -140,8 +152,8 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
   const { state } = useReelHandoff(target, isDrawn);
   const plan = useReelPlan({ edit: editor.edit, clipMs, bytes, isDrawn });
   const playback = useMemo(
-    () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt }),
-    [isPlaying, hasFailed, playhead, toggle, showAt],
+    () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt, showCard }),
+    [isPlaying, hasFailed, playhead, toggle, showAt, showCard],
   );
   const stills = useCallback(
     (width: number) => (
@@ -161,6 +173,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
         playback={playback}
         tabs={tabs}
         canDraw={canDraw}
+        canOpen={canOpen}
         video={picture}
         stills={stills}
         onDone={closeEditor}
@@ -171,6 +184,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
     <PostForm
       target={target}
       audience={audience}
+      board={board}
       clipMs={clipMs}
       editor={editor}
       playback={playback}

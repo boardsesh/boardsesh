@@ -1,5 +1,7 @@
 'use client';
 
+import ReferralPrompt from '@/app/components/referrals/referral-prompt';
+
 import React, { useLayoutEffect } from 'react';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { consentAccountTransport } from '../consent/consent-account-transport';
@@ -18,6 +20,7 @@ export default function MarketingConsentSync() {
   return (
     <MarketingQueryProvider>
       <ConsentTokenBridge />
+      <ReferralPrompt />
     </MarketingQueryProvider>
   );
 }

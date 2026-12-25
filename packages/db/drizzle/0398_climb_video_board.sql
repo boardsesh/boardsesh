@@ -1,0 +1,3 @@
+ALTER TABLE "hosted_beta_videos" ADD COLUMN "board_id" bigint;--> statement-breakpoint
+ALTER TABLE "hosted_beta_videos" ADD CONSTRAINT "hosted_beta_videos_board_id_user_boards_id_fk" FOREIGN KEY ("board_id") REFERENCES "public"."user_boards"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "hosted_beta_videos_board_idx" ON "hosted_beta_videos" USING btree ("board_id") WHERE "hosted_beta_videos"."board_id" IS NOT NULL;

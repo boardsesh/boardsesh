@@ -283,7 +283,7 @@ const videoColumns = (link: string, { thumbnail, foreignUsername }: EnrichedBeta
   thumbnail,
   foreignUsername,
 });
-type VideoColumns = ReturnType<typeof videoColumns>;
+export type VideoColumns = ReturnType<typeof videoColumns>;
 type LinkOnClimb = { boardType: string; climbUuid: string; link: string };
 
 /**

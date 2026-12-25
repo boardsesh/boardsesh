@@ -11,6 +11,7 @@ export {
   climbCharacteristicsConflictSql,
   upsertClimbStats,
 } from './shared-sync';
+export { upsertBetaLinks } from './beta-links-upsert';
 export type {
   SharedSyncResult,
   NewClimbInfo,

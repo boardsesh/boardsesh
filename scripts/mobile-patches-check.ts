@@ -21,8 +21,7 @@
  * logical ids. Without it, Expo hashes autolinked sources as null after treating
  * them as nested node_modules, and peer-store suffixes leak into hash ids.
  *
- * expo-image keeps filesystem board art out of UIImage(named:), avoiding a
- * synchronous bundle-directory scan before SDWebImage handles the file URL.
+ * expo-image keeps board art files out of UIImage(named:) and its synchronous scan.
  *
  * expo-sqlite keeps connections alive through async statement finalization and
  * marks statements finalized even when sqlite3_finalize reports an error;
@@ -31,10 +30,9 @@
  * expo-updates uses HEAD's committer date as commitTime (#5021) so a newer OTA
  * published mid-build can supersede the binary.
  *
- * Resolve the packages/mobile copies CocoaPods actually compiles and require
- * sentinels in installed source. Cheap Linux PR checks catch dropped patches.
- * Installed patched source is not sufficient: Expo can instead link a prebuilt
- * xcframework, as #5296's Exception.swift patch first demonstrated.
+ * Resolve the packages/mobile copies CocoaPods compiles and require sentinels in
+ * the installed source, a cheap Linux check for dropped patches. Not sufficient:
+ * Expo can link a prebuilt xcframework instead, as #5296 first demonstrated.
  *
  * Every ios/ rule must build from source, either listed in
  * expo.autolinking.buildFromSource or via spm.config.json externalDependencies
@@ -52,6 +50,7 @@ import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { expoFileSystemPatchRule } from './lib/expo-file-system-patch-rule';
+import { expoShareIntentPatchRules } from './lib/expo-share-intent-patch-rules';
 import { expoUiIosPatchRules } from './lib/expo-ui-ios-patch-rules';
 
 /**
@@ -274,6 +273,7 @@ export const RULES: readonly PatchRule[] = [
     patchedKey: 'posthog-react-native-session-replay@1.6.0',
   },
   expoFileSystemPatchRule,
+  ...expoShareIntentPatchRules,
   ...(['src/SQLiteDatabase.ts', 'build/SQLiteDatabase.js'] as const).map((file) => ({
     package: 'expo-sqlite',
     file,

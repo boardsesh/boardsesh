@@ -225,7 +225,7 @@ import {
   type BleConnectionHandle,
 } from '../use-board-bluetooth';
 import { getBleEncodingSignature } from '../encoding-signature';
-import type { BleWriteDiagnostics, DevicePickerFn } from '../types';
+import type { BleDisconnectInfo, BleWriteDiagnostics, DevicePickerFn } from '../types';
 import { reportHandledError } from '../../error-reporting';
 import { createBleWriteActivityStore } from '../write-activity-store';
 import { HANG_UP_REMEMBER_MS } from '../remembered-board-expiry';
@@ -234,7 +234,6 @@ import { groupPickerDevices } from '../picker-device-target';
 import { SCAN_TIMEOUT_MS, SERIAL_RECONNECT_GRACE_MS } from '@boardsesh/ble-protocol/scan-constants';
 import { AURORA_ADVERTISED_SERVICE_UUID } from '@boardsesh/ble-protocol';
 import { BleWriteDisconnectedError } from '@boardsesh/ble-protocol/connection-error';
-import type { BleDisconnectInfo } from '../types';
 import { RECORD_BOARD_SERIAL } from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../../graphql/client';
 import type { BrowserBluetoothGuidance } from '../use-browser-bluetooth-guidance';
@@ -685,9 +684,9 @@ describe('useBoardBluetooth', () => {
     });
 
     expect(secondConnectResult).toBe(false);
-    expect(createBluetoothAdapter).toHaveBeenCalledTimes(1);
-    expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'moonboard', {
+    expect(createBluetoothAdapter).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'moonboard', {
       onDiagnosticPhase: expect.any(Function),
+      canRetryConnection: expect.any(Function),
       preferWriteWithResponse: false,
       boardName: 'moonboard',
     });
@@ -704,9 +703,7 @@ describe('useBoardBluetooth', () => {
   });
 
   it('alerts on a "cancelled"-flavoured native failure instead of staying silent', async () => {
-    // CoreBluetooth/ble-plx reject with "Operation was cancelled" for real
-    // failures. The old bare /cancel/i regex treated this as a user cancel and
-    // showed nothing — the headline "tapped connect and nothing happened" bug.
+    // A bare /cancel/i also silences real CoreBluetooth and ble-plx failures.
     const fakeAdapter = makeFakeAdapter({
       requestAndConnect: vi.fn().mockRejectedValue(new Error('Operation was cancelled')),
     });
@@ -722,6 +719,7 @@ describe('useBoardBluetooth', () => {
 
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'aurora', {
       onDiagnosticPhase: expect.any(Function),
+      canRetryConnection: expect.any(Function),
       preferWriteWithResponse: false,
       boardName: 'kilter',
     });
@@ -2184,6 +2182,7 @@ describe('useBoardBluetooth', () => {
 
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'moonboard', {
       onDiagnosticPhase: expect.any(Function),
+      canRetryConnection: expect.any(Function),
       preferWriteWithResponse: true,
       boardName: 'woods',
     });
@@ -2338,6 +2337,7 @@ describe('useBoardBluetooth', () => {
 
     expect(createBluetoothAdapter).toHaveBeenCalledWith(expect.any(Function), 'moonboard', {
       onDiagnosticPhase: expect.any(Function),
+      canRetryConnection: expect.any(Function),
       preferWriteWithResponse: true,
       boardName: 'woods',
     });

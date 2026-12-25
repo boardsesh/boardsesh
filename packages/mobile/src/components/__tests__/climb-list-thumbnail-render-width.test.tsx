@@ -3,7 +3,10 @@ import { createElement, type ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const native = vi.hoisted(() => ({ pixelRatio: 2, renderWidths: [] as Array<{ width: number; prefetch: boolean }> }));
+const native = vi.hoisted(() => ({
+  pixelRatio: 2,
+  renderWidths: [] as Array<{ width: number | undefined; prefetch: boolean; filled: boolean }>,
+}));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles },
@@ -16,8 +19,12 @@ vi.mock('../../lib/board-render/warm-board-art-memory', () => ({
   warmBoardArtMemory: vi.fn(),
 }));
 vi.mock('../../hooks/use-native-climb-render', () => ({
-  useNativeClimbRender: ({ renderWidth, prefetch }: { renderWidth: number; prefetch?: boolean }) => {
-    native.renderWidths.push({ width: renderWidth, prefetch: prefetch ?? false });
+  useNativeClimbRender: (asked: { renderWidth?: number; prefetch?: boolean; filledStyle: boolean }) => {
+    native.renderWidths.push({
+      width: asked.renderWidth,
+      prefetch: asked.prefetch ?? false,
+      filled: asked.filledStyle,
+    });
     return {
       overlayUri: 'file:///overlay.png',
       overlayLoadKey: '1:0',
@@ -67,5 +74,10 @@ describe('list thumbnail and its prewarm ask for the same overlay', () => {
     native.pixelRatio = 3;
     render(createElement(ClimbListThumbnail, { ...scope, size: { width: 84, height: 104 } }));
     expect(native.renderWidths.at(-1)?.width).toBe(420);
+  });
+
+  it('one that fills a screen is the player’s own render, as large as the board is', () => {
+    render(createElement(ClimbListThumbnail, { ...scope, size: { width: 430, height: 470 }, isFullSize: true }));
+    expect(native.renderWidths.at(-1)).toMatchObject({ width: undefined, filled: false });
   });
 });

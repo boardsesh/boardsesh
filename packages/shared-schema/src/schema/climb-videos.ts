@@ -57,6 +57,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     muted: Boolean!
     "The picture for the cover. Null lets the server choose."
     coverAtMs: Int
+    """
+    The board in the video. One that does not fit the climb, or that this climber may
+    not use, is saved as none. It is not a part of which video this is: only the first
+    request saves it, and setClimbVideoBoard changes it.
+    """
+    boardUuid: ID
   }
 
   "Where the parts go. The links work for a day and give access, so never save them."
@@ -79,6 +85,36 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     avatarUrl: String
   }
 
+  "Who gets to see the name of a board on a video. Everybody else sees no more than the type of board."
+  enum ClimbVideoBoardViewers {
+    EVERYONE
+    "Climbers with access to the board, such as its followers or those it was shared with."
+    WITH_ACCESS
+    NOBODY
+  }
+
+  "The board in a video, for a viewer who may know."
+  type ClimbVideoBoard {
+    uuid: ID!
+    name: String!
+    "Null when nobody but the climber sees the name."
+    gymUuid: ID
+    gymName: String
+    "Who else sees this name. For the climber: null on somebody else's video."
+    seenBy: ClimbVideoBoardViewers
+  }
+
+  "What a climber can pick from for a video of one climb."
+  type ClimbVideoBoardChoices {
+    """
+    Boards that fit the climb: their own and those they follow, the last used first.
+    Also what they logged it on, and those of alsoBoardUuids that they may use.
+    """
+    boards: [ClimbVideoBoard!]!
+    "The one of their newest log of this climb in the past week. Null when that log has no board."
+    loggedOnUuid: ID
+  }
+
   "A beta video on a climb. Only its own climber ever sees one that is not READY."
   type ClimbVideo {
     id: ID!
@@ -86,6 +122,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     climbUuid: String!
     "Null when the viewer can't open the climb, such as an own video on a wall that is private now."
     climbName: String
+    "The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it."
+    layoutId: Int
     "The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb."
     difficulty: String
     angle: Int!
@@ -103,6 +141,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     hasAudio: Boolean
     "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
     posterUrl: String
+    "Where it was filmed. Null when nobody said, or when this viewer may not know."
+    board: ClimbVideoBoard
+    """
+    Only ever true on your own: it names a board that you can't open any more, and others
+    may still see that name. board is null then. setClimbVideoBoard takes it off.
+    """
+    namesLostBoard: Boolean!
   }
 
   "Links to one video. They give access until they end, so never save or share them."
@@ -116,14 +161,32 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     expiresAt: String!
   }
 
+  type ClimbVideoPlaybackItem {
+    "The video that the links are for."
+    id: ID!
+    playback: ClimbVideoPlayback!
+  }
+
   extend type Query {
     climbVideoAccess: ClimbVideoAccess!
     "Videos on a climb: your own that are not ready first, then the newest. At most 50."
     climbVideos(boardName: String!, climbUuid: String!): [ClimbVideo!]!
     "A climber's videos in the same order. 50 at a time, at most 100."
     userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
+    """
+    One video, as the lists give it: also your own that is not ready or is taken down.
+    Null for any other that you can't watch, and that never says why.
+    """
+    climbVideo(id: ID!): ClimbVideo
     "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
     climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+    """
+    The links of climbVideoPlayback to several videos, in the order asked for and each video
+    once. One with nothing to watch is left out. More than 10 ids is an error.
+    """
+    climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
+    "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
+    climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }
 
   extend type Mutation {
@@ -142,5 +205,7 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     acceptClimbVideoRules(version: Int!): Boolean!
     "Delete your video for good. Also true when there is nothing to delete."
     deleteClimbVideo(id: ID!): Boolean!
+    "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
+    setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
   }
 `;

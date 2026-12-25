@@ -86,6 +86,22 @@ class LayerEffectsTest {
     }
 
     @Test
+    fun `shows an opening whole, on black, with nothing of the video around it`() {
+        // Square, in a frame of 240 x 320.
+        val opening = VideoOpening(sticker(), 2.0).toLayer()
+        val picture = paint(layer(sticker(), y = 0.05), opening)
+        assertColour(COLUMNS[0], picture, 0.125, 0.5)
+        assertColour(Color.rgb(151, 132, 255), picture, 0.375, 0.14)
+        assertColour(Color.rgb(128, 128, 128), picture, 0.625, 0.5)
+        for (y in listOf(0.02, 0.11, 0.89, 0.98)) assertColour(Color.BLACK, picture, 0.5, y)
+        // As wide as the frame when that is what it runs out of, and as high in a wide one.
+        val wide = Bitmap.createBitmap(HEIGHT, WIDTH, Bitmap.Config.ARGB_8888)
+        LayerPainter(listOf(opening), HEIGHT, WIDTH, folders).paint(listOf(0), wide)
+        assertColour(COLUMNS[0], wide, 0.2, 0.02)
+        assertColour(Color.BLACK, wide, 0.1, 0.5)
+    }
+
+    @Test
     fun `decodes a picture no larger than it is drawn, without skipping pixels`() {
         // Every other column black. Skipping would leave it all black or all white.
         val stripes = Bitmap.createBitmap(1024, 64, Bitmap.Config.ARGB_8888)
@@ -147,6 +163,14 @@ class LayerEffectsTest {
             kinds(videoEffects(VideoEdit(frame, layers), clip, overlay, listOf(RepeatedFrame(100_000, 400_000)))),
         )
         assertThrows(IllegalStateException::class.java) { videoEffects(VideoEdit(frame, layers), clip) }
+        // An opening is drawn even when there is nothing else.
+        val opened = VideoEdit(frame, opening = VideoOpening(sticker(), 2.0))
+        val timing = OpeningTiming(2_000_000, 0, 0)
+        assertEquals(
+            listOf("FrameFit", "RepeatFrames", "OverlayEffect"),
+            kinds(videoEffects(opened, clip, overlay, opening = timing)),
+        )
+        assertThrows(IllegalStateException::class.java) { videoEffects(opened, clip, opening = timing) }
     }
 
     @Test
@@ -193,6 +217,35 @@ class LayerEffectsTest {
         assertEquals("still in use", 1, returned.size)
         program.releaseOutputFrame(texture)
         assertEquals(2, returned.size)
+    }
+
+    @Test
+    fun `holds the first frame until the opening is over`() {
+        val sent = mutableListOf<Long>()
+        var returned = 0
+        val program = RepeatFrames(emptyList(), OpeningTiming(100_000, pictureLeadUs = 20_000, soundSkipUs = 0))
+            .toGlShaderProgram(context, false)
+        program.setOutputListener(object : GlShaderProgram.OutputListener {
+            override fun onOutputFrameAvailable(outputTexture: GlTextureInfo, presentationTimeUs: Long) {
+                sent += presentationTimeUs
+            }
+        })
+        program.setInputListener(object : GlShaderProgram.InputListener {
+            override fun onInputFrameProcessed(inputTexture: GlTextureInfo) {
+                returned += 1
+            }
+        })
+        val provider: GlObjectsProvider = DefaultGlObjectsProvider()
+        val texture = GlTextureInfo(7, -1, -1, WIDTH, HEIGHT)
+        program.queueInputFrame(provider, texture, 0)
+        assertEquals(listOf(0L, 33_333, 66_666, 100_000), sent)
+        repeat(3) { program.releaseOutputFrame(texture) }
+        assertEquals("still in use", 0, returned)
+        program.releaseOutputFrame(texture)
+        assertEquals(1, returned)
+        program.queueInputFrame(provider, texture, 33_333)
+        assertEquals(113_333L, sent.last())
+        assertEquals(5, sent.size)
     }
 
     private companion object {

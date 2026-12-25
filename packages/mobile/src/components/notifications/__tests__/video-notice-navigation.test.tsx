@@ -47,6 +47,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useDirectoryReportsEnabled: () => true,
 }));
 vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => app.opened.push(toWatch) }));
+vi.mock('../use-explain-link-off', () => ({ useExplainLinkOff: () => () => {} }));
 
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { climbVideosKey } from '../../../lib/climb-videos/video-lists';
@@ -201,5 +202,12 @@ describe('a tap on what became of a report', () => {
     result.current(notice('climb_video_report_resolved'));
     await settled();
     expect([app.climbs, app.opened, server.climbVideos.mock.calls.length]).toEqual([['climb-1'], [], 0]);
+  });
+
+  it('opens nothing when they can not open the climb any more', async () => {
+    const { result } = notifications();
+    result.current({ ...notice('climb_video_report_resolved'), climbName: null, climbLayoutId: null });
+    await settled();
+    expect(app.climbs).toEqual([]);
   });
 });

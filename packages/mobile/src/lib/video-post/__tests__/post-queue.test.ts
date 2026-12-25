@@ -18,6 +18,7 @@ const post = (change: Partial<VideoPost> = {}): VideoPost => ({
   id: 'a',
   owner: 'alex',
   climb: CLIMB,
+  boardUuid: null,
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: 'a.mp4',

@@ -16,7 +16,12 @@ vi.mock('react-native-reanimated', async () => ({
   cancelAnimation: () => {},
 }));
 vi.mock('react-native-svg', () => ({ default: () => <i data-testid="ring" />, Circle: () => null }));
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+vi.mock('react-native-gesture-handler', async () => (await import('./fake-gestures')).gestureHandler);
+vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
+vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('expo-image', () => ({ Image: () => <i data-testid="picture" /> }));
 vi.mock('posthog-react-native', () => ({
@@ -25,6 +30,7 @@ vi.mock('posthog-react-native', () => ({
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V6' }) }));
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
+vi.mock('../../../hooks/use-screen-reader-enabled', () => ({ useScreenReaderEnabled: () => false }));
 vi.mock('../../../lib/announce-queued', () => ({
   announceQueued: () => {
     throw new Error('A story has no news to read out');
@@ -47,6 +53,33 @@ vi.mock('../../you/ProfileBetaShelfView', () => ({
     renderItem: (row: { item: unknown }) => ReactNode;
   }) => items.map((item, index) => <div key={index}>{renderItem({ item })}</div>),
 }));
+vi.mock('../../AppMenu', async () => (await import('./fake-sheets')).sheets.AppMenu);
+vi.mock('../../ChromeIconButton', async () => (await import('./fake-app')).modules.chrome);
+vi.mock('../../ClimbListThumbnail', async () => {
+  const { useEffect } = await import('react');
+  return {
+    ClimbListThumbnail: ({ onArtDisplayed }: { onArtDisplayed?: () => void }) => {
+      useEffect(() => onArtDisplayed?.(), [onArtDisplayed]);
+      return <i data-testid="board" />;
+    },
+  };
+});
+vi.mock(
+  '../../InsetGroupedActionRow',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedActionRow,
+);
+vi.mock(
+  '../../InsetGroupedList',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
+);
+vi.mock('../../LargeContentViewer', () => ({
+  LargeContentViewer: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('../../ModalSheet', async () => (await import('./fake-sheets')).sheets.ModalSheet);
+vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
+vi.mock('../../play-drawer/climbers/FollowClimberButtonView', () => ({
+  FollowClimberButtonView: ({ name }: { name: string }) => <button>{`Follow ${name}`}</button>,
+}));
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -55,11 +88,17 @@ vi.mock(
   async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
 );
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
+vi.mock('../../RadioGroup', async () => (await import('./fake-sheets')).sheets.RadioGroup);
+vi.mock(
+  '../../InlineSheetError',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InlineSheetError,
+);
 vi.mock('../../TextAction', () => ({ TextAction: ({ label }: { label: string }) => <button>{label}</button> }));
-vi.mock('../../video-compare/CompareScrubber', async () => (await import('./fake-app')).modules.scrubber);
+vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scrubber);
 vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
 vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-app')).modules.topBar);
 
+import { FLAT_STILL, theirVideo } from '../../../dev/fixtures/videos';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import cards from '../../climb-videos/VideoCards.stories';
 import player from '../VideoScreen.stories';
@@ -87,7 +126,6 @@ describe('the stories of the video cards', () => {
   it.each([
     ['visitor', '50°1:11Morgan'],
     ['no-picture', '0:24Morgan'],
-    ['getting', 'Getting your video from Photos'],
     ['queued', 'Yours is next up.'],
     ['posting', 'Posting yours, 43%'],
     ['paused', 'Paused'],
@@ -109,7 +147,22 @@ describe('the stories of the video cards', () => {
 
 describe('the stories of the player', () => {
   it.each([
-    ['paused', 'Report videoBlock Morgan'],
+    ['playing', '0:07 / 0:24'],
+    ['slow', '7 of 24go to 92×1×'],
+    ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
+    ['board-not-known', 'Kilter'],
+    ['climb', 'Put on board'],
+    ['climb-other-board', 'Open climb'],
+    ['climb-added', 'In your queue'],
+    ['paused', 'Report videoReport MorganBlock Morgan'],
+    ['at-gym', '40°Kilter Fullride · BlochausCompare'],
+    ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
+    ['yours-no-board', '40°Kilter BoardCompare'],
+    ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
+    ['unnamed', '40°Kilter BoardCompare'],
+    ['yours-with-crew', 'Training room · BlochausClimbers without access only see Kilter Board'],
+    ['yours-lost', 'Kilter BoardThis video names a board you can’t open anymore. Others may still see it.'],
+    ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],
     ['expired', '7 of 24'],
@@ -118,10 +171,29 @@ describe('the stories of the player', () => {
     ['yours', 'Delete'],
     ['posting', '43%'],
     ['failed', 'Try again'],
-    ['hidden', 'This video is hidden while we check a report.See why'],
-    ['taken-down', 'This video was taken down.See why'],
-    ['needs-rules', 'Read the rules for videos first.See the rules'],
+    ['hidden', 'This video is hidden while we check a report.'],
+    ['taken-down', 'This video was taken down.'],
+    ['needs-rules', 'Read the rules for videos first.'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
+
+  it('offer the one thing to do about their own, and Put on board only where it fits', () => {
+    const has = (key: string, words: string) => {
+      const isThere = read(`video-screen--${key}`).includes(words);
+      cleanup();
+      return isThere;
+    };
+    expect([has('hidden', 'See why'), has('taken-down', 'See why'), has('needs-rules', 'See the rules')]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(has('climb-other-board', 'Put on board')).toBe(false);
+    expect([has('playing', 'Compare'), has('posting', 'Compare'), has('gone', 'Compare')]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
 
   it('spin while there is something on its way, and only then', () => {
     const spins = (key: string) => {
@@ -136,4 +208,12 @@ describe('the stories of the player', () => {
 
 it('looks at every story in the two files', () => {
   expect([...new Set(shown)].sort()).toEqual(registry.map(({ id }) => id).sort());
+});
+
+it('has a cover of the shape every real one has, so it fills the room of the video', () => {
+  const png = Buffer.from(FLAT_STILL.split(',')[1], 'base64');
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const { size } = theirVideo();
+  expect(width / height).toBe(9 / 16);
+  expect(size && size.width / size.height).toBe(9 / 16);
 });

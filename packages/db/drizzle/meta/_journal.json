@@ -2787,6 +2787,41 @@
       "when": 1798165567904,
       "tag": "0397_user_climb_later",
       "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1798175796499,
+      "tag": "0398_climb_video_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1798180464254,
+      "tag": "0399_referral_milestones",
+      "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798180627402,
+      "tag": "0400_contribution_points_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798180668636,
+      "tag": "0401_contribution_points_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798180709794,
+      "tag": "0402_contribution_referral_guards",
+      "breakpoints": true
     }
   ]
 }

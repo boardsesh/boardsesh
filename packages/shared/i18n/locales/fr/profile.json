@@ -112,7 +112,7 @@
       "column_other": "{{grade}} : {{count}} croix"
     },
     "flashVsRedpoint": "Flash vs après-travail",
-    "vPoints": "V-Points",
+    "vPoints": "Volume de cotation",
     "vPointsTotal": "{{value}} au total",
     "weekAxisLabel": "Semaine",
     "chartTooltipTotal": "Total",

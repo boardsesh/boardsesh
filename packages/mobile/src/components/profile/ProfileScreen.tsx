@@ -10,8 +10,8 @@ import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { nowMs } from '../../lib/clock';
+import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
-import { PROFILE_BENCHMARKS_QUERY_KEY } from '../../lib/profile-benchmarks/use-profile-benchmarks';
 import { PROFILE_SECTIONS, useProfileSectionLayout, visibleProfileSections } from '../../lib/profile-sections';
 import {
   isSameProfileScope,
@@ -29,14 +29,19 @@ import { logbookScopeOnScreen, profileLogbookHref } from '../../lib/profile-summ
 import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
+import { useContributionStanding } from '../contributions/use-contribution-points';
 import { ProfileBenchmarksShelf } from './benchmarks/ProfileBenchmarksShelf';
 import { benchmarkTermOfScope } from './benchmarks/use-benchmark-text';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
 import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
+import { ProfilePointsShelf } from './points/ProfilePointsShelf';
+import { PublicProfilePoints } from './points/PublicProfilePoints';
+import { compareOwnerOf } from './points/public-points-model';
 import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
+import { invalidateProfileShelves } from './refresh-profile-shelves';
 import type { ProfileSummaryActions, ProfileSummaryShelves } from './ProfileSummaryContent';
 import type { RecapEntry } from './recap/recap-entry';
 import { useOpenProfileDetail } from './use-open-profile-detail';
@@ -179,6 +184,15 @@ export const ProfileScreen = memo(function ProfileScreen({
   useImperativeHandle(ref, () => ({ openLogbook }), [openLogbook]);
   const [editOpen, setEditOpen] = useState(false);
   const mountEditSheet = useMountedOnFirstOpen(editOpen);
+  // Read alongside the summary while Points is shown, so the shelf draws from a
+  // warm cache and does not push later shelves down a round trip after first
+  // paint. A hidden section reads nothing until Edit sections first opens, which
+  // lists Points only when the server shows this climber points.
+  const pointsAvailable =
+    useContributionStanding(userId, isSelf && (sections.includes('points') || mountEditSheet)).data != null;
+  // The Points shelf waits for your privacy settings to caption itself, so the
+  // read starts here with the standing's instead of when the shelf mounts.
+  usePrivacySettings({ userId, enabled: isSelf && sections.includes('points') });
   const closeEdit = useCallback(() => setEditOpen(false), []);
   const { onImport, onDismiss } = importHint;
   const { onPlayYear, onImport: onImportLogbook, onDismissPromo } = yearRecap;
@@ -268,6 +282,8 @@ export const ProfileScreen = memo(function ProfileScreen({
     () =>
       userId
         ? {
+            // Your own standing only. Someone else's comes with their profile (`publicPoints`).
+            points: isSelf ? <ProfilePointsShelf userId={userId} /> : undefined,
             benchmarks: (
               <ProfileBenchmarksShelf
                 userId={userId}
@@ -313,6 +329,21 @@ export const ProfileScreen = memo(function ProfileScreen({
     [identityInHero, profile, currentUserId, t],
   );
 
+  // Someone else's rung and points, from their profile read: the follower line's run and their shelf.
+  const contributionStanding = isSelf ? null : (profile?.contributionStanding ?? null);
+  const ownerName = profile?.displayName || t('mobile.unknownName');
+  const publicPoints = useMemo(
+    () =>
+      contributionStanding ? (
+        <PublicProfilePoints
+          standing={contributionStanding}
+          owner={compareOwnerOf(ownerName, profile?.avatarUrl ?? null)}
+          viewerId={currentUserId}
+        />
+      ) : undefined,
+    [contributionStanding, ownerName, profile?.avatarUrl, currentUserId],
+  );
+
   const { refetch: refetchSummary, isRefetching } = query;
   const refetchProfile = publicProfile.refetch;
   const queryClient = useQueryClient();
@@ -320,11 +351,10 @@ export const ProfileScreen = memo(function ProfileScreen({
     void refetchSummary();
     void refetchProfile();
     refetchPreviews();
-    // The Benchmarks card owns its query; a send logged since must move its count with the rest.
     if (userId) {
-      void queryClient.invalidateQueries({ queryKey: [PROFILE_BENCHMARKS_QUERY_KEY, userId] });
+      void invalidateProfileShelves(queryClient, userId, isSelf);
     }
-  }, [refetchSummary, refetchProfile, refetchPreviews, queryClient, userId]);
+  }, [refetchSummary, refetchProfile, refetchPreviews, queryClient, userId, isSelf]);
 
   // The placard reads only this scope's own answer: the previous scope's numbers are not an answer.
   const {
@@ -361,6 +391,8 @@ export const ProfileScreen = memo(function ProfileScreen({
           // One import invitation at a time: a card that already offers it stands the hero's link down.
           recapImportBoard: importHint.importHint || yearRecap.promo?.kind === 'import' ? null : yearRecap.importBoard,
           shelves,
+          publicPoints,
+          contributionStanding,
           createdClimbs,
           actions,
           scrollEdgeProps: scrollEdge?.listProps,
@@ -400,6 +432,8 @@ export const ProfileScreen = memo(function ProfileScreen({
     yearRecap.promo,
     yearRecap.importBoard,
     shelves,
+    publicPoints,
+    contributionStanding,
     createdClimbs,
     actions,
     scrollEdge,
@@ -420,7 +454,12 @@ export const ProfileScreen = memo(function ProfileScreen({
         nativeRootHeader={nativeRootHeader}
       />
       {isSelf && mountEditSheet ? (
-        <ProfileSectionsSheet visible={editOpen} onClose={closeEdit} benchmarkTerm={benchmarkTerm} />
+        <ProfileSectionsSheet
+          visible={editOpen}
+          onClose={closeEdit}
+          benchmarkTerm={benchmarkTerm}
+          pointsAvailable={pointsAvailable}
+        />
       ) : null}
     </>
   );

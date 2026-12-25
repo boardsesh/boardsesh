@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
-import { useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSegmentsInSight } from '../lib/see-through-screen';
 import { useTheme } from '../providers/theme-provider';
 import {
   isAccessoryHiddenRoute,
@@ -59,7 +59,7 @@ const getRestTimerCounting = () => getRestTimerState().anchorMs !== null;
  */
 function useComputedBottomChromeMetrics(): BottomChromeMetrics {
   const insets = useSafeAreaInsets();
-  const segments = useSegments();
+  const segments = useSegmentsInSight();
   // Only the *presence* of a current climb matters here — subscribe to the
   // presence-only selector, which flips solely when a climb appears/disappears.
   // This keeps bottom chrome from re-rendering on queue mutations OR on

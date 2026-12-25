@@ -39,13 +39,15 @@ async function tryAll(ctx: ConnectionContext, videoId: string) {
   return {
     onClimb: onClimb.some(({ id }) => id === videoId),
     onProfile: onProfile.some(({ id }) => id === videoId),
+    single: (await climbVideoQueries.climbVideo(null, { id: videoId }, ctx)) !== null,
     link: await outcome(world.playback(videoId, ctx)),
+    batch: (await climbVideoQueries.climbVideoPlaybacks(null, { ids: [videoId] }, ctx)).length > 0,
     post: await outcome(climbVideoMutations.postClimbVideo(null, { input }, ctx)),
   };
 }
 const unavailable = 'CLIMB_VIDEO_UNAVAILABLE';
-const seen = { onClimb: true, onProfile: true, link: 'works' };
-const unseen = { onClimb: false, onProfile: false, link: unavailable };
+const seen = { onClimb: true, onProfile: true, single: true, link: 'works', batch: true };
+const unseen = { onClimb: false, onProfile: false, single: false, link: unavailable, batch: false };
 const signIn = 'Authentication required to perform this operation';
 
 beforeEach(async () => {

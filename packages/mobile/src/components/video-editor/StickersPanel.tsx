@@ -1,6 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { MOST_STICKERS, stickersOf, type StickerKind, type VideoEdit } from '@boardsesh/video-edit';
+import {
+  CARD_CHOICES_MS,
+  cardOf,
+  MOST_STICKERS,
+  stickersOf,
+  type StickerKind,
+  type VideoEdit,
+} from '@boardsesh/video-edit';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { textStyles } from '../../theme/typography';
@@ -25,10 +32,12 @@ type StickersPanelProps = {
   hasBoard: boolean;
   /** From the logbook, or null. */
   tries: number | null;
+  /** This build can put the board before the video. */
+  canOpen: boolean;
 };
 
 /** The stickers to pick from, and what to do with the chosen one. */
-export function StickersPanel({ edit, tools, hasBoard, tries }: StickersPanelProps) {
+export function StickersPanel({ edit, tools, hasBoard, tries, canOpen }: StickersPanelProps) {
   const { t } = useTranslation('video');
   const { chosen, row } = tools;
   const isFull = edit.layers.length >= MOST_STICKERS;
@@ -43,13 +52,14 @@ export function StickersPanel({ edit, tools, hasBoard, tries }: StickersPanelPro
       {row === 'adjust' && chosen ? <AdjustRow sticker={chosen} tools={tools} /> : null}
       {row === 'emoji' ? <EmojiRow tools={tools} isFull={isFull} /> : null}
       {row === 'tries' ? <TriesRow tools={tools} /> : null}
+      {row === 'length' ? <LengthRow edit={edit} tools={tools} /> : null}
       {row === 'pick' ? <PickRow edit={edit} tools={tools} hasBoard={hasBoard} tries={tries} /> : null}
-      <ChosenRow tools={tools} hint={hint()} />
+      <ChosenRow tools={tools} hint={hint()} canOpen={canOpen} />
     </>
   );
 }
 
-function PickRow({ edit, tools, hasBoard, tries }: StickersPanelProps) {
+function PickRow({ edit, tools, hasBoard, tries }: Omit<StickersPanelProps, 'canOpen'>) {
   const { t } = useTranslation('video');
   const { kinds, sentIn } = useStickerNames();
   const stickers = stickersOf(edit);
@@ -113,6 +123,29 @@ function TriesRow({ tools }: { tools: EditorTools }) {
         </CompareText>
       </View>
       <HoldButton icon="plus" label={t('editor.moreTries')} onStep={() => changeTries(1)} />
+    </EditorRow>
+  );
+}
+
+/** How long the board stays up before the video. */
+function LengthRow({ edit, tools }: Pick<StickersPanelProps, 'edit' | 'tools'>) {
+  const { t } = useTranslation('video');
+  const { secondsOf } = useStickerNames();
+  const now = cardOf(edit)?.ms;
+  return (
+    <EditorRow before={<Back tools={tools} />} choiceOf={t('editor.cardLength')}>
+      {CARD_CHOICES_MS.map((ms) => {
+        const { short, spoken } = secondsOf(ms);
+        return (
+          <EditorChip
+            key={ms}
+            label={short}
+            spoken={spoken}
+            isPicked={ms === now}
+            onPress={() => tools.setCardLength(ms)}
+          />
+        );
+      })}
     </EditorRow>
   );
 }

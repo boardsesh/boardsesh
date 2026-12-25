@@ -177,7 +177,7 @@ describe('a video that this phone cut already, to post it', () => {
     const { now, share } = await open(TRIMMED, { kept: keptOf(TRIMMED), draw });
     await share();
     expect([now().failure, phone.copies]).toEqual(['drawing', []]);
-    await act(async () => now().drawn?.sharePlain());
+    await act(async () => now().drawn?.sharePlain?.());
     expect([phone.cuts, phone.opened]).toEqual([[], ['cache/copy-1.mp4']]);
   });
 
@@ -188,7 +188,13 @@ describe('a video that this phone cut already, to post it', () => {
     const { share } = await open(TRIMMED, { kept: keptOf(TRIMMED) });
     happens();
     await share();
-    expect(lastCut().request).toEqual({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
+    expect(lastCut().request).toEqual({
+      sourceUri: 'picked.mov',
+      startSeconds: 15,
+      endSeconds: 60,
+      muted: false,
+      maxBytes: 45_000_000,
+    });
     await act(async () => lastCut().done());
     expect(phone.opened).toEqual(['cut-1.mp4']);
   });
@@ -274,7 +280,7 @@ describe('going without the stickers, when those can not be put on', () => {
     const draw = vi.fn<DrawClip>(() => Promise.reject(new Error('codec')));
     const { now, share } = await open(TRIMMED, { draw });
     await share();
-    await act(async () => now().drawn?.sharePlain());
+    await act(async () => now().drawn?.sharePlain?.());
     await wait(1_000);
     expect([draw.mock.calls.length, phone.cuts.length, now().drawn]).toEqual([1, 1, undefined]);
     return { now, share, draw };

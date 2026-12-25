@@ -132,7 +132,7 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
           next: (data) => {
             if (data.errors) {
               const errors = data.errors;
-              settle(() => reject(new GraphQLOperationError(errors)));
+              settle(() => reject(new GraphQLOperationError(errors, opName)));
               return;
             }
             if ('data' in data) {
@@ -150,7 +150,7 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
               // single-error mutation rejects). Preserve extensions in that path
               // too, otherwise fall back to a generic Error.
               if (Array.isArray(err) && err.length > 0 && typeof err[0]?.message === 'string') {
-                reject(new GraphQLOperationError(err));
+                reject(new GraphQLOperationError(err, opName));
               } else if (isLikeCloseEvent(err)) {
                 // graphql-ws gave up on the socket and handed over its close
                 // event. Keep the code so a caller can tell a lost transport

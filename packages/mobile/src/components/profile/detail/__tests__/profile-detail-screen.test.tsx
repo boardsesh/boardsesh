@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { establishedFacts, PROFILE_STORY_NOW } from '../../../../dev/fixtures/profile-summary-facts';
 import type { OfflineQueryInput } from '../../../../hooks/use-offline-query-state';
 import type { ProfileDetailViewProps } from '../ProfileDetailView';
+import { graphqlOperationName } from '../../../../lib/graphql/__tests__/operation-name';
 
 const net = vi.hoisted(() => ({ offline: false }));
 const server = vi.hoisted(() => ({ calls: [] as string[], failSummary: null as Error | null }));
@@ -18,14 +19,6 @@ const seen = vi.hoisted(() => ({
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
   pushed: [] as unknown[],
 }));
-
-function operationName(document: unknown): string {
-  if (typeof document === 'string') {
-    return /(?:query|mutation)\s+(\w+)/.exec(document)?.[1] ?? 'unknown';
-  }
-  const definitions = (document as { definitions?: Array<{ name?: { value: string } }> }).definitions;
-  return definitions?.[0]?.name?.value ?? 'unknown';
-}
 
 function summaryData(): ProfileSummaryData {
   const data = buildProfileSummary({
@@ -41,7 +34,7 @@ function summaryData(): ProfileSummaryData {
 vi.mock('../../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
     request: async (document: unknown) => {
-      const name = operationName(document);
+      const name = graphqlOperationName(document);
       server.calls.push(name);
       if (name === 'GetProfileSummary') {
         if (server.failSummary) {

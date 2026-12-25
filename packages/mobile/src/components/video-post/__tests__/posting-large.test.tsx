@@ -81,13 +81,14 @@ const edit = {
 const player = { generateThumbnailsAsync: async () => ['the cover'] } as unknown as VideoPlayer;
 const settled = () => act(async () => {});
 
-async function open(bytes = 513 * MB) {
+async function open(bytes = 513 * MB, lender?: VideoDraft['lender']) {
   const draft = {
     target: { climb: { uuid: 'abc' } },
     video: { uri: 'picked.mov', seconds: 60, width: 1728, height: 3072 },
     bytes,
+    lender,
   } as VideoDraft;
-  const view = renderHook(() => usePosting('draft', draft, 1));
+  const view = renderHook(() => usePosting('draft', draft, 'board-1', 1));
   const now = () => view.result.current;
   const post = () => act(async () => now().post(edit, player));
   await post();
@@ -119,7 +120,7 @@ afterEach(cleanup);
 describe('posting a large video', () => {
   it('gives the queue a smaller copy with the edit for it, and keeps the climber’s own for Instagram', async () => {
     const { now } = await open();
-    expect(cut().request).toEqual({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
+    expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
     expect([phone.posts, now().isPosting, now().making]).toEqual([[], true, { percent: 0, canStop: true }]);
     act(() => cut().progress(0.439));
     expect(now().making?.percent).toBe(43);
@@ -128,6 +129,7 @@ describe('posting a large video', () => {
       {
         uri: 'copy-1.mp4',
         climb: { uuid: 'abc' },
+        boardUuid: 'board-1',
         edit: { ...edit, trim: { startMs: 0, endMs: 45_000 }, coverAtMs: 25_000, layers: [] },
         clipMs: 45_000,
         isCut: true,
@@ -195,6 +197,19 @@ describe('posting a large video', () => {
 });
 
 describe('Cancel, while the copy is being made', () => {
+  it('leaves a shared video with its owner until a copy of it is posted', async () => {
+    const onPosted = vi.fn();
+    const { stop, post } = await open(513 * MB, { onPosted });
+    await stop();
+    // It can be finished in the moment they stop it.
+    await act(async () => cut().done());
+    expect(onPosted).not.toHaveBeenCalled();
+    await post();
+    await act(async () => cut().done());
+    await act(async () => phone.keep[0].done('one'));
+    expect(onPosted).toHaveBeenCalledOnce();
+  });
+
   it('goes back to the page at once, and posts nothing', async () => {
     const { now, stop } = await open();
     await stop();

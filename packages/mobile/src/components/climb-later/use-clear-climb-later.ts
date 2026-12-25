@@ -44,8 +44,12 @@ export function useClearClimbLater(): () => void {
         return;
       }
       try {
-        await clearClimbLater();
-        showToast(t('library.smart.climbLater.clear.done'), 'success');
+        const outcome = await clearClimbLater();
+        if (outcome === 'cleared') {
+          showToast(t('library.smart.climbLater.clear.done'), 'success');
+        } else if (outcome === 'unfinished') {
+          showToast(t('library.smart.climbLater.clear.unfinished'), 'error');
+        }
       } catch (error) {
         if (isNetworkError(error)) {
           sayItNeedsConnection();

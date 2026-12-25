@@ -102,7 +102,11 @@ const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsP
 
 type Pressed = {
   children?: ReactNode;
+  hitSlop?: unknown;
+  style?: Style | readonly Style[];
   accessibilityLabel?: string;
+  accessibilityValue?: { text: string };
+  accessibilityHint?: string;
   accessibilityRole?: string;
   accessibilityState?: { checked?: boolean; selected?: boolean };
   disabled?: boolean;
@@ -113,7 +117,11 @@ type Pressed = {
 /** A right click is a long press, and the pointer going away is the finger leaving. */
 export const Pressable = ({
   children,
+  hitSlop,
+  style,
   accessibilityLabel,
+  accessibilityValue,
+  accessibilityHint,
   accessibilityRole = 'button',
   accessibilityState,
   disabled,
@@ -124,6 +132,10 @@ export const Pressable = ({
   <button
     role={accessibilityRole}
     aria-label={accessibilityLabel}
+    data-style={JSON.stringify(flat(style))}
+    data-slop={hitSlop ? JSON.stringify(hitSlop) : undefined}
+    data-value={accessibilityValue?.text}
+    title={accessibilityHint}
     aria-checked={accessibilityState?.checked}
     aria-selected={accessibilityState?.selected}
     disabled={disabled}
@@ -224,6 +236,8 @@ export const controls = {
     ),
   },
   ReadableColumn: { ReadableColumn: Box },
+  /** A climber without a board that fits. The row and its guess have a test of their own. */
+  NoBoard: { useBoardToPost: () => ({ boardUuid: null, row: null, sheet: null }) },
   InlineSheetError: {
     InlineSheetError: ({ message }: { message: string | null }) => (message ? <p role="alert">{message}</p> : null),
   },

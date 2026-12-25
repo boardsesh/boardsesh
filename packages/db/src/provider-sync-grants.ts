@@ -157,6 +157,15 @@ export const ROUTINE_PROVIDER_EXTRA_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'board_attempts', privileges: CATALOG_WRITE },
   { table: 'board_kits', privileges: CATALOG_WRITE },
   { table: 'board_climb_holds', privileges: CATALOG_WRITE },
+  // A shared-sync batch that changes beta on a climb asks the contribution
+  // points worker to replan its beta (#8409, `upsertBetaLinks`): an upsert of
+  // one `beta:<board>:<climb>` key per changed climb that bumps
+  // `seq` on conflict. The conflict target and EXCLUDED.reason need SELECT;
+  // the owned `seq` sequence gets USAGE with the INSERT. Nothing else of the
+  // ledger is readable.
+  { table: 'contribution_dirty', privileges: ['SELECT'], columns: ['group_key', 'reason'] },
+  { table: 'contribution_dirty', privileges: ['INSERT'], columns: ['group_key', 'seq', 'reason'] },
+  { table: 'contribution_dirty', privileges: ['UPDATE'], columns: ['seq', 'reason'] },
   // Quantum seeds the fixed grade reference before importing climbs. The
   // upsert reads and updates the labels and listing status, and keeps the key.
   { table: 'board_difficulty_grades', privileges: ['SELECT'], columns: ['route_name', 'is_listed'] },

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   addLocal: vi.fn(async () => undefined),
   removeLocal: vi.fn(),
-  clearLocal: vi.fn(),
+  clearLocal: vi.fn(async () => false),
   isDraining: vi.fn(() => false),
 }));
 vi.mock('@boardsesh/offline-sync', async (importOriginal) => ({
@@ -29,6 +29,7 @@ vi.mock('../../analytics', () => ({ track: vi.fn() }));
 vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 
 import { publishMutationDeliveryEvent } from '../../../offline/mutation-delivery-store';
+import { getClimbLaterClearState } from '../climb-later-clear-state';
 import {
   clearClimbLater,
   putOnClimbLater,
@@ -51,7 +52,7 @@ const rowOf = (save: ClimbLaterSave) => ({ boardType: save.boardType, climbUuid:
 let queryClient: QueryClient;
 let end: () => void;
 
-function cacheList(uuids: string[]) {
+function cacheList(uuids: string[], fromPhone: { notOnPhoneCount?: number } = {}) {
   queryClient.setQueryData(LIST_KEY, {
     pages: [
       {
@@ -59,6 +60,7 @@ function cacheList(uuids: string[]) {
         climbs: uuids.map((uuid) => ({ uuid })),
         totalCount: uuids.length,
         hasMore: false,
+        ...fromPhone,
       },
     ],
     pageParams: [0],
@@ -75,7 +77,7 @@ beforeEach(() => {
   mocks.request.mockReset().mockResolvedValue({ clearClimbLater: true });
   mocks.addLocal.mockClear();
   mocks.removeLocal.mockReset().mockResolvedValue(undefined);
-  mocks.clearLocal.mockReset().mockResolvedValue(undefined);
+  mocks.clearLocal.mockReset().mockResolvedValue(false);
   queryClient = new QueryClient();
   end = startClimbLaterSession({ userId: 'viewer', queryClient, offlineEnabled: () => mocks.database !== null });
   replaceSaves(SAVES);
@@ -195,6 +197,13 @@ describe('reading the list again after a tap', () => {
     expect(listReads(invalidate)).toBe(0);
     expect(listed()).toEqual(['one', 'two', 'three']);
   });
+
+  it('happens on a weak signal too, when the request failed and the rows came from the phone', async () => {
+    cacheList(['one', 'two', 'three'], { notOnPhoneCount: 0 });
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await takeOffClimbLater(rowOf(SAVES[1]), 'list')?.tap.saved;
+    expect(listReads(invalidate)).toBe(1);
+  });
 });
 
 describe('the list follows the saves', () => {
@@ -241,6 +250,7 @@ describe('Clear list', () => {
   it('leaves the phone as it was when the server did not clear', async () => {
     mocks.request.mockRejectedValue(new Error('no connection'));
     await expect(clearClimbLater()).rejects.toThrow('no connection');
+    expect(getClimbLaterClearState()).toBe('idle');
     expect(mocks.clearLocal).not.toHaveBeenCalled();
     expect(listed()).toEqual(['one', 'two', 'three']);
     expect(climbLaterStore.getSaves()).toHaveLength(3);
@@ -271,7 +281,10 @@ describe('Clear list', () => {
   const clearsSent = () => mocks.request.mock.calls.filter(([query]) => query === CLEAR_CLIMB_LATER);
 
   it('clears the server again, up to the same time, when the outbox sent a save in between', async () => {
-    mocks.clearLocal.mockImplementation(async () => deliver('create'));
+    mocks.clearLocal.mockImplementation(async () => {
+      deliver('create');
+      return false;
+    });
     await clearClimbLater();
     const [first, second, ...rest] = clearsSent();
     expect(second).toEqual(first);
@@ -283,24 +296,33 @@ describe('Clear list', () => {
     mocks.clearLocal.mockImplementation(async () => {
       deliver('delete');
       deliver('create', 'CLIMB_LATER_FULL');
+      return false;
     });
     await clearClimbLater();
     deliver('create');
     expect(clearsSent()).toHaveLength(1);
   });
 
-  it('clears again behind a save that a running drain may be sending', async () => {
-    mocks.isDraining.mockReturnValueOnce(true);
-    await clearClimbLater();
+  // With the real outbox behind it: climb-later-clear-drain.test.
+  it('clears again when saves were waiting, also when their drain has just ended', async () => {
+    mocks.clearLocal.mockResolvedValue(true);
+    await expect(clearClimbLater()).resolves.toBe('cleared');
     expect(clearsSent()).toHaveLength(2);
   });
 
-  it('says so when the second clear fails, and reads what is left', async () => {
+  it.each([
+    ['the last clear fails', () => mocks.request.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('gone'))],
+    ['the phone cannot write', () => mocks.clearLocal.mockRejectedValueOnce(new Error('database is locked'))],
+  ])('never says it did not clear when only %s, and stays open for another try', async (_what, breakIt) => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    mocks.isDraining.mockReturnValueOnce(true);
-    mocks.request.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('no connection'));
-    await expect(clearClimbLater()).rejects.toThrow('no connection');
+    mocks.clearLocal.mockResolvedValue(true);
+    breakIt();
+    await expect(clearClimbLater()).resolves.toBe('unfinished');
+    expect(getClimbLaterClearState()).toBe('unfinished');
+    expect(listed()).toEqual([]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] });
+    await expect(clearClimbLater()).resolves.toBe('cleared');
+    expect(getClimbLaterClearState()).toBe('idle');
   });
 
   it('leaves the next account alone when the climber switched meanwhile', async () => {
@@ -309,7 +331,15 @@ describe('Clear list', () => {
       end = startClimbLaterSession({ userId: 'next', queryClient, offlineEnabled: () => true });
       return { clearClimbLater: true };
     });
-    await clearClimbLater();
+    await expect(clearClimbLater()).resolves.toBe('abandoned');
     expect(mocks.clearLocal).not.toHaveBeenCalled();
+    expect(getClimbLaterClearState()).toBe('idle');
+  });
+
+  it('does not keep the next account from an Undo, or offer it a second try', async () => {
+    mocks.clearLocal.mockRejectedValueOnce(new Error('database is locked'));
+    await clearClimbLater();
+    end();
+    expect(getClimbLaterClearState()).toBe('idle');
   });
 });

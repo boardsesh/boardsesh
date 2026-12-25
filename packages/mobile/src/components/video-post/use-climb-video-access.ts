@@ -26,6 +26,8 @@ const STALE_AFTER_MS = 5 * 60_000;
 export function useClimbVideoAccess(): ClimbVideoAccess & {
   /** Nobody knows yet: the very first answer is still on its way. */
   isAsking: boolean;
+  /** False too when there was no signal to ask with, or the server didn't answer. */
+  isKnown: boolean;
 } {
   const isTester = useFeatureFlag('hosted-beta') === true;
   const { isAuthenticated, isLoading: isSigningIn } = useAuth();
@@ -45,5 +47,5 @@ export function useClimbVideoAccess(): ClimbVideoAccess & {
     }
   }, [data, userId]);
   const known = enabled ? (data ?? kept) : null;
-  return { ...(known ?? NO_ACCESS), isAsking: known === null && isLoading };
+  return { ...(known ?? NO_ACCESS), isAsking: known === null && isLoading, isKnown: !enabled || known !== null };
 }
