@@ -780,5 +780,32 @@
     "export": "Original exportieren",
     "exportBody": "Das Original enthält auch weggeschnittene Teile und den aufgenommenen Ton. Wähle ein privates Ziel.",
     "account": "Exportiere deine privaten Videos unter Einstellungen → Videos. Nach dem Löschen ist die Mediathek gesperrt. Cloud-Dateien bleiben bei deinem Anbieter."
+  },
+  "personal": {
+    "sync": "Persönliche Synchronisierung",
+    "off": "Aus. Neue Videos bleiben auf diesem Gerät.",
+    "active": "Synchronisierung läuft. Lass Boardsesh geöffnet.",
+    "current": "Beim Anbieter auf dem neuesten Stand.",
+    "pending": "Übertragung ausstehend. Lass Boardsesh geöffnet oder versuche es später erneut.",
+    "permission": "Zugriff verloren. Verbinde denselben Speicher erneut, um deine Videos wiederherzustellen.",
+    "space": "Gib Speicher auf deinem Gerät oder beim Anbieter frei und versuche es erneut.",
+    "unavailable": "Speicher nicht verfügbar. Prüfe Konto und Verbindung.",
+    "failed": "Synchronisierung fehlgeschlagen. Versuche es erneut oder verbinde den Speicher neu.",
+    "icloud": "Nutzt deinen iCloud Drive-Speicher. Die Synchronisierung läuft bei geöffneter App. Sie ersetzt kein Backup.",
+    "folder": "Wähle einen privaten Ordner. Boardsesh synchronisiert bei geöffneter App. Der Anbieter kann Dateien lokal behalten oder später hochladen. Erstelle ein separates Backup.",
+    "reclaimable": "Freigebbarer Gerätespeicher",
+    "retry": "Jetzt synchronisieren",
+    "connect": "Synchronisierung aktivieren",
+    "reconnect": "Speicher erneut verbinden",
+    "consent": "Vorhandene und neue Originalvideos mit Ton, weggeschnittenen Teilen und Verknüpfungen zum Routenbuch automatisch in deinen Speicher kopieren? Alle mit Ordnerzugriff können sie sehen. Verbinde zum Wiederherstellen denselben Speicher.",
+    "disconnect": "Speicher trennen",
+    "stop": "Synchronisierung stoppen? Beide Kopien bleiben erhalten. Verbinde den Speicher für Videos erneut, die nur beim Anbieter liegen.",
+    "pin": "Offline behalten",
+    "evict": "Gerätespeicher freigeben",
+    "evictBody": "Offline-Kopie nach Prüfung der Kopie beim Anbieter entfernen? Lade sie vor dem nächsten Training ohne Netz erneut herunter.",
+    "verify": "Prüfe zuerst, ob sich die Datei auf einem anderen Gerät öffnen lässt.",
+    "remove": "Kopie beim Anbieter löschen",
+    "removeBody": "Video und Verknüpfungen zum Routenbuch beim Anbieter löschen? Dieses Gerät behält eine geprüfte Kopie und synchronisiert das Video nicht mehr. Andere Geräte können den Zugriff verlieren. Veröffentlichte Videos bleiben online.",
+    "clipFailed": "Prüfe die Synchronisierung unter Einstellungen → Videos und versuche es erneut."
   }
 }

@@ -25,7 +25,10 @@ export function planRemoval(archive: Archive, selected: readonly Attempt[], keep
     return clips
       .filter(
         (clip) =>
-          clip.local && !clip.cloud && (keepSelected ? clip.outcome === 'try' && !ids.has(clip.id) : ids.has(clip.id)),
+          clip.local &&
+          !clip.cloud &&
+          !clip.transferPending &&
+          (keepSelected ? clip.outcome === 'try' && !ids.has(clip.id) : ids.has(clip.id)),
       )
       .map(({ id, revision, bytes }) => ({ id, revision, bytes }));
   });
@@ -50,7 +53,12 @@ export async function removeConfirmed(archive: Archive, plan: readonly Removal[]
     for (const { id, revision } of plan) {
       await archive.run(async () => {
         const latest = await archive.catalog.find(id);
-        if (latest?.state !== 'ready' || latest.synced !== null || latest.revision !== revision) {
+        if (
+          latest?.state !== 'ready' ||
+          latest.synced !== null ||
+          latest.digest !== null ||
+          latest.revision !== revision
+        ) {
           throw new Error('Selection changed');
         }
         archive.assertCurrent();

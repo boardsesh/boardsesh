@@ -780,5 +780,32 @@
     "export": "Export original",
     "exportBody": "The original includes everything outside your trim and any recorded sound. Choose a private destination.",
     "account": "Export private videos in Settings → Videos first. Deleting this account locks its library. Personal cloud files stay with your provider."
+  },
+  "personal": {
+    "sync": "Personal sync",
+    "off": "Off. New videos stay on this device.",
+    "active": "Syncing. Keep Boardsesh open.",
+    "current": "Up to date with your provider.",
+    "pending": "Transfer pending. Keep Boardsesh open or retry later.",
+    "permission": "Access lost. Reconnect the same storage to restore your videos.",
+    "space": "Free up space on your device or with your provider, then retry.",
+    "unavailable": "Storage unavailable. Check your account and connection.",
+    "failed": "Sync couldn’t finish. Retry or reconnect your storage.",
+    "icloud": "Uses your iCloud Drive space. Sync runs while Boardsesh is open. It does not replace a backup.",
+    "folder": "Choose a private folder. Boardsesh syncs while open. Your provider may keep files locally or upload later. Keep a separate backup.",
+    "reclaimable": "Device space you can free",
+    "retry": "Sync now",
+    "connect": "Turn on sync",
+    "reconnect": "Reconnect storage",
+    "consent": "Automatically copy existing and new original videos, including sound, trimmed parts and logbook links, to your storage? Anyone with folder access can see them. Reconnect the same location to restore them.",
+    "disconnect": "Disconnect storage",
+    "stop": "Stop syncing? Both copies stay where they are. Reconnect to watch videos stored only with your provider.",
+    "pin": "Keep offline",
+    "evict": "Free device space",
+    "evictBody": "Remove the offline copy after verifying your provider’s copy? Download it again before climbing offline.",
+    "verify": "First check that the file opens on another device.",
+    "remove": "Delete provider copy",
+    "removeBody": "Delete the video and its logbook links from your provider? This device keeps a verified copy and stops syncing this video. Other devices may lose access. Posted videos stay online.",
+    "clipFailed": "Check sync in Settings → Videos and try again."
   }
 }
