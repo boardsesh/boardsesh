@@ -71,6 +71,11 @@
       "import": "./src/client/redact-query-values.ts",
       "default": "./src/client/redact-query-values.ts"
     },
+    "./client/source-lines": {
+      "types": "./src/client/source-lines.ts",
+      "import": "./src/client/source-lines.ts",
+      "default": "./src/client/source-lines.ts"
+    },
     "./client/stack-lines": {
       "types": "./src/client/stack-lines.ts",
       "import": "./src/client/stack-lines.ts",

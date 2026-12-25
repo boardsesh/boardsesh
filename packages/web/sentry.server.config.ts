@@ -5,6 +5,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
 import { redactQueryValuesFromEvent, redactQueryValuesFromLog } from '@boardsesh/db/client/redact-query-values';
+import { readOnlyCode } from '@boardsesh/db/client/source-lines';
 import { boundedStackParser } from '@boardsesh/db/client/stack-lines';
 import {
   redactSensitiveSpanUrls,
@@ -83,10 +84,11 @@ Sentry.init({
   // 'Graphql' is INTEGRATION_NAME in @sentry/node's tracing/graphql integration.
   // RequestData is replaced because `sendDefaultPii` does not cover request bodies,
   // and sign-in, registration and password routes carry credentials there.
+  // ContextLines keeps its place: after it, the SDK rewrites the file names it reads.
   integrations: (defaultIntegrations) => [
-    ...defaultIntegrations.filter(
-      (integration) => integration.name !== 'Graphql' && integration.name !== 'RequestData',
-    ),
+    ...defaultIntegrations
+      .filter((integration) => integration.name !== 'Graphql' && integration.name !== 'RequestData')
+      .map((integration) => (integration.name === 'ContextLines' ? readOnlyCode(integration) : integration)),
     Sentry.requestDataIntegration({ include: { data: false } }),
   ],
 });

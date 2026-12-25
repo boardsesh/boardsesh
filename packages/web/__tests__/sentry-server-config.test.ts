@@ -9,14 +9,16 @@ type SentryHooks = {
   beforeSendTransaction: (event: Record<string, unknown>, hint: object) => unknown;
   beforeSendSpan: (span: Record<string, unknown>) => unknown;
   beforeSendLog: (log: Record<string, unknown>) => unknown;
+  integrations: (defaults: TestIntegration[]) => TestIntegration[];
 };
+type TestIntegration = { name: string; processEvent?: (event: { exception: object }) => unknown };
 
 const initMock = vi.hoisted(() => vi.fn());
 vi.mock('@sentry/nextjs', async (importOriginal) => ({
   defaultStackParser: (await importOriginal<typeof import('@sentry/nextjs')>()).defaultStackParser,
   init: initMock,
   addEventProcessor: vi.fn(),
-  requestDataIntegration: vi.fn(),
+  requestDataIntegration: () => ({ name: 'RequestData' }),
 }));
 
 const email = 'climber@example.com';
@@ -64,6 +66,26 @@ describe('web server Sentry config', () => {
     expect(event.exception).toMatchObject({ values: [{}, { stacktrace: { frames: [sentFrame] } }] });
     // The SQLSTATE tag the connection alert reads is still added.
     expect(event.tags).toMatchObject({ 'postgres.error_code': '22P02' });
+  });
+
+  it('reads lines around a frame from code files only, before the SDK rewrites their names', async () => {
+    await import('../sentry.server.config');
+    const { integrations } = initMock.mock.calls[0][0] as SentryHooks;
+    const chunk = { filename: '/app/packages/web/.next/server/chunks/12.js', lineno: 7 };
+    const notes = { filename: '/app/packages/web/notes.txt', lineno: 8 };
+    const event = { exception: { values: [{ stacktrace: { frames: [chunk, notes] } }] } };
+    const read: unknown[] = [];
+    const contextLines = { name: 'ContextLines', processEvent: () => read.push(structuredClone([chunk, notes])) };
+    const defaults = ['Graphql', 'RequestData', 'ContextLines', 'DistDirRewriteFrames'].map((name) =>
+      name === 'ContextLines' ? contextLines : { name },
+    );
+
+    const used = integrations(defaults);
+    expect(used.map(({ name }) => name)).toEqual(['ContextLines', 'DistDirRewriteFrames', 'RequestData']);
+    await used[0].processEvent?.(event);
+    // The SDK passes over a frame without a line number.
+    expect(read).toEqual([[chunk, { filename: notes.filename }]]);
+    expect(notes.lineno).toBe(8);
   });
 
   it('reads the stack of a long, hostile value in little time', async () => {

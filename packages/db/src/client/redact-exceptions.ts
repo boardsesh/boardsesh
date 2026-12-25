@@ -63,7 +63,7 @@ function behindMessage(stack: string, messages: string[]): string {
   let end = 0;
   for (const start of [0, firstLine.indexOf(': ') + 2]) {
     for (const message of messages) {
-      if (message !== '' && stack.startsWith(message, start)) {
+      if (message !== '' && start + message.length > end && stack.startsWith(message, start)) {
         end = Math.max(end, start + message.length);
       }
     }
