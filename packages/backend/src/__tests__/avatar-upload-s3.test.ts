@@ -11,6 +11,7 @@ const isS3ConfiguredMock = vi.hoisted(() => vi.fn());
 const uploadToS3Mock = vi.hoisted(() => vi.fn());
 const deleteUserAvatarsFromS3Mock = vi.hoisted(() => vi.fn());
 const getFromS3Mock = vi.hoisted(() => vi.fn());
+const removeLatePictureMock = vi.hoisted(() => vi.fn(async (_userId: string) => false));
 
 vi.mock('../middleware/auth', () => ({
   validateToken: validateTokenMock,
@@ -21,6 +22,10 @@ vi.mock('../storage/s3', () => ({
   uploadToS3: uploadToS3Mock,
   deleteUserAvatarsFromS3: deleteUserAvatarsFromS3Mock,
   getFromS3: getFromS3Mock,
+}));
+
+vi.mock('../services/account-picture-removal', () => ({
+  removePictureUploadedAfterDeletion: removeLatePictureMock,
 }));
 
 const { handleAvatarUpload } = await import('../handlers/avatars');
@@ -119,6 +124,26 @@ describe('avatar upload S3 path (write-first, clean-after)', () => {
       }
       // keepExt must match the freshly written file so it is never deleted.
       expect(deleteUserAvatarsFromS3Mock).toHaveBeenCalledWith(USER_ID, 'jpg');
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it('checks for a deleted account after the files are written, and answers 401 when it is gone', async () => {
+    validateTokenMock.mockResolvedValue({ userId: USER_ID });
+    isS3ConfiguredMock.mockReturnValue(true);
+    removeLatePictureMock.mockImplementationOnce(async () => {
+      expect(uploadToS3Mock).toHaveBeenCalledTimes(ALLOWED_IMAGE_SIZES.length + 1);
+      return true;
+    });
+
+    const { baseUrl, server } = await startAvatarServer();
+    try {
+      const response = await uploadJpegAvatar(baseUrl);
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: 'Invalid or expired token' });
+      expect(removeLatePictureMock).toHaveBeenCalledExactlyOnceWith(USER_ID);
     } finally {
       await closeServer(server);
     }

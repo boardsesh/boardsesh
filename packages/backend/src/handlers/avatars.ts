@@ -7,6 +7,7 @@ import { applyCorsHeaders } from './cors';
 import { guardUploadFileStream } from './http-utils';
 import { validateHttpAuthToken } from './auth-admission';
 import { isS3Configured, uploadToS3, deleteUserAvatarsFromS3 } from '../storage/s3';
+import { removePictureUploadedAfterDeletion } from '../services/account-picture-removal';
 import { logger } from '../utils/logger';
 import { buildStaticAvatarUrl } from '../lib/avatar-url';
 import { detectImageMimeType, MIME_TO_EXT } from '../lib/image-mime';
@@ -345,6 +346,14 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
           // proxies the image and S3 public access isn't needed.
           return buildStaticAvatarUrl(avatarFileName, randomUUID());
         });
+        // The account may have been deleted while this ran, and its files looked
+        // for before these were written.
+        if (useS3 && (await removePictureUploadedAfterDeletion(uploadUserId))) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid or expired token' }));
+          resolve();
+          return;
+        }
       } catch (saveErr) {
         if (saveErr instanceof UndecodableImageError) {
           // Also covers sharp's pixel limit and other libvips errors: log the

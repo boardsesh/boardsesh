@@ -179,6 +179,37 @@ The backend also rejects an avatar whose bytes do not match the declared type,
 or that sharp cannot decode, and stores sharp's re-encode of it in the same
 format, never the uploaded bytes.
 
+### When an account is deleted
+
+`deleteAccount` queues an `account-picture-removal` job in the transaction that
+deletes the account, so the job exists exactly when the deletion commits. Storage is
+never called inside that transaction, and a storage failure cannot fail or undo the
+deletion. A backend worker (`packages/backend/src/services/account-picture-removal.ts`)
+normally takes the job within half a minute and does two things:
+
+1. It lists `avatars/<userId>.` in the `media` bucket and deletes everything there: the
+   original and every `@<size>.jpg`, in every file type.
+2. It asks the website to clear those URLs from Cloudflare
+   (`POST /api/internal/purge-avatar`), because the website holds the purge token
+   ([cloudflare.md](cloudflare.md), "Activation"). The originals are cached for a year
+   under any `?v=`, so the purge is by prefix and takes every version with it. A new
+   picture needs no purge: it gets a new `?v=`.
+
+If either step fails the whole job runs again: twenty retries over about 11 days, the
+first after a minute or two, later ones a day apart. The job needs `REVALIDATE_SECRET`
+on both services, and the purge token on the website. When it runs out of retries the
+backend logs `[AccountPicture] Picture of a deleted account not removed, out of retries`
+with the account id, and pg-boss keeps the failed job for 7 days. Fix the cause, then run
+the job again with pg-boss's `retry`, or delete the files under that prefix by hand.
+
+If the job cannot be queued at all, the deletion still goes through, and the backend tries
+the removal once, straight away. An upload that finishes after its account is gone queues
+the removal again and answers 401.
+
+A phone or browser that already showed the picture can keep its own copy; we cannot clear
+that. Accounts deleted before this job existed still have their files in the bucket
+([#9173](https://github.com/boardsesh/boardsesh/issues/9173)).
+
 ### Spray wall photos
 
 The fourth media surface, and the only one that is private by design: a spray wall photo is a picture of the inside of somebody's home. `POST /api/spray-wall-photos` (`packages/backend/src/handlers/spray-wall-photos.ts`) is the one way one enters Boardsesh; `docs/product/spray-walls.md` has the wall model around it.

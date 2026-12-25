@@ -1,4 +1,3 @@
-import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { randomUUID } from 'node:crypto';
@@ -37,11 +36,11 @@ import { mapAuroraCredentialStatus } from './credential-status';
 import type { AuroraBoardName } from '@boardsesh/shared-schema';
 import { deleteClimbDependentRows, groupClimbUuidsByBoardType } from '../climbs/climb-cleanup';
 import { deleteAccountSprayWalls } from './delete-account-spray-walls';
-import { purgeDeletedSprayWallPhotos } from '../board/spray-wall-moderation';
 import { lockOwnedAppsForDeletion, PARTNER_APP_LOCK_BUSY } from '../../../auth/partner/locks';
 import { retryAccountDeletion, withdrawDeletedAccountContent } from './delete-account-privacy';
 import { deleteAccountBoards } from './delete-account-boards';
-import { publishBoardQueuePreviewTombstoneForBoard } from '../../../services/board-queue-preview-tombstone';
+import { finishAccountDeletion } from './delete-account-after-commit';
+import { queueAccountPictureRemoval } from '../../../services/account-picture-removal';
 import { enqueuePosthogPersonDeletion } from '../../../services/analytics/posthog-person-deletion';
 import { currentStoreAccountDeletionConfiguration } from '../../../auth/current-store/authority-configuration';
 import {
@@ -344,6 +343,7 @@ export const userMutations = {
 
     let deletedWallIds: number[] = [];
     let previewBoardIds: number[] = [];
+    let pictureRemovalQueued = false;
     try {
       await retryAccountDeletion(
         async () => {
@@ -441,6 +441,8 @@ export const userMutations = {
             // abort the deletion); the PostHog call happens later, with retries.
             // docs/analytics/analytics-consent.md, "Erasure".
             await enqueuePosthogPersonDeletion(tx, { distinctId: userId, reason: 'account_deleted' });
+            // The profile picture goes the same way.
+            pictureRemovalQueued = await queueAccountPictureRemoval(tx, userId);
 
             // The users delete cascades into every partner app this account
             // registered, and from each app into its climbers' connections, consent
@@ -502,26 +504,7 @@ export const userMutations = {
       throw accountDeletionUnavailable();
     }
 
-    invalidateGymAndWallDirectories();
-    for (const boardId of previewBoardIds) {
-      try {
-        await publishBoardQueuePreviewTombstoneForBoard(boardId);
-      } catch (error) {
-        logger.error('[deleteAccount] board queue preview tombstone failed after account deletion', {
-          boardId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-    // Only committed tombstones may erase bytes. Failed erasure remains durable
-    // work in photos_purged_at and the scheduler retries it without retention.
-    if (deletedWallIds.length > 0) {
-      try {
-        await purgeDeletedSprayWallPhotos({ wallIds: deletedWallIds });
-      } catch (error) {
-        logger.warn('Account deleted; spray photo purge remains pending', { wallIds: deletedWallIds, error });
-      }
-    }
+    await finishAccountDeletion({ userId, previewBoardIds, deletedWallIds, pictureRemovalQueued });
 
     return true;
   },
