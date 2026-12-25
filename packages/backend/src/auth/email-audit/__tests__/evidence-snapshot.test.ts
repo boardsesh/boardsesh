@@ -149,6 +149,7 @@ async function insertExcluded(kind: ExcludedKind, userId: string, otherUserId: s
   }
   if (kind === 'reported') {
     await writer`INSERT INTO climber_reports (climber_id, reporter_id) VALUES (${userId}, ${otherUserId})`;
+    await writer`INSERT INTO comment_reports (author_id, reporter_id) VALUES (${userId}, ${otherUserId})`;
   }
   if (kind === 'role-granted') {
     await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${userId}, 'admin', ${otherUserId})`;
@@ -311,11 +312,11 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       members: { total: 66, withPendingLink: 2 },
       // Partitions and the archive schema are found from the catalog.
       catalog: {
-        referencingColumns: 32,
-        referencingTables: 23,
-        ownDataColumns: 17,
-        excludedColumns: 15,
-        unindexedColumns: 25,
+        referencingColumns: 35,
+        referencingTables: 24,
+        ownDataColumns: 19,
+        excludedColumns: 16,
+        unindexedColumns: 28,
       },
       checks: { kindsSumToGroups: true, sqlLowerMatchesJs: true, noLoginRowsAreFixedSystemAccounts: true },
     });
@@ -339,19 +340,14 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
     const byUser = new Map(
       worksheet.groups.flatMap((group) => group.members.map((member) => [member.userId, { group, member }])),
     );
+    const rowsOf = (group: number) => byUser.get(firstGroupMemberIds[group]?.[0] ?? '')?.member.ownData.rows;
     const partitionOnly = byUser.get(firstGroupMemberIds[5]?.[0] ?? '');
     expect(partitionOnly?.member.ownData.rows).toEqual({ 'public.board_climb_events.user_id': 2 });
     expect(partitionOnly?.group.kind).toBe('A');
-    expect(byUser.get(firstGroupMemberIds[6]?.[0] ?? '')?.member.ownData.rows).toEqual({
-      'archive.legacy_notes.author_id': 1,
-    });
+    expect(rowsOf(6)).toEqual({ 'archive.legacy_notes.author_id': 1 });
     // Granting a role is own data; an accepted grant is own data.
-    expect(byUser.get(firstGroupMemberIds[8]?.[0] ?? '')?.member.ownData.rows).toEqual({
-      'public.community_roles.granted_by': 1,
-    });
-    expect(byUser.get(firstGroupMemberIds[9]?.[0] ?? '')?.member.ownData.rows).toEqual({
-      'public.resource_grants.user_id': 1,
-    });
+    expect(rowsOf(8)).toEqual({ 'public.community_roles.granted_by': 1 });
+    expect(rowsOf(9)).toEqual({ 'public.resource_grants.user_id': 1 });
     // Rows others caused: a role granted, a follow request, a block or a report received, a pending invite from someone else.
     const receivedOnly = byUser.get(firstGroupMemberIds[17]?.[1] ?? '');
     expect(receivedOnly?.group.kind).toBe('B');
@@ -360,6 +356,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       'public.community_roles.user_id': 1,
       'public.user_blocks.blocked_id': 1,
       'public.climber_reports.climber_id': 1,
+      'public.comment_reports.author_id': 1,
       'public.user_follow_requests.recipient_id': 1,
       'public.user_follows.following_id': 1,
     });
@@ -504,7 +501,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       groups: 31,
       groupsByKind: { A: 18, B: 3, C: 4, D: 5, E: 1 },
       contactEmails: 18,
-      catalog: { referencingColumns: 33, ownDataColumns: 18 },
+      catalog: { referencingColumns: 36, ownDataColumns: 20 },
       login: { usersWithoutLoginMethod: 4, fixedSystemAccountsWithoutLogin: 3 },
       addresses: {
         nonAscii: 1,

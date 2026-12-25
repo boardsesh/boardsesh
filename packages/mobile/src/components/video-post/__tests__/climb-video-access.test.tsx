@@ -62,6 +62,7 @@ import { useClimbVideoAccess } from '../use-climb-video-access';
 const NO_ACCESS: ClimbVideoAccess = {
   canPost: false,
   canWatch: false,
+  commentsOpen: false,
   rulesAccepted: false,
   rulesVersion: 0,
   postingStopped: false,
@@ -69,6 +70,7 @@ const NO_ACCESS: ClimbVideoAccess = {
 const ACCESS: ClimbVideoAccess = {
   canPost: true,
   canWatch: true,
+  commentsOpen: true,
   rulesAccepted: true,
   rulesVersion: 2,
   postingStopped: false,

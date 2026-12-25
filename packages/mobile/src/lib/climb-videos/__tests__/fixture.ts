@@ -32,6 +32,7 @@ export const row = (changes: Partial<ClimbVideo> = {}): ClimbVideo => ({
   layoutId: null,
   likeCount: 0,
   viewerLiked: false,
+  commentCount: 0,
   ...changes,
 });
 

@@ -5,8 +5,8 @@ somebody else. An admin looks, does what is needed, and answers. Both are in the
 [#9121](https://github.com/boardsesh/boardsesh/issues/9121).
 
 A report hides nobody. Whoever wants somebody out of their sight [blocks them](blocking.md), and the two go
-together well. Videos, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
-[Instagram and TikTok links](beta-link-reports.md), [climbs](climb-moderation.md),
+together well. Videos, comments, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
+[comments](comment-reports.md), [Instagram and TikTok links](beta-link-reports.md), [climbs](climb-moderation.md),
 [boards and gyms](directory-reports.md).
 
 ## The reasons
@@ -89,8 +89,9 @@ What an admin can do about a climber today:
 - Stop them posting videos (`setClimbVideoPosting`). The item says when that is so already.
 - Take down [a video](video-moderation.md#for-admins) or hide [a climb](climb-moderation.md).
 - Take off [an Instagram or TikTok link](beta-link-reports.md), once somebody reported it.
+- Remove [a comment](comment-reports.md#for-admins) that somebody reported.
 
-There is no way yet to take away a name or a picture, to freeze an account or to delete somebody else's comment.
+There is no way yet to take away a name or a picture, or to freeze an account.
 
 ### In the app
 

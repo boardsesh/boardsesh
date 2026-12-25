@@ -51,7 +51,8 @@ export type NotificationType =
   | 'beta_link_taken_off'
   | 'beta_link_report_taken_off'
   | 'beta_link_report_left_on'
-  | 'vote_on_climb_video';
+  | 'vote_on_climb_video'
+  | 'comment_on_climb_video';
 
 export type Notification = {
   uuid: string;
@@ -83,6 +84,9 @@ export type Notification = {
   directoryNotice?: DirectoryNotice | null;
   /** What a `climb_video_*` notification is about. */
   climbVideoNotice?: ClimbVideoNotice | null;
+  /** The comment on a video that this is about, and the one it answers. */
+  commentUuid?: string | null;
+  parentCommentUuid?: string | null;
   isRead: boolean;
   createdAt: string;
 };
@@ -148,6 +152,9 @@ export type GroupedNotification = {
   directoryNotice?: DirectoryNotice | null;
   /** What a `climb_video_*` notification is about. */
   climbVideoNotice?: ClimbVideoNotice | null;
+  /** The comment on a video that this is about, and the one it answers. */
+  commentUuid?: string | null;
+  parentCommentUuid?: string | null;
   isRead: boolean;
   createdAt: string;
 };

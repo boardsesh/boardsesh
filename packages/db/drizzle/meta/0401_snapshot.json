@@ -1,5 +1,5 @@
 {
-  "id": "49f5595c-f7e6-48eb-a008-960bd2963b89",
+  "id": "c801467a-3c39-41ca-8897-2b51dea781e0",
   "prevId": "d63b4030-f6f9-4dd8-8a04-af01b6b302fd",
   "version": "7",
   "dialect": "postgresql",
@@ -17906,6 +17906,37 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "notifications_comment_idx": {
+          "name": "notifications_comment_idx",
+          "columns": [
+            {
+              "expression": "comment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notifications_comment_entity_idx": {
+          "name": "notifications_comment_entity_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notifications\".\"entity_type\" = 'comment'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -25529,12 +25560,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "copy_version": {
-          "name": "copy_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source": {
           "name": "source",
           "type": "text",
@@ -25602,10 +25627,6 @@
         "user_analytics_consent_events_version_check": {
           "name": "user_analytics_consent_events_version_check",
           "value": "\"user_analytics_consent_events\".\"version\" > 0"
-        },
-        "user_analytics_consent_events_copy_version_check": {
-          "name": "user_analytics_consent_events_copy_version_check",
-          "value": "\"user_analytics_consent_events\".\"copy_version\" > 0"
         }
       },
       "isRLSEnabled": false

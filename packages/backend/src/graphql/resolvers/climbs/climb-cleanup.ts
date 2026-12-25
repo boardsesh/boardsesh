@@ -122,10 +122,13 @@ export async function deleteClimbReferenceRows(tx: DrizzleTx, boardType: string,
       and(eq(dbSchema.comments.entityType, 'proposal'), inArray(dbSchema.comments.entityId, proposalUuids)),
     );
   }
+  // Held before the notices go, and in this order, as in `removeComment`.
   const commentRows = await tx
     .select({ id: dbSchema.comments.id, uuid: dbSchema.comments.uuid })
     .from(dbSchema.comments)
-    .where(or(...threadConditions));
+    .where(or(...threadConditions))
+    .orderBy(dbSchema.comments.id)
+    .for('update');
   const commentIds = commentRows.map((comment) => comment.id);
   const commentUuids = commentRows.map((comment) => comment.uuid);
 

@@ -345,8 +345,8 @@
   },
   "videoRules": {
     "title": "Règles pour les vidéos",
-    "version": "Version {{version}}, 24 décembre 2026",
-    "intro": "Sur Boardsesh, tu peux publier une vidéo sur un bloc. Tu acceptes ces règles une fois, avant ta première vidéo. S’il y a quelque chose de nouveau à accepter, nous te redemandons avant la suivante.",
+    "version": "Version {{version}}, 25 décembre 2026",
+    "intro": "Sur Boardsesh, tu peux publier une vidéo sur un bloc et commenter les vidéos. Tu acceptes ces règles une fois, avant ta première vidéo ou ton premier commentaire. S’il y a quelque chose de nouveau à accepter, nous te redemandons avant la prochaine fois.",
     "opening": "Nous ouvrons les vidéos à quelques grimpeurs à la fois : tu ne les vois peut-être pas encore dans ton app.",
     "post": {
       "title": "Quoi publier",
@@ -372,6 +372,13 @@
       "remove": "Tu peux supprimer ta vidéo quand tu veux. Si quelqu’un en a gardé une copie, nous ne pouvons pas la supprimer.",
       "contact": "Tu ne trouves pas ta vidéo dans l’app ? Écris-nous depuis l’adresse e-mail de ton compte et nous la supprimons pour toi :"
     },
+    "comments": {
+      "title": "Commentaires",
+      "read": "Toute personne qui peut voir une vidéo peut lire ses commentaires.",
+      "rules": "Pas de contenu sexuel, de haine, de menaces ni de harcèlement, pas d’informations privées, pas de pub ni de spam. Nous retirons les commentaires qui ne respectent pas cela.",
+      "remove": "Tu peux supprimer ton commentaire quand tu veux. La personne qui a publié la vidéo peut en retirer n’importe quel commentaire.",
+      "report": "Dans l’app, tu peux signaler un commentaire. Tu ne le verras plus et un admin le regarde. Nous ne disons pas à la personne qui l’a écrit qui l’a signalé."
+    },
     "report": {
       "title": "Signaler une vidéo",
       "how": "Dans l’app, tu peux signaler une vidéo qui ne respecte pas ces règles, ou une vidéo où tu apparais sans avoir donné ton accord. Tu ne verras plus cette vidéo.",
@@ -384,7 +391,7 @@
       "tell": "Nous la retirons et nous te disons pourquoi.",
       "again": "Tu peux nous demander une fois de la revoir.",
       "delete": "Nous la supprimons 30 jours après l’avoir retirée. Si tu nous as demandé de la revoir, nous la gardons au moins jusqu’à notre réponse.",
-      "stop": "Si c’est grave, ou si cela se reproduit, nous pouvons t’empêcher de publier des vidéos.",
+      "stop": "Si c’est grave, ou si cela se reproduit, nous pouvons t’empêcher de publier des vidéos et de les commenter.",
       "wall": "La personne à qui appartient un Spraywall peut en retirer ta vidéo. C’est sa décision, nous ne pouvons donc pas la remettre. Nous la supprimons 30 jours plus tard."
     },
     "rights": {
