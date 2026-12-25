@@ -4,6 +4,7 @@
 
 import * as Sentry from '@sentry/nextjs';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
+import { redactQueryValuesFromEvent, redactQueryValuesFromLog } from '@boardsesh/db/client/redact-query-values';
 import {
   redactSensitiveSpanUrls,
   resolveWebTracesSampleRate,
@@ -33,9 +34,11 @@ Sentry.init({
   // tags. Production alerts can now match `postgres.error_code:53300` without
   // relying on an English message or one particular error wrapper.
   // The last steps before an event leaves, so nothing added later can carry the
-  // Cloudflare origin proof header (#7766). See redact-origin-proof.ts.
-  beforeSend: (event, hint) => redactOriginProof(tagPostgresError(event, hint)),
-  beforeSendTransaction: redactOriginProof,
+  // Cloudflare origin proof header (#7766) or the values a failed query was called
+  // with (#9156). See redact-origin-proof.ts and db/client/redact-query-values.ts.
+  beforeSend: (event, hint) => redactQueryValuesFromEvent(redactOriginProof(tagPostgresError(event, hint)), hint),
+  beforeSendTransaction: (event, hint) => redactQueryValuesFromEvent(redactOriginProof(event), hint),
+  beforeSendLog: redactQueryValuesFromLog,
 
   // Enable logs to be sent to Sentry
   enableLogs: true,
@@ -62,7 +65,7 @@ Sentry.init({
 
   // Keeps OAuth codes and session ids out of span URLs now that spans record
   // one per sampled request. See the constant's doc comment.
-  beforeSendSpan: (span) => redactOriginProof(redactSensitiveSpanUrls(span)),
+  beforeSendSpan: (span) => redactQueryValuesFromEvent(redactOriginProof(redactSensitiveSpanUrls(span))),
 
   // Next.js render internals, the tunnel's forward to Sentry, and GraphQL
   // document parsing. ~2.2M stored spans in 14 days. See the constant.

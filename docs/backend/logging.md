@@ -75,6 +75,27 @@ Specialised error paths still call `Sentry.captureException` directly (`graphql/
 
 `services/github-mirror-report.ts` is the pattern to copy when a failure needs per-event context. It pairs a **message-only** `logger.error` (which the transport deliberately skips) with its own `Sentry.withScope` capture, so the event carries the row that was lost and the user whose write it was — a `logger.error(msg, err)` there would file a second, poorer copy of the same failure.
 
+### Query values never leave
+
+A failed query ends in the values it was called with: emails, user ids, comment text. Sentry gets the SQL with its `$1` placeholders and the SQLSTATE, never the values (#9156). `@boardsesh/db/client/redact-query-values` does that for the backend and the web server in one place, as the last step of `beforeSend`, `beforeSendTransaction`, `beforeSendSpan` and `beforeSendLog`, so a new `captureException` or `Sentry.logger` call needs nothing extra.
+
+| Text | What Sentry gets |
+| --- | --- |
+| `Failed query: select … where a = $1\nparams: me@example.com` | `Failed query: select … where a = $1\nparams: [redacted]` |
+| `Key (email)=(me@example.com) already exists.` | `Key (email)=([redacted]) already exists.` |
+| `invalid input syntax for type uuid: "x"` | `invalid input syntax for type uuid: "[redacted]"` |
+| `duplicate key value violates unique constraint "users_email_unique"` | Unchanged: constraint, table and column names stay |
+
+Rules behind it:
+
+- **When unsure, text goes.** The cut is at the first `params:`, because a value can contain newlines and `params:` too. SQL that has `params:` in a literal loses its tail. Quoted text in a Postgres message counts as a value unless it follows a word such as `column` or `constraint`. Any other Postgres detail, the context and the internal query are dropped whole.
+- **An attached error counts too.** Sentry copies an error's own fields into `extra`, contexts, breadcrumbs and log attributes, so `params`, `detail` and `where` are recognised by the shape of the object.
+- **Stack frames can come out of a value.** Sentry reads the stack as text, message included, and takes `see you at me@example.com` for a frame. Those frames are dropped. Real ones stay as they are, so issues group as before.
+- **It never throws.** If redaction itself fails, the event goes out without its text, as `Query value redaction failed`.
+- **The process logs are not covered.** `logger.error(message, err)` still prints the full error to stdout.
+
+SQL built with `sql.raw` has no placeholders, so a value in it is part of the SQL and is sent. Pass values as parameters.
+
 ### Job queue diagnostics
 
 `services/job-queue-errors.ts` follows the same single-capture pattern for pg-boss
@@ -97,7 +118,7 @@ Sentry; local and preview environments retain the structured log.
 Two small helpers keep the direct-capture paths from double-reporting and from leaking SQL:
 
 - **`utils/sentry-dedupe.ts`** — a resolver that captures a failure itself (e.g. `updateProfile`, `createSession`) calls `markErrorReported(err)`; the generic `graphql/yoga.ts` handler checks `wasErrorReported(err)` (which also inspects a `GraphQLError`'s `originalError`) and skips its own capture, so one failure yields one Sentry event. If you see a backend error reported exactly once with rich tags, that's this marker at work.
-- **`graphql/mask-error.ts`** — in prod-like environments `graphql/yoga.ts` installs a targeted `maskError`. It sanitizes **only** raw database errors (drizzle's `Failed query: …` wrapper, or anything with a PostgresError code on its cause chain) into a generic `GraphQLError`, captures the real cause to Sentry (deduped as above), and passes every other error through unchanged. Global masking stays off so intentional `throw new Error(message)` resolver copy still reaches clients.
+- **`graphql/mask-error.ts`** — in prod-like environments `graphql/yoga.ts` installs a targeted `maskError`. It sanitizes **only** raw database errors (drizzle's `Failed query: …` wrapper, or anything with a PostgresError code on its cause chain) into a generic `GraphQLError`, captures the real cause to Sentry (deduped as above) with the SQL but not its values, and passes every other error through unchanged. Global masking stays off so intentional `throw new Error(message)` resolver copy still reaches clients.
 
 #### Why masked DB errors carry an explicit fingerprint
 
