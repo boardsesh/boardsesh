@@ -8,7 +8,7 @@ import { BusyWallQuestionGroup } from './BusyWallQuestionGroup';
 import type { BusyWallQuestionModel } from './busy-wall-question';
 import { WorkoutOutcomeRow } from './WorkoutOutcomeRow';
 import { AnglePill } from './AnglePill';
-import { PlayerClimbLaterBookmark, PlayerClimbLaterButton } from './PlayerClimbLaterButton';
+import { PlayerClimbLaterButton } from './PlayerClimbLaterButton';
 import { PlayerShareButton } from './PlayerShareButton';
 import type { PlayerClimbLater } from './use-player-climb-later';
 import type { WorkoutOutcomeTarget } from './workout-outcome';
@@ -63,7 +63,7 @@ type PlayDrawerActionBarProps = {
    */
   mirrorBadgeTarget?: MirrorBadgeTarget | null;
   isFavorited: boolean;
-  /** Climb later (#6002): what it can offer here and its one tap. Null for a signed-out reader. */
+  /** Climb later (#6002): the climb it saves and its one tap. Left out, the bar has the heart instead. */
   climbLater?: PlayerClimbLater | null;
   remainingQueueCount: number;
   /**
@@ -279,7 +279,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     boardControl,
     boardSwitch: wallControl.state === 'switch_board',
     miniPlayerMirrors,
-    climbLater: climbLater?.offer,
+    climbLaterOffered: climbLater?.isOffered,
   });
   // No wall to light and nothing to commit: the second row folds away.
   const hasSecondaryRow = typeof layout.secondaryRow === 'string' || layout.secondaryRow.length > 0;
@@ -413,7 +413,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         // The pane sits away from the screen's edge, so the button keeps its width (no spansRow).
         <PlayDrawerWallRow key="wallControlFull" alone={!hasSecondaryRow} onLayout={onPrimaryLayout}>
           <WallControlButton {...wallButton} />
-          {layout.climbLaterBesideWall && climbLater ? <PlayerClimbLaterBookmark climbLater={climbLater} /> : null}
         </PlayDrawerWallRow>
       );
     }
@@ -484,7 +483,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         testID="play-drawer-action-bar-primary-row"
         onLayout={onPrimaryLayout}
       >
-        {/* The climber's first button on (Mirror or the heart by default).
+        {/* The climber's first button on (Mirror, or Angle, by default).
                  An empty slot keeps the row's five-slot spacing. */}
         <View style={drawerActionBarStyles.primarySlot}>
           {layout.leadingSlot ? slotButton(layout.leadingSlot) : null}
@@ -572,12 +571,6 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
           return <FavoriteButton key={item} size="sm" isFavorited={isFavorited} onPress={handleFavorite} />;
         case 'climbLater':
           return climbLater ? <PlayerClimbLaterButton key={item} size="sm" climbLater={climbLater} /> : null;
-        // No board connected (#6002).
-        case 'climbLaterBeside':
-        case 'climbLaterWide':
-          return climbLater ? (
-            <PlayerClimbLaterBookmark key={item} climbLater={climbLater} isWide={item === 'climbLaterWide'} />
-          ) : null;
         case 'playNext':
           return (
             <ActionButton

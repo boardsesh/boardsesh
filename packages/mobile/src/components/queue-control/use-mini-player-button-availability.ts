@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 import { boardSupportsMirroring } from '@boardsesh/play-view';
-import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
+import { useIsClimbLaterOffered } from '../../hooks/use-climb-later-saves';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
 import { isMiniPlayerButtonAvailable, type MiniPlayerAvailability } from './mini-player-button-availability';
 
-type AvailabilityInput = Omit<MiniPlayerAvailability, 'mirror' | 'climbLaterReady'> & {
+type AvailabilityInput = Omit<MiniPlayerAvailability, 'mirror' | 'climbLaterOffered'> & {
   /** The climb's own board, as the player decides whether it shows ⇄. Null while none is resolved. */
   boardName: string | null;
   layoutId: number | null;
@@ -22,19 +22,19 @@ export function useMiniPlayerButtonAvailability({
   tablet,
 }: AvailabilityInput): (buttonId: MiniPlayerButtonId) => boolean {
   const mirror = boardName !== null && layoutId !== null ? boardSupportsMirroring(boardName, layoutId) : false;
-  const climbLaterReady = useClimbLaterStatus() === 'ready';
+  const climbLaterOffered = useIsClimbLaterOffered(signedIn);
   return useCallback(
     (buttonId) =>
       isMiniPlayerButtonAvailable(buttonId, {
         inTimedBlock,
         mirror,
         signedIn,
-        climbLaterReady,
+        climbLaterOffered,
         isDraft,
         angleAdjustable,
         playerRouteUp,
         tablet,
       }),
-    [inTimedBlock, mirror, signedIn, climbLaterReady, isDraft, angleAdjustable, playerRouteUp, tablet],
+    [inTimedBlock, mirror, signedIn, climbLaterOffered, isDraft, angleAdjustable, playerRouteUp, tablet],
   );
 }

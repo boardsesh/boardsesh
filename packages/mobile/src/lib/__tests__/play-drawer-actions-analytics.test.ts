@@ -13,6 +13,7 @@ const DEFAULT_LAYOUT_INPUT: ActionBarLayoutInput = {
   hasShare: true,
   angleAvailable: true,
   buttons: DEFAULT_PLAYER_BUTTONS,
+  climbLaterOffered: true,
   previousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
 };
 
@@ -43,15 +44,15 @@ describe('play drawer action exposure context', () => {
       hasShare: true,
       wallControlVisible: isPlayDrawerWallControlRendered(layout, state),
     });
-    expect(context.player_primary_slots).toBe('mirror,favorite,tick,share,lightbulb');
+    expect(context.player_primary_slots).toBe('mirror,climbLater,tick,share,lightbulb');
     expect(context.player_visible_actions.split(',')).toContain('lightbulb');
   });
   it('reports the default mirroring-board row and its actual visible actions', () => {
     expect(contextFor()).toEqual({
       player_layout_version: 3,
-      player_primary_slots: 'mirror,favorite,tick,share,queue',
+      player_primary_slots: 'mirror,climbLater,tick,share,queue',
       player_secondary_actions: 'wallControl',
-      player_visible_actions: 'mirror,favorite,tick,share,queue,wallControl',
+      player_visible_actions: 'mirror,climbLater,tick,share,queue,wallControl',
       player_previous_next: false,
       player_board_control: 'wallButton',
       player_tick_size: 56,
@@ -62,14 +63,14 @@ describe('play drawer action exposure context', () => {
 
   it('uses Angle in place of unavailable Mirror on an adjustable board', () => {
     const context = contextFor({ supportsMirroring: false });
-    expect(context.player_primary_slots).toBe('angle,favorite,tick,share,queue');
-    expect(context.player_visible_actions).toBe('angle,favorite,tick,share,queue,wallControl');
+    expect(context.player_primary_slots).toBe('angle,climbLater,tick,share,queue');
+    expect(context.player_visible_actions).toBe('angle,climbLater,tick,share,queue,wallControl');
     expect(context.player_visible_actions.split(',')).not.toContain('mirror');
   });
 
   it('distinguishes resolved positions from a primary row that is not visible', () => {
     const context = contextFor({}, { primaryVisible: false });
-    expect(context.player_primary_slots).toBe('mirror,favorite,tick,share,queue');
+    expect(context.player_primary_slots).toBe('mirror,climbLater,tick,share,queue');
     expect(context.player_visible_actions).toBe('wallControl');
     expect(context.player_tick_visible).toBe(false);
     expect(context.player_share_visible).toBe(false);
@@ -77,9 +78,9 @@ describe('play drawer action exposure context', () => {
 
   it('does not count secondary actions until the secondary row is visible', () => {
     const context = contextFor({ boardControl: 'lightbulb' }, { secondaryVisible: false });
-    expect(context.player_primary_slots).toBe('mirror,favorite,tick,share,lightbulb');
+    expect(context.player_primary_slots).toBe('mirror,climbLater,tick,share,lightbulb');
     expect(context.player_secondary_actions).toBe('angle,playNext,queue');
-    expect(context.player_visible_actions).toBe('mirror,favorite,tick,share,lightbulb');
+    expect(context.player_visible_actions).toBe('mirror,climbLater,tick,share,lightbulb');
     expect(context.player_visible_actions.split(',')).not.toContain('queue');
   });
 
@@ -92,8 +93,8 @@ describe('play drawer action exposure context', () => {
 
   it('keeps a draft Share placeholder without counting Share as an exposure', () => {
     const context = contextFor({ hasShare: false });
-    expect(context.player_primary_slots).toBe('mirror,favorite,tick,-,queue');
-    expect(context.player_visible_actions).toBe('mirror,favorite,tick,queue,wallControl');
+    expect(context.player_primary_slots).toBe('mirror,climbLater,tick,-,queue');
+    expect(context.player_visible_actions).toBe('mirror,climbLater,tick,queue,wallControl');
     expect(context.player_share_visible).toBe(false);
   });
 
@@ -117,10 +118,10 @@ describe('play drawer action exposure context', () => {
   it('does not count an undrawn wall control or bulb', () => {
     const wall = contextFor({}, { wallControlVisible: false });
     expect(wall.player_secondary_actions).toBe('');
-    expect(wall.player_visible_actions).toBe('mirror,favorite,tick,share,queue');
+    expect(wall.player_visible_actions).toBe('mirror,climbLater,tick,share,queue');
     const bulb = contextFor({ boardControl: 'lightbulb' }, { wallControlVisible: false });
-    expect(bulb.player_primary_slots).toBe('mirror,favorite,tick,share,-');
-    expect(bulb.player_visible_actions).toBe('mirror,favorite,tick,share,angle,playNext,queue');
+    expect(bulb.player_primary_slots).toBe('mirror,climbLater,tick,share,-');
+    expect(bulb.player_visible_actions).toBe('mirror,climbLater,tick,share,angle,playNext,queue');
   });
 
   it('reports navigation arrows and excludes the actions they displace', () => {

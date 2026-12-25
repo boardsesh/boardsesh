@@ -5,7 +5,7 @@ const everything = {
   inTimedBlock: false,
   mirror: true,
   signedIn: true,
-  climbLaterReady: true,
+  climbLaterOffered: true,
   isDraft: false,
   angleAdjustable: true,
   playerRouteUp: false,
@@ -55,10 +55,9 @@ describe('isMiniPlayerButtonAvailable', () => {
     expect(isMiniPlayerButtonAvailable('favorite', state)).toBe(true);
   });
 
-  it('has Climb later for a signed-in climber whose list is loaded, tablet or not, over the player too', () => {
+  it('has Climb later for a signed-in climber with a list to save to, tablet or not, over the player too', () => {
     expect(isMiniPlayerButtonAvailable('climbLater', { ...everything, tablet: false, playerRouteUp: true })).toBe(true);
-    expect(isMiniPlayerButtonAvailable('climbLater', { ...everything, climbLaterReady: false })).toBe(false);
-    expect(isMiniPlayerButtonAvailable('climbLater', { ...everything, signedIn: false })).toBe(false);
+    expect(isMiniPlayerButtonAvailable('climbLater', { ...everything, climbLaterOffered: false })).toBe(false);
   });
 
   it('drops Favorite and Queue when signed out, and Share on a draft', () => {

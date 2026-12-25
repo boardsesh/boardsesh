@@ -305,6 +305,7 @@ export function PlayDrawerSectionsSheet({
               position={playerButtons.position}
               boardControl={playerButtons.boardControl}
               board={previewBoard}
+              signedIn={isAuthenticated}
             />
           ) : null}
           {activeTab === 'miniPlayer' ? (

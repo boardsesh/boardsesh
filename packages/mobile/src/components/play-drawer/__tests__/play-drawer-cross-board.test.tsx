@@ -791,46 +791,33 @@ describe('PlayDrawer and Climb later (#6002)', () => {
     renderDrawer();
     const target = { boardType: 'kilter', climbUuid: TWELVE_CLIMB.uuid, angle: 40, isMirror: false };
     const { climbLater } = recorded.actionBar.at(-1) as { climbLater: { toggle: () => void } };
-    expect(climbLater).toMatchObject({ target, offer: { isReady: true, place: 'besideWall' } });
+    expect(climbLater).toMatchObject({ target, isOffered: true });
     expect(recorded.actionsMenu.at(-1)).toMatchObject({ onToggleClimbLater: climbLater.toggle });
     const drawn = recorded.board.length;
     act(() => climbLaterStore.replaceAll([{ ...target, savedAt: '2026-01-01' }], climbLaterStore.getWriteStamp()));
     expect(recorded.board).toHaveLength(drawn);
   });
 
-  it.each([[false, 'alone'] as const, [true, null] as const])('without Bluetooth, ledless %s: %s', (ledless, place) => {
-    Object.assign(lightbulbState, { ledless, pressAction: 'noop' });
-    bluetoothContext.value = null;
-    renderDrawer();
-    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { isReady: true, place } } });
-  });
-
-  it('saves a preview as it is mirrored, and leaves it to ⋯ on a phone that holds the board', () => {
-    bluetoothContext.value = connectedBluetooth(null);
-    lightbulbState.localConnected = true;
+  it('saves a preview as it is mirrored', () => {
     const openTarget = { climb: climbOn('kilter', 1, 40, 'PREVIEW'), nonce: 1 };
     render(createElement(PlayDrawer, { ...drawerElement().props, openTarget }));
-    const [wallControlState, offer] = ['put_on_wall', { isReady: true, place: null }];
-    expect(recorded.actionBar.at(-1)).toMatchObject({ wallControlState, climbLater: { offer } });
     act(() => pressBar('onMirror'));
     expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { target: { isMirror: true } } });
   });
 
-  it('takes the bookmark away as a connect starts, never as the link lands under a thumb', () => {
-    const drawer = renderDrawer();
-    const expectBar = (change: Partial<typeof lightbulbState>, place: string | null, pending: boolean) => {
-      Object.assign(lightbulbState, change);
-      drawer.rerender(drawerElement(vi.fn()));
-      expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { place } }, wallControl: { pending } });
-      expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: place === null } });
+  it('holds its place while the list loads, and gives it to the heart on a server without one', () => {
+    act(() => climbLaterStore.reset());
+    renderDrawer();
+    const expectOffer = (isOffered: boolean) => {
+      expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { isOffered } });
+      expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: !isOffered, favorite: isOffered } });
     };
-    expectBar({}, 'besideWall', false);
-    expectBar({ pending: true }, null, true);
-    expectBar({ pending: false }, 'besideWall', false); // It failed: back it comes.
-    expectBar({ pending: true }, null, true);
-    // The link lands before the connect is done. Nothing moves for either.
-    expectBar({ localConnected: true, pressAction: 'disconnect' }, null, true);
-    expectBar({ pending: false }, null, false);
+    expectOffer(true);
+    const barRenders = recorded.actionBar.length;
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
+    expect(recorded.actionBar).toHaveLength(barRenders);
+    act(() => climbLaterStore.markUnsupported());
+    expectOffer(false);
   });
 });
 
@@ -2042,7 +2029,8 @@ describe('PlayDrawer ⋯ menu', () => {
     expect(lastBoardProps().onSwipeNext).toBeTypeOf('function');
     expect(lastBoardProps().onSwipePrevious).toBeTypeOf('function');
     expect(recorded.actionsMenu.at(-1)?.hidden).toMatchObject({
-      favorite: false,
+      climbLater: false,
+      favorite: true,
       share: false,
       queue: false,
       mirror: false,

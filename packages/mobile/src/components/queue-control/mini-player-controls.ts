@@ -1,4 +1,5 @@
 import { visibleSectionIds } from '../../lib/section-layout';
+import { withHeartInClimbLaterPlace } from '../../lib/heart-in-climb-later-place';
 import type { MiniPlayerButtonId, MiniPlayerButtonsLayout } from '../../lib/mini-player-buttons';
 
 /**
@@ -328,8 +329,8 @@ const TRANSPORT_ORDER: readonly MiniPlayerButtonId[] = ['previous', 'next'];
  * What the bar holds, left to right (#6940).
  *
  * ```
- * iPad              [⏮] [⏭] [♡] [⇋] · [art] Name ··· [⋯] [⛶] [💡] [✓]
- * Duo open          [⏮] [⏭] [♡] [⇋] · [art] Name ········ [⋯] [💡] [✓]
+ * iPad              [⏮] [⏭] [⇋] [🔖] · [art] Name ··· [⋯] [⛶] [💡] [✓]
+ * Duo open          [⏮] [⏭] [⇋] [🔖] · [art] Name ········ [⋯] [💡] [✓]
  * iPhone            [art] Name ················ [⏭] · [💡] [✓]
  * One slot          [art] Name ······················· [💡] or [✓]
  * ```
@@ -413,17 +414,15 @@ export function resolveMiniPlayerControls({
     if (slotCount <= 1) {
       return [singleSlotShowsBulb && bulbShown ? 'lightbulb' : 'log'];
     }
-    if (bulbShown) {
-      return ['lightbulb', 'log'];
-    }
-    return ['log'];
+    return bulbShown ? ['lightbulb', 'log'] : ['log'];
   };
   const trailing: ('lightbulb' | 'log')[] = resolveTrailing();
   const more = offersMore && slotCount > trailing.length;
   const room = Math.max(0, slotCount - trailing.length - (more ? 1 : 0));
   const canClaim = (buttonId: MiniPlayerButtonId) =>
     buttonId === 'wallDisplay' ? wallDisplayOn : isAvailable(buttonId);
-  const claimed = visibleSectionIds(layout, canClaim).slice(0, room);
+  const buttons = isAvailable('climbLater') ? layout : withHeartInClimbLaterPlace(layout);
+  const claimed = visibleSectionIds(buttons, canClaim).slice(0, room);
   const others = claimed.filter((buttonId) => !TRANSPORT_ORDER.includes(buttonId) && buttonId !== 'wallDisplay');
   const transport = TRANSPORT_ORDER.filter((buttonId) => claimed.includes(buttonId));
   return {

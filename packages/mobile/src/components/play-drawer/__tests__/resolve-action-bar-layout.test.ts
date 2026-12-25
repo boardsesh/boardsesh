@@ -10,7 +10,7 @@ import {
 // A saved V2 layout remains usable with explicit navigation enabled.
 const LEGACY_BUTTONS: PlayerButtonsLayout = {
   order: ['mirror', 'favorite', 'queue', 'share', 'angle'],
-  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, mirror: true, favorite: true, queue: true, share: false, angle: false },
+  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: false, favorite: true, share: false, angle: false },
 };
 
 const MEMBER: ActionBarLayoutInput = {
@@ -78,7 +78,7 @@ describe('resolveActionBarLayout: four actions around Log', () => {
     const resolved = resolveActionBarLayout({
       ...CURRENT,
       supportsMirroring: true,
-      buttons: { ...DEFAULT_PLAYER_BUTTONS, order: ['angle', 'mirror', 'favorite', 'queue', 'share'] },
+      buttons: { ...DEFAULT_PLAYER_BUTTONS, order: ['angle', 'mirror', 'climbLater', 'favorite', 'queue', 'share'] },
     });
     expect(sideSlots(resolved)).toEqual(['angle', 'favorite', 'queue', 'share']);
     expect(resolved.hidden.mirror).toBe(true);
@@ -152,7 +152,6 @@ describe('resolveActionBarLayout: the bars', () => {
       trailingSlot: 'queue',
       showPreviousNext: true,
       secondaryRow: ['wallControl'],
-      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, share: true, angle: true },
     });
   });
@@ -167,7 +166,6 @@ describe('resolveActionBarLayout: the bars', () => {
       trailingSlot: 'queue',
       showPreviousNext: true,
       secondaryRow: ['wallControl'],
-      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, favorite: true, share: true, angle: true },
     });
   });
@@ -337,10 +335,10 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
     expect(draft.hidden.share).toBe(false);
   });
 
-  it('enables all but Climb later, in fallback-first priority order', () => {
+  it('enables all but the heart, in fallback-first priority order', () => {
     expect(DEFAULT_PLAYER_BUTTONS.order).toEqual([...PLAYER_BUTTON_IDS]);
     expect(PLAYER_BUTTON_IDS).toEqual(['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue']);
-    expect(PLAYER_BUTTON_IDS.filter((id) => !DEFAULT_PLAYER_BUTTONS.visible[id])).toEqual(['climbLater']);
+    expect(PLAYER_BUTTON_IDS.filter((id) => !DEFAULT_PLAYER_BUTTONS.visible[id])).toEqual(['favorite']);
   });
 });
 
@@ -612,7 +610,6 @@ describe('resolveActionBarLayout: the signed-out reader', () => {
       trailingSlot: null,
       showPreviousNext: true,
       secondaryRow: ['angle', 'spacer', 'share'],
-      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, playNext: false, climbLater: false },
     });
     expect(resolveActionBarLayout({ ...MIRROR, isAnonymous: true }).leadingSlot).toBe('mirror');

@@ -3,14 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
-import { resolveActionBarLayout, type ActionBarSecondaryItem } from '../play-drawer/action-bar-layout';
+import { resolveActionBarLayout } from '../play-drawer/action-bar-layout';
 import type {
   PlayerBoardControl,
   PlayerButtonId,
   PlayerButtonsLayout,
   PlayerButtonsPosition,
 } from '../../lib/player-buttons';
-import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
+import { useIsClimbLaterOffered } from '../../hooks/use-climb-later-saves';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useVariantValue } from '../../theme/variants';
@@ -48,13 +48,6 @@ const BUTTON_ICONS: Record<PlayerButtonId, IconName> = {
 const BIG_ICON = 20;
 const SMALL_ICON = 16;
 
-/** The offer below has no place, so neither of these two is ever in the row. */
-function isPreviewed(
-  item: ActionBarSecondaryItem,
-): item is Exclude<ActionBarSecondaryItem, 'climbLaterBeside' | 'climbLaterWide'> {
-  return item !== 'climbLaterBeside' && item !== 'climbLaterWide';
-}
-
 type PlayerButtonsPreviewProps = {
   buttons: PlayerButtonsLayout;
   previousNext: boolean;
@@ -62,6 +55,8 @@ type PlayerButtonsPreviewProps = {
   /** The wall button under the top row, or the bulb in its last slot. */
   boardControl?: PlayerBoardControl;
   board: PlayerButtonsPreviewBoard;
+  /** Climb later needs an account; signed out the bar has the heart in its place. */
+  signedIn: boolean;
 };
 
 /**
@@ -77,12 +72,12 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   position,
   boardControl = 'wallButton',
   board,
+  signedIn,
 }: PlayerButtonsPreviewProps) {
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
   const actionColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
-  // Signed out, and on a server without Climb later, the bar has no such button.
-  const climbLaterReady = useClimbLaterStatus() === 'ready';
+  const climbLaterOffered = useIsClimbLaterOffered(signedIn);
   const layout = useMemo(
     () =>
       resolveActionBarLayout({
@@ -97,8 +92,7 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
         buttons,
         previousNext,
         boardControl,
-        // Drawn as it is with a board connected, so without the bookmark beside the wall button (#6002).
-        climbLater: { isReady: climbLaterReady, place: null },
+        climbLaterOffered,
       }),
     [
       board.supportsMirroring,
@@ -107,7 +101,7 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
       buttons,
       previousNext,
       boardControl,
-      climbLaterReady,
+      climbLaterOffered,
     ],
   );
 
@@ -150,7 +144,7 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   } else if (layout.trailingSlot) {
     spokenButtons.push(buttonLabel(layout.trailingSlot));
   }
-  const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow.filter(isPreviewed);
+  const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow;
   for (const item of smallRow) {
     if (item === 'wallControl') {
       spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));

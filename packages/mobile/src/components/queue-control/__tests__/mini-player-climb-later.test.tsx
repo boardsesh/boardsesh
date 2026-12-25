@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Climb } from '@boardsesh/queue';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 
@@ -67,6 +67,15 @@ describe('MiniPlayerClimbLaterButton', () => {
     render(<MiniPlayerClimbLaterButton climb={climb} climbBoard={board} size={44} wideLayout />);
     expect(button().dataset).toMatchObject({ icon: 'saved.fill', color: 'violet' });
     expect(button().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('fills for a tap made while the list still loads', () => {
+    climbLaterStore.reset();
+    render(<MiniPlayerClimbLaterButton climb={climb} climbBoard={board} size={44} wideLayout />);
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    act(() => void climbLaterStore.beginToggle(TARGET, { ...TARGET, savedAt: '2026-01-01' }));
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    expect(button().dataset.icon).toBe('saved.fill');
   });
 
   it('says nothing in a toast while a tablet has the player over it', () => {

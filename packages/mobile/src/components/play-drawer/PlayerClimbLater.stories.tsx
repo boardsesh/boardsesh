@@ -4,38 +4,39 @@ import { PlayerScene } from '../../dev/stories/PlayerScene';
 import type { StoryModule } from '../../dev/stories/types';
 import { DEFAULT_PLAYER_BUTTONS } from '../../lib/player-buttons';
 
-// Climb later in the climb player (#6002): the bookmark after the wall button
-// in each state that has it, the button alone in its row, the climber's own
-// button, and what the top bar says after a tap. The states without a bookmark
-// are here too, to see that the row and the board keep their size.
+// Climb later in the climb player (#6002): the bookmark in the place the heart had,
+// in each state of the wall button, which has its row to itself. Then the bars with
+// the heart, and what the top bar says after a tap.
 
 type Scene = Omit<ComponentProps<typeof PlayerScene>, 'onReady' | 'onError' | 'videoPlaying'>;
 
-// Last in the order, which is one of the two places beside Previous and next.
-const OWN_BUTTON = {
-  order: [...DEFAULT_PLAYER_BUTTONS.order.filter((id) => id !== 'climbLater'), 'climbLater' as const],
-  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: true },
+// A climber who changed their buttons before Climb later had this place.
+const OWN_BAR_WITH_HEART = {
+  order: DEFAULT_PLAYER_BUTTONS.order,
+  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: false, favorite: true },
 };
 
 const SCENES: Record<string, Scene> = {
-  connect: { state: 'disconnected', climbLater: {} },
+  connect: { state: 'disconnected' },
   connectSaved: { state: 'disconnected', climbLater: { isSaved: true } },
-  putOnBoard: { state: 'previewUnlinked', climbLater: {} },
-  switchBoard: { state: 'otherBoard', isLinked: false, climbLater: {}, fixture: STORY_BOARDS['tension-2-mirror'] },
-  noBoard: { state: 'noBoard', climbLater: {} },
-  noBoardSaved: { state: 'noBoard', climbLater: { isSaved: true } },
-  bulb: { state: 'disconnected', boardControl: 'lightbulb', climbLater: {} },
-  ownButton: { state: 'disconnected', buttons: OWN_BUTTON, climbLater: { isSaved: true } },
-  // Beside a MiniPlayer that has the first row: the open Duo's pane, an iPad.
-  besideMiniPlayer: { state: 'disconnected', miniPlayerMirrors: true, climbLater: {} },
-  besideMiniPlayerSaved: { state: 'disconnected', miniPlayerMirrors: true, climbLater: { isSaved: true } },
-  besideMiniPlayerNoBoard: { state: 'noBoard', miniPlayerMirrors: true, climbLater: {} },
+  putOnBoard: { state: 'previewUnlinked' },
+  putOnBoardSaved: { state: 'previewUnlinked', climbLater: { isSaved: true } },
   // A friend's phone holds the board, and this climb is not on it yet.
-  putOnFriendsBoard: { state: 'crew', climbLater: {} },
-  // No bookmark: the board is lit, the list is not ready, a wall without lights.
-  connected: { state: 'lit', climbLater: {} },
-  notReady: { state: 'disconnected', climbLater: { isNotReady: true } },
-  sprayWall: { state: 'lit', climbLater: {}, fixture: STORY_BOARDS['spray-liz'] },
+  putOnFriendsBoard: { state: 'crew' },
+  switchBoard: { state: 'otherBoard', isLinked: false, fixture: STORY_BOARDS['tension-2-mirror'] },
+  connected: { state: 'lit' },
+  connectedSaved: { state: 'lit', climbLater: { isSaved: true } },
+  noBoard: { state: 'noBoard' },
+  sprayWall: { state: 'lit', fixture: STORY_BOARDS['spray-liz'] },
+  bulb: { state: 'disconnected', boardControl: 'lightbulb' },
+  // Beside a MiniPlayer that has the first row, the bookmark included: the open Duo's pane, an iPad.
+  besideMiniPlayer: { state: 'disconnected', miniPlayerMirrors: true },
+  besideMiniPlayerConnected: { state: 'lit', miniPlayerMirrors: true },
+  besideMiniPlayerNoBoard: { state: 'noBoard', miniPlayerMirrors: true },
+  // The place is held while the list loads. With no list to save to the heart has it.
+  loading: { state: 'disconnected', climbLater: { isLoading: true } },
+  notOffered: { state: 'disconnected', climbLater: { isNotOffered: true } },
+  ownBarWithHeart: { state: 'disconnected', buttons: OWN_BAR_WITH_HEART },
   // The top bar after a tap.
   saidSaved: { state: 'disconnected', climbLater: { isSaved: true, news: 'saved' } },
   saidSavedInWorkout: { state: 'disconnected', workout: true, climbLater: { isSaved: true, news: 'saved' } },
