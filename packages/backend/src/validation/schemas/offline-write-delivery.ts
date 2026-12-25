@@ -19,6 +19,7 @@ const tableOperations = {
   board_climbs: ['create', 'update'],
   boardsesh_ticks: ['create', 'update', 'delete'],
   user_favorites: ['create', 'delete'],
+  user_climb_later: ['create', 'delete'],
   playlists: ['create', 'update', 'delete'],
   playlist_climbs: ['create', 'delete'],
   user_follows: ['create', 'delete'],

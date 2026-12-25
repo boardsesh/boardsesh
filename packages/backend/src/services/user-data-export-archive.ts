@@ -18,115 +18,10 @@ import {
 import type { AuroraBoardName, BoardName } from '@boardsesh/shared-schema';
 import { buildAuroraJsonExport, type ExportCircuitRow } from './user-data-export-format';
 
-export type ArchiveTick = {
-  id: string;
-  uuid: string;
-  climbUuid: string;
-  canonicalClimbUuid: string | null;
-  climbName: string | null;
-  status: 'flash' | 'send' | 'attempt';
-  angle: number;
-  attemptCount: number;
-  quality: number | null;
-  difficulty: number | null;
-  difficultyName: string | null;
-  comment: string | null;
-  isMirror: boolean | null;
-  isBenchmark: boolean | null;
-  boardId: string | null;
-  sessionId: string | null;
-  origin: string;
-  climbedAt: string;
-  createdAt: string;
-  updatedAt: string;
-};
-export type ArchiveFavorite = {
-  id: string;
-  climbUuid: string;
-  canonicalClimbUuid: string | null;
-  climbName: string | null;
-  angle: number;
-  createdAt: string;
-  updatedAt: string;
-};
-export type ArchivePlaylistClimb = {
-  id: string;
-  climbUuid: string;
-  canonicalClimbUuid: string | null;
-  climbName: string | null;
-  angle: number | null;
-  position: number;
-  addedAt: string;
-  updatedAt: string;
-};
-export type ArchivePlaylist = {
-  id: string;
-  uuid: string;
-  layoutId: number | null;
-  name: string;
-  color: string | null;
-  icon: string | null;
-  description: string | null;
-  isPublic: boolean;
-  createdAt: string;
-  updatedAt: string;
-  climbs: ArchivePlaylistClimb[];
-};
-export type ArchiveClimb = {
-  uuid: string;
-  name: string | null;
-  layoutId: number;
-  frames: string | null;
-  framesCount: number | null;
-  framesPace: number | null;
-  angle: number | null;
-  createdAt: string | null;
-  updatedAt: string;
-  isDraft: boolean | null;
-  isListed: boolean | null;
-  description: string | null;
-  characteristics: string[] | null;
-};
+import type { ArchivePlaylist, BoardseshUserDataArchive } from './user-data-export-archive-types';
+import { climbLaterArchiveBudget, readArchiveClimbLater } from './user-data-export-climb-later';
 
-/**
- * One spray wall the climber owns, with the training choice they made for it
- * (SW-20, #5471). `trainingConsentAt` is when "Help train hold finding" was last
- * switched on, or null while it is off.
- */
-export type ArchiveSprayWall = {
-  uuid: string;
-  name: string;
-  layoutId: number;
-  createdAt: string;
-  archivedAt: string | null;
-  trainingConsentAt: string | null;
-};
-
-/** Personal climbing records, not a catalogue or an authentication backup. */
-export type BoardseshUserDataArchive = {
-  schemaVersion: 1;
-  boardType: BoardName;
-  period: string;
-  exportedAt: string;
-  user: { id: string; name: string | null; email: string | null; createdAt: string };
-  ticks: ArchiveTick[];
-  favorites: ArchiveFavorite[];
-  playlists: ArchivePlaylist[];
-  climbs: ArchiveClimb[];
-  /** Spray exports only: the walls the climber owns. */
-  sprayWalls?: ArchiveSprayWall[];
-  /** Private operational evidence belongs in the owner's archive, never in aggregate analytics. */
-  offlineWriteDelivery?: {
-    deliveryId: string;
-    tableName: string;
-    operation: string;
-    queuedAt: string | null;
-    clientState: string | null;
-    serverAcceptedAt: string | null;
-    serverRejectedAt: string | null;
-    reconciledReportedAt: string | null;
-  }[];
-};
+export type * from './user-data-export-archive-types';
 
 // Query and upload limits are deliberately all-or-nothing: an oversized history
 // fails rather than producing a plausible archive with missing records.
@@ -149,7 +44,7 @@ async function checkArchiveBudget(database: DbInstance, userId: string, boardTyp
     { boardType: boardClimbs.boardType, layoutId: boardClimbs.layoutId },
     userId,
   );
-  const [tickBudget, favoriteBudget, playlistBudget, climbBudget] = await Promise.all([
+  const [tickBudget, favoriteBudget, playlistBudget, climbBudget, climbLaterBudget] = await Promise.all([
     database
       .select({
         count: sql<string>`count(*)::text`,
@@ -228,17 +123,20 @@ async function checkArchiveBudget(database: DbInstance, userId: string, boardTyp
       })
       .from(boardClimbs)
       .where(and(eq(boardClimbs.userId, userId), eq(boardClimbs.boardType, boardType), climbVisibility)),
+    climbLaterArchiveBudget(database, userId, boardType),
   ]);
   const sourceRows =
     Number(tickBudget[0]?.count ?? 0) +
     Number(favoriteBudget[0]?.count ?? 0) +
     Number(playlistBudget[0]?.count ?? 0) +
-    Number(climbBudget[0]?.count ?? 0);
+    Number(climbBudget[0]?.count ?? 0) +
+    climbLaterBudget.rows;
   const sourceBytes =
     Number(tickBudget[0]?.bytes ?? 0) +
     Number(favoriteBudget[0]?.bytes ?? 0) +
     Number(playlistBudget[0]?.bytes ?? 0) +
-    Number(climbBudget[0]?.bytes ?? 0);
+    Number(climbBudget[0]?.bytes ?? 0) +
+    climbLaterBudget.bytes;
   if (sourceRows > MAX_USER_DATA_EXPORT_ROWS || sourceBytes > MAX_USER_DATA_EXPORT_BYTES) {
     throw new Error('EXPORT_TOO_LARGE');
   }
@@ -350,6 +248,14 @@ export async function buildUserDataArchive(
     .orderBy(asc(userFavorites.createdAt), asc(userFavorites.id))
     .limit(MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1);
   loadedRows = checkedRowCount(loadedRows, favorites);
+  signal?.throwIfAborted();
+  const climbLater = await readArchiveClimbLater(
+    database,
+    userId,
+    boardType,
+    MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1,
+  );
+  loadedRows = checkedRowCount(loadedRows, climbLater);
   signal?.throwIfAborted();
   const playlistRows = await database
     .select({
@@ -506,6 +412,7 @@ export async function buildUserDataArchive(
       createdAt: timestamp(favorite.createdAt),
       updatedAt: timestamp(favorite.updatedAt),
     })),
+    climbLater,
     playlists: [...archivedPlaylists.values()],
     climbs: climbs.map((climb) => ({ ...climb, updatedAt: timestamp(climb.updatedAt) })),
     offlineWriteDelivery: deliveryRows.map((delivery) => ({

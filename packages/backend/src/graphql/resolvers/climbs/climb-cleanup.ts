@@ -87,9 +87,9 @@ export function groupClimbUuidsByBoardType(
  * it (`deleteClimb`, #5960). `deleteClimbDependentRows` covers stats and beta
  * links; this covers the rest, none of which has an FK back to `board_climbs`:
  *
- *  - other climbers' favourites and playlist entries. They never block the
- *    delete (owner decision). Both tables carry user-scoped tombstone triggers,
- *    so each climber's phone drops its copy on the next pull;
+ *  - other climbers' favourites, Climb later saves and playlist entries. They
+ *    never block the delete (owner decision). All three tables carry user-scoped
+ *    tombstone triggers, so each climber's phone drops its copy on the next pull;
  *  - comments on the climb and on its proposals, the votes on the climb and on
  *    those comments, and the vote tallies;
  *  - proposals (their votes cascade), the community and classic status rows and
@@ -171,6 +171,9 @@ export async function deleteClimbReferenceRows(tx: DrizzleTx, boardType: string,
   await tx
     .delete(dbSchema.userFavorites)
     .where(and(eq(dbSchema.userFavorites.boardName, boardType), eq(dbSchema.userFavorites.climbUuid, climbUuid)));
+  await tx
+    .delete(dbSchema.userClimbLater)
+    .where(and(eq(dbSchema.userClimbLater.boardType, boardType), eq(dbSchema.userClimbLater.climbUuid, climbUuid)));
   await tx
     .delete(dbSchema.playlistClimbs)
     .where(
