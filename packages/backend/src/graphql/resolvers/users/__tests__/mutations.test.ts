@@ -77,16 +77,16 @@ describe('userMutations.updateProfile', () => {
   });
 
   it('still returns createdAt/favoriteCount when only avatarUrl changes', async () => {
-    limitMock.mockReturnValueOnce([{ ...JOINED_ROW, avatarUrl: 'https://cdn/pic.png' }]);
+    limitMock.mockReturnValueOnce([{ ...JOINED_ROW, avatarUrl: 'https://ws.boardsesh.com/static/avatars/user-1.png' }]);
 
     const result = await userMutations.updateProfile(
       undefined,
-      { input: { avatarUrl: 'https://cdn/pic.png' } },
+      { input: { avatarUrl: 'https://ws.boardsesh.com/static/avatars/user-1.png' } },
       makeCtx(),
     );
 
     expect(onConflictMock).toHaveBeenCalledOnce();
-    expect(result.avatarUrl).toBe('https://cdn/pic.png');
+    expect(result.avatarUrl).toBe('https://ws.boardsesh.com/static/avatars/user-1.png');
     expect(result.createdAt).toBe('2024-02-02T00:00:00.000Z');
     expect(result.favoriteCount).toBe(3);
   });

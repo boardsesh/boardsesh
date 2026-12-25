@@ -395,7 +395,7 @@
   },
   "privacy": {
     "title": "Política de Privacidad",
-    "lastUpdated": "Última actualización: 24 de diciembre de 2026",
+    "lastUpdated": "Última actualización: 25 de diciembre de 2026",
     "intro1": "Boardsesh es una app de código abierto para controlar plafones de entrenamiento de escalada (Kilter, Tension, MoonBoard) por Bluetooth. Esta política explica qué datos recogemos, por qué y qué hacemos con ellos.",
     "intro2ProductAnalytics": "Resumen rápido: solo recogemos lo necesario para que la app funcione. No vendemos tus datos, no hay anuncios en Boardsesh y no compartimos datos con brokers de datos. Sí anunciamos Boardsesh en Reddit e Instagram, y en nuestra web la analítica incluye medir esos anuncios con Meta y Reddit, como explicamos más abajo.",
     "collect": {
@@ -491,7 +491,7 @@
       "onWebBody": " Inicia sesión en ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " y abre Ajustes y después Cuenta desde el menú de tu avatar para encontrar el mismo botón Eliminar cuenta.",
-      "permanent": "La eliminación es inmediata y permanente. Una vez confirmada, eliminamos de nuestros servidores tu correo, nombre de usuario, entradas del logbook, datos de la cola y el historial de sesiones. Esto no se puede deshacer."
+      "permanent": "La eliminación es inmediata y permanente. Una vez confirmada, eliminamos de nuestros servidores tu correo, nombre de usuario, foto de perfil, entradas del logbook, datos de la cola y el historial de sesiones. Esto no se puede deshacer."
     },
     "children": {
       "title": "Menores",
