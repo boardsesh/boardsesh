@@ -17,6 +17,12 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'attempt-archive',
+    label: 'My attempts',
+    description: 'Keep private videos on this phone with logbook entries. Requires the native attempt storage module.',
+    defaultEnabled: false,
+  },
+  {
     key: 'hosted-beta',
     label: 'Videos on climbs',
     description:

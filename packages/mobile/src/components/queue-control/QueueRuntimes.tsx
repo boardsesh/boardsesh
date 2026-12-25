@@ -1,3 +1,4 @@
+import { ArchiveRuntime } from '../../lib/attempts/ArchiveRuntime';
 import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
 import { DriveModeWatcher } from '../play-drawer/DriveModeWatcher';
@@ -40,6 +41,7 @@ export function QueueRuntimes() {
       <VideoPostRuntime />
       {/* Climb videos (#9148): sends which ones they watched. */}
       <VideoWatchRuntime />
+      <ArchiveRuntime />
     </>
   );
 }

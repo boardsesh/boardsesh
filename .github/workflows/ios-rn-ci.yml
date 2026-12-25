@@ -115,6 +115,16 @@ jobs:
             -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
           vp exec "$RUNNER_TEMP/wifi-join-http-tests"
 
+      - name: Test private attempt storage
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/attempt-storage/ios/AttemptFiles.swift \
+            packages/mobile/modules/attempt-storage/ios/AttemptCloud.swift \
+            packages/mobile/modules/attempt-storage/ios/tests/AttemptFilesTests.swift \
+            -o "$RUNNER_TEMP/attempt-storage-tests"
+          vp exec "$RUNNER_TEMP/attempt-storage-tests"
+
       - name: Test the on-phone video cut
         run: |
           vp exec swiftc -swift-version 5 \
