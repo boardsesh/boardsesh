@@ -158,6 +158,7 @@ Known limits:
 - If the app is killed between the server's clear and the phone's, the saves that were still waiting in the outbox are sent later and come back. Clearing again takes them off.
 - The same when the app is killed while Clear list waits for the outbox: what the last clear would have taken off stays on the server and shows again.
 - A save whose request the phone gave up on can still be handled by the server after the last clear. It shows on the list again and can be taken off by hand.
+- A climb saved while Clear list runs stays, unless this phone's clock is ahead of the server's. The server then dates the save before the clear, and the last clear takes it off.
 - Online, a refresh that was already asked for when Undo is tapped can hide the row again until the outbox has sent the save. So can the read after an Undo on a weak signal, when that request gets through.
 - When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
 

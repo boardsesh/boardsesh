@@ -30,7 +30,8 @@ export function ClimbLaterClearingNote() {
 
 /**
  * What the list says with no climbs in it: it is being cleared, a clear did not
- * finish, the phone has no copy of them, every one was sent, or nothing is saved. Names no button to save with until one ships.
+ * finish, the phone has no copy of them, every one was sent, or nothing is saved.
+ * Names no button to save with until one ships.
  */
 export function useClimbLaterEmptyState({
   notOnPhoneCount,

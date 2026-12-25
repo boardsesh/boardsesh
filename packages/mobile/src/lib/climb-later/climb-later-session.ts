@@ -434,7 +434,8 @@ export async function clearClimbLater(): Promise<ClimbLaterClearOutcome> {
     await clearOnServer();
     return didSendsEnd;
   };
-  let nextState: ClimbLaterClearState = 'idle';
+  // A try that fails leaves an unfinished clear unfinished: its drain can still be running.
+  let nextState: ClimbLaterClearState = wasUnfinished ? 'unfinished' : 'idle';
   setClimbLaterClearState('running');
   try {
     await clearOnServer();

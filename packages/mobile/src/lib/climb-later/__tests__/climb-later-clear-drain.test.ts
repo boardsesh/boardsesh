@@ -173,6 +173,25 @@ describe('Clear list while saves are being sent', () => {
     expect(getClimbLaterClearState()).toBe('idle');
   });
 
+  it('still knows it is not done after a try that failed, so the next one waits too', async () => {
+    writeMs = 4_000;
+    for (const climbUuid of namesOf(10)) {
+      await saveOffline(climbUuid);
+    }
+    const cleared = clearWhileSending();
+    await vi.advanceTimersByTimeAsync(writeMs / 2 + CLEAR_WAIT_LIMIT_MS + 500);
+    await expect(cleared).resolves.toBe('unfinished');
+
+    mocks.clear.mockRejectedValueOnce(new Error('no signal'));
+    await expect(clearClimbLater()).rejects.toThrow('no signal');
+    expect(isDraining()).toBe(true);
+    expect(getClimbLaterClearState()).toBe('unfinished');
+
+    const last = clearClimbLater();
+    await vi.advanceTimersByTimeAsync(CLEAR_WAIT_LIMIT_MS + 1_000);
+    await expect(last).resolves.toBe('unfinished');
+  });
+
   it('sends the ticks of the same batch, and those behind it, as it does without a clear', async () => {
     const queueBoth = async () => {
       for (const index of [1, 2, 3, 4, 5, 6, 7]) {
