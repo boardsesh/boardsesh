@@ -2,6 +2,7 @@ import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/g
 import type { HeroSentence, ProfileConsistency, ProfileTotals, ProfileWeekEntry } from '@boardsesh/profile-stats';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
@@ -66,6 +67,8 @@ export type ProfileHeroViewProps = {
   stale?: boolean;
   /** The viewer's local date, `YYYY-MM-DD`: a finished month's caption drops "yet". */
   today?: string | null;
+  /** "· Rung 6" after the counts (#8409): quiet text, not a button. Null or left out draws none. */
+  rung?: number | null;
 };
 
 // Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
@@ -94,9 +97,11 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   topBleed = 0,
   stale = false,
   today = null,
+  rung = null,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
   const { t, count, monthName, grade } = useProfileFormat();
+  const { t: tPoints } = useTranslation('contributions');
   const stacked = heroStatsStack(useWindowDimensions().fontScale);
   const isEmpty = hero.key.endsWith('.none');
   // A climber with nothing logged still gets the way to bring a logbook in.
@@ -147,6 +152,14 @@ export const ProfileHeroView = memo(function ProfileHeroView({
           {t('mobile.social.followingCount', { count: following })}
         </Text>
       </PressableSurface>
+      {rung !== null && rung >= 1 ? (
+        <Text variant="footnote" color={systemColors.secondaryLabel} testID="profile-hero-rung">
+          <Text variant="footnote" color={systemColors.tertiaryLabel}>
+            {' · '}
+          </Text>
+          {tPoints('standing.rung', { rung })}
+        </Text>
+      ) : null}
     </View>
   );
 

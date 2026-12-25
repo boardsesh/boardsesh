@@ -1,3 +1,5 @@
+import type { LogbookImportFailedEvent } from './aurora-import';
+
 export type MoonBoardExportUser = {
   firstName?: string;
   lastName?: string;
@@ -85,7 +87,7 @@ export type MoonBoardImportProgressEvent =
   | { type: 'progress'; step: 'importing'; current: number; total: number }
   | { type: 'progress'; step: 'recomputing'; message: string }
   | { type: 'complete'; results: MoonBoardImportResult }
-  | { type: 'error'; error: string };
+  | LogbookImportFailedEvent;
 
 export const DEFAULT_MOONBOARD_IMPORT_ANGLE = 40;
 

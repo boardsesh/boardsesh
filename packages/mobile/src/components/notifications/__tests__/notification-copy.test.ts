@@ -3,8 +3,7 @@ import type { DirectoryNotice, GroupedNotification, NotificationType } from '@bo
 import { actorSummary, notificationCopy } from '../notification-copy';
 import { ALL_TYPES } from './notification-types';
 
-// Pure module: no jsdom, no mocks. The table below is the contract against web's
-// `notification-item.tsx`: if either side drifts, the two apps say different things.
+// Keep notification copy in sync with web's `notification-item.tsx`.
 
 const FALLBACKS = { primary: 'Someone', secondary: 'someone' };
 
@@ -40,6 +39,7 @@ describe('notificationCopy', () => {
     ['board_access_requested', 'items.boardAccessRequested'],
     ['board_access_approved', 'items.boardAccessApproved'],
     ['logbook_import_arrived', 'items.logbookImportArrived'],
+    ['referral_milestone', 'items.referralMilestone'],
     ['year_recap_ready', 'items.yearRecapReady'],
     ['comment_reply', 'items.commentReply'],
     ['comment_on_tick', 'items.commentOnTick'],

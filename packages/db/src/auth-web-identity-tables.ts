@@ -1,5 +1,13 @@
-/** Partner state is served through backend APIs, never directly by the web database role. */
+/** Partner, referral and contribution points state is served through backend APIs, never directly by the web database role. */
 export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
+  'referral_accounts',
+  'referral_names',
+  'referral_deals',
+  'referrals',
+  'referral_bonuses',
+  'referral_reviews',
+  'referral_progress',
+  'referral_alerts',
   'partner_developer_emails',
   'partner_developer_email_sends',
   'partner_connection_notices',
@@ -17,6 +25,15 @@ export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_webhook_feed_state',
   'partner_webhook_debounce',
   'partner_webhook_endpoint_state',
+  // Contribution points (#8409): one backend worker writes them, the API reads them.
+  'contribution_points',
+  'contribution_totals',
+  'contribution_tick_facts',
+  'contribution_send_blockers',
+  'contribution_dirty',
+  'contribution_state',
+  'contribution_overrides',
+  'contribution_override_events',
 ]);
 /** Proof records and outstanding request hashes stay on the backend after
  * the web fence is applied. Neither should be granted to the browser LOGIN. */

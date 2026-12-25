@@ -104,6 +104,7 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
+import { ReferralPromptGate } from './components/referrals/ReferralPromptGate';
 import { ImportInviteGates } from './components/integrations/ImportInviteGates';
 import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
@@ -703,10 +704,9 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
-                                                                          {/* The once-only MoonBoard invite and "bring your logbook"
-                                                                          page, each behind its flag. They stand down on the QA
-                                                                          and recovery prompts' routes, and those on theirs. */}
+                                                                          {/* Import invites stand down on the QA and recovery routes. */}
                                                                           <ImportInviteGates />
+                                                                          <ReferralPromptGate />
                                                                           {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}

@@ -15,6 +15,7 @@ import {
 } from '../../../lib/instagram-meta';
 import { fetchTikTokMeta, getTikTokCacheId, isTikTokUrl } from '../../../lib/tiktok-meta';
 import { resolveInstagramShareUrl } from './instagram-share-link';
+import { persistEnrichedBetaLink } from './persist-enriched';
 import {
   cacheInstagramThumbnail,
   cacheTikTokThumbnail,
@@ -159,32 +160,6 @@ function storedBetaLinkResult(row: Row, haveCachedThumbnail: boolean): BetaLinkR
   };
 }
 
-async function persistEnriched(row: Row, persistedThumbnail: string | null, newUsername: string | null): Promise<void> {
-  const needsDbUpdate =
-    (persistedThumbnail && persistedThumbnail !== row.thumbnail) ||
-    (newUsername && newUsername !== row.foreignUsername);
-  if (!needsDbUpdate) {
-    return;
-  }
-  try {
-    await db
-      .update(dbSchema.boardBetaLinks)
-      .set({
-        thumbnail: persistedThumbnail ?? row.thumbnail,
-        foreignUsername: newUsername,
-      })
-      .where(
-        and(
-          eq(dbSchema.boardBetaLinks.boardType, row.boardType),
-          eq(dbSchema.boardBetaLinks.climbUuid, row.climbUuid),
-          eq(dbSchema.boardBetaLinks.link, row.link),
-        ),
-      );
-  } catch (err) {
-    logger.error('[BetaLinks] Failed to persist enriched metadata:', err);
-  }
-}
-
 /**
  * Fetch live metadata + (re)cache the thumbnail to S3 if available, falling
  * back to the dev proxy. The same control flow applies to Instagram and
@@ -205,7 +180,7 @@ async function enrichRow(row: Row, cfg: EnrichConfig): Promise<BetaLinkResult | 
   // open-ended refetch loop for rows that get stuck on `gone` (false
   // positives during IG login-wall responses) and rows whose meta lookup
   // never returns a username, since `gone` and `transient_error` carry no
-  // username and `persistEnriched` would have nothing to write either.
+  // username and `persistEnrichedBetaLink` would have nothing to write either.
   if (haveCachedThumbnail) {
     return storedBetaLinkResult(row, haveCachedThumbnail);
   }
@@ -237,7 +212,7 @@ async function enrichRow(row: Row, cfg: EnrichConfig): Promise<BetaLinkResult | 
   }
 
   const newUsername = row.foreignUsername ?? meta.username;
-  await persistEnriched(row, persistedThumbnail, newUsername);
+  await persistEnrichedBetaLink(row, persistedThumbnail, newUsername);
 
   return {
     climbUuid: row.climbUuid,

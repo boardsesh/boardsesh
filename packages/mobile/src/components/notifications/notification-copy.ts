@@ -134,6 +134,8 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
       return { textI18nKey: 'items.boardAccessApproved', params: { actor } };
     case 'logbook_import_arrived':
       return { textI18nKey: 'items.logbookImportArrived', params: {} };
+    case 'referral_milestone':
+      return { textI18nKey: 'items.referralMilestone', params: {} };
     case 'year_recap_ready':
       return { textI18nKey: 'items.yearRecapReady', params: {} };
     case 'comment_reply':
