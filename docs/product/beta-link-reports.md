@@ -1,0 +1,187 @@
+# Reporting a beta link
+
+Any signed-in climber can report an Instagram or TikTok link on a climb. An admin looks and decides: it comes
+off, or it stays on. This page covers the backend. Issue
+[#9124](https://github.com/boardsesh/boardsesh/issues/9124).
+
+A link is not a video of ours. The video stays on Instagram or TikTok whatever we do, so all this settles is
+whether Boardsesh points at it. [Videos that climbers post here](video-moderation.md),
+[climbs](climb-moderation.md), [climbers](climber-reports.md) and [boards and gyms](directory-reports.md) have
+reports of their own.
+
+## The reasons
+
+The gravest first.
+
+| Reason | What the climber picks | Where it comes off |
+|---|---|---|
+| `DID_NOT_AGREE` | I'm in it and didn't agree | Every climb |
+| `ABUSE` | Nudity, hate or abuse | Every climb |
+| `CHILD_OR_PRIVATE` | It shows a child or private details | Every climb |
+| `SPAM` | Spam or ads | Every climb |
+| `NOT_THE_CLIMB` | Wrong climb, or not climbing | That climb |
+| `OTHER` | Something else, with a note of at least 10 characters | Every climb |
+
+A note has at most 500 characters. The rules for it are those of the board and gym reports
+(`@boardsesh/directory-moderation`).
+
+## Which video it is
+
+A link is known by its video, not by its address (`betaLinkIdentity`). Every spelling of an Instagram address or of
+a long TikTok address means the same video, and a report or a decision about one spelling counts for all of them.
+
+**Known gap:** a short TikTok address (`vm.tiktok.com/...`) doesn't say which video it is, and we never follow it. So
+each one counts as a video of its own. When the same video comes back under another short address, it needs a report and
+a decision of its own.
+
+## What a report does
+
+It puts the link in the admins' queue and takes it out of the reporter's sight for good, whatever the admin
+decides. For `NOT_THE_CLIMB` that is on that climb, for the other reasons on every climb.
+
+**It never hides the link from anybody else, for no reason and no number of reports.** We don't host the video, and a
+wrong report would only cost a climb its beta.
+
+- One report per climber, video and climb, ever. A second one answers true and changes nothing, also once the link
+  is gone: it must not say what became of it.
+- Five reports a minute and 30 a day.
+- Somebody can report a link that they added themselves. No screen takes one off for them today, so this is a
+  way out.
+- A link they can't see on that climb is `BETA_LINK_UNAVAILABLE`, "This link is already gone". That is the same for one
+  on a private wall, one by somebody who blocks them, one that is off, and one that never was there, after the same
+  work.
+
+## For admins
+
+Global admins only. An admin of one board type doesn't count.
+
+1. `betaLinkReports` has one item per video and climb, the longest waiting first. It has the link, the name on
+   Instagram or TikTok, who added it to Boardsesh, and the reports with who made them. At most 50 reports: the ones that
+   wait, oldest first, and then the newest answered. Links on private walls are in it, and so are the admin's
+   own.
+2. `resolveBetaLinkReports` answers with `TAKE_OFF` or `LEAVE_ON`. For `TAKE_OFF` the admin can pick the reason, which
+   decides how far it reaches. Without one it is the gravest of the reports they saw.
+
+An admin sends `upTo`, the last waiting report they saw. Reports after it keep waiting, so nobody answers one they
+never read. When nothing up to there waits any more, the answer is `BETA_LINK_REPORTS_CHANGED`: another admin was first.
+
+**One exception: taking a video off every climb answers every report of it**, also those on other climbs and those that
+came in since. Off everywhere is the most we can do about a video, so there is nothing left to decide.
+
+`isOnClimb` is false when the link went from the climb since, or is off already. It can still be answered. Taking
+off a link that is gone keeps it off when a sync brings it back.
+
+After `NOT_THE_CLIMB` later reports on that climb still wait, because they can ask for more. Answering those with
+`LEAVE_ON` leaves the link as it is, and that is off. The reports are then kept as `TAKE_OFF` and that is what the
+reporters hear.
+
+## How a link stays off
+
+A removal is a row in `beta_link_removals` and a rule for every read (`linkNotTakenOff` in
+`packages/db/src/queries/beta-links.ts`). The link's own row stays, so a sync that writes it again changes nothing.
+Adding it by hand is refused: `BETA_LINK_TAKEN_OFF`, or `BETA_LINK_NOT_THIS_CLIMB` where only that climb is the wrong one.
+A log that comes with such a link is saved without it.
+
+The [nightly snapshots](../data/board-snapshots.md) leave it out from the next one on. One that is already out keeps it.
+
+Taking a link off also:
+
+- lets go of the log it hangs on, so that its climber can put another video there. The removal keeps which log it was.
+- for `NOT_THE_CLIMB` only, lets go of the video, so that it can go on the climb it shows.
+
+### Putting it back
+
+There is no way back in the app. By hand, with the video from the row in `beta_link_removals`:
+
+```sql
+BEGIN;
+
+-- Every climb where somebody lost the link has a row. For NOT_THE_CLIMB, add the climb to all three statements:
+-- AND removal.climb_uuid = '...'
+UPDATE board_beta_links AS link
+SET tick_uuid = removal.tick_uuid
+FROM beta_link_removals AS removal
+JOIN boardsesh_ticks AS tick ON tick.uuid = removal.tick_uuid
+WHERE removal.video_identity = 'tiktok:7312345678901234567'
+  AND link.board_type = removal.board_type
+  AND link.climb_uuid = removal.climb_uuid
+  AND strpos(link.link, substr(removal.video_identity, strpos(removal.video_identity, ':') + 1)) > 0
+  -- Only their own row. The same video can be on the climb from a sync too, and a log holds one link.
+  AND link.created_by_user_id = tick.user_id
+  AND link.tick_uuid IS NULL
+  -- They can have put another video on that log since.
+  AND NOT EXISTS (SELECT 1 FROM board_beta_links AS other WHERE other.tick_uuid = removal.tick_uuid);
+
+-- Only does something after NOT_THE_CLIMB, and only when the video isn't on another climb by now. A row of the
+-- Aurora sync never had this.
+UPDATE board_beta_links AS link
+SET video_identity = removal.video_identity
+FROM beta_link_removals AS removal
+WHERE removal.video_identity = 'tiktok:7312345678901234567'
+  AND removal.reason = 'NOT_THE_CLIMB'
+  AND link.board_type = removal.board_type
+  AND link.climb_uuid = removal.climb_uuid
+  AND (link.created_by_user_id IS NOT NULL OR link.board_type = 'moonboard')
+  AND strpos(link.link, substr(removal.video_identity, strpos(removal.video_identity, ':') + 1)) > 0
+  AND NOT EXISTS (SELECT 1 FROM board_beta_links AS other WHERE other.video_identity = removal.video_identity);
+
+DELETE FROM beta_link_removals AS removal
+WHERE removal.video_identity = 'tiktok:7312345678901234567';
+
+COMMIT;
+```
+
+"Recent beta" on Home can take up to a day to show it again, or until somebody adds a link. Whoever reported it still
+doesn't see it. Nobody hears that it is back.
+
+## What people hear
+
+In the feed, and live in an open app. There is no push. An app that doesn't know the type shows its general line.
+
+| Type | Who gets it |
+|---|---|
+| `beta_link_report_taken_off` | Everybody whose report got that answer |
+| `beta_link_report_left_on` | The same |
+| `beta_link_taken_off` | Whoever added the link, on every climb where it came off. Not when they reported it themselves: they get the first one |
+
+None of them has an actor. `entityId` is `board:climb:link` and there is no entity type. The feed adds the climb, and
+leaves its name out for somebody who can't open it any more.
+
+Whoever added the link can ask why it came off, with `betaLinkTakenOffReason` and the notice's id. The reason is not in
+the notice itself, because an app that asks its feed for a field that the server doesn't have gets no feed at all.
+
+A link that came with a board's own list was added by nobody, so nobody hears about that one.
+
+## Who learns what
+
+| | Admins | Who added the link | The reporter | Everybody else |
+|---|---|---|---|---|
+| That there is a report | Yes | Never | Their own | Never |
+| Who reported, how many, the notes | Yes | Never | Never | Never |
+| That it came off | Yes | Yes | Yes | When they try to add it |
+| Why | Yes | Yes | Never | Whether it only is the wrong climb |
+| That it stays on | Yes | Never | Yes | Never |
+
+The log says which video, on which climb, and for what reason, never who reported it. Nothing is counted in analytics.
+The [data export](user-data-exports.md) doesn't have these reports.
+
+**Deleting an account.**
+
+- Of a reporter: the report stays without their name, because it is about the link. They hear nothing.
+- Of an admin: what they answered and took off stays, without their name.
+- Of whoever added the link: the link stays off, or in the queue without their name. The removal keeps the id of the log
+  it hung on, which leads nowhere once the log is gone, and nothing else about them.
+
+## Where it is
+
+| | |
+|---|---|
+| Tables | `packages/db/src/schema/app/beta-link-reports.ts` |
+| Read rule | `packages/db/src/queries/beta-links.ts` |
+| GraphQL | `packages/shared-schema/src/schema/beta-link-reports.ts` |
+| Reporting | `packages/backend/src/graphql/resolvers/beta-link-reports/report.ts` |
+| Queue | `packages/backend/src/graphql/resolvers/beta-link-reports/review.ts` |
+| Answers | `packages/backend/src/graphql/resolvers/beta-link-reports/decide.ts` |
+| Notices | `packages/backend/src/services/report-answers/` |
+| Adding it again | `packages/backend/src/graphql/resolvers/ticks/beta-link-insert.ts` |
+| Tests | `beta-link-reports`, `beta-link-report-review`, `beta-link-report-answers` and `beta-link-taken-off` in `packages/backend/src/__tests__` |

@@ -93,16 +93,18 @@ export async function findBetaLinkIdentityConflict(
 
 /**
  * Did an admin take this video off, here or everywhere? The read rule
- * (`betaLinkShownCondition`) would hide a new row anyway, so this is only to tell the
- * climber, who would otherwise see their link vanish.
+ * (`betaLinkShownCondition`) would hide a new row anyway, so this is only to tell
+ * people: whoever adds the link, who would otherwise see it vanish, and whoever
+ * reported it.
  */
-async function findCoveringRemoval(
+export async function findCoveringRemoval(
   boardType: string,
   climbUuid: string,
   videoUrl: string,
+  executor: Pick<typeof db, 'select'> = db,
 ): Promise<'every-climb' | 'this-climb' | null> {
   const { betaLinkRemovals } = dbSchema;
-  const removals = await db
+  const removals = await executor
     .select({ reason: betaLinkRemovals.reason })
     .from(betaLinkRemovals)
     .where(

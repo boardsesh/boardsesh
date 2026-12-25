@@ -6,6 +6,7 @@ import { db } from '../../db/client';
 import type { DbTransaction } from '../../db/after-commit';
 import { CLIMB_VIDEO_NOTICE_TYPES } from '../../graphql/resolvers/shared/notification-feed-types';
 import { publishNamelessNotices } from '../nameless-notices';
+import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
 
 // What climbers hear about reports on a video (docs/product/video-moderation.md).
@@ -60,17 +61,7 @@ export async function sendVideoNotices(
   publishNamelessNotices(tx, written, enrichVideoNotices);
 }
 
-type ClimbFields = {
-  climbUuid?: string | null;
-  climbName?: string | null;
-  boardType?: string | null;
-  climbLayoutId?: number | null;
-  climbAngle?: number | null;
-  climbFrames?: string | null;
-  climbCompatibleSizeIds?: number[] | null;
-  climbCharacteristics?: string[] | null;
-};
-type NoticeHolder = ClimbFields & { uuid: string; type: string; climbVideoNotice?: ClimbVideoNotice | null };
+type NoticeHolder = NoticeClimbFields & { uuid: string; type: string; climbVideoNotice?: ClimbVideoNotice | null };
 
 /**
  * Adds the video and its climb to the notices among these notifications or groups.
@@ -85,14 +76,7 @@ export async function enrichVideoNotices(targets: NoticeHolder[], recipientId: s
   const rows = await db
     .select({
       notice: contexts,
-      climb: {
-        name: boardClimbs.name,
-        layoutId: boardClimbs.layoutId,
-        angle: boardClimbs.angle,
-        frames: boardClimbs.frames,
-        compatibleSizeIds: boardClimbs.compatibleSizeIds,
-        characteristics: boardClimbs.characteristics,
-      },
+      climb: noticeClimbColumns,
     })
     .from(contexts)
     .leftJoin(
@@ -115,14 +99,7 @@ export async function enrichVideoNotices(targets: NoticeHolder[], recipientId: s
     if (row) {
       const { videoId, boardName, climbUuid, removedReason, reportOutcome } = row.notice;
       holder.climbVideoNotice = { videoId, removedReason, reportOutcome };
-      holder.climbUuid = climbUuid;
-      holder.boardType = boardName;
-      holder.climbName = row.climb?.name;
-      holder.climbLayoutId = row.climb?.layoutId;
-      holder.climbAngle = row.climb?.angle;
-      holder.climbFrames = row.climb?.frames;
-      holder.climbCompatibleSizeIds = row.climb?.compatibleSizeIds;
-      holder.climbCharacteristics = row.climb?.characteristics;
+      setNoticeClimb(holder, boardName, climbUuid, row.climb);
     }
   }
 }
