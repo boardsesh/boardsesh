@@ -24,6 +24,9 @@ type StickerGesture = {
   laid: SharedValue<readonly LaidSticker[]>;
   sizes: SharedValue<StickerSizes>;
   chosen: SharedValue<string | null>;
+  playhead: SharedValue<number>;
+  /** The board that fills the frame until the video starts, or null. Nothing under it can be touched then. */
+  card: { id: string; untilMs: number } | null;
   /** Told once when fingers start to move a sticker, and once with where they left it. */
   onGrab: (id: string) => void;
   onPlace: (id: string, place: StickerPlace) => void;
@@ -35,7 +38,17 @@ type StickerGesture = {
  * All fingers on the video. One finger moves the sticker under it, or pulls the corner of the chosen
  * one. Two make it bigger and turn it. Everything until the fingers leave stays off the JS thread.
  */
-export function useStickerGesture({ frame, laid, sizes, chosen, onGrab, onPlace, onTap }: StickerGesture) {
+export function useStickerGesture({
+  frame,
+  laid,
+  sizes,
+  chosen,
+  playhead,
+  card,
+  onGrab,
+  onPlace,
+  onTap,
+}: StickerGesture) {
   const grab = useSharedValue<StickerGrab | null>(null);
   const start = useSharedValue(AT_REST);
   const touch = useSharedValue(NO_TOUCH);
@@ -48,6 +61,10 @@ export function useStickerGesture({ frame, laid, sizes, chosen, onGrab, onPlace,
     const placeOf = (id: string) => {
       'worklet';
       return laid.value.find((sticker) => sticker.id === id)?.place;
+    };
+    const isCardUp = () => {
+      'worklet';
+      return card !== null && playhead.value < card.untilMs;
     };
     const hold = (found: StickerGrab | null) => {
       'worklet';
@@ -85,6 +102,9 @@ export function useStickerGesture({ frame, laid, sizes, chosen, onGrab, onPlace,
     // Two fingers often land around a small sticker instead of on it. Then they mean the chosen one.
     const beginAround = (x: number, y: number) => {
       'worklet';
+      if (isCardUp()) {
+        return;
+      }
       const held = grab.value;
       const id = held?.id ?? chosen.value;
       if (id !== null && (!held || held.isCorner)) {
@@ -104,7 +124,7 @@ export function useStickerGesture({ frame, laid, sizes, chosen, onGrab, onPlace,
         from.value = { x, y };
         went.value = NOWHERE;
         before.value = NOWHERE;
-        hold(grabAt(frame, laid.value, sizes.value, chosen.value, { x, y }));
+        hold(isCardUp() ? null : grabAt(frame, laid.value, sizes.value, chosen.value, { x, y }));
       })
       .onUpdate(({ x, y, translationX, translationY }) => {
         went.value = { x: translationX, y: translationY };
@@ -124,9 +144,30 @@ export function useStickerGesture({ frame, laid, sizes, chosen, onGrab, onPlace,
     const tap = Gesture.Tap()
       .maxDistance(TAP_REACH)
       .onEnd(({ x, y }) => {
+        if (card && isCardUp()) {
+          runOnJS(onTap)(card.id);
+          return;
+        }
         const found = grabAt(frame, laid.value, sizes.value, chosen.value, { x, y });
         runOnJS(onTap)(found?.id ?? null);
       });
     return Gesture.Simultaneous(pan, pinch, turn, tap);
-  }, [frame, laid, sizes, chosen, onGrab, onPlace, onTap, grab, start, touch, from, went, before, hasMoved]);
+  }, [
+    frame,
+    laid,
+    sizes,
+    chosen,
+    playhead,
+    card,
+    onGrab,
+    onPlace,
+    onTap,
+    grab,
+    start,
+    touch,
+    from,
+    went,
+    before,
+    hasMoved,
+  ]);
 }

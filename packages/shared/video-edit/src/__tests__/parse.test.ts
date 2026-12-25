@@ -55,6 +55,12 @@ describe('parseVideoEdit', () => {
     expect(roundTrip(edit)).toEqual(edit);
   });
 
+  it('reads back a board before the video, with or without its length', () => {
+    const before = { ...saved, layers: [other(board, { show: 'before' })] };
+    const longer = { ...saved, layers: [other(board, { show: 'before', beforeMs: 3_000 })] };
+    expect([roundTrip(before), roundTrip(longer)]).toEqual([before, longer]);
+  });
+
   it('keeps one of ours in a version it does not know', () => {
     const layers = [{ ...board, version: 2, content: { anything: true } }];
     expect(roundTrip({ ...saved, layers })).toEqual({ ...saved, layers });
@@ -68,6 +74,10 @@ describe('parseVideoEdit', () => {
     ['a sticker of no size', { ...saved, layers: [other(board, at({ scale: 0 }))] }],
     ['a turn that is no number', { ...saved, layers: [other(board, at({ turn: null }))] }],
     ['a sticker that shows some other time', { ...saved, layers: [other(board, { show: 'middle' })] }],
+    ['anything but a board before the video', { ...saved, layers: [other(nameGrade, { show: 'before' })] }],
+    ['a board that stays too short', { ...saved, layers: [other(board, { show: 'before', beforeMs: 999 })] }],
+    ['a board that stays too long', { ...saved, layers: [other(board, { show: 'before', beforeMs: 5_001 })] }],
+    ['a board that stays a word', { ...saved, layers: [other(board, { beforeMs: '2000' })] }],
     ['no tries', { ...saved, layers: [other(attempts, { tries: 0 })] }],
     ['half a try', { ...saved, layers: [other(attempts, { tries: 1.5 })] }],
     ['no emoji', { ...saved, layers: [other(emoji, { emoji: '' })] }],

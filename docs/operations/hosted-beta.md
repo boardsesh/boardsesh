@@ -602,6 +602,14 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
 - **The board** is always on top, so nothing covers the climb. A video has at most one. There is none on a
   Spraywall, because that art is someone's own wall. Grade and angle have a line of their own, and get
   smaller before they would be cut.
+- **The board before the video** (#9186). "Before" is a time only the board has. It then fills the screen for 1, 2,
+  3 or 5 seconds, drawn as in the player by `BoardCard`, and the video and its sound start after it. The
+  sticker keeps its place for when it goes back on the video. Only `canOpenVideo()` offers it: a store build
+  that has the exporter but not `openWith` shows the other three times.
+  - The preview plays it on Stickers, Text and Layout. No player has footage for it, so `useCardClock` keeps the
+    time there. The playhead is in front of the trim meanwhile, from the start minus the card.
+  - It makes the copy longer: `drawnLength()`. A video of 59 to 60 seconds then no longer fits in Reels. Nothing
+    is cut off for that. The editor and Post say to trim it, and On its way offers the video without it.
 - **An untouched first sticker** is not drawn into the video. It goes to Instagram as a sticker that can still
   be moved there, as before. `onTopOf()` decides that. A Spraywall, a draft and a hidden climb have no sticker
   on Instagram, so there even an untouched name and grade is drawn in.
@@ -618,7 +626,9 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
   the screen. Cancel, closing the screen and another account all stop the work and take its files.
 - **Reading an old edit.** An edit from before the editor has no layers and no layout, and reads as it did.
   `parseVideoEdit()` refuses one with a sticker or a layout it can't make sense of. A layer that a newer
-  version wrote is kept as it is, and drawing it fails rather than leaving it out.
+  version wrote is kept as it is, and drawing it fails rather than leaving it out. No sticker is ever stored
+  today: the queue has the clean edit, and the editor's own is only in memory. A bundle from before "Before"
+  would refuse such an edit, not draw it without the board.
 
 Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the footage:
 `vp run mobile:ios-shots -- --story video-editor--several`.

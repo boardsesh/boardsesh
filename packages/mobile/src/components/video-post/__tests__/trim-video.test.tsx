@@ -139,7 +139,7 @@ describe('EditPanel', () => {
   function Panel({ clipMs = CLIP_MS, onEdit = null }: { clipMs?: number; onEdit?: (() => void) | null }) {
     const editor = useVideoEdit(clipMs, onShow);
     const playhead = { value: 0 } as never;
-    const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: onShow };
+    const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: onShow, showCard: () => {} };
     return <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={() => null} onEdit={onEdit} />;
   }
   const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));

@@ -57,6 +57,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   isVideoCutAvailable: () => false,
   isVideoEditAvailable: () => false,
+  isVideoOpeningAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
@@ -337,7 +338,6 @@ describe('Post', () => {
     unmount();
     await settled();
     expect(phone.released).toEqual([['try.mov', 1, false]]);
-    // The draft is gone with it.
     openScreen();
     expect(onClose).toHaveBeenCalledOnce();
   });

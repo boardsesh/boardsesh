@@ -288,12 +288,43 @@ describe('the queue', () => {
     expect(server.climbVideoReports.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'next', 'next']);
   });
 
+  it('goes on to the next page once every video on this one was answered', async () => {
+    server.climbVideoReports.mockResolvedValueOnce(pageOf([inQueue()], 'next'));
+    await open();
+    const next = onItsWay<object>();
+    server.climbVideoReports.mockReturnValueOnce(next.answer);
+    await decideOn(0, 'Put it back up');
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(text()).not.toContain('No videos waiting');
+    await next.arrive(pageOf([inQueue({ video: { id: 'video-2' } })]));
+    expect(screen.getAllByRole('button', { name: 'watch' })).toHaveLength(1);
+    expect(server.climbVideoReports.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'next']);
+  });
+
+  it('is asked for again with who can’t post on a pull', async () => {
+    await open();
+    await tap('pull');
+    expect(server.climbVideoReports).toHaveBeenCalledTimes(2);
+    expect(server.climbVideoPostingStops).toHaveBeenCalledTimes(2);
+  });
+
   it('can be asked for again when it did not load', async () => {
     server.climbVideoReports.mockRejectedValueOnce(new Error('broken'));
     await open();
     expect(text()).toContain('The reports didn’t load.');
     await tap('Try again');
     expect(screen.getByRole('button', { name: 'watch' })).toBeDefined();
+  });
+
+  it('does not wait for who can’t post when it is asked for again', async () => {
+    server.climbVideoReports.mockRejectedValueOnce(new Error('broken'));
+    server.climbVideoPostingStops.mockReturnValue(onItsWay().answer);
+    await open();
+    await tap('Try again');
+    expect(screen.getByRole('button', { name: 'watch' })).toBeDefined();
+    await tap('pull');
+    await tap('pull');
+    expect(server.climbVideoReports).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -338,14 +369,16 @@ describe('climbers who can’t post', () => {
       stopped = stopped.filter(({ climber }) => climber.id !== id);
       return true;
     });
-    const listed = () => screen.getAllByRole('button', { name: /^Let Climber \d+ post$/ }).length;
+    // By label: to look for a role, every row is measured, and that is slow with this many.
+    const listed = () => screen.getAllByLabelText(/^Let Climber \d+ post$/).length;
     await open();
     expect(listed()).toBe(25);
-    await tap('Let Climber 3 post');
+    fireEvent.click(screen.getByLabelText('Let Climber 3 post'));
+    await settled();
     expect(listed()).toBe(24);
     await tap('Show more');
     expect(listed()).toBe(29);
-    expect(screen.getByRole('button', { name: 'Let Climber 25 post' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.getByLabelText('Let Climber 25 post')).toBeTruthy();
+    expect(text()).not.toContain('Show more');
   });
 });

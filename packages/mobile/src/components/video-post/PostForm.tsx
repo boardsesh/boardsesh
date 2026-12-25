@@ -93,6 +93,7 @@ export function PostForm({
           'old-app': t('sent.oldApp'),
           'too-short': reel.hasStickers ? t('editor.tooShort') : t('sent.tooShort'),
           'too-long': t('post.tooLong'),
+          'too-long-with-board': t('post.tooLongWithBoard'),
         }[obstacle];
   const line = climbLine({ ...climb, difficulty }, formatGrade, t);
   return (

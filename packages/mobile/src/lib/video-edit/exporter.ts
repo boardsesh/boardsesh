@@ -4,6 +4,7 @@ import type { Drawing } from '@boardsesh/video-edit';
 import {
   cutVideo,
   isVideoEditAvailable,
+  isVideoOpeningAvailable,
   snapshotView,
   type VideoCutOptions,
   type VideoCutRequest,
@@ -17,19 +18,30 @@ import {
  */
 export const canDrawOnVideo = (): boolean => isVideoEditAvailable();
 
+/**
+ * Whether it can also put a picture before the video. A build that draws stickers but doesn't know this
+ * gets this code too, so the board can't go before the video there.
+ */
+export const canOpenVideo = (): boolean => isVideoOpeningAvailable();
+
 /** A PNG of one view, this many pixels wide. The caller deletes it. */
 export const takePicture = (view: RefObject<ViewInstance | null>, width: number): Promise<ViewSnapshot> =>
   snapshotView(view, { width });
 
 /** The kept part of a clip with everything on it. The caller deletes it. */
 export const cutWithDrawing = (
-  request: Omit<VideoCutRequest, 'frame' | 'layers'>,
-  { frame, layers }: Drawing,
+  request: Omit<VideoCutRequest, 'frame' | 'layers' | 'opening'>,
+  { frame, layers, opening }: Drawing,
   /** The picture of each sticker, by its id. */
   pictures: Readonly<Record<string, string>>,
   options: VideoCutOptions,
 ): Promise<VideoCutResult> =>
   cutVideo(
-    { ...request, frame, layers: layers.map(({ id, ...layer }) => ({ ...layer, imageUri: pictures[id] })) },
+    {
+      ...request,
+      frame,
+      layers: layers.map(({ id, ...layer }) => ({ ...layer, imageUri: pictures[id] })),
+      ...(opening && { opening: { imageUri: pictures[opening.id], seconds: opening.seconds } }),
+    },
     options,
   );

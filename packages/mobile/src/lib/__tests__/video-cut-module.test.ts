@@ -337,6 +337,60 @@ describe('a frame and layers', () => {
     await expect(cutVideo({ ...request, layers: [...twenty, layer] })).rejects.toMatchObject({ code: 'ERR_LAYER' });
   });
 
+  describe('with a picture before the video', () => {
+    const opening = { imageUri: 'file:///cache/card.png', seconds: 2 };
+    function createOpener() {
+      const native = createEditor();
+      return { ...native, module: { ...native.module, openWith: vi.fn((..._given: unknown[]) => {}) } };
+    }
+
+    it('set it on the reserved cut before the edit starts, with the same edit call as ever', async () => {
+      const { module, running } = createOpener();
+      const { cutVideo, isVideoOpeningAvailable } = await load(module);
+      expect(isVideoOpeningAvailable()).toBe(true);
+      const cut = cutVideo({ ...request, layers: [layer], opening });
+      expect(module.openWith.mock.calls).toEqual([['cut-1', opening.imageUri, 2]]);
+      expect(module.openWith.mock.invocationCallOrder[0]).toBeLessThan(module.edit.mock.invocationCallOrder[0]);
+      expect(module.edit).toHaveBeenCalledWith('cut-1', request.sourceUri, 1, 3, false, null, [layer]);
+      running.get('cut-1')?.finish(written);
+      await expect(cut).resolves.toEqual(written);
+    });
+
+    it('are an edit even when there is nothing else to draw', async () => {
+      const { module } = createOpener();
+      const { cutVideo } = await load(module);
+      void cutVideo({ ...request, opening });
+      expect(module.edit).toHaveBeenCalledWith('cut-1', request.sourceUri, 1, 3, false, null, []);
+      expect(module.cut).not.toHaveBeenCalled();
+    });
+
+    it('stay away from an edit that has none', async () => {
+      const { module } = createOpener();
+      const { cutVideo } = await load(module);
+      void cutVideo({ ...request, layers: [layer] });
+      expect(module.openWith).not.toHaveBeenCalled();
+    });
+
+    it('are refused by a build that only knows stickers, never left out', async () => {
+      const { module } = createEditor();
+      const { cutVideo, isVideoEditAvailable, isVideoOpeningAvailable } = await load(module);
+      expect([isVideoEditAvailable(), isVideoOpeningAvailable()]).toEqual([true, false]);
+      await expect(cutVideo({ ...request, layers: [layer], opening })).rejects.toMatchObject({
+        code: 'ERR_UNAVAILABLE',
+      });
+      expect(module.reserveCut).not.toHaveBeenCalled();
+    });
+
+    it.each([0, -1, 10.1, Number.NaN])('refuse a length of %s', async (seconds) => {
+      const { module } = createOpener();
+      const { cutVideo } = await load(module);
+      await expect(cutVideo({ ...request, opening: { ...opening, seconds } })).rejects.toMatchObject({
+        code: 'ERR_LAYER',
+      });
+      expect(module.reserveCut).not.toHaveBeenCalled();
+    });
+  });
+
   it.each(['ERR_FRAME', 'ERR_LAYER'])('pass %s through', async (code) => {
     const native = createEditor();
     const { cutVideo } = await load(native.module);

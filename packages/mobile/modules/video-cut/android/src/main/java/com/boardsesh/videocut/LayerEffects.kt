@@ -20,16 +20,16 @@ import androidx.media3.effect.GlShaderProgram
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.PassthroughShaderProgram
-import kotlin.math.abs
 import kotlin.math.max
 
 /** All that happens to the picture, in order. Fails when `edit` has layers and there is no overlay to draw them. */
 internal fun videoEffects(
-    edit: VideoEdit, clip: VideoClip, overlay: LayerOverlay? = null, repeats: List<RepeatedFrame> = emptyList()
+    edit: VideoEdit, clip: VideoClip, overlay: LayerOverlay? = null, repeats: List<RepeatedFrame> = emptyList(),
+    opening: OpeningTiming? = null
 ): List<Effect> {
     val fit = edit.frame?.let { FrameFit(it, clip) } ?: FitCutSize
-    if (edit.layers.isEmpty()) return listOf(fit)
-    val repeat = if (repeats.isEmpty()) null else RepeatFrames(repeats)
+    if (edit.drawn().isEmpty()) return listOf(fit)
+    val repeat = if (repeats.isEmpty() && opening == null) null else RepeatFrames(repeats, opening)
     return listOfNotNull(fit, repeat, OverlayEffect(listOf(checkNotNull(overlay) { "Nothing draws the layers" })))
 }
 
@@ -59,13 +59,19 @@ internal class FrameFit(private val frame: VideoFrame, private val clip: VideoCl
     }
 }
 
-/** Sends some frames on a second time, for the layers to change on. It draws nothing itself. */
-internal class RepeatFrames(private val repeats: List<RepeatedFrame>) : GlEffect {
+/**
+ * Sends some frames on a second time, for the layers to change on. Before an opening it also sends the
+ * first one on until the opening is over, and all others that much later. It draws nothing itself.
+ */
+internal class RepeatFrames(
+    private val repeats: List<RepeatedFrame>, private val opening: OpeningTiming? = null
+) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = object : PassthroughShaderProgram() {
         private var output: GlShaderProgram.OutputListener? = null
 
         /** How often the frame still has to come back before the clip's next one may take its place. */
         private var inUse = 0
+        private var isFirst = true
 
         override fun setOutputListener(outputListener: GlShaderProgram.OutputListener) {
             super.setOutputListener(outputListener)
@@ -73,10 +79,11 @@ internal class RepeatFrames(private val repeats: List<RepeatedFrame>) : GlEffect
         }
 
         override fun queueInputFrame(provider: GlObjectsProvider, texture: GlTextureInfo, presentationTimeUs: Long) {
-            val again = repeats.filter { abs(it.frameUs - presentationTimeUs) < SAME_FRAME_US }
-            inUse = again.size
-            super.queueInputFrame(provider, texture, presentationTimeUs)
-            again.forEach { output?.onOutputFrameAvailable(texture, it.atUs) }
+            val times = frameTimes(presentationTimeUs, isFirst, repeats, opening)
+            isFirst = false
+            inUse = times.size - 1
+            super.queueInputFrame(provider, texture, times.first())
+            times.drop(1).forEach { output?.onOutputFrameAvailable(texture, it) }
         }
 
         override fun releaseOutputFrame(outputTexture: GlTextureInfo) {
@@ -85,6 +92,7 @@ internal class RepeatFrames(private val repeats: List<RepeatedFrame>) : GlEffect
 
         override fun flush() {
             inUse = 0
+            isFirst = true
             super.flush()
         }
     }
@@ -92,7 +100,8 @@ internal class RepeatFrames(private val repeats: List<RepeatedFrame>) : GlEffect
 
 /**
  * The layers as one picture over the whole frame, pixel on pixel. media3 calls this on its own
- * thread with times that count from where Transformer starts to read, `leadUs` before the cut.
+ * thread with times that count from where Transformer starts to read, `leadUs` before the cut. With an
+ * opening they are those of the finished file, and there is no lead.
  */
 internal class LayerOverlay(private val painter: LayerPainter, private val leadUs: Long) : BitmapOverlay() {
     private var picture: Bitmap? = null

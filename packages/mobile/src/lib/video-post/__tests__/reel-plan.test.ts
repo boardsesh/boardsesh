@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import { changeSticker, newSticker, type VideoEdit } from '@boardsesh/video-edit';
 import { reelPlan } from '../reel-plan';
 
 const MB = 1024 * 1024;
@@ -53,5 +53,19 @@ describe('what Instagram gets', () => {
   it('can not be the whole of a long video', () => {
     expect(plan(edit(0, 60_000), { clipMs: 90_000 }).fit).toBe('too-long');
     expect(plan(edit(0, 60_000), { clipMs: 90_000, canCut: true })).toMatchObject({ cut: true, fit: 'ok' });
+  });
+
+  it('counts the board before the video, which only a drawn copy has', () => {
+    const withBoard = (keptMs: number, beforeMs: number) => {
+      const plain = { ...edit(0, keptMs), layers: [newSticker('board', { kind: 'board' })] };
+      return changeSticker(plain, 'board', { show: 'before', beforeMs });
+    };
+    const drawn = { canCut: true, isDrawn: true, clipMs: 90_000 };
+    expect(plan(withBoard(60_000, 1_000), drawn).fit).toBe('too-long-with-board');
+    expect(plan(withBoard(59_000, 1_000), drawn).fit).toBe('ok');
+    expect(plan(withBoard(2_000, 1_000), drawn).fit).toBe('ok');
+    // Without the stickers it is the video alone.
+    expect(plan(withBoard(60_000, 1_000), { canCut: true, clipMs: 90_000 }).fit).toBe('ok');
+    expect(plan(withBoard(2_000, 1_000), { canCut: true, clipMs: 90_000 }).fit).toBe('too-short');
   });
 });
