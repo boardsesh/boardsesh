@@ -37,7 +37,8 @@ back out. Keep it that way.
   named after the buttons this climber has. After a send, Add video is the main button of the two. After
   a try, Compare tries is.
 - **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
-  with that reel when its videos are still on the phone, and the sheet below when not.
+  with that reel when its videos are still on the phone, and the sheet below when not. Under it is
+  [Report this link](beta-link-reports.md#sending-one), which TikTok cards have too.
 - **Compare in the player** of a video that was posted here, on its right.
 - **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
   gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
@@ -84,7 +85,7 @@ guideline 5.2.3 bars apps that save media from another service without its permi
 Download on many public reels, but not all: the poster can turn it off, and it is only in the Instagram
 app, not on its website. We can't tell which it is, so the sheet names both and blames nobody.
 
-Only Instagram reels get the ⋯. TikTok has a save button of its own, so it could follow.
+Only Instagram reels can be compared. TikTok has a save button of its own, so it could follow.
 
 - `CompareReelHost` holds the sheet, so it is still there when the climber comes back from Instagram.
   It wraps the whole player: the shelf goes away while another climb settles, and the crew can put one

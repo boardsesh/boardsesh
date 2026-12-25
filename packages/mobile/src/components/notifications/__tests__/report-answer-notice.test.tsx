@@ -145,6 +145,9 @@ describe('the answer to a report about a link', () => {
     async (type) => {
       await tap(notice(type));
       expect([app.climbs, app.read]).toEqual([[], ['group-1']]);
+      // The climb is gone or closed to them. The server still says which one it was.
+      await tap(notice(type, { ...ON_A_CLIMB, climbName: null, climbLayoutId: null, climbAngle: null }));
+      expect(app.climbs).toEqual([]);
       await tap(notice(type, ON_A_CLIMB));
       expect(app.climbs).toEqual(['climb-1']);
       expect(server.betaLinkTakenOffReason).not.toHaveBeenCalled();

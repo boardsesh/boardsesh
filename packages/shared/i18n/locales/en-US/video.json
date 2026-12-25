@@ -483,10 +483,19 @@
     "failed": "Your report didn’t go through. Try again."
   },
   "linkReport": {
+    "action": "Report this link",
+    "title": "Report link",
+    "more": "More about this video",
     "reason": {
       "spam": "Spam or ads"
     },
-    "wasSpam": "It’s spam or an ad."
+    "whoSees": "The Boardsesh team checks it, and nobody else learns it was you. On {{site}} it stays up either way.",
+    "sent": "Thanks. You won’t see this link again.",
+    "sentThisClimb": "Thanks. You won’t see this link on this climb again.",
+    "wasGone": "This link is already gone.",
+    "wasSpam": "It’s spam or an ad.",
+    "takenOff": "We took this video off Boardsesh, so it can’t go on a climb.",
+    "notThisClimb": "This video doesn’t show this climb. Add it to the climb it shows."
   },
   "rules": {
     "title": "Before you post",
