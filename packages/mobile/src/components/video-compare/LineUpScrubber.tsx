@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playheadForBoth } from '@boardsesh/video-compare';
 import { CompareScrubber } from './CompareScrubber';
@@ -13,8 +13,25 @@ export function LineUpScrubber({
   lineUp: Pick<LineUp, 'at' | 'course' | 'clashes' | 'playhead' | 'seekBoth' | 'onHold'>;
 }) {
   const { t } = useTranslation('video');
-  const grab = useCallback(() => onHold.both(true), [onHold]);
-  const release = useCallback(() => onHold.both(false), [onHold]);
+  const sought = useRef<number | null>(null);
+  const seek = useCallback(
+    (to: number) => {
+      sought.current = to;
+      seekBoth(to);
+    },
+    [seekBoth],
+  );
+  const grab = useCallback(() => {
+    sought.current = null;
+    onHold.both(true);
+  }, [onHold]);
+  const release = useCallback(() => {
+    onHold.both(false);
+    // Again: on iOS a held player skips a seek to where the last drag took it.
+    if (sought.current !== null) {
+      seekBoth(sought.current);
+    }
+  }, [onHold, seekBoth]);
   const spoken = useSpokenPlace(course.dots, formatClock);
   return (
     <CompareScrubber
@@ -24,7 +41,7 @@ export function LineUpScrubber({
       loop={null}
       elapsed={playheadForBoth(course.timeline, at)}
       onGrab={grab}
-      onSeek={seekBoth}
+      onSeek={seek}
       onRelease={release}
       accessibilityLabel={t('lineUp.bothVideos')}
       clashes={clashes}

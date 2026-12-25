@@ -15,6 +15,8 @@ type TileStills = {
   count: number;
   /** How much of the video one tile stands for. */
   tileSeconds: number;
+  /** The last moment there is a frame. The middle of the last tile can be past it. */
+  last: number;
   height: number;
   /** The tile under the line. */
   middle: number;
@@ -25,7 +27,7 @@ type TileStills = {
 };
 
 /** A still for every tile around the line, the nearest first, arriving one by one. */
-export function useTileStills({ player, count, tileSeconds, height, middle, reach, paused }: TileStills): Stills {
+export function useTileStills({ player, count, tileSeconds, last, height, middle, reach, paused }: TileStills): Stills {
   // A new map for every still. One that changes in place looks the same to what draws it.
   const [read, setRead] = useState({ player, stills: kept.get(player) ?? NONE });
   useEffect(() => {
@@ -50,7 +52,10 @@ export function useTileStills({ player, count, tileSeconds, height, middle, reac
           continue;
         }
         const [still] = await player
-          .generateThumbnailsAsync([(index + 0.5) * tileSeconds], { maxWidth: size * 2, maxHeight: size })
+          .generateThumbnailsAsync([Math.min(last, (index + 0.5) * tileSeconds)], {
+            maxWidth: size * 2,
+            maxHeight: size,
+          })
           .catch(() => []);
         failures = still ? 0 : failures + 1;
         // Also when the line has moved on since: it is there now.
@@ -64,6 +69,6 @@ export function useTileStills({ player, count, tileSeconds, height, middle, reac
     return () => {
       current = false;
     };
-  }, [player, count, tileSeconds, height, middle, reach, paused]);
+  }, [player, count, tileSeconds, last, height, middle, reach, paused]);
   return read.player === player ? read.stills : (kept.get(player) ?? NONE);
 }

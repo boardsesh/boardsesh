@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Handlers = Record<string, (event: Partial<Record<string, number>>) => void>;
 type Coast = { velocity: number; clamp: [number, number]; done: (finished: boolean) => void };
-const { fingers, coast, phone } = vi.hoisted(() => ({
+const { fingers, coast, phone, late } = vi.hoisted(() => ({
   fingers: {} as Record<'pan' | 'tap', Handlers>,
   coast: { last: null as Coast | null },
   phone: { stillness: false },
+  /** What the gestures said to the rest of the app, while a test holds that up. */
+  late: { calls: null as (() => void)[] | null },
 }));
 
 vi.mock('react-native-gesture-handler', () => {
@@ -30,6 +32,10 @@ vi.mock('react-native-gesture-handler', () => {
 });
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('./fake-reanimated')).reanimated,
+  runOnJS:
+    <Given extends unknown[]>(callback: (...given: Given) => void) =>
+    (...given: Given) =>
+      late.calls ? late.calls.push(() => callback(...given)) : callback(...given),
   cancelAnimation: () => {
     coast.last?.done(false);
     coast.last = null;
@@ -52,13 +58,18 @@ const FRAME = 0.1;
 const mid = (at: number) => expect.closeTo(at + FRAME / 2, 5);
 
 function strip(first = 10) {
-  const seen = { at: first, stops: 0 };
+  const seen = { at: first };
+  const hears = { stopAt: (_at: number) => {} };
+  const onStrip = (stopAt: (at: number) => void) => {
+    hears.stopAt = stopAt;
+    return () => {};
+  };
   const onSeek = vi.fn<(to: number) => void>();
   const onHold = vi.fn<(isHeld: boolean) => void>();
   const onMark = vi.fn<(index: number) => void>();
   const marks = [10, 12];
   const { result, rerender, unmount } = renderHook(() =>
-    useStripPan({ ...seen, width: 300, last: 19.9, frame: FRAME, marks, onMark, onSeek, onHold }),
+    useStripPan({ ...seen, width: 300, last: 19.9, frame: FRAME, marks, onStrip, onMark, onSeek, onHold }),
   );
   const { spot } = result.current;
   /** The strip looks at where it is once a frame. */
@@ -82,13 +93,23 @@ function strip(first = 10) {
     fingers.pan.onFinalize({});
     drawn();
   };
-  return { result, spot, onSeek, onHold, onMark, update, drag, lift, drawn, unmount };
+  return { result, spot, hears, onSeek, onHold, onMark, update, drag, lift, drawn, unmount };
+}
+/** Everything the gestures say from now on arrives when this is called. */
+function heldUp() {
+  const calls: (() => void)[] = [];
+  late.calls = calls;
+  return () => {
+    late.calls = null;
+    calls.forEach((call) => call());
+  };
 }
 const seeks = (onSeek: { mock: { calls: number[][] } }) => onSeek.mock.calls.map(([to]) => to);
 
 beforeEach(() => {
   vi.useFakeTimers();
   coast.last = null;
+  late.calls = null;
   phone.stillness = false;
 });
 afterEach(() => {
@@ -180,17 +201,20 @@ describe('a flick', () => {
   });
 
   it('ends when something else moves the video, and keeps quiet after that', () => {
-    const { spot, onSeek, onHold, update, drag, lift } = strip();
-    drag(-64);
+    const { spot, hears, onSeek, onHold, drag, lift } = strip();
+    drag(-16, -64);
     lift(-600);
     onSeek.mockClear();
     spot.value = 13 * SECOND;
-    update({ at: 5, stops: 1 });
+    // A seek is waiting, and the last moment of the coast is on its way.
+    const arrive = heldUp();
+    coast.last?.done(true);
+    hears.stopAt(5);
     expect(spot.value).toBe(5 * SECOND);
     expect(onHold).toHaveBeenLastCalledWith(false);
+    arrive();
     vi.advanceTimersByTime(1000);
     expect(onSeek).not.toHaveBeenCalled();
-    expect(coast.last).toBeNull();
   });
 
   it('gives way to an arrow', () => {
@@ -201,6 +225,49 @@ describe('a flick', () => {
     expect(onSeek).toHaveBeenLastCalledWith(11.5);
     expect(spot.value).toBe(11.5 * SECOND);
     expect(onHold).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe('a drag the app hears of late', () => {
+  it('goes on when the last one is still being drawn', () => {
+    const { spot, onHold, update, drag, lift } = strip();
+    const arrive = heldUp();
+    drag(-4);
+    update({ at: 10.05 });
+    fingers.pan.onUpdate({ translationX: -64 });
+    expect(spot.value).toBe(11 * SECOND);
+    arrive();
+    lift();
+    expect(onHold.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('lets go when something else took over before that', () => {
+    const { hears, onHold, drag, lift } = strip();
+    const arrive = heldUp();
+    drag(-64);
+    hears.stopAt(5);
+    lift();
+    arrive();
+    expect(onHold.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('lets go when something else took over while it coasted', () => {
+    const { hears, onHold, drag, lift } = strip();
+    const arrive = heldUp();
+    drag(-64);
+    lift(-600);
+    hears.stopAt(5);
+    // On the next frame, like the real one.
+    coast.last?.done(false);
+    arrive();
+    expect(onHold.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('lets go before the last seek, which a held player can skip', () => {
+    const { onSeek, onHold, drag, lift } = strip();
+    drag(-64);
+    lift();
+    expect(onHold.mock.invocationCallOrder.at(-1)).toBeLessThan(onSeek.mock.invocationCallOrder.at(-1) ?? 0);
   });
 });
 

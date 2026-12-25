@@ -12,7 +12,8 @@ export function frameSecondsOf(player: { videoTrack?: { frameRate: number | null
 
 /**
  * The middle of the frame that is on screen at a moment. Stopping there changes
- * nothing to see, and a rounding error can't land on the frame before.
+ * nothing to see, and a rounding error can't land on the frame before. Android
+ * shows the frame that starts next, in both videos alike.
  */
 export function onFrame(at: number, frame: number): number {
   'worklet';

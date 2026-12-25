@@ -177,7 +177,7 @@ export function CompareTogether({
             moves={lineUp.moves}
             clashes={lineUp.clashes}
             isHeld={lineUp.isHeld}
-            stops={lineUp.stops}
+            onStrip={lineUp.onStrip}
             seek={lineUp.seek}
             goToMove={lineUp.goToMove}
             onHold={lineUp.onHold}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { HIGH, LOW, MOVES, spots, start } from './line-up-harness';
 import { act } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LinedUpMove } from '@boardsesh/video-compare';
 import { FRAME_SECONDS } from '../frames';
 import { newest } from './fake-video';
@@ -163,19 +163,38 @@ describe('a video under a finger', () => {
     expect(result.current.synced.view.phase).toBe('running');
   });
 
-  it('gives its strip up when anything else decides where it is', () => {
+  it('gives its strip up at once when anything else decides where it is', () => {
     const { open, lineUp, stopOn, save } = start(MOVES);
     open();
-    const { stops } = lineUp();
-    stopOn(7);
-    expect(lineUp().stops).toBe(stops);
+    const stopAt = vi.fn<(at: number) => void>();
+    const forget = lineUp().onStrip.b(stopAt);
+    stopOn(7, 8);
+    expect(stopAt).not.toHaveBeenCalled();
     save();
-    expect(lineUp().stops).toBe(stops + 1);
+    expect(stopAt).toHaveBeenLastCalledWith(8);
+    act(() => {
+      lineUp().goToMove(0);
+      // Not with the next drawing. A coasting strip would seek again before that.
+      expect(stopAt).toHaveBeenLastCalledWith(5);
+    });
     act(() => lineUp().seekBoth(15));
     act(() => lineUp().goToMove(0));
     act(() => lineUp().remove());
     act(() => lineUp().undo());
-    expect(lineUp().stops).toBe(stops + 5);
+    expect(stopAt).toHaveBeenCalledTimes(6);
+    forget();
+    act(() => lineUp().goToMove(0));
+    expect(stopAt).toHaveBeenCalledTimes(6);
+  });
+
+  it('goes back to the frame that was lined up when it had just coasted on', () => {
+    const { result, open, stopOn, save } = start(MOVES);
+    open();
+    stopOn(7, 8);
+    newest('theirs.mp4').currentTime = 8.1;
+    save();
+    expect(result.current.moves[1].at).toEqual({ a: 7, b: 8 });
+    expect(spots()).toEqual([7, 8]);
   });
 });
 

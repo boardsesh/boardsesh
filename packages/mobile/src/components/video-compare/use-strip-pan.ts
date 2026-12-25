@@ -3,6 +3,7 @@ import { Gesture } from 'react-native-gesture-handler';
 import {
   cancelAnimation,
   runOnJS,
+  runOnUI,
   useAnimatedReaction,
   useSharedValue,
   withDecay,
@@ -33,8 +34,8 @@ type StripPan = {
   width: number;
   /** Where the video is, for whenever no finger is ahead of it. */
   at: number;
-  /** Something other than this strip moved the video, or used where it is. It ends a drag. */
-  stops: number;
+  /** Hears how to stop this strip, for when something else moves the video or uses where it is. */
+  onStrip: (stopAt: (at: number) => void) => () => void;
   last: number;
   frame: number;
   marks: readonly number[];
@@ -47,7 +48,7 @@ type StripPan = {
  * Pulls a strip along under a fixed line. A touch never moves it by itself, a
  * flick lets it coast, and it always comes to rest on a frame.
  */
-export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSeek, onHold }: StripPan): {
+export function useStripPan({ width, at, onStrip, last, frame, marks, onMark, onSeek, onHold }: StripPan): {
   gesture: ReturnType<typeof Gesture.Race>;
   /** Points of strip that have passed the line. */
   spot: SharedValue<number>;
@@ -108,8 +109,9 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
   const rest = useCallback(
     (to: number) => {
       if (isMoving.current) {
-        onSeek(to);
+        // In this order: on iOS a held player skips a seek to where the last drag took it.
         letGo();
+        onSeek(to);
       }
     },
     [onSeek, letGo],
@@ -118,7 +120,7 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
     (to: number) => {
       letGo();
       phase.value = STILL;
-      cancelAnimation(spot);
+      // Ends a coast as well.
       spot.value = to * SECOND;
     },
     [letGo, phase, spot],
@@ -131,14 +133,20 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
     [stopAt, onSeek],
   );
 
-  const heard = useRef(stops);
+  useEffect(() => onStrip(stopAt), [onStrip, stopAt]);
   useEffect(() => {
     // Under a finger the strip is already ahead of its own seeks.
-    if (!isMoving.current || heard.current !== stops) {
-      heard.current = stops;
-      stopAt(at);
+    if (isMoving.current) {
+      return;
     }
-  }, [at, stops, stopAt]);
+    runOnUI((to: number) => {
+      'worklet';
+      // A new drag is known here first.
+      if (phase.value === STILL) {
+        spot.value = to;
+      }
+    })(at * SECOND);
+  }, [at, phase, spot]);
   useEffect(
     () => () => {
       forget();
@@ -200,6 +208,8 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
             (finished?: boolean) => {
               if (finished && phase.value === COASTING) {
                 settle();
+              } else if (phase.value === STILL) {
+                runOnJS(letGo)();
               }
             },
           );
@@ -209,6 +219,9 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
       .onFinalize(() => {
         if (phase.value === HELD || phase.value === CAUGHT) {
           settle();
+        } else if (phase.value === STILL) {
+          // Something else took over, maybe before this drag was heard of.
+          runOnJS(letGo)();
         }
       });
     const tap = Gesture.Tap().onEnd(({ x, y }) => {
@@ -221,7 +234,7 @@ export function useStripPan({ width, at, stops, last, frame, marks, onMark, onSe
       }
     });
     return Gesture.Race(drag, tap);
-  }, [width, last, frame, marks, still, onMark, grab, rest, spot, phase, from, caught]);
+  }, [width, last, frame, marks, still, onMark, grab, letGo, rest, spot, phase, from, caught]);
 
   return { gesture, spot, goTo };
 }

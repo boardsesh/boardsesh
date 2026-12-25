@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { runOnJS, useAnimatedReaction, type SharedValue } from 'react-native-reanimated';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import { storyColors } from '../story-player/story-palette';
+import { lastFrameOf } from './frames';
 import { STRIP_HEIGHT } from './StripStills';
 import { SECOND } from './use-strip-pan';
 import { useTileStills } from './use-tile-stills';
@@ -11,7 +12,7 @@ import { useTileStills } from './use-tile-stills';
 /** A very narrow video would otherwise need hundreds of stills. */
 const NARROWEST = 24;
 /** Points of strip to read stills for on either side of the line. */
-const READ_AROUND = 1800;
+const READ_AROUND = 900;
 /** Between tiles, so a strip can be seen moving before its stills are there. */
 const GAP = 1;
 /** Half strips drawn on either side of the line. One is on screen, the rest is there before a flick is. */
@@ -57,6 +58,7 @@ export const StripTiles = memo(function StripTiles({
     player,
     count,
     tileSeconds: tileWidth / SECOND,
+    last: lastFrameOf(seconds),
     height: STRIP_HEIGHT,
     middle: tileAt(near * half),
     reach: Math.ceil(READ_AROUND / tileWidth),

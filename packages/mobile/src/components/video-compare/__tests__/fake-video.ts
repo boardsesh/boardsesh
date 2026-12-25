@@ -11,16 +11,32 @@ const uriOf = (source: Source) => (typeof source === 'string' ? source : source.
 class FakePlayer {
   status = 'loading';
   duration = 0;
-  currentTime = 0;
   playing = false;
   playbackRate = 1;
   muted = false;
   scrubbingModeOptions = { scrubbingModeEnabled: false };
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
+  private at = 0;
+  private chasing = 0;
   private readonly listeners = new Map<string, Set<Listener>>();
 
   constructor(public source: Source) {
     players.push(this);
+  }
+
+  get currentTime() {
+    return this.at;
+  }
+
+  /** Like the seeker on iOS, which skips a second seek in a row to one moment while scrubbing. */
+  set currentTime(to: number) {
+    if (this.scrubbingModeOptions.scrubbingModeEnabled) {
+      if (to === this.chasing) {
+        return;
+      }
+      this.chasing = to;
+    }
+    this.at = to;
   }
 
   get heard() {

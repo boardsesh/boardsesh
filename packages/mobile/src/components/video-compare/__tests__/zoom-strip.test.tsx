@@ -100,7 +100,7 @@ async function show(at: number, pins: readonly number[] = [], seconds = 20) {
       aspect={1}
       flipped={false}
       at={moment}
-      stops={0}
+      onStrip={() => () => {}}
       isHeld={false}
       pins={pins}
       clashes={[]}
@@ -207,6 +207,7 @@ describe('the stills around the line', () => {
     player,
     count: 20,
     tileSeconds: 1,
+    last: 19.9,
     height: 56,
     middle: 5,
     reach: 2,
@@ -229,6 +230,13 @@ describe('the stills around the line', () => {
       await act(async () => waiting[next]([still(next)]));
     }
     expect(asked(generateThumbnailsAsync)).toEqual([5.5, 6.5, 4.5, 7.5, 3.5]);
+  });
+
+  it('ends with one of the last frame, not of a moment past it', async () => {
+    const { player, generateThumbnailsAsync } = fakePlayer();
+    renderHook(() => useTileStills(reading(player, { middle: 19, reach: 1, last: 19.2 })));
+    await act(async () => {});
+    expect(asked(generateThumbnailsAsync)).toEqual([19.2, 18.5]);
   });
 
   it('wait while a finger drags, then go on around the new place', async () => {

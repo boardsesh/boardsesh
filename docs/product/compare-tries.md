@@ -147,10 +147,12 @@ and a tap on a number goes there.
   frame of most videos. A drag goes on from where the strip is, so a touch never moves the video by itself. It
   comes to rest in the middle of the frame on screen, where a rounding error can't show the one before. The
   arrows step by the length of a frame in that file, or 1/30 s when it doesn't say.
-- **Anything else that decides where a video is ends a drag or a coast** (`stops`). Without that, "Line up here"
-  tapped while a strip still coasts would leave the spot it just saved.
+- **Anything else that decides where a video is ends a drag or a coast** (`onStrip`, `stopStrips`), and at once
+  rather than with the next drawing. A strip that still coasts would otherwise seek away from the number that was
+  just tapped, or from the spot that was just lined up.
 - **While a finger is down, the players are in scrubbing mode** (`useLineUpHolds`), and no stills are read: both
-  want the same decoder. On Android a player in that mode can't play, so leaving the step turns it off first.
+  want the same decoder. On Android a player in that mode can't play, so leaving the step turns it off first. On iOS a player in
+  that mode skips a seek to where the last drag took it, so the last seek of a drag comes after letting go.
 - **Stills arrive nearest the line first** and are kept as long as the player is. Every one makes a new `Map`,
   because the React Compiler draws nothing for one that changed in place.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is

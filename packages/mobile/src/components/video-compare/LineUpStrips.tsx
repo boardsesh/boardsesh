@@ -11,7 +11,7 @@ import { ZoomStrip } from './ZoomStrip';
 
 type LineUpStripsProps = Pick<
   LineUp,
-  'at' | 'moves' | 'clashes' | 'isHeld' | 'stops' | 'seek' | 'goToMove' | 'onHold'
+  'at' | 'moves' | 'clashes' | 'isHeld' | 'onStrip' | 'seek' | 'goToMove' | 'onHold'
 > & {
   players: Record<Side, VideoPlayer>;
   videos: Record<Side, ComparedVideo>;
@@ -29,7 +29,7 @@ export const LineUpStrips = memo(function LineUpStrips({
   moves,
   clashes,
   isHeld,
-  stops,
+  onStrip,
   seek,
   goToMove,
   onHold,
@@ -47,7 +47,7 @@ export const LineUpStrips = memo(function LineUpStrips({
           aspect={aspectOf(videos[side])}
           flipped={videos[side].flipped}
           at={at[side]}
-          stops={stops}
+          onStrip={onStrip[side]}
           isHeld={isHeld}
           pins={pins[side]}
           clashes={clashes}

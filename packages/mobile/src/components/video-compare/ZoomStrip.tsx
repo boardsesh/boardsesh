@@ -34,8 +34,8 @@ type ZoomStripProps = {
   aspect: number;
   flipped: boolean;
   at: number;
-  /** Goes up when something else takes over from a drag. */
-  stops: number;
+  /** Hears how to stop this strip when something else takes over from a drag. */
+  onStrip: (stopAt: (at: number) => void) => () => void;
   /** A finger is moving one of the videos. */
   isHeld: boolean;
   /** The lined-up moves in this video, in order. */
@@ -55,7 +55,7 @@ export const ZoomStrip = memo(function ZoomStrip({
   aspect,
   flipped,
   at,
-  stops,
+  onStrip,
   isHeld,
   pins,
   clashes,
@@ -72,7 +72,7 @@ export const ZoomStrip = memo(function ZoomStrip({
   const { gesture, spot, goTo } = useStripPan({
     width,
     at,
-    stops,
+    onStrip,
     last,
     frame,
     marks: pins,
