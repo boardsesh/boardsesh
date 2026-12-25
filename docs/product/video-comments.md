@@ -237,7 +237,7 @@ at that comment, on another background. For a reply its thread is open.
 - **A push can come over anything.** Sheets that are up are closed first, because the player would open under them. Over the
   climb's player, another video, a comparison or the Post screen it opens on top. When they go on
   to a climber's profile, all of those close but the Post screen: it may hold an edit, or a post that is still being made.
-  The profile is then under it, and shows once they are done there.
+  The profile is then under it ([#9242](https://github.com/boardsesh/boardsesh/issues/9242)).
 - **A like** opens its video without the comments, or the climb.
 
 Stories: `video-comments--*`, `video-notices--rows` and `video-notice-settings--*` in the story index of a development
