@@ -67,7 +67,7 @@ const Page = ({ names, menu, onClose, words, plays }: PageParts & { words?: stri
       </button>
     ))}
     {names ? (
-      <div data-testid="stage" data-plays={plays}>
+      <div data-testid="stage" data-plays={plays || undefined}>
         {words}
       </div>
     ) : null}
@@ -187,13 +187,16 @@ export const modules = {
       }),
     },
   },
-  pages: {
-    idle: {
-      IdlePlayer: ({ page, notice }: { page: PageParts; notice: { words: string } | string | null }) => (
-        <Page {...page} words={typeof notice === 'string' ? undefined : notice?.words} />
-      ),
-    },
-    playing: { WatchPlayer: ({ page }: { page: PageParts }) => <Page {...page} plays /> },
+  page: {
+    VideoPage: ({
+      page,
+      watchable,
+      notice,
+    }: {
+      page: PageParts;
+      watchable: object | null;
+      notice: { words: string } | string | null;
+    }) => <Page {...page} words={typeof notice === 'string' ? undefined : notice?.words} plays={watchable !== null} />,
   },
   scrubber: {
     SCRUBBER_ABOVE: 34,

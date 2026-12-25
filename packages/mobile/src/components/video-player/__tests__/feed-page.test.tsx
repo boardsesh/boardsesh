@@ -15,7 +15,8 @@ import { resetNative, styleOf } from '../../video-post/__tests__/fake-native';
 import type { PageParts } from '../FeedPage';
 import { openVideo, type VideoToWatch } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
-import { WatchPlayer, type ReadPlace } from '../WatchPlayer';
+import { VideoPage } from '../VideoPage';
+import type { ReadPlace } from '../WatchPlayer';
 
 const STREAM = '.m3u8';
 const climb = { uuid: 'climb-1', name: 'Floats Your Boat', difficulty: '6a/V3' } as Climb;
@@ -264,7 +265,61 @@ describe('the rail', () => {
   });
 });
 
-describe('a page that is not in front', () => {
+describe('the page around the player', () => {
+  /** What the page keeps, and where the video is on it. */
+  const parts = () => {
+    const stage = screen.getByTestId('watch-stage');
+    const { left, top, width, height } = styleOf(stage.firstElementChild);
+    return {
+      kept: [stage, screen.getByTestId('page-words'), screen.getByTestId('scrubber'), screen.getByText('Follow')],
+      frame: { left, top, width: Number(width), height: Number(height) },
+    };
+  };
+
+  it('stays when the link arrives, with the cover exactly where the video goes on', async () => {
+    let arrive = (_links: unknown) => {};
+    app.links = () => new Promise((resolve) => (arrive = resolve));
+    await watch(shownRow(row({ width: 1080, height: 1920 })));
+    const before = parts();
+    expect(before.frame.width / before.frame.height).toBeCloseTo(9 / 16);
+    expect(screen.queryByTestId('frames')).toBeNull();
+    await act(async () => arrive({ hlsUrl: 'https://videos/1.m3u8', mp4Url: '', posterUrl: '', expiresAt: '' }));
+    await plays();
+    expect(screen.getByTestId('frames')).toBeTruthy();
+    const after = parts();
+    expect(after.frame).toEqual(before.frame);
+    after.kept.forEach((each, index) => expect(each).toBe(before.kept[index]));
+  });
+
+  it('stays while something lies on top of it, and stands where it was', async () => {
+    const { rerender } = await watch();
+    await plays();
+    reports(STREAM, 7);
+    const { kept } = parts();
+    app.focused = false;
+    rerender(<VideoScreen id="video-1" onClose={() => {}} />);
+    await settled();
+    expect(screen.queryByTestId('frames')).toBeNull();
+    expect(document.body.textContent).toContain('7 of 12.3');
+    parts().kept.forEach((each, index) => expect(each).toBe(kept[index]));
+  });
+
+  it('has the names again when there is something to say instead of a video', async () => {
+    await watch();
+    await plays();
+    press('Half speed');
+    expect(words()).toEqual(AWAY);
+    app.links = async () => {
+      throw new Error('no signal');
+    };
+    becomes(STREAM, 'error');
+    await settled();
+    expect(document.body.textContent).toContain('The video didn’t load.');
+    expect(words()).toEqual(SHOWN);
+  });
+});
+
+describe('one page with a player of its own', () => {
   const page: PageParts = {
     label: 'Video by Kim',
     size: null,
@@ -283,11 +338,23 @@ describe('a page that is not in front', () => {
     onBroke: () => {},
   };
   const place: { current: ReadPlace } = { current: () => ({ opening: FROM_THE_START, runs: true }) };
-  const one = (isActive: boolean) => (
-    <WatchPlayer watchable={watchable} page={page} isActive={isActive} place={place} onLost={() => {}} />
+  beforeEach(() => {
+    place.current = () => ({ opening: FROM_THE_START, runs: true });
+  });
+  /** A new link is another key, and so another player. */
+  const one = (isActive: boolean, key = 'links-1') => (
+    <VideoPage
+      page={page}
+      watchable={{ ...watchable, key }}
+      isActive={isActive}
+      notice={null}
+      seconds={20}
+      place={place}
+      hasControls
+    />
   );
 
-  it('waits until it is, and goes on where it was when it is again', async () => {
+  it('waits until it is in front, and goes on where it was when it is again', async () => {
     const { rerender } = render(one(false));
     await plays();
     expect(player().playing).toBe(false);
@@ -303,5 +370,58 @@ describe('a page that is not in front', () => {
     rerender(one(true));
     // They paused it, so it stays that way.
     expect(player().playing).toBe(false);
+  });
+
+  it.each(['hold', 'drag'] as const)(
+    'gets no speed or pause from a %s that its last player was under',
+    async (kind) => {
+      const { rerender } = render(one(true));
+      await plays();
+      reports(STREAM, 6);
+      const start = () => (kind === 'hold' ? finger.holds() : finger.startsToDrag());
+      start();
+      rerender(one(true, 'links-2'));
+      await plays();
+      expect([players.length, player().currentTime, player().playbackRate, player().playing]).toEqual([2, 6, 1, true]);
+      // The old touch ends late, and has nothing to say any more.
+      if (kind === 'hold') {
+        finger.letsGo();
+      } else {
+        finger.endsDrag(0);
+      }
+      expect([player().playbackRate, player().playing]).toEqual([1, true]);
+
+      finger.taps();
+      start();
+      rerender(one(true, 'links-3'));
+      await plays();
+      expect([players.length, player().playbackRate, player().playing]).toEqual([3, 1, false]);
+    },
+  );
+
+  it('forgets a hold whose end never came', async () => {
+    const { rerender } = render(one(true));
+    await plays();
+    finger.holds();
+    rerender(one(true, 'links-2'));
+    await plays();
+    press('Quarter speed');
+    finger.holds();
+    finger.letsGo();
+    expect(player().playbackRate).toBe(0.25);
+  });
+
+  it('keeps the speed they picked, and what a hold plays at, for the next player', async () => {
+    const { rerender } = render(one(true));
+    await plays();
+    press('Quarter speed');
+    rerender(one(true, 'links-2'));
+    await plays();
+    expect(player().playbackRate).toBe(0.25);
+    press('Normal speed');
+    finger.holds();
+    expect(player().playbackRate).toBe(0.25);
+    finger.letsGo();
+    expect(player().playbackRate).toBe(1);
   });
 });

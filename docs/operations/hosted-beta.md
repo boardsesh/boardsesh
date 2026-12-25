@@ -487,7 +487,7 @@ the video over in memory: the route holds an id and nothing else, so an old link
 | The one card, its ring, the line above the cards | `components/climb-videos/VideoCardFace.tsx`, `HostedVideoCard.tsx`, `VideosLine.tsx` |
 | The player: what the video is and what can be done with it | `components/video-player/VideoScreen.tsx` |
 | One video on a whole screen, and where everything on it goes | `components/video-player/FeedPage.tsx`, `page-layout.ts` |
-| The video in it, playing or not | `components/video-player/WatchPlayer.tsx`, `IdlePlayer.tsx` |
+| The video in it, and the player behind that | `components/video-player/VideoPage.tsx`, `WatchPlayer.tsx` |
 | Fingers on the footage, and looking closely | `components/video-player/use-page-gestures.ts`, `use-study.ts` |
 | The climb on it, and its sheet | `components/video-player/use-video-climb.ts`, `use-climb-sheet.tsx` |
 | Links, and new ones before they run out | `components/video-player/use-video-links.ts` |
@@ -531,11 +531,17 @@ the video over in memory: the route holds an id and nothing else, so an old link
   has to be added next to the tap (`Gesture.Simultaneous`), never before it, or every pause waits for it.
 - **A paused video stays paused** when they pick a speed. On iPhone a player that gets a speed starts, so the
   deck keeps the speed until it plays (`compare-deck.ts`).
+- **Players come and go, the page stays.** A new link, another screen on top or a return from the background
+  only swaps `WatchPlayer`. `VideoPage` keeps the page around it, so an open menu, the place of a screen
+  reader and a "Requested" on Follow survive. The next player goes on from the same second. It never takes over
+  the speed or the pause of a hold or a drag that was still going on.
 - **The climb.** Its line and its picture open a sheet with **Put on board**, **Add to queue** and **Open
   climb**. Put on board is only there when their board can show the climb. It closes the video, opens the
-  climb in the player drawer and presses the button there. From a profile the app has only the climb's name
-  and id, and doesn't know its layout. It looks the climb up in the boards downloaded to this phone. When it
-  is in none of them there is no picture and the line is only words.
+  climb in the player drawer and presses the button there. A mirrored video gives a mirrored climb to the
+  board, the queue and the player: `useVideoClimb` sets the climb's own `mirrored`, the only thing the wall
+  reads. From a profile the app has only the climb's name and id, and doesn't know its layout. It looks the
+  climb up in the boards downloaded to this phone. When it is in none of them there is no picture and the
+  line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **⋯** has Share to Reels, Save video, Share link and Delete on the climber's own. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Block Sam** and, for the owner of the

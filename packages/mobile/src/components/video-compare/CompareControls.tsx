@@ -1,8 +1,8 @@
+import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CompareScrubber } from './CompareScrubber';
 import { CompareTransport, type TransportSound } from './CompareTransport';
 import type { Playback } from './use-deck';
-import { useGrab } from './use-grab';
 
 /** Scrubber and buttons, for two players or one. */
 export function CompareControls({
@@ -14,7 +14,19 @@ export function CompareControls({
   sound,
 }: Playback & { sound?: TransportSound | null }) {
   const { t } = useTranslation('video');
-  const { grab, release } = useGrab(deck, view.phase);
+  // Dragging the scrubber holds playback, then carries on if it was playing.
+  const wasPlaying = useRef(false);
+  const phase = useRef(view.phase);
+  phase.current = view.phase;
+  const grab = useCallback(() => {
+    wasPlaying.current = phase.current === 'running';
+    deck.pause();
+  }, [deck]);
+  const release = useCallback(() => {
+    if (wasPlaying.current) {
+      deck.playOn();
+    }
+  }, [deck]);
   return (
     <>
       <CompareScrubber

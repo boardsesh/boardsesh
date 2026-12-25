@@ -8,14 +8,22 @@ import { getBoardConfigForClimb } from '../../lib/playlists/board-details-for-pl
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { VideoToWatch } from './open-video';
 
-/** The whole climb, and a board to draw it on. */
+/** The whole climb the way they climbed it, mirrored or not, and a board to draw it on. */
 export type VideoClimb = { climb: Climb; board: BoardConfig };
 
 const NOTHING: readonly { boardType: string; climbUuid: string }[] = [];
 
-/** A climb that doesn't say what board it is for is for the one it was found on. */
-const complete = (climb: Climb, board: BoardConfig): VideoClimb => ({
-  climb: { ...climb, boardType: climb.boardType ?? board.boardName, layoutId: climb.layoutId ?? board.layoutId },
+/**
+ * A climb that doesn't say what board it is for is for the one it was found on. `mirrored` is what the picture,
+ * the queue and the wall all read, and it is the video's, never what the climb came with.
+ */
+const complete = (climb: Climb, board: BoardConfig, mirrored: boolean): VideoClimb => ({
+  climb: {
+    ...climb,
+    mirrored,
+    boardType: climb.boardType ?? board.boardName,
+    layoutId: climb.layoutId ?? board.layoutId,
+  },
   board,
 });
 
@@ -25,7 +33,7 @@ const complete = (climb: Climb, board: BoardConfig): VideoClimb => ({
  * on one of them is read from there. For any other this is null, and the page offers nothing it can't do.
  */
 export function useVideoClimb(
-  { boardName, uuid, angle }: ShownVideo['climb'],
+  { boardName, uuid, angle, isMirror }: ShownVideo['climb'],
   { climb: given, board: givenBoard }: Pick<VideoToWatch, 'climb' | 'board'>,
   /** False where nothing is done with the climb. */
   isWanted: boolean,
@@ -49,8 +57,8 @@ export function useVideoClimb(
       return null;
     }
     if (isGiven) {
-      return complete(given, givenBoard);
+      return complete(given, givenBoard, isMirror);
     }
-    return fetched && board ? complete(fetched, board) : null;
-  }, [isWanted, isGiven, given, givenBoard, fetched, board]);
+    return fetched && board ? complete(fetched, board, isMirror) : null;
+  }, [isWanted, isGiven, given, givenBoard, fetched, board, isMirror]);
 }

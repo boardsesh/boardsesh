@@ -20,7 +20,6 @@ import type { ReelSource } from '../video-post/use-reel-share';
 import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-target';
 import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
-import { IdlePlayer } from './IdlePlayer';
 import { dropVideoToWatch, videoToWatch, type VideoToWatch } from './open-video';
 import { RailClimb } from './RailClimb';
 import { ShareReelStep } from './ShareReelStep';
@@ -36,7 +35,8 @@ import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
 import { VideoNames } from './VideoNames';
 import { VideoRail } from './VideoRail';
-import { WatchPlayer, type ReadPlace } from './WatchPlayer';
+import { VideoPage } from './VideoPage';
+import type { ReadPlace } from './WatchPlayer';
 import type { StageNotice } from './WatchStage';
 
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };
@@ -189,8 +189,6 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   );
 
   const place = useRef<ReadPlace>(() => ({ opening: FROM_THE_START, runs: true }));
-  const [visit, setVisit] = useState(0);
-  const reopen = useCallback(() => setVisit((last) => last + 1), []);
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
   const isCovered = !useIsFocused() || isWorking || reel !== null || trust.isCovered;
   useEffect(() => {
@@ -225,7 +223,6 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     name: climb.name ?? '',
     line,
     place: boardPlace,
-    isMirror: climb.isMirror,
     isOverClimb: wholeClimb !== undefined,
     dismiss,
     onClose,
@@ -289,27 +286,21 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
             startCompare ? [{ key: 'compare', icon: 'compare', label: t('compare.title'), onPress: startCompare }] : []
           }
         >
-          {known && climbSheet.open ? (
-            <RailClimb {...known} isMirror={climb.isMirror} onPress={climbSheet.open} />
-          ) : null}
+          {known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null}
         </VideoRail>
       ),
     };
-    if (trust.isHidden) {
-      const empty = { ...parts, still: null, menu: NO_MENU, names: null, rail: null };
-      return <IdlePlayer page={empty} notice={null} seconds={0} place={place} hasControls={false} />;
-    }
-    return source.kind === 'ready' && !isCovered ? (
-      <WatchPlayer
-        key={`${source.watchable.key}-${visit}`}
-        watchable={source.watchable}
-        page={parts}
+    const nothing = { ...parts, still: null, menu: NO_MENU, names: null, rail: null };
+    return (
+      <VideoPage
+        page={trust.isHidden ? nothing : parts}
+        watchable={source.kind === 'ready' && !isCovered && !trust.isHidden ? source.watchable : null}
         isActive
+        notice={trust.isHidden ? null : notice()}
+        seconds={seconds ?? 0}
         place={place}
-        onLost={reopen}
+        hasControls={canPlay && !trust.isHidden}
       />
-    ) : (
-      <IdlePlayer page={parts} notice={notice()} seconds={seconds ?? 0} place={place} hasControls={canPlay} />
     );
   };
   // The sheets stay where they are in the tree while the page behind them changes, or they would close.

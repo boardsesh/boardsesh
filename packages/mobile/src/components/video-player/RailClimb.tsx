@@ -11,7 +11,6 @@ const PICTURE = { width: 41, height: 49 };
 const BORDER = 1.5;
 
 type RailClimbProps = VideoClimb & {
-  isMirror: boolean;
   onPress: () => void;
 } & Pick<ComponentProps<typeof ClimbListThumbnail>, 'onArtDisplayed' | 'onArtError'>;
 
@@ -19,7 +18,7 @@ type RailClimbProps = VideoClimb & {
  * The climb, lit on its board, at the end of the rail. A screen reader gets the line with its name instead:
  * that opens the same sheet, and one of them is enough.
  */
-export function RailClimb({ climb, board, isMirror, onPress, onArtDisplayed, onArtError }: RailClimbProps) {
+export function RailClimb({ climb, board, onPress, onArtDisplayed, onArtError }: RailClimbProps) {
   const boardName = toBoardName(board.boardName);
   if (!boardName) {
     return null;
@@ -34,7 +33,7 @@ export function RailClimb({ climb, board, isMirror, onPress, onArtDisplayed, onA
           layoutId={board.layoutId}
           sizeId={board.sizeId}
           setIds={board.setIds}
-          mirrored={isMirror}
+          mirrored={climb.mirrored === true}
           size={PICTURE}
           cornerRadius={borderRadius.md - BORDER}
           placeholderColor="#111"

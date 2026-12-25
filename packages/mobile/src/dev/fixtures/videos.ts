@@ -1,9 +1,9 @@
 import { defaultEdit } from '@boardsesh/video-edit';
 import type { ShownVideo, TakenDown, VideoStage } from '../../lib/climb-videos/shown-video';
 
-// One flat colour stands in for the footage of a video, here and in its poster.
+// One flat colour stands in for the footage of a video, here and in its poster. 9:16, like every real one.
 export const FLAT_STILL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAEElEQVR42mOY3vIfghjwsgDztxk5SUaN/wAAAABJRU5ErkJggg==';
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAQCAIAAABLKsIUAAAAE0lEQVR42mOY3vIfF2IYlRv0cgCiuC6w09aoKwAAAABJRU5ErkJggg==';
 
 const CLIMB = {
   boardName: 'kilter',

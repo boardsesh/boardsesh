@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Playback } from '../video-compare/use-deck';
-import { useGrab } from '../video-compare/use-grab';
+
+/** How the video was before a finger went down on it, and what that finger does. */
+export type UnderFinger = { does: 'hold' | 'drag'; rate: number; ran: boolean };
 
 /** What a hold plays at until they have picked a slow speed of their own. */
 const FIRST_SLOW = 0.5;
@@ -12,7 +14,11 @@ const FIRST_SLOW = 0.5;
  * All of it goes through the deck. It never gives a paused player its new speed, because on iPhone that
  * would start it.
  */
-export function useStudy({ deck, view }: Pick<Playback, 'deck' | 'view'>) {
+export function useStudy(
+  { deck, view }: Pick<Playback, 'deck' | 'view'>,
+  /** Whoever makes the next player reads this too: a hold or a drag is nothing to go on with. */
+  finger: RefObject<UnderFinger | null>,
+) {
   const { phase, rate } = view;
   const [hasMoved, setMoved] = useState(false);
   useEffect(() => {
@@ -21,11 +27,43 @@ export function useStudy({ deck, view }: Pick<Playback, 'deck' | 'view'>) {
     }
   }, [phase]);
 
-  const { grab: stop, release } = useGrab(deck, phase);
+  const latestPhase = useRef(phase);
+  latestPhase.current = phase;
+  const press = useCallback(
+    (does: UnderFinger['does']) => {
+      finger.current ??= { does, rate: deck.rate, ran: latestPhase.current !== 'paused' };
+    },
+    [deck, finger],
+  );
+  const lift = useCallback(
+    (does: UnderFinger['does']) => {
+      const was = finger.current;
+      if (was?.does !== does) {
+        return null;
+      }
+      finger.current = null;
+      return was;
+    },
+    [finger],
+  );
+  // Another player has already started from there, and the old touch has nothing to do with it.
+  useEffect(
+    () => () => {
+      finger.current = null;
+    },
+    [deck, finger],
+  );
+
   const grab = useCallback(() => {
-    stop();
+    press('drag');
+    deck.pause();
     setMoved(true);
-  }, [stop]);
+  }, [press, deck]);
+  const release = useCallback(() => {
+    if (lift('drag')?.ran) {
+      deck.playOn();
+    }
+  }, [lift, deck]);
   const nudge = useCallback(
     (seconds: number) => {
       deck.nudge(seconds);
@@ -45,19 +83,14 @@ export function useStudy({ deck, view }: Pick<Playback, 'deck' | 'view'>) {
     [deck],
   );
 
-  const latestPhase = useRef(phase);
-  latestPhase.current = phase;
-  /** How it was before the finger went down. */
-  const before = useRef<{ rate: number; ran: boolean } | null>(null);
   const hold = useCallback(() => {
-    before.current ??= { rate: deck.rate, ran: latestPhase.current !== 'paused' };
+    press('hold');
     deck.setRate(lastSlow.current);
     deck.playOn();
-  }, [deck]);
+  }, [press, deck]);
   /** Also called for a finger that never held, and then it does nothing. */
   const letGo = useCallback(() => {
-    const was = before.current;
-    before.current = null;
+    const was = lift('hold');
     if (!was) {
       return;
     }
@@ -65,7 +98,7 @@ export function useStudy({ deck, view }: Pick<Playback, 'deck' | 'view'>) {
       deck.pause();
     }
     deck.setRate(was.rate);
-  }, [deck]);
+  }, [lift, deck]);
 
   return { isStudying: rate < 1 || hasMoved, grab, release, nudge, setRate, hold, letGo };
 }

@@ -89,9 +89,8 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 vi.mock('../../SwitchRow', async () => (await import('./fake-sheets')).sheets.SwitchRow);
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../tick', async () => (await import('./fake-sheets')).sheets.tick);
-vi.mock('../IdlePlayer', async () => (await import('./fake-app')).modules.pages.idle);
 vi.mock('../ShareReelStep', () => ({ ShareReelStep: () => null }));
-vi.mock('../WatchPlayer', async () => (await import('./fake-app')).modules.pages.playing);
+vi.mock('../VideoPage', async () => (await import('./fake-app')).modules.page);
 vi.mock('../VideoNames', () => ({
   VideoNames: ({ line, action }: { line?: string; action: { title: string; onPress: () => void } | null }) => (
     <>

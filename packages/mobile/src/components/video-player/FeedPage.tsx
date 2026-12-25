@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,7 @@ import { PageBar } from './PageBar';
 import { pageLayout } from './page-layout';
 import { PageScrubber, SCRUBBER_ABOVE } from './PageScrubber';
 import { usePageGestures } from './use-page-gestures';
-import { useStudy } from './use-study';
+import { useStudy, type UnderFinger } from './use-study';
 import { useTapFlash } from './use-tap-flash';
 import { WatchStage, type StageNotice, type WatchStill } from './WatchStage';
 
@@ -47,6 +47,8 @@ export type PageParts = {
 
 type FeedPageProps = PageParts & {
   playback: Playback;
+  /** For whoever makes the players. See `useStudy`. */
+  finger: RefObject<UnderFinger | null>;
   notice: StageNotice | null;
   /** False when no video is going to come. */
   hasControls: boolean;
@@ -56,7 +58,7 @@ type FeedPageProps = PageParts & {
 
 /**
  * One video on a whole screen. It knows nothing about the page before or after it: whoever shows several
- * decides which of them plays (`WatchPlayer`), and keeps for all of them what outlives one video, like the sound.
+ * decides which of them plays (`VideoPage`), and keeps for all of them what outlives one video, like the sound.
  */
 export function FeedPage({
   label,
@@ -68,6 +70,7 @@ export function FeedPage({
   onClose,
   sound,
   playback,
+  finger,
   notice,
   hasControls,
   children,
@@ -80,7 +83,7 @@ export function FeedPage({
   const { room, video, bar } = layout;
 
   const { deck, timeline, view, ready, playhead } = playback;
-  const { isStudying, grab, release, nudge, setRate, hold, letGo } = useStudy(playback);
+  const { isStudying, grab, release, nudge, setRate, hold, letGo } = useStudy(playback, finger);
   // At the very end it is about to start over, which is no reason to change the buttons.
   const isPaused = ready && view.phase === 'paused';
   const { flash, mark } = useTapFlash();
@@ -101,9 +104,11 @@ export function FeedPage({
     onRelease: release,
   });
 
-  // A screen reader can only find what is on the screen, so for one nothing goes away.
+  // With something to say there is no footage to look at. And a screen reader can only find what is on the
+  // screen, so for one nothing goes away.
+  const hasFootage = notice === null || notice === 'loading';
   const isScreenReaderOn = useScreenReaderEnabled();
-  const isAway = isStudying && !isScreenReaderOn;
+  const isAway = isStudying && hasFootage && !isScreenReaderOn;
   const reduceMotion = useReduceMotion();
   const fadeStyle = useAnimatedStyle(
     () => ({ opacity: withTiming(isAway ? 0 : 1, { duration: reduceMotion ? 0 : FADE_MS }) }),

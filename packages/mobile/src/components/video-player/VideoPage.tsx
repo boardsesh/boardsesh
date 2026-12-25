@@ -1,0 +1,70 @@
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import { FeedPage, type PageParts } from './FeedPage';
+import { useIdlePlayback } from './use-idle-playback';
+import type { UnderFinger } from './use-study';
+import type { Watchable } from './use-watch-source';
+import { WatchPlayer, type LiveVideo, type ReadPlace } from './WatchPlayer';
+import type { StageNotice } from './WatchStage';
+
+type VideoPageProps = {
+  page: PageParts;
+  /** Null for a video that is on its way, not to be had, or stopped under another screen. */
+  watchable: Watchable | null;
+  /** The one in front of them. */
+  isActive: boolean;
+  /** What to say when there is nothing to watch. */
+  notice: StageNotice | null;
+  /** How long it is, until its player knows better. */
+  seconds: number;
+  /** Where they are in it. It outlives every player. */
+  place: RefObject<ReadPlace>;
+  /** False when no video is going to come. */
+  hasControls: boolean;
+};
+
+/**
+ * One video on its page. Only the picture and its player come and go, with a new link, another screen on top
+ * or a return from the background. The page stays, and with it an open menu, the place of a screen reader and
+ * what the buttons say.
+ */
+export function VideoPage({ page, watchable, isActive, notice, seconds, place, hasControls }: VideoPageProps) {
+  const [live, setLive] = useState<LiveVideo | null>(null);
+  const [resting, setResting] = useState(() => place.current().opening);
+  const idle = useIdlePlayback(seconds, resting);
+  const finger = useRef<UnderFinger | null>(null);
+  const hear = useCallback(
+    (video: LiveVideo | null) => {
+      setLive(video);
+      if (!video) {
+        setResting(place.current().opening);
+      }
+    },
+    [place],
+  );
+  const [visit, setVisit] = useState(0);
+  const reopen = useCallback(() => setVisit((last) => last + 1), []);
+  const wait = live?.playback.ready && !live.isLoading ? null : 'loading';
+  return (
+    <FeedPage
+      {...page}
+      still={live?.isShown ? null : page.still}
+      notice={watchable ? wait : notice}
+      playback={live?.playback ?? idle}
+      finger={finger}
+      hasControls={hasControls}
+    >
+      {watchable ? (
+        <WatchPlayer
+          key={`${watchable.key}-${visit}`}
+          watchable={watchable}
+          isActive={isActive}
+          isSoundOn={page.sound?.isOn === true}
+          place={place}
+          finger={finger}
+          onLive={hear}
+          onLost={reopen}
+        />
+      ) : null}
+    </FeedPage>
+  );
+}

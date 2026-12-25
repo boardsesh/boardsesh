@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
 import { resolveClimbRenderBoard } from '../../lib/boards/climb-render-board';
 import { climbToQueueItem } from '../../lib/climb-to-queue-item';
@@ -21,7 +22,6 @@ type ClimbSheetOptions = {
   /** "V6 · 40°". */
   line: string | null;
   place: string | null;
-  isMirror: boolean;
   /** The player lies on the climb's own page, so that is what is under it. */
   isOverClimb: boolean;
   dismiss: ReturnType<typeof usePlayerDismissAndWait>;
@@ -33,20 +33,15 @@ type ClimbSheetOptions = {
  * the app's own action. A video never lights a wall by itself: Put on board opens the player on the climb
  * and presses the button there, as the MiniPlayer's bulb does. `sheet` has to be rendered by whoever calls this.
  */
-export function useClimbSheet({
-  known,
-  name,
-  line,
-  place,
-  isMirror,
-  isOverClimb,
-  dismiss,
-  onClose,
-}: ClimbSheetOptions): { open: (() => void) | null; sheet: ReactNode } {
+export function useClimbSheet({ known, name, line, place, isOverClimb, dismiss, onClose }: ClimbSheetOptions): {
+  open: (() => void) | null;
+  sheet: ReactNode;
+} {
   const { t } = useTranslation('video');
   const router = useRouter();
   const { boardConfig: activeBoard, openPlayDrawer } = useDrawerHost();
   const { addToQueue } = useQueueActions();
+  const tell = useTell();
   const { data: shown, visible, open: show, close, leaveFor, onFullyDismissed } = useLeavingSheet<VideoClimb>();
   // For this visit to the sheet. A climb can be in the queue twice.
   const [isAdded, setAdded] = useState(false);
@@ -74,7 +69,6 @@ export function useClimbSheet({
       leave(() =>
         openPlayDrawer(climb, {
           previewQueueItem: climbToQueueItem(climb),
-          previewMirrored: isMirror,
           putOnBoard: true,
         }),
       );
@@ -88,19 +82,23 @@ export function useClimbSheet({
               { preview: true },
             ),
           );
-    const add = async () => {
+    const add = async (say: () => void) => {
       if ((await addToQueue(climbToQueueItem(climb))) === 'added') {
         hapticSelection();
-        setAdded(true);
-        announceQueued(t('player.inQueue'));
+        say();
       }
     };
+    const sayHere = () => {
+      setAdded(true);
+      announceQueued(t('player.inQueue'));
+    };
+    // The app's own "added" is under this page on iOS, and the sheet that would say it is gone.
+    const sayAfter = () => void tell(t('player.inQueue'));
     return (
       <Suspense fallback={null}>
         <ClimbSheet
           climb={climb}
           board={board}
-          isMirror={isMirror}
           name={name}
           line={line}
           place={place}
@@ -108,7 +106,7 @@ export function useClimbSheet({
           isAdded={isAdded}
           onPutOnBoard={fitsActiveBoard ? putOnBoard : null}
           // For another board the queue asks first, and that question needs the page to itself.
-          onAddToQueue={fitsActiveBoard ? () => void add() : () => leaveFor(() => void add())}
+          onAddToQueue={fitsActiveBoard ? () => void add(sayHere) : () => leaveFor(() => void add(sayAfter))}
           onOpenClimb={openClimb}
           onClose={close}
           onFullyDismissed={onFullyDismissed}

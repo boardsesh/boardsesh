@@ -71,16 +71,18 @@ export function VideoNames({
   return (
     <View style={styles.names}>
       <View style={styles.climber}>
-        <Avatar uri={face.avatarUrl} name={face.name} size={32} />
-        <CompareText
-          variant="subheadline"
-          emphasized
-          color={storyColors.progress}
-          numberOfLines={1}
-          style={[overVideo.words, styles.shrinks]}
-        >
-          {name}
-        </CompareText>
+        <View style={styles.who}>
+          <Avatar uri={face.avatarUrl} name={face.name} size={32} />
+          <CompareText
+            variant="subheadline"
+            emphasized
+            color={storyColors.progress}
+            numberOfLines={1}
+            style={[overVideo.words, styles.shrinks]}
+          >
+            {name}
+          </CompareText>
+        </View>
         {action ? (
           <Button
             {...action}
@@ -107,36 +109,42 @@ export function VideoNames({
           <Icon name="chevron.right" size={12} weight="semibold" color={storyColors.progress} />
         </PressableSurface>
       ) : (
-        <View style={styles.climb} accessible accessibilityLabel={spokenClimb}>
+        <View style={[styles.climb, styles.onlyWords]} accessible accessibilityLabel={spokenClimb}>
           {climb}
         </View>
       )}
-      {line ? (
-        <CompareText
-          variant="footnote"
-          color={isWrong ? storyColors.error : storyColors.progress}
-          style={overVideo.words}
-        >
-          {line}
-        </CompareText>
-      ) : null}
-      {note ? (
-        <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
-          {note}
-        </CompareText>
-      ) : null}
-      {place && !line ? (
-        <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
-          {place}
-        </CompareText>
-      ) : null}
+      <View style={[styles.state, styles.onlyWords]}>
+        {line ? (
+          <CompareText
+            variant="footnote"
+            color={isWrong ? storyColors.error : storyColors.progress}
+            style={overVideo.words}
+          >
+            {line}
+          </CompareText>
+        ) : null}
+        {note ? (
+          <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
+            {note}
+          </CompareText>
+        ) : null}
+        {place && !line ? (
+          <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
+            {place}
+          </CompareText>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  names: { gap: spacing[1] },
-  climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  // A finger between the buttons, or on plain words, is on the video.
+  names: { gap: spacing[1], pointerEvents: 'box-none' },
+  climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'box-none' },
+  who: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'none' },
+  state: { gap: spacing[1] },
+  onlyWords: { pointerEvents: 'none' },
   climb: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   shrinks: { flexShrink: 1 },
   keeps: { flexShrink: 0 },

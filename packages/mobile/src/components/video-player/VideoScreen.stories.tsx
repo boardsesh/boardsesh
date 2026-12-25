@@ -72,6 +72,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
   const climberName = climber?.displayName ?? '';
   const [opening] = useState({ at, rate: moment === 'slow' ? 0.25 : 1 });
   const idle = useIdlePlayback(seconds, opening);
+  const finger = useRef(null);
   const isGoing = moment === 'playing' || moment === 'slow';
   const hasFootage = isGoing || moment === 'paused';
   const { view } = idle;
@@ -133,6 +134,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
         onClose={noop}
         sound={sound}
         playback={playback}
+        finger={finger}
         hasControls={canPlay}
         names={
           <VideoNames
@@ -163,7 +165,6 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
               <RailClimb
                 climb={CLIMB}
                 board={board}
-                isMirror={false}
                 onPress={noop}
                 onArtDisplayed={() => isThere('picture')}
                 onArtError={onError}
@@ -178,7 +179,6 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
         <ClimbSheet
           climb={CLIMB}
           board={board}
-          isMirror={false}
           name={climb.name ?? ''}
           line={line}
           place={PLACE}

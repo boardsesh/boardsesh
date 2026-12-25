@@ -59,7 +59,8 @@ export function VideoRail({ buttons, children }: { buttons: readonly RailButton[
 }
 
 const styles = StyleSheet.create({
-  rail: { alignItems: 'center', gap: spacing[1] },
+  /** A finger between the buttons is on the video. */
+  rail: { alignItems: 'center', gap: spacing[1], pointerEvents: 'box-none' },
   slot: { width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   inSlot: { alignItems: 'center', gap: 2, maxWidth: '100%' },
   /** White on a white wall needs something behind it. */

@@ -18,7 +18,6 @@ const PICTURE = { width: 96, height: 120 };
 type ClimbSheetProps = {
   climb: Climb;
   board: BoardConfig;
-  isMirror: boolean;
   name: string;
   line: string | null;
   place: string | null;
@@ -38,7 +37,6 @@ type ClimbSheetProps = {
 export default function ClimbSheet({
   climb,
   board,
-  isMirror,
   name,
   line,
   place,
@@ -94,7 +92,7 @@ export default function ClimbSheet({
               layoutId={board.layoutId}
               sizeId={board.sizeId}
               setIds={board.setIds}
-              mirrored={isMirror}
+              mirrored={climb.mirrored === true}
               size={PICTURE}
               onArtDisplayed={onArtDisplayed}
             />

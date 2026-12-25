@@ -93,6 +93,7 @@ vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scru
 vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app')).modules.compareText);
 vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-app')).modules.topBar);
 
+import { FLAT_STILL, theirVideo } from '../../../dev/fixtures/videos';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import cards from '../../climb-videos/VideoCards.stories';
 import player from '../VideoScreen.stories';
@@ -195,4 +196,12 @@ describe('the stories of the player', () => {
 
 it('looks at every story in the two files', () => {
   expect([...new Set(shown)].sort()).toEqual(registry.map(({ id }) => id).sort());
+});
+
+it('has a cover of the shape every real one has, so it fills the room of the video', () => {
+  const png = Buffer.from(FLAT_STILL.split(',')[1], 'base64');
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const { size } = theirVideo();
+  expect(width / height).toBe(9 / 16);
+  expect(size && size.width / size.height).toBe(9 / 16);
 });

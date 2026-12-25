@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClimbQueueItem } from '@boardsesh/queue';
 import type { Climb } from '@boardsesh/shared-schema';
 
 type Board = { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number };
@@ -23,6 +24,7 @@ const phone = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('expo-router', () => {
   const router = { push: () => {} };
   return { useRouter: () => router };
@@ -42,13 +44,13 @@ vi.mock('../../../db/queries/get-climb-art-local', () => ({
   },
 }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: (words: string) => phone.done.push(['say', words]) }));
-vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: ({ uuid }: Climb) => `${uuid} to queue` }));
 vi.mock('../../../lib/boards/climb-render-board', () => ({
   resolveClimbRenderBoard: ({ boardType }: Climb, { boardName }: Board) => ({ incompatible: boardType !== boardName }),
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useClimb: (asked: object | null) => ({ data: asked ? phone.climb : undefined }),
 }));
+vi.mock('../../../hooks/use-tell', () => ({ useTell: () => (words: string) => phone.done.push(['tell', words]) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../../lib/open-climb-in-play-drawer', () => ({
   openClimbInPlayDrawer: ({ climb, boardConfig }: { climb: Climb; boardConfig: Board }, _deps: object, how: object) =>
@@ -62,8 +64,8 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 }));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueActions: () => ({
-    addToQueue: async (item: string) => {
-      phone.done.push(['queue', item]);
+    addToQueue: async (item: ClimbQueueItem) => {
+      phone.done.push(['queue', item.climb.uuid]);
       return phone.added;
     },
   }),
@@ -101,13 +103,12 @@ const dismiss = async () => {
   return { status: phone.dismissed } as { status: 'dismissed' } | { status: 'aborted' };
 };
 
-function Page({ climb: shown = known as VideoClimb | null, isOverClimb = false, isMirror = false }) {
+function Page({ climb: shown = known as VideoClimb | null, isOverClimb = false }) {
   const { open, sheet } = useClimbSheet({
     known: shown,
     name: 'Floats Your Boat',
     line: 'V3 · 40°',
     place: 'Kilter',
-    isMirror,
     isOverClimb,
     dismiss: dismiss as Parameters<typeof useClimbSheet>[0]['dismiss'],
     onClose: closed,
@@ -164,12 +165,12 @@ describe('the climb of a video', () => {
     }
   });
 
-  it('is put on the board by the player, once the video is gone, mirrored if they climbed it that way', async () => {
-    await openSheet(<Page isMirror />);
+  it('is put on the board by the player, once the video is gone', async () => {
+    await openSheet();
     await press(PUT_ON_BOARD);
     expect(phone.done).toEqual([
       ['leave the video'],
-      ['play drawer', 'climb-1', { previewQueueItem: 'climb-1 to queue', previewMirrored: true, putOnBoard: true }],
+      ['play drawer', 'climb-1', { previewQueueItem: expect.objectContaining({ uuid: 'new' }), putOnBoard: true }],
     ]);
   });
 
@@ -184,7 +185,7 @@ describe('the climb of a video', () => {
     await openSheet();
     await press('Add to queue');
     expect(phone.done).toEqual([
-      ['queue', 'climb-1 to queue'],
+      ['queue', 'climb-1'],
       ['say', 'In your queue'],
     ]);
     expect([offers(), screen.queryByRole('button', { name: 'In your queue' }) !== null]).toEqual([
@@ -197,7 +198,7 @@ describe('the climb of a video', () => {
     phone.added = 'cancelled';
     await openSheet();
     await press('Add to queue');
-    expect(phone.done).toEqual([['queue', 'climb-1 to queue']]);
+    expect(phone.done).toEqual([['queue', 'climb-1']]);
     expect(offers()).toContain('Add to queue');
   });
 
@@ -206,7 +207,11 @@ describe('the climb of a video', () => {
     await openSheet();
     await press('Add to queue');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(phone.done[0]).toEqual(['queue', 'climb-1 to queue']);
+    // The dialog says it too, because the sheet that would is gone.
+    expect(phone.done).toEqual([
+      ['queue', 'climb-1'],
+      ['tell', 'In your queue'],
+    ]);
   });
 
   it('is what is under the video when they came from it, and opens on its own board from anywhere else', async () => {
@@ -242,7 +247,7 @@ describe('what this phone knows about the climb', () => {
     const { boardType: _board, layoutId: _layout, ...bare } = climb;
     const { result } = look({ climb: bare as Climb, board: KILTER });
     await asked();
-    expect(result.current).toEqual({ climb, board: KILTER });
+    expect(result.current).toEqual({ climb: { ...climb, mirrored: false }, board: KILTER });
     expect(phone.askedFor).toEqual([]);
   });
 
