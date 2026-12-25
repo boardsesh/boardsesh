@@ -1904,7 +1904,7 @@ production, keeps sending the queries it shipped with. Two rules follow (#5370):
   fingerprints. After the removal, watch Sentry for `schema_mismatch:true` events naming the field. CI's `codegen-drift` guard (a step of ci.yml's `guards` job) runs
   `packages/shared-schema/scripts/check-breaking-changes.ts`, which fails a PR whose generated SDL
   removes a field, argument, type or enum value (or adds a required argument / input field)
-  against the base branch. A deliberate removal opts out with the `schema-breaking-ok` label;
+  against the base branch as it was when the PR was last pushed. A deliberate removal opts out with the `schema-breaking-ok` label;
   adding a label does not re-trigger CI, so re-run the job afterwards.
 
 When a mismatch does reach a phone, the mobile client does not retry the request
