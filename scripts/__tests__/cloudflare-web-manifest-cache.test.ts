@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  NEXT_STATIC_CACHE_RULE_DESCRIPTION,
   RSC_REQUEST_HEADER_NAME,
   WWW_HOSTNAME,
   ZONE_PLAN_RULE_QUOTAS,
@@ -15,7 +14,10 @@ const rulesNamingTheManifest = desiredCloudflareState.cacheRules.filter((rule) =
 
 describe('web app manifest edge cache (docs/operations/cloudflare.md)', () => {
   it('is on www only, by exact path, and never for a router request', () => {
-    expect(rulesNamingTheManifest.map((rule) => rule.description)).toEqual([NEXT_STATIC_CACHE_RULE_DESCRIPTION]);
+    // Spelled out: the apply script finds the live rule by this text, so a new name would add an eleventh rule.
+    expect(rulesNamingTheManifest.map((rule) => rule.description)).toEqual([
+      'boardsesh:next-static-edge-cache (managed by scripts/cloudflare-apply.ts)',
+    ]);
     expect(rulesNamingTheManifest[0].expression).toContain(
       `(http.host eq "${WWW_HOSTNAME}" and http.request.uri.path eq "/manifest.webmanifest"` +
         ' and not (any(http.request.headers["rsc"][*] != "")))',

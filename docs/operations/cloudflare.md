@@ -1923,8 +1923,9 @@ analytics; kiosks show no banner and use minimal operational telemetry.
 ### Site icon and web app manifest
 
 www answers `/favicon.ico`, `/icon.png` and `/manifest.webmanifest` with
-`Cache-Control: public, max-age=86400`, so browsers and Cloudflare may each keep
-them for a day. The rule is in `packages/web/config/site-icon-headers.mjs`,
+`Cache-Control: public, max-age=86400`, so browsers and Cloudflare may keep them
+for a day. That is one day in total: Cloudflare passes on the age of its copy,
+and the browser subtracts it. The rule is in `packages/web/config/site-icon-headers.mjs`,
 which `next.config.mjs` adds to its `headers()`.
 
 - `.ico` and `.png` are on Cloudflare's
@@ -1943,7 +1944,8 @@ which `next.config.mjs` adds to its `headers()`.
   favicon is a new URL. The link tags of `/icon.png` and the manifest have none,
   so those two and a plain `/favicon.ico` are at most a day behind a deploy. To
   replace Cloudflare's copy sooner, purge the URL in the dashboard: Caching,
-  Configuration, Custom Purge.
+  Configuration, Custom Purge. A browser that has the old file keeps it until
+  its day is over.
 - A manifest from an earlier deploy keeps working. The icons it names have
   permanent URLs on the static asset host; see
   [static-assets.md](static-assets.md#recovery-and-retention).
