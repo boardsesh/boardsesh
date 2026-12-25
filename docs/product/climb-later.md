@@ -114,3 +114,34 @@ Known limits:
 - When only the outbox half of a tick could be written, the climb stays on until the next pull brings the tick.
 
 **After an OTA rollback** the older bundle does not know the outbox entries. Each one is retried ten times and then set aside, and writes behind it wait that long. Nothing is lost, and the entry can be sent from Sync issues after rolling forward. That bundle also reads past the tombstones of a table it does not know. A climb taken off elsewhere in that time stays on this phone until it is taken off here, or the user tables are downloaded again.
+
+## The shelf on Climbs
+
+Climbs heads its list with up to six saved climbs, once a day, until the climber hides it for good.
+
+| Part | Where |
+| --- | --- |
+| The day and visit rule, pure | `packages/mobile/src/lib/climb-later/climb-later-shelf-rule.ts` |
+| What the phone remembers, per account | `packages/mobile/src/lib/climb-later/climb-later-shelf-state.ts` |
+| When it goes up and comes down | `packages/mobile/src/hooks/climbs/use-climbs-climb-later.ts` |
+| The climbs that fit the board | `packages/mobile/src/hooks/climbs/use-fitting-climb-later.ts` |
+| Taps, and the cards | `ClimbsClimbLaterShelf.tsx` in `components/climbs`, `ClimbLaterShelfView.tsx` in `components/climb-later` |
+
+**When it is due.** The climber is signed in, has not hidden it, and has a saved climb that fits the bound board. On top of that, one of these holds:
+
+- **A new showing.** The shelf has not been shown on this local day, and one of the climbs that fit was saved more than 30 minutes ago. Without that last part, saving a climb from Climbs and coming back from the player would push the list down.
+- **The same visit.** Climbs was last left, with the shelf up, less than 30 minutes ago. Opening a climb, changing tab or the app being killed does not end a visit.
+
+The day is used up when half the shelf has been on screen with Climbs in front, not when it is drawn. A visit that goes on only moves `lastSeenAt`, so one that runs past midnight leaves the next day unused. A phone clock moved back is not a visit. All 30-minute figures are guesses.
+
+**When it is judged.** When Climbs gains focus, when the app returns from the background, and when the board or the climber changes. Never in between, so it does not leave for the time while the climber is looking. The time away counts from when they left Climbs, not from when the shelf came up.
+
+**Nothing jumps.** The shelf comes in with the rows. If its climbs arrive later than 600 ms after the rows, or once the list has been scrolled, it waits for the next visit to Climbs, with the answer cached. So on a slow connection the first look of the day can go without it. A board switch draws it with the new board's rows. An angle change keeps the old cards until the new ones are read.
+
+**A name in search** puts it away and it returns when the name is cleared. Filters do not.
+
+**Hiding.** The ✕ hides it on every board, with an Undo in the toast. **Show Climb later** in Climbs' View options brings it back, and does not give back a day that was used. Both are kept per account on this phone, survive a sign-out and do not reach other phones. If the record cannot be read, the shelf stays hidden.
+
+**The climbs** come from `smartPlaylist(type: CLIMB_LATER)` with `onlyActiveBoard`, the same query, cache and offline read as the list's "Fits my board". They open at the wall's angle and the way round they were saved; "saved at 40°" shows when that angle is another one. With nothing saved, or once hidden, nothing is read. The last tile, **See all**, counts the saves on every board and shows when there are more than the cards.
+
+**With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up.

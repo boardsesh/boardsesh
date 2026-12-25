@@ -350,7 +350,7 @@ function ClimbListInner() {
       loadedCount: visibleClimbs.length,
       fetchNextPage,
     });
-  const climbsOnboarding = useClimbsOnboarding(activeBoard, visibleClimbs.length);
+  const climbsOnboarding = useClimbsOnboarding(activeBoard, visibleClimbs.length, { name, visibleRowsStore });
   const { showRevealTip, dismissRevealTip } = climbsOnboarding;
   const handleOpenBoardDetail = useCallback(() => {
     openBoardSheet();

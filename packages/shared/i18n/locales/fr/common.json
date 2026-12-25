@@ -1472,6 +1472,17 @@
     "seeList": "Voir la liste",
     "undo": "Annuler",
     "hint": "Garde ce bloc dans ta liste",
+    "shelf": {
+      "caption_one": "{{count}} va sur {{board}}",
+      "caption_other": "{{count}} vont sur {{board}}",
+      "savedAt": "gardé à {{angle}}°",
+      "seeAll_one": "Voir le {{count}}",
+      "seeAll_other": "Voir les {{count}}",
+      "hiddenToast": "Masqué. Tu peux le réactiver dans Options d’affichage.",
+      "dismissAria": "Masquer « À grimper plus tard »",
+      "show": "Afficher « À grimper plus tard »",
+      "showDescription": "Une fois par jour, quand un bloc que tu as enregistré va sur ton board."
+    },
     "errors": {
       "failed": "Ça n'a pas été enregistré. Réessaie.",
       "full": "Ta liste « À grimper plus tard » est pleine. Retire quelques blocs, puis réessaie."

@@ -1472,6 +1472,17 @@
     "seeList": "Vedi lista",
     "undo": "Annulla",
     "hint": "Tiene questo blocco nella tua lista",
+    "shelf": {
+      "caption_one": "{{count}} va bene per {{board}}",
+      "caption_other": "{{count}} vanno bene per {{board}}",
+      "savedAt": "salvato a {{angle}}°",
+      "seeAll_one": "Vedi {{count}}",
+      "seeAll_other": "Vedi tutti e {{count}}",
+      "hiddenToast": "Nascosto. Puoi riattivarlo in Opzioni di visualizzazione.",
+      "dismissAria": "Nascondi “Scala più tardi”",
+      "show": "Mostra “Scala più tardi”",
+      "showDescription": "Una volta al giorno, quando un blocco che hai salvato va bene per il tuo pannello."
+    },
     "errors": {
       "failed": "Non salvato. Riprova.",
       "full": "La tua lista “Scala più tardi” è piena. Togli qualche blocco e riprova."
