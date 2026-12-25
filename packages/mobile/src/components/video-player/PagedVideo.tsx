@@ -26,6 +26,7 @@ import { useChangeBoard } from './use-change-board';
 import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
+import { useLikeVideo } from './use-like-video';
 import { useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
@@ -179,17 +180,18 @@ export const PagedVideo = memo(function PagedVideo({
     },
     [dismiss],
   );
+  const leave = useCallback(
+    (then: () => void) => void leaveFor(() => (leaveClimb ? leaveClimb(then) : then())),
+    [leaveFor, leaveClimb],
+  );
   const climberId = climber?.id;
   const openProfile = useMemo(
     () =>
       // Without a climb under it, it was opened from that profile.
       climberId && leaveClimb
-        ? () =>
-            void leaveFor(() =>
-              leaveClimb(() => router.push({ pathname: '/users/[userId]', params: { userId: climberId } })),
-            )
+        ? () => leave(() => router.push({ pathname: '/users/[userId]', params: { userId: climberId } }))
         : null,
-    [climberId, leaveClimb, leaveFor],
+    [climberId, leaveClimb, leave],
   );
 
   const name = climber?.displayName?.trim() || t('compare.climber');
@@ -223,6 +225,12 @@ export const PagedVideo = memo(function PagedVideo({
     // With the board they gave it, or a page they come back to would have the old one again.
     seen.video.current = { ...video, board: filmedOn, namesLostBoard };
   }, [seen, video, filmedOn, namesLostBoard]);
+  const like = useLikeVideo({
+    video,
+    canLike: isLive && source.kind !== 'gone' && !review,
+    isActive,
+    leave,
+  });
   const menu = useVideoMenu({
     isMine,
     climberName: name,
@@ -340,8 +348,7 @@ export const PagedVideo = memo(function PagedVideo({
       if (!gym || review) {
         return null;
       }
-      const push = () => router.push(gymPageHref(gym.uuid));
-      return { name: gym.name, onOpen: () => void leaveFor(() => (leaveClimb ? leaveClimb(push) : push())) };
+      return { name: gym.name, onOpen: () => leave(() => router.push(gymPageHref(gym.uuid))) };
     };
     const parts: PageParts = {
       label,
@@ -350,6 +357,7 @@ export const PagedVideo = memo(function PagedVideo({
       menu,
       onClose,
       sound,
+      like: like.onDoubleTap,
       names: (
         <VideoNames
           name={isMine ? t('compare.you') : name}
@@ -368,9 +376,12 @@ export const PagedVideo = memo(function PagedVideo({
       ),
       rail: (
         <VideoRail
-          buttons={
-            startCompare ? [{ key: 'compare', icon: 'compare', label: t('compare.title'), onPress: startCompare }] : []
-          }
+          buttons={[
+            ...(like.button ? [like.button] : []),
+            ...(startCompare
+              ? [{ key: 'compare', icon: 'compare' as const, label: t('compare.title'), onPress: startCompare }]
+              : []),
+          ]}
         >
           {known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null}
         </VideoRail>
@@ -380,7 +391,7 @@ export const PagedVideo = memo(function PagedVideo({
     const mayShow = mayPlay && !isCovered && !isHidden;
     // Under the sheet they report it with there is nothing to say yet.
     const noticeOfHidden = trust.isCovered ? null : { words: t('player.gone') };
-    const nothing = { ...parts, still: null, menu: NO_MENU, names: null, rail: null };
+    const nothing = { ...parts, still: null, menu: NO_MENU, names: null, rail: null, like: null };
     return (
       <VideoPage
         page={isHidden ? nothing : parts}

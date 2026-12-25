@@ -9,6 +9,7 @@ import type {
 import type { PostStatus } from '../video-post/post-queue';
 import type { PostView } from '../video-post/post-views';
 import { whyItFailed } from '../video-post/server-failures';
+import type { VideoLike } from './video-likes';
 
 /** Why a video is off the climb, for its own climber and the admins. Nobody else hears about it. */
 export type TakenDown = {
@@ -54,6 +55,8 @@ export type ShownVideo = {
   size: { width: number; height: number } | null;
   hasAudio: boolean | null;
   posterUrl: string | null;
+  /** As its list had it. `useVideoLike` has the one that counts now. */
+  like: VideoLike;
   /** While this phone's queue has it. It has the file, so the video plays from here until it is live. */
   post: PostView | null;
 };
@@ -87,6 +90,9 @@ function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
 
 const secondsOf = (ms: number | null | undefined) => (ms ? ms / 1000 : null);
 
+/** Nobody can have liked one that no list has yet. */
+const NO_LIKES: VideoLike = { liked: false, count: 0 };
+
 const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownVideo => ({
   id,
   climb: {
@@ -106,6 +112,7 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   size: row?.width && row.height ? { width: row.width, height: row.height } : null,
   hasAudio: row?.hasAudio ?? null,
   posterUrl: row?.posterUrl ?? null,
+  like: row ? { liked: row.viewerLiked, count: row.likeCount } : NO_LIKES,
   post,
 });
 

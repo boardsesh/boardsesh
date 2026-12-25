@@ -14,6 +14,13 @@ import { climbVideoAccess, climbVideos, userVideos, type ClimbVideo } from '../.
 import { openVideo } from '../video-player/open-video';
 import { videoIdOf } from './video-notice';
 
+/** `openInstead` opens something else when the video can't be watched. Without it they are told why. */
+type OpenVideoNotice = (
+  notification: GroupedNotification,
+  isSuperseded: () => boolean,
+  openInstead?: () => void,
+) => void;
+
 /** As many as the server gives at once. */
 const PAGE_SIZE = 100;
 
@@ -40,7 +47,7 @@ async function findMine(videoId: string): Promise<ClimbVideo | undefined> {
  * A notice says how it was, so the server is asked how it is now: they can have deleted it since.
  * `isSuperseded` is true once they tapped another row.
  */
-export function useOpenVideoNotice(): (notification: GroupedNotification, isSuperseded: () => boolean) => void {
+export function useOpenVideoNotice(): OpenVideoNotice {
   const client = useQueryClient();
   const { t } = useTranslation('notifications');
   const isOpen = useRef(true);
@@ -51,7 +58,7 @@ export function useOpenVideoNotice(): (notification: GroupedNotification, isSupe
     };
   }, []);
 
-  const open = async (notification: GroupedNotification, isSuperseded: () => boolean) => {
+  const open = async (...[notification, isSuperseded, openInstead]: Parameters<OpenVideoNotice>) => {
     const { climbUuid, boardType } = notification;
     const videoId = videoIdOf(notification);
     if (!climbUuid || !boardType || videoId === null) {
@@ -59,7 +66,13 @@ export function useOpenVideoNotice(): (notification: GroupedNotification, isSupe
     }
     const account = captureAuthCredentialGeneration();
     const isLate = () => !isOpen.current || isSuperseded() || !isAuthCredentialGenerationCurrent(account);
-    const say = (title: string, body: string) => Alert.alert(title, body, [{ text: t('explain.ok') }]);
+    const say = (title: string, body: string) => {
+      if (openInstead) {
+        openInstead();
+      } else {
+        Alert.alert(title, body, [{ text: t('explain.ok') }]);
+      }
+    };
     try {
       // Not through a query: without a signal that one waits for it, and opens the video whenever it is back.
       const rows = await climbVideos(boardType, climbUuid);
@@ -90,5 +103,5 @@ export function useOpenVideoNotice(): (notification: GroupedNotification, isSupe
   };
   const latest = useRef(open);
   latest.current = open;
-  return useCallback((notification, isSuperseded) => void latest.current(notification, isSuperseded), []);
+  return useCallback((...tapped) => void latest.current(...tapped), []);
 }

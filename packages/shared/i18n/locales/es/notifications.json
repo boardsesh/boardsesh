@@ -120,7 +120,9 @@
     "climbVideoReportGone": "El vídeo que denunciaste en {{climb}} ya no está",
     "climbVideoReportGoneGeneric": "El vídeo que denunciaste ya no está",
     "climbVideoReportGeneric": "Hemos revisado el vídeo que denunciaste",
-    "climberReportAnswered": "Hemos revisado tu denuncia sobre una persona. Gracias por avisarnos"
+    "climberReportAnswered": "Hemos revisado tu denuncia sobre una persona. Gracias por avisarnos",
+    "voteOnClimbVideo": "A {{actor}} le gustó tu vídeo en {{climb}}",
+    "voteOnClimbVideoGeneric": "A {{actor}} le gustó tu vídeo"
   },
   "followRequest": {
     "approve": "Aprobar",

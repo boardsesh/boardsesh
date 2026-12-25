@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { act } from '@testing-library/react';
+import { vi } from 'vitest';
 
 type Finger = Partial<Record<string, number>>;
 type Handler = (event: Finger, succeeded?: boolean) => void;
@@ -78,12 +79,26 @@ const run = (kind: Kind, step: string, event: Finger = {}, succeeded?: boolean) 
   }
 };
 
+let sinceStart = 0;
+/** A tap so many milliseconds after the last one, with its own clock: a test has no time to wait for that. */
+const tap = (after: number, at: Finger) => {
+  sinceStart += after;
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000 + sinceStart);
+  run('tap', 'onEnd', at, true);
+  now.mockRestore();
+  // A touch that was no hold ends all the same.
+  run('hold', 'onFinalize', {}, false);
+};
+
 /** What a finger does on the footage. */
 export const finger = {
-  taps: () => {
-    run('tap', 'onEnd', {}, true);
-    // A touch that was no hold ends all the same.
-    run('hold', 'onFinalize', {}, false);
+  /** Long after the last one. */
+  taps: () => tap(5000, { x: 0, y: 0 }),
+  /** So many milliseconds after the last tap. */
+  tapsAgain: (after: number, at: { x: number; y: number } = { x: 0, y: 0 }) => tap(after, at),
+  tapsTwice: (at?: { x: number; y: number }) => {
+    finger.taps();
+    finger.tapsAgain(200, at);
   },
   holds: () => run('hold', 'onStart'),
   letsGo: () => run('hold', 'onFinalize', {}, true),

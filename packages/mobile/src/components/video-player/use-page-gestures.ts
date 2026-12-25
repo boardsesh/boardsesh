@@ -8,6 +8,11 @@ const HOLD_MS = 300;
 export const MOVED = 10;
 /** A thumb that rests on the glass for a few seconds rolls about, and that must not end the hold. */
 const HOLD_DRIFT = 60;
+/**
+ * Two taps with no more than this between them are one double tap, from one finger up to the next. The first
+ * did what a tap does, so nothing waits for this.
+ */
+const DOUBLE_TAP_MS = 350;
 /** The edges belong to the phone's own gestures. */
 const EDGE = 24;
 
@@ -18,6 +23,8 @@ type PageGestures = {
   total: number;
   playhead: SharedValue<number>;
   onTap: () => void;
+  /** The second of two quick taps, and every quick one after it, with where on the footage. Null: it is one more tap. */
+  onTapAgain: ((x: number, y: number) => void) | null;
   onHold: () => void;
   /** After every touch that could have been a hold. */
   onLetGo: () => void;
@@ -31,8 +38,9 @@ type PageGestures = {
 /**
  * What a finger does on the footage: tap, hold, or drag sideways. A drag up or down is left for whoever pages.
  *
- * The tap answers as soon as the finger is up. A double tap has to run next to it (`Gesture.Simultaneous`),
- * never before it (`Gesture.Exclusive`), or every pause would wait for a second tap that isn't coming.
+ * The tap answers as soon as the finger is up. A double tap is no gesture of its own: the phone would hold back
+ * every pause until it knows that there is no second tap. It is two taps in a row, and the second one undoes the
+ * first. So a finger that holds, drags or swipes is never half of one.
  */
 export function usePageGestures({
   isEnabled,
@@ -40,6 +48,7 @@ export function usePageGestures({
   total,
   playhead,
   onTap,
+  onTapAgain,
   onHold,
   onLetGo,
   onGrab,
@@ -49,6 +58,7 @@ export function usePageGestures({
 }: PageGestures) {
   const from = useSharedValue(0);
   const lastSeek = useSharedValue(0);
+  const lastTap = useSharedValue(0);
   return useMemo(() => {
     const seek = (moved: number, always: boolean) => {
       'worklet';
@@ -64,6 +74,7 @@ export function usePageGestures({
       .failOffsetY([-MOVED, MOVED])
       .hitSlop({ left: -EDGE, right: -EDGE })
       .onStart(() => {
+        lastTap.value = 0;
         from.value = playhead.value;
         runOnJS(onGrab)();
       })
@@ -89,11 +100,35 @@ export function usePageGestures({
       .enabled(isEnabled)
       .maxDuration(HOLD_MS)
       .maxDistance(MOVED)
-      .onEnd((_event, isTap) => {
-        if (isTap) {
+      .onEnd(({ x, y }, isTap) => {
+        if (!isTap) {
+          return;
+        }
+        const now = Date.now();
+        const isAgain = now - lastTap.value <= DOUBLE_TAP_MS;
+        lastTap.value = now;
+        if (isAgain && onTapAgain) {
+          runOnJS(onTapAgain)(x, y);
+        } else {
           runOnJS(onTap)();
         }
       });
     return Gesture.Race(drag, hold, tap);
-  }, [isEnabled, width, total, playhead, from, lastSeek, onTap, onHold, onLetGo, onGrab, onSeek, onRelease, onCutOff]);
+  }, [
+    isEnabled,
+    width,
+    total,
+    playhead,
+    from,
+    lastSeek,
+    lastTap,
+    onTap,
+    onTapAgain,
+    onHold,
+    onLetGo,
+    onGrab,
+    onSeek,
+    onRelease,
+    onCutOff,
+  ]);
 }

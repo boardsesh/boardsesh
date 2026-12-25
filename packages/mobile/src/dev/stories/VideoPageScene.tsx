@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../fixtures/boards';
 import { CREW_BOARD, FLAT_STILL, HOME_WALL, NAMED_BOARD } from '../fixtures/videos';
@@ -14,6 +14,8 @@ import { climbLine } from '../../components/video-compare/climb-line';
 import { CompareGetting } from '../../components/video-compare/ComparePage';
 import ClimbSheet from '../../components/video-player/ClimbSheet';
 import { FeedPage } from '../../components/video-player/FeedPage';
+import { likeButton } from '../../components/video-player/like-button';
+import { LikeBurst } from '../../components/video-player/LikeBurst';
 import { RailClimb } from '../../components/video-player/RailClimb';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
 import { useOwnWords } from '../../components/video-player/use-own-words';
@@ -43,6 +45,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   /** False from a profile, when this phone doesn't know the climb's board. */
   isKnown?: boolean;
   sheet?: Sheet;
+  /** Just after a double tap, with the heart as big as it gets. */
+  hasBurst?: boolean;
 };
 
 /** Says it is ready once everything in `parts` has. */
@@ -65,6 +69,7 @@ export function VideoPageScene({
   at = 0,
   isKnown = true,
   sheet,
+  hasBurst = false,
   onReady,
   onError,
 }: VideoPageSceneProps) {
@@ -77,6 +82,8 @@ export function VideoPageScene({
   useEffect(() => Image.getSize(FLAT_STILL, () => isThere('still'), onError), [isThere, onError]);
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
+  const { t: feedText } = useTranslation('feed');
+  const { width, height } = useWindowDimensions();
   const { formatGrade } = useGradeFormat();
   const { climb, climber, isMine, stage } = video;
   const seconds = video.seconds ?? 0;
@@ -147,6 +154,7 @@ export function VideoPageScene({
         menu={menu}
         onClose={noop}
         sound={sound}
+        like={null}
         playback={playback}
         finger={finger}
         hasControls={canPlay}
@@ -174,7 +182,12 @@ export function VideoPageScene({
         rail={
           <VideoRail
             buttons={
-              canPlay && isLive ? [{ key: 'compare', icon: 'compare', label: t('compare.title'), onPress: noop }] : []
+              canPlay && isLive
+                ? [
+                    likeButton(video.like, noop, t, feedText),
+                    { key: 'compare', icon: 'compare', label: t('compare.title'), onPress: noop },
+                  ]
+                : []
             }
           >
             {isKnown ? (
@@ -191,6 +204,7 @@ export function VideoPageScene({
       >
         {hasFootage ? <View style={styles.footage} /> : null}
       </FeedPage>
+      {hasBurst ? <LikeBurst at={{ x: width * 0.45, y: height * 0.4 }} still={0.2} /> : null}
       {sheet === 'board-failed' ? (
         <VideoBoardSheet
           boardName={climb.boardName}

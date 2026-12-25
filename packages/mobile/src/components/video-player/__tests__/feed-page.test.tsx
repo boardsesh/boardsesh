@@ -243,6 +243,7 @@ describe('one page with a player of its own', () => {
     menu: [],
     onClose: () => {},
     sound: null,
+    like: null,
   };
   const watchable = {
     key: 'links-1',

@@ -120,7 +120,9 @@
     "climbVideoReportGone": "你在 {{climb}} 上举报的视频已经不在了",
     "climbVideoReportGoneGeneric": "你举报的视频已经不在了",
     "climbVideoReportGeneric": "我们审核了你举报的视频",
-    "climberReportAnswered": "我们查看了你对一位岩友的举报。谢谢你告诉我们"
+    "climberReportAnswered": "我们查看了你对一位岩友的举报。谢谢你告诉我们",
+    "voteOnClimbVideo": "{{actor}} 赞了你在 {{climb}} 上的视频",
+    "voteOnClimbVideoGeneric": "{{actor}} 赞了你的视频"
   },
   "followRequest": {
     "approve": "同意",

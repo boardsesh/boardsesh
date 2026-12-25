@@ -54,7 +54,7 @@ import { shouldRetryQuery } from '../../../lib/graphql/query-retry';
 import { useNotificationNavigation } from '../use-notification-navigation';
 import { VIDEO_NOTICE_TYPES, type VideoNoticeType } from '../video-notice';
 
-const notice = (type: VideoNoticeType, changes: object = {}) =>
+const notice = (type: VideoNoticeType | 'vote_on_climb_video', changes: object = {}) =>
   ({
     uuid: type,
     type,
@@ -189,6 +189,47 @@ describe('a tap on a notice about their own video', () => {
     result.current(notice('climb_video_hidden', { climbUuid: null }));
     await settled();
     expect(server.climbVideos).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tap on a like on their video', () => {
+  const like = (changes?: object) => notice('vote_on_climb_video', { actorCount: 1, ...changes });
+
+  it('opens that video in the player', async () => {
+    server.climbVideos.mockResolvedValue([...others(2), myRow()]);
+    const { result } = notifications();
+    result.current(like());
+    await settled();
+    const video = expect.objectContaining({ id: 'video-1' });
+    expect(app.opened).toEqual([expect.objectContaining({ video })]);
+    expect([app.climbs, app.alerts, app.read]).toEqual([[], [], ['vote_on_climb_video']]);
+  });
+
+  it.each<[string, () => void]>([
+    ['they deleted it since', () => server.climbVideos.mockResolvedValue([])],
+    [
+      'they can’t watch videos right now',
+      () => {
+        server.climbVideos.mockResolvedValue([]);
+        server.climbVideoAccess.mockResolvedValue({ canWatch: false });
+      },
+    ],
+    ['the server can’t be reached', () => server.climbVideos.mockRejectedValue(new Error('offline'))],
+  ])('opens the climb, and says nothing, when %s', async (_why, happens) => {
+    happens();
+    const { result } = notifications();
+    result.current(like());
+    await settled();
+    expect([app.climbs, app.opened, app.alerts]).toEqual([['climb-1'], [], []]);
+  });
+
+  it('opens neither once they tapped another row', async () => {
+    server.climbVideos.mockResolvedValue([]);
+    const { result } = notifications();
+    result.current(like());
+    result.current(like({ climbUuid: null }));
+    await settled();
+    expect([app.climbs, app.opened]).toEqual([[], []]);
   });
 });
 

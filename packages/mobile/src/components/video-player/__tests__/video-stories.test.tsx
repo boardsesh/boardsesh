@@ -159,11 +159,11 @@ describe('the stories of the player', () => {
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
     ['paused', 'Report videoBlock Morgan'],
-    ['at-gym', '40°Kilter Fullride · BlochausCompare'],
+    ['at-gym', '40°Kilter Fullride · BlochausLikeCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
-    ['yours-no-board', '40°Kilter BoardCompare'],
+    ['yours-no-board', '40°Kilter BoardLikeCompare'],
     ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
-    ['unnamed', '40°Kilter BoardCompare'],
+    ['unnamed', '40°Kilter BoardLikeCompare'],
     ['yours-with-crew', 'Training room · BlochausClimbers without access only see Kilter Board'],
     ['yours-lost', 'Kilter BoardThis video names a board you can’t open anymore. Others may still see it.'],
     ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],
@@ -178,6 +178,10 @@ describe('the stories of the player', () => {
     ['hidden', 'This video is hidden while we check a report.'],
     ['taken-down', 'This video was taken down.'],
     ['needs-rules', 'Read the rules for videos first.'],
+    ['liked', 'Blochaus13Compare'],
+    ['not-liked-with-count', 'Blochaus12Compare'],
+    ['big-count', 'Blochaus1.2kCompare'],
+    ['like-burst', 'Blochaus13Compare'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
   it('offer the one thing to do about their own, and Put on board only where it fits', () => {

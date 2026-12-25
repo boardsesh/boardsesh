@@ -26,7 +26,6 @@ vi.mock('expo-video', async () => ({
 }));
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => <i data-testid="fade" /> }));
-vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
 vi.mock('expo-router', () => ({
   router: { push: (to: unknown) => void app.pushed.push(to) },
   useIsFocused: () => app.focused,
@@ -56,10 +55,14 @@ vi.mock('../../../lib/climb-share-link', () => ({
     url: `https://www/${climb.uuid}/${board.angle}`,
   }),
 }));
+vi.mock('../../../lib/connectivity/connectivity-store', async () => (await import('./fake-app')).modules.connectivity);
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
+vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.hooks);
+vi.mock('../../../lib/haptics', async () => (await import('./fake-app')).modules.haptics);
 vi.mock('../../../lib/video-post/climb-video-requests', async () => (await import('./fake-app')).modules.requests);
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
 vi.mock('../../../lib/video-watches/video-watches', async () => (await import('./fake-app')).modules.watches);
+vi.mock('../../../providers/auth-provider', async () => (await import('./fake-app')).modules.auth);
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);

@@ -34,6 +34,9 @@ export function notificationIconName(type: NotificationType): IconName {
     case 'vote_on_tick':
     case 'vote_on_comment':
       return 'hand.thumbsup';
+    case 'vote_on_climb_video':
+      // The heart they pressed.
+      return 'favorite.fill';
     case 'proposal_created':
     case 'proposal_approved':
     case 'proposal_rejected':

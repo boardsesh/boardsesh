@@ -53,6 +53,7 @@ The list they came from, in the order of its cards. Never another climb, and nev
 | Up or down | The next or the previous video. Also from the line in the bar |
 | Down on the first video | Closes, past 120 points or with a flick |
 | Tap, hold, sideways | As on one video |
+| Two quick taps | [Likes it](#likes) |
 
 - **Who gets the finger.** The first 10 points decide. Up or down first is a swipe, and the tap, the hold and the
   sideways drag are over. A finger that stays within that for 0.3 s holds, and may then roll 60 points in any
@@ -68,6 +69,35 @@ The list they came from, in the order of its cards. Never another climb, and nev
   There is no iOS back swipe on this screen.
 - **No swipe and no tap on a video lights a wall.** Only **Put on board** on the climb's sheet does.
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting.
+
+## Likes
+
+A heart is the first button on the rail, above **Compare**. Under it is the number, short ("1.2k"), or **Like**
+while there is none. Red and filled is liked. Two quick taps on the video like it too. Those never take a like back:
+that is the heart's job. Who may like what, and what the server does with it, is in
+[hosted-beta.md](../operations/hosted-beta.md#likes-on-a-video).
+
+- **A pause waits for nothing.** The first tap pauses at once, like any other. When a second one ends within 350 ms of
+  it, the video goes back to how it was, playing or paused, and a heart comes up where the finger was. So the price
+  is on the like: the picture stands still between the two taps, for 0.1 to 0.3 s. A double tap recogniser would put
+  it on every pause: about 0.3 s until the phone knows that no second tap is coming.
+- **A finger that holds, drags or swipes is never half of a double tap.** There is no gesture for one. The tap itself
+  looks at the time since the last tap (`use-page-gestures.ts`), so nothing changed in who gets the finger.
+- Quick taps after the second give another heart each, and no pause.
+- It works in slow motion too, when the rail is away.
+- **No heart** on one of their own that is going up, being prepared, hidden or taken down, nor for an admin with a
+  report to decide. Two taps are two taps there. Their own live video takes their like.
+- **It shows at once** and goes back when it did not save, which they are told while that video is still in front.
+  Without a signal they are told right away, and nothing shows that is not so.
+- **One request at a time.** What they tap meanwhile only changes what they want in the end, and that is sent when
+  the first has its answer, if it still is something else. Like, unlike, like is one request.
+- **The same everywhere.** The climb's list, the climber's and the pages of the player each have a copy of the video.
+  `videoLikes` knows what was liked on this phone since the app started, and `useVideoLike` looks there first. A list
+  that lands is heard only when it was asked for after the last answer about that video, so a refetch that was
+  already on its way can't undo a like. The next account starts with nothing.
+- A screen reader hears "Like, 12 likes" or "Remove like, 13 likes", with the whole number. The button is its double
+  tap. With Reduce Motion the heart fades in and out and does not grow.
+- **The notice** "Sam liked your video on Left Hand First" opens the video, or its climb when it can't be watched.
 
 ## What they watched
 
@@ -117,10 +147,13 @@ In `packages/mobile/src/components/video-player/`:
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
+| The heart, the double tap, the heart that comes up | `use-like-video.ts`, `like-button.ts`, `LikeBurst.tsx` |
+| Which likes this phone knows | `lib/climb-videos/video-likes.ts`, `use-video-like.ts` |
 | One look | `use-watch-look.ts`, `lib/video-watches/watch-look.ts` |
 | Looks that still have to be sent | `VideoWatchRuntime.tsx`, `lib/video-watches/watch-queue.ts` |
 | The switch and Clear | `components/settings/videos/use-watching.ts`, `watching-section.ts` |
 
 `lib/` and `components/settings/` are in `packages/mobile/src/`.
 
-Stories: `video-pager--*` and `videos-settings--*` in the story index of a development build.
+Stories: `video-pager--*`, `videos-settings--*`, and `video-screen--liked`, `--not-liked-with-count`, `--big-count` and
+`--like-burst`, in the story index of a development build.

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { formatCount } from '../../lib/format-climb-stats';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
@@ -12,32 +13,42 @@ import { overVideo } from './over-video';
 export type RailButton = {
   key: string;
   icon: IconName;
-  /** The word below, unless there is something to count. A screen reader always gets the word. */
+  /** The word below, unless there is something to count. */
   label: string;
+  /** Shown short, "1.2k". */
   count?: number;
+  /** What a screen reader says, when the word and the whole number are not enough. */
+  spoken?: string;
   onPress: () => void;
-  /** Only for what can be on or off. */
+  /** Only for what can be on or off. On is red. */
   selected?: boolean;
 };
+
+const inFull = (label: string, count?: number) => (count === undefined ? label : `${label}, ${count}`);
 
 /** The buttons down the side of the video, the climb's picture last. */
 export function VideoRail({ buttons, children }: { buttons: readonly RailButton[]; children?: ReactNode }) {
   return (
     <View style={styles.rail}>
-      {buttons.map(({ key, icon, label, count, onPress, selected }) => (
+      {buttons.map(({ key, icon, label, count, spoken, onPress, selected }) => (
         <PressableSurface
           key={key}
           onPress={onPress}
           feedback="opacity"
           accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityValue={count === undefined ? undefined : { text: String(count) }}
+          accessibilityLabel={spoken ?? inFull(label, count)}
           accessibilityState={{ selected }}
           style={styles.slot}
         >
-          <LargeContentViewer title={label} onActivate={onPress} style={styles.inSlot}>
+          <LargeContentViewer title={inFull(label, count)} onActivate={onPress} style={styles.inSlot}>
             <View style={styles.glyph}>
-              <Icon name={icon} size={28} weight="medium" color={storyColors.progress} maxFontSizeMultiplier={1} />
+              <Icon
+                name={icon}
+                size={28}
+                weight="medium"
+                color={selected ? storyColors.error : storyColors.progress}
+                maxFontSizeMultiplier={1}
+              />
             </View>
             <Text
               variant="caption1"
@@ -48,7 +59,7 @@ export function VideoRail({ buttons, children }: { buttons: readonly RailButton[
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1.2}
             >
-              {count === undefined ? label : String(count)}
+              {count === undefined ? label : formatCount(count)}
             </Text>
           </LargeContentViewer>
         </PressableSurface>
