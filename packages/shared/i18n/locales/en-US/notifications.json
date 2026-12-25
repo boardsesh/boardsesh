@@ -119,7 +119,14 @@
     "climbVideoReportLeftUpGeneric": "We checked the video you reported. It's up, but you won't see it",
     "climbVideoReportGone": "The video you reported on {{climb}} is gone",
     "climbVideoReportGoneGeneric": "The video you reported is gone",
-    "climbVideoReportGeneric": "We checked the video you reported"
+    "climbVideoReportGeneric": "We checked the video you reported",
+    "climberReportAnswered": "We looked at your report about a climber. Thanks for telling us",
+    "betaLinkTakenOff": "We took your video link off {{climb}}",
+    "betaLinkTakenOffGeneric": "We took one of your video links off a climb",
+    "betaLinkReportTakenOff": "We took off the link you reported on {{climb}}",
+    "betaLinkReportTakenOffGeneric": "We took off the link you reported",
+    "betaLinkReportLeftOn": "We checked the link you reported on {{climb}}. We didn't take it off, but you won't see it",
+    "betaLinkReportLeftOnGeneric": "We checked the link you reported. We didn't take it off, but you won't see it"
   },
   "followRequest": {
     "approve": "Approve",
@@ -187,6 +194,9 @@
     "videoNotNowTitle": "We can't show this video right now",
     "videoNotNowBody": "Try again later.",
     "videoFailedTitle": "That didn't open",
-    "videoFailedBody": "Check your signal and try again."
+    "videoFailedBody": "Check your signal and try again.",
+    "linkOffTitle": "Why your link came off",
+    "linkOffContact": "Not right? Write to legal@boardsesh.com.",
+    "linkBack": "Your link is back on the climb"
   }
 }

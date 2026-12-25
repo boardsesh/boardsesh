@@ -13,8 +13,8 @@ import { isPlayerRoute, isVideoRoute } from '../lib/route-segments';
  *
  * Compare (`/compare`) is the same kind of cover, with its scrubber and play
  * button down there. Everything it shows is on the phone, so it has no outage to
- * report. A video (`/video`) and posting one (`/post-video`) say for themselves
- * when they wait for signal.
+ * report. A video (`/video`), posting one (`/post-video`) and choosing a climb for one
+ * (`/share-video`) say for themselves when they wait for signal.
  *
  * False on iOS: all of them are native modals above the root view there, so these
  * overlays sit behind them with the tabs, and removing them would show as a pop

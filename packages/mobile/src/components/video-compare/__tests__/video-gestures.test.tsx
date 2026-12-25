@@ -69,12 +69,22 @@ describe('nearestStop', () => {
 });
 
 describe('useScrub', () => {
-  function scrub(stops: number[] = [], gutter = 0) {
+  function scrub(stops: number[] = [], gutter = 0, onCutOff?: () => void) {
     const onSeek = vi.fn<(to: number) => void>();
     const onRelease = vi.fn();
     const follow = { value: 0 };
     renderHook(() =>
-      useScrub({ gutter, width: 360, total: 60, stops, follow: follow as never, onSeek, onGrab: () => {}, onRelease }),
+      useScrub({
+        gutter,
+        width: 360,
+        total: 60,
+        stops,
+        follow: follow as never,
+        onSeek,
+        onGrab: () => {},
+        onRelease,
+        onCutOff,
+      }),
     );
     return { onSeek, onRelease, follow };
   }
@@ -109,21 +119,21 @@ describe('useScrub', () => {
     expect(onSeek.mock.calls).toEqual([[0], [30], [0], [60]]);
   });
 
-  it('goes to the move a tap is on, and drags past it', () => {
-    const onMark = vi.fn<(index: number) => void>();
+  it('tells which stop a tap is on to whoever asks, and drags past it', () => {
+    const onStop = vi.fn<(index: number) => void>();
     const onSeek = vi.fn<(to: number) => void>();
-    renderHook(() => useScrub({ width: 360, total: 60, stops: [], marks: [10, 30], onMark, onSeek }));
-    fingers.tap.onEnd({ x: 184, y: 10 });
-    expect(onMark).toHaveBeenLastCalledWith(1);
+    renderHook(() => useScrub({ gutter: 16, width: 360, total: 60, stops: [0, 30], onStop, onSeek }));
+    fingers.tap.onEnd({ x: 200 });
+    expect(onStop).toHaveBeenLastCalledWith(1);
+    // In the room beside the track.
+    fingers.tap.onEnd({ x: 2 });
+    expect(onStop).toHaveBeenLastCalledWith(0);
     expect(onSeek).not.toHaveBeenCalled();
-    fingers.pan.onStart({ x: 184 });
-    expect(onSeek.mock.lastCall?.[0]).toBeCloseTo(184 / 6);
-    fingers.tap.onEnd({ x: 240, y: 10 });
-    expect(onSeek).toHaveBeenLastCalledWith(40);
-    // Below the pins it is that spot in this one video.
-    fingers.tap.onEnd({ x: 180, y: 40 });
+    fingers.pan.onStart({ x: 200 });
     expect(onSeek).toHaveBeenLastCalledWith(30);
-    expect(onMark).toHaveBeenCalledOnce();
+    fingers.tap.onEnd({ x: 256 });
+    expect(onSeek).toHaveBeenLastCalledWith(40);
+    expect(onStop).toHaveBeenCalledTimes(2);
   });
 
   it('lets go when the phone takes the touch away', () => {
@@ -137,6 +147,22 @@ describe('useScrub', () => {
     const { onRelease } = scrub();
     fingers.pan.onFinalize({}, false);
     expect(onRelease).not.toHaveBeenCalled();
+  });
+
+  it('says so instead, to whoever asks, when the phone takes a drag away', () => {
+    const cutOff = vi.fn();
+    const { onSeek, onRelease } = scrub([], 0, cutOff);
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onEnd({ x: 120 });
+    fingers.pan.onFinalize({}, false);
+    expect(onSeek.mock.calls).toEqual([[10], [20]]);
+    expect(onRelease).not.toHaveBeenCalled();
+    expect(cutOff).toHaveBeenCalledOnce();
+    fingers.pan.onStart({ x: 60 });
+    fingers.pan.onEnd({ x: 120 });
+    fingers.pan.onFinalize({}, true);
+    expect(onRelease).toHaveBeenCalledOnce();
+    expect(cutOff).toHaveBeenCalledOnce();
   });
 });
 

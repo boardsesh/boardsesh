@@ -10,7 +10,7 @@ export function ModerationQueueLinks() {
   const { t: video } = useTranslation('video');
   const router = useRouter();
   const { canReview: canReviewSpray } = useSprayModerationAccess();
-  // Reports on videos are for global admins, and have no switch.
+  // Reports on videos, links and climbers are for global admins, and have no switch.
   const { isAdmin } = useIsAdmin();
   return (
     <>
@@ -22,7 +22,19 @@ export function ModerationQueueLinks() {
         />
       ) : null}
       {isAdmin ? (
-        <Button title={video('review.title')} variant="tonal" onPress={() => router.push('/moderation/videos')} />
+        <>
+          <Button title={video('review.title')} variant="tonal" onPress={() => router.push('/moderation/videos')} />
+          <Button
+            title={video('review.links.title')}
+            variant="tonal"
+            onPress={() => router.push('/moderation/links')}
+          />
+          <Button
+            title={video('review.climbers.title')}
+            variant="tonal"
+            onPress={() => router.push('/moderation/climbers')}
+          />
+        </>
       ) : null}
     </>
   );
