@@ -134,9 +134,10 @@ looked at your report about a climber. Thanks for telling us", and a tap opens t
 | What we did | Yes | Only by what it does | Never |
 
 The log says `Climber reported` with the climber and the reason, never who reported it. Nothing is counted in
-analytics. When a report, the block that goes with it or an answer fails, Sentry and Observe get the server's code
-and nothing of the request (`lib/graphql/without-request.ts` in `packages/mobile/src`). graphql-request writes all of it into its error, the note
-included. The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
+analytics. When a report, the block that goes with it or an answer fails, Sentry and Observe get the operation and the
+server's code and nothing of the request, as for
+[every failed request of the app](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request).
+The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
 finds a report in their own export can often guess who made it.
 
 **Deleting an account.** The reports about a climber go with their account, and whoever waited for an answer hears

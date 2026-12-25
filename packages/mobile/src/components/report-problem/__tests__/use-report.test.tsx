@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
-import { ClientError } from 'graphql-request';
+import { GraphQLClient } from 'graphql-request';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +14,7 @@ const app = vi.hoisted(() => ({
   told: [] as string[],
   sentry: [] as unknown[],
   errors: [] as unknown[],
+  server: null as GraphQLClient | null,
   blockTrouble: null as string | null,
   blockTakes: null as Promise<void> | null,
 }));
@@ -23,12 +24,14 @@ vi.mock('../../../hooks/use-tell', () => ({ useTell: () => async (title: string)
 vi.mock('../../../lib/auth-store', () => ({
   isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
 }));
-vi.mock('../../../lib/error-reporting', () => ({
-  reportHandledError: (error: unknown, about: unknown) => {
+// Not `error-reporting`: what Sentry gets of a report is up to that one, so it is the real one here.
+vi.mock('../../../lib/sentry', () => ({
+  captureToSentry: (error: unknown, about: unknown) => {
     app.sentry.push(about);
     app.errors.push(error);
   },
 }));
+vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => app.server }));
 vi.mock('../../../lib/user-blocks/blocked-users', () => ({
   block: async (_client: unknown, { id }: { id: string }) => {
     app.happened.push(`block ${id}`);
@@ -45,6 +48,8 @@ vi.mock('../../../providers/dialog-provider', () => ({
     },
 }));
 
+import { resetObserveRuntimeForTests, setObserveRuntime } from '../../../lib/observe-runtime';
+import { reportClimber } from '../../../lib/user-reports/climber-report-requests';
 import { useReport } from '../use-report';
 
 type Options = Parameters<typeof useReport<'BULLYING'>>[0];
@@ -109,22 +114,25 @@ describe('a report that hides nothing', () => {
     const result = open({ send: failing });
     await settled(() => result.current.send(report));
     expect(result.current.state).toEqual({ kind: 'writing', trouble: 'failed' });
-    expect(app.sentry).toEqual([{ tags: { source: 'climber', op: 'report' } }]);
+    expect(app.sentry).toEqual([{ level: 'error', tags: { source: 'climber', op: 'report' } }]);
     expect([app.asked, onSent.mock.calls]).toEqual([[], []]);
   });
 
-  it('tells Sentry nothing of what they wrote, or about whom', async () => {
-    const answer = { status: 200, errors: [{ message: 'no', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] };
-    const request = { query: 'mutation', variables: { userId: 'sam', note: report.note } };
-    const result = open({
-      send: async () => {
-        throw new ClientError(answer as never, request);
-      },
+  it('tells Sentry and Observe nothing of what they wrote, or about whom', async () => {
+    const answer = { errors: [{ message: 'No to sam', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] };
+    const headers = { 'content-type': 'application/json' };
+    app.server = new GraphQLClient('https://app.test/graphql', {
+      fetch: async () => new Response(JSON.stringify(answer), { headers }),
     });
+    const seenByObserve = vi.fn();
+    setObserveRuntime({ configure: vi.fn(), dispatchEvents: vi.fn(async () => {}), reportError: seenByObserve });
+    const result = open({ send: (reason, note) => reportClimber('sam', reason, note) });
     await settled(() => result.current.send(report));
+    resetObserveRuntimeForTests();
     const [error] = app.errors as Error[];
-    expect(error.message).toBe('GraphQL request failed: INTERNAL_SERVER_ERROR');
-    expect(JSON.stringify([error, error.stack])).not.toMatch(/sam|comment/);
+    expect(error.message).toBe('GraphQL ReportClimber failed: INTERNAL_SERVER_ERROR');
+    expect(seenByObserve).toHaveBeenCalledWith(error);
+    expect(JSON.stringify([error, error.stack, app.sentry])).not.toMatch(/sam|BULLYING|comment\./);
   });
 
   it('tells the page whether they are blocked now, also when the sheet is gone', async () => {
