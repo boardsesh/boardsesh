@@ -448,6 +448,12 @@
     "busy": "Son muchas denuncias seguidas. Inténtalo más tarde.",
     "failed": "Tu denuncia no se ha enviado. Inténtalo de nuevo."
   },
+  "linkReport": {
+    "reason": {
+      "spam": "Spam o publicidad"
+    },
+    "wasSpam": "Es spam o publicidad."
+  },
   "rules": {
     "title": "Antes de publicar",
     "agree": "Aceptar",
@@ -533,6 +539,23 @@
     "changed": "Ha llegado algo nuevo. Míralo otra vez y decide.",
     "failed": "No se ha guardado. Inténtalo de nuevo.",
     "gone": "Quien lo publicó ha eliminado este vídeo.",
+    "tooLate": "Estas denuncias ya no están pendientes.",
+    "notSaved": "No se ha guardado nada.",
+    "links": {
+      "title": "Enlaces denunciados",
+      "empty": "No hay enlaces pendientes",
+      "addedBy": "Añadido por {{name}}",
+      "fromBoard": "De la lista del plafón o de una cuenta eliminada",
+      "notHere": "Ya no está en este bloque",
+      "open": "Abrir en {{site}}",
+      "takeOff": "Retirar",
+      "leaveOn": "Dejarlo en el bloque",
+      "tookOff": "Retirado",
+      "leftOn": "Se quedó en el bloque",
+      "why": "¿Por qué se retira?",
+      "everywhere": "Se retira de todos los bloques y no vuelve.",
+      "thisClimb": "Se retira solo de este bloque."
+    },
     "climbers": {
       "title": "Personas denunciadas",
       "empty": "No hay personas pendientes",
@@ -541,9 +564,7 @@
       "dealtWith": "Resuelto",
       "nothing": "No hace falta hacer nada",
       "what": "¿Qué has hecho?",
-      "whoReads": "Solo lo leen los administradores.",
-      "tooLate": "Estas denuncias ya no están pendientes.",
-      "notSaved": "No se ha guardado nada."
+      "whoReads": "Solo lo leen los administradores."
     }
   }
 }

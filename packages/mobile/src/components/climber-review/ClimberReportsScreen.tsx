@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
@@ -10,11 +10,10 @@ import type { ClimberReportDecision, ClimberReviewItem } from '../../lib/user-re
 import { EmptyState } from '../EmptyState';
 import { useChangePosting } from '../moderation/use-change-posting';
 import { useQueueDecisions } from '../moderation/use-queue-decisions';
-import { QueueLoading, useQueuePlacard } from '../moderation/use-queue-placard';
+import { useQueuePages } from '../moderation/use-queue-pages';
+import { QueueLoading } from '../moderation/use-queue-placard';
 import { ClimberReportsView, type ClimberReviewRow } from './ClimberReportsView';
 import { DealtWithSheet } from './DealtWithSheet';
-
-const LOADING = <QueueLoading />;
 
 const openProfile = ({ climber }: ClimberReviewItem) => {
   hapticLight();
@@ -29,7 +28,8 @@ export function ClimberReportsScreen() {
   // The server has the last word.
   const { isAdmin: canReview, isLoading: isAsking } = useIsAdmin();
   const queue = useClimberReviewQueue(canReview);
-  const { items, status, refetch, hasNextPage, isFetching, isFetchingNextPage, isRefetching, fetchNextPage } = queue;
+  const { items } = queue;
+  const pages = useQueuePages(queue);
   const { decide, setPosting } = useClimberDecisions();
   const { states, run, forget } = useQueueDecisions();
   const { busyClimberId, changePosting } = useChangePosting(setPosting);
@@ -55,7 +55,7 @@ export function ClimberReportsScreen() {
           // A failed one can be tried again from the sheet. What changed has to be read first.
           setDealingWith((open) => (open?.item.climber.id === id && trouble !== 'failed' ? null : open));
           if (trouble === 'gone' || trouble === 'unsure') {
-            void tell(t('review.climbers.tooLate'), trouble === 'gone' ? t('review.climbers.notSaved') : undefined);
+            void tell(t('review.tooLate'), trouble === 'gone' ? t('review.notSaved') : undefined);
           }
         },
       );
@@ -75,29 +75,12 @@ export function ClimberReportsScreen() {
     (item: ClimberReviewItem, allowed: boolean) => changePosting(item.climber, allowed),
     [changePosting],
   );
-  const refresh = useCallback(() => void refetch(), [refetch]);
-  const placard = useQueuePlacard(queue, refresh);
-  // One page per end-reach; never drains the queue.
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      void fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  // The last card on the page was answered, so there is no list left whose end can be reached.
-  const isBetweenPages = items.length === 0 && hasNextPage;
-  const shouldTurnPage = isBetweenPages && !isFetching && status !== 'error';
-  useEffect(() => {
-    if (shouldTurnPage) {
-      void fetchNextPage();
-    }
-  }, [shouldTurnPage, fetchNextPage]);
-
   const rows = useMemo<ClimberReviewRow[]>(
     () => items.map((item) => ({ item, state: states.get(item.climber.id) ?? 'idle' })),
     [items, states],
   );
   if (isAsking) {
-    return LOADING;
+    return <QueueLoading />;
   }
   if (!canReview) {
     return <EmptyState size="screen" icon="lock" title={t('review.adminsOnly')} />;
@@ -106,14 +89,10 @@ export function ClimberReportsScreen() {
   return (
     <>
       <ClimberReportsView
+        {...pages}
         rows={rows}
         busyClimberId={busyClimberId}
         isOffline={effectiveOffline}
-        isRefreshing={isRefetching && !isFetchingNextPage}
-        isLoadingMore={isFetchingNextPage}
-        placard={placard ?? (isBetweenPages ? LOADING : null)}
-        onRefresh={refresh}
-        onEndReached={loadMore}
         onOpenProfile={openProfile}
         onDealtWith={startDealingWith}
         onNothingToDo={nothingToDo}
