@@ -7,6 +7,7 @@ import type { StoryRenderControls } from './types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { RAIL_BUTTONS, type RailLayout } from '../../lib/video-rail';
 import VideoBoardSheet from '../../components/climb-videos/VideoBoardSheet';
 import { FollowClimberButtonView } from '../../components/play-drawer/climbers/FollowClimberButtonView';
 import { useBlockWords } from '../../components/user-blocks/use-block-words';
@@ -19,13 +20,13 @@ import ClimbSheet from '../../components/video-player/ClimbSheet';
 import { FeedPage } from '../../components/video-player/FeedPage';
 import { likeButton } from '../../components/video-player/like-button';
 import { LikeBurst } from '../../components/video-player/LikeBurst';
+import { compareButton, railParts } from '../../components/video-player/rail-parts';
 import { RailClimb } from '../../components/video-player/RailClimb';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
 import { useOwnWords } from '../../components/video-player/use-own-words';
 import { useVideoMenu } from '../../components/video-player/use-video-menu';
 import { useVideoPlace } from '../../components/video-player/use-video-place';
 import { VideoNames } from '../../components/video-player/VideoNames';
-import { VideoRail } from '../../components/video-player/VideoRail';
 
 const noop = () => {};
 const STILL = posterOf('story', FLAT_STILL);
@@ -52,6 +53,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   hasBurst?: boolean;
   /** What is open over the video. */
   comments?: OpenComments;
+  /** The buttons as a climber chose them. Never this phone's own choice, or two shots of a story differ. */
+  railLayout?: RailLayout;
 };
 
 /** Says it is ready once everything in `parts` has. */
@@ -76,10 +79,11 @@ export function VideoPageScene({
   sheet,
   hasBurst = false,
   comments,
+  railLayout = RAIL_BUTTONS.defaults,
   onReady,
   onError,
 }: VideoPageSceneProps) {
-  const hasPicture = isKnown && moment !== 'getting';
+  const hasPicture = isKnown && moment !== 'getting' && railLayout.visible.climb;
   const isOnClimb = sheet !== undefined && sheet !== 'board-failed';
   const isThere = useAllThere(
     ['still', ...(hasPicture ? ['picture'] : []), ...(sheet ? ['sheet'] : []), ...(isOnClimb ? ['sheet picture'] : [])],
@@ -109,6 +113,7 @@ export function VideoPageScene({
 
   const canPlay = moment !== 'gone';
   const isLive = stage.kind === 'live';
+  const hasButtons = canPlay && isLive;
   const blockWords = useBlockWords(climberName);
   const reportWords = useClimberReportWords();
   const menu = useVideoMenu({
@@ -159,7 +164,6 @@ export function VideoPageScene({
         size={video.size}
         still={hasFootage ? null : STILL}
         notice={notices[moment]}
-        menu={menu}
         onClose={noop}
         sound={sound}
         like={null}
@@ -188,19 +192,14 @@ export function VideoPageScene({
             }
           />
         }
-        rail={
-          <VideoRail
-            buttons={
-              canPlay && isLive
-                ? [
-                    likeButton(video.like, noop, t, feedText),
-                    commentsButton(video.commentCount, noop, t, common),
-                    { key: 'compare', icon: 'compare', label: t('compare.title'), onPress: noop },
-                  ]
-                : []
-            }
-          >
-            {isKnown ? (
+        {...railParts(
+          railLayout,
+          { comments: true, compare: true },
+          {
+            like: hasButtons ? likeButton(video.like, noop, t, feedText) : null,
+            comments: hasButtons ? commentsButton(video.commentCount, noop, t, common) : null,
+            compare: hasButtons ? compareButton(noop, t) : null,
+            climb: isKnown ? (
               <RailClimb
                 climb={CLIMB}
                 board={board}
@@ -208,9 +207,10 @@ export function VideoPageScene({
                 onArtDisplayed={() => isThere('picture')}
                 onArtError={onError}
               />
-            ) : null}
-          </VideoRail>
-        }
+            ) : null,
+          },
+          menu,
+        )}
       >
         {hasFootage ? <View style={styles.footage} /> : null}
       </FeedPage>

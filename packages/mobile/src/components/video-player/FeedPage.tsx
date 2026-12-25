@@ -37,6 +37,8 @@ export type PageParts = {
   names: ReactNode;
   /** `VideoRail`, on the right. */
   rail: ReactNode;
+  /** They hid all of the rail, on every video, so the names get its room. */
+  isRailHidden?: boolean;
   menu: CompareMenuAction[];
   onClose: () => void;
   /** Null for a video with nothing to hear. */
@@ -72,6 +74,7 @@ export function FeedPage({
   still,
   names,
   rail,
+  isRailHidden = false,
   menu,
   onClose,
   sound,
@@ -88,7 +91,10 @@ export function FeedPage({
   const { t } = useTranslation('video');
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const layout = useMemo(() => pageLayout({ width, height }, insets, size), [width, height, insets, size]);
+  const layout = useMemo(
+    () => pageLayout({ width, height }, insets, size, !isRailHidden),
+    [width, height, insets, size, isRailHidden],
+  );
   const { room, video, bar } = layout;
 
   const { deck, timeline, view, ready, playhead } = playback;

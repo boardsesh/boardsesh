@@ -6,6 +6,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { announceQueued } from '../../lib/announce-queued';
 import { posterOf } from '../../lib/climb-videos/poster';
 import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
@@ -21,6 +22,7 @@ import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-ta
 import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
 import type { VideoToWatch } from './open-video';
+import { compareButton, railParts } from './rail-parts';
 import { RailClimb } from './RailClimb';
 import type { ReadLimits } from './read-limits';
 import { ShareReelStep } from './ShareReelStep';
@@ -41,7 +43,6 @@ import { useWatchLook } from './use-watch-look';
 import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
 import { VideoNames } from './VideoNames';
-import { VideoRail } from './VideoRail';
 import { VideoPage } from './VideoPage';
 import type { ReadPlace } from './WatchPlayer';
 import type { StageNotice } from './WatchStage';
@@ -121,6 +122,7 @@ export const PagedVideo = memo(function PagedVideo({
 }: PagedVideoProps) {
   const { t } = useTranslation('video');
   const { formatGrade } = useGradeFormat();
+  const railLayout = useRailLayout();
 
   const { climb: wholeClimb, board, leaveClimb, review } = opened;
   // Not again when they swipe back to it.
@@ -373,7 +375,6 @@ export const PagedVideo = memo(function PagedVideo({
       label,
       size,
       still,
-      menu,
       onClose,
       sound,
       like: like.onDoubleTap,
@@ -394,18 +395,16 @@ export const PagedVideo = memo(function PagedVideo({
           follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
         />
       ),
-      rail: (
-        <VideoRail
-          buttons={[
-            ...(like.button ? [like.button] : []),
-            ...(comments.button ? [comments.button] : []),
-            ...(startCompare
-              ? [{ key: 'compare', icon: 'compare' as const, label: t('compare.title'), onPress: startCompare }]
-              : []),
-          ]}
-        >
-          {known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null}
-        </VideoRail>
+      ...railParts(
+        railLayout,
+        { comments: comments.isOffered, compare: compare.isOffered },
+        {
+          like: like.button,
+          comments: comments.button,
+          compare: startCompare ? compareButton(startCompare, t) : null,
+          climb: known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null,
+        },
+        menu,
       ),
     };
     const mayShow = mayPlay && !isCovered && !isHidden;

@@ -130,9 +130,30 @@ a second. In a development build the same line is in the log of Metro.
 - **No swipe and no tap on a video lights a wall.** Only **Put on board** on the climb's sheet does.
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
 
+## The buttons beside the video
+
+Like, Comments, Compare and the climb's picture, from the top. **Settings › Videos** has a switch and ↑/↓ for each, and
+**Restore defaults**. ✕ and ⋯ are not among them. A change shows at once, also in a player that is open.
+
+- **Hidden is not gone.** Like, Comments and Compare go to the top of ⋯, in the climber's order and with a line under
+  them. The climb gets no row there: a tap on its name opens the same sheet, and the name is there whenever the picture
+  could be. Two quick taps like a video as before. ⋯ is where that like is taken back, and where a screen reader likes.
+- **What a video can't have stays away**, on the rail and in ⋯, whatever they chose: likes and comments on one that
+  isn't live, or Compare on one that can't be compared.
+- **A button that is on no video of theirs has no switch**: Comments while the server has them off, Compare without
+  Compare tries. Its place and its switch are kept, and the arrows step over it.
+- **With all of it hidden** the names get the room of the rail. That goes by what they chose and never by the video, so
+  the names stand still from one to the next. Beside the video on an iPad nothing changes.
+- **On this phone only**, in `videoRailButtonsV1` of the settings store. It works as the
+  [MiniPlayer's buttons](climb-view-options.md#storage-1) do: `null` while it is as it came, a button of a later app
+  keeps its place and switch, and one that a stored order lacks comes after the button it follows in the defaults. An
+  older app ignores the key.
+
+A new button needs its id in `lib/video-rail.ts`, a place in `railParts` and a name in `use-rail-settings.ts`.
+
 ## Likes
 
-A heart is the first button on the rail, above **Compare**. Under it is the number, short ("1.2k"), or **Like**
+A heart is the first button on the rail, until they [move or hide it](#the-buttons-beside-the-video). Under it is the number, short ("1.2k"), or **Like**
 while there is none. Red and filled is liked. Two quick taps on the video like it too. Those never take a like back:
 that is the heart's job. Who may like what, and what the server does with it, is in
 [hosted-beta.md](../operations/hosted-beta.md#likes-on-a-video).
@@ -226,6 +247,8 @@ In `packages/mobile/src/components/video-player/`:
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
+| Which buttons are beside it, what goes in ⋯ | `rail-parts.tsx`, `VideoRail.tsx`, `lib/video-rail.ts` |
+| Their switches and arrows | `components/settings/videos/use-rail-settings.ts`, `components/section-layout/use-arranged-rows.ts` |
 | The heart, the double tap, the heart that comes up | `use-like-video.ts`, `like-button.ts`, `LikeBurst.tsx` |
 | Which likes this phone knows | `lib/climb-videos/video-likes.ts`, `use-video-like.ts` |
 | The comments | `components/video-comments/`, which `PagedVideo.tsx` has through `use-video-comments.tsx` |
@@ -233,7 +256,8 @@ In `packages/mobile/src/components/video-player/`:
 | Looks that still have to be sent | `VideoWatchRuntime.tsx`, `lib/video-watches/watch-queue.ts` |
 | The switch and Clear | `components/settings/videos/use-watching.ts`, `watching-section.ts` |
 
-`lib/` and `components/settings/` are in `packages/mobile/src/`.
+`lib/`, `components/settings/` and `components/section-layout/` are in `packages/mobile/src/`.
 
-Stories: `video-pager--*`, `videos-settings--*`, and `video-screen--liked`, `--not-liked-with-count`, `--big-count` and
-`--like-burst`, in the story index of a development build.
+Stories: `video-pager--*`, `videos-settings--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
+`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`, in the
+story index of a development build.

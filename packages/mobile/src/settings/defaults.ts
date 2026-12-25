@@ -62,6 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerPreviousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
   logbookCompareOfferShown: true,
   videoEditorTabsV1: null,
+  videoRailButtonsV1: null,
   videoFirstSticker: 'board',
   playerMirrorBadge: true,
   playerButtonsPosition: 'below',

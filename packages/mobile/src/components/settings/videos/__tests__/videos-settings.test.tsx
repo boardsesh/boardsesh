@@ -78,6 +78,7 @@ vi.mock('../use-video-notices', () => ({
   useVideoNotices: (isEnabled: boolean) => (isEnabled ? phone.notices : null),
 }));
 vi.mock('../use-watching', () => ({ useWatching: () => ({ kind: 'loading' }) }));
+vi.mock('../use-rail-settings', () => ({ useRailSettings: () => ({ key: 'railButtons', rows: [] }) }));
 vi.mock('../use-editor-settings', () => ({ useEditorSettings: () => [{ key: 'firstSticker', rows: [] }] }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
@@ -190,14 +191,14 @@ describe('Settings › Videos', () => {
     expect(phone.shown).toBe(false);
   });
 
-  it('has what they watched first, also for someone who can do nothing else with videos', () => {
+  it('has what they watched first, and the buttons beside a video, also for someone who can only watch', () => {
     phone.watches = true;
     render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['watching', 'offer', 'pairs', 'room']);
+    expect(sections()).toEqual(['watching', 'railButtons', 'offer', 'pairs', 'room']);
     cleanup();
     phone.on = false;
     render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['watching']);
+    expect(sections()).toEqual(['watching', 'railButtons']);
   });
 
   it('has the switches for notices after that, once the server has said how they are', () => {

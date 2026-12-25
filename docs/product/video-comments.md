@@ -156,8 +156,9 @@ anywhere. Every list of comments is masked in the app's session recordings.
 
 ## In the app
 
-**Comments** is on the rail under Like, with the number, or the word while there is none. It is only there when
-`commentsOpen` is true. Not on one of their own that is going up, being prepared, hidden or taken down, nor for an
+**Comments** is on the rail under Like, with the number, or the word while there is none. A climber can
+[move it or put it in ⋯](video-swiping.md#the-buttons-beside-the-video). It is only there when `commentsOpen` is
+true. Not on one of their own that is going up, being prepared, hidden or taken down, nor for an
 admin with a report to decide.
 
 ### The panel
@@ -177,6 +178,8 @@ A part of the player, not the native sheet. Why is in
 - What they typed is kept until they leave the page, also when they close the panel. A comment that is on its way goes on
   without the panel: what went up is out of the field when they come back, and a refusal is there with its words.
 - When the video goes, or they report it, the panel goes too, and the rules with it.
+- After closing, a screen reader goes on from the button that opened them. Known gap: when that was the row in ⋯, there is
+  no button to go back to, and the phone picks where it goes on.
 - 20 comments at a time, newest first. Replies are closed until they ask, and then the 100 newest are there, oldest
   first. An answer to a reply goes under the same comment.
 

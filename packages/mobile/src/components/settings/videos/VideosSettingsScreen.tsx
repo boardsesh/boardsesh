@@ -17,6 +17,7 @@ import { trackOpened } from '../../video-compare/track-opened';
 import { useComparisons } from '../../video-compare/use-comparisons';
 import { buildNoticesSection } from './notices-section';
 import { useEditorSettings } from './use-editor-settings';
+import { useRailSettings } from './use-rail-settings';
 import { useVideoNotices } from './use-video-notices';
 import { useVideosPage, type VideosPage } from './use-videos-page';
 import { useWatching } from './use-watching';
@@ -51,6 +52,7 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
   const editor = useEditorSettings();
   const watching = useWatching(watches);
   const notices = useVideoNotices(adds || watches);
+  const rail = useRailSettings();
 
   const onOfferChange = useCallback(
     (shown: boolean) => {
@@ -141,12 +143,13 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
         ...(watches ? [buildWatchingSection(t, watching)] : []),
         // Not reported either, and gone while the server says nothing about them.
         ...(notices ? [buildNoticesSection(t, notices)] : []),
+        // These rows and the editor's report their own changes, so they stay out of what does that for the others.
+        ...(watches ? [rail] : []),
         ...logbook,
-        // The editor's rows report their own changes, so they stay out of what does that for the others.
         ...(adds ? editor : []),
         ...saved,
       ],
     };
-  }, [model, editor, adds, watches, watching, notices, t]);
+  }, [model, editor, adds, watches, watching, notices, rail, t]);
   return <MoreForm model={whole} />;
 }

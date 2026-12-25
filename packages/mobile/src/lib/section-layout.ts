@@ -152,6 +152,22 @@ export function canMoveSection<Id extends string>(
   return sectionId !== spec.lockedLast && layout.order[to] !== spec.lockedLast;
 }
 
+/**
+ * How many one-place swaps move a section past its next listed neighbour: one, plus one for each section between
+ * them that the page doesn't list. Zero when there is no listed neighbour that way.
+ */
+export function stepsToListedNeighbour<Id extends string>(
+  order: readonly Id[],
+  sectionId: Id,
+  direction: SectionMoveDirection,
+  isListed: (sectionId: Id) => boolean,
+): number {
+  const listed = order.filter(isListed);
+  const listedIndex = listed.indexOf(sectionId);
+  const neighbour = listedIndex < 0 ? undefined : listed[listedIndex + direction];
+  return neighbour === undefined ? 0 : Math.abs(order.indexOf(neighbour) - order.indexOf(sectionId));
+}
+
 /** Swaps a section with its neighbour, hidden or not. Returns the same layout when it cannot move. */
 export function withSectionMoved<Id extends string>(
   spec: SectionLayoutSpec<Id>,

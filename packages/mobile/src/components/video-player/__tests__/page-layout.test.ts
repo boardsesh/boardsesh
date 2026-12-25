@@ -101,6 +101,22 @@ describe('one page', () => {
     expect(wide(IPAD_WIDE).left).toBe((1194 - 402) / 2);
   });
 
+  it.each(cases)('$screen gives the names the room of a rail that is gone, for one that is $shape', (each) => {
+    const { names: before, ...others } = pageLayout(each.size, each.insets, each.video);
+    const { names, ...now } = pageLayout(each.size, each.insets, each.video, false);
+    // Nothing else moves, and the names only grow to the right.
+    expect(now).toEqual(others);
+    expect({ ...names, width: 0 }).toEqual({ ...before, width: 0 });
+    expect(names.width).toBeGreaterThanOrEqual(before.width);
+    expect(names.left + names.width).toBeLessThanOrEqual(each.size.width - 16);
+  });
+
+  it('gives them more only where the rail stands on the video', () => {
+    const gained = ([size, insets]: (typeof SCREENS)[keyof typeof SCREENS]) =>
+      pageLayout(size, insets, UPRIGHT, false).names.width - pageLayout(size, insets, UPRIGHT).names.width;
+    expect([IPHONE, DUO_OPEN, IPAD_UPRIGHT, IPAD_WIDE].map(gained)).toEqual([68, 0, 0, 0]);
+  });
+
   it('is laid out for an upright video until the server has said how big it is', () => {
     expect(pageLayout(...IPHONE, null)).toEqual(pageLayout(...IPHONE, UPRIGHT));
     expect(pageLayout(...IPHONE, { width: 0, height: 0 })).toEqual(pageLayout(...IPHONE, UPRIGHT));

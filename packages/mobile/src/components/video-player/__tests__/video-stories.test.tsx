@@ -182,6 +182,9 @@ describe('the stories of the player', () => {
     ['not-liked-with-count', 'Blochaus12CommentsCompare'],
     ['big-count', 'Blochaus1.2kCommentsCompare'],
     ['like-burst', 'Blochaus13CommentsCompare'],
+    ['rail-reordered', 'BlochausComments13Compare'],
+    ['rail-one-hidden', 'Blochaus13Comments'],
+    ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareMaximiliana'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
   it('offer the one thing to do about their own, and Put on board only where it fits', () => {

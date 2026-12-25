@@ -33,6 +33,8 @@ type VideoCommentsOptions = {
  */
 export function useVideoComments({ video, canComment, isActive, startAt = null, leave }: VideoCommentsOptions): {
   button: RailButton | null;
+  /** False where no video has comments for them. */
+  isOffered: boolean;
   /** For the page, while they are open. The page can't be swiped away then. */
   open: OpenComments | null;
   /** The rules. Outside `open`, so that they slide away when the comments go. */
@@ -63,11 +65,12 @@ export function useVideoComments({ video, canComment, isActive, startAt = null, 
       isWaiting.current = false;
       // Not to that comment again.
       setAt(null);
-      // Also when the video went, or its page did. It doesn't come back with those.
+      // Also when the video went, or its page did. It doesn't come back with those, and a tap in ⋯ that comes in
+      // after the page went is not kept for later either.
       setWantsOpen(false);
       closeRules();
     }
-  }, [isOpen, isActive, closeRules]);
+  }, [isOpen, isActive, wantsOpen, closeRules]);
 
   // A screen reader goes on from the button that opened them.
   const button = useRef<ViewInstance>(null);
@@ -98,6 +101,7 @@ export function useVideoComments({ video, canComment, isActive, startAt = null, 
     [leave],
   );
   return {
+    isOffered: commentsOpen,
     button: canOpen ? { ...commentsButton(count, () => setWantsOpen(true), t, common), ref: button } : null,
     open: isOpen
       ? (stage) => (
