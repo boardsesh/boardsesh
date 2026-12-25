@@ -1,5 +1,5 @@
-import { eq, sql, type SQL } from 'drizzle-orm';
-import { userClimbLater } from '@boardsesh/db/schema';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { boardClimbAliases, userClimbLater } from '@boardsesh/db/schema';
 import {
   climbReferenceReadableCondition,
   resolvedAliasUuid,
@@ -41,6 +41,20 @@ function sendTakesClimbOff(columns: { boardType: SQL; climbedAt: SQL; createdAt:
     )
   )`;
 }
+
+/**
+ * The climb the list shows for a row of `user_climb_later`, for a query over that
+ * table: the canonical climb of a duplicate, else the row's own uuid. A MoonBoard
+ * chain is followed to its end, and one that never ends has no canonical climb.
+ * The same answer as the join in `openClimbLaterSql`.
+ */
+export const savedCanonicalClimbUuid = sql`COALESCE((
+  SELECT ${resolvedAliasUuid} FROM ${boardClimbAliases}
+  WHERE ${and(
+    eq(boardClimbAliases.boardType, userClimbLater.boardType),
+    eq(boardClimbAliases.aliasUuid, userClimbLater.climbUuid),
+  )}
+), ${userClimbLater.climbUuid})`;
 
 /**
  * A climber's open Climb later list as a SELECT of `(board_type, climb_uuid,
@@ -121,3 +135,15 @@ export function climbLaterOrder(rowsAlias: string): SQL {
 export function savedAtIsoSql(savedAt: SQL): SQL {
   return sql`to_char(${savedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 }
+
+/**
+ * What `syncClimbLater` sends for a row of `user_climb_later`. `climb_uuid` is the
+ * uuid that was saved, which its tombstone names. `canonical_climb_uuid` is the
+ * climb the list shows for it, when that is another one, and null otherwise.
+ *
+ * It is worked out when the row is pulled. A duplicate linked or moved later does
+ * not send the row again: see "Duplicates of a climb" in docs/product/climb-later.md.
+ */
+export const syncClimbLaterColumns = sql`board_type, climb_uuid, angle, is_mirror,
+  ${savedAtIsoSql(sql`saved_at`)} AS saved_at, user_id, created_at, updated_at,
+  NULLIF(${savedCanonicalClimbUuid}, climb_uuid) AS canonical_climb_uuid`;

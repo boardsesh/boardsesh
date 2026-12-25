@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { getTableColumns, sql } from 'drizzle-orm';
 import type { DbInstance } from '@boardsesh/db/client';
 import { WORKER_ROLE_DATA_GRANTS } from '@boardsesh/db/job-queue-schema';
@@ -13,14 +13,17 @@ import { OfflineWriteObservationSchema } from '../validation/schemas/offline-wri
 import {
   clearClimbLaterFixtures,
   ctxFor,
+  listed,
   OWNER,
   PRIVATE_WALL,
   remove,
   resetClimbLaterFixtures,
   save,
+  seedClimb,
   storedSaves,
   STRANGER,
   tick,
+  tombstones,
   WALL_CLIMB,
 } from './climb-later-fixtures';
 
@@ -87,6 +90,93 @@ describe('syncClimbLater', () => {
         .map((deletion) => deletion.recordId);
     expect(await deletionsFor(OWNER)).toEqual(['kilter:cl-a']);
     expect(await deletionsFor(STRANGER)).toEqual([]);
+  });
+});
+
+describe('the climb a pulled save stands for', () => {
+  const linkDuplicate = (boardType: string, aliasUuid: string, canonicalUuid: string) =>
+    db.execute(sql`
+      INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES (${boardType}, ${aliasUuid}, ${canonicalUuid}, 'test')
+    `);
+  const standsFor = async (cursor: SyncCursorInput | null = null) =>
+    Object.fromEntries(pulled(await pull(cursor)).map((row) => [row.climb_uuid, row.canonical_climb_uuid]));
+
+  it('is named only when it is another climb, on the save’s own board', async () => {
+    await save({ climbUuid: 'cl-a' });
+    await save({ climbUuid: 'cl-a-old' });
+    await save({ climbUuid: 'cl-a-old', boardType: 'tension' });
+    await save({ climbUuid: 'cl-unknown' });
+
+    const documents = pulled(await pull());
+    expect(documents.map((row) => [row.board_type, row.climb_uuid, row.canonical_climb_uuid])).toEqual([
+      // Its own alias, as every Kilter climb has.
+      ['kilter', 'cl-a', null],
+      ['kilter', 'cl-a-old', 'cl-a'],
+      ['tension', 'cl-a-old', null],
+      ['kilter', 'cl-unknown', null],
+    ]);
+  });
+
+  it('is the end of a chain of duplicates, and nothing when the chain never ends', async () => {
+    await seedClimb('cl-loop-1', 'moonboard', 2, 'moony');
+    await seedClimb('cl-loop-2', 'moonboard', 2, 'moony');
+    await linkDuplicate('moonboard', 'cl-loop-1', 'cl-loop-2');
+    await linkDuplicate('moonboard', 'cl-loop-2', 'cl-loop-1');
+    for (const climbUuid of ['cl-m-oldest', 'cl-m-old', 'cl-loop-1']) {
+      await save({ climbUuid, boardType: 'moonboard' });
+    }
+    expect(await standsFor()).toEqual({ 'cl-m-oldest': 'cl-m', 'cl-m-old': 'cl-m', 'cl-loop-1': null });
+    expect((await listed()).sort()).toEqual(['cl-loop-1', 'cl-m']);
+  });
+
+  it('comes with a full page of 500 in the one query that reads the page', async () => {
+    await db.execute(sql`
+      INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      SELECT 'moonboard', 'cl-page-' || n, CASE WHEN n % 3 = 0 THEN 'cl-m-old' ELSE 'cl-m' END, 'test'
+      FROM generate_series(1, 501) AS n WHERE n % 3 < 2
+    `);
+    await db.execute(sql`
+      INSERT INTO user_climb_later (user_id, board_type, climb_uuid)
+      SELECT ${OWNER}, 'moonboard', 'cl-page-' || n FROM generate_series(1, 501) AS n
+    `);
+    const execute = vi.spyOn(db, 'execute');
+    const select = vi.spyOn(db, 'select');
+    const page = await pull();
+    const statements = execute.mock.calls.length + select.mock.calls.length;
+    execute.mockRestore();
+    select.mockRestore();
+
+    expect(statements).toBe(1);
+    expect(page.hasMore).toBe(true);
+    const documents = [...pulled(page), ...pulled(await pull(page.cursor))];
+    expect(pulled(page)).toHaveLength(500);
+    expect(documents).toHaveLength(501);
+    for (const row of documents) {
+      const position = Number(row.climb_uuid.slice('cl-page-'.length));
+      expect(row.canonical_climb_uuid, row.climb_uuid).toBe(position % 3 < 2 ? 'cl-m' : null);
+    }
+  });
+
+  it('waits for the next save when the duplicate is linked after the pull, and no save is lost', async () => {
+    await save({ climbUuid: 'cl-b', angle: 25, savedAt: SAVED });
+    const firstPage = await pull();
+    expect(pulled(firstPage)[0]?.canonical_climb_uuid).toBeNull();
+
+    await linkDuplicate('kilter', 'cl-b', 'cl-c');
+    // The row did not change, so a phone that has it hears nothing. The list and
+    // a phone that starts over both know.
+    expect(await standsFor(firstPage.cursor)).toEqual({});
+    expect(await listed()).toEqual(['cl-c']);
+    expect(await standsFor()).toEqual({ 'cl-b': 'cl-c' });
+    expect(await tombstones()).toEqual([]);
+
+    await save({ climbUuid: 'cl-b', angle: 25, savedAt: AFTER });
+    expect(await standsFor(firstPage.cursor)).toEqual({ 'cl-b': 'cl-c' });
+
+    // Taken off as the climb the list shows, the tombstone names the uuid the phone holds.
+    await remove({ climbUuid: 'cl-c' });
+    expect(await tombstones()).toEqual(['kilter:cl-b']);
   });
 });
 

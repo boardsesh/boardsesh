@@ -42,6 +42,15 @@ A row keeps the uuid the client sent, even a duplicate's. The phone's copy, the 
 
 A remove deletes every duplicate of the climb the climber has saved. Each leaves its own tombstone.
 
+Phones have no table of duplicates, so `syncClimbLater` names the canonical climb in `canonical_climb_uuid`. It is null when the save is not a duplicate's, and when a MoonBoard chain of duplicates never ends. Pulled ticks carry the same canonical uuid, which is how a phone matches a send to the save. An app that does not know the field drops it and pulls the rest.
+
+**A duplicate linked later does not send the row again.** The save itself has not changed, so its `updated_at` and the phones' cursors stay where they are. The server's own list is right at once. A phone that already has the row learns the new link when the climb is saved again, or when it downloads the climber's data afresh. Until then, on its offline copy:
+
+- A save that has become a duplicate's shows under the uuid that was saved, and a send pulled from the server, which names the canonical climb, does not take it off.
+- A save whose duplicate moved to another climb is still matched to the old one. A send of the old climb after the save hides it there.
+
+No save is deleted by this, on the phone or the server, and a remove still reaches the phone, since the tombstone names the saved uuid. Touching the saves whenever a duplicate is linked would close the gap, but every catalogue import would then look for saves to write, so it is left out.
+
 ## The API
 
 Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a signed-in climber and acts on their own list.

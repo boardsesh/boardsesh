@@ -25,7 +25,7 @@ import { normalizeRow, toIso, type RawRow } from './row-normalize';
 import { syncClimbDocuments } from './saved-climb';
 import { enrichSprayWallDocument } from './spray-wall-document';
 import { syncTickMutationGroup } from './tick-mutation-group';
-import { savedAtIsoSql } from '../climb-later/open-list';
+import { syncClimbLaterColumns } from '../climb-later/open-list';
 import { syncOpinionColumns, syncTickClimbUuid } from '../ticks/climb-opinion-reads';
 import {
   validateInput,
@@ -614,12 +614,8 @@ export const syncQueries = {
     sql`user_id`,
   ),
   // Every save, those of climbs sent since included: the phone works out which
-  // are still on the list. The uuid is the saved one, which its tombstone names.
-  syncClimbLater: userTablePage(
-    sql`user_climb_later`,
-    sql`board_type, climb_uuid, angle, is_mirror, ${savedAtIsoSql(sql`saved_at`)} AS saved_at, user_id, created_at, updated_at`,
-    sql`user_id`,
-  ),
+  // are still on the list.
+  syncClimbLater: userTablePage(sql`user_climb_later`, syncClimbLaterColumns, sql`user_id`),
   syncUserFollows: userTablePage(
     sql`user_follows`,
     sql`following_id, follower_id, created_at, updated_at`,
