@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   queryOptions: null as Record<string, unknown> | null,
   activation: null as unknown,
   view: null as unknown,
+  viewInput: undefined as { sortBy: string } | undefined,
   request: vi.fn(),
   showToast: vi.fn(),
   takeOff: vi.fn(),
@@ -89,7 +90,7 @@ vi.mock('../../../../../src/hooks/use-climb-filter-session', () => ({
 }));
 vi.mock('../../../../../src/lib/playlists/smart-list-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../../src/lib/playlists/smart-list-view')>()),
-  smartListViewInput: () => undefined,
+  smartListViewInput: () => mocks.viewInput,
 }));
 vi.mock('../../../../../src/components/ClimbFilterSheet', () => ({ ClimbFilterSheet: () => null }));
 vi.mock('../../../../../src/lib/playlist-pinned-chips-store', () => ({ playlistPinnedChipsStore: {} }));
@@ -200,6 +201,7 @@ beforeEach(() => {
   mocks.params = { type: 'CLIMB_LATER', source: 'climbs_menu' };
   mocks.isAuthenticated = true;
   mocks.view = null;
+  mocks.viewInput = undefined;
   mocks.request.mockReset().mockResolvedValue({ smartPlaylist: { climbs: [], hasMore: false, totalCount: 0 } });
   mocks.showToast.mockReset();
   mocks.takeOff.mockReset();
@@ -248,7 +250,12 @@ describe('Climb later', () => {
     );
   });
 
-  it("walks the climbs of a climb's own board when it is not the climber's", async () => {
+  // Sorted or filtered, the list is asked for the climber's own board.
+  it.each([
+    ['in its own order', undefined],
+    ['sorted', { sortBy: 'difficulty' }],
+  ])("walks the climbs of a climb's own board when it is not the climber's: %s", async (_label, viewInput) => {
+    mocks.viewInput = viewInput;
     mocks.request.mockResolvedValue({ smartPlaylist: { climbs: [TENSION_CLIMB], hasMore: false, totalCount: 1 } });
     render(<SmartPlaylistDetail />);
     const page = await activation().fetchPage({
