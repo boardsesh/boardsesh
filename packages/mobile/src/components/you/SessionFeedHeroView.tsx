@@ -8,6 +8,8 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { Text } from '../Text';
 import { gradeBadgeColor } from './profile-chart-colors';
+/** See `bookmarkTop` of `CardClimbWithBookmark`. */
+export const SESSION_HERO_BOOKMARK_TOP = spacing[5];
 const HERO_MEDIA = { width: 84, height: 104 } as const;
 function tickStatusLabel(status: string, t: (key: string) => string): string {
   if (status === 'flash') {

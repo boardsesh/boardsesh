@@ -10,6 +10,7 @@ import { db } from '../../../db/client';
 import { esp32Controllers, boardSessionParticipants } from '@boardsesh/db/schema/app';
 import { and, eq } from 'drizzle-orm';
 import { logger } from '../../../utils/logger';
+import { clipForMessage } from '../../../utils/clip-for-message';
 
 // Re-export validateInput / parseArrayTolerant from validation schemas
 export { validateInput, parseArrayTolerant } from '../../../validation/schemas';
@@ -340,20 +341,19 @@ export async function requireSessionMember(
   // Check its current policy before any success or membership-error response,
   // rather than rejecting that legitimate creation race before the retry loop.
   await requireResourceAccess('session', sessionId, ctx.userId);
+  const requested = clipForMessage(sessionId);
   if (!finalCtx?.sessionId) {
-    // Benign, high-volume race (stale subscriber / anonymous reconnect / slow
-    // join). Logged at `debug` so it stays out of prod error/warn dashboards
-    // — clients now branch on `extensions.code` instead of scraping this line
-    // (issue #2385 suggestions 2 & 4).
+    // Benign, high-volume race (stale subscriber / anonymous reconnect / slow join),
+    // so `debug`: clients branch on `extensions.code` (#2385).
     const reason: SessionMembershipDenialReason = 'no-session-id';
     logger.debug('[Auth] requireSessionMember denied: not in any session', {
       connectionId: ctx.connectionId,
-      requestedSessionId: sessionId,
+      requestedSessionId: requested,
       reason,
       maxRetries,
     });
     throw new GraphQLError(
-      `Unauthorized: not in any session (connectionId: ${ctx.connectionId}, requested: ${sessionId})`,
+      `Unauthorized: not in any session (connectionId: ${ctx.connectionId}, requested: ${requested})`,
       { extensions: { code: NOT_SESSION_MEMBER_CODE, reason } },
     );
   }
@@ -365,10 +365,10 @@ export async function requireSessionMember(
     logger.warn('[Auth] requireSessionMember denied: session mismatch', {
       connectionId: ctx.connectionId,
       currentSessionId: finalCtx.sessionId,
-      requestedSessionId: sessionId,
+      requestedSessionId: requested,
       reason,
     });
-    throw new GraphQLError(`Unauthorized: session mismatch (have: ${finalCtx.sessionId}, requested: ${sessionId})`, {
+    throw new GraphQLError(`Unauthorized: session mismatch (have: ${finalCtx.sessionId}, requested: ${requested})`, {
       extensions: { code: NOT_SESSION_MEMBER_CODE, reason },
     });
   }

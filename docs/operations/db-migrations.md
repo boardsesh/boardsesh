@@ -128,9 +128,15 @@ _mergeable_ — right up until one of them merges, at which point all the others
 `CONFLICTING`. This is routine: 109 migrations landed in one recent three-month window,
 and git history carries 26 hand-written renumber commits.
 
-**You usually don't have to do anything.** CI labels your PR `db-migration`, and when a
-migration lands on main, `.github/workflows/db-migration-renumber-dispatch.yml` fans out
-a renumber run for every stranded PR. The bot rebases you onto main, moves your
+**Request a renumber when your PR is ready.** CI labels your PR `db-migration`.
+Merging a migration no longer rewrites other branches or restarts their CI.
+Replace `3957` with your PR number to run the bot for that branch:
+
+```bash
+gh workflow run db-migration-renumber.yml --ref main -f pr=3957
+```
+
+The bot rebases you onto main, moves your
 migration to the next free number, proves it still applies against Postgres, and
 force-pushes. Your SQL is never rewritten. Its PR comment says the renumber landed
 only after that force-push succeeds; a failed validation, proof, re-check, or push

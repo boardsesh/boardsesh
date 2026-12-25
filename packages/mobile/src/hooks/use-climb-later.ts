@@ -1,6 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
 import type { ClimbLaterSource } from '@boardsesh/analytics';
-import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import {
   toggleClimbLater,
   type ClimbLaterFailure,
@@ -8,7 +7,13 @@ import {
   type ClimbLaterTarget,
   type OnClimbLaterFailure,
 } from '../lib/climb-later/climb-later-session';
+import { useClimbLaterSave } from './use-climb-later-saves';
 
+// Common words of Climb later (#6002) whose surface comes in a PR of its own: drop
+// a key's line here once something reads it.
+// i18n-keep common.climbLater.rail
+
+export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 
 export type UseClimbLaterResult = {
@@ -31,8 +36,6 @@ export type UseClimbLaterResult = {
   toggle: (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) => ClimbLaterTap | null;
 };
 
-const noSubscription = () => () => {};
-
 /**
  * One climb's Climb later button. Cheap enough for every row of a list: a map
  * read and one subscription, and the row renders again only when its own climb
@@ -47,15 +50,7 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
   const angle = climb?.angle ?? null;
   const mirror = climb?.isMirror ?? false;
 
-  const subscribe = useCallback(
-    (listener: () => void) =>
-      boardType && climbUuid ? climbLaterStore.subscribeToClimb({ boardType, climbUuid }, listener) : noSubscription(),
-    [boardType, climbUuid],
-  );
-  const readSave = (): ClimbLaterSave | undefined =>
-    boardType && climbUuid ? climbLaterStore.getSave({ boardType, climbUuid }) : undefined;
-  const save = useSyncExternalStore(subscribe, readSave, readSave);
-  const status = useSyncExternalStore(subscribe, climbLaterStore.getStatus, climbLaterStore.getStatus);
+  const { save, isReady } = useClimbLaterSave(climb);
 
   const toggle = useCallback(
     (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) =>
@@ -67,19 +62,9 @@ export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResu
 
   return {
     isSaved: save !== undefined,
-    isReady: status === 'ready' && !!boardType && !!climbUuid,
+    isReady,
     savedAngle: save?.angle ?? null,
     isMirror: save?.isMirror ?? false,
     toggle,
   };
-}
-
-/**
- * How many saves the climber holds, the climbs they have sent since included.
- * Those are off the list, yet count towards the server's limit, and Clear list
- * removes them: a list that looks empty can still have something to clear. Null
- * when this phone cannot say, as on Expo web. That is not zero.
- */
-export function useClimbLaterHeldCount(): number | null {
-  return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getHeldCount, climbLaterStore.getHeldCount);
 }

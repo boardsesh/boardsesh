@@ -1,5 +1,6 @@
 import type { ConnectionContext, CommentEvent } from '@boardsesh/shared-schema';
 import { pubsub } from '../../../pubsub/index';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import { createEagerAsyncIterator } from '../shared/async-iterators';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { SocialEntityTypeSchema } from '../../../validation/schemas';
@@ -26,7 +27,7 @@ export const socialCommentSubscriptions = {
     ) {
       // Validate inputs to prevent channel injection
       if (!VALID_ENTITY_TYPES.has(entityType)) {
-        throw new Error(`Invalid entity type: ${entityType}`);
+        throw new Error(`Invalid entity type: ${clipForMessage(entityType)}`);
       }
       if (!entityId || entityId.length > MAX_ENTITY_ID_LENGTH) {
         throw new Error('Invalid entity ID');

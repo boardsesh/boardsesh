@@ -573,6 +573,7 @@
           "board": "Browse climbs or change board",
           "session": "Your last workout, or start a session",
           "projects": "Climbs you've logged attempts on but haven't sent",
+          "climbLater": "Climbs you saved and haven't sent yet",
           "newBenchmarks": "Shows when your boards get new benchmarks.",
           "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",
@@ -1505,5 +1506,33 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Climb later",
+    "rail": "Climb later",
+    "saved": "Saved",
+    "save": "Save to Climb later",
+    "remove": "Remove from Climb later",
+    "savedTo": "Saved to Climb later",
+    "removedFrom": "Removed from Climb later",
+    "seeList": "See list",
+    "undo": "Undo",
+    "hint": "Keeps this climb in your list",
+    "shelf": {
+      "caption_one": "{{count}} fits {{board}}",
+      "caption_other": "{{count}} fit {{board}}",
+      "savedAt": "saved at {{angle}}°",
+      "seeAll_one": "See all {{count}}",
+      "seeAll_other": "See all {{count}}",
+      "hiddenToast": "Hidden. Turn it back on in View options.",
+      "dismissAria": "Hide Climb later",
+      "show": "Show Climb later",
+      "showDescription": "Once a day, when a climb you saved fits your board."
+    },
+    "errors": {
+      "failed": "That didn't save. Try again.",
+      "notRemoved": "The climb is still saved. Try again.",
+      "full": "Your Climb later list is full. Take some climbs off, then try again."
+    }
   }
 }

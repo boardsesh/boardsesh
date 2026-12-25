@@ -96,6 +96,8 @@ type PlayListContextProps = {
    * header's stats line, where it pushed the sends and stars off the end.
    */
   caption?: string | null;
+  /** The host draws a line of its own under this one (`PlayerTopCaption`). */
+  isLineTwoTaken?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -117,6 +119,7 @@ type PlayListContextProps = {
 export const PlayListContext = memo(function PlayListContext({
   parts,
   caption = null,
+  isLineTwoTaken = false,
   style,
   testID,
 }: PlayListContextProps) {
@@ -140,7 +143,11 @@ export const PlayListContext = memo(function PlayListContext({
     return null;
   }
   const thenTail = parts?.thenTail ?? null;
-  const thenPlacement = resolveThenPlacement({ hasThen: thenTail !== null, hasCaption: !!caption, room: thenRoom });
+  const thenPlacement = resolveThenPlacement({
+    hasThen: thenTail !== null,
+    hasCaption: !!caption || isLineTwoTaken,
+    room: thenRoom,
+  });
   const roomLines = parts && thenTail ? thenRoomLines(parts, thenTail) : null;
   // Two sentences: where the player is, then what the wall is doing.
   const accessibilityLabel = [parts?.accessibilityLabel, caption ? spokenCaption(caption) : null]
@@ -150,7 +157,7 @@ export const PlayListContext = memo(function PlayListContext({
   // label, so the two lines join as two sentences.
   const printedLine = parts ? printedTrackLine(parts) : null;
   const largeContentTitle = [printedLine, caption].filter(Boolean).join('. ');
-  const twoLines = !!parts && (!!caption || thenPlacement === 'ownLine');
+  const twoLines = !!parts && (!!caption || isLineTwoTaken || thenPlacement === 'ownLine');
   return (
     <LargeContentViewer title={largeContentTitle} style={style}>
       <View

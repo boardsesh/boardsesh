@@ -59,17 +59,23 @@ export type { UseSmartPlaylistCountsOptions } from './use-smart-playlist-counts'
 
 export {
   useSmartPlaylist,
+  smartPlaylistPagesOptions,
   smartPlaylistQueryKey,
   smartPlaylistGeometryKey,
-  removeClimbFromLikedList,
-  restoreClimbToLikedList,
-  LIKED_LIST_QUERY_KEY_PREFIX,
 } from './use-smart-playlist';
+export {
+  emptySmartList,
+  removeClimbFromSmartList,
+  restoreClimbToSmartList,
+  smartListKeyPrefix,
+  type HandKeptSmartList,
+} from './smart-list-cache';
 export type {
   UseSmartPlaylistOptions,
   UseSmartPlaylistResult,
   SmartPlaylistActiveBoardInput,
   SmartPlaylistQueryKeyParts,
+  SmartPlaylistRequest,
 } from './use-smart-playlist';
 
 export {

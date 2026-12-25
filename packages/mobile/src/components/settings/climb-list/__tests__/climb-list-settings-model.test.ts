@@ -13,6 +13,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      climbLaterShelf: null,
     });
     expect(model.sections.map((section) => section.key)).toEqual([
       'preview',
@@ -36,6 +37,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      climbLaterShelf: null,
     });
     const setter = model.sections.flatMap((section) => section.rows).find((row) => row.key === 'setter');
     expect(setter?.kind).toBe('toggle');
@@ -62,6 +64,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: { value: 'two', onChange },
       tabBarSearch: null,
+      climbLaterShelf: null,
     });
     expect(model.sections.map((section) => section.key).slice(0, 2)).toEqual(['preview', 'layout']);
     const layoutSection = model.sections.find((section) => section.key === 'layout');
@@ -86,6 +89,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      climbLaterShelf: null,
     });
     expect(model.sections.some((section) => section.key === 'layout')).toBe(false);
   });
@@ -99,6 +103,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      climbLaterShelf: null,
     });
     expect(model.sections.map((section) => section.key)).not.toContain('tabBar');
   });
@@ -112,6 +117,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: { enabled: true, onChange },
+      climbLaterShelf: null,
     });
     const section = model.sections.at(-1);
     expect(section).toMatchObject({
@@ -126,5 +132,34 @@ describe('Climb list settings model', () => {
     expect(row).toMatchObject({ key: 'climbsTabBarSearch', label: 'mobile.settings.tabBarSearch.title', value: true });
     row.onValueChange(false);
     expect(onChange).toHaveBeenCalledWith(false);
+  });
+
+  it('has the way back for a hidden Climb later shelf right after Actions, and not signed out', () => {
+    const onChange = vi.fn();
+    const build = (climbLaterShelf: Parameters<typeof buildClimbListSettingsModel>[0]['climbLaterShelf']) =>
+      buildClimbListSettingsModel({
+        display: DEFAULT_CLIMB_ROW_DISPLAY,
+        t: translate,
+        setField: vi.fn(),
+        preview: null,
+        previewHeight: 177,
+        layout: null,
+        tabBarSearch: null,
+        climbLaterShelf,
+      });
+    expect(build(null).sections.map((section) => section.key)).not.toContain('climbLater');
+    const { sections } = build({ enabled: false, onChange });
+    expect(sections.map((section) => section.key).slice(-2)).toEqual(['actions', 'climbLater']);
+    const row = sections.at(-1)?.rows[0];
+    if (row?.kind !== 'toggle') {
+      throw new Error('Missing Climb later switch');
+    }
+    expect(row).toMatchObject({
+      label: 'climbLater.shelf.show',
+      subtitle: 'climbLater.shelf.showDescription',
+      value: false,
+    });
+    row.onValueChange(true);
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 });

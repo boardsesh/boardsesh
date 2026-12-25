@@ -2,11 +2,9 @@
 // functions without imports, so `instrument.ts` can load it before the OTel
 // patching (same rule as `config`).
 //
-// Sentry reads `error.stack` as text, on the thread that serves requests and
-// before any hook. V8 prints the message into that text first, and a message can
-// hold whatever a climber sent. Some lines take Sentry's pattern far longer than a
-// real frame does, and it reads on until it has its 50 frames. So it only gets the
-// lines that will be one, cut to a length and shape it reads in one go.
+// Sentry reads `error.stack` as text, before any hook. V8 prints the message into
+// that text first, and it can have many lines of its own. So Sentry only gets the
+// lines that will be a frame, each cut to a readable length and shape.
 
 /** Sentry stops at 50 frames, and every line kept here gives one. The rest is slack. */
 const MAX_FRAME_LINES = 100;
@@ -17,7 +15,7 @@ const FRAME_START = 'at ';
 /** A line V8 prints has one, or a few when there is an `eval` in an `eval`. */
 const MAX_FRAME_STARTS = 10;
 
-/** V8 prints none, and Sentry's pattern tries every part of one. */
+/** V8 prints none. */
 const WIDE_GAP = /\s{100}/;
 
 /** Sentry takes a line of dashes for a frame as well. */

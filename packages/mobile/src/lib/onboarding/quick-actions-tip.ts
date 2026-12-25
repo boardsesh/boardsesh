@@ -5,8 +5,8 @@
 // nobody has set on yet the tip pointed at nothing, and because it is marked
 // seen the moment it shows, the climber never got it back once climbs arrived
 // (#5960). It also yields to the board-reveal tip, the first-connect card, the
-// first-connect confirmation dialog and the gym's "New here?" shelf so two
-// prompts never stack.
+// first-connect confirmation dialog, the gym's "New here?" shelf and the Climb
+// later shelf so two prompts never stack.
 
 export function shouldShowQuickActionsTip({
   armed,
@@ -14,6 +14,7 @@ export function shouldShowQuickActionsTip({
   connectCardVisible,
   connectConfirmationShowing,
   gymPicksShowing,
+  climbLaterShowing,
   climbCount,
 }: {
   /** Unseen on this device, and armed on focus. */
@@ -24,6 +25,8 @@ export function shouldShowQuickActionsTip({
   connectConfirmationShowing: boolean;
   /** The gym's "New here?" shelf heads the list (epic #8915). */
   gymPicksShowing: boolean;
+  /** The Climb later shelf heads the list, or may still turn up (#6002). */
+  climbLaterShowing: boolean;
   /** Rows currently in the list. */
   climbCount: number;
 }): boolean {
@@ -33,6 +36,7 @@ export function shouldShowQuickActionsTip({
     !connectCardVisible &&
     !connectConfirmationShowing &&
     !gymPicksShowing &&
+    !climbLaterShowing &&
     climbCount > 0
   );
 }

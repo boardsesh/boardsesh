@@ -1,6 +1,7 @@
 import { canReadSocialEntity } from '../shared/activity-privacy';
 import { eq, and, isNull } from 'drizzle-orm';
 import { db } from '../../../db/client';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { likeableVideoQuery } from '../../../services/hosted-beta/likes';
@@ -171,7 +172,7 @@ export async function validateEntityExists(
     }
 
     default: {
-      throw new Error(`Unknown entity type: ${String(entityType)}`);
+      throw new Error(`Unknown entity type: ${clipForMessage(String(entityType))}`);
     }
   }
 }

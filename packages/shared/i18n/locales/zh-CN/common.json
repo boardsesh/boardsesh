@@ -573,6 +573,7 @@
           "board": "浏览线路或更换训练板",
           "session": "上次训练，或开始攀爬活动",
           "projects": "你已记录尝试但尚未完攀的线路",
+          "climbLater": "你已保存但尚未完攀的线路",
           "newBenchmarks": "你的训练板有新的 Benchmark 时显示。",
           "playlists": "寻找你尚未记录攀爬的线路",
           "climbingNow": "可以加入的进行中活动",
@@ -1477,5 +1478,33 @@
     "continue": "继续使用 Boardsesh",
     "formPending": "术语问卷还在准备中。你仍然可以在「设置 → 通用 → 帮助翻译」中参与改进。",
     "formDescription": "填写 Google 问卷，帮我们把攀岩术语翻得更地道。"
+  },
+  "climbLater": {
+    "title": "稍后攀爬",
+    "rail": "稍后攀爬",
+    "saved": "已保存",
+    "save": "保存到“稍后攀爬”",
+    "remove": "从“稍后攀爬”移除",
+    "savedTo": "已保存到“稍后攀爬”",
+    "removedFrom": "已从“稍后攀爬”移除",
+    "seeList": "查看清单",
+    "undo": "撤销",
+    "hint": "将此线路留在你的清单中",
+    "shelf": {
+      "caption_one": "{{count}} 条适合 {{board}}",
+      "caption_other": "{{count}} 条适合 {{board}}",
+      "savedAt": "保存于 {{angle}}°",
+      "seeAll_one": "查看全部 {{count}} 条",
+      "seeAll_other": "查看全部 {{count}} 条",
+      "hiddenToast": "已隐藏。可在“显示选项”中重新开启。",
+      "dismissAria": "隐藏“稍后攀爬”",
+      "show": "显示“稍后攀爬”",
+      "showDescription": "每天一次，当你保存的线路适合你的训练板时显示。"
+    },
+    "errors": {
+      "failed": "保存失败，请重试。",
+      "notRemoved": "移除失败，线路仍在清单中。请重试。",
+      "full": "你的“稍后攀爬”清单已满。请先移除一些线路，再重试。"
+    }
   }
 }

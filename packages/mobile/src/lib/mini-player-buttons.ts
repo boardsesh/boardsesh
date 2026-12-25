@@ -22,6 +22,7 @@ export const MINI_PLAYER_BUTTON_IDS = [
   'next',
   'previous',
   'mirror',
+  'climbLater',
   'favorite',
   'wallDisplay',
   'queue',
@@ -38,7 +39,8 @@ export type MiniPlayerButtonsLayout = SectionLayout<MiniPlayerButtonId>;
  * room beyond Next (iPad, the open Duo), since an iPhone's one slot goes to Next.
  * Wall display is on as well, and only ever shows on a tablet: it sits in the
  * defaults straight after Favorite, so a saved layout from before it existed
- * gets it in that place, switched on (`sanitiseSectionOrder`).
+ * gets it in that place, switched on (`sanitiseSectionOrder`). Climb later is off:
+ * the bar's ⋯ and the player have it.
  */
 export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freeze({
   order: MINI_PLAYER_BUTTON_IDS,
@@ -46,6 +48,7 @@ export const DEFAULT_MINI_PLAYER_BUTTONS: MiniPlayerButtonsLayout = Object.freez
     next: true,
     previous: true,
     mirror: true,
+    climbLater: false,
     favorite: true,
     wallDisplay: true,
     queue: false,

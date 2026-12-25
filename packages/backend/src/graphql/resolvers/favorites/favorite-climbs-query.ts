@@ -1,5 +1,5 @@
 import { eq, and, not, sql, desc } from 'drizzle-orm';
-import { type ConnectionContext, type Climb, type BoardName, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { type ConnectionContext, type Climb, type BoardName } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
@@ -11,7 +11,7 @@ import {
 } from '@boardsesh/db/queries';
 import { requireAuthenticated, validateInput } from '../shared/helpers';
 import { GetUserFavoriteClimbsInputSchema } from '../../../validation/schemas';
-import { UNIFIED_TABLES, isValidBoardName } from '../../../db/queries/util/table-select';
+import { UNIFIED_TABLES, invalidBoardNameError, isValidBoardName } from '../../../db/queries/util/table-select';
 
 export const favoriteClimbsQuery = {
   userFavoriteClimbs: async (
@@ -38,7 +38,7 @@ export const favoriteClimbsQuery = {
     const boardName = input.boardName as BoardName;
 
     if (!isValidBoardName(boardName)) {
-      throw new Error(`Invalid board name: ${String(boardName)}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+      throw invalidBoardNameError(boardName);
     }
 
     const page = input.page ?? 0;

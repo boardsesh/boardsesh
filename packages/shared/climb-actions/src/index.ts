@@ -14,6 +14,7 @@ export {
   climbLaterStore,
   savedAtOfRemoval,
   nameSavesAsTapped,
+  newestPerClimb,
   type ClimbLaterRef,
   type ClimbLaterSave,
   type ClimbLaterStatus,

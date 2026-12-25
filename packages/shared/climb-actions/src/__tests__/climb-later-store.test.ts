@@ -158,6 +158,22 @@ it('removes up to the newest save, and whatever the time when one of them is not
   expect(savedAtOfRemoval([save('one', 1), { savedAt: '1970-01-02T00:00:00.000Z' }])).toBeUndefined();
 });
 
+it('lists climbs saved in the same moment by board and climb, as the server does, whatever came first', () => {
+  const saves = [
+    save('a', 0, 'tension'),
+    save('c'),
+    { ...save('z-old'), canonicalUuid: 'b' },
+    save('new', 1),
+    save('a'),
+  ];
+  const listed = () => store.getSaves().map(({ boardType, climbUuid }) => `${boardType}:${climbUuid}`);
+  const inOrder = ['kilter:new', 'kilter:a', 'kilter:z-old', 'kilter:c', 'tension:a'];
+  load(...saves);
+  expect(listed()).toEqual(inOrder);
+  load(...saves.reverse());
+  expect(listed()).toEqual(inOrder);
+});
+
 describe('how many saves are held', () => {
   const loadWithSent = (saves: ClimbLaterSave[], sent: ClimbLaterSave[]) =>
     store.replaceAll(saves, store.getWriteStamp(), sent);
@@ -181,6 +197,15 @@ describe('how many saves are held', () => {
     expect([store.getCount(), store.getHeldCount()]).toEqual([1, 2]);
     store.beginToggle(save('sent'), undefined).settle(true);
     expect(store.getHeldCount()).toBe(1);
+  });
+
+  it('counts the climbs sent by climb, and none that is still on the list under another id', () => {
+    expect(store.getSentCount()).toBeNull();
+    const duplicate = { ...save('one-old'), canonicalUuid: 'one' };
+    loadWithSent([], [save('one'), duplicate, save('two')]);
+    expect([store.getHeldCount(), store.getSentCount()]).toEqual([3, 2]);
+    loadWithSent([duplicate], [save('one')]);
+    expect([store.getHeldCount(), store.getSentCount()]).toEqual([2, 0]);
   });
 
   it('is not put back by a read that began before the tap', () => {

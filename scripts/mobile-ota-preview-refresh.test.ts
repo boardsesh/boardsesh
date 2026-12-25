@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import * as appBuildInputs from './lib/app-build-inputs.mjs';
 import {
   affectsMobilePreview,
   appConfigDigest,
@@ -532,6 +531,7 @@ function fakeApi(options: {
   ];
   const api = {
     openPulls: vi.fn(async () => options.pulls ?? [pull(7)]),
+    appChanged: vi.fn(async () => true),
     pullFiles: vi.fn(async (number: number) => options.files?.[number] ?? ['packages/mobile/app/index.tsx']),
     branchHead: vi.fn(async (branch: string) => {
       if (branch === 'main') {
@@ -557,6 +557,29 @@ function fakeApi(options: {
 }
 
 describe('planPreviewRefresh', () => {
+  it('refreshes only tips, including docs-only tips above mobile changes', async () => {
+    const api = fakeApi({
+      pulls: [
+        pull(9, { baseRef: 'feature-8' }),
+        pull(8, { baseRef: 'feature-7' }),
+        pull(7),
+        pull(10, { baseRef: 'feature-7' }),
+        pull(11, { baseRef: 'feature-9', headRepository: 'fork/repo' }),
+      ],
+      files: { 8: [], 9: ['docs/readme.md'], 10: [] },
+      records: { 9: { kind: 'missing' }, 10: { kind: 'missing' } },
+    });
+    expect((await planPreviewRefresh(api, 'boardsesh/boardsesh')).dispatch).toEqual([9, 10]);
+    expect(api.latestPreview.mock.calls).toEqual([[9], [10]]);
+  });
+
+  it('refreshes the newly exposed tip if its last build predates a skipped push', async () => {
+    const api = fakeApi({ pulls: [pull(7, { headSha: sha('b') })] });
+    expect((await planPreviewRefresh(api, 'boardsesh/boardsesh')).dispatch).toEqual([7]);
+    api.appChanged.mockResolvedValue(false);
+    expect((await planPreviewRefresh(api, 'boardsesh/boardsesh')).dispatch).toEqual([]);
+  });
+
   it('writes one summary line per PR and dispatches only stale previews', async () => {
     const api = fakeApi({
       pulls: [pull(7), pull(8), pull(9)],
@@ -623,7 +646,7 @@ describe('planPreviewRefresh', () => {
     expect(plan.dispatch).toEqual(numbers);
     expect(plan.conservativeDispatches).toBe(12);
     expect(plan.lines.at(-1)).toBe(
-      '12 PRs were dispatched for a missing, unreadable, failed or stuck record; previews may not be landing.',
+      '12 PRs were selected for a missing, unreadable, failed or stuck record; previews may not be landing.',
     );
     // A runtime change is not conservative, however many PRs it dispatches.
     const moved = fakeApi({
@@ -801,38 +824,6 @@ describe('createGitHubRefreshApi', () => {
   });
 });
 
-async function runDispatch(dispatch: string) {
-  const script = refresh.jobs.dispatch.steps[0].with?.script;
-  if (!script) {
-    throw new Error('Dispatch script missing');
-  }
-  const actions = { createWorkflowDispatch: vi.fn(async (_request: unknown) => ({})) };
-  const core = { info: vi.fn() };
-  const previous = process.env.DISPATCH;
-  process.env.DISPATCH = dispatch;
-  try {
-    // Execute the workflow's own code with injected API objects.
-    // oxlint-disable-next-line no-implied-eval
-    const run = new Function('github', 'context', 'core', `return (async () => {\n${script}\n})();`) as (
-      github: unknown,
-      context: unknown,
-      core: unknown,
-    ) => Promise<void>;
-    await run(
-      { rest: { actions } },
-      { repo: { owner: 'boardsesh', repo: 'boardsesh' }, payload: { repository: { default_branch: 'main' } } },
-      core,
-    );
-  } finally {
-    if (previous === undefined) {
-      delete process.env.DISPATCH;
-    } else {
-      process.env.DISPATCH = previous;
-    }
-  }
-  return actions.createWorkflowDispatch;
-}
-
 describe('refresh workflow shape', () => {
   it('plans with a read-only token from the workflow’s own trusted commit, installing nothing', () => {
     const plan = refresh.jobs.plan;
@@ -859,7 +850,7 @@ describe('refresh workflow shape', () => {
     expect(dispatch.if).toContain("needs.plan.outputs.dispatch != '[]'");
   });
 
-  it('holds the refresh lane on plan only, so a parked notify cannot wedge it', () => {
+  it('keeps the plan lane separate, so a parked notify cannot wedge it', () => {
     expect(refresh.concurrency).toBeUndefined();
     expect(refresh.jobs.plan.concurrency).toEqual({
       group: 'mobile-ota-preview-base-refresh',
@@ -896,7 +887,7 @@ describe('refresh workflow shape', () => {
       'success',
       'success',
       '14',
-      'PR preview records need attention**: the refresh on `release/next` at `abcdef1` re-dispatched 14 PRs',
+      'PR preview records need attention**: the refresh on `release/next` at `abcdef1` found 14 PRs',
     ],
   ])('posts the right notice for plan=%s dispatch=%s', (planResult, dispatchResult, conservativeCount, expected) => {
     const directory = mkdtempSync(join(tmpdir(), 'refresh-notify-'));
@@ -929,68 +920,6 @@ describe('refresh workflow shape', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
-
-  it('queues the default-branch publisher once per planned PR', async () => {
-    const createWorkflowDispatch = await runDispatch('[7,12]');
-    const request = (pr: string) => ({
-      owner: 'boardsesh',
-      repo: 'boardsesh',
-      workflow_id: 'mobile-ota-preview.yml',
-      ref: 'main',
-      inputs: { pr },
-    });
-    expect(createWorkflowDispatch.mock.calls).toEqual([[request('7')], [request('12')]]);
-  });
-
-  it.each(['{"pr":7}', '["7"]', '[0]', '[1.5]'])('rejects a malformed plan %s', async (dispatch) => {
-    await expect(runDispatch(dispatch)).rejects.toThrow('list of PR numbers');
-  });
-
-  it('hands an absorbed PR to the gate, which selects cleanup', async () => {
-    // The planner dispatched PR 7 because its base absorbed the last mobile
-    // file while a preview was live. The trusted gate re-resolves it.
-    const prData = {
-      number: 7,
-      state: 'open',
-      head: { sha: sha('a'), ref: 'feature', repo: { full_name: 'boardsesh/boardsesh' } },
-    };
-    const github = {
-      rest: { pulls: { get: vi.fn(async () => ({ data: prData })), listFiles: vi.fn() } },
-      paginate: vi.fn(async () => [{ filename: 'packages/web/app/page.tsx' }]),
-    };
-    const outputs = new Map<string, unknown>();
-    const core = {
-      info: vi.fn(),
-      notice: vi.fn(),
-      setOutput: (key: string, result: unknown) => outputs.set(key, result),
-    };
-    const executable = decideScript.replace(
-      /await import\(`\$\{process.env.GITHUB_WORKSPACE\}\/scripts\/lib\/app-build-inputs.mjs`\)/g,
-      'appBuildInputs',
-    );
-    // oxlint-disable-next-line no-implied-eval
-    const run = new Function(
-      'github',
-      'context',
-      'core',
-      'appBuildInputs',
-      `return (async () => {\n${executable}\n})();`,
-    ) as (github: unknown, context: unknown, core: unknown, appBuildInputs: unknown) => Promise<void>;
-    await run(
-      github,
-      {
-        repo: { owner: 'boardsesh', repo: 'boardsesh' },
-        eventName: 'workflow_dispatch',
-        ref: 'refs/heads/main',
-        payload: { repository: { default_branch: 'main' }, inputs: { pr: '7' } },
-      },
-      core,
-      appBuildInputs,
-    );
-    expect(outputs.get('action')).toBe('cleanup');
-    expect(outputs.get('cleanup_reason')).toBe('no-mobile');
-    expect(outputs.get('head_sha')).toBe(sha('a'));
   });
 });
 

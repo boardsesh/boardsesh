@@ -629,7 +629,6 @@ export const sessionMutations = {
           boardPath: input.boardPath,
           discoverable: input.discoverable,
           isAuthenticated: ctx.isAuthenticated,
-          userId: ctx.userId,
           hasName: !!input.name,
           hasGoal: !!input.goal,
           boardIdCount: input.boardIds?.length ?? 0,

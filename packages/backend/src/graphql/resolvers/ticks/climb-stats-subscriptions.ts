@@ -1,5 +1,6 @@
 import { SUPPORTED_BOARDS, type ClimbStatsEvent, type ConnectionContext } from '@boardsesh/shared-schema';
 import { pubsub } from '../../../pubsub/index';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import { createAsyncIterator, type CancellableAsyncIterator } from '../shared/async-iterators';
 import { assertSprayBoardIsReadable, sprayStreamGate } from '../climbs/spray-read-access';
 import { requireAuthenticated } from '../shared/helpers';
@@ -87,7 +88,7 @@ export const climbStatsSubscriptions = {
     ): Promise<CancellableAsyncIterator<ClimbStatsSubscriptionPayload>> => {
       requireAuthenticated(ctx);
       if (!VALID_BOARD_TYPES.has(boardType)) {
-        throw new Error(`Invalid board type: ${boardType}`);
+        throw new Error(`Invalid board type: ${clipForMessage(boardType)}`);
       }
       if (!Number.isInteger(layoutId) || layoutId < 1 || layoutId > MAX_LAYOUT_ID) {
         throw new Error(`Invalid layout id: ${layoutId}`);

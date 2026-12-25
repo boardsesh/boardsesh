@@ -573,6 +573,7 @@
           "board": "Boulder durchsuchen oder Board wechseln",
           "session": "Dein letztes Workout, oder starte eine Session",
           "projects": "Boulder mit geloggten Versuchen, die du noch nicht getoppt hast",
+          "climbLater": "Boulder, die du gespeichert und noch nicht getoppt hast",
           "newBenchmarks": "Erscheint, wenn deine Boards neue Benchmark-Boulder bekommen.",
           "playlists": "Finde Boulder, die du noch nicht geloggt hast",
           "climbingNow": "Live-Sessions zum Mitmachen",
@@ -1505,5 +1506,33 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Später klettern",
+    "rail": "Später",
+    "saved": "Gespeichert",
+    "save": "In „Später klettern“ speichern",
+    "remove": "Aus „Später klettern“ entfernen",
+    "savedTo": "In „Später klettern“ gespeichert",
+    "removedFrom": "Aus „Später klettern“ entfernt",
+    "seeList": "Liste ansehen",
+    "undo": "Rückgängig",
+    "hint": "Behält diesen Boulder in deiner Liste",
+    "shelf": {
+      "caption_one": "{{count}} passt auf {{board}}",
+      "caption_other": "{{count}} passen auf {{board}}",
+      "savedAt": "Gespeichert: {{angle}}°",
+      "seeAll_one": "{{count}} ansehen",
+      "seeAll_other": "Alle {{count}} ansehen",
+      "hiddenToast": "Ausgeblendet. Du kannst es in den Ansichtsoptionen wieder einschalten.",
+      "dismissAria": "„Später klettern“ ausblenden",
+      "show": "„Später klettern“ anzeigen",
+      "showDescription": "Einmal am Tag, wenn ein gespeicherter Boulder auf dein Board passt."
+    },
+    "errors": {
+      "failed": "Nicht gespeichert. Versuch es noch mal.",
+      "notRemoved": "Der Boulder ist noch gespeichert. Versuch es noch mal.",
+      "full": "„Später klettern“ ist voll. Nimm erst ein paar Boulder raus."
+    }
   }
 }

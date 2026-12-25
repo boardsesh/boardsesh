@@ -3,9 +3,10 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 
 // The sections Home shows, and in what order (#6289). The default is the Home
 // redesign's (#7688): This week (#7690), Session, Climbing now, Back to your
-// projects (#7691, which draws nothing for a climber with no project), New
-// benchmarks (which draws nothing until a board gets one), At your level, then
-// the feed. Your board and Fresh beta (the beta shelf Home had until #5518)
+// projects (#7691, which draws nothing for a climber with no project), Climb
+// later (#6002, which draws nothing until a climb is saved), New benchmarks
+// (which draws nothing until a board gets one), At your level, then the feed.
+// Your board and Fresh beta (the beta shelf Home had until #5518)
 // start hidden, and "Focused" is one tap away.
 //
 // Climbing now stays its own rail until the Session card can lead with a live
@@ -15,7 +16,7 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 // section's switch and place, so a new default order or switch reaches only
 // climbers on the defaults (stored as `null`). A section added in a later release takes its default place and switch, also
 // for a climber who customised Home: their own order and switches stay as they
-// were around it.
+// were around it. Climb later stays off for a climber who switched everything off.
 //
 // Fresh beta starts shown where the server says there is a feed of videos for the
 // climber's board (docs/product/video-feed.md). Whoever set its switch keeps it.
@@ -27,6 +28,7 @@ export const HOME_SECTION_IDS = [
   'session',
   'climbingNow',
   'projects',
+  'climbLater',
   'newBenchmarks',
   'playlists',
   'board',
@@ -60,6 +62,7 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
       session: true,
       climbingNow: true,
       projects: true,
+      climbLater: true,
       newBenchmarks: true,
       playlists: true,
       board: false,
@@ -70,10 +73,11 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
   lockedLast: 'feed',
 };
 
-/** What "Focused" shows: your week, your projects, new benchmarks and the three cards, without the feed and Climbing now. */
+/** What "Focused" shows: your week, your projects, saved climbs, new benchmarks and the three cards, without the feed and Climbing now. */
 const FOCUSED_VISIBILITY: Readonly<Record<HomeSectionId, boolean>> = {
   week: true,
   projects: true,
+  climbLater: true,
   newBenchmarks: true,
   board: true,
   session: true,
@@ -111,10 +115,32 @@ export function visibleTopHomeSections(layout: SectionLayout<HomeSectionId>): Ho
   return layout.order.filter(isTopSection).filter((sectionId) => layout.visible[sectionId]);
 }
 
+/**
+ * A climber who switched every section off has an empty Home, which says so.
+ * Climb later draws nothing until a climb is saved, so switched on by default it
+ * would leave that Home blank: it stays off for them.
+ */
+function withClimbLaterOffOnEmptyHome(stored: unknown): unknown {
+  if (typeof stored !== 'object' || stored === null || !('visible' in stored)) {
+    return stored;
+  }
+  const { visible } = stored;
+  if (typeof visible !== 'object' || visible === null || 'climbLater' in visible) {
+    return stored;
+  }
+  const switches = Object.values(visible);
+  return switches.length > 0 && switches.every((isOn) => isOn === false)
+    ? { ...stored, visible: { ...visible, climbLater: false } }
+    : stored;
+}
+
+const homeSectionsStorage = settingsLayoutStorage('homeSectionsV1');
+
 export const homeSectionsStore = createSectionLayoutStore({
   spec: HOME_SECTIONS,
   changingDefaults: ['beta'],
-  ...settingsLayoutStorage('homeSectionsV1'),
+  read: () => withClimbLaterOffOnEmptyHome(homeSectionsStorage.read()),
+  write: homeSectionsStorage.write,
 });
 
 export function useHomeSectionLayout(): SectionLayout<HomeSectionId> {

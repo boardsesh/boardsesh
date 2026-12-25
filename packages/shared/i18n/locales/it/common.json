@@ -573,6 +573,7 @@
           "board": "Sfoglia i blocchi o cambia pannello",
           "session": "Il tuo ultimo allenamento, o avvia una session",
           "projects": "Blocchi con tentativi registrati che non hai ancora chiuso",
+          "climbLater": "Blocchi che hai salvato e non hai ancora chiuso",
           "newBenchmarks": "Compare quando i tuoi pannelli ricevono nuovi blocchi benchmark.",
           "playlists": "Trova blocchi che non hai ancora registrato",
           "climbingNow": "Session in diretta a cui puoi unirti",
@@ -1505,5 +1506,33 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Scala più tardi",
+    "rail": "Più tardi",
+    "saved": "Salvato",
+    "save": "Salva in “Scala più tardi”",
+    "remove": "Togli da “Scala più tardi”",
+    "savedTo": "Salvato in “Scala più tardi”",
+    "removedFrom": "Tolto da “Scala più tardi”",
+    "seeList": "Vedi lista",
+    "undo": "Annulla",
+    "hint": "Tiene questo blocco nella tua lista",
+    "shelf": {
+      "caption_one": "{{count}} va bene per {{board}}",
+      "caption_other": "{{count}} vanno bene per {{board}}",
+      "savedAt": "salvato a {{angle}}°",
+      "seeAll_one": "Vedi {{count}}",
+      "seeAll_other": "Vedi tutti e {{count}}",
+      "hiddenToast": "Nascosto. Puoi riattivarlo in Opzioni di visualizzazione.",
+      "dismissAria": "Nascondi “Scala più tardi”",
+      "show": "Mostra “Scala più tardi”",
+      "showDescription": "Una volta al giorno, quando un blocco che hai salvato va bene per il tuo pannello."
+    },
+    "errors": {
+      "failed": "Non salvato. Riprova.",
+      "notRemoved": "Il blocco è ancora salvato. Riprova.",
+      "full": "La tua lista “Scala più tardi” è piena. Togli qualche blocco e riprova."
+    }
   }
 }

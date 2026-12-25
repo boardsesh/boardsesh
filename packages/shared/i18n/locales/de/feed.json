@@ -58,6 +58,11 @@
           "seeAll": "Alle ansehen",
           "unknownClimb": "Unbekannter Boulder"
         },
+        "climbLater": {
+          "seeAll": "Alle ansehen",
+          "seeAllCount_one": "{{count}} ansehen",
+          "seeAllCount_other": "Alle {{count}} ansehen"
+        },
         "newBenchmarks": {
           "titleVerified": "Neue verifizierte Boulder",
           "titleBenchmarks": "Neue Benchmark-Boulder",

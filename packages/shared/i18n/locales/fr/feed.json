@@ -58,6 +58,11 @@
           "seeAll": "Tout voir",
           "unknownClimb": "Bloc inconnu"
         },
+        "climbLater": {
+          "seeAll": "Tout voir",
+          "seeAllCount_one": "Voir {{count}} bloc",
+          "seeAllCount_other": "Voir les {{count}}"
+        },
         "newBenchmarks": {
           "titleVerified": "Nouveaux blocs vérifiés",
           "titleBenchmarks": "Nouveaux blocs benchmark",

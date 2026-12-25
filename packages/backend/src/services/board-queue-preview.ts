@@ -15,6 +15,7 @@ import {
   readAttestedMergedPreviewSources,
   resolveMergedSessionPreviewBoardId,
 } from './board-queue-preview-tombstone';
+import { LoggedStack } from '../utils/logged-stack';
 import { logger } from '../utils/logger';
 
 // The tombstone + gate-2 session-visibility helpers live in their own module
@@ -361,7 +362,7 @@ export function registerBoardQueuePreviewHook(
       publishBoardQueuePreviewForSession(sessionId).catch((error: unknown) => {
         logger.error(
           `[BoardQueuePreview] publish failed for session ${sessionId}:`,
-          error instanceof Error ? (error.stack ?? error.message) : error,
+          error instanceof Error ? new LoggedStack(error) : error,
         );
       });
     }, debounceMs);

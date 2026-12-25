@@ -6,7 +6,7 @@ import { StorySprayBoard } from './StorySprayBoard';
 import type { StoryBoardFixture } from '../fixtures/boards';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { useTranslation } from 'react-i18next';
-import { PlayListContext } from '../../components/play-drawer/PlayListContext';
+import { PlayerTopCaption } from '../../components/play-drawer/PlayerTopCaption';
 import { resolveTopListContextFrame } from '../../components/play-drawer/top-list-context-frame';
 import { formatBrowseCaption, type TrackLabelParts } from '../../components/play-drawer/track-label-text';
 import { useCallback, useMemo, useState } from 'react';
@@ -30,9 +30,12 @@ import { PlayStageView } from '../../components/play-drawer/PlayStageView';
 import { PlayDrawerHeader } from '../../components/play-drawer/PlayDrawerHeaderView';
 import { PlayDrawerActionBar } from '../../components/play-drawer/PlayDrawerActionBar';
 import { WallStatePillView } from '../../components/play-drawer/WallStatePillView';
-import { resolveWallControl } from '../../components/play-drawer/wall-control';
+import { EMPTY_WALL_CONTROL, resolveWallControl } from '../../components/play-drawer/wall-control';
 import { wallControlUsesFrost } from '../../components/play-drawer/wall-control-frost';
 import { useStoryWallGlow } from './use-story-wall-glow';
+import { useStoryClimbLater, type StoryClimbLater } from './use-story-climb-later';
+import { DEFAULT_PLAYER_BUTTONS } from '../../lib/player-buttons';
+import type { PlayerButtonsLayout } from '../../lib/player-buttons';
 import { resolveBusyWallQuestion } from '../../components/play-drawer/busy-wall-question';
 import { useTheme } from '../../providers/theme-provider';
 import { STORY_BOARD, STORY_CLIMBS } from '../fixtures/climbs';
@@ -54,8 +57,20 @@ const STORY_SWAP_LOOK = swapLookTransition(PLAYER_SWAP_LOOK);
  * `otherBoard` (#8510): the climber is at a Kilter, linked to it, and the climb
  * on screen is drawn on the fixture's board. The wall button says Switch to
  * {board}; a tap switches, and the label cross-fades to what that board offers.
+ * `previewUnlinked`: a climb held back from the board, with no link to one.
+ * `noBoard`: no board picked, so the wall button has nothing to say.
  */
-export type PlayerSceneState = 'lit' | 'driving' | 'preview' | 'crew' | 'dark' | 'disconnected' | 'busy' | 'otherBoard';
+export type PlayerSceneState =
+  | 'lit'
+  | 'driving'
+  | 'preview'
+  | 'previewUnlinked'
+  | 'crew'
+  | 'dark'
+  | 'disconnected'
+  | 'busy'
+  | 'otherBoard'
+  | 'noBoard';
 /** The board the climber is at in the `otherBoard` state. */
 const OTHER_BOARD_ACTIVE_NAME = 'Kilter';
 /** A workout stage on the top bar's first line, so the caption takes its short form. */
@@ -73,6 +88,10 @@ export function PlayerScene({
   onError,
   swipeBoard = false,
   workout = false,
+  climbLater: climbLaterStory,
+  isLinked = true,
+  miniPlayerMirrors = false,
+  buttons = DEFAULT_PLAYER_BUTTONS,
 }: StoryRenderControls & {
   state?: PlayerSceneState;
   /** A workout runs: its stage names the top bar's first line. */
@@ -85,6 +104,14 @@ export function PlayerScene({
    * frames as `PlayCore` wires it. Swipe the board to see the frost follow.
    */
   swipeBoard?: boolean;
+  /** Climb later in the player (#6002). Left out, the scene has none. */
+  climbLater?: StoryClimbLater;
+  /** `otherBoard` only: off, the climber has let go of the board they are at. */
+  isLinked?: boolean;
+  /** The bar as it is beside a MiniPlayer that has its first row. */
+  miniPlayerMirrors?: boolean;
+  /** The climber's buttons, as set in View options. */
+  buttons?: PlayerButtonsLayout;
 }) {
   const { systemColors } = useTheme();
   const { t } = useTranslation('session');
@@ -102,7 +129,7 @@ export function PlayerScene({
   const next = useCallback(() => setIndex((position) => Math.min(climbs.length - 1, position + 1)), [climbs.length]);
   const toggleMirror = useCallback(() => setMirrored((current) => !current), []);
   const toggleFavorite = useCallback(() => setFavorite((current) => !current), []);
-  const preview = state === 'preview' || state === 'crew' || state === 'busy';
+  const preview = state === 'preview' || state === 'previewUnlinked' || state === 'crew' || state === 'busy';
   // Until the climber switches: then the fixture's board is theirs, and the
   // scene reads as that board's own state.
   const [switched, setSwitched] = useState(false);
@@ -117,7 +144,7 @@ export function PlayerScene({
       }
       return 'takeWall' as const;
     }
-    if (state === 'disconnected') {
+    if (state === 'disconnected' || state === 'previewUnlinked') {
       return 'connect' as const;
     }
     if (state === 'crew') {
@@ -125,7 +152,9 @@ export function PlayerScene({
     }
     return 'disconnect' as const;
   };
-  const wallControl = resolveWallControl({
+  const localConnected =
+    !fixture.spray && isLinked && !['disconnected', 'previewUnlinked', 'crew', 'noBoard'].includes(state);
+  const resolvedWallControl = resolveWallControl({
     switchBoard: onOtherBoard
       ? {
           via: 'owned',
@@ -138,7 +167,7 @@ export function PlayerScene({
     commitButton: preview ? 'putOnWall' : null,
     pressAction: resolvePressAction(),
     holderIsAuthoritative: state === 'crew',
-    localConnected: !fixture.spray && state !== 'disconnected' && state !== 'crew',
+    localConnected,
     pending: false,
     displayedLit: lit,
     offWall: false,
@@ -152,6 +181,16 @@ export function PlayerScene({
     writing: false,
     navigationCommits: !preview,
     driveMode: state === 'driving' ? 'live' : undefined,
+  });
+  const wallControl = state === 'noBoard' ? EMPTY_WALL_CONTROL : resolvedWallControl;
+  const { climbLater, climbLaterNews, climbKey } = useStoryClimbLater(climbLaterStory, {
+    climb,
+    boardConfig: board,
+    isMirrored: mirrored,
+    isBoardConnected: localConnected,
+    wallState: wallControl.state,
+    hasBoard: state !== 'noBoard',
+    boardHasLights: !fixture.spray,
   });
   // The top bar: the workout stage, and the caption naming another board's climb.
   const caption = onOtherBoard
@@ -291,11 +330,14 @@ export function PlayerScene({
             chromeButtonSize={44}
             trailing={<ChromeIconButton icon="more" onPress={noop} accessibilityLabel="More actions" />}
             caption={
-              topParts || caption ? (
-                <View style={[styles.topListContext, { left: topFrame.left, right: topFrame.right }]}>
-                  <PlayListContext parts={topParts} caption={caption} />
-                </View>
-              ) : undefined
+              <PlayerTopCaption
+                parts={topParts}
+                caption={{ topBarCaption: caption, outranksClimbLater: false, previewNoteOnLine: null }}
+                frame={topFrame}
+                height={44}
+                climbLaterNews={climbLaterNews}
+                climbKey={climbKey}
+              />
             }
           />
         }
@@ -331,6 +373,9 @@ export function PlayerScene({
             isMirrored={mirrored}
             supportsMirroring={boardSupportsMirroring(board.boardName, board.layoutId)}
             isFavorited={favorite}
+            climbLater={climbLater}
+            miniPlayerMirrors={miniPlayerMirrors}
+            buttons={buttons}
             remainingQueueCount={climbs.length - index - 1}
             wallControl={wallControl}
             wallGlow={wallGlow}
@@ -369,5 +414,4 @@ export function PlayerScene({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   grabber: { height: spacing[4] },
-  topListContext: { position: 'absolute', top: 0, height: 44, justifyContent: 'center' },
 });

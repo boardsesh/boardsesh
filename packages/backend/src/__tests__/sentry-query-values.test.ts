@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-
 import { maskDatabaseError } from '../graphql/mask-error';
 import { createBackendLogger } from '../utils/logger';
 import { SentryWinstonTransport } from '../utils/sentry-transport';
+import { captureSentry, type SentPayload } from './helpers/captured-sentry';
 
 const initMock = vi.hoisted(() => vi.fn());
 vi.mock('@sentry/node', async (importOriginal) => ({
@@ -25,15 +26,7 @@ const email = 'climber@example.com';
 const userId = '6f1d2c3b-0a4e-4b57-9c1d-2e3f4a5b6c7d';
 const insertUser = 'insert into "users" ("id", "email") values ($1, $2)';
 
-type SentException = { type: string; value: string; stacktrace?: { frames: Array<Record<string, unknown>> } };
-type SentPayload = Record<string, unknown> & {
-  exception?: { values: SentException[] };
-  extra?: Record<string, unknown>;
-  fingerprint?: string[];
-  tags?: Record<string, string>;
-};
-
-const sent: SentPayload[] = [];
+let sent: SentPayload[] = [];
 
 /** The driver's own class; its typings leave out that the constructor takes the server's fields. */
 const PostgresError = postgres.PostgresError as unknown as new (fields: Record<string, string>) => Error;
@@ -78,22 +71,7 @@ describe('Sentry and the values of a failed query', () => {
   beforeAll(async () => {
     await import('../instrument');
     [options] = initMock.mock.calls[0] as [Sentry.NodeOptions];
-    const { init } = await vi.importActual<typeof import('@sentry/node')>('@sentry/node');
-    init({
-      ...options,
-      dsn: 'https://public@o0.ingest.sentry.io/1',
-      enabled: true,
-      tracesSampler: () => 1,
-      transport: () => ({
-        send: async (envelope) => {
-          for (const [, payload] of envelope[1] as unknown as Array<[unknown, SentPayload]>) {
-            sent.push(payload);
-          }
-          return { statusCode: 200 };
-        },
-        flush: async () => true,
-      }),
-    });
+    sent = await captureSentry(options);
   });
 
   beforeEach(async () => {
@@ -160,13 +138,12 @@ describe('Sentry and the values of a failed query', () => {
     expect(failedQuery?.stacktrace?.frames.at(-1)?.filename).toContain('sentry-query-values.test.ts');
   });
 
-  it('reads the stack of a query with long, hostile values in little time', async () => {
+  it('finds the frames of a query with long values', async () => {
     const line = `${'at )'.repeat(100)}${' '.repeat(600)}x\n`;
     const start = performance.now();
     Sentry.captureException(new DrizzleQueryError(insertUser, [userId, line.repeat(200)], invalidUuid()));
 
     expectNoValues(await sentText());
-    // Without `stackParser` in the options this takes over ten seconds.
     expect(performance.now() - start).toBeLessThan(1000);
     expect(sent[0].exception?.values.at(-1)?.stacktrace?.frames.at(-1)?.filename).toContain('sentry-query-values');
   });
@@ -253,6 +230,16 @@ describe('Sentry and the values of a failed query', () => {
     expectNoValues(await sentText());
     expect(sent.some((payload) => payload.type === 'transaction')).toBe(true);
     expect(sent.some((payload) => Array.isArray(payload.breadcrumbs))).toBe(true);
+  });
+
+  it('attaches no printed line', async () => {
+    // The sync packages have no logger, and run in this process too.
+    console.warn(`[aurora-import] playlist skipped for user ${userId}`);
+    Sentry.addBreadcrumb({ category: 'http', message: 'GET /climbs' });
+    Sentry.captureException(new Error('Import failed'));
+
+    expectNoValues(await sentText());
+    expect(sent[0].breadcrumbs).toEqual([expect.objectContaining({ message: 'GET /climbs' })]);
   });
 
   it('cleans a span that is sent on its own, without its transaction', () => {

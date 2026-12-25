@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, useEffect, type ReactElement, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
 import type { AppMenuProps } from '../../AppMenu.types';
 
 type Board = Pick<
@@ -40,14 +41,14 @@ vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('../use-my-drafts-menu-row', () => ({ useMyDraftsMenuRow: () => null }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { board?: string; angle?: number }) => {
+    t: (key: string, options?: { board?: string; angle?: number; count?: number }) => {
       if (key === 'mobile.listOptions.history') {
         return `Board history, ${options?.board}`;
       }
       if (key === 'mobile.angleSelector.buttonAria') {
         return `Board angle, ${options?.angle}°`;
       }
-      return key;
+      return options?.count === undefined ? key : `${key} ${options.count}`;
     },
   }),
 }));
@@ -439,6 +440,30 @@ describe('Climb list angle, history and options', () => {
     fireEvent.click(getByRole('button', { name: 'Create a climb' }));
     expect(onCreate).toHaveBeenCalledOnce();
     expect(state.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Climb later row', () => {
+  const save = (climbUuid: string): ClimbLaterSave => {
+    return { boardType: 'tension', climbUuid, angle: 40, isMirror: false, savedAt: '2026-12-01T10:00:00.000Z' };
+  };
+  afterEach(() => climbLaterStore.reset());
+
+  it('is hidden until the list is known, and counts nothing while it is empty', () => {
+    const { queryByText, getByRole } = render(<ClimbListBoardActions onOpenHistory={vi.fn()} />);
+    expect(queryByText(/climbLater/)).toBeNull();
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp(), [save('sent-since')]));
+    expect(getByRole('button', { name: 'common:climbLater.title' })).toBeTruthy();
+  });
+
+  it('counts the list and opens it', () => {
+    climbLaterStore.replaceAll([save('one'), save('two')], climbLaterStore.getWriteStamp());
+    const { getByRole } = render(<ClimbListBoardActions onOpenHistory={vi.fn()} />);
+    fireEvent.click(getByRole('button', { name: 'mobile.listOptions.climbLater 2' }));
+    expect(state.push).toHaveBeenCalledExactlyOnceWith(
+      { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'CLIMB_LATER', source: 'climbs_menu' } },
+      { withAnchor: true },
+    );
   });
 });
 

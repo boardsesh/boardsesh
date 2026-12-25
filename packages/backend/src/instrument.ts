@@ -60,6 +60,7 @@ import { boundedStackParser } from '@boardsesh/db/client/stack-lines';
 // Same rule: a leaf of pure functions and constants, no imports of its own.
 import { BACKEND_TRACE_PROPAGATION_TARGETS, resolveBackendTracesSampleRate } from './lib/sentry-sampling';
 // Same rule again: pure functions over leaves like these.
+import { keepQueryValuesOffConsole } from './lib/redact-console';
 import { redactSentryPayload } from './lib/redact-sentry-payload';
 
 // Report only from the *production* environment. Railway prod leaves NODE_ENV
@@ -77,6 +78,9 @@ const dsn =
   process.env.SENTRY_DSN ??
   'https://f55e6626faf787ae5291ad75b010ea14@o4510644927660032.ingest.us.sentry.io/4510644930150400';
 
+// Before `init`, because Sentry prints a crash or an unhandled rejection from then on.
+keepQueryValuesOffConsole();
+
 Sentry.init({
   dsn,
   enabled: isProductionSentryEnvironment() && Boolean(dsn),
@@ -88,9 +92,13 @@ Sentry.init({
   sendDefaultPii: false,
   // `sendDefaultPii` does not cover request bodies. Sign-in and token routes
   // carry passwords and refresh tokens there, so keep bodies out of every event.
-  integrations: [
+  // Without Console, which attaches the lines printed before an error to its event.
+  // Those stay in our own logs.
+  integrations: (defaultIntegrations) => [
+    ...defaultIntegrations
+      .filter(({ name }) => name !== 'RequestData' && name !== 'Console')
+      .map((integration) => (integration.name === 'ContextLines' ? readOnlyCode(integration) : integration)),
     Sentry.requestDataIntegration({ include: { data: false } }),
-    readOnlyCode(Sentry.contextLinesIntegration()),
   ],
   // Reading a stack happens before every hook, on text that can hold a climber's
   // own. See db/client/stack-lines.
@@ -139,7 +147,7 @@ if (replicaId) {
 // onUncaughtExceptionIntegration captures the error and exits, as Node would.
 // onUnhandledRejectionIntegration runs in its default `warn` mode: it captures
 // the rejection, logs it and continues, where Node alone would exit. With Sentry
-// disabled neither is installed, so an unhandled rejection exits the process.
-// Don't add manual process.on() handlers here: they'd shadow Sentry's, and a
-// bare captureException without exit leaves the process in an undefined state
-// (per Node docs).
+// disabled neither is installed, and both exit the process: index.ts then has
+// lib/uncaught-errors print them. Don't add manual process.on() handlers here:
+// they'd shadow Sentry's, and a bare captureException without exit leaves the
+// process in an undefined state (per Node docs).

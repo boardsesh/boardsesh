@@ -18,6 +18,7 @@ const openers = vi.hoisted(() => ({
   setCurrentClimb: vi.fn(),
 }));
 
+const climbLaterTaps = vi.hoisted(() => ({ toggle: vi.fn(), takeOff: vi.fn() }));
 vi.mock('../../AppMenu', () => ({
   AppMenu: (props: { actions: { label: string }[]; children?: ReactNode; onSelectIndex: (index: number) => void }) =>
     createElement(
@@ -82,6 +83,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useFavoriteStatus: () => ({ data: false }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
+vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => climbLaterTaps }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
@@ -186,6 +188,16 @@ describe('climb menu commands through the root command host', () => {
     await waitFor(() => expect(openPlaylistInRoute).toHaveBeenCalledExactlyOnceWith(climb, board));
     expect(openers.openAddToPlaylist).not.toHaveBeenCalled();
     expect(presenters.playlist).not.toHaveBeenCalled();
+  });
+
+  it('takes a climb off Climb later from a row of that list, and from no other row', async () => {
+    const onRemoveFromClimbLater = vi.fn();
+    const { unmount } = renderRow({ climb, boardConfig: board, onRemoveFromClimbLater });
+    fireEvent.click(screen.getByText('common:climbLater.remove'));
+    await waitFor(() => expect(onRemoveFromClimbLater).toHaveBeenCalledOnce());
+    unmount();
+    renderRow({ climb, boardConfig: board });
+    expect(screen.queryByText('common:climbLater.remove')).toBeNull();
   });
 
   describe('Add beta video', () => {

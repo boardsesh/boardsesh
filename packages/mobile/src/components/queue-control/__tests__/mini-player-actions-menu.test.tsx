@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/queue';
 import type { AppMenuProps } from '../../AppMenu.types';
 import type { MiniPlayerButtonId } from '../../../lib/mini-player-buttons';
@@ -83,6 +84,7 @@ vi.mock('expo-router', () => ({
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'queue-uuid' }));
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn(async () => {}) }));
 vi.mock('@boardsesh/analytics', () => ({ SHARED_EVENTS: {} }));
+vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => ({ toggle: vi.fn() }) }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/spray/use-spray-wall-archive', () => ({ useSprayWallIsArchived: () => false }));
 vi.mock('../../../providers/drawer-host-provider', () => ({
@@ -206,6 +208,14 @@ describe('MiniPlayerActionsMenu icon row', () => {
     expect(menu.props!.actions.slice(0, 3).every((action) => action.palette)).toBe(true);
   });
 
+  it('puts Climb later under the icon row, not in it', () => {
+    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
+    renderMenu();
+    expect(paletteLabels()).toHaveLength(3);
+    expect(menu.props!.actions[3].label).toBe('common:climbLater.save');
+    climbLaterStore.reset();
+  });
+
   it('holds 2 for a draft, which has no Share', () => {
     const draft = { ...CLIMB, is_draft: true, userId: 'me' } as unknown as Climb;
     renderMenu({ climb: draft, isAvailable: (buttonId) => buttonId !== 'share' });
@@ -300,6 +310,7 @@ describe('MiniPlayerActionsMenu', () => {
     expect(hidden).toEqual({
       playNext: true,
       tick: false,
+      climbLater: true,
       favorite: true,
       share: true,
       queue: true,

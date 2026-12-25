@@ -12,6 +12,8 @@ vi.mock('../sentry.server.config', () => ({}));
 vi.mock('../sentry.edge.config', () => ({}));
 const errorResponseCdnCache = vi.hoisted(() => ({ installErrorResponseCdnCacheGuard: vi.fn(() => true) }));
 vi.mock('../app/lib/error-response-cdn-cache.server', () => errorResponseCdnCache);
+const errorPrinting = vi.hoisted(() => ({ installErrorPrinting: vi.fn() }));
+vi.mock('../app/lib/observability/error-printing.server', () => errorPrinting);
 vi.mock('../app/lib/auth/canonical-auth-url', () => ({
   applyCanonicalAuthUrl: () => {},
   diagnoseCanonicalOrigin: () => ({ level: 'ok', message: '' }),
@@ -55,6 +57,17 @@ describe('register: error responses and the CDN cache', () => {
     vi.stubEnv('NEXT_RUNTIME', 'edge');
     await register();
     expect(errorResponseCdnCache.installErrorResponseCdnCacheGuard).not.toHaveBeenCalled();
+  });
+});
+
+describe('register: printed errors', () => {
+  it('keeps the message out of what Next reads, on the Node server only', async () => {
+    errorPrinting.installErrorPrinting.mockClear();
+    await register();
+    expect(errorPrinting.installErrorPrinting).toHaveBeenCalledTimes(1);
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
+    await register();
+    expect(errorPrinting.installErrorPrinting).toHaveBeenCalledTimes(1);
   });
 });
 

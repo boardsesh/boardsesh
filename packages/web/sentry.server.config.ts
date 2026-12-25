@@ -84,10 +84,12 @@ Sentry.init({
   // 'Graphql' is INTEGRATION_NAME in @sentry/node's tracing/graphql integration.
   // RequestData is replaced because `sendDefaultPii` does not cover request bodies,
   // and sign-in, registration and password routes carry credentials there.
+  // Console attaches the lines printed before an error to its event. Those stay in our
+  // own logs.
   // ContextLines keeps its place: after it, the SDK rewrites the file names it reads.
   integrations: (defaultIntegrations) => [
     ...defaultIntegrations
-      .filter((integration) => integration.name !== 'Graphql' && integration.name !== 'RequestData')
+      .filter(({ name }) => name !== 'Graphql' && name !== 'RequestData' && name !== 'Console')
       .map((integration) => (integration.name === 'ContextLines' ? readOnlyCode(integration) : integration)),
     Sentry.requestDataIntegration({ include: { data: false } }),
   ],

@@ -10,6 +10,7 @@ import { useClimbRowDisplayControls } from './use-climb-row-display-controls';
 import { ClimbRowSettingsPreview } from './ClimbRowSettingsPreview';
 import { useClimbListLayout, useClimbListTwoColumnsPossible } from '../../../hooks/use-climb-list-layout';
 import { hapticSelection } from '../../../lib/haptics';
+import { useClimbLaterShelfSwitch } from './use-climb-later-shelf-switch';
 import { useTabBarSearchSwitch } from './use-tab-bar-search-switch';
 import type { ClimbListLayoutPreference } from '../../climb-list-thumbnail-metrics';
 
@@ -33,6 +34,7 @@ export function ClimbListSettingsScreen() {
     [twoColumnsPossible, listLayout, handleLayoutChange],
   );
   const tabBarSearch = useTabBarSearchSwitch();
+  const climbLaterShelf = useClimbLaterShelfSwitch();
   const preview = useMemo(
     () => (
       <ClimbRowSettingsPreview
@@ -55,8 +57,9 @@ export function ClimbListSettingsScreen() {
         previewHeight: previewLayout.height,
         layout,
         tabBarSearch,
+        climbLaterShelf,
       }),
-    [display, setField, t, preview, previewLayout.height, layout, tabBarSearch],
+    [display, setField, t, preview, previewLayout.height, layout, tabBarSearch, climbLaterShelf],
   );
   return Platform.OS === 'android' ? <MoreFormRN model={model} /> : <MoreForm model={model} />;
 }

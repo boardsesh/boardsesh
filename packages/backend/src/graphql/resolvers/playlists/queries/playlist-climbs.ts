@@ -1,17 +1,12 @@
 import { eq, and, asc, desc, sql, type SQL } from 'drizzle-orm';
-import {
-  type ConnectionContext,
-  type BoardName,
-  type PlaylistClimbViewInput,
-  SUPPORTED_BOARDS,
-} from '@boardsesh/shared-schema';
+import { type ConnectionContext, type BoardName, type PlaylistClimbViewInput } from '@boardsesh/shared-schema';
 import { parseSetIds } from '@boardsesh/board-config';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { playlistBoardScopeConditions } from '@boardsesh/db/queries';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { GetPlaylistClimbsInputSchema } from '../../../../validation/schemas';
-import { UNIFIED_TABLES, isValidBoardName } from '../../../../db/queries/util/table-select';
+import { UNIFIED_TABLES, invalidBoardNameError, isValidBoardName } from '../../../../db/queries/util/table-select';
 import { verifyPlaylistAccess } from '../helpers/enrichment';
 import { playlistClimbVisibilityConditions } from '../helpers/playlist-climb-visibility';
 import { hydrateClimbsByRefs, type HydrateClimbsOptions } from '../helpers/hydrate-climbs';
@@ -100,7 +95,7 @@ function buildSpecificBoardClimbJoinConditions(
 
 function requireBoardName(boardName: string | undefined): BoardName {
   if (boardName == null || !isValidBoardName(boardName)) {
-    throw new Error(`Invalid board name: ${String(boardName)}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+    throw invalidBoardNameError(String(boardName));
   }
   return boardName;
 }

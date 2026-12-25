@@ -12,6 +12,7 @@ import { closeDatabasePools } from './shutdown-database-pools';
 import { closeAdmissionPool } from './auth/admission-pool';
 import { shutdownPosthog } from './services/analytics/posthog';
 import { logger } from './utils/logger';
+import { printUncaughtErrors } from './lib/uncaught-errors';
 import { FORCE_SHUTDOWN_TIMEOUT_MS } from './shutdown-timing';
 import { startJobQueue, stopJobQueue, stopJobQueueWorkers } from './services/job-queue';
 import { startFeedbackGithubConversations } from './services/feedback-github-conversations';
@@ -48,6 +49,9 @@ import { assertCutoffEnforcementConfiguration } from './auth/current-store/autho
 import { assertBrowserSessionModeConfiguration } from './auth/authority/browser-session-mode';
 import { assertAccountGuessLimitConfiguration } from './auth/password-guess-limit';
 import { closePasswordGuessPool } from './auth/password-guess-pool';
+
+// Behind `instrument`, whose handlers do this where Sentry is on.
+printUncaughtErrors();
 
 async function main() {
   // Before anything listens: a staged writer under AUTH_CUTOFF_ENFORCEMENT=observe

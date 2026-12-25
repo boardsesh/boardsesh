@@ -172,6 +172,9 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   //   (#7691) draws its rows from board_climbs' frames, and its tick read joins
   //   board_climbs for each climb's name and layout. A board downloaded after
   //   the shelf first drew must fill in the blank tiles and "Unknown climb".
+  //
+  // ['localSavedClimbs'] — Home's Climb later shelf (#6002): the same for its
+  //   rows, whose grades come from the stats and grades tables below.
   board_climbs: [
     ['searchClimbs'],
     ['infiniteSearchClimbs'],
@@ -182,6 +185,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['holdHeatmap'],
     ['localClimbArt'],
     ['localTicks', 'activity'],
+    ['localSavedClimbs'],
   ],
   // The setter picker reads stats too, on Woods only: a climb set at another angle
   // counts toward its setter at the browsed angle once it has a stats row there
@@ -199,6 +203,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['setterStats'],
     ['holdHeatmap'],
     ['climbStatsHistory'],
+    ['localSavedClimbs'],
   ],
   // The stats keys plus the two grade-specific keys the play-drawer grade
   // section and the by-angle chart read.
@@ -209,6 +214,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['climb'],
     ['boardseshGrade'],
     ['boardseshGradesForAngles'],
+    ['localSavedClimbs'],
   ],
 
   // The device-derived holds index (holds-index/hold-index.ts). Not a synced

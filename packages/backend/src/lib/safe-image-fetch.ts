@@ -1,4 +1,5 @@
 import { resolveAddresses } from './resolve-addresses';
+import { clipForMessage } from '../utils/clip-for-message';
 
 // Hostname allowlists for the platforms whose thumbnails we cache. Each entry
 // matches the *exact* hostname (case-insensitive) — wildcard support is
@@ -125,15 +126,15 @@ export async function assertAllowedImageHost(rawUrl: string, kind: ImageHostKind
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new UnsafeImageHostError(`Invalid image URL: ${rawUrl}`);
+    throw new UnsafeImageHostError(`Invalid image URL: ${clipForMessage(rawUrl)}`);
   }
 
   if (parsed.protocol !== 'https:') {
-    throw new UnsafeImageHostError(`Refusing non-https image URL: ${rawUrl}`);
+    throw new UnsafeImageHostError(`Refusing non-https image URL: ${clipForMessage(rawUrl)}`);
   }
 
   if (!HOST_ALLOWLISTS[kind].test(parsed.hostname)) {
-    throw new UnsafeImageHostError(`Host ${parsed.hostname} is not in the ${kind} allowlist`);
+    throw new UnsafeImageHostError(`Host ${clipForMessage(parsed.hostname)} is not in the ${kind} allowlist`);
   }
 
   let addresses: { address: string; family: number }[];
@@ -217,7 +218,7 @@ export async function fetchAllowedImage(
   }
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().startsWith('image/')) {
-    throw new UnsafeImageHostError(`Refusing non-image content type: ${contentType}`);
+    throw new UnsafeImageHostError(`Refusing non-image content type: ${clipForMessage(contentType)}`);
   }
   const declaredLength = Number(response.headers.get('content-length') ?? 0);
   if (declaredLength > options.maxBytes) {

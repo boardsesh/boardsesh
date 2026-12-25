@@ -24,6 +24,11 @@ vi.mock('../ClimbsGymPicksShelf', () => ({
     createElement('div', { 'data-testid': 'gym-picks-shelf' }, `${picks.length} picks`),
 }));
 
+vi.mock('../ClimbsClimbLaterShelf', () => ({
+  ClimbsClimbLaterShelf: ({ fitting }: { fitting: { totalCount: number } }) =>
+    createElement('div', { 'data-testid': 'climb-later-shelf' }, `${fitting.totalCount} fit`),
+}));
+
 const { ClimbsListHeaderCards } = await import('../ClimbsListHeaderCards');
 
 function board(gymUuid: string | null): UserBoard {
@@ -31,10 +36,24 @@ function board(gymUuid: string | null): UserBoard {
 }
 
 function onboarding(
-  overrides: Partial<ClimbsOnboarding> & { shelf?: boolean; pending?: boolean } = {},
+  overrides: Partial<ClimbsOnboarding> & {
+    shelf?: boolean;
+    pending?: boolean;
+    climbLaterShelf?: boolean;
+    climbLaterPending?: boolean;
+  } = {},
 ): ClimbsOnboarding {
-  const { shelf = false, pending = false, ...rest } = overrides;
+  const { shelf = false, pending = false, climbLaterShelf = false, climbLaterPending = false, ...rest } = overrides;
   return {
+    climbLater: {
+      visible: climbLaterShelf,
+      pending: climbLaterPending,
+      fitting: climbLaterShelf ? ({ totalCount: 3 } as never) : null,
+      userId: 'user-1',
+      awaitingSight: false,
+      onSeen: vi.fn(),
+      onHide: vi.fn(),
+    },
     gymPicks: {
       visible: shelf,
       pending,
@@ -65,6 +84,27 @@ describe('ClimbsListHeaderCards', () => {
   it('heads the list with the gym shelf and holds the first-connect card back', () => {
     renderCards({ board: board('gym-1'), onboarding: onboarding({ shelf: true }) });
     expect(screen.getByTestId('gym-picks-shelf').textContent).toBe('2 picks');
+    expect(screen.queryByTestId('first-connect-card')).toBeNull();
+  });
+
+  it('heads the list with the Climb later shelf and holds the first-connect card back', () => {
+    renderCards({ board: board(null), onboarding: onboarding({ climbLaterShelf: true }) });
+    expect(screen.getByTestId('climb-later-shelf').textContent).toBe('3 fit');
+    expect(screen.queryByTestId('first-connect-card')).toBeNull();
+  });
+
+  it('draws both shelves when both are due, Climb later first', () => {
+    const { container } = renderCards({
+      board: board('gym-1'),
+      onboarding: onboarding({ climbLaterShelf: true, shelf: true }),
+    });
+    const shown = [...container.querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'));
+    expect(shown).toEqual(['climb-later-shelf', 'gym-picks-shelf']);
+  });
+
+  it('does not mount the first-connect card while the Climb later shelf may still turn up', () => {
+    renderCards({ board: board(null), onboarding: onboarding({ climbLaterPending: true }) });
+    expect(screen.queryByTestId('climb-later-shelf')).toBeNull();
     expect(screen.queryByTestId('first-connect-card')).toBeNull();
   });
 

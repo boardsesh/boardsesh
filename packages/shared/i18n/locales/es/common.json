@@ -894,6 +894,7 @@
           "board": "Explora bloques o cambia de plafón",
           "session": "Tu último entrenamiento, o empieza una sesión",
           "projects": "Bloques con intentos registrados que aún no has encadenado",
+          "climbLater": "Bloques que guardaste y aún no has encadenado",
           "newBenchmarks": "Aparece cuando tus plafones reciben nuevos bloques benchmark.",
           "playlists": "Encuentra bloques que aún no has registrado",
           "climbingNow": "Sesiones en directo a las que unirte",
@@ -1505,5 +1506,33 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "climbLater": {
+    "title": "Escalar más tarde",
+    "rail": "Más tarde",
+    "saved": "Guardado",
+    "save": "Guardar en «Escalar más tarde»",
+    "remove": "Quitar de «Escalar más tarde»",
+    "savedTo": "Guardado en «Escalar más tarde»",
+    "removedFrom": "Quitado de «Escalar más tarde»",
+    "seeList": "Ver lista",
+    "undo": "Deshacer",
+    "hint": "Guarda este bloque en tu lista",
+    "shelf": {
+      "caption_one": "{{count}} encaja en {{board}}",
+      "caption_other": "{{count}} encajan en {{board}}",
+      "savedAt": "guardado a {{angle}}°",
+      "seeAll_one": "Ver el {{count}}",
+      "seeAll_other": "Ver los {{count}}",
+      "hiddenToast": "Oculto. Vuelve a activarlo en «Opciones de vista».",
+      "dismissAria": "Ocultar «Escalar más tarde»",
+      "show": "Mostrar «Escalar más tarde»",
+      "showDescription": "Una vez al día, cuando un bloque que guardaste encaja en tu plafón."
+    },
+    "errors": {
+      "failed": "No se guardó. Inténtalo de nuevo.",
+      "notRemoved": "El bloque sigue guardado. Inténtalo de nuevo.",
+      "full": "Tu lista «Escalar más tarde» está llena. Quita algunos bloques e inténtalo de nuevo."
+    }
   }
 }

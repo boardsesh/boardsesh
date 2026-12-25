@@ -7,11 +7,13 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { Server as HttpServer, IncomingMessage } from 'http';
 import { useServer, type Extra as WsExtra } from 'graphql-ws/use/ws';
 import type { Context as GqlWsContext } from 'graphql-ws';
-import { GraphQLError, parse } from 'graphql';
+import { GraphQLError } from 'graphql';
 import * as Sentry from '@sentry/node';
 import { schema } from '../graphql/index';
 import { createContext, removeContext, getContext } from '../graphql/context';
-import { validateOperation } from '../graphql/query-validation';
+import { OperationTooLongError, parseOperation, validateOperation } from '../graphql/query-validation';
+import { logRefusedRequest } from '../graphql/refused-request-log';
+import { MAX_REQUEST_BYTES } from '../graphql/request-limits';
 import { roomManager } from '../services/room-manager';
 import { kilterLiveSync } from '../services/kilter-live-sync';
 import { auroraLiveSync } from '../services/aurora-live-sync';
@@ -38,6 +40,8 @@ import { isApiHost, isShareHost } from '../handlers/api-host';
 import { resolveWebSocketClientIp, resolveWebSocketSocketPeerIp } from './client-ip';
 import { getTrustedClientIp } from '../utils/client-ip';
 import { tryAcquireAnonConnectionSlot, releaseAnonConnectionSlot } from './connection-cap';
+import { startHeartbeat } from './heartbeat';
+import { logOversizedMessages, rememberSocketClient } from './oversized-messages';
 import {
   CLIENT_PLATFORM_CONNECTION_PARAM,
   CLIENT_PLATFORM_HEADER,
@@ -56,14 +60,12 @@ import {
 
 const DEBUG = process.env.NODE_ENV === 'development';
 
-/** Ping interval in milliseconds for detecting dead WebSocket connections. */
-const WS_PING_INTERVAL_MS = 30_000;
 export const WS_HUMAN_ADMISSION_SWEEP_INTERVAL_MS = 1000;
 
 /** Longest header value a connection may log. The sender controls all of them. */
 const MAX_LOGGED_HEADER_LENGTH = 256;
 
-/** `AA:BB:CC:DD:EE:FF`. The field is unauthenticated and `ws` allows a 100 MiB frame. */
+/** `AA:BB:CC:DD:EE:FF`. The field is unauthenticated, so a longer value is cut to this. */
 const CONTROLLER_MAC_LENGTH = 17;
 
 function clipHeaderForLog(headerValue: string | string[] | undefined): string | undefined {
@@ -95,11 +97,6 @@ function clipThrownGraphqlError(error: GraphQLError): GraphQLError {
   Object.defineProperty(clipped, 'locations', { value: error.locations, enumerable: true });
   return clipped;
 }
-
-/** WebSocket extended with liveness tracking for ping/pong. */
-type AliveWebSocket = {
-  isAlive: boolean;
-} & WebSocket;
 
 /**
  * Close code sent to a connection rejected by the anonymous concurrency cap.
@@ -143,6 +140,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
   const wss = new WebSocketServer({
     server: httpServer,
     path: '/graphql',
+    maxPayload: MAX_REQUEST_BYTES,
     verifyClient: (
       info: { origin: string; req: IncomingMessage },
       callback: (res: boolean, code?: number, message?: string) => void,
@@ -405,6 +403,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         const { clientIdentity, clientIdentityRaw } = resolveClientIdentity(
           connectionParams?.[CLIENT_IDENTITY_CONNECTION_PARAM],
         );
+        rememberSocketClient(ctx.extra.socket, clientIdentityRaw ?? UNKNOWN_CLIENT);
 
         // Create context on initial connection with auth info
         const context = createContext({
@@ -662,8 +661,13 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         // parse/validate/context flow with our shared operation limits.
         if (payload.query) {
           try {
-            parse(payload.query);
+            parseOperation(payload.query);
           } catch (error: unknown) {
+            if (error instanceof OperationTooLongError) {
+              const client = ctx.extra.context?.clientIdentityRaw ?? UNKNOWN_CLIENT;
+              logRefusedRequest({ transport: 'ws', client, ...error.reached });
+              return [error];
+            }
             // A thrown parse error escapes into graphql-ws' generic server
             // logger. Return a safe error before its token-bearing source does.
             if (error instanceof GraphQLError && isAddressLookupDocument(payload.query)) {
@@ -685,6 +689,10 @@ export function setupWebSocketServer(httpServer: HttpServer): {
       onNext: (_ctx: ServerContext, _id: string, payload, _executionArgs, result) =>
         sanitizeAddressLookupResult(sanitizeBoardShareResult(result, payload.query), payload.query),
       onError: (_ctx: ServerContext, _id: string, payload, errors) => {
+        // onSubscribe has logged it, and its text is ours.
+        if (errors[0] instanceof OperationTooLongError) {
+          return errors;
+        }
         const safeErrors = errors.map((error) =>
           sanitizeAddressLookupError(
             sanitizeBoardShareGraphqlError(sanitizeAppleAdsGraphqlError(error), payload.query),
@@ -714,34 +722,10 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     wss,
   );
 
-  // Ping/pong heartbeat to detect dead connections.
-  // When a client's network drops silently (phone sleep, WiFi switch, tab killed),
-  // the TCP connection becomes half-open and onDisconnect never fires.
-  // This interval pings every client; if it doesn't respond before the next ping,
-  // the socket is terminated, which triggers onDisconnect and cleans up Redis state.
   wss.on('connection', (ws: WebSocket) => {
     ws.once('close', () => humanBindings.delete(ws));
-    const aliveWs = ws as AliveWebSocket;
-    aliveWs.isAlive = true;
-    aliveWs.on('pong', () => {
-      aliveWs.isAlive = true;
-    });
+    logOversizedMessages(ws);
   });
 
-  const pingInterval = setInterval(() => {
-    wss.clients.forEach((ws) => {
-      const aliveWs = ws as AliveWebSocket;
-      if (!aliveWs.isAlive) {
-        if (DEBUG) {
-          logger.info('[WebSocket] Terminating unresponsive connection');
-        }
-        aliveWs.terminate();
-        return;
-      }
-      aliveWs.isAlive = false;
-      aliveWs.ping();
-    });
-  }, WS_PING_INTERVAL_MS);
-
-  return { wss, pingInterval };
+  return { wss, pingInterval: startHeartbeat(wss) };
 }
