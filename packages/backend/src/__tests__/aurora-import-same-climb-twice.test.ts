@@ -127,6 +127,46 @@ describe('a climb that is in the file twice', () => {
     expect(new Set(ticks.map((tick) => tick.climbUuid)).size).toBe(1);
   });
 
+  it('keeps the draft when the catalog already has the published climb', async () => {
+    const catalogUuid = 'same-climb-twice-catalog';
+    await db.insert(boardClimbs).values({
+      uuid: catalogUuid,
+      boardType: 'kilter',
+      layoutId: 1,
+      name: climb.name,
+      frames: SECOND_FRAMES,
+      isDraft: false,
+      isListed: true,
+    });
+    try {
+      expect(await importFile({ climbs: [climb, { ...published, holds: laterHolds }] })).toMatchObject({
+        type: 'complete',
+        results: { climbs: { imported: 1, skipped: 1, failed: 0 } },
+      });
+      expect(await savedClimbs()).toEqual([expect.objectContaining({ isDraft: true, frames: FIRST_FRAMES })]);
+    } finally {
+      await db.delete(boardClimbs).where(eq(boardClimbs.uuid, catalogUuid));
+    }
+  });
+
+  it('saves the published climb over the draft an earlier import saved', async () => {
+    await importFile({ climbs: [climb] });
+    expect(await importFile({ climbs: [climb, { ...published, holds: laterHolds }] })).toMatchObject({
+      type: 'complete',
+      results: { climbs: { imported: 1, skipped: 1, failed: 0 } },
+    });
+    expect(await savedClimbs()).toEqual([expect.objectContaining({ isDraft: false, frames: SECOND_FRAMES })]);
+  });
+
+  it('leaves a saved draft alone when the file only has the published climb', async () => {
+    await importFile({ climbs: [climb] });
+    expect(await importFile({ climbs: [{ ...published, holds: laterHolds }] })).toMatchObject({
+      type: 'complete',
+      results: { climbs: { imported: 0, skipped: 1, failed: 0 } },
+    });
+    expect(await savedClimbs()).toEqual([expect.objectContaining({ isDraft: true, frames: FIRST_FRAMES })]);
+  });
+
   it('can be imported again', async () => {
     const file = { climbs: [published, published], ascents: [ascent] };
     await importFile(file);

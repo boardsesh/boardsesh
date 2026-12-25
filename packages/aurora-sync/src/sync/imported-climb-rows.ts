@@ -1,6 +1,6 @@
 import type { boardClimbs } from '@boardsesh/db/schema';
 
-type ImportedClimbRow = typeof boardClimbs.$inferInsert;
+export type ImportedClimbRow = typeof boardClimbs.$inferInsert;
 
 /**
  * One row per climb, for a file that lists a climb twice: same name, layout and

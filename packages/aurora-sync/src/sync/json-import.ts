@@ -37,7 +37,7 @@ import {
   upstreamPlaylistSkipLogLine,
 } from '@boardsesh/sync-runtime';
 import { exportClimbNameSchema } from './export-climb-name';
-import { keepOneRowPerClimb } from './imported-climb-rows';
+import { keepOneRowPerClimb, type ImportedClimbRow } from './imported-climb-rows';
 import { normalizeTimestamp } from './normalize-timestamp';
 import { correctFlashStatusForUser } from './flash-status-correction';
 import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
@@ -615,7 +615,7 @@ export function generateClimbImportUuid(
   return `json-import-climb-${hash}`;
 }
 
-export type ImportedClimbRow = typeof boardClimbs.$inferInsert;
+export type { ImportedClimbRow };
 
 /**
  * Build a board_climbs insert row for a climb pulled from an Aurora account
@@ -1051,8 +1051,6 @@ export async function importJsonExportData(
   // in our DB -- following the shared-sync pattern where existing published
   // climbs are never overwritten.
   if (data.climbs.length > 0) {
-    type ClimbRow = typeof boardClimbs.$inferInsert;
-
     const publishedClimbs = data.climbs.filter((climb) => climb.is_draft !== true);
 
     // For published climbs, skip creating a placeholder only when a REAL catalog
@@ -1099,7 +1097,7 @@ export async function importJsonExportData(
     }
 
     // Build a row for every draft, and for every published climb the catalog doesn't have.
-    const rowsInFile: ClimbRow[] = [];
+    const rowsInFile: ImportedClimbRow[] = [];
     for (const climb of data.climbs) {
       const isDraft = climb.is_draft === true;
       // Resolve the layout FIRST — the skip decision is per (layout, name).
@@ -1142,14 +1140,16 @@ export async function importJsonExportData(
 
     const climbRows = keepOneRowPerClimb(rowsInFile);
     result.climbs.skipped += rowsInFile.length - climbRows.length;
-    const draftRows = climbRows.filter((row) => row.isDraft);
-    const publishedRows = climbRows.filter((row) => !row.isDraft);
+    // A climb the file has as a draft overwrites the one saved earlier, whichever row was kept.
+    const draftUuids = new Set(rowsInFile.filter((row) => row.isDraft).map((row) => row.uuid));
+    const rowsWithDraft = climbRows.filter((row) => draftUuids.has(row.uuid));
+    const publishedOnlyRows = climbRows.filter((row) => !draftUuids.has(row.uuid));
 
     if (climbRows.length > 0) {
       await db.transaction(async (tx) => {
-        // Insert draft climbs with upsert (re-import updates them)
-        for (let i = 0; i < draftRows.length; i += BATCH_SIZE) {
-          const batch = draftRows.slice(i, i + BATCH_SIZE);
+        // Insert climbs with a draft in the file, with upsert (re-import updates them)
+        for (let i = 0; i < rowsWithDraft.length; i += BATCH_SIZE) {
+          const batch = rowsWithDraft.slice(i, i + BATCH_SIZE);
           await tx
             .insert(boardClimbs)
             .values(batch)
@@ -1181,8 +1181,8 @@ export async function importJsonExportData(
         // policy instead of DO NOTHING, which would preserve is_listed=true
         // pollution from imports made before placeholders went unlisted. See
         // importedPlaceholderConflictPolicy for the scoping invariants.
-        for (let i = 0; i < publishedRows.length; i += BATCH_SIZE) {
-          const batch = publishedRows.slice(i, i + BATCH_SIZE);
+        for (let i = 0; i < publishedOnlyRows.length; i += BATCH_SIZE) {
+          const batch = publishedOnlyRows.slice(i, i + BATCH_SIZE);
           // Count actual insertions: rows whose uuid already exists are re-imports
           // (updated in place), reported as skipped rather than imported. The
           // SELECT+INSERT pair is not atomic, so these counts are approximate
