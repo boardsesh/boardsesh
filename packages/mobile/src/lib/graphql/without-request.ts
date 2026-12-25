@@ -116,7 +116,7 @@ function withNameAndStackOf(error: object, clean: Error): Error {
 }
 
 // Hermes leaves the middle of a deep one out: `    ... skipping 40 frames`.
-const FRAMES_AT_THE_END = /(?:\n\s+(?:at|\.\.\.) [^\n]*)+\s*$/;
+const FRAME = /^\s+(?:at|\.\.\.) /;
 
 /**
  * The lines of a stack that say where. The text is written when somebody first reads it, so in front of them can be an
@@ -127,7 +127,16 @@ function framesOf(stack: string, message: string): string | null {
   const at = stack.indexOf(message);
   // A message can have lines that look like one of these.
   const rest = at === -1 ? stack : stack.slice(at + message.length);
-  return rest === '' ? '' : (FRAMES_AT_THE_END.exec(rest)?.[0] ?? null);
+  // Line by line, up from the end: one pattern for all of them takes seconds on a long text.
+  const lines = rest.trimEnd().split('\n');
+  let first = lines.length;
+  while (first > 1 && FRAME.test(lines[first - 1])) {
+    first -= 1;
+  }
+  if (first < lines.length) {
+    return `\n${lines.slice(first).join('\n')}`;
+  }
+  return at === -1 || message === '' ? null : rest;
 }
 
 /** Pairs the words of an error with those of its clean one, and the same for every error inside it. */

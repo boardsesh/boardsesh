@@ -123,8 +123,19 @@ describe('an error around a failed request', () => {
     const clean = 'GraphQLOperationError: GraphQL JoinSession failed: no code';
     expect(cleaned(withStack(climbers, `Error: ${climbers}${where}`)).stack).toBe(`${clean}${where}`);
     expect(cleaned(withStack(climbers, `Error: ${climbers}`)).stack).toBe(clean);
+    expect(cleaned(withStack(climbers, `Error: ${climbers}${where}\nCaused by: x`)).stack).toBe(
+      `${clean}${where}\nCaused by: x`,
+    );
     // Safari has its own way to write them, without the message.
     expect(cleaned(withStack(climbers, 'join@app.js:1:2')).stack).toBe('join@app.js:1:2');
+  });
+
+  it.each(['\n    at x', '\n', ' at      '])('takes no time on a very long stack: %j', (part) => {
+    const long = Object.assign(new Error('changed', { cause: refusal }), { stack: `Error: a${part.repeat(20_000)}!` });
+    const start = performance.now();
+    cleaned(long);
+    // It was seconds with one pattern for all the lines.
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it('is the same error when no request is in it, also when it goes round in a circle', () => {

@@ -199,7 +199,7 @@ event, as before.
 | Uncaught errors, unhandled rejections and direct `captureToSentry` calls, in Sentry | `beforeSend` (`lib/sentry-before-send.ts`) |
 | Breadcrumbs, console lines among them | `beforeBreadcrumb` (same file) |
 | Texts of errors in product analytics | `before_send` (`lib/posthog-client.ts`), and `errorTextForAnalytics` where the text is cut |
-| Session replay on Android | `captureLog: false` (same file): the phone's log holds every `console.error` |
+| Session replay | `captureLog: false` (same file): on Android the phone's log holds every `console.error` |
 
 It follows `cause` and the `errors` of an `AggregateError`, and also reads the
 websocket's `GraphQLOperationError`. Over HTTP it finds the message anywhere in a text

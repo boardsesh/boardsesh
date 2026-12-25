@@ -289,8 +289,8 @@ export function buildPostHogOptions(postHogHost: string): PostHogOptions {
     sessionReplayConfig: {
       maskAllTextInputs: true,
       maskAllImages: true,
-      // Android only: it records the phone's log, where React Native writes every `console.error`, with the text
-      // of the error. Nothing of ours can clean a line there.
+      // On Android it records the phone's log, where React Native writes every `console.error`, with the text of the
+      // error. Nothing of ours can clean a line there. On iOS it records what native code prints.
       captureLog: false,
     },
   };
