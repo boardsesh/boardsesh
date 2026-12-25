@@ -37,7 +37,7 @@ export function usePickVideoToPost({ draftId, target, onPicked, onClose }: PickT
   const run = useEffectEvent(async (isStillHere: () => boolean) => {
     const showStage = (next: PickStage) => {
       setStage(next);
-      setSeeThrough(next === 'hidden');
+      setSeeThrough(draftId, next === 'hidden');
     };
     // Another screen can have opened on top of this one.
     const isWanted = () => isStillHere() && navigation.isFocused();
@@ -58,7 +58,7 @@ export function usePickVideoToPost({ draftId, target, onPicked, onClose }: PickT
         break;
       }
       if (result.kind === 'picked') {
-        setSeeThrough(false);
+        setSeeThrough(draftId, false);
         onPicked({ target, video: result.video, bytes: result.bytes });
         return;
       }

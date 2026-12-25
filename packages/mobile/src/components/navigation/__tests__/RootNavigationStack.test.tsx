@@ -128,10 +128,10 @@ describe('Android status bar icons', () => {
   it('leaves them alone under a Post screen with nothing to see yet', () => {
     publishRouteOnTop(['boards']);
     render(createElement(RootNavigationStack, null, 'screen'));
-    act(() => postScreenOpens({ hasVideo: false }));
+    act(() => postScreenOpens('draft', { hasVideo: false }));
     navigate('/post-video');
     expect(route.statusBarStyle).toBe('dark');
-    act(() => setSeeThrough(false));
+    act(() => setSeeThrough('draft', false));
     expect(route.statusBarStyle).toBe('light');
   });
   it('leaves the iOS status bar to SystemBars', () => {

@@ -41,7 +41,8 @@ vi.mock('react-native-edge-to-edge', () => ({ SystemBars: () => <i data-testid="
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
 vi.mock('expo-image-picker', async () => (await import('./fake-picker')).imagePicker);
 vi.mock('expo-crypto', () => ({ randomUUID: () => `draft-${(phone.ids += 1)}` }));
-vi.mock('expo-router', () => {
+vi.mock('expo-router', async () => {
+  const { useState } = await import('react');
   const navigation = {
     addListener: (event: string, listener: Ended & (() => void)) => {
       const listeners = event === 'blur' ? phone.covered : phone.ended;
@@ -61,7 +62,8 @@ vi.mock('expo-router', () => {
     useRouter: () => router,
     useNavigation: () => navigation,
     useIsFocused: () => phone.isFocused,
-    useLocalSearchParams: () => phone.pushed.at(-1)?.params ?? {},
+    // Its own for as long as the screen is there, whatever opens after it.
+    useLocalSearchParams: () => useState(() => phone.pushed.at(-1)?.params ?? {})[0],
   };
 });
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
@@ -112,7 +114,7 @@ vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).cont
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 
 import PostVideoRoute from '../../../../app/post-video';
-import { pickVideoToPost, videoDraft } from '../open-post-video';
+import { openPostVideo, pickVideoToPost, videoDraft } from '../open-post-video';
 import type { VideoPostTarget } from '../video-post-target';
 import { appGoes, native, resetNative } from './fake-native';
 import { picker, resetPicker, startCopy } from './fake-picker';
@@ -292,6 +294,10 @@ describe('leaving while the phone still copies the video', () => {
     expect([getting(), phone.closed]).toEqual([null, 0]);
     await answer(asset('good.mov'));
     expect([posted(), phone.discarded]).toEqual([null, ['good.mov']]);
+    // A video from another app gets a Post screen of its own, which says nothing about this one.
+    const shared = { uri: 'shared.mov', seconds: 19, width: 1080, height: 1920, bytes: MB };
+    act(() => openPostVideo({ target, video: shared, bytes: MB }));
+    expect([isDrawn(), phone.animations.at(-1)]).toEqual([false, 'none']);
     phone.isFocused = true;
     rerender(<PostVideoRoute />);
     expect([phone.closed, isDrawn()]).toEqual([1, false]);

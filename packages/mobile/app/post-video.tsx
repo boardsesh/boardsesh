@@ -6,7 +6,7 @@ import { createClimbRouteAnimation } from '../src/components/create-climb/create
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 import { storyColors } from '../src/components/story-player/story-palette';
 import { PostVideoScreen } from '../src/components/video-post/PostVideoScreen';
-import { setSeeThrough, useIsSeeThrough } from '../src/lib/see-through-screen';
+import { postScreenCloses, useIsSeeThrough } from '../src/lib/see-through-screen';
 import { AlwaysDark } from '../src/providers/theme-provider';
 
 /**
@@ -21,8 +21,8 @@ function PostVideoRoute() {
   const router = useRouter();
   const navigation = useNavigation();
   const picksItself = picks !== undefined;
-  const isShown = !useIsSeeThrough();
-  useEffect(() => () => setSeeThrough(false), []);
+  const isShown = !useIsSeeThrough(id);
+  useEffect(() => () => postScreenCloses(id), [id]);
   // It comes and goes without an animation for as long as there is nothing to see, and slides away after that.
   useEffect(() => {
     if (picksItself) {

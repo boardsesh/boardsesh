@@ -28,7 +28,7 @@ let lastAskedAt = -Infinity;
 export function openPostVideo(draft: VideoDraft): void {
   const id = randomUUID();
   drafts.set(id, draft);
-  postScreenOpens({ hasVideo: true });
+  postScreenOpens(id, { hasVideo: true });
   router.push({ pathname: '/post-video', params: { id } });
 }
 
@@ -45,7 +45,7 @@ export function pickVideoToPost(target: VideoPostTarget): void {
   lastAskedAt = now;
   const id = randomUUID();
   drafts.set(id, { target, video: null });
-  postScreenOpens({ hasVideo: false });
+  postScreenOpens(id, { hasVideo: false });
   router.push({ pathname: '/post-video', params: { id, picks: 'yes' } });
 }
 

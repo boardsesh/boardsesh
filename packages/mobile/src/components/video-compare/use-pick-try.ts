@@ -25,7 +25,9 @@ export function usePickTry() {
     let failure: ComparePickFailure | null = null;
     do {
       try {
-        const [asset] = await pickVideos(1, { isWanted: () => here.current });
+        // Gone from the start means that they said yes in a dialog, so they do want the picker.
+        const wasHere = here.current;
+        const [asset] = await pickVideos(1, { isWanted: () => here.current || !wasHere });
         if (!asset) {
           return null;
         }

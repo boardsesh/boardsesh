@@ -7,29 +7,39 @@ import { useSegments } from 'expo-router';
 
 const POST_ROUTE = 'post-video';
 
+type PostScreen = {
+  /** Its draft. */
+  id: string;
+  /** What it was opened from. Null for one that had something to see from the start. */
+  routeUnder: readonly string[] | null;
+  isSeeThrough: boolean;
+};
+
 let routeOnTop: readonly string[] = [];
-/** What a Post screen was opened from. Null for one that had something to see from the start. */
-let routeUnder: readonly string[] | null = null;
-let isSeeThrough = false;
+/** Every one that is open. A video shared from another app opens one on top of one that still picks. */
+let postScreens: readonly PostScreen[] = [];
 const listeners = new Set<() => void>();
+
+function change(next: readonly PostScreen[]) {
+  postScreens = next;
+  listeners.forEach((listener) => listener());
+}
 
 export const publishRouteOnTop = (segments: readonly string[]): void => {
   routeOnTop = segments;
 };
 
-/** Whether the Post screen shows what is under it. */
-export function setSeeThrough(next: boolean): void {
-  if (next !== isSeeThrough) {
-    isSeeThrough = next;
-    listeners.forEach((listener) => listener());
-  }
+/** Right before a Post screen opens. */
+export function postScreenOpens(id: string, { hasVideo }: { hasVideo: boolean }): void {
+  change([...postScreens, { id, routeUnder: hasVideo ? null : routeOnTop, isSeeThrough: !hasVideo }]);
 }
 
-/** Right before a Post screen opens. */
-export function postScreenOpens({ hasVideo }: { hasVideo: boolean }): void {
-  routeUnder = hasVideo ? null : routeOnTop;
-  setSeeThrough(!hasVideo);
-}
+export const postScreenCloses = (closed: string | undefined): void =>
+  change(postScreens.filter(({ id }) => id !== closed));
+
+/** Whether this Post screen shows what is under it. */
+export const setSeeThrough = (changed: string, isSeeThrough: boolean): void =>
+  change(postScreens.map((screen) => (screen.id === changed ? { ...screen, isSeeThrough } : screen)));
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -37,8 +47,13 @@ const subscribe = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
-const read = () => isSeeThrough;
-export const useIsSeeThrough = (): boolean => useSyncExternalStore(subscribe, read, read);
+
+export function useIsSeeThrough(asked: string | undefined): boolean {
+  const read = () => postScreens.find(({ id }) => id === asked)?.isSeeThrough ?? false;
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+const lastOpened = () => postScreens.at(-1);
 
 /**
  * `useSegments()` of the route that the climber sees. On an iPhone it stays the one underneath for as long as
@@ -47,6 +62,9 @@ export const useIsSeeThrough = (): boolean => useSyncExternalStore(subscribe, re
  */
 export function useSegmentsInSight(): readonly string[] {
   const segments: readonly string[] = useSegments();
-  const isUnderInSight = useIsSeeThrough() || Platform.OS === 'ios';
-  return segments[0] === POST_ROUTE && routeUnder !== null && isUnderInSight ? routeUnder : segments;
+  const top = useSyncExternalStore(subscribe, lastOpened, lastOpened);
+  if (segments[0] !== POST_ROUTE || !top?.routeUnder) {
+    return segments;
+  }
+  return top.isSeeThrough || Platform.OS === 'ios' ? top.routeUnder : segments;
 }

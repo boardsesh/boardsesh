@@ -411,7 +411,8 @@ screen below adds to it.
   - Android opens its picker from the same line that it copies in, so a picker asked for during a copy comes up
     after it, wherever the climber is by then. Every pick waits for its place in that line first, and then for the
     app to be in front (`pickerIsFree` in `video-compare/pick-videos.ts`). The Post screen says so after a second.
-    A pick from Compare is dropped when its screen is gone by then.
+    A pick from Compare is dropped when its screen goes away meanwhile. One that starts from a dialog of a
+    screen that is gone already still opens.
   - Android can restart the app's screen behind its picker. That pick never gets an answer, and expo-image-picker
     turns the next one down at once. `pickVideos` asks once more then.
   - A video that isn't [full-screen portrait](#full-screen-portrait-only), can't be read or is too large is turned
