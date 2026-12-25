@@ -22,6 +22,15 @@ can fail before the connected UI appears and still end that transport lifetime.
 See [board connection holder](../../boards/board-connection-holder.md) for driving,
 reconnection memory, explicit hang-up, and wall confirmation.
 
+On iOS, if the selected controller times out during connection, the foreground
+app tries that controller once more without reopening the picker. Swift consumes
+the preparation token on failure, so the retry stages the same board configuration
+again and uses a fresh token. The native cancellation barrier still orders the two
+attempts. A new preparation or adoption, a different active board, sign-out or
+disconnect prevents the retry. It must start within 12 seconds of the first
+connection request. The retry never repeats a climb selection or an LED write.
+Older binaries without prepared connections keep their single attempt.
+
 **Browser connection errors:** Expo web uses the rendered Material guidance
 dialog for failed connections; React Native's `Alert` does not render on web.
 Blocked permissions and disabled Web Bluetooth (including Brave) show browser
