@@ -2,7 +2,11 @@
  * Reads `board_beta_links` for the beta planner (`science-alignment.md`
  * 2.2.3). Every row on every member of a canonical climb is a fact, earning or
  * not: unattributed, Aurora, unlisted and unverified rows all take part in who
- * is "first", so nothing is filtered here but the climb.
+ * is "first", so nothing is filtered here but the climb and the take-off rule.
+ *
+ * A link an admin took off (`beta_link_removals`, `linkNotTakenOff`) keeps its
+ * row in `board_beta_links`, but every reader hides it. Here it counts as
+ * deleted: it neither earns nor stands ahead of a later video for first.
  *
  * Rows are matched by canonical members (canonical-climb.ts), never by the raw
  * `climb_uuid` alone, so a video logged on an alias competes with one on the
@@ -11,6 +15,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { boardBetaLinks, boardClimbs, boardseshTicks, contentPrivacy } from '@boardsesh/db/schema';
+import { linkNotTakenOff } from '@boardsesh/db/queries';
 import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import { isoWeek, isVerifiedBetaLink, parseBetaTimestamp, type BetaFact } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
@@ -83,6 +88,7 @@ export function createBetaReader(transaction: FeedTransaction) {
         and(
           inArray(boardBetaLinks.boardType, unique(refs.map((ref) => ref.boardType))),
           inArray(boardBetaLinks.climbUuid, memberUuids),
+          linkNotTakenOff(boardBetaLinks),
         ),
       );
     return rows

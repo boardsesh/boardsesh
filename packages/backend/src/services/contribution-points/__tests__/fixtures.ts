@@ -14,6 +14,7 @@ import {
   boardClimbs,
   boardDifficultyGrades,
   boardseshTicks,
+  betaLinkRemovals,
   contributionDirty,
   contributionOverrides,
   contributionPoints,
@@ -94,6 +95,7 @@ export async function finishRebuild(): Promise<void> {
 export async function resetLedger(): Promise<void> {
   await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
   await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS]));
+  await db.delete(betaLinkRemovals).where(inArray(betaLinkRemovals.climbUuid, [...CLIMBS]));
   await db.delete(boardClimbAliases).where(eq(boardClimbAliases.aliasUuid, ALIAS_CLIMB));
   await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, [...CLIMBS]));
   await db

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-
 import { eq, inArray, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import {
+  betaLinkRemovals,
   boardBetaLinks,
   contributionDirty,
   contributionState,
@@ -248,6 +249,55 @@ describe('contribution points worker', () => {
       rows.filter((row) => row.kind.startsWith('help_beta')).map((row) => [row.userId, row.kind, row.points]),
     ).toEqual([[SENDER, 'help_beta_first', 20]]);
     expect((await totalsByUser()).get(SENDER)?.help).toBe(23);
+  });
+
+  it('takes first beta back from a video an admin took off and gives it to the next one', async () => {
+    await sendFirstTwoSetters();
+    await saveThirdSetterSend(null);
+    await settleAndRun();
+    const takenOffLink = 'https://www.instagram.com/reel/CpTakenOff1/';
+    await db.insert(boardBetaLinks).values([
+      {
+        boardType: BOARD,
+        climbUuid: CLIMBS[2],
+        link: takenOffLink,
+        thumbnail: 'https://example.com/thumb-a.jpg',
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+        createdByUserId: SENDER,
+      },
+      {
+        boardType: BOARD,
+        climbUuid: CLIMBS[2],
+        link: 'https://www.instagram.com/reel/CpRightOne1/',
+        thumbnail: 'https://example.com/thumb-b.jpg',
+        createdAt: new Date().toISOString(),
+        createdByUserId: SETTERS[0],
+      },
+    ]);
+    await db.insert(contributionDirty).values({ groupKey: posterClimbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
+    await settleAndRun();
+    const betaPoints = async () =>
+      [...(await livePoints())]
+        .filter(([key]) => key.includes(':help_beta'))
+        .sort(([left], [right]) => left.localeCompare(right));
+    expect(await betaPoints()).toEqual([
+      [`${SENDER}:help_beta_first`, 20],
+      [`${SETTERS[0]}:help_beta_alternative`, 10],
+    ]);
+
+    // The row stays in board_beta_links; every reader hides it (`linkNotTakenOff`).
+    await db.insert(betaLinkRemovals).values({
+      videoIdentity: 'instagram:CpTakenOff1',
+      boardType: BOARD,
+      climbUuid: CLIMBS[2],
+      reason: 'NOT_THE_CLIMB',
+    });
+    await db.insert(contributionDirty).values({ groupKey: posterClimbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
+    await settleAndRun();
+
+    expect(await betaPoints()).toEqual([[`${SETTERS[0]}:help_beta_first`, 20]]);
+    const senderBeta = (await ledgerRows()).filter((row) => row.userId === SENDER && row.kind.startsWith('help_beta'));
+    expect(senderBeta.map((row) => [row.kind, row.revoked])).toEqual([['help_beta_first', true]]);
   });
 
   it('holds the cursor while CONTRIBUTION_POINTS_WRITES=off', async () => {
