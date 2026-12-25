@@ -119,7 +119,8 @@ export type SmartPlaylistOpenSource = (typeof OPEN_SOURCES)[number];
 /**
  * `climbs_menu` is the Climbs list's own ⋯, `climb_menu` one climb's menu.
  * `climb_menu`, `video`, `player`, `feed`, `session` and `logbook` are "See list" after a save there, and
- * `climbs_shelf` is the shelf above the Climbs list: all for Climb later (#6002).
+ * `climbs_shelf` is the shelf above the Climbs list: all for Climb later (#6002), as is `intro`,
+ * the one-time sheet that says favorites became it.
  */
 const OPEN_SOURCES = [
   'discover',
@@ -132,6 +133,7 @@ const OPEN_SOURCES = [
   'feed',
   'session',
   'logbook',
+  'intro',
   'other',
 ] as const;
 

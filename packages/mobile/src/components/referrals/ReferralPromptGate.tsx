@@ -5,6 +5,7 @@ import { useAuth } from '../../providers/auth-provider';
 import { useLaunchReady } from '../../providers/launch-ready-context';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { accountAgeHours } from '../../lib/account-age';
+import { noteLaunchPrompt, wasLaunchPromptShown } from '../../lib/launch-prompts';
 import { useProfile } from '../../lib/graphql/hooks';
 import { useClaim, useEligibility, useInvitation } from '../../lib/referrals/hooks';
 import { ModalSheet } from '../ModalSheet';
@@ -42,7 +43,13 @@ function Prompt({ userId, onTabs }: { userId: string; onTabs: boolean }) {
       return;
     }
     // Let the first-board and import routes settle before presenting a sheet.
-    const timer = setTimeout(() => setVisible(true), 1500);
+    const timer = setTimeout(() => {
+      // Not on top of the Climb later introduction: the next launch asks.
+      if (!wasLaunchPromptShown('climbLaterIntro')) {
+        noteLaunchPrompt('referral');
+        setVisible(true);
+      }
+    }, 1500);
     return () => clearTimeout(timer);
   }, [show]);
 

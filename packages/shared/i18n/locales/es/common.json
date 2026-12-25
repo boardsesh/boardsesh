@@ -1533,6 +1533,19 @@
       "show": "Mostrar «Escalar más tarde»",
       "showDescription": "Una vez al día, cuando un bloque que guardaste encaja en tu plafón."
     },
+    "intro": {
+      "title": "Tus favoritos ahora son «Escalar más tarde»",
+      "titleNoFavorites": "El corazón ahora es un marcador",
+      "bookmark": "El corazón ahora es un marcador. Mismo sitio, mismo toque.",
+      "bookmarkNoFavorites": "Tócalo para guardar un bloque en «Escalar más tarde».",
+      "allThere": "Todos tus bloques favoritos están en tu lista.",
+      "allThereCount_one": "Tu bloque favorito está en tu lista.",
+      "allThereCount_other": "Tus {{count}} bloques favoritos están en tu lista.",
+      "sentStay": "Los bloques que encadenas se quedan, con la marca «Encadenado», hasta que los quites.",
+      "likedClimbs": "«Bloques favoritos» ahora muestra los bloques a los que diste cinco estrellas.",
+      "onlyYou": "Solo tú ves tu lista.",
+      "seeList": "Ver tu lista"
+    },
     "errors": {
       "failed": "No se guardó. Inténtalo de nuevo.",
       "notRemoved": "Sigue guardado. Inténtalo de nuevo."

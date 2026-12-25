@@ -9,7 +9,7 @@ vi.mock('../../../lib/schedule-idle-task', () => ({
 
 vi.mock('../../../lib/consent-hooks', () => ({ useConsentSettled: () => true }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 
 const pushMock = vi.hoisted(() => vi.fn());
 const segmentsCtrl = vi.hoisted(() => ({ segments: ['(tabs)', 'climbs'] as string[] }));
@@ -45,10 +45,12 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlagsResolved: () => flagsCtrl.resolved,
 }));
 
+import { noteLaunchPrompt, resetLaunchPromptsForTests } from '../../../lib/launch-prompts';
 import { SendRecoveryGate, resetSendRecoverySessionForTests } from '../SendRecoveryGate';
 
 beforeEach(() => {
   resetSendRecoverySessionForTests();
+  resetLaunchPromptsForTests();
   pushMock.mockClear();
   trackMock.mockClear();
   reportHandledErrorMock.mockClear();
@@ -72,6 +74,15 @@ describe('SendRecoveryGate', () => {
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith({ pathname: '/send-recovery', params: { count: '3' } }));
     expect(trackMock).toHaveBeenCalledWith('Offline Send Recovery Shown', { recoveredCount: 3 });
     expect(pushMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays off the Climb later introduction, and keeps the note', async () => {
+    noteLaunchPrompt('climbLaterIntro');
+    render(<SendRecoveryGate />);
+    await waitFor(() => expect(hasSeenOnboardingMock).toHaveBeenCalled());
+    await act(async () => {});
+    expect(clearNoticeMock).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it('says nothing when the recovery found nothing', async () => {

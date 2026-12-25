@@ -9,7 +9,7 @@ vi.mock('../../../lib/schedule-idle-task', () => ({
 
 vi.mock('../../../lib/consent-hooks', () => ({ useConsentSettled: () => true }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 
 const pushMock = vi.hoisted(() => vi.fn());
 const segmentsCtrl = vi.hoisted(() => ({ segments: ['(tabs)', 'climbs'] as string[] }));
@@ -76,6 +76,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlagsResolved: () => flagsCtrl.resolved,
 }));
 
+import { noteLaunchPrompt, resetLaunchPromptsForTests } from '../../../lib/launch-prompts';
 import { QaTesterGate, resetQaGateSessionForTests } from '../QaTesterGate';
 
 function branchList(...prNumbers: number[]) {
@@ -88,6 +89,7 @@ function branchList(...prNumbers: number[]) {
 
 beforeEach(() => {
   resetQaGateSessionForTests();
+  resetLaunchPromptsForTests();
   pushMock.mockClear();
   trackMock.mockClear();
   setSettingMock.mockClear();
@@ -129,6 +131,14 @@ describe('QaTesterGate on production', () => {
       }),
     );
     expect(trackMock).toHaveBeenCalledWith('QA Preview Prompted', { count: 2 });
+  });
+
+  it('stays off the Climb later introduction', async () => {
+    noteLaunchPrompt('climbLaterIntro');
+    render(<QaTesterGate />);
+    await waitFor(() => expect(listPrBranchesMock).toHaveBeenCalled());
+    await act(async () => {});
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it('stays quiet when nothing is published', async () => {
