@@ -53,7 +53,7 @@ function BetaShelf({ items }: { items: readonly HomeBetaItem[] }) {
   return (
     <ToastProvider>
       <ShelfHeader
-        title={t('mobile.home.sections.beta.titleBoard')}
+        title={t('mobile.home.sections.beta.title')}
         action={{ label: t('mobile.home.sections.beta.watchAll'), onPress: noop }}
       />
       <View style={{ paddingTop: SHELF_HEADER_CONTENT_GAP }}>

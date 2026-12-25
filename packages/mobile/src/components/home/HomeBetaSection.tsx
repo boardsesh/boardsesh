@@ -20,6 +20,7 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { HomeBetaShelf, type HomeBetaClimb, type HomeBetaItem } from './HomeBetaShelf';
+import { useLinksFirst } from './use-links-first';
 
 // One page, never more: the shelf is a glance, not a feed.
 const RECENT_BETA_LIMIT = 20;
@@ -67,15 +68,18 @@ export const HomeBetaSection = memo(function HomeBetaSection({
   const { data: recent, refetch } = query;
   const { feed: started, isWaiting } = useVideoFeed({ boardType, layoutId, angle }, enabled);
   const posted = started?.videos ?? NO_VIDEOS;
-  const items = useMemo<HomeBetaItem[]>(
-    () => [
-      ...posted.map((video) => ({ kind: 'video' as const, video })),
-      ...(recent ?? [])
-        .filter(({ betaLink }) => !isLinkHidden(gone, betaLink))
-        .map((video) => ({ kind: 'link' as const, video })),
-    ],
-    [posted, recent, gone],
-  );
+  const [first] = posted;
+  const links = useMemo(() => (recent ?? []).filter(({ betaLink }) => !isLinkHidden(gone, betaLink)), [recent, gone]);
+  const linksFirst = useLinksFirst(`${boardType} ${layoutId} ${angle}`, {
+    isWaiting,
+    hasVideos: first !== undefined,
+    hasLinks: enabled && links.length > 0,
+  });
+  const items = useMemo<HomeBetaItem[]>(() => {
+    const videoCards = posted.map((video) => ({ kind: 'video' as const, video }));
+    const linkCards = links.map((video) => ({ kind: 'link' as const, video }));
+    return linksFirst ? [...linkCards, ...videoCards] : [...videoCards, ...linkCards];
+  }, [posted, links, linksFirst]);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
@@ -89,7 +93,6 @@ export const HomeBetaSection = memo(function HomeBetaSection({
     },
     [started],
   );
-  const [first] = posted;
   const watchAll = useMemo(
     () => (first ? { label: t('mobile.home.sections.beta.watchAll'), onPress: () => openPosted(first) } : undefined),
     [first, openPosted, t],
@@ -102,7 +105,8 @@ export const HomeBetaSection = memo(function HomeBetaSection({
     [openPlayDrawer, router],
   );
 
-  const title = boardType ? t('mobile.home.sections.beta.titleBoard') : t('mobile.home.sections.beta.title');
+  // The videos posted here are of every layout of this type of board, not only of theirs.
+  const title = boardType && !first ? t('mobile.home.sections.beta.titleBoard') : t('mobile.home.sections.beta.title');
   const blockedOffline = offline.isBlocked && (offline.reason === 'offline' || offline.reason === 'offline_mode');
   const shelf = <HomeBetaShelf items={items} onOpenVideo={openPosted} onOpenClimb={openClimb} />;
 
@@ -135,8 +139,8 @@ export const HomeBetaSection = memo(function HomeBetaSection({
         {t('mobile.home.sections.beta.error')}
       </StateRow>
     );
-  } else if (!enabled || query.isPending || isWaiting) {
-    // The videos posted here come first, so links that landed before them would move under a finger.
+  } else if (!enabled || query.isPending || (isWaiting && !linksFirst)) {
+    // The videos posted here go in front of the links, so those wait for them, but not for long.
     body = (
       <View style={styles.skeletonRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {SKELETON_KEYS.map((skeletonKey) => (

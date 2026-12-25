@@ -98,7 +98,7 @@ vi.mock('../../play-drawer/BetaVideoCard', () => ({
 vi.mock('../../climb-videos/use-video-feed', () => ({
   useVideoFeed: (...asked: unknown[]) => {
     posted.asked.push(asked);
-    return { isOpen: posted.feed !== null, feed: posted.feed, isWaiting: posted.isWaiting };
+    return { isOpen: posted.feed !== null, isKnown: !posted.isWaiting, feed: posted.feed, isWaiting: posted.isWaiting };
   },
 }));
 vi.mock('../../climb-videos/HostedVideoCard', () => ({
@@ -129,6 +129,7 @@ import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
 import { shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import stories from '../HomeBeta.stories';
 import { HomeBetaSection } from '../HomeBetaSection';
+import { LINKS_WAIT_MS } from '../use-links-first';
 
 const VIDEO: Video = {
   climbName: 'Slab Dog',
@@ -286,11 +287,57 @@ describe('HomeBetaSection where there is a feed of videos posted here', () => {
     expect(cards()).toEqual(['watch one']);
   });
 
-  it('waits for them before it shows the links, which would move otherwise', () => {
-    posted.isWaiting = true;
-    state.query.data = [VIDEO];
+  it('names no board, because they are of every layout of this type', () => {
+    posted.feed = feedOf('one');
     show();
-    expect(screen.queryByTestId('beta-list')).toBeNull();
+    expect(screen.getByText('mobile.home.sections.beta.title')).toBeTruthy();
+    expect(screen.queryByText('mobile.home.sections.beta.titleBoard')).toBeNull();
+  });
+
+  describe('that comes after the links', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      posted.isWaiting = true;
+      state.query.data = [VIDEO];
+    });
+    afterEach(() => void vi.useRealTimers());
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    const section = (angle = 40) =>
+      createElement(HomeBetaSection, { boardType: 'kilter', layoutId: 1, angle, enabled: true });
+    const arrives = () => Object.assign(posted, { isWaiting: false, feed: feedOf('one') });
+    /** The shelf is a memo, so it takes something it listens to. */
+    const redraws = () => act(() => goneVideos.hide(['nobody']));
+
+    it('leads when it is quick, and the links wait that long', () => {
+      render(section());
+      wait(LINKS_WAIT_MS - 1);
+      expect(screen.queryByTestId('beta-list')).toBeNull();
+      arrives();
+      redraws();
+      wait(LINKS_WAIT_MS);
+      expect(cards()).toEqual(['watch one', 'video']);
+    });
+
+    it('goes behind the links when they are on screen by then, until the board changes', () => {
+      const { rerender } = render(section());
+      wait(LINKS_WAIT_MS);
+      expect(cards()).toEqual(['video']);
+      arrives();
+      redraws();
+      expect(cards()).toEqual(['video', 'watch one']);
+      expect(screen.getByText(WATCH_ALL)).toBeTruthy();
+      rerender(section(55));
+      expect(cards()).toEqual(['watch one', 'video']);
+    });
+
+    it('goes behind them as well after a first try that failed', () => {
+      posted.isWaiting = false;
+      render(section());
+      expect(cards()).toEqual(['video']);
+      arrives();
+      redraws();
+      expect(cards()).toEqual(['video', 'watch one']);
+    });
   });
 
   it.each([

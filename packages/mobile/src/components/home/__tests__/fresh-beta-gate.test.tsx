@@ -144,6 +144,43 @@ describe('Fresh beta on Home', () => {
     expect(isShown()).toBe(true);
   });
 
+  it('stays while the answer for another board or angle is on its way, and goes by an answer or an error', async () => {
+    const { on } = await home();
+    let end = (_answer: Promise<ClimbVideoFeed>) => {};
+    server.climbVideoFeed.mockImplementation(() => new Promise((resolve) => (end = resolve)));
+    const shown: boolean[] = [];
+    const stop = homeSectionsStore.subscribe(() => shown.push(isShown()));
+    await on({ angle: 55 });
+    await act(async () => end(Promise.resolve(answer())));
+    await settled();
+    // Not once off and on again.
+    expect([server.climbVideoFeed.mock.calls.length, isShown(), shown]).toEqual([2, true, []]);
+    await on({ boardType: 'tension', layoutId: 9 });
+    expect(isShown()).toBe(true);
+    await act(async () => end(Promise.reject(new Error('no'))));
+    await settled();
+    expect(isShown()).toBe(false);
+    stop();
+  });
+
+  it('goes at once with the board, or with the right to watch', async () => {
+    const { on } = await home();
+    await on({ boardType: null, layoutId: null, angle: null });
+    expect(isShown()).toBe(false);
+    await on({});
+    expect(isShown()).toBe(true);
+    phone.access = { ...phone.access, canWatch: false };
+    await on({ angle: 45 });
+    expect(isShown()).toBe(false);
+  });
+
+  it('waits for the answer about who may watch', async () => {
+    const { on } = await home();
+    phone.access = { ...phone.access, canWatch: false, isAsking: true };
+    await on({ angle: 45 });
+    expect(isShown()).toBe(true);
+  });
+
   it('is forgotten with the account, and asked again for the next one', async () => {
     await home();
     act(() => clearAccountScopedCaches());
@@ -183,7 +220,7 @@ describe('the feed the shelf shows', () => {
   it('is nothing after a failure, which is not waited for', async () => {
     server.climbVideoFeed.mockRejectedValue(new Error('no'));
     await shelf();
-    expect(onHome).toEqual({ isOpen: false, feed: null, isWaiting: false });
+    expect(onHome).toEqual({ isOpen: false, isKnown: true, feed: null, isWaiting: false });
   });
 
   it('loses a video that goes off this phone, and is asked for again with a pull', async () => {

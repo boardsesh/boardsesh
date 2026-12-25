@@ -36,6 +36,7 @@ export function useVideoFeed({ boardType, layoutId, angle }: FreshBetaBoard, ena
   const asks = enabled && canWatch && board !== null;
   const {
     data: page,
+    isError,
     isLoading,
     failureCount,
   } = useQuery({
@@ -45,6 +46,12 @@ export function useVideoFeed({ boardType, layoutId, angle }: FreshBetaBoard, ena
     enabled: asks,
     staleTime: VIDEO_LIST_STALE_MS,
   });
+  const isKnown = () => {
+    if (board === null) {
+      return true;
+    }
+    return !isAsking && (!canWatch || page !== undefined || isError);
+  };
   const isOpen = canWatch && page?.openForHome === true;
   const feed = useMemo<VideoFeed | null>(() => {
     if (!isOpen || !page || !board) {
@@ -56,6 +63,8 @@ export function useVideoFeed({ boardType, layoutId, angle }: FreshBetaBoard, ena
   return {
     /** The server says there is enough on this type of board for a place on Home. */
     isOpen,
+    /** Whether that is an answer, or an error after the last retry. False while it may still turn out to be open. */
+    isKnown: isKnown(),
     /** Null where there is none, and until it is here. */
     feed,
     /** It may still come. The first failure is enough to go on without it: the retries can take a while. */

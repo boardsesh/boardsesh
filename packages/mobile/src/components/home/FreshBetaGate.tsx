@@ -16,7 +16,14 @@ export const FreshBetaGate = memo(function FreshBetaGate({
   // Read again with every change of the layout, which their own switch is one of.
   const { visible } = useHomeSectionLayout();
   const isTurnedOff = !visible.beta && homeSectionsStore.isChosen('beta');
-  const { isOpen } = useVideoFeed({ boardType, layoutId, angle }, enabled && !isTurnedOff);
-  useEffect(() => showFreshBetaByDefault(isOpen), [isOpen]);
+  const asks = enabled && !isTurnedOff;
+  const { isOpen, isKnown } = useVideoFeed({ boardType, layoutId, angle }, asks);
+  const hasAnswer = asks && isKnown;
+  useEffect(() => {
+    // Until then the shelf stays as it was, or it would go and come back with every change of board or angle.
+    if (hasAnswer) {
+      showFreshBetaByDefault(isOpen);
+    }
+  }, [hasAnswer, isOpen]);
   return null;
 });

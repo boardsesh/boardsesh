@@ -52,7 +52,6 @@ import { useTickListActivation } from '../../../src/lib/playlists/use-tick-list-
 import { useScopedRouter as useRouter } from '../../../src/lib/routing/scoped-navigation';
 import { navigateToSessionFeedItem } from '../../../src/lib/session-feed-navigation';
 import { useAuth } from '../../../src/providers/auth-provider';
-
 import { useHasBeenFocused } from '../../../src/hooks/use-has-been-focused';
 import { HomeStartupCommit } from '../../../src/lib/profiling/HomeStartupCommit';
 import { homeEmptyStartupOutcome } from '../../../src/lib/profiling/startup-collector';
@@ -93,7 +92,6 @@ export default function HomeTab() {
 
   // Which sections the climber shows, and in what order (Customize Home). Read
   // synchronously, so a hidden section never mounts and its queries never start.
-  // The default is today's Home: Climbing now, then the feed.
   const sectionLayout = useHomeSectionLayout();
   const feedVisible = sectionLayout.visible.feed;
   const climbingNowVisible = sectionLayout.visible.climbingNow;
@@ -136,6 +134,8 @@ export default function HomeTab() {
     }
   }
   const hasDefaultedScope = scopedHomeBoardUuid !== undefined;
+  // `selectedBoard` keeps the angle of the day it was picked, and the home board has the one it is at now.
+  const betaBoard = selectedBoard?.uuid === homeBoard?.uuid ? homeBoard : selectedBoard;
 
   const feedInput = useMemo(() => deriveFeedScopeInput(mode, selectedBoard?.uuid ?? null), [mode, selectedBoard]);
   // "Climbing now" adds the selected board's sessions only when the climber is
@@ -493,7 +493,7 @@ export default function HomeTab() {
             cardsReady={hasBeenFocused}
             liveBoardUuid={liveBoardUuid}
             liveEnabled={scopeReady}
-            betaBoard={selectedBoard}
+            betaBoard={betaBoard}
             onInvite={handleOpenInvite}
           />
         }
@@ -511,7 +511,7 @@ export default function HomeTab() {
       hasBeenFocused,
       liveBoardUuid,
       scopeReady,
-      selectedBoard,
+      betaBoard,
       handleOpenInvite,
       homeEmpty,
       handleOpenCustomize,

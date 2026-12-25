@@ -105,6 +105,13 @@ describe('swiping through the feed', () => {
     expect([app.feedAsked, count()]).toEqual([['after video-5', 'after video-10'], 15]);
   });
 
+  it('goes on when a page is so short that they are still near the end', async () => {
+    app.feed = async (after) => (after === 'after video-2' ? page(['video-3']) : page(names(4, 5)));
+    await open(page(names(1, 2)), 1);
+    await settled();
+    expect([app.feedAsked, count()]).toEqual([['after video-2', 'after video-3'], 8]);
+  });
+
   it('leaves out a video it already has', async () => {
     app.feed = async () => page(['video-2', 'video-3', 'video-3'], LAST);
     await open(page(names(1, 2)));
@@ -146,6 +153,70 @@ describe('swiping through the feed', () => {
     press('Try again');
     await settled();
     expect([app.feedAsked.at(-1), count()]).toEqual(['after video-2', 3]);
+  });
+
+  it('starts over once more for each time they ask, when its place is refused again', async () => {
+    app.feed = async (after) => {
+      if (after !== null) {
+        throw refused();
+      }
+      return page(['video-1', 'video-2', 'video-7']);
+    };
+    await open(page(names(1, 2)));
+    await list.dragsTo(3);
+    expect([app.feedAsked.length, title()]).toEqual([3, 'The rest of the videos didn’t load.']);
+    app.feed = async (after) => {
+      if (after !== null) {
+        throw refused();
+      }
+      return page(['video-1', 'video-8'], LAST);
+    };
+    press('Try again');
+    await settled();
+    expect(app.feedAsked.slice(3)).toEqual(['after video-7', { after: null, first: 20 }]);
+    expect(count()).toBe(4);
+  });
+
+  it('asks for the first page again when starting over did not work', async () => {
+    app.feed = async (after) => {
+      throw after === null ? new Error('Network request failed') : refused();
+    };
+    await open(page(names(1, 2)));
+    await list.dragsTo(2);
+    app.feed = async () => page(['video-3'], LAST);
+    press('Try again');
+    await settled();
+    expect(app.feedAsked).toEqual(['after video-2', { after: null, first: 20 }, { after: null, first: 20 }]);
+    expect(count()).toBe(3);
+  });
+
+  it('asks once for two taps on Try again', async () => {
+    app.feed = async () => {
+      throw new Error('Network request failed');
+    };
+    await open(page(names(1, 2)));
+    await list.dragsTo(2);
+    app.feed = async () => page(['video-3'], LAST);
+    const again = screen.getByRole('button', { name: 'Try again' });
+    // Both before anything is drawn again.
+    await act(async () => {
+      again.click();
+      again.click();
+    });
+    await settled();
+    expect(app.feedAsked).toHaveLength(2);
+  });
+
+  it('does not bring back a climber who was blocked while the player is open', async () => {
+    const pats = (id: string) => row({ id, climber: { id: 'pat', displayName: 'Pat', avatarUrl: null } });
+    app.feed = async () => ({
+      ...page(['video-6'], LAST),
+      items: [pats('video-5'), row({ id: 'video-6' })].map((video) => ({ reason: 'TRIED' as const, video })),
+    });
+    await open(page(names(1, 4)));
+    act(() => goneVideos.hideClimber('pat'));
+    await list.dragsTo(3);
+    expect([app.feedAsked.length, count()]).toEqual([1, 5]);
   });
 
   it('does not go on by itself after a page with nothing new', async () => {

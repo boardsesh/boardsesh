@@ -59,9 +59,12 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 **Home** asks for the first page once its scope has settled (`FreshBetaGate`, `use-video-feed.ts`).
 
 - `openForHome: false`, an error, or a server that doesn't know the question: Home stays as it was, and nothing says why.
-- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The default isn't stored, so every launch and every account asks again. How a default can change while the app runs is in `section-layout-store.ts`.
+- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
 - A climber who changed anything on Home before this version has a stored switch for Fresh beta, which was off by default then. It can't be told from a choice, so it stays off for them.
 - The shelf leads with the videos posted here, then the links to Instagram and TikTok. **Watch all** starts at the first video and a card at its own. A feed without a video for them shows only the links, and no Watch all.
+- With videos posted here the title is plain "Fresh beta": they are of every layout of the board type, and "on this board" would be wrong.
+- Links that are here wait a second at most for the videos (`use-links-first.ts`). When the videos come later than that they go behind the links, so nothing moves under a finger, until the board or the angle changes.
+- **Watch all keeps the same first page until a refresh:** a pull on Home, a video posted or deleted on this phone, or the app coming back to the front with a page older than five minutes. Then what they watched has moved to the end.
 
 **The player** goes on from the page Home had (`use-feed-videos.ts`). [Swiping](video-swiping.md) works as everywhere else.
 
