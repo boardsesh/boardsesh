@@ -310,6 +310,7 @@ describe('MiniPlayerActionsMenu', () => {
     expect(hidden).toEqual({
       playNext: true,
       tick: false,
+      climbLater: true,
       favorite: true,
       share: true,
       queue: true,

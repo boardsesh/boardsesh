@@ -17,6 +17,15 @@ import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target'
 import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
+import {
+  HOMEWALL_CLIMB,
+  SMALL_TWELVE_LAYOUT,
+  TWELVE_BY_TWELVE,
+  TWELVE_CLIMB,
+  climbOn,
+  queueItem,
+} from './helpers/cross-board-climbs';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
@@ -626,34 +635,6 @@ function driveTheWall(): void {
   startAlwaysDrive({ sessionId: null, boardId: null });
 }
 
-// The Original 12x12 the climber switched TO.
-const TWELVE_BY_TWELVE = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
-
-function climbOn(boardType: string, layoutId: number, angle: number, uuid: string): Climb {
-  return {
-    uuid,
-    name: `Climb ${uuid}`,
-    frames: 'p1145r15',
-    difficulty: '7A',
-    boardType,
-    layoutId,
-    angle,
-  } as unknown as Climb;
-}
-
-function queueItem(climb: Climb, uuid: string): ClimbQueueItem {
-  return { uuid, climb } as unknown as ClimbQueueItem;
-}
-
-// A smaller wall on the SAME Kilter layout, so a climb set on the 12x12 needs
-// an upsize rather than another board.
-const SMALL_TWELVE_LAYOUT = { boardName: 'kilter', layoutId: 1, sizeId: 14, setIds: '1,20', angle: 40 };
-
-// A Kilter Homewall climb (layout 8) — the board the climber was browsing.
-const HOMEWALL_CLIMB = climbOn('kilter', 8, 30, 'HOMEWALL00000000000000000000AAAA');
-// A climb that genuinely belongs to the selected 12x12.
-const TWELVE_CLIMB = climbOn('kilter', 1, 40, 'TWELVE0000000000000000000000BBBB');
-
 // The drawer host's `resolveSwitchBoard` (#8510): where Switch to {board}
 // goes. The rule has its own tests (`lib/boards/__tests__`); here it is the
 // picker for the climb's board, named the way the real one names it, unless a
@@ -823,6 +804,25 @@ describe('takeover identity for a sanitized saved board', () => {
       expect(recorded.actionBar.at(-1)?.wallControlBoardId).toBe(expected);
     },
   );
+});
+
+describe('PlayDrawer and Climb later (#6002)', () => {
+  it('gives the bar and ⋯ one tap, for the climb on screen, and draws no board again for a save', () => {
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
+    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
+    bluetoothContext.value = {};
+    lightbulbState.pressAction = 'connect';
+    renderDrawer();
+    const target = { boardType: 'kilter', climbUuid: TWELVE_CLIMB.uuid, angle: 40, isMirror: false };
+    const { climbLater } = recorded.actionBar.at(-1) as { climbLater: { toggle: () => void } };
+    expect(climbLater).toMatchObject({ target, offer: { isReady: true, place: 'besideWall' } });
+    const menu = { onToggleClimbLater: climbLater.toggle, hidden: { climbLater: false } };
+    expect(recorded.actionsMenu.at(-1)).toMatchObject(menu);
+    const drawn = recorded.board.length;
+    act(() => climbLaterStore.replaceAll([{ ...target, savedAt: '2026-01-01' }], climbLaterStore.getWriteStamp()));
+    expect(recorded.board).toHaveLength(drawn);
+    act(() => climbLaterStore.reset());
+  });
 });
 
 describe('PlayDrawer relay board compatibility', () => {

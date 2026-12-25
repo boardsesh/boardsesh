@@ -6,3 +6,7 @@ import { vi } from 'vitest';
 vi.mock('../../logbook/LogbookSheets', () => ({ LogbookSheets: () => null }));
 vi.mock('../../climbers/EveryoneSheet', () => ({ EveryoneSheet: () => null }));
 vi.mock('../../climbers/LogThreadSheet', () => ({ LogThreadSheet: () => null }));
+// What a Climb later tap says and writes: player-climb-later.test.tsx has both.
+vi.mock('../../ClimbLaterLine', () => ({ ClimbLaterLine: () => null }));
+vi.mock('../../../../lib/climb-later/climb-later-session', () => ({ toggleClimbLater: vi.fn(() => null) }));
+vi.mock('../../../../hooks/use-tell', () => ({ useTell: () => vi.fn() }));

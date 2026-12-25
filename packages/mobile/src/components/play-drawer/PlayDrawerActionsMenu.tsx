@@ -53,6 +53,8 @@ export type PlayDrawerActionsMenuProps = {
   // each sheet through the player and is the real guard on that.
   /** The bar heart's toggle, so the heart and the row can never disagree. */
   onToggleFavorite: () => void;
+  /** The bar's Climb later tap, which says what happened in the player's own top bar. */
+  onToggleClimbLater: () => void;
   onTick: PinnedSheetOpener;
   onAddBetaVideo: PinnedSheetOpener;
   onReportClimb: PinnedSheetOpener;
@@ -100,6 +102,7 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
   isFavorited,
   isMirrored,
   onToggleFavorite,
+  onToggleClimbLater,
   onToggleMirror,
   onOpenAngle,
   onTick,
@@ -147,6 +150,7 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
     onReportClimb,
     onOpenQueue,
     onOpenViewOptions,
+    onToggleClimbLater,
     mirrorControl,
     onOpenAngle,
     dismissPlayerAndWait,

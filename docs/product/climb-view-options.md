@@ -9,11 +9,12 @@ this page covers the buttons, the MiniPlayer and what they share.
 
 ## What the climber gets
 
-- **Buttons**: a switch and ↑/↓ arrows each for Mirror, Angle, Play next, Favorite, Share and Queue; one switch for
-  **Previous and next**; a **Board control**, Wall button (the default) or Lightbulb; and a **Position**, Below the
+- **Buttons**: a switch and ↑/↓ arrows each for Mirror, Angle, Play next, Climb later, Favorite, Share and Queue;
+  one switch for **Previous and next**; a **Board control**, Wall button (the default) or Lightbulb; and a **Position**, Below the
   board (the default) or Above the board. A pinned preview draws the bar for the board on screen as the climber
   changes it. Settings › Climb view has the same Board control picker.
-- **Defaults**: Mirror, Angle, Play next, Favorite, Share, Queue in that order, all on. Previous and next starts on
+- **Defaults**: Mirror, Angle, Play next, Climb later, Favorite, Share, Queue in that order, all on but Climb later.
+  Climb later applies once the climber's list is ready (`climb-later.md`). Previous and next starts on
   when the browser has an input that can hover and point precisely (a mouse or trackpad), detected at startup.
   Touch-only browsers, iOS and Android start with it off. Screen width and the presence of a touchscreen do not
   override those capabilities; a touch-primary tablet with a mouse gets arrows too. With navigation off, the first
@@ -570,6 +571,8 @@ bar, the player's ⋯ menu and the preview all read it, so they can't disagree.
 Wall button (the default)
 Adjustable, no mirror     [40°] [♡]  [✓] [Share] [☰]   /  [ 💡        Put on board             ]
 Tension, Decoy, Woods      [⇄]  [♡]  [✓] [Share] [☰]   /  [ 💡      Disconnect board       (me) ]
+No board connected        [40°] [♡]  [✓] [Share] [☰]   /  [ 💡    Put on board    ] [🔖]
+No board picked           [40°] [♡]  [✓] [Share] [☰]   /  [ 🔖        Climb later              ]
 Busy wall                 [40°] [♡]  [✓] [Share] [☰]   /  [ (S) Keep Sam's ] [ 💡 Put mine up ]
 Fell / Sent                [ ] [ 💡   Disconnect board   (me) ] [ ]  /  [ Fell              Sent ]
 Previous and next on       [⇄] [⏮]  [✓]  [⏭]   [☰]   /  [ 💡        Put on board             ]
@@ -597,6 +600,10 @@ Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ·····
   nothing into ⋯. With no Bluetooth, on a spray wall or on a board with
   no lights there is no wall to light, so the row collapses (and there is no bulb). A preview keeps the row there
   for its Set active button.
+- **Climb later while no board is connected** (#6002): a round bookmark after the wall button, or last in the bulb's
+  row (`climbLaterBeside`), and a full-width button where that row has no wall button (`climbLaterWide`). Neither is
+  drawn while the climber's own Climb later button is on the bar. When it shows: `climb-later.md`, "Saving from the
+  player".
 - **Previous and next off** fills the two inner positions with actions while Log stays centred. Swiping the board
   still moves, and the board’s screen-reader increment/decrement actions still navigate.
 - **The busy-wall question** (#7017, `commitButton: 'confirm'`): someone else put a climb up while this climber
@@ -665,10 +672,11 @@ Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ·····
 
 ### ⋯ stand-ins
 
-`PlayDrawerHiddenButtons` has a flag per button: `tick` (only in a block with the wall button), `favorite`, `share`,
+`PlayDrawerHiddenButtons` has a flag per button: `tick` (only in a block with the wall button), `climbLater`, `favorite`, `share`,
 `queue`, `mirror`, `angle`. The player's ⋯
 offers a row only while its flag is up (`play-drawer-menu-rows.ts`), so an action never shows twice. Mirror,
 Change angle and **Board controls** (while this phone holds the link) form their own group after the queue rows. The
+Climb later row runs the bar's own tap, which answers in the top bar. The
 Favorite row runs the bar heart's own toggle and reports its own `source` on Favorite Toggle. Every row is live on
 another board's climb (#8510): its writes go to that climb's board, and Play next and Queue meet the queue's
 cross-board prompt. The Mirror row runs the same `handleMirror` as the button (shared-session
@@ -788,6 +796,9 @@ A list preview, first swipe      |  Search results · 5 of 23      |
   4 waiting"), the browse caption ("Preview · not on the wall", or a crew's "Only you see this"), then on your own
   climb "Up next first · 4 climbs". The "·" is read as a comma (`spokenCaption`). The note only spends its caps once
   it is on line 2, so one hidden behind the busy wall or a crewmate's put-up costs nothing.
+- **After a Climb later tap** line 2 says what became of it for five seconds, over the standing notes and under the
+  wall's own news and an outage (`outranksClimbLater`). "See list" there is a button of its own, and the only touch
+  the top bar's middle takes. See `climb-later.md`.
 - **One element for VoiceOver and TalkBack**, never a live region. The board below carries the walk's spoken extras
   (its value "Up next, 4 of 4, then Projects" on an Up next climb, or the preview note while line 2 shows it, an
   increment action named "Next in Projects" when Next crosses into the list), and a step that crosses announces "Now
@@ -803,7 +814,7 @@ bar: no jump from today's bar to theirs.
 
 | Key                     | Type                          | Default   | Notes                                                                                         |
 | ----------------------- | ----------------------------- | --------- | --------------------------------------------------------------------------------------------- |
-| `playerButtonsV4`       | `SectionLayoutRecord & { boardControl? } \| null` | `null`    | Order and switches for Mirror, Angle, Play next, Favorite, Share and Queue, plus `boardControl: 'lightbulb'` when chosen. Read and written only by `playerButtonsStore` and `setPlayerBoardControl`. Unknown ids and boolean switches survive writes. A non-v1 or malformed record uses the new defaults. |
+| `playerButtonsV4`       | `SectionLayoutRecord & { boardControl? } \| null` | `null`    | Order and switches for Mirror, Angle, Play next, Climb later, Favorite, Share and Queue, plus `boardControl: 'lightbulb'` when chosen. Read and written only by `playerButtonsStore` and `setPlayerBoardControl`. Unknown ids and boolean switches survive writes. A non-v1 or malformed record uses the new defaults. |
 | `playerButtonsV3`       | Legacy layout record          | `null`    | Imported once when V4 is physically absent, then left untouched for rollback. |
 | `playerButtonsV2`       | Legacy layout record          | `null`    | Used when both V4 and V3 are physically absent; left untouched for rollback. |
 | `playerPreviousNext`    | `boolean`                     | `false`   | Stored booleans survive; missing or malformed values use the new default. |
@@ -838,6 +849,8 @@ The sections below the climb keep their own AsyncStorage record (`playDrawerSect
 | The MiniPlayer bulb beside a player     | `queue-control/PaneWallControlBulb.tsx`, `play-drawer/pane-wall-control-store.ts` |
 | Tablet rule (who mirrors whom)          | `queue-control/mini-player-controls.ts` (`miniPlayerPaneMode`, `playerMirroredByMiniPlayer`), `play-drawer/use-mini-player-mirrors.ts` |
 | Bar                                     | `packages/mobile/src/components/play-drawer/PlayDrawerActionBar.tsx`            |
+| The wall button's row                   | `packages/mobile/src/components/play-drawer/PlayDrawerWallRow.tsx`              |
+| Climb later in the bar and the top bar  | `play-drawer/climb-later-on-player.ts`, `PlayerClimbLaterButton.tsx`, `PlayerTopCaption.tsx` |
 | Fell / Sent row and its taps            | `packages/mobile/src/components/play-drawer/WorkoutOutcomeRow.tsx`, `use-workout-one-tap.ts` |
 | Fell / Sent hold after the wall leaves  | `packages/mobile/src/components/play-drawer/use-workout-outcome-hold.ts`        |
 | Placement, taps, ⋯ wiring               | `packages/mobile/src/components/play-drawer/PlayCore.tsx`                       |
@@ -869,11 +882,11 @@ climb).
 
 ### What the climber gets
 
-- A **Mini player** tab in View options: a switch and ↑/↓ arrows for Next climb, Previous climb, Mirror, Favorite,
+- A **Mini player** tab in View options: a switch and ↑/↓ arrows for Next climb, Previous climb, Mirror, Climb later, Favorite,
   Wall display (tablets only), Queue, Share and Angle, a pinned preview, and **Restore defaults**. Settings → Climbs & grades → **Climb view** has
   a Mini player section with the switches only; the order changes in View options, the same rule as the player's
   buttons.
-- Defaults: Next, Previous, Mirror, Favorite and Wall display on; Queue, Share and Angle off. On iPhone the one extra slot goes to Next, so Mirror and Favorite only show on iPad and the open Duo by default. Each switch drives a real button:
+- Defaults: Next, Previous, Mirror, Favorite and Wall display on; Climb later, Queue, Share and Angle off. On iPhone the one extra slot goes to Next, so Mirror and Favorite only show on iPad and the open Duo by default. Each switch drives a real button:
   - **Next / Previous**: step the list. Driving (Always drive the wall's drive included) lights each supported
     climb change, including in a crew. Otherwise, or after stopping driving, they open the player on a
     preview. Next at the end of a list opens the player. A screen reader hears which walk each takes, with no
@@ -882,6 +895,8 @@ climb).
   - **Mirror**: boards that mirror (Tension, Decoy, Woods). On a pick it flips only the pick; otherwise in a
     crew it sets the shared orientation and solo it flips what the wall lights.
   - **Favorite** and **Queue**: signed in only.
+  - **Climb later**: signed in, once the list is ready. It answers with a toast, or in the hand only while the
+    player's route is open, because iOS draws toasts behind it.
   - **Share**: not on drafts.
   - **Angle**: boards with an adjustable angle. It opens the player's angle sheet and is hidden while the player is
     open.
@@ -1072,7 +1087,7 @@ The button stays hidden until a compatible binary reports a settled position.
   - The Settings preview draws no workout: it shows the bar the climber set up.
 - Without driving (or after a stop on this link) Next and Previous open the player on a preview. Driving lights
   each supported climb change instead.
-- Signed out: no Favorite or Queue. A draft has no Share. A fixed-angle board has no Angle; a board that can't
+- Signed out: no Favorite, Climb later or Queue. A draft has no Share. A fixed-angle board has no Angle; a board that can't
   mirror has no Mirror.
 
 ### What we measure

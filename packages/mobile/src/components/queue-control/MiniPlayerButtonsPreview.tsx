@@ -6,15 +6,16 @@ import type { IconName } from '../icon-map';
 import { Text } from '../Text';
 import type { PlayerButtonsPreviewBoard } from '../player-buttons/PlayerButtonsPreview';
 import type { MiniPlayerButtonId, MiniPlayerButtonsLayout } from '../../lib/mini-player-buttons';
+import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useMeasuredMiniPlayerBar } from '../../lib/mini-player-measured-bar-store';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { glassSize } from '../../theme/layout';
+import { isMiniPlayerButtonAvailable } from './mini-player-button-availability';
 import {
   TALL_PLATTER_MIN_HEIGHT,
   accessoryPlatterGeometry,
   accessoryWidthBesideName,
-  isMiniPlayerButtonAvailable,
   miniPlayerPhoneGutter,
   miniPlayerSlotCount,
   miniPlayerUsesWideLayout,
@@ -44,6 +45,7 @@ const BUTTON_ICONS: Record<MiniPlayerButtonId, IconName> = {
   next: 'skip.next',
   previous: 'skip.previous',
   mirror: 'mirror',
+  climbLater: 'save',
   favorite: 'favorite',
   wallDisplay: 'expand',
   queue: 'queue',
@@ -93,6 +95,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
   const measuredBar = useMeasuredMiniPlayerBar();
+  const climbLaterReady = useClimbLaterStatus() === 'ready';
 
   const resolve = useMemo(() => {
     // The bar's own rule. The preview has no session: no timed block, and the climb is not a draft.
@@ -101,6 +104,7 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
         inTimedBlock: false,
         mirror: board.supportsMirroring,
         signedIn,
+        climbLaterReady,
         isDraft: false,
         angleAdjustable: board.angleAvailable,
         playerRouteUp: false,
@@ -118,7 +122,16 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
         moreAvailable: true,
         paneMode: 'none',
       });
-  }, [buttons, board.supportsMirroring, board.angleAvailable, board.showLightbulb, signedIn, wide, tablet]);
+  }, [
+    buttons,
+    board.supportsMirroring,
+    board.angleAvailable,
+    board.showLightbulb,
+    signedIn,
+    climbLaterReady,
+    wide,
+    tablet,
+  ]);
   // The real bar's slot rule at the width the bar measured on this device, or a representative one before it has drawn.
   const slotCountAt = useCallback(
     (placement: 'regular' | 'inline') => {
@@ -145,10 +158,14 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   const collapsedControls = useMemo(() => resolve(slotCountAt('inline'), 'inline'), [resolve, slotCountAt]);
   const openWideLayout = miniPlayerUsesWideLayout({ wide, placement: 'regular' });
 
-  const buttonLabel = (buttonId: MiniPlayerButtonId): string =>
-    buttonId === 'next' || buttonId === 'previous' || buttonId === 'wallDisplay'
+  const buttonLabel = (buttonId: MiniPlayerButtonId): string => {
+    if (buttonId === 'climbLater') {
+      return t('climbLater.title');
+    }
+    return buttonId === 'next' || buttonId === 'previous' || buttonId === 'wallDisplay'
       ? t(`mobile.settings.miniPlayer.buttons.${buttonId}`)
       : t(`mobile.settings.playerButtons.buttons.${buttonId}`);
+  };
   const spoken = (controls: MiniPlayerControls): string =>
     [
       ...controls.leading.map(buttonLabel),

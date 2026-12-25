@@ -109,17 +109,36 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 ## Saving from a menu
 
-Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. It is the only way in on the player for spray walls and boards without lights.
+Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. On the player it is the only way in for spray walls and boards without lights.
 
 **What is saved.** The climb on the board the menu was opened on, at that board's angle. The mirror is the player's own when the menu is the player's, otherwise the climb's (`climb-later-target.ts`).
 
 **What the climber sees.** `useClimbLaterTaps` answers with a toast: "Saved to Climb later" with See list, "Removed from Climb later" with Undo, or why a save was lost. Whether a tap saves or removes is read from the store at the tap, so a quick double tap saves and takes off again.
 
-**No toast over the player, a sheet or a modal screen.** iOS draws toasts behind those. There the tap gives a tick in the hand and a line for screen readers, and the row says the other thing the next time the menu opens (`use-climb-later-action.ts`).
+**No toast over the player, a sheet or a modal screen.** iOS draws toasts behind those. On the player the answer is [a line in its top bar](#saving-from-the-player). Over a sheet or a modal screen the tap gives a tick in the hand and a line for screen readers, and the row says the other thing the next time the menu opens (`use-climb-later-action.ts`).
 
 **In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it follows Share, because the first three rows there draw as icons side by side.
 
 **Counting.** `source` is `player` from the player's ⋯ and `climb_menu` from every other menu.
+
+## Saving from the player
+
+**Who sees a button.** A climber who is signed in, with the list ready, on a board with lights, while their phone holds no board. That is when a climb is worth keeping for later. `resolveClimbLaterOffer` (`play-drawer/climb-later-on-player.ts`) decides whether, `resolveActionBarLayout` where:
+
+| The wall button says | Climb later |
+| --- | --- |
+| Put on board with no link (`connect`), or on a preview (`put_on_wall`), Switch to {board} (`switch_board`), Put on the gym's board (`move_to_board`) | A round bookmark after the wall button, as tall as it is |
+| Nothing: no board picked, or no Bluetooth | A full-width button in that row |
+| Anything else: the climb is up, or a crewmate's phone lights it | In ⋯ |
+| The busy-wall question, or Fell / Sent in a block | In ⋯ |
+
+With the bulb chosen the bookmark is last in the bulb's row. Beside a MiniPlayer it is in the wall button's row, wherever that is. The row and the board keep their size. The bookmark is violet, and turns grey with a filled glyph once the climb is saved.
+
+**The climber's own button.** View options has a Climb later switch for the player and the MiniPlayer, off until they turn it on. With it on the player's bar, the bookmark and the wide button are not drawn: one action, one control.
+
+**The answer** is a line in the top bar, for five seconds: "Saved to Climb later · See list", "Removed from Climb later", or why the save was lost. A full list also leads to the list. While a screen reader is on the line stays until the climb changes. It covers the standing notes on line 2. It gives way to an outage and to what the wall is doing: the busy-wall question, the board let go mid-drive, a crewmate's put-up. It belongs to the climb that was tapped, so a swipe takes it down. A save that fails after the climber has moved on is said in a dialog that names the climb. The bar, the bookmark and the player's ⋯ all run the same tap (`use-player-climb-later.ts`).
+
+**A save does not draw the board again.** The player reads only whether the list is ready. The button reads its own climb, and the line reads a small store of its own (`climb-later-news.ts`).
 
 ## On the phone
 
@@ -131,6 +150,7 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 | What every button reads | `climb-later-store.ts` in `@boardsesh/climb-actions`, filled by `use-climb-later-loader.ts` |
 | The button's hook | `useClimbLater(climb)` in `packages/mobile/src/hooks/use-climb-later.ts` |
 | A tap that answers with a toast | `useClimbLaterTaps()` in `packages/mobile/src/hooks/use-climb-later-taps.ts` |
+| The player's tap, and the line that answers it | `use-player-climb-later.ts` and `PlayerTopCaption.tsx` in `packages/mobile/src/components/play-drawer` |
 | Counts for a tile or a menu row | `packages/mobile/src/hooks/use-climb-later-saves.ts` |
 | The list's screen | `app/(tabs)/discover/smart/[type].tsx`, with `useClimbLaterList` in `packages/mobile/src/components/climb-later` |
 

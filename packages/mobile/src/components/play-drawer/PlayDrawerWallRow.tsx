@@ -102,8 +102,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[3],
   },
   // As tall as the icon row it replaces, so nothing jumps between a phone-sized
-  // pane and a tablet's.
+  // pane and a tablet's. The gap is the second row's, for the Climb later bookmark.
   rowWallControl: {
+    gap: spacing[2],
     minHeight: SIZES.lg.dim + spacing[3],
   },
   // ⏮ and ⏭ beside the workout's wall button: the big buttons' own size, held

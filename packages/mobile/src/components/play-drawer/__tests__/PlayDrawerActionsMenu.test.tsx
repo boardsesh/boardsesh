@@ -120,6 +120,7 @@ const TENSION = { boardName: 'tension', layoutId: 10, sizeId: 6, setIds: '12,13'
 const EVERYTHING_HIDDEN = {
   playNext: true,
   tick: false,
+  climbLater: true,
   favorite: true,
   share: true,
   queue: true,
@@ -136,6 +137,7 @@ function makeProps(overrides: Partial<PlayDrawerActionsMenuProps> = {}): PlayDra
     isFavorited: false,
     isMirrored: false,
     onToggleFavorite: vi.fn(),
+    onToggleClimbLater: vi.fn(),
     onToggleMirror: vi.fn(),
     onOpenAngle: vi.fn(),
     onTick: vi.fn(),
@@ -222,16 +224,13 @@ describe('PlayDrawerActionsMenu', () => {
   });
 
   // Spray walls and boards without lights have no other way to save from here.
-  it('saves the climb for later as the player shows it, without a toast behind the player', () => {
+  it("saves the climb for later with the bar's own tap, which speaks in the player's top bar", () => {
     climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
     const props = makeProps({ isMirrored: true, dismissPlayerAndWait: vi.fn() });
     const { container } = render(createElement(PlayDrawerActionsMenu, props));
     tap(container, 'common:climbLater.save');
-    expect(climbLaterTaps.toggle).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ boardType: 'tension', climbUuid: 'climb-1', angle: 35, isMirror: true }),
-      'player',
-      { quiet: true },
-    );
+    expect(props.onToggleClimbLater).toHaveBeenCalledExactlyOnceWith();
+    expect(climbLaterTaps.toggle).not.toHaveBeenCalled();
     expectNoRootOpener();
     climbLaterStore.reset();
   });

@@ -169,7 +169,15 @@ describe('PlayerButtonsPreview', () => {
   it('leaves empty slots for buttons switched off, and for ⏮ ⏭ with Previous and next off, and keeps the wall button', () => {
     const allOff = {
       order: DEFAULT_PLAYER_BUTTONS.order,
-      visible: { mirror: false, favorite: false, angle: false, share: false, queue: false, playNext: false },
+      visible: {
+        mirror: false,
+        climbLater: false,
+        favorite: false,
+        angle: false,
+        share: false,
+        queue: false,
+        playNext: false,
+      },
     };
     const screen = preview({ buttons: allOff, previousNext: false });
     expect(icons(screen.container)).toEqual(['tick.fill', 'lightbulb']);

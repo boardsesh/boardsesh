@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
-import { resolveActionBarLayout } from '../play-drawer/action-bar-layout';
+import { resolveActionBarLayout, type ActionBarSecondaryItem } from '../play-drawer/action-bar-layout';
+import type { ClimbLaterOffer } from '../play-drawer/climb-later-on-player';
 import type {
   PlayerBoardControl,
   PlayerButtonId,
@@ -37,14 +38,24 @@ export const PLAYER_BUTTONS_PREVIEW_HEIGHT = 132;
 
 const BUTTON_ICONS: Record<PlayerButtonId, IconName> = {
   mirror: 'mirror',
+  climbLater: 'save',
   favorite: 'favorite',
   queue: 'queue',
   share: 'share',
   angle: 'angle',
   playNext: 'queue.next',
 };
+/** Drawn as it is with a board connected, so without the bookmark beside the wall button (#6002). */
+const PREVIEW_CLIMB_LATER: ClimbLaterOffer = Object.freeze({ isReady: true, place: null });
 const BIG_ICON = 20;
 const SMALL_ICON = 16;
+
+/** The offer above has no place, so neither of these two is ever in the row. */
+function isPreviewed(
+  item: ActionBarSecondaryItem,
+): item is Exclude<ActionBarSecondaryItem, 'climbLaterBeside' | 'climbLaterWide'> {
+  return item !== 'climbLaterBeside' && item !== 'climbLaterWide';
+}
 
 type PlayerButtonsPreviewProps = {
   buttons: PlayerButtonsLayout;
@@ -86,6 +97,7 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
         buttons,
         previousNext,
         boardControl,
+        climbLater: PREVIEW_CLIMB_LATER,
       }),
     [board.supportsMirroring, board.showLightbulb, board.angleAvailable, buttons, previousNext, boardControl],
   );
@@ -94,6 +106,8 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
     switch (buttonId) {
       case 'mirror':
         return t('mobile.settings.playerButtons.buttons.mirror');
+      case 'climbLater':
+        return t('climbLater.title');
       case 'favorite':
         return t('mobile.settings.playerButtons.buttons.favorite');
       case 'queue':
@@ -127,7 +141,7 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   } else if (layout.trailingSlot) {
     spokenButtons.push(buttonLabel(layout.trailingSlot));
   }
-  const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow;
+  const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow.filter(isPreviewed);
   for (const item of smallRow) {
     if (item === 'wallControl') {
       spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));

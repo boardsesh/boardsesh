@@ -8,6 +8,9 @@ import { BusyWallQuestionGroup } from './BusyWallQuestionGroup';
 import type { BusyWallQuestionModel } from './busy-wall-question';
 import { WorkoutOutcomeRow } from './WorkoutOutcomeRow';
 import { AnglePill } from './AnglePill';
+import { PlayerClimbLaterBookmark, PlayerClimbLaterButton } from './PlayerClimbLaterButton';
+import { PlayerShareButton } from './PlayerShareButton';
+import type { PlayerClimbLater } from './use-player-climb-later';
 import type { WorkoutOutcomeTarget } from './workout-outcome';
 import { PlayDrawerWallRow, PlayDrawerWorkoutWallRow, type WallButtonProps } from './PlayDrawerWallRow';
 import { WALL_CONTROL_HEIGHT, WallControlButton, type WallControlSwap } from './WallControlButton';
@@ -60,6 +63,8 @@ type PlayDrawerActionBarProps = {
    */
   mirrorBadgeTarget?: MirrorBadgeTarget | null;
   isFavorited: boolean;
+  /** Climb later (#6002): what it can offer here and its one tap. Null for a signed-out reader. */
+  climbLater?: PlayerClimbLater | null;
   remainingQueueCount: number;
   /**
    * Up next while the player walks a list (#6238), when Next plays the list and
@@ -203,6 +208,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   supportsMirroring,
   mirrorBadgeTarget = null,
   isFavorited,
+  climbLater = null,
   remainingQueueCount,
   upNextBadgeCount = null,
   wallControl = EMPTY_WALL_CONTROL,
@@ -273,6 +279,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     boardControl,
     boardSwitch: wallControl.state === 'switch_board',
     miniPlayerMirrors,
+    climbLater: climbLater?.offer,
   });
   // No wall to light and nothing to commit: the second row folds away.
   const hasSecondaryRow = typeof layout.secondaryRow === 'string' || layout.secondaryRow.length > 0;
@@ -351,6 +358,8 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         );
       case 'favorite':
         return <FavoriteButton size="lg" isFavorited={isFavorited} onPress={handleFavorite} />;
+      case 'climbLater':
+        return climbLater ? <PlayerClimbLaterButton size="lg" climbLater={climbLater} /> : null;
       case 'playNext':
         return (
           <ActionButton
@@ -374,7 +383,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
       // A draft has no link anybody else could open (#5960): its slot stays empty.
       case 'share':
         return onShare ? (
-          <ShareButton size="lg" onPress={onShare} accessibilityLabel={tClimbs('mobile.climbRow.share')} />
+          <PlayerShareButton size="lg" onPress={onShare} accessibilityLabel={tClimbs('mobile.climbRow.share')} />
         ) : null;
       case 'angle':
         return onOpenAngleSelector && currentAngle != null ? (
@@ -404,6 +413,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         // The pane sits away from the screen's edge, so the button keeps its width (no spansRow).
         <PlayDrawerWallRow key="wallControlFull" alone={!hasSecondaryRow} onLayout={onPrimaryLayout}>
           <WallControlButton {...wallButton} />
+          {layout.climbLaterBesideWall && climbLater ? <PlayerClimbLaterBookmark climbLater={climbLater} /> : null}
         </PlayDrawerWallRow>
       );
     }
@@ -540,7 +550,12 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         // climb page, so an anonymous reader keeps it.
         case 'share':
           return onShare ? (
-            <ShareButton key={item} size="sm" onPress={onShare} accessibilityLabel={tClimbs('mobile.climbRow.share')} />
+            <PlayerShareButton
+              key={item}
+              size="sm"
+              onPress={onShare}
+              accessibilityLabel={tClimbs('mobile.climbRow.share')}
+            />
           ) : null;
         // The bulb's row (#7000): the climber's other buttons, small, either side.
         case 'mirror':
@@ -555,6 +570,14 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
           );
         case 'favorite':
           return <FavoriteButton key={item} size="sm" isFavorited={isFavorited} onPress={handleFavorite} />;
+        case 'climbLater':
+          return climbLater ? <PlayerClimbLaterButton key={item} size="sm" climbLater={climbLater} /> : null;
+        // No board connected (#6002).
+        case 'climbLaterBeside':
+        case 'climbLaterWide':
+          return climbLater ? (
+            <PlayerClimbLaterBookmark key={item} climbLater={climbLater} isWide={item === 'climbLaterWide'} />
+          ) : null;
         case 'playNext':
           return (
             <ActionButton
@@ -714,35 +737,6 @@ function QueueButton({ size, remainingCount, upNextBadgeCount, onPress }: QueueB
         ) : undefined
       }
     />
-  );
-}
-
-type ShareButtonProps = {
-  size: ButtonSize;
-  onPress: () => void;
-  accessibilityLabel: string;
-};
-
-// The share glyph resolves to the native iOS share symbol (square.and.arrow.up) on
-// iOS and the Material Design share icon on Android — Icon picks per platform from
-// the shared icon-map.
-function ShareButton({ size, onPress, accessibilityLabel }: ShareButtonProps) {
-  const { dim, icon } = SIZES[size];
-  const { systemColors } = useTheme();
-  const shareColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
-  return (
-    <PressableSurface
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
-        drawerActionBarStyles.actionButton,
-        { width: dim, height: dim, borderRadius: dim / 2 },
-        pressed && drawerActionBarStyles.actionButtonPressed,
-      ]}
-    >
-      <Icon maxFontSizeMultiplier={1} name="share" size={icon} color={shareColor} />
-    </PressableSurface>
   );
 }
 

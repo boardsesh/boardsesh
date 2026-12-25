@@ -59,6 +59,7 @@ export function miniPlayerMenuHiddenButtons(
     // The MiniPlayer always has its own Log, so ⋯ never stands in for it.
     tick: false,
     playNext: true,
+    climbLater: hidden('climbLater'),
     favorite: hidden('favorite'),
     share: hidden('share'),
     queue: hidden('queue'),

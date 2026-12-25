@@ -3,11 +3,12 @@ import { useClimbLaterTaps } from '../../hooks/use-climb-later-taps';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 import type { UseClimbActionsArgs } from './use-climb-actions';
 
-/** What the menu's Climb later row runs: the list's own removal, or save and take off. */
+/** What the menu's Climb later row runs: the list's own removal, the player's own tap, or save and take off. */
 export function useClimbLaterAction({
   climb,
   boardConfig,
   onRemoveFromClimbLater,
+  onToggleClimbLater,
   mirrorControl,
   dismissPlayerAndWait,
   dismissSourceSheet,
@@ -22,8 +23,10 @@ export function useClimbLaterAction({
   return useCallback(() => {
     if (onRemoveFromClimbLater) {
       onRemoveFromClimbLater();
+    } else if (onToggleClimbLater) {
+      onToggleClimbLater();
     } else if (climb && boardConfig) {
       toggle(climbLaterTargetOf(climb, boardConfig, isMirrored), source, { quiet });
     }
-  }, [onRemoveFromClimbLater, climb, boardConfig, toggle, isMirrored, source, quiet]);
+  }, [onRemoveFromClimbLater, onToggleClimbLater, climb, boardConfig, toggle, isMirrored, source, quiet]);
 }

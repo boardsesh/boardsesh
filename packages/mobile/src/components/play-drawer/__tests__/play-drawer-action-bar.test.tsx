@@ -251,11 +251,15 @@ vi.mock('../../../hooks/use-mirror-badge-status', () => ({
 }));
 
 import { PlayDrawerActionBar } from '../PlayDrawerActionBar';
-import { DEFAULT_PLAYER_BUTTONS } from '../../../lib/player-buttons';
+import { DEFAULT_PLAYER_BUTTONS, type PlayerButtonsLayout } from '../../../lib/player-buttons';
 import { EMPTY_WALL_CONTROL, type WallControlModel } from '../wall-control';
 import { resolveBusyWallQuestion } from '../busy-wall-question';
 import { useWorkoutOutcomeHold } from '../use-workout-outcome-hold';
 import { WALL_MOVED_GRACE_MS } from '../workout-outcome';
+
+const NO_BUTTONS = Object.fromEntries(
+  DEFAULT_PLAYER_BUTTONS.order.map((id) => [id, false]),
+) as PlayerButtonsLayout['visible'];
 
 /** A board to connect: what the player hands the bar with no link up. */
 const BUSY_WALL = resolveBusyWallQuestion({
@@ -282,7 +286,7 @@ const baseProps = {
   previousNext: true,
   buttons: {
     order: ['mirror', 'favorite', 'queue', 'share', 'angle'] as const,
-    visible: { playNext: false, mirror: true, favorite: true, queue: true, share: false, angle: false },
+    visible: { ...NO_BUTTONS, mirror: true, favorite: true, queue: true },
   },
   canSwipePrevious: true,
   canSwipeNext: true,
@@ -547,7 +551,7 @@ describe('PlayDrawerActionBar', () => {
 
 describe("PlayDrawerActionBar (the climber's buttons)", () => {
   const order = ['mirror', 'favorite', 'queue', 'share', 'angle'] as const;
-  const visibleAll = { playNext: false, mirror: true, favorite: true, angle: true, share: true, queue: true };
+  const visibleAll = { ...NO_BUTTONS, mirror: true, favorite: true, angle: true, share: true, queue: true };
 
   it('leaves both ⏮ ⏭ slots empty with Previous and next off, keeping the tick in the middle slot', () => {
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, previousNext: false }));
@@ -578,7 +582,7 @@ describe("PlayDrawerActionBar (the climber's buttons)", () => {
   it('draws one button at the leading end alone', () => {
     const buttons = {
       order,
-      visible: { playNext: false, mirror: false, favorite: false, queue: true, share: false, angle: false },
+      visible: { ...NO_BUTTONS, queue: true },
     };
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, buttons }));
     expect(labels(container)[0]).toBe(QUEUE_LABEL);
@@ -592,20 +596,14 @@ describe("PlayDrawerActionBar (the climber's buttons)", () => {
   });
 
   it('keeps the wall button with every button switched off', () => {
-    const allOff = {
-      order,
-      visible: { playNext: false, mirror: false, favorite: false, angle: false, share: false, queue: false },
-    };
+    const allOff = { order, visible: NO_BUTTONS };
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, buttons: allOff }));
     expect(container.querySelector('[data-wall-control]')).not.toBeNull();
     expect(labels(container)).not.toContain(QUEUE_LABEL);
   });
 
   it("ignores the climber's buttons for a signed-out reader", () => {
-    const allOff = {
-      order,
-      visible: { playNext: false, mirror: false, favorite: false, angle: false, share: false, queue: false },
-    };
+    const allOff = { order, visible: NO_BUTTONS };
     const { container } = render(
       createElement(PlayDrawerActionBar, { ...baseProps, viewer: 'anonymous', buttons: allOff, previousNext: false }),
     );
@@ -1314,7 +1312,7 @@ describe('PlayDrawerActionBar: where the wall button spans its row', () => {
   it('counts what draws: beside a Share with nothing to share it spans the row', () => {
     const favoriteAndShare = {
       order,
-      visible: { playNext: false, mirror: false, favorite: true, angle: false, share: true, queue: false },
+      visible: { ...NO_BUTTONS, favorite: true, share: true },
     };
     const sharing = render(createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: favoriteAndShare }));
     expect(spansRow(sharing.container)).toBe('false');
