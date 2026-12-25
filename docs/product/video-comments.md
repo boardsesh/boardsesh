@@ -85,8 +85,8 @@ It carries the climb. The apps that are out open the sheet they have for any com
 ## What the server logs
 
 Never the words. Not when the filter refuses them, and not when the database does: an error of the query that writes a
-comment is stripped of its values first (`utils/query-errors.ts`). **That holds for the server only.** An
-installed app sends the request that failed to our error tracking, with the words in it.
+comment is stripped of its values first (`utils/query-errors.ts`). The app sends our error tracking only the operation
+and the code of a request that failed. That came with an app update, so a phone on an older one still sends the words.
 
 ## Where it is
 
