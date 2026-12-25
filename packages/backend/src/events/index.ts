@@ -1,4 +1,4 @@
-import type { SocialEvent, NotificationType } from '@boardsesh/shared-schema';
+import type { Notification, SocialEvent } from '@boardsesh/shared-schema';
 import { EventBroker } from './event-broker';
 import { pubsub } from '../pubsub/index';
 import { db, queueDatabaseEffect } from '../db/client';
@@ -15,11 +15,13 @@ import {
   resolveClimbCreatedFollowerRecipients,
   resolveClimbCreatedSubscriptionRecipients,
   resolveCommentRecipients,
+  resolveVoteRecipients,
 } from './recipient-resolution';
 import { isHideProposalEvent, notifiesWithoutActor, resolveNotificationActor } from './notification-worker';
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import { logger } from '../utils/logger';
 import { userIdsNotBlockedWith } from '../services/block-checks';
+import { enrichVideoLikes } from '../services/hosted-beta/likes';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
 
@@ -161,26 +163,9 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
         break;
       }
       case 'vote.cast': {
-        if (event.entityType === 'tick') {
-          const [tick] = await db
-            .select({ userId: dbSchema.boardseshTicks.userId })
-            .from(dbSchema.boardseshTicks)
-            .where(eq(dbSchema.boardseshTicks.uuid, event.entityId))
-            .limit(1);
-          if (tick) {
-            recipientId = tick.userId;
-            notificationType = 'vote_on_tick';
-          }
-        } else if (event.entityType === 'comment') {
-          const [comment] = await db
-            .select({ userId: dbSchema.comments.userId })
-            .from(dbSchema.comments)
-            .where(eq(dbSchema.comments.uuid, event.entityId))
-            .limit(1);
-          if (comment) {
-            recipientId = comment.userId;
-            notificationType = 'vote_on_comment';
-          }
+        const [voteRecipient] = await resolveVoteRecipients(event.entityType, event.entityId);
+        if (voteRecipient) {
+          ({ recipientId, notificationType } = voteRecipient);
         }
         break;
       }
@@ -282,7 +267,7 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
           pubsub.publishNotificationEvent(recipient.recipientId, {
             notification: {
               uuid,
-              type: recipient.notificationType as NotificationType,
+              type: recipient.notificationType,
               actorId: event.actorId,
               actorDisplayName: actor?.displayName || actor?.name || undefined,
               actorAvatarUrl: actor?.avatarUrl || actor?.image || undefined,
@@ -430,19 +415,19 @@ async function writeInlineNotification(
         .limit(1)
     : [];
 
-  pubsub.publishNotificationEvent(recipientId, {
-    notification: {
-      uuid,
-      type: notificationType as NotificationType,
-      actorId: storedActorId,
-      actorDisplayName: actor?.displayName || actor?.name || undefined,
-      actorAvatarUrl: actor?.avatarUrl || actor?.image || undefined,
-      entityType,
-      entityId: event.entityId,
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    },
-  });
+  const notification: Notification = {
+    uuid,
+    type: notificationType,
+    actorId: storedActorId,
+    actorDisplayName: actor?.displayName || actor?.name || undefined,
+    actorAvatarUrl: actor?.avatarUrl || actor?.image || undefined,
+    entityType,
+    entityId: event.entityId,
+    isRead: false,
+    createdAt: new Date().toISOString(),
+  };
+  await enrichVideoLikes([notification], recipientId);
+  pubsub.publishNotificationEvent(recipientId, { notification });
 }
 
 async function fanoutInlineActivity(event: SocialEvent): Promise<void> {

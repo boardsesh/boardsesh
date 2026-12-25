@@ -2456,6 +2456,8 @@ export type ClimbVideo = {
   isMirror: Scalars['Boolean']['output'];
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
+  likeCount: Scalars['Int']['output'];
   /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
@@ -2476,6 +2478,8 @@ export type ClimbVideo = {
    */
   removedUntil?: Maybe<Scalars['String']['output']>;
   state: ClimbVideoState;
+  /** Whether this viewer liked it. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
   width?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -10182,6 +10186,8 @@ export type NotificationType =
   | 'proposal_rejected'
   | 'proposal_vote'
   | 'spray_wall_detection_completed'
+  /** To the climber who posted a video: somebody liked it. The climb is in the notification. */
+  | 'vote_on_climb_video'
   | 'vote_on_comment'
   | 'vote_on_tick'
   | 'year_recap_ready';
@@ -16454,6 +16460,8 @@ export type SmartPlaylistType =
 export type SocialEntityType =
   | 'board'
   | 'climb'
+  /** A video on a climb, by its id. It takes likes and no downvotes, and no comments yet. */
+  | 'climb_video'
   | 'comment'
   | 'gym'
   | 'playlist_climb'
@@ -18566,7 +18574,7 @@ export type VoteInput = {
   entityId: Scalars['String']['input'];
   /** Entity type to vote on */
   entityType: SocialEntityType;
-  /** Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it. */
+  /** Use +1 to like a session, a tick or a video. Other entities accept +1 or -1. Repeat a vote to remove it. */
   value: Scalars['Int']['input'];
 };
 
@@ -19833,6 +19841,8 @@ export type ClimbVideoReportsQuery = {
         removedUntil?: string | null;
         appeal?: ClimbVideoAppeal | null;
         namesLostBoard: boolean;
+        likeCount: number;
+        viewerLiked: boolean;
         climber: {
           __typename?: 'ClimbVideoClimber';
           id: string;
@@ -19942,6 +19952,8 @@ export type ClimbVideoFieldsFragment = {
   removedUntil?: string | null;
   appeal?: ClimbVideoAppeal | null;
   namesLostBoard: boolean;
+  likeCount: number;
+  viewerLiked: boolean;
   climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
   board?: {
     __typename?: 'ClimbVideoBoard';
@@ -19983,6 +19995,8 @@ export type ClimbVideosQuery = {
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
     namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20026,6 +20040,8 @@ export type UserVideosQuery = {
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
     namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20067,6 +20083,8 @@ export type ClimbVideoQuery = {
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
     namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -20194,6 +20212,8 @@ export type SetClimbVideoBoardMutation = {
     removedUntil?: string | null;
     appeal?: ClimbVideoAppeal | null;
     namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
     board?: {
       __typename?: 'ClimbVideoBoard';
@@ -25370,6 +25390,8 @@ export const ClimbVideoFieldsFragmentDoc = {
             },
           },
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
         ],
       },
     },
@@ -28216,6 +28238,8 @@ export const ClimbVideoReportsDocument = {
             },
           },
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
         ],
       },
     },
@@ -28519,6 +28543,8 @@ export const ClimbVideosDocument = {
             },
           },
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
         ],
       },
     },
@@ -28633,6 +28659,8 @@ export const UserVideosDocument = {
             },
           },
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
         ],
       },
     },
@@ -28727,6 +28755,8 @@ export const ClimbVideoDocument = {
             },
           },
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
         ],
       },
     },
@@ -29120,6 +29150,8 @@ export const SetClimbVideoBoardDocument = {
             },
           },
           { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
         ],
       },
     },

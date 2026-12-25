@@ -109,8 +109,8 @@ that waits stops that. When it is turned down after more than 30 days, they go w
 is only being checked is never deleted, however long that takes.
 
 The sweep clears the owner of the row, and from there it is the
-[same removal](../operations/hosted-beta.md#recovery-and-rollback) as for any other video. The reports go with the
-row.
+[same removal](../operations/hosted-beta.md#recovery-and-rollback) as for any other video. The reports, the
+likes, the comments and the notices about those go with the row. The notices in the next section stay.
 
 ## What people hear
 

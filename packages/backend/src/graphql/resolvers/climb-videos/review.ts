@@ -94,7 +94,7 @@ export const climbVideoReviewQueries = {
     const canSign = canSignPlayback();
     const hasFiles = sql<boolean>`(${canSign} AND ${videos.generation} IS NOT NULL AND ${videos.width} IS NOT NULL
       AND ${videos.height} IS NOT NULL)`;
-    const rows = await selectVideos(hasFiles)
+    const rows = await selectVideos(hasFiles, ctx.userId ?? null)
       .where(
         and(
           isWaiting,

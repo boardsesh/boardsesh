@@ -63,6 +63,8 @@ export const CLIMB_VIDEO_FIELDS = gql`
       seenBy
     }
     namesLostBoard
+    likeCount
+    viewerLiked
   }
 `;
 

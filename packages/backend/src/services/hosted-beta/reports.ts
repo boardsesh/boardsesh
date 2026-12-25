@@ -3,6 +3,7 @@ import { climbVideoReports as reports, hostedBetaVideos as videos, type HostedBe
 import type { ClimbVideoReportOutcome } from '@boardsesh/shared-schema/generated';
 import { transactionWithAfterCommit, type DbTransaction } from '../../db/after-commit';
 import { lockAccounts } from '../lock-accounts';
+import { deleteVideoSocialRows } from './likes';
 import { sendVideoNotices } from './notices';
 
 /**
@@ -38,7 +39,7 @@ export function tellReporters(
 export const waitingReports = (videoId: string) => and(eq(reports.videoId, videoId), isNull(reports.resolvedAt));
 
 /**
- * The files of a video without an owner are deleted, so its row and its reports go.
+ * The files of a video without an owner are deleted, so its row goes, with its reports, likes and comments.
  * Whoever still waits for an answer to a report hears that the video is gone.
  */
 export function forgetVideo(id: string) {
@@ -47,6 +48,7 @@ export function forgetVideo(id: string) {
     if (video && !video.userId) {
       const waiting = await tx.select({ reporterId: reports.reporterId }).from(reports).where(waitingReports(id));
       await tellReporters(tx, video, waiting, 'GONE');
+      await deleteVideoSocialRows(tx, id);
       await tx.delete(videos).where(eq(videos.id, id));
     }
   });

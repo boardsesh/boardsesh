@@ -5,6 +5,8 @@ import { db } from '../../../db/client';
 import {
   boardGymListedCondition,
   climbDraftVisibilityCondition,
+  climbVideoEntityId,
+  climbVideoWatchableCondition,
   ownedOrPublicClimbCondition,
   playlistClimbEntityClimbUuid,
   playlistClimbEntityPlaylistUuid,
@@ -16,7 +18,12 @@ import { gymVisibleCondition } from '../social/gym-visibility';
 import { DIRECTORY_NOTICE_TYPES } from '../social/directory-reports/notice-types';
 import { entityActorVisibilityCondition } from './actor-visibility';
 import { commentPrivacyCondition } from './comment-privacy';
-import { alwaysShownCondition, NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE } from './notification-feed-types';
+import {
+  alwaysShownCondition,
+  boardAccessNoticeCondition,
+  likeStandsCondition,
+  NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE,
+} from './notification-feed-types';
 import {
   contentVisibilityCondition,
   entityOwnerCondition,
@@ -260,6 +267,8 @@ function terminalSocialEntityPrivacyCondition(
   const climb = alias(schema.boardClimbs, 'privacy_entity_climb');
   const proposal = alias(schema.climbProposals, 'privacy_entity_proposal');
   const gym = alias(schema.gyms, 'privacy_entity_gym');
+  // Not an alias, because the rule about who may watch names the table itself.
+  const video = schema.hostedBetaVideos;
   return sql`CASE
     WHEN ${entityType} = 'tick' THEN ${exists(
       queryBuilder
@@ -343,6 +352,17 @@ function terminalSocialEntityPrivacyCondition(
         // reads and discovery alike.
         .where(and(eq(gym.uuid, entityId), isNull(gym.deletedAt), gymVisibleCondition(gym, viewerId, discovery))),
     )}
+    WHEN ${entityType} = 'climb_video' THEN ${
+      // Never in a feed of things nobody asked for: a video and its thread are found where the video is.
+      discovery
+        ? sql`false`
+        : exists(
+            queryBuilder
+              .select({ id: video.id })
+              .from(video)
+              .where(and(eq(video.id, climbVideoEntityId(entityId)), climbVideoWatchableCondition(viewerId))),
+          )
+    }
     ELSE false END`;
 }
 
@@ -381,36 +401,6 @@ export function notificationPrivacyCondition(
   const feedbackMessage = alias(schema.appFeedbackMessages, 'privacy_notification_feedback_message');
   const deletedBoard = alias(schema.userBoards, 'privacy_notification_deleted_board');
   const deletedGym = alias(schema.gyms, 'privacy_notification_deleted_gym');
-  const accessGrant = alias(schema.resourceGrants, 'privacy_notification_access_grant');
-  const accessBoard = alias(schema.userBoards, 'privacy_notification_access_board');
-  const liveBoard = (ownerId?: string) =>
-    exists(
-      queryBuilder
-        .select({ id: accessBoard.id })
-        .from(accessBoard)
-        .where(
-          and(
-            eq(accessBoard.uuid, notification.entityId),
-            isNull(accessBoard.deletedAt),
-            isNull(accessBoard.mergedIntoBoardUuid),
-            ownerId === undefined ? undefined : eq(accessBoard.ownerId, ownerId),
-          ),
-        ),
-    );
-  const boardGrant = (userId: SQLWrapper, status: 'pending' | 'approved') =>
-    exists(
-      queryBuilder
-        .select({ userId: accessGrant.userId })
-        .from(accessGrant)
-        .where(
-          and(
-            eq(accessGrant.kind, 'board'),
-            eq(accessGrant.resourceId, notification.entityId),
-            eq(accessGrant.userId, userId),
-            eq(accessGrant.status, status),
-          ),
-        ),
-    );
   return or(
     alwaysShownCondition(notification, viewerId),
     // A directory notice (a report, a staff action on a board) about a board or
@@ -479,24 +469,10 @@ export function notificationPrivacyCondition(
           .where(and(eq(followRequest.requesterId, notification.actorId), eq(followRequest.recipientId, viewerId))),
       ),
     ),
-    // Asking to climb on a board names the climber to the board's owner,
-    // whatever the climber's activity privacy, while the request still waits.
-    and(
-      eq(notification.type, 'board_access_requested'),
-      sql`${notification.entityType}::text = 'board'`,
-      boardGrant(notification.actorId, 'pending'),
-      liveBoard(viewerId),
-    ),
-    // The owner's yes names them to the climber they let in, while that
-    // climber is still a member of the board.
-    and(
-      eq(notification.type, 'board_access_approved'),
-      sql`${notification.entityType}::text = 'board'`,
-      boardGrant(sql`${viewerId}`, 'approved'),
-      liveBoard(),
-    ),
+    boardAccessNoticeCondition(notification, viewerId),
     and(
       notInArray(notification.type, [...NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE]),
+      likeStandsCondition(notification),
       or(
         isNull(notification.actorId),
         and(

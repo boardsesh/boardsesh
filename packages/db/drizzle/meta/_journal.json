@@ -2787,6 +2787,13 @@
       "when": 1798155798877,
       "tag": "0397_climb_video_board",
       "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1798161883218,
+      "tag": "0398_wealthy_goblin_queen",
+      "breakpoints": true
     }
   ]
 }

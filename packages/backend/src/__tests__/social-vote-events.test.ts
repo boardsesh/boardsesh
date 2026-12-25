@@ -43,12 +43,15 @@ describe('vote notifications', () => {
     expect(publishSocialEvent).not.toHaveBeenCalled();
   });
 
-  it.each(['session', 'tick'])('rejects a %s downvote before accessing the target', async (entityType) => {
-    await expect(vote(entityType, -1)).rejects.toThrow('only support likes');
-    expect(validateEntityExists).not.toHaveBeenCalled();
-    expect(insertVote).not.toHaveBeenCalled();
-    expect(publishSocialEvent).not.toHaveBeenCalled();
-  });
+  it.each(['session', 'tick', 'climb_video'])(
+    'rejects a %s downvote before accessing the target',
+    async (entityType) => {
+      await expect(vote(entityType, -1)).rejects.toThrow('only support likes');
+      expect(validateEntityExists).not.toHaveBeenCalled();
+      expect(insertVote).not.toHaveBeenCalled();
+      expect(publishSocialEvent).not.toHaveBeenCalled();
+    },
+  );
 
   it('announces a first comment like once', async () => {
     await vote('comment', 1);

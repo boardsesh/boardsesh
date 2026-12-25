@@ -35,6 +35,7 @@ The table records the notification meanings; native glyph selection belongs to
 | `comment_on_gym`                 | "X commented on your gym: [body]" / no body: "X commented on your gym [name]" |
 | `vote_on_tick`                   | "X liked your tick"                 |
 | `vote_on_comment`                | "X liked your comment"              |
+| `vote_on_climb_video`            | No words yet: the general line, and it opens the climb (#9145) |
 | `proposal_created`               | "X created a proposal" / hide: "X reported [name]" |
 | `proposal_on_your_climb`         | "X reported your climb [name]" (hide) / "X proposed a grade change on your climb" (grade) — pick on `proposalType` |
 | `proposal_approved`              | "X's proposal was approved" / hide: "The crew hid [name] after your report" |

@@ -50,6 +50,8 @@ export function reviewItem({
       board: null,
       namesLostBoard: false,
       layoutId: null,
+      likeCount: 0,
+      viewerLiked: false,
       ...video,
     },
     revision: 4,

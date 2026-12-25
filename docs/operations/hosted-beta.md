@@ -192,7 +192,7 @@ somebody turns it on, and off again when there is no answer.
 |---|---|
 | `HOSTED_BETA_ENABLED` | Both, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
 | `climb-video-posting` | Who can post. Asked on every `postClimbVideo`, also for a video that is halfway |
-| `climb-video-watching` | Who can watch. Asked on every list and for every playback link |
+| `climb-video-watching` | Who can watch. Asked on every list, for every playback link and for every like |
 
 The backend asks two questions (`packages/backend/src/services/hosted-beta/switches.ts`):
 
@@ -295,7 +295,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 - A climber gets their own video from `climbVideo` in every state, also failed or taken down, as in the lists.
 - `layoutId` on a video is the climb's, so the app can open the climb from a profile without having that board on
   the phone. For a Spraywall it is the wall. It is null when the viewer can't open the climb, like the name.
-- A list is one database query, and one more for the boards when a video in it has one. The backend signs the
+- A list is one database query, likes included, and one more for the boards when a video in it has one. The backend signs the
   links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
 - The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
   `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
@@ -329,6 +329,29 @@ such a row. What is still missing:
 
 The camera sign in the logbook and the **Beta videos** filter for climbs count beta links, not these
 videos.
+
+### Likes on a video
+
+A like is a vote on the social entity `climb_video`, whose `entityId` is the id of the video in lower case.
+The app sends it with the same `vote` mutation as a like on a log: once to like, again to take it back.
+
+- **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
+  is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
+- **Only up.** `value: -1` is refused.
+- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list, in the same query as the videos. The count is
+  everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
+- **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
+  push. The inbox groups it per video, and it carries the climb and the board type, so an app without words for it
+  shows its general line and opens the climb. Nobody hears about their own like, or across a block.
+- **Taking a like back** takes it out of the inbox and the number on the bell. The row stays, so liking again within an
+  hour brings the old one back and writes no second one.
+- **Comments** use the same entity, but nobody can write one yet: `addComment` refuses `climb_video`. Neither
+  the feed of everybody's comments nor the feeds of followers will ever show one.
+
+When the row of a video goes, `forgetVideo` deletes its likes, its comments, their likes and the notices about them
+first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
+A like holds the video's row until it is written, so none can land after that. The code is
+`packages/backend/src/services/hosted-beta/likes.ts`.
 
 ### Keys
 
@@ -1068,7 +1091,7 @@ key. A deploy that starts by itself takes a changed secret along too, so don't l
 key may have leaked. For one video, delete it.
 
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
-the admins' queue in apps that already ask for it (`board` and `layoutId` so far). Fix it forward, or roll
+the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
 the app update back first and the backend after it.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets

@@ -1,5 +1,10 @@
-import { and, eq, inArray, or, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
+import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import { notBlockedCondition } from '@boardsesh/db/queries';
+import * as schema from '@boardsesh/db/schema';
+
+// Predicate construction must not depend on a database connection or its mocks.
+const queryBuilder = new QueryBuilder();
 
 /**
  * Notification types the feed's default visibility rule (the last branch of
@@ -51,3 +56,82 @@ export const alwaysShownCondition = (sent: { type: SQLWrapper; actorId: SQLWrapp
     and(eq(sent.type, 'new_follower'), notBlockedCondition(sent.actorId, viewerId)),
     inArray(sent.type, [...CLIMB_VIDEO_NOTICE_TYPES, ...REPORT_ANSWER_NOTICE_TYPES]),
   );
+
+type SentAboutEntity = { type: SQLWrapper; actorId: SQLWrapper; entityType: SQLWrapper; entityId: SQLWrapper };
+
+/** The two notices about asking to climb on an Invite-only board (docs/product/privacy.md). */
+export function boardAccessNoticeCondition(sent: SentAboutEntity, viewerId: string) {
+  const accessGrant = alias(schema.resourceGrants, 'privacy_notification_access_grant');
+  const accessBoard = alias(schema.userBoards, 'privacy_notification_access_board');
+  const liveBoard = (ownerId?: string) =>
+    exists(
+      queryBuilder
+        .select({ id: accessBoard.id })
+        .from(accessBoard)
+        .where(
+          and(
+            eq(accessBoard.uuid, sent.entityId),
+            isNull(accessBoard.deletedAt),
+            isNull(accessBoard.mergedIntoBoardUuid),
+            ownerId === undefined ? undefined : eq(accessBoard.ownerId, ownerId),
+          ),
+        ),
+    );
+  const boardGrant = (userId: SQLWrapper, status: 'pending' | 'approved') =>
+    exists(
+      queryBuilder
+        .select({ userId: accessGrant.userId })
+        .from(accessGrant)
+        .where(
+          and(
+            eq(accessGrant.kind, 'board'),
+            eq(accessGrant.resourceId, sent.entityId),
+            eq(accessGrant.userId, userId),
+            eq(accessGrant.status, status),
+          ),
+        ),
+    );
+  return or(
+    // Asking to climb on a board names the climber to the board's owner,
+    // whatever the climber's activity privacy, while the request still waits.
+    and(
+      eq(sent.type, 'board_access_requested'),
+      sql`${sent.entityType}::text = 'board'`,
+      boardGrant(sent.actorId, 'pending'),
+      liveBoard(viewerId),
+    ),
+    // The owner's yes names them to the climber they let in, while that
+    // climber is still a member of the board.
+    and(
+      eq(sent.type, 'board_access_approved'),
+      sql`${sent.entityType}::text = 'board'`,
+      boardGrant(sql`${viewerId}`, 'approved'),
+      liveBoard(),
+    ),
+  );
+}
+
+/**
+ * False for a notice about a like on a video that was taken back, or whose climber
+ * deleted their account. The row stays, so liking again within the hour shows it again
+ * and doesn't write a second one.
+ */
+export function likeStandsCondition(sent: SentAboutEntity) {
+  const like = alias(schema.votes, 'privacy_notification_like');
+  return or(
+    ne(sent.type, 'vote_on_climb_video'),
+    exists(
+      queryBuilder
+        .select({ id: like.id })
+        .from(like)
+        .where(
+          and(
+            eq(like.userId, sent.actorId),
+            eq(like.entityType, 'climb_video'),
+            eq(like.entityId, sent.entityId),
+            eq(like.value, 1),
+          ),
+        ),
+    ),
+  );
+}

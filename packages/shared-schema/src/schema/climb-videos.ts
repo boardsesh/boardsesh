@@ -148,6 +148,10 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     may still see that name. board is null then. setClimbVideoBoard takes it off.
     """
     namesLostBoard: Boolean!
+    "Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1."
+    likeCount: Int!
+    "Whether this viewer liked it. False signed out."
+    viewerLiked: Boolean!
   }
 
   "Links to one video. They give access until they end, so never save or share them."
@@ -165,6 +169,18 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     "The video that the links are for."
     id: ID!
     playback: ClimbVideoPlayback!
+  }
+
+  extend enum SocialEntityType {
+    "A video on a climb, by its id. It takes likes and no downvotes, and no comments yet."
+    climb_video
+  }
+
+  # Not in the main list, because the app has no words for it yet and its test wants
+  # them for every type there. Move it with those words (#9145).
+  extend enum NotificationType {
+    "To the climber who posted a video: somebody liked it. The climb is in the notification."
+    vote_on_climb_video
   }
 
   extend type Query {

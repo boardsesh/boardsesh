@@ -431,7 +431,7 @@ export const socialTypeDefs = /* GraphQL */ `
     entityType: SocialEntityType!
     "Entity ID to vote on"
     entityId: String!
-    "Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it."
+    "Use +1 to like a session, a tick or a video. Other entities accept +1 or -1. Repeat a vote to remove it."
     value: Int!
   }
 

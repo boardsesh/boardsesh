@@ -50,7 +50,8 @@ export type NotificationType =
   | 'climber_report_answered'
   | 'beta_link_taken_off'
   | 'beta_link_report_taken_off'
-  | 'beta_link_report_left_on';
+  | 'beta_link_report_left_on'
+  | 'vote_on_climb_video';
 
 export type Notification = {
   uuid: string;

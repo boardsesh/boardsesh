@@ -1,14 +1,17 @@
+import { enrichVideoLikes } from '../../../services/hosted-beta/likes';
 import { enrichVideoNotices } from '../../../services/hosted-beta/notices';
 import { enrichLinkNotices } from '../../../services/report-answers/link-notices';
 import { enrichDirectoryNotices } from './directory-reports/notices';
 
 type NoticeHolders = Parameters<typeof enrichDirectoryNotices>[0] &
   Parameters<typeof enrichVideoNotices>[0] &
-  Parameters<typeof enrichLinkNotices>[0];
+  Parameters<typeof enrichLinkNotices>[0] &
+  Parameters<typeof enrichVideoLikes>[0];
 
-/** Adds what a notice about a report is about: a board or a gym, or a video or a link on a climb. */
+/** Adds what a notice is about: a report on a board, a gym, a video or a link, or a like on a video. */
 export async function enrichReportNotices(holders: NoticeHolders, recipientId: string) {
   await enrichDirectoryNotices(holders, recipientId);
   await enrichVideoNotices(holders, recipientId);
   await enrichLinkNotices(holders, recipientId);
+  await enrichVideoLikes(holders, recipientId);
 }

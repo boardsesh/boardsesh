@@ -32,6 +32,7 @@ import {
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import crypto from 'crypto';
 import { isBlockedBetween } from '../services/block-checks';
+import { enrichVideoLikes } from '../services/hosted-beta/likes';
 import { canViewUserActivity } from '../services/privacy';
 import { canReadSocialEntity, canSeeActorOnEntity } from '../graphql/resolvers/shared/activity-privacy';
 
@@ -147,10 +148,10 @@ export class NotificationWorker {
     try {
       switch (event.type) {
         case 'comment.created':
-          await this.handleCommentCreated(event);
+          await this.handleComment(event);
           break;
         case 'comment.reply':
-          await this.handleCommentReply(event);
+          await this.handleComment(event, event.metadata.parentCommentId);
           break;
         case 'vote.cast':
           await this.handleVoteCast(event);
@@ -188,25 +189,8 @@ export class NotificationWorker {
     }
   }
 
-  private async handleCommentCreated(event: SocialEvent): Promise<void> {
-    const recipients = await resolveCommentRecipients(event.entityType, event.entityId);
-
-    for (const recipient of recipients) {
-      await this.createAndPublishNotification(
-        recipient.recipientId,
-        event.actorId,
-        recipient.notificationType,
-        event.entityType,
-        event.entityId,
-        event.metadata.commentUuid,
-      );
-    }
-
-    await fanoutCommentFeedItems(event);
-  }
-
-  private async handleCommentReply(event: SocialEvent): Promise<void> {
-    const recipients = await resolveCommentRecipients(event.entityType, event.entityId, event.metadata.parentCommentId);
+  private async handleComment(event: SocialEvent, parentCommentUuid?: string): Promise<void> {
+    const recipients = await resolveCommentRecipients(event.entityType, event.entityId, parentCommentUuid);
 
     for (const recipient of recipients) {
       await this.createAndPublishNotification(
@@ -584,6 +568,7 @@ export class NotificationWorker {
 
     // Enrich for real-time delivery
     const enriched = await this.enrichNotification(uuid, storedActorId, type, entityType, entityId, commentUuid);
+    await enrichVideoLikes([enriched], recipientId);
 
     // Push to connected WS clients via PubSub
     pubsub.publishNotificationEvent(recipientId, { notification: enriched });

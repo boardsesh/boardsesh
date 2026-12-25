@@ -2459,6 +2459,8 @@ export type ClimbVideo = {
   isMirror: Scalars['Boolean']['output'];
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
+  likeCount: Scalars['Int']['output'];
   /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
@@ -2479,6 +2481,8 @@ export type ClimbVideo = {
    */
   removedUntil?: Maybe<Scalars['String']['output']>;
   state: ClimbVideoState;
+  /** Whether this viewer liked it. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
   width?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -10185,6 +10189,8 @@ export type NotificationType =
   | 'proposal_rejected'
   | 'proposal_vote'
   | 'spray_wall_detection_completed'
+  /** To the climber who posted a video: somebody liked it. The climb is in the notification. */
+  | 'vote_on_climb_video'
   | 'vote_on_comment'
   | 'vote_on_tick'
   | 'year_recap_ready';
@@ -16457,6 +16463,8 @@ export type SmartPlaylistType =
 export type SocialEntityType =
   | 'board'
   | 'climb'
+  /** A video on a climb, by its id. It takes likes and no downvotes, and no comments yet. */
+  | 'climb_video'
   | 'comment'
   | 'gym'
   | 'playlist_climb'
@@ -18569,7 +18577,7 @@ export type VoteInput = {
   entityId: Scalars['String']['input'];
   /** Entity type to vote on */
   entityType: SocialEntityType;
-  /** Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it. */
+  /** Use +1 to like a session, a tick or a video. Other entities accept +1 or -1. Repeat a vote to remove it. */
   value: Scalars['Int']['input'];
 };
 
@@ -21857,12 +21865,14 @@ export type ClimbVideoResolvers<
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   namesLostBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   posterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   removedReason?: Resolver<Maybe<ResolversTypes['ClimbVideoRemovedReason']>, ParentType, ContextType>;
   removedUntil?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   state?: Resolver<ResolversTypes['ClimbVideoState'], ParentType, ContextType>;
+  viewerLiked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   width?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;

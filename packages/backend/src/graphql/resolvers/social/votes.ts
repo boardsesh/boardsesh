@@ -9,6 +9,8 @@ import { VoteInputSchema, BulkVoteSummaryInputSchema, SocialEntityTypeSchema } f
 import { validateEntityExists } from './entity-validation';
 import { lockReferencedClimb } from '../climbs/spray-climb-lock';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
+import { lockLikeableVideo } from '../../../services/hosted-beta/likes';
+import { canWatch } from '../climb-videos/access';
 import { readableSocialEntityIds } from './entity-read-access';
 import { publishSocialEvent } from '../../../events/index';
 import { logger } from '../../../utils/logger';
@@ -171,6 +173,9 @@ export const socialVoteQueries = {
 /** The `db` singleton or a transaction's `tx`. */
 type VoteExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
+/** What can be deleted for good while a vote on it is on its way. */
+const HELD_WHILE_VOTING: ReadonlySet<SocialEntityType> = new Set(['climb', 'board', 'gym', 'climb_video']);
+
 export const socialVoteMutations = {
   vote: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
@@ -180,6 +185,10 @@ export const socialVoteMutations = {
     const { entityType, entityId, value } = validated;
     const userId = ctx.userId!;
 
+    // Liking a video goes with watching it, and follows the same switch.
+    if (entityType === 'climb_video' && !(await canWatch(ctx))) {
+      throw new Error('Content not available');
+    }
     await validateEntityExists(entityType as SocialEntityType, entityId, userId);
 
     const writeVote = async (executor: VoteExecutor): Promise<boolean> => {
@@ -220,46 +229,48 @@ export const socialVoteMutations = {
 
     // The existence check above runs outside any transaction, and a spray climb
     // can be hard-deleted by its setter (`deleteClimb`, #5960). Holding the climb
-    // until the vote commits stops a vote landing after the delete's sweep.
-    const isFirstVote =
-      entityType === 'climb' || entityType === 'board' || entityType === 'gym'
-        ? await db.transaction(async (tx) => {
-            if (entityType === 'climb') {
-              await lockReferencedClimb(tx, entityId);
-            } else if (entityType === 'board') {
-              if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
-                throw new Error('Content not available');
-              }
-            } else {
-              const [gym] = await tx
-                .select({ id: dbSchema.gyms.id })
-                .from(dbSchema.gyms)
-                .where(
-                  and(
-                    eq(dbSchema.gyms.uuid, entityId),
-                    isNull(dbSchema.gyms.deletedAt),
-                    isNull(dbSchema.gyms.mergedIntoGymId),
-                  ),
-                )
-                .for('share')
-                .limit(1);
-              if (!gym) {
-                throw new Error('Content not available');
-              }
+    // until the vote commits stops a vote landing after the delete's sweep. The
+    // same goes for a video, whose row goes with its files (`forgetVideo`).
+    const isFirstVote = HELD_WHILE_VOTING.has(entityType)
+      ? await db.transaction(async (tx) => {
+          if (entityType === 'climb') {
+            await lockReferencedClimb(tx, entityId);
+          } else if (entityType === 'climb_video') {
+            await lockLikeableVideo(tx, entityId, userId);
+          } else if (entityType === 'board') {
+            if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
+              throw new Error('Content not available');
             }
-            if (entityType !== 'climb') {
-              const [visibility] = await tx
-                .select({
-                  allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
-                })
-                .from(sql`(SELECT 1) privacy_check`);
-              if (visibility?.allowed !== true) {
-                throw new Error('Content not available');
-              }
+          } else {
+            const [gym] = await tx
+              .select({ id: dbSchema.gyms.id })
+              .from(dbSchema.gyms)
+              .where(
+                and(
+                  eq(dbSchema.gyms.uuid, entityId),
+                  isNull(dbSchema.gyms.deletedAt),
+                  isNull(dbSchema.gyms.mergedIntoGymId),
+                ),
+              )
+              .for('share')
+              .limit(1);
+            if (!gym) {
+              throw new Error('Content not available');
             }
-            return writeVote(tx);
-          })
-        : await writeVote(db);
+          }
+          if (entityType === 'board' || entityType === 'gym') {
+            const [visibility] = await tx
+              .select({
+                allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
+              })
+              .from(sql`(SELECT 1) privacy_check`);
+            if (visibility?.allowed !== true) {
+              throw new Error('Content not available');
+            }
+          }
+          return writeVote(tx);
+        })
+      : await writeVote(db);
 
     // Recipients see a like, so downvotes, direction changes and toggles stay quiet.
     if (isFirstVote && value === 1) {

@@ -14,7 +14,11 @@ export const SocialEntityTypeSchema = z.enum([
   'board',
   'gym',
   'session',
+  'climb_video',
 ]);
+
+/** What takes likes and no downvotes. */
+const LIKES_ONLY: readonly string[] = ['session', 'tick', 'climb_video'];
 
 /**
  * Sort mode validation schema
@@ -31,7 +35,10 @@ export const TimePeriodSchema = z.enum(['hour', 'day', 'week', 'month', 'year', 
  */
 export const AddCommentInputSchema = z.object({
   privacy: PrivacyPublicationInputSchema.optional(),
-  entityType: SocialEntityTypeSchema,
+  // Comments on videos open in a later step, behind `climb-video-comments`.
+  entityType: SocialEntityTypeSchema.refine((entityType) => entityType !== 'climb_video', {
+    message: 'Videos take no comments yet',
+  }),
   entityId: z.string().min(1, 'Entity ID cannot be empty').max(200, 'Entity ID too long'),
   parentCommentUuid: z.string().uuid('Invalid UUID format').optional(),
   body: z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'),
@@ -60,9 +67,9 @@ export const VoteInputSchema = z
         message: 'Vote value must be +1 or -1',
       }),
   })
-  .refine(({ entityType, value }) => value !== -1 || (entityType !== 'session' && entityType !== 'tick'), {
+  .refine(({ entityType, value }) => value !== -1 || !LIKES_ONLY.includes(entityType), {
     path: ['value'],
-    message: 'Sessions and ticks only support likes (+1)',
+    message: 'Sessions, ticks and videos only support likes (+1)',
   });
 
 /**
