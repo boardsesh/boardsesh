@@ -227,7 +227,7 @@ state, acceptance/rejection and reconciliation timestamps. Operation binding
 hashes and the remaining receipt metadata stay unreadable; receipts remain
 unwritable by this worker. It adds no credential access or application-table
 writes. The lists in `packages/db/src/job-queue-schema.ts`
-are authoritative and a restricted-role export test proves them. Supply this
+and `user-data-export-grants.ts` next to it are authoritative and a restricted-role export test proves them. Supply this
 worker with `PRIVATE_*` storage configuration before the backend deploys with
 `user-data-export` running (hold it in `BATCH_FAMILIES_DISABLED` until then). See [user-data-exports.md](../product/user-data-exports.md).
 

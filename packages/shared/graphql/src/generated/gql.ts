@@ -54,6 +54,10 @@ type Documents = {
   '\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n': typeof types.ResolveClimbVideoReportsDocument;
   '\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n': typeof types.ClimbVideoPostingStopsDocument;
   '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n': typeof types.SetClimbVideoPostingDocument;
+  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n': typeof types.SaveClimbVideoWatchesDocument;
+  '\n  query VideoWatchHistory {\n    videoWatchHistory\n  }\n': typeof types.VideoWatchHistoryDocument;
+  '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n': typeof types.SetVideoWatchHistoryDocument;
+  '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': typeof types.ClearClimbVideoWatchesDocument;
   '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n': typeof types.ClimbVideoAccessDocument;
   '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.ClimbVideosDocument;
@@ -354,6 +358,12 @@ const documents: Documents = {
     types.ClimbVideoPostingStopsDocument,
   '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n':
     types.SetClimbVideoPostingDocument,
+  '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n':
+    types.SaveClimbVideoWatchesDocument,
+  '\n  query VideoWatchHistory {\n    videoWatchHistory\n  }\n': types.VideoWatchHistoryDocument,
+  '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n':
+    types.SetVideoWatchHistoryDocument,
+  '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': types.ClearClimbVideoWatchesDocument,
   '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n':
     types.ClimbVideoAccessDocument,
   '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n  }\n':
@@ -1038,6 +1048,30 @@ export function graphql(
 export function graphql(
   source: '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n',
 ): (typeof documents)['\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n',
+): (typeof documents)['\n  mutation SaveClimbVideoWatches($watches: [ClimbVideoWatchInput!]!) {\n    saveClimbVideoWatches(watches: $watches)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query VideoWatchHistory {\n    videoWatchHistory\n  }\n',
+): (typeof documents)['\n  query VideoWatchHistory {\n    videoWatchHistory\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n',
+): (typeof documents)['\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n',
+): (typeof documents)['\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

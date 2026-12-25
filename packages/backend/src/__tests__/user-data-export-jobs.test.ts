@@ -194,6 +194,11 @@ describe('durable export producers and restricted workers', () => {
     await expect(restricted`DELETE FROM offline_write_deliveries WHERE false`).rejects.toThrow('permission denied');
     await expect(restricted`INSERT INTO offline_write_deliveries (user_id, delivery_id, table_name, operation)
       SELECT ${userId}, ${randomUUID()}, 'boardsesh_ticks', 'create' WHERE false`).rejects.toThrow('permission denied');
+    // What they watched and on which climb, never who posted it with which file.
+    await expect(restricted`SELECT last_watched_at FROM climb_video_watches LIMIT 1`).resolves.toBeDefined();
+    await expect(restricted`DELETE FROM climb_video_watches WHERE false`).rejects.toThrow('permission denied');
+    await expect(restricted`SELECT climb_uuid FROM hosted_beta_videos LIMIT 1`).resolves.toBeDefined();
+    await expect(restricted`SELECT appeal_note FROM hosted_beta_videos LIMIT 1`).rejects.toThrow('permission denied');
     await expect(restricted`SELECT id FROM aurora_credentials LIMIT 1`).rejects.toThrow('permission denied');
     await expect(restricted`SELECT public_photo_key FROM spray_walls LIMIT 1`).rejects.toThrow('permission denied');
     await expect(restricted`SELECT latitude FROM user_boards LIMIT 1`).rejects.toThrow('permission denied');

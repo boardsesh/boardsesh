@@ -2701,6 +2701,28 @@ export type ClimbVideoUpload = {
   urls: Array<Scalars['String']['output']>;
 };
 
+/**
+ * One look at one video. Send each look once it is over, with what happened since the
+ * last one that was sent. The same look twice, with the same watchedAt, counts once.
+ * Leave out everything after watchedAt while the climber doesn't allow analytics. The
+ * server saves that part only when their account allows it too.
+ */
+export type ClimbVideoWatchInput = {
+  /** The furthest point they saw, in milliseconds of the video. */
+  furthestMs?: InputMaybe<Scalars['Int']['input']>;
+  /** The video. */
+  id: Scalars['ID']['input'];
+  openedClimb?: InputMaybe<Scalars['Boolean']['input']>;
+  putOnBoard?: InputMaybe<Scalars['Boolean']['input']>;
+  /** How often it started over by itself or was played again. */
+  replays?: InputMaybe<Scalars['Int']['input']>;
+  slowedDown?: InputMaybe<Scalars['Boolean']['input']>;
+  /** When this look ended, as an ISO 8601 time with milliseconds. */
+  watchedAt: Scalars['String']['input'];
+  /** How long it played during this look, slow motion in real time. */
+  watchedMs?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** One climber's report of another. For admins. */
 export type ClimberReport = {
   __typename?: 'ClimberReport';
@@ -7324,6 +7346,8 @@ export type Mutation = {
    * has an account or you already have an entry in that category.
    */
   claimCompEntry: MyCompEntry;
+  /** Forget every video you watched. The history stays on or off, as it was. */
+  clearClimbVideoWatches: Scalars['Boolean']['output'];
   /**
    * Clear a gym or board's human-curation freeze (global admin only). This does
    * not run a source sync, reverse ownership, or restore a soft-deleted row; it
@@ -7729,7 +7753,10 @@ export type Mutation = {
    * behind, because other people's ticks point at them.
    */
   purgeDeletedSprayWallPhotos: SprayWallPhotoPurgeResult;
-  /** HTTP cron credentials only. Deletes user_activity_days rows older than 60 days. */
+  /**
+   * HTTP cron credentials only. Deletes user_activity_days rows older than 60 days, which
+   * rowsDeleted counts, and climb_video_watches rows older than 180 days.
+   */
   purgeExpiredUserActivity: UserActivityPurgeResult;
   /**
    * Move a gym's ownership to another account (global admin only) — a sold gym,
@@ -8094,6 +8121,12 @@ export type Mutation = {
   saveAuroraCredential: AuroraCredentialStatus;
   /** Save a new climb for an Aurora-style board. */
   saveClimb: SaveClimbResult;
+  /**
+   * Remember that you watched these, at most 50 at a time. Always true. Videos that you
+   * may not watch, your own and ids that never were are left out without saying so, and
+   * with the history off all of them are.
+   */
+  saveClimbVideoWatches: Scalars['Boolean']['output'];
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
   /**
@@ -8237,6 +8270,8 @@ export type Mutation = {
    * must be `classic` or `aura`.
    */
   setSprayWallRenderSettings: SprayWall;
+  /** Switch the history on or off, and get how it is now. Off also clears it. */
+  setVideoWatchHistory: Scalars['Boolean']['output'];
   /** Setter override: directly set community status for your own climb. */
   setterOverrideCommunityStatus: ClimbCommunityStatus;
   /** Drop the live rung; goes on it stop counting and nothing is live until advanceCompRung. Hosts only. */
@@ -9440,6 +9475,11 @@ export type MutationSaveClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSaveClimbVideoWatchesArgs = {
+  watches: Array<ClimbVideoWatchInput>;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSaveMoonBoardClimbArgs = {
   input: SaveMoonBoardClimbInput;
 };
@@ -9607,6 +9647,11 @@ export type MutationSetSprayWallHiddenArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSetSprayWallRenderSettingsArgs = {
   input: SetSprayWallRenderSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetVideoWatchHistoryArgs = {
+  enabled: Scalars['Boolean']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -12951,6 +12996,8 @@ export type Query = {
   userTicks: Array<Tick>;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
+  /** Whether we remember which videos you watch. On until you switch it off. */
+  videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
   voteSummary: VoteSummary;
 };
@@ -18959,6 +19006,7 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoReviewPage: ResolverTypeWrapper<ClimbVideoReviewPage>;
   ClimbVideoState: ClimbVideoState;
   ClimbVideoUpload: ResolverTypeWrapper<ClimbVideoUpload>;
+  ClimbVideoWatchInput: ClimbVideoWatchInput;
   ClimberReport: ResolverTypeWrapper<ClimberReport>;
   ClimberReportDecision: ClimberReportDecision;
   ClimberReportReason: ClimberReportReason;
@@ -19844,6 +19892,7 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoReviewItem: ClimbVideoReviewItem;
   ClimbVideoReviewPage: ClimbVideoReviewPage;
   ClimbVideoUpload: ClimbVideoUpload;
+  ClimbVideoWatchInput: ClimbVideoWatchInput;
   ClimberReport: ClimberReport;
   ClimberReviewItem: ClimberReviewItem;
   ClimberReviewPage: ClimberReviewPage;
@@ -24606,6 +24655,7 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationClaimCompEntryArgs, 'token'>
   >;
+  clearClimbVideoWatches?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   clearLocationSyncFreeze?: Resolver<
     ResolversTypes['ClearLocationSyncFreezeResult'],
     ParentType,
@@ -25547,6 +25597,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSaveClimbArgs, 'input'>
   >;
+  saveClimbVideoWatches?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSaveClimbVideoWatchesArgs, 'watches'>
+  >;
   saveMoonBoardClimb?: Resolver<
     ResolversTypes['SaveClimbResult'],
     ParentType,
@@ -25727,6 +25783,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetSprayWallRenderSettingsArgs, 'input'>
+  >;
+  setVideoWatchHistory?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetVideoWatchHistoryArgs, 'enabled'>
   >;
   setterOverrideCommunityStatus?: Resolver<
     ResolversTypes['ClimbCommunityStatus'],
@@ -28557,6 +28619,7 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryUserVideosArgs, 'userId'>
   >;
+  videoWatchHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   voteSummary?: Resolver<
     ResolversTypes['VoteSummary'],
     ParentType,

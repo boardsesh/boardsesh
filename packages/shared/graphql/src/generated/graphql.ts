@@ -2698,6 +2698,28 @@ export type ClimbVideoUpload = {
   urls: Array<Scalars['String']['output']>;
 };
 
+/**
+ * One look at one video. Send each look once it is over, with what happened since the
+ * last one that was sent. The same look twice, with the same watchedAt, counts once.
+ * Leave out everything after watchedAt while the climber doesn't allow analytics. The
+ * server saves that part only when their account allows it too.
+ */
+export type ClimbVideoWatchInput = {
+  /** The furthest point they saw, in milliseconds of the video. */
+  furthestMs?: InputMaybe<Scalars['Int']['input']>;
+  /** The video. */
+  id: Scalars['ID']['input'];
+  openedClimb?: InputMaybe<Scalars['Boolean']['input']>;
+  putOnBoard?: InputMaybe<Scalars['Boolean']['input']>;
+  /** How often it started over by itself or was played again. */
+  replays?: InputMaybe<Scalars['Int']['input']>;
+  slowedDown?: InputMaybe<Scalars['Boolean']['input']>;
+  /** When this look ended, as an ISO 8601 time with milliseconds. */
+  watchedAt: Scalars['String']['input'];
+  /** How long it played during this look, slow motion in real time. */
+  watchedMs?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** One climber's report of another. For admins. */
 export type ClimberReport = {
   __typename?: 'ClimberReport';
@@ -7321,6 +7343,8 @@ export type Mutation = {
    * has an account or you already have an entry in that category.
    */
   claimCompEntry: MyCompEntry;
+  /** Forget every video you watched. The history stays on or off, as it was. */
+  clearClimbVideoWatches: Scalars['Boolean']['output'];
   /**
    * Clear a gym or board's human-curation freeze (global admin only). This does
    * not run a source sync, reverse ownership, or restore a soft-deleted row; it
@@ -7726,7 +7750,10 @@ export type Mutation = {
    * behind, because other people's ticks point at them.
    */
   purgeDeletedSprayWallPhotos: SprayWallPhotoPurgeResult;
-  /** HTTP cron credentials only. Deletes user_activity_days rows older than 60 days. */
+  /**
+   * HTTP cron credentials only. Deletes user_activity_days rows older than 60 days, which
+   * rowsDeleted counts, and climb_video_watches rows older than 180 days.
+   */
   purgeExpiredUserActivity: UserActivityPurgeResult;
   /**
    * Move a gym's ownership to another account (global admin only) — a sold gym,
@@ -8091,6 +8118,12 @@ export type Mutation = {
   saveAuroraCredential: AuroraCredentialStatus;
   /** Save a new climb for an Aurora-style board. */
   saveClimb: SaveClimbResult;
+  /**
+   * Remember that you watched these, at most 50 at a time. Always true. Videos that you
+   * may not watch, your own and ids that never were are left out without saying so, and
+   * with the history off all of them are.
+   */
+  saveClimbVideoWatches: Scalars['Boolean']['output'];
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
   /**
@@ -8234,6 +8267,8 @@ export type Mutation = {
    * must be `classic` or `aura`.
    */
   setSprayWallRenderSettings: SprayWall;
+  /** Switch the history on or off, and get how it is now. Off also clears it. */
+  setVideoWatchHistory: Scalars['Boolean']['output'];
   /** Setter override: directly set community status for your own climb. */
   setterOverrideCommunityStatus: ClimbCommunityStatus;
   /** Drop the live rung; goes on it stop counting and nothing is live until advanceCompRung. Hosts only. */
@@ -9437,6 +9472,11 @@ export type MutationSaveClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSaveClimbVideoWatchesArgs = {
+  watches: Array<ClimbVideoWatchInput>;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSaveMoonBoardClimbArgs = {
   input: SaveMoonBoardClimbInput;
 };
@@ -9604,6 +9644,11 @@ export type MutationSetSprayWallHiddenArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSetSprayWallRenderSettingsArgs = {
   input: SetSprayWallRenderSettingsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetVideoWatchHistoryArgs = {
+  enabled: Scalars['Boolean']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -12948,6 +12993,8 @@ export type Query = {
   userTicks: Array<Tick>;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
+  /** Whether we remember which videos you watch. On until you switch it off. */
+  videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
   voteSummary: VoteSummary;
 };
@@ -19914,6 +19961,26 @@ export type SetClimbVideoPostingMutationVariables = Exact<{
 }>;
 
 export type SetClimbVideoPostingMutation = { __typename?: 'Mutation'; setClimbVideoPosting: boolean };
+
+export type SaveClimbVideoWatchesMutationVariables = Exact<{
+  watches: Array<ClimbVideoWatchInput> | ClimbVideoWatchInput;
+}>;
+
+export type SaveClimbVideoWatchesMutation = { __typename?: 'Mutation'; saveClimbVideoWatches: boolean };
+
+export type VideoWatchHistoryQueryVariables = Exact<{ [key: string]: never }>;
+
+export type VideoWatchHistoryQuery = { __typename?: 'Query'; videoWatchHistory: boolean };
+
+export type SetVideoWatchHistoryMutationVariables = Exact<{
+  enabled: Scalars['Boolean']['input'];
+}>;
+
+export type SetVideoWatchHistoryMutation = { __typename?: 'Mutation'; setVideoWatchHistory: boolean };
+
+export type ClearClimbVideoWatchesMutationVariables = Exact<{ [key: string]: never }>;
+
+export type ClearClimbVideoWatchesMutation = { __typename?: 'Mutation'; clearClimbVideoWatches: boolean };
 
 export type ClimbVideoAccessQueryVariables = Exact<{ [key: string]: never }>;
 
@@ -28415,6 +28482,109 @@ export const SetClimbVideoPostingDocument = {
     },
   ],
 } as unknown as DocumentNode<SetClimbVideoPostingMutation, SetClimbVideoPostingMutationVariables>;
+export const SaveClimbVideoWatchesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SaveClimbVideoWatches' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'watches' } },
+          type: {
+            kind: 'NonNullType',
+            type: {
+              kind: 'ListType',
+              type: {
+                kind: 'NonNullType',
+                type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoWatchInput' } },
+              },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'saveClimbVideoWatches' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'watches' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'watches' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SaveClimbVideoWatchesMutation, SaveClimbVideoWatchesMutationVariables>;
+export const VideoWatchHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'VideoWatchHistory' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'videoWatchHistory' } }],
+      },
+    },
+  ],
+} as unknown as DocumentNode<VideoWatchHistoryQuery, VideoWatchHistoryQueryVariables>;
+export const SetVideoWatchHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetVideoWatchHistory' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'enabled' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Boolean' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setVideoWatchHistory' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'enabled' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'enabled' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SetVideoWatchHistoryMutation, SetVideoWatchHistoryMutationVariables>;
+export const ClearClimbVideoWatchesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ClearClimbVideoWatches' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'clearClimbVideoWatches' } }],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClearClimbVideoWatchesMutation, ClearClimbVideoWatchesMutationVariables>;
 export const ClimbVideoAccessDocument = {
   kind: 'Document',
   definitions: [

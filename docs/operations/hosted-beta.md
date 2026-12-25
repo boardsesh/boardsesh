@@ -215,7 +215,8 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
 
 **These never ask for a switch**, so they work with everything off: `deleteClimbVideo`, `reportClimbVideo`,
 `appealClimbVideo`, `removeClimbVideoFromWall`, `setClimbVideoBoard`, the admins' queue and its links,
-`acceptClimbVideoRules`, deleting an account and the cleanup job. With watching off, climbers don't see their own videos in a list
+`acceptClimbVideoRules`, the switch for [what a climber watched](#what-a-climber-watched) and clearing it, deleting
+an account and the cleanup job. With watching off, climbers don't see their own videos in a list
 either. They can still delete the ones their phone knows, or delete their account. For any other the rules on www
 say to [write to us](#somebody-asks-us-to-delete-a-video).
 
@@ -352,6 +353,32 @@ When the row of a video goes, `forgetVideo` deletes its likes, its comments, the
 first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
 A like holds the video's row until it is written, so none can land after that. The code is
 `packages/backend/src/services/hosted-beta/likes.ts`.
+
+### What a climber watched
+
+`climb_video_watches` has one row per climber and video, so the feed can show what they haven't seen. It is
+updated and never a log. Nobody but the climber gets to see it, and no count of plays is made from it.
+
+| What | When it is kept |
+|---|---|
+| First and last time they watched it | Always, until they turn it off |
+| Furthest point, time watched, replays, slow motion, opened the climb, put it on the board | Only after an explicit Allow to analytics on their account, for what they watch after it. A "No thanks" clears it in the same transaction |
+
+- **`saveClimbVideoWatches`** takes up to 50 looks and always answers true. What this climber may not watch
+  (`climbVideoWatchableCondition`), their own videos, ids that don't exist and entries that make no sense are left
+  out without a word. The phone sends what it knows; the server decides about the detail.
+- **A phone can send late, twice, or together with another one.** Nothing goes back: not the last time, not the
+  furthest point. Time watched and replays only add up for a look that is later than every one we have, so the same
+  look counts once. What a second phone sends late can be missing from those two sums.
+- **`watchedAt` is the phone's clock.** More than a day ahead becomes now. Older than 180 days is left out.
+- **`setVideoWatchHistory(enabled: false)`** clears everything in the same transaction. `clearClimbVideoWatches`
+  clears and stays on. Both remember when, in `climb_video_watch_settings`, and looks from before that are ignored.
+  So a phone that was offline can't bring back what was cleared. No row there means on.
+- **Rows go** with the account and with the video (foreign keys), and 180 days after they last watched it, with the
+  daily [`purge-user-activity`](../backend/scheduler.md#first-party-active-users).
+
+The rules for adding things up are in `merge-watches.ts`, the rest is in `watches.ts`, both in
+`packages/backend/src/services/hosted-beta/`.
 
 ### Keys
 
@@ -998,7 +1025,7 @@ the submission guides next to them when the forms go out.
 | User Content: Other User Content | Yes, already declared | App Functionality | Reports, notes with a report and requests for another look |
 | Identifiers: User ID | Yes, already declared | App Functionality | Who posted, who reported, who agreed to the rules |
 | Location: Precise Location | Yes, already declared | App Functionality | The file a phone sends can say where it was filmed. We don't read it, and it is deleted within about a week |
-| Usage Data: Product Interaction | No change | | We don't keep who watched which video |
+| Usage Data: Product Interaction | Yes, already declared for analytics. **Add App Functionality** | App Functionality, Analytics | Which videos somebody watched, so the feed can show new ones. How they watched only after they allowed analytics |
 
 **Apple, age rating.** User-Generated Content: **Yes**. Messaging and Chat: no change for videos. Social Media:
 no change for videos, which are shown on a climb and a climber's profile and not in a feed. That answer can put the
@@ -1014,6 +1041,7 @@ assurance.
 | App activity: Other user-generated content | Yes, already declared | No | No | Optional | App functionality. Add: Fraud prevention, security, and compliance |
 | Personal info: User IDs | Yes, already declared | No | No | Required | App functionality, Account management |
 | Location: Precise location | Yes, already declared | No | No | Optional | App functionality |
+| App activity: App interactions | Yes, already declared for analytics | No | No | Optional | Analytics. Add: App functionality, for which videos somebody watched |
 
 - Shared is "No" because Cloudflare works for us as a service provider, and other climbers see a video because
   its climber posts it. Google leaves both out of "shared".
@@ -1128,7 +1156,8 @@ On the native release branch, also run `vp test run --project mobile hosted-beta
 
 `climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
 `climb-video-switches.test.ts` turns every switch on and off, with PostHog down too, and asks each way to a video.
-`climb-video-rules.test.ts` and `climb-video-counts.test.ts` are about the rules and the five counts. The tests of
+`climb-video-rules.test.ts` and `climb-video-counts.test.ts` are about the rules and the five counts.
+`climb-video-watches.test.ts` and `climb-video-watch-history.test.ts` are about what a climber watched. The tests of
 reports, the queue and take-downs are listed in [video-moderation.md](../product/video-moderation.md#where-it-is).
 `hosted-beta-worker-play.test.ts` signs links with the backend's own code and opens them with the
 Worker's. The Worker tests simulate bindings and container transfers. The Python tests exercise

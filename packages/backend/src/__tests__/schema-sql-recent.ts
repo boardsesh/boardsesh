@@ -48,7 +48,7 @@ export const recentMigrationsSQL = `
   ${migration('0387_gym_comps')};
   ${withoutEnumChanges(migration('0388_comp_logbook_ticks'))};
   ${migration('0389_native_climb_grade_totals')};
-  DROP TABLE IF EXISTS climb_video_rules_acceptances, climb_video_notices, climb_video_posting_stops,
+  DROP TABLE IF EXISTS climb_video_watches, climb_video_watch_settings, climb_video_rules_acceptances, climb_video_notices, climb_video_posting_stops,
     climb_video_reports, hosted_beta_videos;
   ${migration('0390_hosted_beta_videos')};
   DROP TABLE IF EXISTS user_blocks;
@@ -59,4 +59,5 @@ export const recentMigrationsSQL = `
   DROP TABLE IF EXISTS climber_reports, beta_link_reports, beta_link_removals;
   ${withoutEnumChanges(migration('0396_climber_and_beta_link_reports'))};
   ${migration('0397_climb_video_board')};
+  ${migration('0399_climb_video_watches')};
 `;

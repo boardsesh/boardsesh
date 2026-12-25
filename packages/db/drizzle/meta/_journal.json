@@ -2794,6 +2794,13 @@
       "when": 1798161883218,
       "tag": "0398_wealthy_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1798170028294,
+      "tag": "0399_climb_video_watches",
+      "breakpoints": true
     }
   ]
 }

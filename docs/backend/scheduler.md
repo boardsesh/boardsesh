@@ -148,7 +148,11 @@ lives in the backend.
   re-run by posting the mutation with `day: "YYYY-MM-DD"` (up to 30 days back;
   [analytics-consent.md](../analytics/analytics-consent.md#first-party-active-users)).
 - `purge-user-activity` (07:30 UTC, after the 07:00 spray-wall purge) deletes
-  rows older than 60 days. Overlap-safe: a second run deletes nothing.
+  rows older than 60 days. The same mutation deletes what climbers watched
+  longer than 180 days ago
+  ([hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched)); the
+  response counts the first kind only, the backend logs the second.
+  Overlap-safe: a second run deletes nothing.
 
 Same failure handling as the other backend jobs: a non-2xx or GraphQL errors
 inside an HTTP 200 fail the run, and only 502/503 is retried once after two

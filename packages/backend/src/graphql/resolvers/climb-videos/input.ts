@@ -1,6 +1,7 @@
 import { normalizeReportNote, reportNoteProblem } from '@boardsesh/directory-moderation';
 import { CLIMB_VIDEO_REPORT_REASONS } from '@boardsesh/db/schema';
 import { z } from 'zod';
+import { MOST_REPLAYS, MOST_WATCHED_MS } from '../../../services/hosted-beta/merge-watches';
 import { MAX_VIDEO_BYTES } from '../../../services/hosted-beta/worker';
 import { BoardNameSchema, ClimbUuidSchema, isBoardAngleSupported } from '../../../validation/schemas';
 
@@ -83,6 +84,50 @@ export const ReportClimbVideoSchema = z
 export const AppealClimbVideoSchema = z
   .object({ id: ClimbVideoIdSchema, note: ReportNoteSchema })
   .refine(({ note }) => reportNoteProblem('appeal', note) === null, 'A note can have 500 characters');
+
+const HowMuch = z
+  .number()
+  .int()
+  .nonnegative()
+  .nullish()
+  .transform((amount) => amount ?? null);
+const DidThat = z
+  .boolean()
+  .nullish()
+  .transform((happened) => happened ?? null);
+
+/** One look at a video. The detail is null when the phone said nothing about how they watched. */
+const ClimbVideoWatchSchema = z
+  .object({
+    id: ClimbVideoIdSchema,
+    watchedAt: z.iso.datetime({ offset: true }),
+    furthestMs: HowMuch,
+    watchedMs: HowMuch,
+    replays: HowMuch,
+    slowedDown: DidThat,
+    openedClimb: DidThat,
+    putOnBoard: DidThat,
+  })
+  .transform(({ id, watchedAt, ...how }) => ({
+    videoId: id,
+    watchedAt: new Date(watchedAt),
+    detail: Object.values(how).every((answer) => answer === null)
+      ? null
+      : {
+          furthestMs: Math.min(how.furthestMs ?? 0, MAX_TRIM_MS),
+          watchedMs: Math.min(how.watchedMs ?? 0, MOST_WATCHED_MS),
+          replays: Math.min(how.replays ?? 0, MOST_REPLAYS),
+          slowedDown: how.slowedDown ?? false,
+          openedClimb: how.openedClimb ?? false,
+          putOnBoard: how.putOnBoard ?? false,
+        },
+  }));
+
+/** One that makes no sense is left out, so the rest is still saved. */
+export const ClimbVideoWatchesSchema = z
+  .array(z.unknown())
+  .max(50, 'At most 50 at a time')
+  .transform((watches) => watches.flatMap((watch) => ClimbVideoWatchSchema.safeParse(watch).data ?? []));
 
 /** What makes it the same video when the phone asks again. The board is none of that. */
 export type PostedClip = Omit<z.infer<typeof PostClimbVideoInputSchema>, 'boardUuid'>;
