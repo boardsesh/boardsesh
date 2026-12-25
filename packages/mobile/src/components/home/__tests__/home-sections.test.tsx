@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { HomeTopSectionId } from '../../../lib/home-sections';
 
 vi.mock('../../live-sessions/LiveSessionsRail', () => ({ LiveSessionsRail: () => null }));
+vi.mock('../FreshBetaGate', () => ({ FreshBetaGate: () => null }));
 vi.mock('../HomeBetaSection', () => ({ HomeBetaSection: () => null }));
 vi.mock('../HomeBoardSection', () => ({ HomeBoardSection: () => null }));
 vi.mock('../HomeClimbLaterSection', () => ({
@@ -31,8 +32,7 @@ it.each<[string, HomeTopSectionId[], string]>([
       cardsReady: true,
       liveBoardUuid: null,
       liveEnabled: false,
-      betaBoardType: null,
-      betaLayoutId: null,
+      betaBoard: null,
       onInvite: () => {},
     }),
   );
