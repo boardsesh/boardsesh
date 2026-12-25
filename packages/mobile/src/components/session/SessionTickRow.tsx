@@ -11,7 +11,7 @@ import { sessionTickToClimb } from '../../lib/session-tick-mapping';
 import { tickToClimb } from '../../lib/tick-to-climb';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { ClimbActionsPressable } from '../climb-actions/ClimbActionsPressable';
-import { ClimbLaterRowBookmark } from '../climb-later/ClimbLaterBookmark';
+import { useRowBookmark } from '../climb-later/ClimbLaterBookmark';
 import { ClimbListItemContent } from '../ClimbListItemContent';
 import { PressableAvatar } from '../PressableAvatar';
 import { gradeBadgeColor } from '../you/profile-chart-colors';
@@ -61,6 +61,14 @@ export const SessionTickRow = memo(function SessionTickRow({
   }, [tick, getClimbActions]);
 
   const saveTarget = useMemo(() => climbLaterTargetOfTick(tick), [tick]);
+  const bookmark = useRowBookmark({
+    target: saveTarget,
+    source: 'session',
+    climbName: tick.climbName,
+    climberId: tick.userId,
+    isMixed: isMultiUser,
+    hasMenu: menuTarget !== null,
+  });
   const climb = sessionTickToClimb(tick);
   // The layout-default fallback memoises internally (static board metadata), so
   // this per-row call is O(1) after the first lookup for the board.
@@ -90,16 +98,7 @@ export const SessionTickRow = memo(function SessionTickRow({
       onPress={handlePress}
       gradeLabel={gradeLabel}
       gradeColor={gradeColor}
-      bookmark={
-        <ClimbLaterRowBookmark
-          target={saveTarget}
-          source="session"
-          climberId={tick.userId}
-          // Your own climbs in a shared session keep the space, so the grades line up.
-          keepsPlace={isMultiUser}
-          spokenName={menuTarget ? undefined : (tick.climbName ?? t('detail.unknownClimb'))}
-        />
-      }
+      bookmark={bookmark}
       avatar={
         <PressableAvatar
           userId={participant?.userId}

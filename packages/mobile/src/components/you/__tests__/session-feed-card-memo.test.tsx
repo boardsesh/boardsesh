@@ -342,4 +342,13 @@ describe('SessionFeedCard Climb later', () => {
   it('has none on a session with nothing sent', () => {
     expect(render(card({ hardestSend: null })).queryByTestId('bookmark')).toBeNull();
   });
+
+  it.each([{ climbName: null }, { climbName: 'Unknown Climb', frames: null }])(
+    'has none on a climb nobody has a name for: %o',
+    (nameless) => {
+      const { container, queryByTestId } = render(card({ hardestSend: { ...tick('c1', 'u1'), ...nameless } }));
+      expect(container.querySelector('[data-climb-actions-body]')).not.toBeNull();
+      expect(queryByTestId('bookmark')).toBeNull();
+    },
+  );
 });

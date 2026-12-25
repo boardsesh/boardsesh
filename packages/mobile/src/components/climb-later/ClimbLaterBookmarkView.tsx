@@ -104,7 +104,8 @@ export function CardClimbWithBookmark({ bookmark, children }: { bookmark: ReactN
 const styles = StyleSheet.create({
   host: { flexDirection: 'row', alignItems: 'stretch', paddingEnd: ROW_EDGE },
   body: { flex: 1, minWidth: 0 },
-  cardClimb: { flexDirection: 'row', alignItems: 'center' },
+  // The gap is what a card's climb reaches past its own edge to highlight a press.
+  cardClimb: { flexDirection: 'row', alignItems: 'center', columnGap: spacing[1] },
   row: {
     width: TOUCH_SIZE,
     minHeight: TOUCH_SIZE,
@@ -115,9 +116,9 @@ const styles = StyleSheet.create({
   card: {
     width: TOUCH_SIZE,
     height: TOUCH_SIZE,
-    // The glyph's edge on the card's own padding, as the grade's was.
-    marginEnd: -(TOUCH_SIZE - GLYPH_SIZE) / 2,
-    alignItems: 'center',
+    // The glyph on the card's own padding, as the grade was. The rest of the
+    // touch area lies inside: a page of a carousel cuts off what sticks out.
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
 });

@@ -23,6 +23,8 @@ type ListRowProps = {
   haptic?: boolean;
   showSeparator?: boolean;
   separatorInset?: number;
+  /** No padding at the end, for a row with a control of its own beside it. */
+  flushEnd?: boolean;
   style?: ViewStyle;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -52,6 +54,7 @@ export function ListRow({
   haptic = true,
   showSeparator = true,
   separatorInset = 16,
+  flushEnd = false,
   style,
   accessibilityLabel,
   accessibilityHint,
@@ -74,7 +77,7 @@ export function ListRow({
 
   const content = (
     <>
-      <View style={styles.row}>
+      <View style={flushEnd ? [styles.row, styles.flushEnd] : styles.row}>
         {leading && <View style={styles.leading}>{leading}</View>}
         <View style={styles.textContainer}>
           <Text variant="body" numberOfLines={1}>
@@ -150,6 +153,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 44,
   },
+  flushEnd: { paddingEnd: 0 },
   leading: {
     marginEnd: 12,
     width: 32,

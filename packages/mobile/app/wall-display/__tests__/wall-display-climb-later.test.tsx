@@ -63,14 +63,24 @@ vi.mock('../../../src/hooks/use-stack-screen-options', () => ({ useStackScreenOp
 vi.mock('../../../src/components/ble/DevicePickerSheetHost', () => ({ DevicePickerSheetHost: () => null }));
 vi.mock('../../../src/components/highlight-share/HighlightShareHost', () => ({ HighlightShareHost: () => null }));
 vi.mock('../../../src/providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: { background: '#000' }, actionColors: {} }),
+  useTheme: () => ({ systemColors: { background: '#000' }, actionColors: {}, brandColors: {} }),
 }));
 
 // What the session row draws. What it gives its menu is its own.
 vi.mock('../../../src/components/session/SessionTickRowView', () => ({
   formatAttemptText: () => null,
-  SessionTickRowView: ({ wrapClimbRow }: { wrapClimbRow: (children: ReactNode, label: string) => ReactNode }) =>
-    wrapClimbRow(null, 'row'),
+  SessionTickRowView: ({
+    wrapClimbRow,
+    bookmark,
+  }: {
+    wrapClimbRow: (children: ReactNode, label: string) => ReactNode;
+    bookmark?: ReactNode;
+  }) => createElement('div', null, wrapClimbRow(null, 'row'), bookmark),
+}));
+vi.mock('../../../src/components/Icon', () => ({ Icon: () => null }));
+vi.mock('../../../src/components/PressableSurface', () => ({
+  PressableSurface: ({ onPress, testID }: { onPress: () => void; testID?: string }) =>
+    createElement('button', { onClick: onPress, 'data-testid': testID }),
 }));
 vi.mock('../../../src/components/ClimbListItemContent', () => ({ ClimbListItemContent: () => null }));
 vi.mock('../../../src/components/PressableAvatar', () => ({ PressableAvatar: () => null }));
@@ -160,6 +170,7 @@ vi.mock('../../../src/providers/toast-provider', () => ({ useToast: () => ({ sho
 import WallDisplayLayout from '../_layout';
 import { ClimbMenusProvider } from '../../../src/components/climb-actions/ClimbActionsMenu';
 import { SessionTickRow } from '../../../src/components/session/SessionTickRow';
+import { resetBookmarkToastsForTests } from '../../../src/lib/climb-later/bookmark-toasts';
 import { startClimbLaterSession } from '../../../src/lib/climb-later/climb-later-session';
 
 const tick = {
@@ -193,6 +204,7 @@ beforeEach(() => {
   mocks.request.mockResolvedValue({});
   mocks.stack = ['(tabs)', 'wall-display'];
   mocks.page = row;
+  resetBookmarkToastsForTests(null);
   end = startClimbLaterSession({ userId: 'viewer', queryClient: new QueryClient(), offlineEnabled: () => false });
   climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
 });
@@ -225,4 +237,26 @@ it('answers the same row in a tab with a toast', async () => {
   await waitFor(() => expect(mocks.showToast).toHaveBeenCalledOnce());
   expect(mocks.showToast.mock.lastCall?.[3]).toMatchObject({ label: 'climbLater.seeList' });
   expect(mocks.announce).not.toHaveBeenCalled();
+});
+
+it('keeps the bookmark quiet there too, and its first three toasts for later', async () => {
+  const bookmark = () => screen.getByTestId('climb-later-bookmark');
+  const { unmount } = render(<WallDisplayLayout />);
+  for (let tap = 0; tap < 4; tap += 1) {
+    fireEvent.click(bookmark());
+    expect(mocks.announce).toHaveBeenLastCalledWith(tap % 2 ? 'climbLater.removedFrom' : 'climbLater.savedTo');
+  }
+  expect(mocks.announce).toHaveBeenCalledTimes(4);
+  expect(mocks.showToast).not.toHaveBeenCalled();
+  unmount();
+
+  mocks.stack = ['(tabs)'];
+  render(row);
+  for (let tap = 0; tap < 6; tap += 1) {
+    fireEvent.click(bookmark());
+  }
+  // Three saves, each with its toast, and each taken off while that toast was up.
+  expect(mocks.showToast.mock.calls.map(([words]) => words as string)).toEqual(
+    Array(3).fill(['climbLater.savedTo', 'climbLater.removedFrom']).flat(),
+  );
 });

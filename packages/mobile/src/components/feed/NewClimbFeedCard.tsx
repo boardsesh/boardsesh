@@ -275,12 +275,12 @@ const ClimbHero = memo(function ClimbHero({
         ) : undefined
       }
       bookmark={
-        saveTarget ? (
+        saveTarget && climb.climbName ? (
           <ClimbLaterCardBookmark
             target={saveTarget}
             source="feed"
             climberId={climb.actorId}
-            climbName={climb.climbName ?? ''}
+            climbName={climb.climbName}
           />
         ) : null
       }

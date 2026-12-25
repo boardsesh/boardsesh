@@ -18,7 +18,7 @@ import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-detail
 import { tickToClimb } from '../../../lib/tick-to-climb';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
 import { useClimbMenu } from '../../climb-actions/ClimbActionsMenu';
-import { ClimbLaterRowBookmark } from '../../climb-later/ClimbLaterBookmark';
+import { useRowBookmark } from '../../climb-later/ClimbLaterBookmark';
 import { RowWithBookmark, rowBodyBeforeBookmark } from '../../climb-later/ClimbLaterBookmarkView';
 import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
@@ -39,6 +39,8 @@ export type LogbookSessionTickRowProps = {
   onDeleteRequest?: (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => void;
   /** Another climber's logbook: each climb can be saved for later. */
   canSaveForLater?: boolean;
+  /** Whose logbook it is. Nobody gets a bookmark on their own, whatever `canSaveForLater` says. */
+  climberId?: string;
 };
 
 export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
@@ -50,6 +52,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   onEdit,
   onDeleteRequest,
   canSaveForLater = false,
+  climberId,
 }: LogbookSessionTickRowProps) {
   const { t, i18n } = useTranslation('you');
   const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
@@ -57,6 +60,14 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
   const menu = useClimbMenu(menuTarget);
   const saveTarget = useMemo(() => climbLaterTargetOfTick(ascent), [ascent]);
+  const bookmark = useRowBookmark({
+    target: saveTarget,
+    source: 'logbook',
+    climbName: ascent.climbName,
+    climberId,
+    isOffered: canSaveForLater,
+    hasMenu: menuTarget !== null,
+  });
   // The climb row shows the climber's grade, else the crowd's.
   const climb = useMemo(
     () => tickToClimb({ ...ascent, difficultyName: ascent.difficultyName ?? ascent.consensusDifficultyName }),
@@ -127,23 +138,13 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     </LogbookSwipeShell>
   );
   const shellWithBookmark = (children: ReactNode, style: StyleProp<ViewStyle>) => (
-    <RowWithBookmark
-      bookmark={
-        <ClimbLaterRowBookmark
-          target={saveTarget}
-          source="logbook"
-          spokenName={menuTarget ? undefined : ascent.climbName}
-        />
-      }
-    >
-      {shell(children, [style, rowBodyBeforeBookmark])}
-    </RowWithBookmark>
+    <RowWithBookmark bookmark={bookmark}>{shell(children, [style, rowBodyBeforeBookmark])}</RowWithBookmark>
   );
 
   return (
     <SessionHistoryRowView
       status={ascent.status}
-      wrap={canSaveForLater ? shellWithBookmark : shell}
+      wrap={bookmark ? shellWithBookmark : shell}
       fallback={{
         title: ascent.climbName,
         subtitle: [boardAngleLabel, ...detailParts].join(' · '),

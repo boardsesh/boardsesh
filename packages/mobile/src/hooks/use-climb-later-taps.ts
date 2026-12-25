@@ -13,7 +13,7 @@ import {
 } from '../lib/climb-later/climb-later-session';
 import { hapticSelection } from '../lib/haptics';
 import type { SmartPlaylistOpenSource } from '../lib/smart-playlists';
-import { isToastInSight } from '../lib/toast-in-sight';
+import { isSessionSummaryOpen, isToastInSight } from '../lib/toast-in-sight';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
 import { useToast } from '../providers/toast-provider';
 import type { ClimbLaterSource } from './use-climb-later';
@@ -27,8 +27,9 @@ export type ClimbLaterTaps = {
   /**
    * Save the climb, or take it off when it is saved, and say so. `quiet` is for
    * a tap over the player or a sheet, where iOS draws a toast behind: a tick in
-   * the hand and a spoken line instead. The Wall display is known here, so its
-   * pages do not have to say so. `climbName` is for a loss that is told later.
+   * the hand and a spoken line instead. The Wall display and the summary after a
+   * session are known here, so the pages opened from them do not have to say
+   * so. `climbName` is for a loss that is told later.
    */
   toggle: (
     target: ClimbLaterTarget,
@@ -38,7 +39,8 @@ export type ClimbLaterTaps = {
   /**
    * The small bookmark on someone's climb. Only the first saves on a phone get
    * a toast; after that the filled bookmark says it. A removal says nothing
-   * more either, unless the toast of its save is still up.
+   * more either, unless the toast of its save is still up. Quiet where
+   * `toggle` is, and no toast is used up there.
    */
   tapBookmark: (target: ClimbLaterTarget, source: ClimbLaterTapSource, climbName?: string) => void;
   /** Take the climb off, with Undo. Never saves it. */
@@ -74,9 +76,13 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
   const navigationRef = useNavigationContainerRef();
 
   return useMemo(() => {
+    const isUnderCover = () =>
+      isWallDisplayOpen() || (navigationRef.isReady() && isSessionSummaryOpen(navigationRef.getRootState()));
+
     // What covers a toast is asked when the reason arrives, not at the tap.
-    const sayWhy = (climbName: string | undefined) => (reason: ClimbLaterFailure) => {
-      const words = reason === 'full' ? t('climbLater.errors.full') : t('climbLater.errors.failed');
+    const sayWhy = (lost: 'save' | 'removal', climbName: string | undefined) => (reason: ClimbLaterFailure) => {
+      const notDone = lost === 'removal' ? t('climbLater.errors.notRemoved') : t('climbLater.errors.failed');
+      const words = reason === 'full' ? t('climbLater.errors.full') : notDone;
       if (navigationRef.isReady() && isToastInSight(navigationRef.getRootState())) {
         showToast(words, 'error');
       } else {
@@ -97,28 +103,28 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
     };
 
     const takeOff: ClimbLaterTaps['takeOff'] = (target, source, climbName) => {
-      const onFailure = sayWhy(climbName);
-      const taken = takeOffClimbLater(target, source, onFailure);
+      const taken = takeOffClimbLater(target, source, sayWhy('removal', climbName));
       if (taken) {
         showToast(t('climbLater.removedFrom'), 'success', undefined, {
           label: t('climbLater.undo'),
-          onPress: () => putOnClimbLater(taken.removed, source, onFailure),
+          onPress: () => putOnClimbLater(taken.removed, source, sayWhy('save', climbName)),
         });
       }
     };
 
     const toggle: ClimbLaterTaps['toggle'] = (target, source, { quiet = false, climbName } = {}) => {
-      const onFailure = sayWhy(climbName);
-      if (quiet || isWallDisplayOpen()) {
+      // The store at the moment of the tap, as in `toggleClimbLater`: a quick
+      // double tap saves and removes.
+      const isSaved = !!climbLaterStore.getSave(target);
+      const onFailure = sayWhy(isSaved ? 'removal' : 'save', climbName);
+      if (quiet || isUnderCover()) {
         const tap = toggleClimbLater(target, source, onFailure);
         if (tap) {
           saySoftly(tap.action);
         }
         return;
       }
-      // The store at the moment of the tap, as in `toggleClimbLater`: a quick
-      // double tap saves and removes.
-      if (climbLaterStore.getSave(target)) {
+      if (isSaved) {
         takeOff(target, source, climbName);
       } else if (toggleClimbLater(target, source, onFailure)) {
         showSaved(target, source);
@@ -126,14 +132,30 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
     };
 
     const tapBookmark: ClimbLaterTaps['tapBookmark'] = (target, source, climbName) => {
-      if (climbLaterStore.getSave(target) && isSavedToastUp(target)) {
+      const isSaved = !!climbLaterStore.getSave(target);
+      if (isUnderCover() || (isSaved && !isSavedToastUp(target))) {
+        toggle(target, source, { quiet: true, climbName });
+        return;
+      }
+      if (isSaved) {
         takeOff(target, source, climbName);
         return;
       }
-      const tap = toggleClimbLater(target, source, sayWhy(climbName));
-      if (tap?.action === 'added' && takeBookmarkToast()) {
+      const toast = takeBookmarkToast();
+      const onFailure = sayWhy('save', climbName);
+      const tap = toggleClimbLater(target, source, (reason) => {
+        // Also hours later, when a full list refuses a save that was queued.
+        toast?.giveBack();
+        onFailure(reason);
+      });
+      if (!tap) {
+        toast?.giveBack();
+        return;
+      }
+      if (toast) {
+        void tap.saved.then((isHeld) => (isHeld ? toast.count() : toast.giveBack()));
         showSaved(target, source);
-      } else if (tap) {
+      } else {
         saySoftly(tap.action);
       }
     };

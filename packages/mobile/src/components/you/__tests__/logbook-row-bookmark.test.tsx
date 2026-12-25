@@ -92,7 +92,7 @@ const ascent = {
 
 const onActivate = vi.fn();
 const onOpenActions = () => ({ climb: {} }) as never;
-type RowOptions = { canSaveForLater?: boolean; onOpenActions?: typeof onOpenActions };
+type RowOptions = { canSaveForLater?: boolean; climberId?: string; onOpenActions?: typeof onOpenActions };
 const surfaces = [
   ['the flat row', (options: RowOptions) => <LogbookRow ascent={ascent} onActivate={onActivate} {...options} />],
   [
@@ -110,16 +110,20 @@ beforeEach(() => {
 
 describe.each(surfaces)('%s', (_name, row) => {
   it('saves the climb as that climber did it, and the menu speaks for the bookmark', () => {
-    const { getByTestId } = render(row({ canSaveForLater: true, onOpenActions }));
+    const { getByTestId } = render(row({ canSaveForLater: true, climberId: 'someone', onOpenActions }));
     expect(bookmarkProps(getByTestId('bookmark'))).toEqual({
       target: { boardType: 'kilter', climbUuid: 'climb-1', angle: 35, isMirror: true },
       source: 'logbook',
+      climbName: 'Left Hand First',
+      climberId: 'someone',
+      isOffered: true,
+      hasMenu: true,
     });
   });
 
   it('gives the bookmark words of its own when the climb has no menu', () => {
     const { getByTestId } = render(row({ canSaveForLater: true }));
-    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ spokenName: 'Left Hand First' });
+    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ hasMenu: false });
   });
 
   it('has the bookmark beside the press area, so a tap on it never opens the climb', () => {
@@ -158,6 +162,7 @@ describe('the lists', () => {
   };
   const inSessions = (viewerIsOwner: boolean, cardPosition: string | null) => {
     const options = {
+      userId: 'someone',
       viewerIsOwner,
       logbookFeed: { listRows: [], viewOptions: {}, sessionIdPages: [], sessionMode: false },
       entryHandlers: { onActivate, onOpenActions },
@@ -174,7 +179,8 @@ describe('the lists', () => {
 
   it.each(lists)("offers it on someone else's logbook and never on your own: %s", (_name, draw) => {
     const { queryByTestId, rerender } = render(draw(false) as ReactElement);
-    expect(queryByTestId('bookmark')).not.toBeNull();
+    // Whose logbook it is goes along: the flag can be wrong while your own profile loads.
+    expect(bookmarkProps(queryByTestId('bookmark') as Element)).toMatchObject({ climberId: 'someone' });
     rerender(draw(true) as ReactElement);
     expect(queryByTestId('press-area')).not.toBeNull();
     expect(queryByTestId('bookmark')).toBeNull();

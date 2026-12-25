@@ -2,7 +2,7 @@
 // The bookmark on someone else's climb, down to the store and the request.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { ADD_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   hapticSelection: vi.fn(),
   track: vi.fn(),
   drawn: [] as string[],
+  /** The pages of the tab that is open. */
+  tab: ['index'],
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
@@ -30,7 +32,14 @@ const router = { push: mocks.push };
 const navigationRef = {
   isReady: () => true,
   getCurrentRoute: () => ({ name: 'index' }),
-  getRootState: () => ({ key: 'app', index: 0, routes: [{ name: '(tabs)' }] }),
+  getRootState: () => {
+    const routes = mocks.tab.map((name) => ({ name }));
+    return {
+      key: 'app',
+      index: 0,
+      routes: [{ name: '(tabs)', state: { key: 'tab', index: routes.length - 1, routes } }],
+    };
+  },
 };
 vi.mock('expo-router', () => ({ useRouter: () => router, useNavigationContainerRef: () => navigationRef }));
 vi.mock('../../../hooks/use-tell', () => ({ useTell: () => vi.fn() }));
@@ -79,13 +88,23 @@ vi.mock('../../PressableSurface', () => ({
 import { resetBookmarkToastsForTests } from '../../../lib/climb-later/bookmark-toasts';
 import { startClimbLaterSession } from '../../../lib/climb-later/climb-later-session';
 import { smartPlaylistHref } from '../../../lib/smart-playlists';
-import { ClimbLaterCardBookmark, ClimbLaterRowBookmark } from '../ClimbLaterBookmark';
+import { useClimbLaterTaps, type ClimbLaterTaps } from '../../../hooks/use-climb-later-taps';
+import { ClimbLaterCardBookmark, useRowBookmark, type RowBookmarkOptions } from '../ClimbLaterBookmark';
 
 const target = (climbUuid: string) => ({ boardType: 'kilter', climbUuid, angle: 35, isMirror: true });
 const ONE = target('one');
-const row = (props: Partial<Parameters<typeof ClimbLaterRowBookmark>[0]> = {}) => (
-  <ClimbLaterRowBookmark target={ONE} source="session" climberId="someone" {...props} />
-);
+/** A row, down to what it puts at its end. */
+function Row(options: Partial<RowBookmarkOptions>) {
+  return useRowBookmark({
+    target: ONE,
+    source: 'session',
+    climberId: 'someone',
+    climbName: 'Left Hand First',
+    hasMenu: true,
+    ...options,
+  });
+}
+const row = (options: Partial<RowBookmarkOptions> = {}) => <Row {...options} />;
 const button = () => screen.getByTestId('climb-later-bookmark');
 const icon = () => button().querySelector('i')?.getAttribute('data-icon');
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -95,6 +114,7 @@ let end: () => void;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.drawn.length = 0;
+  mocks.tab = ['index'];
   mocks.request.mockReset().mockResolvedValue({});
   resetBookmarkToastsForTests(null);
   end = startClimbLaterSession({ userId: 'viewer', queryClient: new QueryClient(), offlineEnabled: () => false });
@@ -102,6 +122,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  cleanup();
   end();
 });
 
@@ -126,11 +147,20 @@ describe('who gets a bookmark', () => {
   it('never draws one on your own climb, and keeps its place only in a mixed list', () => {
     const { container, rerender } = render(row({ climberId: 'viewer' }));
     expect(container.innerHTML).toBe('');
-    rerender(row({ climberId: 'viewer', keepsPlace: true }));
+    rerender(row({ climberId: 'viewer', isMixed: true }));
     expect(screen.queryByTestId('climb-later-bookmark')).toBeNull();
     expect(screen.getByTestId('climb-later-bookmark-space')).toBeDefined();
     rerender(<ClimbLaterCardBookmark target={ONE} source="feed" climberId="viewer" climbName="Left Hand First" />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it.each([
+    ['no name', { climbName: null }],
+    ['nothing to save', { target: null }],
+  ])('leaves the place empty on a climb with %s, which the list could never show', (_name, options) => {
+    render(row(options));
+    expect(screen.queryByTestId('climb-later-bookmark')).toBeNull();
+    expect(screen.getByTestId('climb-later-bookmark-space')).toBeDefined();
   });
 
   it.each([
@@ -141,7 +171,8 @@ describe('who gets a bookmark', () => {
     const { container } = render(
       <>
         {row()}
-        {row({ climberId: 'viewer', keepsPlace: true })}
+        {row({ climberId: 'viewer', isMixed: true })}
+        {row({ target: null })}
         <ClimbLaterCardBookmark target={ONE} source="feed" climberId="someone" climbName="Left Hand First" />
       </>,
     );
@@ -155,7 +186,7 @@ describe('what a tap says', () => {
     render(
       <>
         {uuids.map((uuid) => (
-          <ClimbLaterRowBookmark key={uuid} target={target(uuid)} source="logbook" climberId="someone" />
+          <Row key={uuid} target={target(uuid)} source="logbook" />
         ))}
       </>,
     );
@@ -206,6 +237,63 @@ describe('what a tap says', () => {
   });
 });
 
+describe('the first three toasts', () => {
+  const tapAndSettle = async () => {
+    fireEvent.click(button());
+    await settle();
+  };
+
+  it('are not used up by saves that were lost', async () => {
+    mocks.request.mockRejectedValue(new Error('offline'));
+    render(row());
+    for (let tap = 0; tap < 3; tap += 1) {
+      await tapAndSettle();
+    }
+    mocks.request.mockResolvedValue({});
+    for (let tap = 0; tap < 4; tap += 1) {
+      mocks.showToast.mockClear();
+      vi.setSystemTime(Date.now() + 10_000);
+      await tapAndSettle();
+      expect(climbLaterStore.getSave(ONE)).toBeDefined();
+      expect(toasts()).toEqual(tap < 3 ? ['climbLater.savedTo'] : []);
+      vi.setSystemTime(Date.now() + 10_000);
+      await tapAndSettle();
+    }
+  });
+});
+
+it('is quiet on a page opened from the summary after a session, and keeps the three toasts', () => {
+  mocks.tab = ['index', 'summary', 'users/[userId]/index'];
+  const { rerender } = render(row());
+  for (let tap = 0; tap < 8; tap += 1) {
+    fireEvent.click(button());
+  }
+  expect(mocks.announce).toHaveBeenCalledTimes(8);
+  expect(toasts()).toEqual([]);
+  mocks.tab = ['index'];
+  rerender(row({ target: target('two') }));
+  fireEvent.click(button());
+  expect(toasts()).toEqual(['climbLater.savedTo']);
+});
+
+it('replaces "Saved" from the climb menu when the bookmark takes the climb off', () => {
+  let taps: ClimbLaterTaps | undefined;
+  const Menu = () => {
+    taps = useClimbLaterTaps();
+    return null;
+  };
+  render(
+    <>
+      <Menu />
+      {row()}
+    </>,
+  );
+  act(() => taps?.toggle(ONE, 'climb_menu'));
+  fireEvent.click(button());
+  expect(climbLaterStore.getSave(ONE)).toBeUndefined();
+  expect(toasts()).toEqual(['climbLater.savedTo', 'climbLater.removedFrom']);
+});
+
 describe('a screen reader', () => {
   it("skips the row's bookmark, because the row's menu has the action", () => {
     render(row());
@@ -213,7 +301,7 @@ describe('a screen reader', () => {
   });
 
   it('reads it on a row with no menu, and on a card, with the climb and whether it is saved', () => {
-    const { rerender } = render(row({ spokenName: 'Left Hand First' }));
+    const { rerender } = render(row({ hasMenu: false }));
     expect(button().getAttribute('data-hidden')).toBe('false auto');
     expect(button().getAttribute('aria-label')).toBe('climbLater.title, Left Hand First');
     rerender(<ClimbLaterCardBookmark target={ONE} source="feed" climberId="someone" climbName="Left Hand First" />);
@@ -232,13 +320,7 @@ it('renders again only the bookmarks of the climb that was saved, in a list of 5
   render(
     <>
       {uuids.map((uuid, index) => (
-        <ClimbLaterRowBookmark
-          key={`${uuid}-${index}`}
-          target={target(uuid)}
-          source="session"
-          climberId="someone"
-          spokenName={`${uuid}/${index}`}
-        />
+        <Row key={`${uuid}-${index}`} target={target(uuid)} climbName={`${uuid}/${index}`} hasMenu={false} />
       ))}
     </>,
   );

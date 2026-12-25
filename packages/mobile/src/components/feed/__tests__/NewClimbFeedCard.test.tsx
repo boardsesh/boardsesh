@@ -328,7 +328,7 @@ describe('NewClimbFeedCard Climb later', () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it('has none on a climb with nothing to save', () => {
-    expect(render(<NewClimbFeedCard item={single({ climbUuid: null })} />).queryByTestId('bookmark')).toBeNull();
+  it.each([{ climbUuid: null }, { climbName: null }])('has none on a climb with nothing to save: %o', (missing) => {
+    expect(render(<NewClimbFeedCard item={single(missing)} />).queryByTestId('bookmark')).toBeNull();
   });
 });

@@ -37,9 +37,9 @@ function styleOf(element: Element): Record<string, unknown> {
 
 function applyLayout(node: YogaNode, style: Record<string, unknown>) {
   for (const [key, value] of Object.entries(style)) {
-    const edge = /^(padding|margin)(Top|Bottom|Horizontal|Vertical|Start|End)$/.exec(key);
-    if (edge?.[1] && edge[2]) {
-      const target = EDGES[edge[2]] as Edge;
+    const edge = /^(padding|margin)(Top|Bottom|Horizontal|Vertical|Start|End)?$/.exec(key);
+    if (edge) {
+      const target = edge[2] ? (EDGES[edge[2]] as Edge) : Edge.All;
       if (edge[1] === 'padding') {
         node.setPadding(target, Number(value));
       } else {
@@ -71,13 +71,15 @@ function applyLayout(node: YogaNode, style: Record<string, unknown>) {
       node.setFlexBasis(Number(value));
     } else if (key === 'minWidth') {
       node.setMinWidth(value as number | `${number}%`);
+    } else if (key === 'maxWidth') {
+      node.setMaxWidth(value as number | `${number}%`);
     } else if (key === 'width') {
       node.setWidth(value as number | `${number}%`);
     } else if (key === 'height') {
       node.setHeight(value as number | `${number}%`);
     } else if (key === 'minHeight') {
       node.setMinHeight(value as number | `${number}%`);
-    } else if (LAYOUT_KEY.test(key)) {
+    } else if (LAYOUT_KEY.test(key) && !(key === 'position' && value === 'relative')) {
       throw new Error(`yoga-rendered-layout does not lay out "${key}"`);
     }
   }

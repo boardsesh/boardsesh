@@ -154,6 +154,9 @@ export const SessionTickRowView = memo(function SessionTickRowView({
       title={tick.climbName ?? t('detail.unknownClimb')}
       subtitle={fallbackSubtitle}
       onPress={handlePress}
+      flushEnd={!!bookmark}
+      // Drawn below instead, so it runs under the bookmark as on every other row.
+      showSeparator={!bookmark}
       leading={
         isMultiUser ? (
           avatar
@@ -175,9 +178,12 @@ export const SessionTickRowView = memo(function SessionTickRowView({
     />
   );
   return bookmark ? (
-    <RowWithBookmark bookmark={bookmark} isPlain>
-      {row}
-    </RowWithBookmark>
+    <View>
+      <RowWithBookmark bookmark={bookmark} isPlain>
+        {row}
+      </RowWithBookmark>
+      <View style={[styles.textRowSeparator, { backgroundColor: systemColors.separator }]} />
+    </View>
   ) : (
     row
   );
@@ -207,6 +213,8 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     marginStart: spacing[3] + STATUS_ICON_SIZE + spacing[3],
   },
+  // Where `ListRow` starts its own.
+  textRowSeparator: { height: StyleSheet.hairlineWidth, marginStart: spacing[4] + 48 },
   badge: {
     width: STATUS_ICON_SIZE,
     height: STATUS_ICON_SIZE,

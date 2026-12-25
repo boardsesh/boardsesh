@@ -129,23 +129,28 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
   }),
 }));
 vi.mock('../../../lib/session-tick-mapping', () => ({
-  sessionTickToClimb: () => ({
-    uuid: 'climb-1',
-    name: 'Test Climb',
-    frames: 'some-frames',
-    difficulty: 'V4',
-    ascensionist_count: 10,
-    quality_average: '3.5',
-    setter_username: 'setter',
-    benchmark_difficulty: null,
-    mirrored: false,
-    is_no_match: false,
-  }),
+  sessionTickToClimb: ({ frames }: SessionDetailTick) =>
+    frames
+      ? {
+          uuid: 'climb-1',
+          name: 'Test Climb',
+          frames: 'some-frames',
+          difficulty: 'V4',
+          ascensionist_count: 10,
+          quality_average: '3.5',
+          setter_username: 'setter',
+          benchmark_difficulty: null,
+          mirrored: false,
+          is_no_match: false,
+        }
+      : null,
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticMedium: () => {} }));
 const getClimbActions = vi.hoisted(() => vi.fn((climb: Climb, boardConfig: BoardConfig) => ({ climb, boardConfig })));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ getClimbActions }) }));
-vi.mock('../../../lib/tick-to-climb', () => ({ tickToClimb: () => ({ uuid: 'climb-1' }) }));
+vi.mock('../../../lib/tick-to-climb', () => ({
+  tickToClimb: ({ frames }: SessionDetailTick) => (frames ? { uuid: 'climb-1' } : null),
+}));
 
 import { SessionTickRow } from '../SessionTickRow';
 
@@ -279,11 +284,21 @@ describe('SessionTickRow — Climb later', () => {
     expect(bookmarkProps(getByTestId('bookmark'))).toEqual({
       target: { boardType: 'kilter', climbUuid: 'climb-1', angle: 37, isMirror: true },
       source: 'session',
+      climbName: 'Test Climb',
       climberId: 'user-1',
-      keepsPlace: true,
+      isMixed: true,
+      hasMenu: true,
     });
     rerender(createElement(SessionTickRow, { tick: tick(), isMultiUser: false, onPress: vi.fn() }));
-    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ keepsPlace: false });
+    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ isMixed: false });
+  });
+
+  it('reads the bookmark out on a climb that has no menu', () => {
+    const { getByTestId } = render(
+      createElement(SessionTickRow, { tick: tick({ frames: null }), isMultiUser: false, onPress: vi.fn() }),
+    );
+    expect(getByTestId('list-row')).toBeDefined();
+    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ hasMenu: false });
   });
 
   it('has the bookmark beside its press area, so a tap on it never opens the climb', () => {

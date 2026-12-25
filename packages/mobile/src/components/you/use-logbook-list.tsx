@@ -106,10 +106,11 @@ export function useLogbookList({
           onEdit={viewerIsOwner ? handleEdit : undefined}
           onDeleteRequest={viewerIsOwner ? handleDeleteRequest : undefined}
           canSaveForLater={!viewerIsOwner}
+          climberId={userId}
         />
       );
     },
-    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, viewerIsOwner, fontScale],
+    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, userId, viewerIsOwner, fontScale],
   );
 
   const { filters, sort, name } = logbookFilters;

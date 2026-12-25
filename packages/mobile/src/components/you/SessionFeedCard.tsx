@@ -220,12 +220,12 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       hero={
         <CardClimbWithBookmark
           bookmark={
-            heroTick && saveTarget ? (
+            heroTick?.climbName && saveTarget ? (
               <ClimbLaterCardBookmark
                 target={saveTarget}
                 source="feed"
                 climberId={heroTick.userId}
-                climbName={heroTick.climbName ?? t('sessionFeedCard.unknownClimb')}
+                climbName={heroTick.climbName}
               />
             ) : null
           }
