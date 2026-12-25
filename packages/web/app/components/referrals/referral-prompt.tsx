@@ -13,16 +13,18 @@ import { clearInvitation, readInvitation } from '@/app/lib/referral-invitation';
 
 const Invitation = dynamic(() => import('./referral-invitation'), { ssr: false });
 
-/** Only mount the prompt on regular pages. Settings has its own manual entry. */
+/**
+ * Pages that ask for one thing of their own. Settings has its own manual entry. A link from an
+ * email shows an auth page under its `/api/links/auth/...` address.
+ */
+const PAGES_WITHOUT_PROMPT = /^\/(?:auth|admin|oauth|settings|api\/links)(?:\/|$)/;
+
+/** Only mount the prompt on regular pages. */
 export default function ReferralPrompt({ settings = false }: { settings?: boolean }) {
   const pathname = usePathname();
   const { data: session, status } = useBrowserSession();
   const { strippedPath } = detectLocale(pathname ?? '/');
-  if (
-    status !== 'authenticated' ||
-    !session?.user.id ||
-    (!settings && /^\/(?:auth|admin|oauth|settings)(?:\/|$)/.test(strippedPath))
-  ) {
+  if (status !== 'authenticated' || !session?.user.id || (!settings && PAGES_WITHOUT_PROMPT.test(strippedPath))) {
     return null;
   }
   const owner = JSON.stringify([session.user.id, session.authSessionId]);
