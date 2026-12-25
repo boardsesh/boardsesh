@@ -65,7 +65,7 @@ export const VideoReviewCard = memo(function VideoReviewCard({
   const secondary = systemColors.secondaryLabel;
 
   return (
-    <ReviewCard state={state} isWorking={isWorking} choices={choices}>
+    <ReviewCard readAs={`${video.id}:${item.revision}`} state={state} isWorking={isWorking} choices={choices}>
       <View style={styles.top}>
         <HostedVideoCard video={shown} on={{ page: 'climb', angle: video.angle }} onOpen={() => onWatch(item)} />
         <View style={styles.about}>

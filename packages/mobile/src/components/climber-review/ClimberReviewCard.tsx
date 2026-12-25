@@ -62,7 +62,7 @@ export const ClimberReviewCard = memo(function ClimberReviewCard({
   );
 
   return (
-    <ReviewCard state={state} isWorking={isWorking} choices={choices}>
+    <ReviewCard readAs={`${climber.id}:${item.upTo}`} state={state} isWorking={isWorking} choices={choices}>
       <ReviewedClimber
         climber={climber}
         waitingReports={waitingReports}

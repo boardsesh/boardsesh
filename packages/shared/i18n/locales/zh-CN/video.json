@@ -601,9 +601,9 @@
       "on": {
         "climb_video": "在视频下",
         "climb": "在线路下",
-        "tick": "在完攀记录下",
+        "tick": "在攀爬记录下",
         "session": "在攀爬活动下",
-        "playlist_climb": "在线路合集下",
+        "playlist_climb": "在线路清单下",
         "board": "在训练板下",
         "gym": "在岩馆下",
         "proposal": "在提议下",

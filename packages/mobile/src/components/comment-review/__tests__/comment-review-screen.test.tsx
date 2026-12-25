@@ -108,7 +108,16 @@ vi.mock('../../you/CommentSheet', () => ({
 }));
 
 import { commentReport, commentReviewItem } from '../../../dev/fixtures/comment-reviews';
-import { onItsWay, pageOf, refused, settled, sheet, tap, text } from '../../moderation/__tests__/queue-on-screen';
+import {
+  decideOn,
+  onItsWay,
+  pageOf,
+  refused,
+  settled,
+  sheet,
+  tap,
+  text,
+} from '../../moderation/__tests__/queue-on-screen';
 import { CommentReviewScreen } from '../CommentReviewScreen';
 
 let client = new QueryClient();
@@ -424,5 +433,45 @@ describe('whoever wrote it', () => {
     expect(server.setClimbVideoPosting).toHaveBeenCalledWith({ userId: 'morgan', allowed: false });
     expect(text().match(/Morgan can’t post videos or comment on them/g)).toHaveLength(2);
     expect(text()).not.toContain('Kai can’t post');
+  });
+});
+
+describe('while something is being saved', () => {
+  const kai = { commentUuid: 'two', author: { id: 'kai', displayName: 'Kai' } };
+  /** For each card, whether its choices can be picked: Remove, Keep, and Stop posting. */
+  const canPick = () =>
+    screen
+      .getAllByRole('group', { name: 'Decide' })
+      .map((menu) => within(menu).getAllByRole<HTMLButtonElement>('button'))
+      .map((buttons) => buttons.map(({ disabled }) => !disabled));
+
+  it('nothing else can be decided on that comment, and all of it on another', async () => {
+    const decision = onItsWay<boolean>();
+    server.resolveCommentReports.mockReturnValue(decision.answer);
+    await open({}, kai);
+    await decideOn(0, 'Keep');
+    expect(canPick()).toEqual([
+      [false, false, false],
+      [true, true, true],
+    ]);
+    await decision.arrive(true);
+    expect(canPick()).toEqual([[true, true, true]]);
+  });
+
+  it('one climber at a time is stopped, and the other’s comment can be decided on meanwhile', async () => {
+    const stop = onItsWay<boolean>();
+    server.setClimbVideoPosting.mockReturnValue(stop.answer);
+    await open({}, kai);
+    await tap('Stop Morgan posting');
+    expect(canPick()).toEqual([
+      [false, false, false],
+      [true, true, false],
+    ]);
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    await stop.arrive(true);
+    expect(canPick()).toEqual([
+      [true, true, true],
+      [true, true, true],
+    ]);
   });
 });
