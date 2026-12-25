@@ -24,7 +24,6 @@ import {
   toClimbLogBase,
 } from './climb-log-query';
 import { FollowingAscentsFeedInputSchema, FollowingClimbAscentsInputSchema } from '../../../validation/schemas';
-import { logger } from '../../../utils/logger';
 
 export const socialFeedQueries = {
   /**
@@ -473,7 +472,6 @@ export const socialFeedQueries = {
         climbUuid: validatedInput.climbUuid,
         failed: true,
       });
-      logger.error('[followingClimbAscents] DB error:', err);
       throw err;
     }
   },

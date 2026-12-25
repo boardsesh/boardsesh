@@ -381,6 +381,39 @@ claim. Deletions are not logged here. The web logs
 sign-in read of the generation fails; that sign-in is stamped 0 and, for a
 climber whose generation has moved, answered 401 before any cookie is sent.
 
+**A web sign-in that could not be finished.** A password sign-in answers 503 with
+the code word `AuthBackendUnavailable`, in legacy mode as in staged mode, and keeps
+the login the browser already has. It does so when the password can't be checked and
+when the login, the new one or the one the browser has, can't be confirmed. A Google
+or Apple sign-in ends on a page with a code word too: ours, or the one of the app or
+the partner sign-in it started from. In staged mode one that fails the last check
+(`provider_admission`) can end on our own error page, also when it began in the app or
+on a partner page. The web logs `auth_sign_in_unavailable` with the step:
+
+- In both modes: `password`, `password_admission`, `provider_account` and
+  `provider_admission`. An `_admission` step is the check that the backend accepts the
+  login.
+- In legacy mode only: `password_email`, `provider_email` and `native_oauth`.
+- In staged mode only: `provider_start`. There `password`, `provider_start` and
+  `provider_account` are calls to the backend that got no valid answer.
+
+Each step that fails writes its own line. Its `reason` is the SQLSTATE of the failed
+query or else the name of the error's class. A line without one is a plain `Error`,
+such as a lost connection, or an `_admission` step. Nothing else of the error is
+logged, and what NextAuth itself logs about such a step holds the code word.
+
+A Google or Apple sign-in goes on when a new climber's profile can't be written
+(`auth_profile_create_unavailable`). While `ACCOUNT_EMAIL_VERIFICATION` is `legacy` it
+also goes on when the address can't be marked as verified
+(`auth_email_verified_write_unavailable`). In the other modes that write is part of the
+sign-in, which then ends with the step `provider_account`.
+
+The `error` on the address NextAuth sends the browser to (`/api/auth/error`,
+`/api/auth/signin`, `/auth/login` or `/auth/error`) is one word of letters:
+`auth-error-code.ts` swaps anything else for `AuthBackendUnavailable` and logs
+`auth_error_code_replaced`. So name a new code for these addresses in one word, and
+add it to the list in its test. The `error` field of a JSON answer has no such rule.
+
 With no cutoff rows, which is production until a staged writer mode is on, every
 generation is 0 and every existing credential matches, so nobody is denied. Once
 any cutoff row exists, this build is the rollback floor

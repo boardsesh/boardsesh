@@ -4,7 +4,11 @@ import { getToken } from 'next-auth/jwt';
 import { admitPresentedWebCredential, CredentialAuthorityUnavailable } from './credential-admission.server';
 import { capturePresentedWebCredential } from './admitted-session.server';
 import { CREDENTIAL_AUTHORITY_HEADER, unavailableCredentialResponse } from './credential-admission-response.server';
+import { expoReturnUrlOf, redirectExpoOAuthResponse, type ExpoWebOAuthProvider } from './expo-web-oauth-return';
+import { unavailablePasswordAuthResponse } from './password-command-auth.server';
 import { isSecureCookieContext, sessionCookieNameCandidates } from './secure-cookies';
+import { reportSignInUnavailable } from './sign-in-check.server';
+import { unavailableProviderAuthResponse } from './web-oauth-request.server';
 import { responseClearsNextAuthSession } from './web-signout-command.server';
 
 type AuthRouteContext = { params: Promise<{ nextauth: string[] }> };
@@ -17,6 +21,22 @@ function deniedAuthResponse(action: string): Response {
     status: action === 'session' ? 200 : 401,
     headers: { 'Cache-Control': 'private, no-store', [CREDENTIAL_AUTHORITY_HEADER]: 'denied' },
   });
+}
+
+/**
+ * The browser itself goes to a Google or Apple callback, so it needs a page, not
+ * JSON. `withheld` is the answer we do not publish: it names the app's page when
+ * the sign-in started there. The route sends a partner sign-in back itself.
+ */
+function unavailableProviderCallback(
+  request: NextRequest,
+  provider: ExpoWebOAuthProvider,
+  withheld: Response | undefined,
+): Response {
+  reportSignInUnavailable('provider_admission');
+  const response = unavailableProviderAuthResponse(request, false, provider);
+  const appUrl = withheld && expoReturnUrlOf(withheld, provider, request.nextUrl.origin);
+  return appUrl ? redirectExpoOAuthResponse(response, request, null, appUrl) : response;
 }
 
 /** Reconstruct the handler's fresh cookies with the public NextAuth codec. */
@@ -76,7 +96,8 @@ export async function withAuthResponseAdmission(
   context: AuthRouteContext,
   invoke: (completeSignOut: SignOutCompletion) => Promise<Response>,
 ): Promise<Response> {
-  const [action] = (await context.params).nextauth;
+  const [action, provider] = (await context.params).nextauth;
+  let withheld: Response | undefined;
   // Clearing a cookie needs no proof the account still exists, so an outage must
   // not stop a climber signing out. A known denial still answers as before.
   const isDenied = async (credential: string): Promise<boolean> => {
@@ -109,6 +130,7 @@ export async function withAuthResponseAdmission(
       }
       acknowledgedSignOutResponse = completedResponse;
     });
+    withheld = response;
     const produced = await emittedCredentials(response, request.url);
     if (produced.length > 0) {
       let admittedUserId: string | undefined;
@@ -136,6 +158,14 @@ export async function withAuthResponseAdmission(
     return response;
   } catch (error) {
     if (error instanceof CredentialAuthorityUnavailable) {
+      // A sign-in form reads the code word on the `url` of the answer.
+      if (request.method === 'POST' && action === 'callback' && provider === 'credentials') {
+        reportSignInUnavailable('password_admission');
+        return unavailablePasswordAuthResponse(request.url);
+      }
+      if (action === 'callback' && (provider === 'google' || provider === 'apple')) {
+        return unavailableProviderCallback(request, provider, withheld);
+      }
       return unavailableCredentialResponse();
     }
     throw error;

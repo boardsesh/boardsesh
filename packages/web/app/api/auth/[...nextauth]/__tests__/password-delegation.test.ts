@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { NextRequest } from 'next/server';
 import { decode } from 'next-auth/jwt';
 vi.mock('server-only', () => ({}));
@@ -12,6 +12,7 @@ vi.mock('@/app/lib/auth/auth-options', async () => {
     authOptions: {
       secret: 'owned-nextauth-fixture-secret',
       session: { strategy: 'jwt' },
+      pages: { error: '/auth/error' },
       providers: [CredentialsProvider({ credentials: { email: {}, password: {} }, authorize: legacyAuthorize })],
       callbacks: { signIn: legacySignIn },
       logger: { error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -397,6 +398,54 @@ describe('public NextAuth App Router password delegation', () => {
     expect((await unproven()).status).toBe(429);
     expect(legacyAuthorize).toHaveBeenCalledTimes(10);
     warn.mockRestore();
+  });
+  describe('what a legacy sign-in answers', () => {
+    let warn: MockInstance<typeof console.warn>;
+    beforeEach(() => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+      legacyAuthorize.mockResolvedValue({ id: 'legacy-user', email: 'legacy@example.com' });
+      legacySignIn.mockResolvedValue(true);
+    });
+    afterEach(() => warn.mockRestore());
+
+    it.each([
+      ['password', legacyAuthorize],
+      ['password_email', legacySignIn],
+    ])('says it could not finish when the %s step can not be made', async (step, check) => {
+      remember(await passwordFromVisitor());
+      const previous = cookies.get('next-auth.session-token');
+      check.mockRejectedValue(new Error('No connection to the test database'));
+
+      const response = await passwordFromVisitor();
+
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ url: `${baseUrl}/auth/error?error=AuthBackendUnavailable` });
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(cookies.get('next-auth.session-token')).toBe(previous);
+      expect(warn.mock.calls).toEqual([[JSON.stringify({ event: 'auth_sign_in_unavailable', step })]]);
+    });
+
+    it('keeps the answers to a wrong password and to an email that is not verified', async () => {
+      legacyAuthorize.mockResolvedValue(null);
+      const wrong = await passwordFromVisitor();
+      expect(wrong.status).toBe(401);
+      expect(await wrong.text()).toBe(
+        `{"url":"${baseUrl}/api/auth/error?error=CredentialsSignin&provider=credentials"}`,
+      );
+
+      legacyAuthorize.mockResolvedValue({ id: 'legacy-user', email: 'legacy@example.com' });
+      legacySignIn.mockResolvedValue(`${baseUrl}/auth/verify-request?error=EmailNotVerified`);
+      const unverified = await passwordFromVisitor();
+      expect(unverified.status).toBe(200);
+      expect(await unverified.text()).toBe(`{"url":"${baseUrl}/auth/verify-request?error=EmailNotVerified"}`);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('names an error in a code word on the way to the error page', async () => {
+      const response = await invoke('error?error=Pick%20a%20gym%20first', undefined, ['error']);
+      expect(response.headers.get('Location')).toBe('/auth/error?error=AuthBackendUnavailable');
+    });
   });
   it('uses the exact original credentials path in legacy mode without RPC configuration', async () => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');

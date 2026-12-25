@@ -313,7 +313,7 @@ The web writes these identity tables today; on `boardsesh_web` each fails with
 | `api/internal/set-password/route.ts` | 111, 120 | insert `user_credentials`, verify `users` |
 | `lib/auth/auth-options.ts` | 146 | the `native-oauth` provider inserts a transfer token's single-use marker into `verificationTokens`; on `boardsesh_web` that sign-in is refused |
 | `lib/auth/auth-options.ts` | 270 | `DrizzleAdapter` creates and updates `users` and `accounts` on OAuth sign-in |
-| `lib/auth/auth-options.ts` | 424 | sign-in callback sets `users.emailVerified`; its failure is swallowed, so it would stop silently |
+| `lib/auth/provider-account.server.ts` | 26 | sign-in callback sets `users.emailVerified` while `ACCOUNT_EMAIL_VERIFICATION` is `legacy`; the sign-in goes on when it fails, with one `auth_email_verified_write_unavailable` line |
 
 How the URL is chosen. The web builds its shared pool in
 `packages/web/app/lib/db/db.ts`, which calls `applyWebDatabaseUrl()` from

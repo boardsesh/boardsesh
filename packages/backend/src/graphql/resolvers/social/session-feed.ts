@@ -471,7 +471,7 @@ export async function getSessionFeed(
       `),
     );
   } catch (err) {
-    logger.error('[sessionGroupedFeed] SQL error:', err);
+    logger.error('[sessionGroupedFeed] The query failed'); // mask-error.ts reports the error itself.
     throw err;
   }
 

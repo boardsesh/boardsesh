@@ -151,6 +151,18 @@ export function validatedExpoReturnUrl(
   return returnUrl.toString();
 }
 
+/** Where in the app an answer sends the browser, without the error it may name, or null when it goes elsewhere. */
+export function expoReturnUrlOf(response: Response, provider: ExpoWebOAuthProvider, authOrigin: string): string | null {
+  let destination: URL;
+  try {
+    destination = new URL(response.headers.get('Location') ?? '');
+  } catch {
+    return null;
+  }
+  destination.searchParams.delete(RETURN_ERROR_PARAM);
+  return validatedExpoReturnUrl(destination.href, provider, authOrigin);
+}
+
 function cookieAttributes(request: NextRequest, maxAge: number): string {
   const secure = request.nextUrl.protocol === 'https:';
   return [

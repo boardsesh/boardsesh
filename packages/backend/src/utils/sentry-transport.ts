@@ -1,6 +1,7 @@
 import TransportStream from 'winston-transport';
 import * as Sentry from '@sentry/node';
 import { isProductionSentryEnvironment } from '@boardsesh/db/client/config';
+import { markErrorReported } from './sentry-dedupe';
 
 // Mirrors the `Sentry.init({ enabled })` gate in instrument.ts: forward error
 // logs only from the production environment. An explicit non-'production'
@@ -124,6 +125,8 @@ export class SentryWinstonTransport extends TransportStream {
           ...(typeof typedInfo.instanceId === 'string' ? { instanceId: typedInfo.instanceId } : {}),
         },
       });
+      // Code that logs an error and throws it on hands it to a later handler.
+      markErrorReported(errorInstance);
     } catch {
       // A failure inside the Sentry SDK must never break the logger pipeline.
     }

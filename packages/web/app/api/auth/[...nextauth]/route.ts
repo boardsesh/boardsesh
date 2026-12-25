@@ -8,6 +8,7 @@ import { getToken } from 'next-auth/jwt';
 import { NextRequest, NextResponse } from 'next/server';
 import { responseSetsBrowserLoginCookie } from '@/app/lib/auth/browser-session.server';
 import { createDeviceTokenAuthRequest } from '@/app/lib/auth/device-token-request.server';
+import { withAuthErrorCode } from '@/app/lib/auth/auth-error-code';
 import { authOptions } from '@/app/lib/auth/auth-options';
 import { withWebOAuthIdentity } from '@/app/lib/auth/web-oauth-request.server';
 import { unavailableCredentialResponse } from '@/app/lib/auth/credential-admission-response.server';
@@ -411,7 +412,10 @@ async function composedAuth(
   ) {
     return unavailableCredentialResponse();
   }
-  return withPartnerSignInFailureReturn(request, await routeAuth(request, context), startCallbackUrl);
+  return withAuthErrorCode(
+    request,
+    await withPartnerSignInFailureReturn(request, await routeAuth(request, context), startCallbackUrl),
+  );
 }
 
 // A failed social sign-in that started on the partner sign-in page goes back
