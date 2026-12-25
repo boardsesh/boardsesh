@@ -33,16 +33,20 @@ type LocalFile = 'plays' | 'broke' | 'unused';
 /**
  * Where a video plays from. The climber's own comes from this phone until it is live, and stays there
  * for as long as they are watching it. The rest streams, also one that was taken down: its own climber can
- * still see what it is about.
+ * still see what it is about. While it is not wanted there are no links, and nobody asks for any.
  */
-export function useWatchSource(video: ShownVideo, askForLinks?: AskForLinks): WatchSource {
+export function useWatchSource(video: ShownVideo, isWanted: boolean, askForLinks: AskForLinks): WatchSource {
   const { id, post, seconds } = video;
   const canStream = isOnServer(video);
   const [local, setLocal] = useState<LocalFile>(post && !canStream ? 'plays' : 'unused');
   const [tries, setTries] = useState(0);
   // The queue clears the file a while after the video went live. Then the server has it.
   const isLocal = post !== null && (local === 'plays' || (local === 'broke' && !canStream));
-  const { links, serial, problem, onBroke, tryAgain } = useVideoLinks(id, canStream && !isLocal, askForLinks);
+  const { links, serial, problem, onBroke, tryAgain } = useVideoLinks(
+    id,
+    isWanted && canStream && !isLocal,
+    askForLinks,
+  );
 
   const breakLocal = useCallback(() => setLocal('broke'), []);
   const retryLocal = useCallback(() => {

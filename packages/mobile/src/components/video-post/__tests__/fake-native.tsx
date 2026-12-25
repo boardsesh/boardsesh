@@ -11,6 +11,7 @@ type AppStateListener = (state: AppPhase) => void;
 export const native = {
   os: 'ios' as 'ios' | 'android',
   fontScale: 1,
+  window: { width: 400, height: 800 },
   said: [] as string[],
   appState: new Set<AppStateListener>(),
   appIs: 'active' as AppPhase,
@@ -18,7 +19,14 @@ export const native = {
 };
 
 export function resetNative() {
-  Object.assign(native, { os: 'ios', fontScale: 1, said: [], back: [], appIs: 'active' });
+  Object.assign(native, {
+    os: 'ios',
+    fontScale: 1,
+    window: { width: 400, height: 800 },
+    said: [],
+    back: [],
+    appIs: 'active',
+  });
   native.appState.clear();
 }
 export const appGoes = (state: AppPhase) =>
@@ -47,6 +55,7 @@ type BoxProps = {
   accessibilityLabel?: string;
   accessibilityValue?: { text: string };
   accessibilityActions?: readonly { name: string; label?: string }[];
+  accessibilityElementsHidden?: boolean;
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   onLayout?: (event: unknown) => void;
 };
@@ -62,6 +71,7 @@ export function Box({
   accessibilityLabel,
   accessibilityValue,
   accessibilityActions = [],
+  accessibilityElementsHidden,
   onAccessibilityAction,
   onLayout,
 }: BoxProps) {
@@ -76,6 +86,7 @@ export function Box({
       data-role={accessibilityRole}
       aria-label={accessibilityLabel}
       data-value={accessibilityValue?.text}
+      aria-hidden={accessibilityElementsHidden || undefined}
     >
       {children}
       {onAccessibilityAction ? (
@@ -191,7 +202,7 @@ export const reactNative = {
     hairlineWidth: 1,
   },
   TextInput: Field,
-  useWindowDimensions: () => ({ width: 400, height: 800, fontScale: native.fontScale }),
+  useWindowDimensions: () => ({ ...native.window, fontScale: native.fontScale }),
   View: Box,
 };
 

@@ -5,7 +5,7 @@ import { SEEK_EVERY_MS } from '../video-compare/use-scrub';
 
 const HOLD_MS = 300;
 /** A finger that moved this far is not tapping or holding any more. */
-const MOVED = 10;
+export const MOVED = 10;
 /** A thumb that rests on the glass for a few seconds rolls about, and that must not end the hold. */
 const HOLD_DRIFT = 60;
 /** The edges belong to the phone's own gestures. */

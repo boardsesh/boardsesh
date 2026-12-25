@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -24,6 +24,9 @@ export type StageNotice =
 
 export type WatchStill = Pick<ImageProps, 'source' | 'cachePolicy'>;
 
+/** What a screen reader has for a swipe. Null at the ends. */
+export type PageTurns = { onNext: (() => void) | null; onPrevious: (() => void) | null };
+
 type WatchStageProps = {
   /** What it is, for a screen reader: whose video. */
   label: string;
@@ -38,21 +41,40 @@ type WatchStageProps = {
   gesture: ReturnType<typeof usePageGestures>;
   /** The one thing a screen reader can do with the video itself. Null while there is nothing to play. */
   tap: { hint: string; run: () => void } | null;
+  /** What a page out of sight has to say waits until they are there. */
+  isActive: boolean;
+  turns?: PageTurns;
 };
 
-const ACTIVATE = [{ name: 'activate' }];
-
 /** The room for the video. Session replay never sees what is in here. */
-export function WatchStage({ label, room, frame, children, still, notice, gesture, tap }: WatchStageProps) {
+export function WatchStage({
+  label,
+  room,
+  frame,
+  children,
+  still,
+  notice,
+  gesture,
+  tap,
+  isActive,
+  turns,
+}: WatchStageProps) {
   const { t } = useTranslation('video');
   const says = typeof notice === 'string' ? null : notice;
   // It comes up long after the screen was read, and nothing else tells a screen reader the wait is over.
   const news = says && !says.isReadOut ? says.words : null;
   useEffect(() => {
-    if (news) {
+    if (news && isActive) {
       announceQueued(news);
     }
-  }, [news]);
+  }, [news, isActive]);
+  const actions = [
+    { name: 'activate', run: tap?.run },
+    { name: 'next', label: t('pager.next'), run: turns?.onNext },
+    { name: 'previous', label: t('pager.previous'), run: turns?.onPrevious },
+  ].filter(({ run }) => run);
+  const act = ({ nativeEvent }: AccessibilityActionEvent) =>
+    actions.find(({ name }) => name === nativeEvent.actionName)?.run?.();
   return (
     <PostHogMaskView style={[styles.stage, room]}>
       <GestureDetector gesture={gesture}>
@@ -62,8 +84,8 @@ export function WatchStage({ label, room, frame, children, still, notice, gestur
           accessibilityRole={tap ? 'button' : 'image'}
           accessibilityLabel={label}
           accessibilityHint={tap?.hint}
-          accessibilityActions={tap ? ACTIVATE : undefined}
-          onAccessibilityAction={tap?.run}
+          accessibilityActions={actions}
+          onAccessibilityAction={actions.length > 0 ? act : undefined}
           testID="watch-stage"
         >
           <View style={[styles.frame, frame]}>

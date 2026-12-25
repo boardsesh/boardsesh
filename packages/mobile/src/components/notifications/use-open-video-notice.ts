@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { GroupedNotification } from '@boardsesh/shared-schema';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
+import { goneVideos } from '../../lib/climb-videos/gone-videos';
+import { mergeVideos, videosOf } from '../../lib/climb-videos/merge-videos';
 import { shownRow } from '../../lib/climb-videos/shown-video';
 import { climbVideosKey } from '../../lib/climb-videos/video-lists';
 import { reportHandledError } from '../../lib/error-reporting';
@@ -69,7 +71,11 @@ export function useOpenVideoNotice(): (notification: GroupedNotification, isSupe
       }
       client.setQueryData(climbVideosKey(account, boardType, climbUuid), rows);
       if (row) {
-        openVideo({ video: shownRow(row), whyFirst: true });
+        const video = shownRow(row);
+        // The rest of the climb's videos, the way its own page has them.
+        const items = mergeVideos({ posts: [], rows, gone: goneVideos.get(), links: [], linkKey: () => '' });
+        const from = { kind: 'climb', boardName: boardType, uuid: climbUuid, name: video.climb.name } as const;
+        openVideo({ video, list: { videos: videosOf(items), from }, whyFirst: true });
       } else if (isKnown) {
         say(t('explain.videoGoneTitle'), t('explain.videoGoneBody'));
       } else {

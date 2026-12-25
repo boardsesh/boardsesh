@@ -420,6 +420,20 @@
     "notSaved": "Ça n’a pas été enregistré. Réessaie.",
     "change": "Changer de board"
   },
+  "pager": {
+    "next": "Vidéo suivante",
+    "previous": "Vidéo précédente",
+    "position": "Vidéo {{number}} sur {{total}}",
+    "number": "Vidéo {{number}}",
+    "endOfClimb": "C’est tout pour les vidéos de {{climb}}",
+    "endOfClimber": "C’est tout pour les vidéos de {{name}}",
+    "endOfYours": "C’est tout pour tes vidéos",
+    "endOfTheirs": "C’est tout pour ses vidéos",
+    "moreOn_one": "{{count}} de plus sur {{where}}",
+    "moreOn_other": "{{count}} de plus sur {{where}}",
+    "both": "Instagram et TikTok",
+    "failed": "Le reste des vidéos ne s’est pas chargé."
+  },
   "settings": {
     "title": "Vidéos",
     "offer": "Comparer les essais dans le Carnet",

@@ -1,9 +1,12 @@
 import type { ComponentProps, ReactNode } from 'react';
+import type { BetaLink } from '@boardsesh/shared-schema';
+import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
+import { VideoPostingContext, type VideoPosting } from '../../video-post/video-posting';
 import type { PageParts } from '../FeedPage';
 import type { PageScrubber } from '../PageScrubber';
 
@@ -26,8 +29,17 @@ const untouched = () => ({
   posts: [] as PostView[],
   rows: [] as ClimbVideo[],
   askedForRows: [] as boolean[],
-  links: async (): Promise<unknown> => null,
+  /** Where a video plays from. */
+  links: async (_id: string): Promise<unknown> => null,
   linksAsked: 0,
+  /** The climb's own list, and how it stands. */
+  climbList: { items: [] as VideoCardItem<BetaLink>[], isKnown: true, isError: false, isRefetching: false },
+  /** A climber's, a page at a time. */
+  climberList: { rows: [] as ClimbVideo[], isKnown: true, hasMore: false, isLoadingMore: false, isError: false },
+  /** Null for whoever can't post a video. */
+  posting: null as VideoPosting | null,
+  /** Whether a link opens over there. */
+  linkOpens: true,
   deleted: [] as string[],
   remove: async () => true as unknown,
   done: [] as string[],
@@ -62,6 +74,16 @@ const untouched = () => ({
 export const app = untouched();
 export const resetApp = () => void Object.assign(app, untouched());
 
+const NOBODY: ReadonlySet<string> = new Set();
+/** The same function for the same list, as in the app. */
+const asksMore = new Map<string, () => void>();
+const moreOf = (userId: string, limit?: number) => {
+  const key = `${userId}, ${limit}`;
+  const ask = asksMore.get(key) ?? (() => void app.done.push(`more of ${key}`));
+  asksMore.set(key, ask);
+  return ask;
+};
+
 const request =
   (name: TrustRequest) =>
   async (...asked: unknown[]) => {
@@ -95,9 +117,9 @@ export const modules = {
     isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
   },
   requests: {
-    climbVideoPlayback: () => {
+    climbVideoPlayback: (id: string) => {
       app.linksAsked += 1;
-      return app.links();
+      return app.links(id);
     },
     climbVideoBoards: request('climbVideoBoards'),
     setClimbVideoBoard: request('setClimbVideoBoard'),
@@ -123,6 +145,40 @@ export const modules = {
       app.askedForRows.push(enabled);
       return { rows: enabled ? app.rows : [] };
     },
+  },
+  betaVideos: {
+    useBetaVideos: (boardName: string, climb: string) => ({
+      ...app.climbList,
+      refetch: () => app.done.push(`the videos of ${boardName} ${climb} again`),
+    }),
+  },
+  hostedOfClimber: {
+    useHostedOfClimber: (userId: string, limit?: number) => ({
+      ...app.climberList,
+      posts: app.posts,
+      gone: NOBODY,
+      isRefetching: false,
+      loadMore: moreOf(userId, limit),
+      refetch: () => app.done.push(`the videos of ${userId} again`),
+    }),
+  },
+  postHost: {
+    VideoPostHost: ({ children }: { children: ReactNode }) => (
+      <VideoPostingContext value={app.posting}>{children}</VideoPostingContext>
+    ),
+  },
+  openLink: {
+    openBetaLink: async ({ link }: BetaLink) => {
+      app.done.push(`open ${link}`);
+      return app.linkOpens;
+    },
+  },
+  linkCard: {
+    BETA_CARD_WIDTH: 108,
+    detectPlatform: (link: string) => ({ name: link.includes('tiktok') ? 'tiktok' : 'instagram' }),
+    BetaVideoCardView: ({ link, onPress }: { link: BetaLink; onPress: () => void }) => (
+      <button onClick={onPress}>{`@${link.foreign_username}`}</button>
+    ),
   },
   getVideo: {
     useGetVideo: () => ({

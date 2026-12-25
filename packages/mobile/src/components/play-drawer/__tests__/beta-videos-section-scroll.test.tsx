@@ -249,10 +249,14 @@ describe('BetaVideosSection', () => {
       expect(getByRole('button', { name: 'video-1' })).toBeTruthy();
     });
 
-    it('opens the player with what the climb knows about it', () => {
+    it('opens the player with what the climb knows about it, and with the other videos posted here', () => {
       const { getByRole } = render(section());
       fireEvent.click(getByRole('button', { name: 'video-1' }));
-      expect(here.opened).toEqual([{ video: expect.objectContaining({ id: 'video-1' }), climb, board, leaveClimb }]);
+      const video = expect.objectContaining({ id: 'video-1' });
+      const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Proud Mary', isMirrored: false };
+      expect(here.opened).toEqual([
+        { video, list: { videos: [video], from }, climb, board, leaveClimb, whyFirst: false },
+      ]);
     });
   });
 

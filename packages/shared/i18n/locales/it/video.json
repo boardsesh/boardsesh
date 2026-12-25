@@ -420,6 +420,20 @@
     "notSaved": "Non è stato salvato. Riprova.",
     "change": "Cambia pannello"
   },
+  "pager": {
+    "next": "Video successivo",
+    "previous": "Video precedente",
+    "position": "Video {{number}} di {{total}}",
+    "number": "Video {{number}}",
+    "endOfClimb": "Questi sono tutti i video di {{climb}}",
+    "endOfClimber": "Questi sono tutti i video di {{name}}",
+    "endOfYours": "Questi sono tutti i tuoi video",
+    "endOfTheirs": "Questi sono tutti i suoi video",
+    "moreOn_one": "{{count}} in più su {{where}}",
+    "moreOn_other": "{{count}} in più su {{where}}",
+    "both": "Instagram e TikTok",
+    "failed": "Gli altri video non si sono caricati."
+  },
   "settings": {
     "title": "Video",
     "offer": "Confronta i tentativi nel Diario",

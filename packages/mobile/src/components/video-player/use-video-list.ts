@@ -1,0 +1,74 @@
+import { useCallback, useMemo, useState } from 'react';
+import type { BetaLink } from '@boardsesh/shared-schema';
+import { growList, startList } from '../../lib/climb-videos/grow-list';
+import { mergeVideos, videosOf } from '../../lib/climb-videos/merge-videos';
+import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useBetaVideos } from '../climb-videos/use-beta-videos';
+import { useHostedOfClimber } from '../climb-videos/use-hosted-of-climber';
+import type { VideoList, VideosFrom } from './open-video';
+
+/** What is known about the rest of a list: more is on its way, this is all of it, or it did not load. */
+export type RestOfList = 'coming' | 'all' | 'failed';
+
+/** What there is to swipe through, and how it goes on. */
+export type LiveList = {
+  videos: readonly ShownVideo[];
+  rest: RestOfList;
+  /** Asks for the next page. Null while there is nothing to ask for. */
+  loadMore: (() => void) | null;
+  tryAgain: () => void;
+};
+
+const NO_LINKS: readonly BetaLink[] = [];
+const noKey = () => '';
+
+function useGrowingList(opened: ShownVideo, { videos }: VideoList, live: readonly ShownVideo[]) {
+  const [known, setKnown] = useState(() => startList(opened, videos));
+  const grown = useMemo(() => growList(known, live), [known, live]);
+  if (grown !== known) {
+    setKnown(grown);
+  }
+  return grown;
+}
+
+/** The videos of a climb, which the server gives all at once, and its links for the last page. */
+export function useClimbVideoList(
+  opened: ShownVideo,
+  list: VideoList,
+  { boardName, uuid }: Extract<VideosFrom, { kind: 'climb' }>,
+): LiveList & { links: readonly BetaLink[] } {
+  const { items, isKnown, isError, isRefetching, refetch } = useBetaVideos(boardName, uuid);
+  const live = useMemo(() => videosOf(items), [items]);
+  const links = useMemo(() => items.flatMap((item) => (item.kind === 'link' ? item.link : [])), [items]);
+  const videos = useGrowingList(opened, list, live);
+  const rest = () => {
+    if (isKnown) {
+      return 'all';
+    }
+    return isError && !isRefetching ? 'failed' : 'coming';
+  };
+  return { videos, links: links.length > 0 ? links : NO_LINKS, rest: rest(), loadMore: null, tryAgain: refetch };
+}
+
+/** The videos of a climber, a page at a time. Not their links: those stay on the profile. */
+export function useClimberVideoList(
+  opened: ShownVideo,
+  list: VideoList,
+  { userId, pageSize }: Extract<VideosFrom, { kind: 'climber' }>,
+): LiveList {
+  const hosted = useHostedOfClimber(userId, pageSize);
+  const { posts, rows, gone, isKnown, hasMore, isLoadingMore, isError, isRefetching, loadMore, refetch } = hosted;
+  const live = useMemo(
+    () => videosOf(mergeVideos({ posts, rows, gone, links: NO_LINKS, linkKey: noKey })),
+    [posts, rows, gone],
+  );
+  const videos = useGrowingList(opened, list, live);
+  const rest = () => {
+    if (isError) {
+      return isRefetching ? 'coming' : 'failed';
+    }
+    return isKnown && !hasMore ? 'all' : 'coming';
+  };
+  const tryAgain = useCallback(() => void refetch(), [refetch]);
+  return { videos, rest: rest(), loadMore: hasMore && !isLoadingMore ? loadMore : null, tryAgain };
+}

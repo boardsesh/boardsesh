@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClimbVideoPlayback } from '../../../lib/video-post/climb-video-requests';
 
 const { server } = vi.hoisted(() => ({
   server: { asked: 0, refreshed: 0, answer: async (): Promise<unknown> => null },
@@ -17,6 +16,7 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   },
 }));
 
+import { climbVideoPlayback, type ClimbVideoPlayback } from '../../../lib/video-post/climb-video-requests';
 import { useVideoLinks } from '../use-video-links';
 
 const MINUTE = 60_000;
@@ -36,7 +36,9 @@ const offline = () => {
 };
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const watch = async (isWanted = true) => {
-  const view = renderHook(({ wanted }) => useVideoLinks('one', wanted), { initialProps: { wanted: isWanted } });
+  const view = renderHook(({ wanted }) => useVideoLinks('one', wanted, climbVideoPlayback), {
+    initialProps: { wanted: isWanted },
+  });
   await pass(0);
   return view;
 };
@@ -126,6 +128,23 @@ describe('the links a video plays from', () => {
       null,
       'https://videos/2.m3u8',
     ]);
+  });
+
+  it('go when nobody watches it, so there is one new player on the way back, and an old trouble is over', async () => {
+    const { result, rerender } = await watch();
+    rerender({ wanted: false });
+    expect(result.current.links).toBeNull();
+    server.answer = async () => offline();
+    rerender({ wanted: true });
+    await pass(0);
+    expect(result.current.problem).toBe('failed');
+    rerender({ wanted: false });
+    expect(result.current.problem).toBeNull();
+    server.answer = async () => unavailable();
+    rerender({ wanted: true });
+    await pass(0);
+    rerender({ wanted: false });
+    expect([result.current.problem, server.asked]).toEqual(['gone', 3]);
   });
 
   it('do not come for a video that is gone, and then the lists are asked again', async () => {

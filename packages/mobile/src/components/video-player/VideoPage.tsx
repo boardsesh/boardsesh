@@ -4,7 +4,7 @@ import { useIdlePlayback } from './use-idle-playback';
 import type { UnderFinger } from './use-study';
 import type { Watchable } from './use-watch-source';
 import { WatchPlayer, type LiveVideo, type ReadPlace } from './WatchPlayer';
-import type { StageNotice } from './WatchStage';
+import type { PageTurns, StageNotice } from './WatchStage';
 
 type VideoPageProps = {
   page: PageParts;
@@ -12,6 +12,7 @@ type VideoPageProps = {
   watchable: Watchable | null;
   /** The one in front of them. */
   isActive: boolean;
+  turns?: PageTurns;
   /** What to say when there is nothing to watch. */
   notice: StageNotice | null;
   /** How long it is, until its player knows better. */
@@ -27,7 +28,7 @@ type VideoPageProps = {
  * or a return from the background. The page stays, and with it an open menu, the place of a screen reader and
  * what the buttons say.
  */
-export function VideoPage({ page, watchable, isActive, notice, seconds, place, hasControls }: VideoPageProps) {
+export function VideoPage({ page, watchable, isActive, turns, notice, seconds, place, hasControls }: VideoPageProps) {
   const [live, setLive] = useState<LiveVideo | null>(null);
   const [resting, setResting] = useState(() => place.current().opening);
   const idle = useIdlePlayback(seconds, resting);
@@ -52,6 +53,8 @@ export function VideoPage({ page, watchable, isActive, notice, seconds, place, h
       playback={live?.playback ?? idle}
       finger={finger}
       hasControls={hasControls}
+      isActive={isActive}
+      turns={turns}
     >
       {watchable ? (
         <WatchPlayer

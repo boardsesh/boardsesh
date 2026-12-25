@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', async () => {
   const { reactNative } = await import('../../video-post/__tests__/fake-native');
   const Image = { getSize: (_uri: string, found: () => void) => found() };
-  return { ...reactNative, Image };
+  const { PageList: FlatList } = await import('./fake-list');
+  return { ...reactNative, Image, FlatList };
 });
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
@@ -101,11 +102,13 @@ vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-a
 import { FLAT_STILL, theirVideo } from '../../../dev/fixtures/videos';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import cards from '../../climb-videos/VideoCards.stories';
+import pager from '../VideoPager.stories';
 import player from '../VideoScreen.stories';
 
 const registry = buildStoryRegistry([
   { path: 'climb-videos/VideoCards.stories.tsx', module: cards },
   { path: 'video-player/VideoScreen.stories.tsx', module: player },
+  { path: 'video-player/VideoPager.stories.tsx', module: pager },
 ]);
 const shown: string[] = [];
 
@@ -207,7 +210,26 @@ describe('the stories of the player', () => {
   });
 });
 
-it('looks at every story in the two files', () => {
+describe('the stories of swiping', () => {
+  it.each([
+    ['halfway', ['Morgan', 'Kim']],
+    ['past-one-that-is-gone', ['This video isn’t available any more.', 'Kim']],
+    ['end-of-climb', ['That’s every video on Left Hand First', 'Add video']],
+    ['end-of-climb-with-links', ['Add video', '4 more on Instagram and TikTok', '@kimsends']],
+    ['end-of-climber', ['That’s all of Morgan’s videos']],
+    ['end-failed', ['The rest of the videos didn’t load.', 'Try again']],
+  ])('%s shows %j', (key, words) => {
+    const all = read(`video-pager--${key}`);
+    expect(words.filter((each) => !all.includes(each))).toEqual([]);
+  });
+
+  it('hold the pages where a finger would have them', () => {
+    read('video-pager--halfway');
+    expect(screen.getByTestId('pages').dataset.offset).toBe('400');
+  });
+});
+
+it('looks at every story in the three files', () => {
   expect([...new Set(shown)].sort()).toEqual(registry.map(({ id }) => id).sort());
 });
 

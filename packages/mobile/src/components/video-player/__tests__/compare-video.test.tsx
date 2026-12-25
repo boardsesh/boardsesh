@@ -60,7 +60,9 @@ const pair = (changes: Partial<Comparison> = {}) =>
   comparison({ other, climb: { ...climb, name: climb.name ?? '' }, ...changes });
 
 const openPlayer = () =>
-  renderHook(({ video }: { video: ShownVideo }) => useCompareVideo(video, 1), { initialProps: { video: theirs } });
+  renderHook(({ video, isActive }: { video: ShownVideo; isActive: boolean }) => useCompareVideo(video, 1, isActive), {
+    initialProps: { video: theirs, isActive: true },
+  });
 const compare = (video: ShownVideo) => renderHook(() => useCompareVideo(video, 1)).result;
 async function press(video: ShownVideo) {
   const result = compare(video);
@@ -114,7 +116,8 @@ describe('Compare in the player', () => {
 
   it.each<[string, (player: ReturnType<typeof openPlayer>) => void]>([
     ['closed the player', ({ unmount }) => unmount()],
-    ['went on to the next video', ({ rerender }) => rerender({ video: { ...theirs, id: 'next' } })],
+    ['went on to the next video', ({ rerender }) => rerender({ video: { ...theirs, id: 'next' }, isActive: true })],
+    ['swiped away from it', ({ rerender }) => rerender({ video: theirs, isActive: false })],
     ['signed out', () => (phone.account = 2)],
   ])('opens nothing for somebody who %s while the pairs were read', async (_, leaves) => {
     for (const known of [[pair()], []]) {

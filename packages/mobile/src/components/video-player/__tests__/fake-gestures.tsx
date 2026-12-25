@@ -1,27 +1,56 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { act } from '@testing-library/react';
 
 type Finger = Partial<Record<string, number>>;
 type Handler = (event: Finger, succeeded?: boolean) => void;
-type Kind = 'pan' | 'hold' | 'tap';
+/** `swipe` is the pan that goes up and down, over all pages. The others are on one video. */
+type Kind = 'pan' | 'hold' | 'tap' | 'swipe' | 'scroll';
+type Made = { kind: Kind; settings: Map<string, unknown> };
 
-/** The gestures that were made last, with what was set on each. */
-const made: Record<Kind, Map<string, unknown>> = { pan: new Map(), hold: new Map(), tap: new Map() };
+const madeBy = new WeakMap<object, readonly Made[]>();
+/** The gestures on the screen, of every page. */
+const mounted = new Set<Made>();
 
 /** Takes any setting and keeps it. */
 const gesture = (kind: Kind) => () => {
-  const settings = new Map<string, unknown>();
-  made[kind] = settings;
+  const made: Made = { kind, settings: new Map() };
   const chain: object = new Proxy(
     {},
     {
       get: (_target, setting: string) => (given: unknown) => {
-        settings.set(setting, given);
+        made.settings.set(setting, given);
+        if (setting === 'activeOffsetY') {
+          made.kind = 'swipe';
+        }
         return chain;
       },
     },
   );
+  madeBy.set(chain, [made]);
   return chain;
+};
+const together = (...gestures: object[]) => {
+  const all = {};
+  madeBy.set(
+    all,
+    gestures.flatMap((each) => madeBy.get(each) ?? []),
+  );
+  return all;
+};
+
+function GestureDetector({ gesture: given, children }: { gesture: object; children: ReactNode }) {
+  useEffect(() => {
+    const made = madeBy.get(given) ?? [];
+    made.forEach((each) => mounted.add(each));
+    return () => made.forEach((each) => mounted.delete(each));
+  }, [given]);
+  return children;
+}
+
+type ListProps<Item> = {
+  data: readonly Item[];
+  keyExtractor: (item: Item) => string;
+  renderItem: (row: { item: Item; index: number }) => ReactNode;
 };
 
 /** Stands in for the `react-native-gesture-handler` module. */
@@ -30,14 +59,21 @@ export const gestureHandler = {
     Pan: gesture('pan'),
     LongPress: gesture('hold'),
     Tap: gesture('tap'),
-    Race: () => null,
+    Native: gesture('scroll'),
+    Race: together,
   },
-  GestureDetector: ({ children }: { children: ReactNode }) => children,
+  GestureDetector,
+  /** A short row. All of it is on the screen. */
+  FlatList: <Item,>({ data, keyExtractor, renderItem }: ListProps<Item>) =>
+    data.map((item, index) => <li key={keyExtractor(item)}>{renderItem({ item, index })}</li>),
 };
 
+const all = (kind: Kind) => [...mounted].filter((made) => made.kind === kind);
+const isOn = ({ settings }: Made) => settings.get('enabled') === true;
+
 const run = (kind: Kind, step: string, event: Finger = {}, succeeded?: boolean) => {
-  const handler = made[kind].get(step);
-  if (made[kind].get('enabled') === true && typeof handler === 'function') {
+  const handler = all(kind).find(isOn)?.settings.get(step);
+  if (typeof handler === 'function') {
     act(() => (handler as Handler)(event, succeeded));
   }
 };
@@ -62,6 +98,13 @@ export const finger = {
     run('pan', 'onEnd', { translationX }, false);
     run('pan', 'onFinalize', { translationX }, false);
   },
+  /** Down over the page, and up again. `isWhole` is false when the phone took it away. */
+  pullsDown: (translationY: number, velocityY = 0, isWhole = true) => {
+    run('swipe', 'onStart');
+    run('swipe', 'onEnd', { translationY, velocityY }, isWhole);
+  },
+  /** On how many videos a gesture is listening right now. */
+  listening: (kind: Kind) => all(kind).filter(isOn).length,
   /** How it was set up. */
-  settings: (kind: Kind) => made[kind],
+  settings: (kind: Kind) => (all(kind).find(isOn) ?? all(kind)[0])?.settings ?? new Map<string, unknown>(),
 };

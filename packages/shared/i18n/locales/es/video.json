@@ -420,6 +420,20 @@
     "notSaved": "No se ha guardado. Inténtalo de nuevo.",
     "change": "Cambiar de plafón"
   },
+  "pager": {
+    "next": "Vídeo siguiente",
+    "previous": "Vídeo anterior",
+    "position": "Vídeo {{number}} de {{total}}",
+    "number": "Vídeo {{number}}",
+    "endOfClimb": "Ya has visto todos los vídeos de {{climb}}",
+    "endOfClimber": "Ya has visto todos los vídeos de {{name}}",
+    "endOfYours": "Ya has visto todos tus vídeos",
+    "endOfTheirs": "Ya has visto todos sus vídeos",
+    "moreOn_one": "{{count}} más en {{where}}",
+    "moreOn_other": "{{count}} más en {{where}}",
+    "both": "Instagram y TikTok",
+    "failed": "El resto de los vídeos no se ha cargado."
+  },
   "settings": {
     "title": "Vídeos",
     "offer": "Comparar intentos en el Registro",

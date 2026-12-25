@@ -6,7 +6,10 @@ import { app } from './fake-app';
 // The player with a video in it, and everything around it as a stand-in. Import this before anything of the
 // app: it is what puts the stand-ins in place.
 
-vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('react-native', async () => ({
+  ...(await import('../../video-post/__tests__/fake-native')).reactNative,
+  FlatList: (await import('./fake-list')).PageList,
+}));
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
   default: { View: (await import('../../video-post/__tests__/fake-native')).Box },
@@ -68,6 +71,11 @@ vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app
 vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-app')).modules.topBar);
 vi.mock('../../AppMenu', async () => (await import('./fake-sheets')).sheets.AppMenu);
 vi.mock('../../ChromeIconButton', async () => (await import('./fake-app')).modules.chrome);
+vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-app')).modules.betaVideos);
+vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
+vi.mock('../../play-drawer/open-beta-link', async () => (await import('./fake-app')).modules.openLink);
+vi.mock('../../play-drawer/BetaVideoCardView', async () => (await import('./fake-app')).modules.linkCard);
+vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/video-post-target', () => ({
   videoPostTarget: ({ uuid, difficulty }: Climb) => `${uuid} at ${difficulty}, from the climb`,
   targetWithoutClimb: ({ uuid }: { uuid: string }) => `${uuid}, from a profile`,
