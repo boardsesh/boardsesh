@@ -31,6 +31,9 @@ for its own climber, and neither has one that isn't ready.
   the [rules for its author](privacy.md).
 - **One level of replies.** A reply answers a comment, not another reply: that is `BAD_USER_INPUT`. The app sends the
   comment at the top as `parentCommentUuid`.
+- **No comments on a comment.** Elsewhere a comment can be an `entityId` itself. For a comment on a video that is
+  "Content not available" to write and an empty list to read, because the switch, the stop and the rules go by the
+  video.
 
 What a write is refused with, in the order they are checked:
 
@@ -62,10 +65,12 @@ isn't counted either, because the thread has no place for it. One query for a wh
 All three do the same thing (`social/comment-removal.ts`), for comments on everything else too:
 
 - With replies under it, the comment stays as an empty place and the replies stay under it. Without any it is gone.
-- Its words leave the inboxes and the feeds, and an open thread drops it live.
+- Its words leave the inboxes and the feeds, and an open thread drops it live. An event about it that runs late, or
+  twice, writes nothing (`events/standing-comment.ts`), and the inbox and the feed look again when they are read.
 
 When a video or an account goes, its comments go with it. `deleteVideoSocialRows` in
-`services/hosted-beta/likes.ts` does that for a video, because nothing in the database links the two.
+`services/hosted-beta/likes.ts` does that for a video, because nothing in the database links the two. It locks the
+comments first, in the order of their ids, and then deletes the notices: the same way round as for one comment.
 
 ## Where a comment on a video never shows
 
@@ -84,8 +89,8 @@ switches for the settings yet.
 Nobody gets two for one comment. When both are the same person, it is the reply.
 
 - **What it carries.** `entityId` is the video. `commentUuid` and `parentCommentUuid` say where in the thread, and the
-  climb is with it, so an app that can't open the video opens the climb. The climb has no name or holds when the
-  receiver may not open it. The inbox groups by video, and a group is about its newest comment.
+  climb is with it. The apps that are out open that climb, or for a reply the sheet they have for any comments. The
+  climb has no name or holds when the receiver may not open it. The inbox groups by video, and a group is about its newest comment.
 - **An app may ask for `commentUuid` and `parentCommentUuid` only after this backend is live.** An older one refuses
   the whole inbox for a field it doesn't know.
 - **Who gets none.** Whoever wrote the comment, anybody across a block, and anybody who may not read the comment or
@@ -148,4 +153,4 @@ installed app sends the request that failed to our error tracking, with the word
 | Notices | `packages/backend/src/services/hosted-beta/comment-notices.ts`, and what still stands in `graphql/resolvers/shared/notification-feed-types.ts` |
 | The push and its limits | `packages/backend/src/services/hosted-beta/comment-push.ts` |
 | The settings | `packages/backend/src/services/hosted-beta/notification-settings.ts` |
-| Tests | `climb-video-comments`, `climb-video-comment-removal`, `climb-video-comment-notices` and `climb-video-comment-pushes` in `packages/backend/src/__tests__` |
+| Tests | `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks`, `comment-late-events`, `climb-video-comment-notices` and `climb-video-comment-pushes` in `packages/backend/src/__tests__` |

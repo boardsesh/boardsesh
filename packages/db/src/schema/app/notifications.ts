@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgTable, bigserial, bigint, text, timestamp, index, pgEnum } from 'drizzle-orm/pg-core';
 import { users } from '../auth/users';
 import { socialEntityTypeEnum, comments } from './social';
@@ -101,6 +102,12 @@ export const notifications = pgTable(
     recipientCreatedAtIdx: index('notifications_recipient_created_at_idx').on(table.recipientId, table.createdAt),
     deduplicationIdx: index('notifications_dedup_idx').on(table.actorId, table.recipientId, table.type, table.entityId),
     createdAtIdx: index('notifications_created_at_idx').on(table.createdAt),
+    // Deleting a comment looks for the notices about it, and the foreign key empties the column.
+    commentIdx: index('notifications_comment_idx').on(table.commentId),
+    // For the notices about a like on it, which name it only here.
+    commentEntityIdx: index('notifications_comment_entity_idx')
+      .on(table.entityId)
+      .where(sql`${table.entityType} = 'comment'`),
   }),
 );
 

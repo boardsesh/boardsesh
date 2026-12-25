@@ -54,6 +54,7 @@ const untouched = () => ({
   told: [] as string[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
   sent: [] as unknown[][],
+  toldSentry: [] as unknown[],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
 });

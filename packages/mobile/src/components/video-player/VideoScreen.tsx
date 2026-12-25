@@ -188,6 +188,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     changeBoard,
     openProfile,
     report: trust.report,
+    reportClimber: trust.reportClimber,
     block: trust.block,
     takeOffWall: trust.takeOffWall,
     remove,

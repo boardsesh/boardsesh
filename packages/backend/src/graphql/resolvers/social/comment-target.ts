@@ -12,24 +12,43 @@ import { commentPrivacyCondition, socialEntityPrivacyCondition } from '../shared
 
 type CommentTarget = { entityType: SocialEntityType; entityId: string };
 
+/** A comment is an item too, and one on a video would have a thread that nothing here guards. */
+async function isCommentOnVideo({ entityType, entityId }: { entityType: string; entityId: string }) {
+  if (entityType !== 'comment') {
+    return false;
+  }
+  const { comments } = dbSchema;
+  const [found] = await db
+    .select({ id: comments.id })
+    .from(comments)
+    .where(and(eq(comments.uuid, entityId), eq(comments.entityType, 'climb_video')))
+    .limit(1);
+  return found !== undefined;
+}
+
 /**
  * Comments on a video have a switch, and close with the video: while it is hidden not
- * even its own climber reads them. Everything else is open to whoever can read the item.
+ * even its own climber reads them. A comment on a video has no thread of its own.
+ * Everything else is open to whoever can read the item.
  */
 export async function isThreadOpen(
   ctx: ConnectionContext,
-  { entityType, entityId }: { entityType: string; entityId: string },
+  item: { entityType: string; entityId: string },
 ): Promise<boolean> {
+  const { entityType, entityId } = item;
   if (entityType !== 'climb_video') {
-    return true;
+    return !(await isCommentOnVideo(item));
   }
   return (await areCommentsOpen(ctx)) && (await likeableVideoQuery(db, entityId, viewerOf(ctx))).length > 0;
 }
 
 /** What a kind of item asks of somebody before they comment on it at all. */
-export async function requireCommenting(ctx: ConnectionContext, entityType: SocialEntityType, userId: string) {
-  if (entityType === 'climb_video') {
+export async function requireCommenting(ctx: ConnectionContext, item: CommentTarget, userId: string) {
+  if (item.entityType === 'climb_video') {
     await requireVideoCommenting(ctx, userId);
+  }
+  if (await isCommentOnVideo(item)) {
+    throw new Error('Content not available');
   }
 }
 

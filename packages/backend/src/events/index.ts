@@ -24,6 +24,7 @@ import { logger } from '../utils/logger';
 import { userIdsNotBlockedWith } from '../services/block-checks';
 import { tellAboutVideoComment } from '../services/hosted-beta/comment-notices';
 import { enrichVideoSocialNotices } from '../services/hosted-beta/likes';
+import { standingComment } from './standing-comment';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
 
@@ -366,12 +367,10 @@ async function writeInlineNotification(
 
   let commentId: number | undefined;
   if (commentUuid) {
-    const [comment] = await db
-      .select({ id: dbSchema.comments.id })
-      .from(dbSchema.comments)
-      .where(eq(dbSchema.comments.uuid, commentUuid))
-      .limit(1);
-    commentId = comment?.id;
+    commentId = (await standingComment(commentUuid))?.id;
+    if (commentId === undefined) {
+      return;
+    }
   } else {
     // Deduplicate: check if a similar notification already exists recently.
     // A row stored unnamed matches too, as in the worker's isDuplicate. For a like

@@ -75,8 +75,9 @@ type SocialNotice = NoticeClimbFields & {
 
 /**
  * Adds the climb to the notices about a like or a comment on a video among these
- * notifications or groups, and which comment it is. An app that can't open the video
- * opens the climb with it. The words go while comments are switched off for the receiver.
+ * notifications or groups, and which comment it is. The apps that are out open the climb
+ * for a like, and the sheet they have for any comments for a reply. The words go while
+ * comments are switched off for the receiver.
  */
 export async function enrichVideoSocialNotices(targets: SocialNotice[], recipientId: string) {
   const isAboutComment = ({ type, entityType }: SocialNotice) =>
@@ -152,10 +153,13 @@ async function addComments(notices: SocialNotice[], recipientId: string) {
  * The notices about a report stay. They have no entity type, and outlive the video.
  */
 export async function deleteVideoSocialRows(tx: DbTransaction, videoId: string) {
+  // Before the notices, and always in this order, as whoever deletes one comment does.
   const thread = await tx
     .select({ id: comments.id, uuid: comments.uuid })
     .from(comments)
-    .where(and(eq(comments.entityType, 'climb_video'), eq(comments.entityId, videoId)));
+    .where(and(eq(comments.entityType, 'climb_video'), eq(comments.entityId, videoId)))
+    .orderBy(comments.id)
+    .for('update');
   const commentIds = thread.map(({ id }) => id);
   const commentUuids = thread.map(({ uuid }) => uuid);
   const isAboutIt = (table: typeof votes | typeof voteCounts | typeof notifications) =>

@@ -189,7 +189,7 @@ export const socialNotificationQueries = {
       FROM "notifications" n
       LEFT JOIN "users" u ON n."actor_id" = u."id"
       LEFT JOIN "user_profiles" up ON n."actor_id" = up."user_id"
-      LEFT JOIN "comments" c ON n."comment_id" = c."id"
+      LEFT JOIN "comments" c ON n."comment_id" = c."id" AND c."deleted_at" IS NULL
       WHERE n."recipient_id" = ${userId}
         AND ${privacyFilter}
         ${unreadFilter}
@@ -260,7 +260,7 @@ export const socialNotificationQueries = {
           (array_agg(c."body" ORDER BY n."created_at" DESC))[1] as "commentBody",
           (array_agg(DISTINCT n."actor_id") FILTER (WHERE n."actor_id" IS NOT NULL))[1:3] as "actorIds"
         FROM "notifications" n
-        LEFT JOIN "comments" c ON n."comment_id" = c."id"
+        LEFT JOIN "comments" c ON n."comment_id" = c."id" AND c."deleted_at" IS NULL
         WHERE n."recipient_id" = ${userId}
           AND ${notificationPrivacyCondition(userId, alias(dbSchema.notifications, 'n'))}
         GROUP BY n."type", n."entity_type", n."entity_id"

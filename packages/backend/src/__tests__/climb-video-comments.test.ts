@@ -6,7 +6,7 @@ import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/sh
 import { db } from '../db/client';
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { socialCommentSubscriptions } from '../graphql/resolvers/social/comment-subscriptions';
-import { insertComment, socialCommentMutations } from '../graphql/resolvers/social/comments';
+import { insertComment, socialCommentMutations, socialCommentQueries } from '../graphql/resolvers/social/comments';
 import { en } from '../services/comment-filter/lists/en';
 import { acceptRules } from '../services/hosted-beta/rules';
 import { signedOut, viewer } from './helpers/climb-video-world';
@@ -126,6 +126,32 @@ describe('comments on a video', () => {
     const stopped = refusedWith('CLIMB_VIDEO_POSTING_STOPPED');
     await expect(comment(id, as('stranger'))).rejects.toMatchObject(stopped);
     await expect(comment(id, as('follower'))).resolves.toMatchObject({ body: 'Nice' });
+  });
+
+  it('have no thread of their own, which would go around the switch, the stop and the rules', async () => {
+    const id = await world.addVideo();
+    const first = await comment(id, as('stranger'));
+    const reply = await comment(id, as('owner'), 'Sharp', first.uuid);
+    for (const { uuid } of [first, reply]) {
+      const on = { entityType: 'comment' as const, entityId: uuid };
+      const add = { input: { ...on, body: 'Through the side door' } };
+      await expect(socialCommentMutations.addComment(null, add, as('follower'))).rejects.toThrow(notAvailable);
+      // One that is there anyway can't be read or changed either.
+      const row = { ...on, uuid: randomUUID(), userId: world.people.follower, body: 'Was there' };
+      await db.insert(comments).values(row);
+      const read = await socialCommentQueries.comments(null, { input: on }, as('follower'));
+      expect(read).toEqual({ comments: [], totalCount: 0, hasMore: false });
+      const live = socialCommentSubscriptions.commentUpdates.subscribe(null, on, as('follower'));
+      await expect(live.next()).resolves.toMatchObject({ done: true });
+      await expect(edit(row.uuid, 'Changed', as('follower'))).rejects.toThrow(notAvailable);
+    }
+    // A comment on a climb keeps what it had.
+    const onClimb = { entityType: 'climb', entityId: world.on.climbUuid, body: 'Nice' };
+    const { uuid } = await socialCommentMutations.addComment(null, { input: onClimb }, as('stranger'));
+    const under = { entityType: 'comment' as const, entityId: uuid };
+    await socialCommentMutations.addComment(null, { input: { ...under, body: 'Same' } }, as('follower'));
+    const read = await socialCommentQueries.comments(null, { input: under }, as('owner'));
+    expect(read.comments.map(({ body }) => body)).toEqual(['Same']);
   });
 
   it.each<[string, Partial<typeof videos.$inferInsert>]>([

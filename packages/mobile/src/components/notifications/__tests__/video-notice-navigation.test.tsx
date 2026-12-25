@@ -47,6 +47,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useDirectoryReportsEnabled: () => true,
 }));
 vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => app.opened.push(toWatch) }));
+vi.mock('../use-explain-link-off', () => ({ useExplainLinkOff: () => () => {} }));
 
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { climbVideosKey } from '../../../lib/climb-videos/video-lists';
