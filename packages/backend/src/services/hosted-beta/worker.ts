@@ -91,7 +91,10 @@ export async function beginUpload(id: string, bytes: number) {
   return { id, partSize: PART_BYTES, urls: upload.partUrls };
 }
 
-/** Start or resume a video on a climb, which has to be 9:16. Null when the Worker holds this id for another file, or was told to forget it. */
+/**
+ * Start or resume a video on a climb, which has to be 9:16. Null when the Worker holds this id for another file, or
+ * was told to forget it.
+ */
 export function beginEditedUpload(id: string, bytes: number, edit: VideoEdit) {
   return askWorker(
     id,

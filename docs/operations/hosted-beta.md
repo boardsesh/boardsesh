@@ -90,6 +90,8 @@ and 9:19.5 are refused. There is no crop tool. Pilot clips and Compare tries tak
   fails when the file doesn't say. A size of zero is "We can't read that video", never "filmed sideways".
 - The app's sum is `isFullScreenPortrait()` in `@boardsesh/video-edit`, with the 2% of the editor's layout. The
   encoder has a copy, and `hosted-beta-worker.test.ts` fails when the two differ.
+- The encoder allows two pixels more on each edge. A phone sends a smaller copy of a large file, with both edges cut
+  down to an even number: 1101x1920 passes in the app and arrives as 1080x1882.
 - `postClimbVideo` sends `portraitOnly` with `begin`, and the Durable Object keeps it for the encoder. A pilot clip
   begins without it. So does a video that began before the Worker knew the rule: it goes on in any shape. An older
   Worker ignores the field, so the backend can be out first.

@@ -25,6 +25,9 @@ MAX_FPS = 480
 # packages/shared/video-edit/src/drawing.ts.
 PORTRAIT = (1080, 1920)
 PORTRAIT_TOLERANCE = 0.02
+# A phone sends a smaller copy of a large file, with each edge cut down to an
+# even number. That can take a clip the app let through past the tolerance.
+EVEN_EDGE = 2
 # Files are small and local. These stop a crafted one from opening anything else.
 DEMUXER_OPTIONS = [
     "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0",
@@ -175,7 +178,9 @@ def require_portrait(clip: Clip):
     """The size is as displayed, after rotation. Apps from before this rule have no
     words for a reason of its own, so they hear that we can't read the video."""
     width, height = PORTRAIT
-    if abs(clip.width / clip.height * height / width - 1) >= PORTRAIT_TOLERANCE:
+    narrowest = clip.width / (clip.height + EVEN_EDGE) * height / width
+    widest = (clip.width + EVEN_EDGE) / clip.height * height / width
+    if narrowest >= 1 + PORTRAIT_TOLERANCE or widest <= 1 - PORTRAIT_TOLERANCE:
         raise InvalidMedia("unreadable")
 
 

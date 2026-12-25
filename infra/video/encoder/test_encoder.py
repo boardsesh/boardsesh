@@ -398,11 +398,12 @@ class TestRejections(EncoderTest):
         self.assert_rejected("unreadable", fixture(size="432x768", duration=0.1, rotation=True), portraitOnly=True)
 
     def test_portrait_has_two_percent_to_either_side(self):
-        # The same sizes as in packages/shared/video-edit/src/__tests__/drawing.test.ts.
+        # The sizes in packages/shared/video-edit/src/__tests__/drawing.test.ts, with two
+        # pixels more to either side for a copy with even edges.
         for width, height, fits in (
             (1080, 1920, True), (1728, 3072, True), (2160, 3840, True), (1088, 1920, True), (1059, 1920, True),
-            (1101, 1920, True), (1058, 1920, False), (1102, 1920, False), (3840, 2160, False), (1080, 1080, False),
-            (1080, 1440, False), (886, 1920, False),
+            (1101, 1920, True), (1058, 1920, True), (1080, 1882, True), (1056, 1920, False), (1103, 1920, False),
+            (3840, 2160, False), (1080, 1080, False), (1080, 1440, False), (886, 1920, False),
         ):
             with self.subTest(size=(width, height)):
                 clip = Clip(width, height, start=0, seconds=1, first_picture=0, high_fps=False, hdr=False, video=0,
@@ -413,6 +414,18 @@ class TestRejections(EncoderTest):
                     with self.assertRaises(InvalidMedia) as refusal:
                         require_portrait(clip)
                     self.assertEqual(refusal.exception.reason, "unreadable")
+
+    def test_takes_the_smaller_copy_of_every_size_the_app_takes(self):
+        def smaller_copy(width, height):
+            # renderSize in VideoCutter.swift and cutSize in VideoCutPlan.kt.
+            scale = min(1, 1080 / min(width, height), 1920 / max(width, height))
+            return [max(2, int(edge * scale / 2 + 1e-6) * 2) for edge in (width, height)]
+
+        for height in range(640, 4097, 7):
+            for width in range(height * 9 // 16 - 60, height * 9 // 16 + 60):
+                if abs(width / height * 16 / 9 - 1) < 0.02:
+                    require_portrait(Clip(*smaller_copy(width, height), start=0, seconds=1, first_picture=0,
+                                          high_fps=False, hdr=False, video=0, audio=None))
 
     def test_only_the_encode_itself_can_time_out_for_good(self):
         clip = fixture(size="432x768", duration=5)
