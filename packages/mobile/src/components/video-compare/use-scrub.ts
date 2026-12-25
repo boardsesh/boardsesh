@@ -6,6 +6,8 @@ import { nearestStop } from './nearest-stop';
 
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
+/** Pins hang from the top of a track. A tap below them means that moment, however close a pin is. */
+const MARK_DEPTH = 24;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
 export const SEEK_EVERY_MS = 60;
 
@@ -17,6 +19,9 @@ type Scrub = {
   total: number;
   /** Moments that catch the finger, with a tick. */
   stops: readonly number[];
+  /** Moments a tap goes to. A drag passes them by. */
+  marks?: readonly number[];
+  onMark?: (index: number) => void;
   /** Kept under the finger on every frame, ahead of the seeks. */
   follow?: SharedValue<number>;
   onGrab?: () => void;
@@ -24,12 +29,27 @@ type Scrub = {
   onRelease?: () => void;
 };
 
+const NO_MARKS: readonly number[] = [];
+
 /** Drag or tap along a track to move through a video. */
-export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSeek, onRelease }: Scrub) {
+export function useScrub({
+  gutter = 0,
+  width,
+  total,
+  stops,
+  marks = NO_MARKS,
+  onMark,
+  follow,
+  onGrab,
+  onSeek,
+  onRelease,
+}: Scrub) {
+  const isHeld = useSharedValue(false);
   const lastSeek = useSharedValue(0);
   const lastStop = useSharedValue(-1);
   return useMemo(() => {
     const places = stops.map((time) => (time / total) * width);
+    const markPlaces = marks.map((time) => (time / total) * width);
     const seekTo = (x: number, always: boolean) => {
       'worklet';
       if (width <= 0) {
@@ -54,6 +74,7 @@ export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSe
     const drag = Gesture.Pan()
       .activeOffsetX([-4, 4])
       .onStart(({ x }) => {
+        isHeld.value = true;
         if (onGrab) {
           runOnJS(onGrab)();
         }
@@ -61,12 +82,23 @@ export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSe
       })
       .onUpdate(({ x }) => seekTo(x, false))
       .onEnd(({ x }) => seekTo(x, true))
-      .onFinalize((_event, moved) => {
-        if (moved && onRelease) {
+      // Also when the phone takes the touch away.
+      .onFinalize(() => {
+        const wasHeld = isHeld.value;
+        isHeld.value = false;
+        if (wasHeld && onRelease) {
           runOnJS(onRelease)();
         }
       });
-    const tap = Gesture.Tap().onEnd(({ x }) => seekTo(x, true));
+    const tap = Gesture.Tap().onEnd(({ x, y }) => {
+      const mark = y <= MARK_DEPTH ? nearestStop(markPlaces, x - gutter, STOP_REACH) : -1;
+      if (mark !== -1 && onMark) {
+        runOnJS(hapticSelection)();
+        runOnJS(onMark)(mark);
+      } else {
+        seekTo(x, true);
+      }
+    });
     return Gesture.Race(drag, tap);
-  }, [gutter, width, stops, total, follow, onGrab, onSeek, onRelease, lastStop, lastSeek]);
+  }, [gutter, width, stops, marks, onMark, total, follow, onGrab, onSeek, onRelease, isHeld, lastStop, lastSeek]);
 }

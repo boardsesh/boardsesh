@@ -17,15 +17,19 @@ import { CompareNotice } from './CompareNotice';
 import { CompareStage } from './CompareStage';
 import { CompareStatus } from './CompareStatus';
 import { compareStyles } from './compare-styles';
+import { LineUpActions } from './LineUpActions';
 import { LineUpHint } from './LineUpHint';
+import { LineUpScrubber } from './LineUpScrubber';
 import { LineUpStrips } from './LineUpStrips';
+import { useClashWords } from './use-clash-words';
 import { useLineUp } from './use-line-up';
 import { useSyncedPlayers } from './use-synced-players';
 
 const HALF = 0.5;
+const NO_CLASHES: readonly number[] = [];
 
 export type CompareBodyProps = {
-  /** The screen's own top bar. Lining up puts Cancel and Save in its place. */
+  /** The screen's own top bar. Lining up puts its own in that place. */
   bar: ReactNode;
   comparison: Comparison;
   /** Where each video is on this phone now. */
@@ -58,6 +62,7 @@ export function CompareTogether({
   opensLiningUp,
 }: CompareTogetherProps) {
   const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
   const { mode, moves, videos } = comparison;
   const [opening] = useState(() => place.current);
   const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening);
@@ -76,12 +81,16 @@ export function CompareTogether({
       const linedUp = compareMoveLinedUp({ mode, moves: next.length });
       track(linedUp.name, linedUp.properties);
       keepMoves(next);
-      // The button that had the focus closes with the step.
-      announceQueued(t('lineUp.onMoves', { count: next.length }));
     },
-    [mode, keepMoves, t],
+    [mode, keepMoves],
   );
-  const { lineUp, open } = useLineUp(synced, keepLinedUp);
+  // The button that had the focus closes with the step.
+  const finished = useCallback(
+    (count: number) => announceQueued(count === 0 ? t('lineUp.atStart') : t('lineUp.onMoves', { count })),
+    [t],
+  );
+  const { lineUp, open } = useLineUp(synced, { onLinedUp: keepLinedUp, onMoves: keepMoves, onFinish: finished });
+  const clash = useClashWords(lineUp?.keep ? lineUp.clashes : NO_CLASHES);
   useEffect(() => {
     if (ready && opensLiningUp.current) {
       opensLiningUp.current = false;
@@ -112,37 +121,27 @@ export function CompareTogether({
     [onChange, videos],
   );
 
-  const clash = lineUp?.clash;
-  const problem = () => {
-    if (!clash) {
-      return null;
-    }
-    const { number, reason } = clash;
-    return reason === 'close' ? t('lineUp.tooClose', { number }) : t('lineUp.wrongOrder', { number });
-  };
-  const cannotSave = problem();
-
   // The stage keeps its place between the two, so its videos never reload.
   return (
     <>
       {lineUp ? (
         <SheetTopBar
-          title={lineUp.changing === null ? t('lineUp.title') : t('lineUp.titleChange', { number: lineUp.changing })}
-          leading={{ kind: 'cancel', onPress: lineUp.cancel }}
+          title={t('lineUp.title')}
+          leading={{ kind: 'close', onPress: lineUp.close, accessibilityHint: t('lineUp.closeHint') }}
           trailing={{
-            label: t('lineUp.save'),
+            label: common('actions.done'),
             kind: 'confirm',
             prominent: true,
-            disabled: cannotSave !== null,
-            accessibilityHint: cannotSave ?? undefined,
-            onPress: lineUp.save,
+            onPress: lineUp.finish,
+            // Done lines up what is on screen as well.
+            accessibilityHint: clash ?? undefined,
           }}
         />
       ) : (
         bar
       )}
       {lineUp ? (
-        <LineUpHint mode={mode} problem={cannotSave} />
+        <LineUpHint mode={mode} clashes={lineUp.clashes} done={lineUp.done} undo={lineUp.undo} />
       ) : (
         <View style={compareStyles.choice}>
           <SegmentedControl
@@ -168,14 +167,22 @@ export function CompareTogether({
         {ready ? null : <CompareNotice failed={failed} loading={t('compare.loading')} />}
       </PostHogMaskView>
       {lineUp ? (
-        <LineUpStrips
-          players={players}
-          videos={videos}
-          names={names}
-          seconds={synced.seconds}
-          at={lineUp.draft.at}
-          onSeek={lineUp.seek}
-        />
+        <>
+          <LineUpStrips
+            players={players}
+            videos={videos}
+            names={names}
+            seconds={synced.seconds}
+            at={lineUp.at}
+            moves={lineUp.moves}
+            clashes={lineUp.clashes}
+            seek={lineUp.seek}
+            goToMove={lineUp.goToMove}
+            onHold={lineUp.onHold}
+          />
+          <LineUpScrubber lineUp={lineUp} />
+          <LineUpActions {...lineUp} />
+        </>
       ) : (
         <>
           <CompareNames mode={mode} names={names} waiting={view.waiting} fade={fade} />
