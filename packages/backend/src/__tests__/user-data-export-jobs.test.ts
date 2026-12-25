@@ -7,7 +7,13 @@ import { PgBoss } from 'pg-boss';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { DbInstance } from '@boardsesh/db/client';
 import { BACKGROUND_JOB_QUEUES } from '@boardsesh/db/background-jobs';
-import { backgroundJobRuns, offlineWriteDeliveries, users } from '@boardsesh/db/schema';
+import {
+  backgroundJobRuns,
+  climbVideoWatches,
+  hostedBetaVideos,
+  offlineWriteDeliveries,
+  users,
+} from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { ensureBackgroundJobSchema } from '../workers/families/__tests__/provider-sync-fixtures';
 import { executeBackgroundJob, handlerForRole, type BackgroundJobPayload } from '../workers/jobs';
@@ -158,6 +164,21 @@ describe('durable export producers and restricted workers', () => {
       serverAcceptedAt: new Date(),
       reconciledReportedAt: new Date(),
     });
+    const videoId = randomUUID();
+    await db.insert(hostedBetaVideos).values({
+      id: videoId,
+      userId,
+      boardName: 'kilter',
+      climbUuid: 'watched-climb',
+      angle: 40,
+      isMirror: false,
+      status: 'READY',
+      bytes: 1,
+      muted: false,
+    });
+    await db
+      .insert(climbVideoWatches)
+      .values({ userId, videoId, firstWatchedAt: new Date(), lastWatchedAt: new Date() });
     const requested = await requestUserDataExport(userId, 'kilter');
     expect(requested.status).toBe('generating');
     await assertWorkerPrivileges(workerBoss.getDb());
@@ -183,7 +204,9 @@ describe('durable export producers and restricted workers', () => {
     expect(archiveObject).toBeDefined();
     const archive = JSON.parse(archiveObject!.body.toString('utf8')) as {
       offlineWriteDelivery: { deliveryId: string; clientState: string }[];
+      videoWatches: { videoId: string; climbUuid: string }[];
     };
+    expect(archive.videoWatches).toEqual([expect.objectContaining({ videoId, climbUuid: 'watched-climb' })]);
     expect(archive.offlineWriteDelivery).toEqual([expect.objectContaining({ deliveryId, clientState: 'reconciled' })]);
     await expect(restricted`SELECT binding_hash FROM offline_write_deliveries LIMIT 1`).rejects.toThrow(
       'permission denied',

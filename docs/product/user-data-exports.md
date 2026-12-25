@@ -16,6 +16,12 @@ are strings; unresolved climb references remain present. This is a personal
 climbing archive, not a board catalogue, authentication backup, or wall-photo
 export.
 
+`videoWatches` lists the videos on climbs of that board that the climber
+[watched](../operations/hosted-beta.md#what-a-climber-watched): the video, its
+climb and angle, when, and how when analytics is allowed. It never says who
+posted a video, and leaves out videos whose account is gone. Snapshots from
+before it existed don't have the field.
+
 Spray-wall climb metadata follows wall access when the snapshot is generated.
 If a wall becomes private or gym membership ends, personal tick notes, favorites,
 and playlist references remain in the export, while inaccessible climb names and

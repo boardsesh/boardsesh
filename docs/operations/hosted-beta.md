@@ -384,6 +384,7 @@ updated and never a log. Nobody but the climber gets to see it, and no count of 
 - **`setVideoWatchHistory(enabled: false)`** clears everything in the same transaction. `clearClimbVideoWatches`
   clears and stays on. Both remember when, in `climb_video_watch_settings`, and looks from before that are ignored.
   So a phone that was offline can't bring back what was cleared. No row there means on.
+- **The rows are in the climber's own [data export](../product/user-data-exports.md)**, without who posted a video.
 - **Rows go** with the account and with the video (foreign keys), and 180 days after they last watched it, with the
   daily [`purge-user-activity`](../backend/scheduler.md#first-party-active-users).
 

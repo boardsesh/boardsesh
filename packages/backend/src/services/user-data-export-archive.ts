@@ -13,10 +13,15 @@ import {
   userBoards,
   userFavorites,
   users,
-  offlineWriteDeliveries,
 } from '@boardsesh/db/schema';
 import type { AuroraBoardName, BoardName } from '@boardsesh/shared-schema';
 import { buildAuroraJsonExport, type ExportCircuitRow } from './user-data-export-format';
+import {
+  readDeliveries,
+  readVideoWatches,
+  type ArchiveDelivery,
+  type ArchiveVideoWatch,
+} from './user-data-export-records';
 
 export type ArchiveTick = {
   id: string;
@@ -116,16 +121,9 @@ export type BoardseshUserDataArchive = {
   /** Spray exports only: the walls the climber owns. */
   sprayWalls?: ArchiveSprayWall[];
   /** Private operational evidence belongs in the owner's archive, never in aggregate analytics. */
-  offlineWriteDelivery?: {
-    deliveryId: string;
-    tableName: string;
-    operation: string;
-    queuedAt: string | null;
-    clientState: string | null;
-    serverAcceptedAt: string | null;
-    serverRejectedAt: string | null;
-    reconciledReportedAt: string | null;
-  }[];
+  offlineWriteDelivery?: ArchiveDelivery[];
+  /** Which videos on climbs of this board they watched. Not in snapshots from before we kept that. */
+  videoWatches?: ArchiveVideoWatch[];
 };
 
 // Query and upload limits are deliberately all-or-nothing: an oversized history
@@ -474,21 +472,11 @@ export async function buildUserDataArchive(
       });
     }
   }
-  const deliveryRows = await database
-    .select({
-      deliveryId: offlineWriteDeliveries.deliveryId,
-      tableName: offlineWriteDeliveries.tableName,
-      operation: offlineWriteDeliveries.operation,
-      queuedAt: offlineWriteDeliveries.queuedAt,
-      clientState: offlineWriteDeliveries.clientState,
-      serverAcceptedAt: offlineWriteDeliveries.serverAcceptedAt,
-      serverRejectedAt: offlineWriteDeliveries.serverRejectedAt,
-      reconciledReportedAt: offlineWriteDeliveries.reconciledReportedAt,
-    })
-    .from(offlineWriteDeliveries)
-    .where(eq(offlineWriteDeliveries.userId, userId))
-    .limit(MAX_USER_DATA_EXPORT_ROWS + 1);
-  checkedRowCount(loadedRows, deliveryRows);
+  const deliveries = await readDeliveries(database, userId, MAX_USER_DATA_EXPORT_ROWS + 1);
+  loadedRows = checkedRowCount(loadedRows, deliveries);
+  signal?.throwIfAborted();
+  const watches = await readVideoWatches(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1);
+  checkedRowCount(loadedRows, watches);
   return {
     schemaVersion: 1,
     boardType,
@@ -508,13 +496,8 @@ export async function buildUserDataArchive(
     })),
     playlists: [...archivedPlaylists.values()],
     climbs: climbs.map((climb) => ({ ...climb, updatedAt: timestamp(climb.updatedAt) })),
-    offlineWriteDelivery: deliveryRows.map((delivery) => ({
-      ...delivery,
-      queuedAt: delivery.queuedAt?.toISOString() ?? null,
-      serverAcceptedAt: delivery.serverAcceptedAt?.toISOString() ?? null,
-      serverRejectedAt: delivery.serverRejectedAt?.toISOString() ?? null,
-      reconciledReportedAt: delivery.reconciledReportedAt?.toISOString() ?? null,
-    })),
+    offlineWriteDelivery: deliveries,
+    videoWatches: watches,
     ...(boardType === 'spray'
       ? {
           sprayWalls: ownedSprayWalls.map((wall) => ({
