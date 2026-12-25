@@ -99,7 +99,24 @@ The party session system uses a GraphQL-over-WebSocket architecture with the fol
 
 ### Shared GraphQL validation
 
-HTTP Yoga and `graphql-ws` use the same rules from `packages/backend/src/graphql/query-validation.ts`: maximum depth 10 and GraphQL Armor cost 5000, with the existing Armor counting defaults. These rules inspect every operation in a document, including aliased fields and named or inline fragments, alongside GraphQL's standard schema and fragment-cycle validation. WebSocket requests use the validator hook, preserving connection admission, authentication, and context construction. Limit failures return operation errors without closing the socket.
+HTTP Yoga and `graphql-ws` use the same rules from `packages/backend/src/graphql/query-validation.ts`: maximum depth 10 and GraphQL Armor cost 5000, with the existing Armor counting defaults. These rules inspect every operation in a document, including aliased fields and named or inline fragments, alongside GraphQL's standard schema and fragment-cycle validation. WebSocket requests use the validator hook, preserving connection admission, authentication, and context construction. Limit failures return operation errors without closing the socket. The rule about fields that have to merge runs last, on a document that is valid otherwise, so its errors never come together with others. It gets a shorter copy of that document (`merge-rule-document.ts`), in which a repeated selection stands once and an inline fragment that changes no type is opened. The same operations are valid as with graphql-js alone, while the list of conflicts can be shorter. The depth of an introspection is checked by `introspection-depth-rule.ts`, which gives the errors of graphql-js's own rule.
+
+#### Request size and operation length
+
+The numbers are in `packages/backend/src/graphql/request-limits.ts` and hold for both transports.
+
+| Limit                    | Default           | HTTP                                                                   | Socket                                             |
+| ------------------------ | ----------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
+| Size of a request        | 16 MiB            | 413 with a GraphQL error, code `PAYLOAD_TOO_LARGE`                     | The socket closes with 1009                        |
+| Tokens in an operation   | 1,000             | A GraphQL error, code `GRAPHQL_VALIDATION_FAILED`, like a depth failure | The same error for that operation; the socket stays |
+| Characters in its text   | 20,000            | As above                                                               | As above                                           |
+| Lines in its text        | 1,000             | As above                                                               | As above                                           |
+
+- **Size** is counted in bytes: the body of an HTTP request (its `Content-Length`, or the bytes as they arrive when it has none), or one socket message with all its parts. Compressed request bodies are not supported. `GRAPHQL_MAX_REQUEST_MIB` raises it, up to 100, and needs a restart.
+- **16 MiB** has to stay above the largest request an app sends. That is a session's queue: 500 climbs and the one on the wall, with every text field full. A full spray wall is next. Check both when a cap on either grows.
+- **1009 is final for our clients.** The shared `graphql-ws` client does not reconnect after it and ends its operations with the close event. The Live Activity and the wall controllers send small messages only. A write refused with 413 leaves the phone's outbox like any other permanent refusal.
+- **Operation text** covers the document only, not its variables. The largest one we ship has fewer than 300 tokens and 4,000 characters, on about 250 lines. `operations-schema-validation.test.ts` reads the operations of the apps (with the queries that fill the phone's offline copy), the website, the scheduler and the wall controllers, and fails when one passes half of a limit.
+- A refusal is logged with its size when that is known, the limit and the client, never its content: the first of each kind, then one total for the rest of that minute. Every refused request counts, also when the same text comes again.
 
 Credential sanitization still surrounds validation: board-share request errors are redacted over both transports, and Apple Ads attribution remains HTTP-only with its existing token-privacy plugin. WebSocket parse errors retain their separate sanitization before the protocol library can log them. Compatibility coverage includes shared operations, generated and raw web requests, mobile requests, native iOS and controller documents, and the retained legacy session operations.
 
