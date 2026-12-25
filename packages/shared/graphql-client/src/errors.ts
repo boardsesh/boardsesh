@@ -115,12 +115,18 @@ export function isNotSessionMemberError(error: unknown): boolean {
 export class GraphQLOperationError extends Error {
   readonly extensions: GraphQLErrorExtensions | null;
   readonly graphqlErrors: ReadonlyArray<{ message: string; extensions?: GraphQLErrorExtensions }>;
+  /** Which operation it was, for error tracking. The server's words may repeat what was sent; this can't. */
+  readonly operationName: string | null;
 
-  constructor(graphqlErrors: ReadonlyArray<{ message: string; extensions?: GraphQLErrorExtensions }>) {
+  constructor(
+    graphqlErrors: ReadonlyArray<{ message: string; extensions?: GraphQLErrorExtensions }>,
+    operationName: string | null = null,
+  ) {
     const message = graphqlErrors.map((err) => err.message).join(', ');
     super(message);
     this.name = 'GraphQLOperationError';
     this.graphqlErrors = graphqlErrors;
+    this.operationName = operationName;
     const coded = graphqlErrors.find((err) => err.extensions && typeof err.extensions.code === 'string');
     this.extensions = coded?.extensions ?? graphqlErrors[0]?.extensions ?? null;
   }
