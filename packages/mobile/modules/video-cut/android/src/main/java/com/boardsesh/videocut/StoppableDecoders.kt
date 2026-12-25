@@ -21,8 +21,13 @@ import java.util.concurrent.TimeUnit
  * decoder. Without a surface the decoder fails and Android frees its input buffers. When the
  * player is copying a frame into one at that moment, the whole app crashes. On an emulator that
  * was about 1 in 300 cancels, and 1 in 25 with a heavy 4K clip.
+ *
+ * `keepRunIn` leaves the run-in on a sound track. Android's decoders take it off by themselves, some only
+ * at the start of the file and some wherever they begin. `OpeningSilence` has to know what it gets.
  */
-internal class StoppableDecoders(private val decoders: Codec.DecoderFactory) : Codec.DecoderFactory by decoders {
+internal class StoppableDecoders(
+    private val decoders: Codec.DecoderFactory, private val keepRunIn: Boolean = false
+) : Codec.DecoderFactory by decoders {
     @Volatile private var stopped = false
     @Volatile private var player: Looper? = null
 
@@ -33,6 +38,11 @@ internal class StoppableDecoders(private val decoders: Codec.DecoderFactory) : C
         return StoppableDecoder(
             decoders.createForVideoDecoding(format, outputSurface, requestSdrToneMapping, logSessionId)
         )
+    }
+
+    override fun createForAudioDecoding(format: Format, logSessionId: LogSessionId?): Codec {
+        val asked = if (keepRunIn) format.buildUpon().setEncoderDelay(0).setEncoderPadding(0).build() else format
+        return decoders.createForAudioDecoding(asked, logSessionId)
     }
 
     /** Returns when the player can no longer be writing into a decoder. */

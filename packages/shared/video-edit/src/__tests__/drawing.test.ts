@@ -5,6 +5,7 @@ import {
   cleanEdit,
   defaultEdit,
   drawingOf,
+  drawnLength,
   isFullScreenPortrait,
   layoutOf,
   newSticker,
@@ -127,6 +128,7 @@ describe('drawingOf', () => {
   it('turns the preview into the exporter’s numbers', () => {
     expect(drawingOf(placed, PORTRAIT, sizes)).toEqual({
       frame: { width: 1080, height: 1920, fit: 'fill', focusX: 0.5, focusY: 0.5 },
+      opening: null,
       layers: [
         // 135 of 540 points at twice the size is half the frame. The last 3 of 10 seconds.
         { id: '1', centerX: 0.25, centerY: 0.75, width: 0.5, rotationDegrees: -10, startSeconds: 7, endSeconds: null },
@@ -143,6 +145,18 @@ describe('drawingOf', () => {
     expect(drawingOf(short, PORTRAIT, sizes).layers[0]).toMatchObject({ startSeconds: 0, endSeconds: null });
   });
 
+  it('hands over a board before the video by itself, and leaves the other stickers when they were', () => {
+    const before = changeSticker(placed, '2', { show: 'before' });
+    const drawing = drawingOf(before, PORTRAIT, sizes);
+    expect(drawing.opening).toEqual({ id: '2', seconds: 2 });
+    expect(drawing.layers).toEqual(drawingOf(placed, PORTRAIT, sizes).layers.slice(0, 1));
+    const longer = changeSticker(before, '2', { beforeMs: 5_000 });
+    expect(drawingOf(longer, PORTRAIT, sizes).opening?.seconds).toBe(5);
+    expect([drawnLength(placed), drawnLength(before), drawnLength(longer)]).toEqual([10_000, 12_000, 15_000]);
+    // How long it was before the video says nothing once it is on the video again.
+    expect(drawnLength(changeSticker(longer, '2', { show: 'whole' }))).toBe(10_000);
+  });
+
   it('hands over the layout that was picked', () => {
     const layout = { fit: 'fill', focusX: 0.2, focusY: 0.5 } as const;
     expect(drawingOf({ ...TRIMMED, layout }, LANDSCAPE, {}).frame).toEqual({ ...FRAME, ...layout });
@@ -152,6 +166,8 @@ describe('drawingOf', () => {
   it('throws rather than leave a sticker out', () => {
     expect(() => drawingOf(placed, PORTRAIT, { 2: sizes[2] })).toThrow('flash');
     expect(() => drawingOf(placed, PORTRAIT, { ...sizes, 1: { width: 0 } })).toThrow('flash');
+    const before = changeSticker(placed, '2', { show: 'before' });
+    expect(() => drawingOf(before, PORTRAIT, { 1: sizes[1] })).toThrow('board');
     const unknown = { ...TRIMMED, layers: [{ id: 'a', kind: 'blur', version: 1, content: {} }] };
     expect(() => drawingOf(unknown, PORTRAIT, { a: { width: 10 } })).toThrow('blur');
   });
@@ -163,6 +179,12 @@ describe('what goes on top at Instagram', () => {
     ['one board nobody touched', withStickers({ kind: 'board' }), 'board'],
     ['one name and grade nobody touched', withStickers({ kind: 'nameGrade' }), 'nameGrade'],
     ['a board that was timed', changeSticker(withStickers({ kind: 'board' }), '1', { show: 'end' }), 'drawn'],
+    ['a board before the video', changeSticker(withStickers({ kind: 'board' }), '1', { show: 'before' }), 'drawn'],
+    [
+      'a board that was before it',
+      changeSticker(withStickers({ kind: 'board' }), '1', { show: 'whole', beforeMs: 3_000 }),
+      'board',
+    ],
     [
       'a board that was moved',
       changeSticker(withStickers({ kind: 'board' }), '1', { place: { x: 0.3, y: 0.3, scale: 1, turn: 0 } }),
@@ -203,7 +225,8 @@ describe('what goes on top at Instagram', () => {
 describe('what Boardsesh gets', () => {
   it('has the trim, the sound and the cover, and nothing of the rest', () => {
     const layout = { fit: 'fit', focusX: 0.5, focusY: 0.5 } as const;
-    const drawn = { ...withStickers({ kind: 'board' }), layout, muted: true, coverAtMs: 6_000 };
+    const board = changeSticker(withStickers({ kind: 'board' }), '1', { show: 'before' });
+    const drawn = { ...board, layout, muted: true, coverAtMs: 6_000 };
     const clean = cleanEdit(drawn);
     expect(clean).toEqual({ ...TRIMMED, muted: true, coverAtMs: 6_000 });
     expect('layout' in clean).toBe(false);

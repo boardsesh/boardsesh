@@ -183,7 +183,7 @@ describe('the room CompareStatus takes', () => {
 describe('LineUpHint', () => {
   const undo = vi.fn();
   const hint = (props: Partial<ComponentProps<typeof LineUpHint>>) => (
-    <LineUpHint mode="ghost" clashes={[]} done={null} undo={undo} {...props} />
+    <LineUpHint mode="ghost" isFirst={false} clashes={[]} done={null} undo={undo} {...props} />
   );
   const last = () => said.at(-1);
 
@@ -202,6 +202,18 @@ describe('LineUpHint', () => {
     expect(last()).toBe('lineUp.didChange 1');
     // The hint stays laid out under all of them, so nothing below it moves.
     expect(screen.getByText('lineUp.hintGhost')).toBeTruthy();
+  });
+
+  it('says how to zoom until the first move is lined up, where there is room', () => {
+    const { rerender } = render(hint({ mode: 'split', isFirst: true }));
+    expect(last()).toBe('lineUp.hintZoom');
+    rerender(hint({ mode: 'split' }));
+    expect(screen.queryByText('lineUp.hintZoom')).toBeNull();
+    cleanup();
+    phone.fontScale = 1.3;
+    render(hint({ mode: 'split', isFirst: true }));
+    expect(last()).toBe('lineUp.hint');
+    phone.fontScale = 1;
   });
 
   it('says what happened once, not again when a clash comes and goes', () => {

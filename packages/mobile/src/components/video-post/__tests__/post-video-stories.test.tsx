@@ -51,7 +51,9 @@ vi.mock('../../ModalSheet', () => ({
     );
   },
 }));
+vi.mock('../../RadioGroup', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.RadioGroup);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
+vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
@@ -74,7 +76,15 @@ afterEach(cleanup);
 
 describe('the stories of posting a video', () => {
   it.each([
-    ['post', 'Everyone can watch'],
+    ['getting', 'Getting your video from Photos'],
+    ['last-one', 'Still copying your last video'],
+    // The board stands above who can watch.
+    ['post', 'Kilter Fullride · BlochausShows on your videoEveryone can watch this'],
+    ['home-wall', 'Garage 40Climbers only see Kilter BoardEveryone can watch this'],
+    ['crew-board', 'Training room · BlochausClimbers without access only see Kilter BoardEveryone can watch this'],
+    ['no-board', 'Which board?OptionalEveryone can watch this'],
+    ['boards', 'Climbers see the board and its gym if both are public.'],
+    ['boards-offline', 'Your other boards didn’t load. Check your signal.Try again'],
     ['long', 'Drag to pick up to 60 s'],
     ['private', 'Followers only'],
     ['spray', 'Anyone who can see this wall can watch this.'],
@@ -98,5 +108,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(14));
+  it('covers every story in the file', () => expect(registry).toHaveLength(21));
 });

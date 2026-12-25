@@ -7,7 +7,9 @@ import { compareMoveLinedUp } from '@boardsesh/analytics';
 import type { LinedUpMove, Side } from '@boardsesh/video-compare';
 import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
+import { hapticSelection } from '../../lib/haptics';
 import type { Comparison, ComparisonChange, CompareMode, VideoCrop } from '../../lib/video-compare/comparison';
+import { ChromeIconButton } from '../ChromeIconButton';
 import { SegmentedControl } from '../SegmentedControl';
 import { SheetTopBar } from '../SheetTopBar';
 import type { Opening } from './compare-deck';
@@ -128,6 +130,18 @@ export function CompareTogether({
         <SheetTopBar
           title={t('lineUp.title')}
           leading={{ kind: 'close', onPress: lineUp.close, accessibilityHint: t('lineUp.closeHint') }}
+          // The control of the page outside would take its height from the videos.
+          trailingAccessory={
+            <ChromeIconButton
+              icon={mode === 'split' ? 'ghost' : 'compare'}
+              role="action"
+              onPress={() => {
+                hapticSelection();
+                chooseMode(mode === 'split' ? 'ghost' : 'split');
+              }}
+              accessibilityLabel={mode === 'split' ? t('lineUp.toGhost') : t('lineUp.toSplit')}
+            />
+          }
           trailing={{
             label: common('actions.done'),
             kind: 'confirm',
@@ -141,7 +155,13 @@ export function CompareTogether({
         bar
       )}
       {lineUp ? (
-        <LineUpHint mode={mode} clashes={lineUp.clashes} done={lineUp.done} undo={lineUp.undo} />
+        <LineUpHint
+          mode={mode}
+          isFirst={lineUp.moves.length === 0}
+          clashes={lineUp.clashes}
+          done={lineUp.done}
+          undo={lineUp.undo}
+        />
       ) : (
         <View style={compareStyles.choice}>
           <SegmentedControl
@@ -176,7 +196,7 @@ export function CompareTogether({
             at={lineUp.at}
             moves={lineUp.moves}
             clashes={lineUp.clashes}
-            isHeld={lineUp.isHeld}
+            isBusy={lineUp.isHeld || lineUp.isPlaying}
             onStrip={lineUp.onStrip}
             seek={lineUp.seek}
             goToMove={lineUp.goToMove}

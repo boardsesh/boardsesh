@@ -47,12 +47,15 @@ function useSectionLayoutSheetGround(): ViewStyle | undefined {
 export function SectionLayoutSheetFrame({
   visible,
   onClose,
+  onPresented,
   title,
   header,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
+  /** Once the sheet has presented, such as for a story capture. */
+  onPresented?: () => void;
   title: string;
   /**
    * What stays pinned above the list, such as tabs. Leave it out to pin
@@ -69,6 +72,7 @@ export function SectionLayoutSheetFrame({
       surfaceSize="list"
       visible={visible}
       onClose={onClose}
+      onPresented={onPresented}
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
       scrollable={false}
       bodyClearsBottomInset
@@ -149,12 +153,15 @@ export function SectionLayoutSheetGroupTitle({ title }: { title: string }) {
   );
 }
 
-/** Guidance under the list, then Restore defaults lined up with it. */
+/** Guidance under the list, an optional surface-specific note, then Restore defaults lined up with them. */
 export const SectionLayoutSheetFooter = memo(function SectionLayoutSheetFooter({
   guidance,
+  note,
   restoreDefaults,
 }: {
   guidance: string;
+  /** One more footnote under the guidance, such as what hiding a Profile section does for visitors. */
+  note?: string;
   restoreDefaults: SectionLayoutSheetAction;
 }) {
   const { systemColors } = useTheme();
@@ -163,6 +170,11 @@ export const SectionLayoutSheetFooter = memo(function SectionLayoutSheetFooter({
       <Text variant="footnote" color={systemColors.secondaryLabel} style={sectionLayoutSheetStyles.guidance}>
         {guidance}
       </Text>
+      {note ? (
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={sectionLayoutSheetStyles.guidance}>
+          {note}
+        </Text>
+      ) : null}
       <View style={styles.restoreDefaults}>
         <Button
           title={restoreDefaults.label}

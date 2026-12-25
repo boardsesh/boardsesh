@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbVideoReviewItem } from '../../../lib/video-post/climb-video-report-requests';
 
@@ -91,6 +91,16 @@ vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake
 
 import { reviewItem, videoReport } from '../../../dev/fixtures/video-reviews';
 import { climbVideosKey } from '../../../lib/climb-videos/video-lists';
+import {
+  decideOn,
+  onItsWay,
+  pageOf,
+  refused,
+  settled,
+  sheet,
+  tap,
+  text,
+} from '../../moderation/__tests__/queue-on-screen';
 import { VideoReportsScreen } from '../VideoReportsScreen';
 
 const LIST = climbVideosKey(1, 'kilter', 'story-climb');
@@ -99,29 +109,7 @@ const inQueue = (...given: Parameters<typeof reviewItem>): ClimbVideoReviewItem 
   ...reviewItem(...given),
   playback: LINKS,
 });
-const pageOf = (items: ClimbVideoReviewItem[], nextCursor: string | null = null) => ({
-  items,
-  nextCursor,
-  totalCount: items.length,
-});
-const refused = (code: string) => {
-  const errors = [{ message: code, extensions: { code } }];
-  return Object.assign(new Error(code), { response: { status: 200, errors } });
-};
 let client = new QueryClient();
-/** Long enough for an answer to come in, and for the query to tell the page about it. */
-const settled = () =>
-  act(async () => {
-    for (let turn = 0; turn < 3; turn += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  });
-const tap = async (name: string, within_ = screen as Pick<typeof screen, 'getByRole'>) => {
-  fireEvent.click(within_.getByRole('button', { name }));
-  await settled();
-};
-const text = () => document.body.textContent ?? '';
-const sheet = () => within(screen.getByRole('dialog'));
 
 async function open() {
   render(
@@ -222,6 +210,13 @@ describe('a video in the queue', () => {
     expect(client.getQueryState(LIST)?.isInvalidated).toBe(true);
   });
 
+  it('can’t be decided on without a connection', async () => {
+    app.isOffline = true;
+    await open();
+    const choices = within(screen.getByRole('group', { name: 'Decide' })).getAllByRole<HTMLButtonElement>('button');
+    expect(choices.map(({ disabled }) => disabled)).toEqual([true, true, true]);
+  });
+
   it('goes back up at once', async () => {
     await open();
     await tap('Put it back up');
@@ -278,12 +273,57 @@ describe('the queue', () => {
     expect(server.climbVideoReports).toHaveBeenCalledTimes(2);
   });
 
+  it('does not get an answered video back with the page that was on its way', async () => {
+    const others = pageOf([inQueue({ video: { id: 'video-2' } })]);
+    server.climbVideoReports.mockResolvedValueOnce(pageOf([inQueue()], 'next'));
+    await open();
+    const late = onItsWay<object>();
+    server.climbVideoReports.mockReturnValueOnce(late.answer);
+    server.climbVideoReports.mockResolvedValue(others);
+    await tap('scroll to the end');
+    await decideOn(0, 'Put it back up');
+    await late.arrive(others);
+    expect(screen.getAllByRole('button', { name: 'watch' })).toHaveLength(1);
+    expect(server.climbVideoReports.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'next', 'next']);
+  });
+
+  it('goes on to the next page once every video on this one was answered', async () => {
+    server.climbVideoReports.mockResolvedValueOnce(pageOf([inQueue()], 'next'));
+    await open();
+    const next = onItsWay<object>();
+    server.climbVideoReports.mockReturnValueOnce(next.answer);
+    await decideOn(0, 'Put it back up');
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(text()).not.toContain('No videos waiting');
+    await next.arrive(pageOf([inQueue({ video: { id: 'video-2' } })]));
+    expect(screen.getAllByRole('button', { name: 'watch' })).toHaveLength(1);
+    expect(server.climbVideoReports.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'next']);
+  });
+
+  it('is asked for again with who can’t post on a pull', async () => {
+    await open();
+    await tap('pull');
+    expect(server.climbVideoReports).toHaveBeenCalledTimes(2);
+    expect(server.climbVideoPostingStops).toHaveBeenCalledTimes(2);
+  });
+
   it('can be asked for again when it did not load', async () => {
     server.climbVideoReports.mockRejectedValueOnce(new Error('broken'));
     await open();
     expect(text()).toContain('The reports didn’t load.');
     await tap('Try again');
     expect(screen.getByRole('button', { name: 'watch' })).toBeDefined();
+  });
+
+  it('does not wait for who can’t post when it is asked for again', async () => {
+    server.climbVideoReports.mockRejectedValueOnce(new Error('broken'));
+    server.climbVideoPostingStops.mockReturnValue(onItsWay().answer);
+    await open();
+    await tap('Try again');
+    expect(screen.getByRole('button', { name: 'watch' })).toBeDefined();
+    await tap('pull');
+    await tap('pull');
+    expect(server.climbVideoReports).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -328,14 +368,16 @@ describe('climbers who can’t post', () => {
       stopped = stopped.filter(({ climber }) => climber.id !== id);
       return true;
     });
-    const listed = () => screen.getAllByRole('button', { name: /^Let Climber \d+ post$/ }).length;
+    // By label: to look for a role, every row is measured, and that is slow with this many.
+    const listed = () => screen.getAllByLabelText(/^Let Climber \d+ post$/).length;
     await open();
     expect(listed()).toBe(25);
-    await tap('Let Climber 3 post');
+    fireEvent.click(screen.getByLabelText('Let Climber 3 post'));
+    await settled();
     expect(listed()).toBe(24);
     await tap('Show more');
     expect(listed()).toBe(29);
-    expect(screen.getByRole('button', { name: 'Let Climber 25 post' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.getByLabelText('Let Climber 25 post')).toBeTruthy();
+    expect(text()).not.toContain('Show more');
   });
 });

@@ -30,9 +30,15 @@ private struct LayerRecord: Record {
     }
 }
 
+private struct ReservedCut {
+    let job = VideoCutJob()
+    var maxBytes: Int?
+    var opening: VideoOpening?
+}
+
 public class VideoCutModule: Module {
     private let lock = NSLock()
-    private var jobs: [String: VideoCutJob] = [:]
+    private var cuts: [String: ReservedCut] = [:]
 
     public func definition() -> ModuleDefinition {
         Name("BoardseshVideoCut")
@@ -42,8 +48,19 @@ public class VideoCutModule: Module {
         // Synchronous, so a cut can be cancelled before its async call has started.
         Function("reserveCut") { () -> String in
             let id = UUID().uuidString
-            self.locked { self.jobs[id] = VideoCutJob() }
+            self.locked { self.cuts[id] = ReservedCut() }
             return id
+        }
+
+        // Before `cut` or `edit`. Its own function and not one more argument for those: a build that
+        // doesn't know the limit refuses the argument, while JS can see that this function is missing.
+        Function("limitCut") { (id: String, maxBytes: Int) in
+            self.locked { self.cuts[id]?.maxBytes = maxBytes }
+        }
+
+        // Before `edit`, and its own function for the same reason. JS never asks a build without it for one.
+        Function("openWith") { (id: String, imageUri: String, seconds: Double) in
+            self.locked { self.cuts[id]?.opening = VideoOpening(imageUri: imageUri, seconds: seconds) }
         }
 
         AsyncFunction("cut") {
@@ -79,13 +96,13 @@ public class VideoCutModule: Module {
 
         // Safe for an id that has finished: it only drops the reservation.
         Function("cancelCut") { (id: String) in
-            self.locked { self.jobs.removeValue(forKey: id) }?.cancel()
+            self.locked { self.cuts.removeValue(forKey: id) }?.job.cancel()
         }
 
         OnDestroy {
             let running = self.locked { () -> [VideoCutJob] in
-                defer { self.jobs = [:] }
-                return Array(self.jobs.values)
+                defer { self.cuts = [:] }
+                return self.cuts.values.map(\.job)
             }
             running.forEach { $0.cancel() }
         }
@@ -95,17 +112,18 @@ public class VideoCutModule: Module {
         _ id: String, sourceUri: String, start: Double, end: Double, muted: Bool,
         frame: VideoFrame? = nil, layers: [VideoLayer] = []
     ) async throws -> [String: Any] {
-        guard let job = locked({ jobs[id] }) else { throw Self.exception(.cancelled) }
-        defer { locked { jobs[id] = nil } }
+        guard let reserved = locked({ cuts[id] }) else { throw Self.exception(.cancelled) }
+        defer { locked { cuts[id] = nil } }
         do {
             let files = FileManager.default
             let request = VideoCutRequest(
                 sourceUri: sourceUri, start: start, end: end, muted: muted,
                 sourceRoots: files.urls(for: .cachesDirectory, in: .userDomainMask)
                     + files.urls(for: .documentDirectory, in: .userDomainMask),
-                outputFolder: try Self.cacheFolder("video-cut"), frame: frame, layers: layers
+                outputFolder: try Self.cacheFolder("video-cut"), maxBytes: reserved.maxBytes,
+                frame: frame, layers: layers, opening: reserved.opening
             )
-            let result = try await job.run(request) { fraction in
+            let result = try await reserved.job.run(request) { fraction in
                 self.sendEvent("onCutProgress", ["id": id, "fraction": fraction])
             }
             return [

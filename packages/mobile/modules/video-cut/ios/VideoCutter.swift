@@ -65,10 +65,15 @@ struct VideoCutRequest {
     /// Folders the source and the layers may live in. Anything else is refused.
     let sourceRoots: [URL]
     let outputFolder: URL
+    /// About what the copy may weigh. The encoder gives up detail for it, down to a point: a restless picture
+    /// ends up over the limit. nil leaves the size to the 1080p preset.
+    var maxBytes: Int?
     /// nil keeps the clip's own shape.
     var frame: VideoFrame?
-    /// Drawn in this order, the last one on top.
+    /// Drawn in this order, the last one on top. Their times start with the clip, so after the opening.
     var layers: [VideoLayer] = []
+    /// A picture that fills the frame before the clip starts.
+    var opening: VideoOpening?
 }
 
 struct VideoCutResult {
@@ -86,6 +91,8 @@ final class VideoCutJob: @unchecked Sendable {
     static let maxLongEdge: CGFloat = 1920
     /// Clip lengths reach JS rounded, so an end this far past the clip means "to the end".
     static let endTolerance = 0.1
+    /// The most a cut may lack at its end. The last frame of one can count for nothing.
+    private static let shortTolerance = 0.1
     private static let progressInterval: UInt64 = 250_000_000
 
     private let lock = NSLock()
@@ -106,7 +113,13 @@ final class VideoCutJob: @unchecked Sendable {
             try FileManager.default.createDirectory(at: request.outputFolder, withIntermediateDirectories: true)
             let output = request.outputFolder.appendingPathComponent("\(UUID().uuidString).mp4")
             do {
-                try await export(edit, to: output, onProgress: onProgress)
+                try await export(edit, to: output, maxBytes: request.maxBytes, onProgress: onProgress)
+                // Apple doesn't say how it keeps a file under its limit. We only ever saw it give up detail, but
+                // a climb that lost its top must not be posted as if it were whole.
+                let asked = edit.composition.duration.seconds
+                if request.maxBytes != nil, !(try await Self.isWhole(AVURLAsset(url: output), asked: asked)) {
+                    throw VideoCutError.cut("The picture ends before the \(asked) seconds that were asked for")
+                }
                 return try await Self.describe(output)
             } catch {
                 try? FileManager.default.removeItem(at: output)
@@ -123,7 +136,9 @@ final class VideoCutJob: @unchecked Sendable {
         return cancelled
     }
 
-    private func export(_ edit: VideoCutEdit, to output: URL, onProgress: @escaping (Double) -> Void) async throws {
+    private func export(
+        _ edit: VideoCutEdit, to output: URL, maxBytes: Int?, onProgress: @escaping (Double) -> Void
+    ) async throws {
         guard let session = AVAssetExportSession(
             asset: edit.composition, presetName: AVAssetExportPreset1920x1080
         ) else {
@@ -134,6 +149,7 @@ final class VideoCutJob: @unchecked Sendable {
         session.videoComposition = edit.videoComposition
         // Without this the file ends when AVFoundation thinks the last frame does, not at the requested end.
         session.timeRange = CMTimeRange(start: .zero, duration: edit.composition.duration)
+        if let maxBytes { session.fileLengthLimit = Int64(maxBytes) }
 
         let progress = Task {
             while true {
@@ -179,6 +195,13 @@ final class VideoCutJob: @unchecked Sendable {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)
+    }
+
+    /// Goes by the picture. A file is as long as its longest track, so sound that runs on would hide a picture
+    /// that ends too soon.
+    static func isWhole(_ copy: AVAsset, asked: Double) async throws -> Bool {
+        guard let picture = try await copy.loadTracks(withMediaType: .video).first else { return false }
+        return try await picture.load(.timeRange).duration.seconds > asked - shortTolerance
     }
 
     private static func describe(_ output: URL) async throws -> VideoCutResult {
@@ -238,9 +261,10 @@ struct VideoCutEdit {
         ) else {
             throw VideoCutError.cut("The video could not be read")
         }
-        try video.insertTimeRange(window, of: track, at: .zero)
+        let lead = try request.opening?.length() ?? .zero
+        try Self.fill(video, from: track, window: window, lead: lead)
         if !request.muted {
-            try await addSound(from: asset, window: window)
+            try await addSound(from: asset, window: window, lead: lead)
         }
 
         // Always render. Without a video composition AVFoundation copies the samples
@@ -271,18 +295,41 @@ struct VideoCutEdit {
         }
         instruction.layerInstructions = [layer]
         videoComposition.instructions = [instruction]
-        if !request.layers.isEmpty {
+        if !request.layers.isEmpty || request.opening != nil {
             videoComposition.customVideoCompositorClass = LayerCompositor.self
-            videoComposition.instructions = [LayerInstruction(
-                timeRange: instruction.timeRange, track: video.trackID, clipSize: size, toFrame: toFrame, frame: target,
-                painter: try LayerPainter(request.layers, frame: target, roots: request.sourceRoots),
-                opening: try await OpeningFrame.read(video, of: composition)
-            )]
+            let painter = try LayerPainter(
+                request.layers.map { $0.later(by: lead.seconds) }, opening: request.opening,
+                frame: target, roots: request.sourceRoots
+            )
+            func stretch(_ start: CMTime, _ end: CMTime, of track: CMPersistentTrackID?, first: FirstFrame?) -> LayerInstruction {
+                LayerInstruction(timeRange: CMTimeRange(start: start, end: end), track: track, clipSize: size,
+                                 toFrame: toFrame, frame: target, painter: painter, first: first)
+            }
+            let first = try await FirstFrame.read(video, of: composition, at: lead)
+            // Apart, so that the opening needs no picture of the clip. As one stretch, AVFoundation's export stood
+            // still for ever in 10 of 31 runs of testOpening. Like this it did in none of 31.
+            videoComposition.instructions = (lead > .zero ? [stretch(.zero, lead, of: nil, first: nil)] : [])
+                + [stretch(lead, composition.duration, of: video.trackID, first: first)]
         }
         videoComposition.renderSize = target
         // No colour properties on purpose. The H.264 preset already turns HDR into
         // BT.709, and asking for BT.709 here as well leaves the first frame of an
         // HDR clip unconverted, which shows as a flash.
+    }
+
+    /// Puts the clip behind the opening. What plays under the opening is the start of the clip itself, over
+    /// and over when it is short. It is never drawn, but it has frames at the clip's own pace, and an empty
+    /// stretch would leave that to AVFoundation.
+    private static func fill(
+        _ video: AVMutableCompositionTrack, from track: AVAssetTrack, window: CMTimeRange, lead: CMTime
+    ) throws {
+        var filled = CMTime.zero
+        while filled < lead {
+            let part = CMTimeRange(start: window.start, duration: min(window.duration, lead - filled))
+            try video.insertTimeRange(part, of: track, at: filled)
+            filled = filled + part.duration
+        }
+        try video.insertTimeRange(window, of: track, at: lead)
     }
 
     /// Whether the cut ends on a still, or a layer comes or goes during one. The clip's own frames
@@ -310,7 +357,7 @@ struct VideoCutEdit {
         return (time - frame.presentationTimeStamp).seconds > heldFrameSeconds
     }
 
-    private func addSound(from asset: AVURLAsset, window: CMTimeRange) async throws {
+    private func addSound(from asset: AVURLAsset, window: CMTimeRange, lead: CMTime) async throws {
         // A clip can carry a second, disabled track, such as spatial audio beside stereo.
         var enabled: AVAssetTrack?
         for track in try await asset.loadTracks(withMediaType: .audio) where try await track.load(.isEnabled) {
@@ -321,7 +368,7 @@ struct VideoCutEdit {
         let heard = try await track.load(.timeRange).intersection(window)
         guard heard.isValid, heard.duration > .zero else { return }
         let sound = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-        try sound?.insertTimeRange(heard, of: track, at: heard.start - window.start)
+        try sound?.insertTimeRange(heard, of: track, at: lead + heard.start - window.start)
     }
 
     static func range(start: Double, end: Double, clipSeconds: Double) throws -> CMTimeRange {

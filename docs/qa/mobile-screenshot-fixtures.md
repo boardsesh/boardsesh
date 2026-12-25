@@ -240,6 +240,16 @@ as it did when recorded. A recording that already holds the field, a copy
 anywhere else or a second copy, and every other document change still fail the
 drift check.
 
+`GetPublicProfile` accepts the exact addition of the nullable
+`contributionStanding { rung lifetimePoints }` straight after `isFollowedByMe`
+(#8409), and replays it as `null`: no rung on the follower line and no Points
+shelf, which is what a profile drew when recorded and what it draws while
+`contribution-points-public` is off. A recorded null profile replays unchanged.
+A recording that already holds the field, a copy anywhere else or a second
+copy, a different standing selection, and every other document change still
+fail the drift check. Both added-field adapters live in
+`scripts/lib/screenshot-added-field-replay.ts`.
+
 Recordings still go to ignored `packages/mobile/screenshot-fixtures/`, or an explicit
 `--fixtures-dir`. Downloads never touch that directory. Publish a sanitized merged
 recording with `vp run mobile:screenshot-fixtures-publish -- [recording-directory]`,

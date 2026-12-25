@@ -8,12 +8,12 @@ import { EmptyState } from '../EmptyState';
 import { OfflineState } from '../OfflineState';
 import { ShelfHeader, SHELF_HEADER_CONTENT_GAP } from '../ShelfHeader';
 import { TextAction } from '../TextAction';
-import { artRowTextStart } from '../art-slot';
+import { InsetGroupedCell } from '../InsetGroupedCell';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { markNewBenchmarksSeen } from '../../lib/new-benchmarks-seen';
 import { useTheme } from '../../providers/theme-provider';
-import { cardCorners, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { NewBenchmarkClimbRow, useOpenNewBenchmark } from './NewBenchmarkClimbRow';
 import {
   buildNewBenchmarksListItems,
@@ -159,11 +159,7 @@ const NewBenchmarksSectionHeader = memo(function NewBenchmarksSectionHeader({
   );
 });
 
-/**
- * A shelf row in its grouped card. The card is drawn row by row so the list
- * stays virtualized; `position` rounds the first and last row's corners and
- * keeps the hairline off the last one.
- */
+/** A shelf row in its grouped card, drawn cell by cell so the list stays virtualized. */
 const NewBenchmarkListRow = memo(function NewBenchmarkListRow({
   row,
   position,
@@ -173,33 +169,14 @@ const NewBenchmarkListRow = memo(function NewBenchmarkListRow({
   position: NewBenchmarkCardPosition;
   onOpen: (row: NewBenchmarkRow) => void;
 }) {
-  const { systemColors } = useTheme();
-  const roundTop = position === 'only' || position === 'first';
-  const roundBottom = position === 'only' || position === 'last';
-  const cardStyle = useMemo(
-    () => [
-      styles.card,
-      { backgroundColor: systemColors.secondaryGroupedBackground },
-      roundTop ? styles.roundTop : null,
-      roundBottom ? styles.roundBottom : null,
-    ],
-    [systemColors.secondaryGroupedBackground, roundTop, roundBottom],
-  );
-  const separatorStyle = useMemo(
-    () => [styles.separator, { backgroundColor: systemColors.separator }],
-    [systemColors.separator],
-  );
   return (
-    <View style={styles.rowGutter}>
-      <View style={cardStyle}>
-        <NewBenchmarkClimbRow
-          row={row}
-          onOpen={onOpen}
-          testID={`new-benchmarks-list-${row.entry.climb.uuid}-${row.entry.angle}`}
-        />
-        {roundBottom ? null : <View style={separatorStyle} />}
-      </View>
-    </View>
+    <InsetGroupedCell position={position} separatorInset="large">
+      <NewBenchmarkClimbRow
+        row={row}
+        onOpen={onOpen}
+        testID={`new-benchmarks-list-${row.entry.climb.uuid}-${row.entry.angle}`}
+      />
+    </InsetGroupedCell>
   );
 });
 
@@ -212,25 +189,5 @@ const styles = StyleSheet.create({
   sectionHeader: {
     paddingTop: spacing[5],
     paddingBottom: SHELF_HEADER_CONTENT_GAP,
-  },
-  rowGutter: {
-    paddingHorizontal: spacing[4],
-  },
-  card: {
-    overflow: 'hidden',
-  },
-  roundTop: {
-    borderTopLeftRadius: cardCorners.borderRadius,
-    borderTopRightRadius: cardCorners.borderRadius,
-    borderCurve: cardCorners.borderCurve,
-  },
-  roundBottom: {
-    borderBottomLeftRadius: cardCorners.borderRadius,
-    borderBottomRightRadius: cardCorners.borderRadius,
-    borderCurve: cardCorners.borderCurve,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginStart: artRowTextStart('large'),
   },
 });

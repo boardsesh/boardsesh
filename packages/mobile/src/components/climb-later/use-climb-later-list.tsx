@@ -4,11 +4,12 @@ import type { Climb } from '@boardsesh/queue';
 import { useClimbLaterHeldCount, useClimbLaterSaves, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useClimbLaterTaps } from '../../hooks/use-climb-later-taps';
 import { formatRenderBoardLabel } from '../../lib/boards/climb-render-board';
+import { useClimbLaterClearState } from '../../lib/climb-later/climb-later-clear-state';
 import { asSavedClimb, saveOfListedClimb } from '../../lib/climb-later/saved-climb-view';
 import type { PlaylistRenderBoard } from '../../lib/playlists/use-playlist-render-board';
 import type { PlaylistDetailEmptyState, PlaylistEntryRows } from '../playlist/playlist-detail-types';
 import { ClimbLaterListMenu } from './ClimbLaterListMenu';
-import { ClimbLaterNotOnPhoneNote, useClimbLaterEmptyState } from './climb-later-notes';
+import { ClimbLaterClearingNote, ClimbLaterNotOnPhoneNote, useClimbLaterEmptyState } from './climb-later-notes';
 import { useClearClimbLater } from './use-clear-climb-later';
 
 export type ClimbLaterList = {
@@ -19,7 +20,7 @@ export type ClimbLaterList = {
   entryRows: PlaylistEntryRows;
   /** The header's ⋯, while there is something to clear. */
   actions: () => ReactNode;
-  /** Above the rows: saved climbs this phone has no copy of. */
+  /** Above the rows: the list is being cleared, or saved climbs this phone has no copy of. */
   notice: ReactNode;
   /** What an empty list says, when nothing filtered it empty. */
   emptyState: PlaylistDetailEmptyState;
@@ -45,6 +46,7 @@ export function useClimbLaterList({
   const status = useClimbLaterStatus();
   const saves = useClimbLaterSaves();
   const heldCount = useClimbLaterHeldCount();
+  const clearState = useClimbLaterClearState();
   const onClear = useClearClimbLater();
 
   const asSaved = useCallback(
@@ -84,15 +86,18 @@ export function useClimbLaterList({
 
   // Offered on a list that looks empty too: the climbs sent since are held, and
   // count towards the limit. Null is "this phone cannot say", not zero.
-  const canClear = heldCount !== 0;
+  // Nor does an empty phone mean an empty list after a clear that did not finish.
+  const canClear = clearState === 'unfinished' || (clearState !== 'running' && heldCount !== 0);
   const actions = useCallback(() => (canClear ? <ClimbLaterListMenu onClear={onClear} /> : null), [canClear, onClear]);
 
-  const notice = useMemo(
-    () => (notOnPhoneCount > 0 ? <ClimbLaterNotOnPhoneNote count={notOnPhoneCount} /> : null),
-    [notOnPhoneCount],
-  );
+  const notice = useMemo(() => {
+    if (clearState === 'running') {
+      return <ClimbLaterClearingNote />;
+    }
+    return notOnPhoneCount > 0 ? <ClimbLaterNotOnPhoneNote count={notOnPhoneCount} /> : null;
+  }, [clearState, notOnPhoneCount]);
   const holdsSentClimbs = heldCount !== null && heldCount > 0 && saves.length === 0;
-  const emptyState = useClimbLaterEmptyState({ notOnPhoneCount, holdsSentClimbs });
+  const emptyState = useClimbLaterEmptyState({ notOnPhoneCount, holdsSentClimbs, clearState });
 
   const unsupported = status === 'unsupported';
   return useMemo(

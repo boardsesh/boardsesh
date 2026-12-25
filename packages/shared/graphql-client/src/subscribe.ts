@@ -1,5 +1,6 @@
 import type { Client, Sink } from 'graphql-ws';
 import { GraphQLOperationError, GraphQLTransportClosedError, isLikeCloseEvent } from './errors';
+import { getOperationName } from './operation-name';
 
 /** True for a graphql-ws error payload shaped like `GraphQLError[]`. */
 function isGraphQLErrorArray(
@@ -30,7 +31,7 @@ export function subscribe<TData = unknown, TVariables = Record<string, unknown>>
           sink.next?.(data.data);
         }
         if (data.errors) {
-          sink.error?.(new GraphQLOperationError(data.errors));
+          sink.error?.(new GraphQLOperationError(data.errors, getOperationName(operation, 'subscription')));
         }
       },
       error: (error) => {
@@ -40,7 +41,7 @@ export function subscribe<TData = unknown, TVariables = Record<string, unknown>>
         // classifiable); otherwise always forward a proper Error so callers and Sentry
         // never receive "Event `Event` (type=error) captured as promise rejection".
         if (isGraphQLErrorArray(error)) {
-          sink.error?.(new GraphQLOperationError(error));
+          sink.error?.(new GraphQLOperationError(error, getOperationName(operation, 'subscription')));
         } else if (isLikeCloseEvent(error)) {
           // Checked before `instanceof Error`: graphql-ws's TerminatedCloseEvent is an
           // Error subclass that also carries the close code. Keep the code so callers

@@ -117,7 +117,8 @@ describe('buildPostHogOptions', () => {
     expect(options.sessionReplayConfig).toEqual({
       maskAllTextInputs: true,
       maskAllImages: true,
-      captureLog: true,
+      // The phone's log can hold the text of a failed request.
+      captureLog: false,
     });
   });
 

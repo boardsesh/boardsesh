@@ -115,6 +115,11 @@ type ClimbListThumbnailProps = {
    * so the unlit holds recede and the climb stands out; unset elsewhere.
    */
   backgroundOpacity?: number;
+  /**
+   * The player's render instead of the list's: thin rings on the full board photo, at the board's own
+   * size. For a picture of the board that fills a screen. `renderWidth` does nothing then.
+   */
+  isFullSize?: boolean;
 };
 
 /**
@@ -145,11 +150,15 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   loadSprayWall,
   maxVeilOpacity,
   backgroundOpacity,
+  isFullSize = false,
 }: ClimbListThumbnailProps) {
   const mirrored = getBoardImageMirrored(boardName, requestedMirrored);
   const { systemColors } = useTheme();
   const listCell = useClimbListThumbnailSize();
   const cell = size ?? listCell;
+  const cellRenderWidth =
+    renderWidth ??
+    (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get()));
   const {
     overlayUri,
     overlayLoadKey,
@@ -171,13 +180,11 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     layoutId,
     sizeId,
     setIds,
-    filledStyle: true,
+    filledStyle: !isFullSize,
     renderStyleOverride,
     loadSprayWall,
     maxVeilOpacity,
-    renderWidth:
-      renderWidth ??
-      (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get())),
+    renderWidth: isFullSize ? undefined : cellRenderWidth,
   });
 
   useEffect(() => {

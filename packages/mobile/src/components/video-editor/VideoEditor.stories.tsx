@@ -45,6 +45,8 @@ const WORDS = made(
   { x: 0.6, y: 0.18, turn: -6, scale: 0.9 },
 );
 
+const BOARD_FIRST = { ...BOARD, content: { ...BOARD.content, show: 'before' } } as Sticker;
+
 const FILLED: VideoLayout = { fit: 'fill', focusX: 0.3, focusY: 0.5 };
 
 type EditorStoryProps = StoryRenderControls & {
@@ -55,6 +57,8 @@ type EditorStoryProps = StoryRenderControls & {
   /** What was picked on Layout before it opened. */
   layout?: VideoLayout;
   canDraw?: boolean;
+  /** Where the video stands. In front of 0 is the board before it. */
+  atMs?: number;
 };
 
 function EditorStory({
@@ -64,6 +68,7 @@ function EditorStory({
   aspect = PORTRAIT,
   layout,
   canDraw = true,
+  atMs = 4_000,
   onReady,
   onError,
 }: EditorStoryProps) {
@@ -74,7 +79,7 @@ function EditorStory({
       change((now) => withLayout(now, aspect, layout), 'story');
     }
   }, [change, layout, aspect]);
-  const playhead = useSharedValue(4_000);
+  const playhead = useSharedValue(atMs);
   // The board draws itself, so the picture waits for every sticker there is.
   const waiting = useRef(on.length);
   const onStickerShown = useCallback(() => {
@@ -91,9 +96,10 @@ function EditorStory({
         clipMs={CLIP_MS}
         aspect={aspect}
         editor={editor}
-        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop }}
+        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
         tabs={shownTabs(EDITOR_TABS.defaults, canDraw)}
         canDraw={canDraw}
+        canOpen={canDraw}
         tries={6}
         video={footage}
         stills={flat}
@@ -132,6 +138,20 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => <EditorStory {...controls} tab="stickers" opensOn={{ chosen: 'board', row: 'adjust' }} />,
+    },
+    before: {
+      name: 'Stickers: the board before the video',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => (
+        <EditorStory
+          {...controls}
+          tab="stickers"
+          on={[BOARD_FIRST]}
+          atMs={-2_000}
+          opensOn={{ chosen: 'board', row: 'length' }}
+        />
+      ),
     },
     several: {
       name: 'Two stickers and words',

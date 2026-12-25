@@ -77,6 +77,8 @@ These are already used consistently in the catalogs — keep using them so we do
 | Party Mode              | Modo Fiesta            |
 | kickboard (climb rule)  | repisa (inferior)      |
 | campus (no feet)        | Campus (kept in English) |
+| Rung (contribution level, "Rung 4") | peldaño (masculine: _Peldaño 4_, _el peldaño 5_) |
+| Taken back (points pill) | Retirados (the points: _12 puntos, retirados_) |
 
 Kept in English by convention (technical board-config terms): **layout**, **set / sets**, **logbook**, **setter**, **beta**.
 

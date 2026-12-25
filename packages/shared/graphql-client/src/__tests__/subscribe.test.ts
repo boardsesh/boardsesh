@@ -94,7 +94,10 @@ describe('subscribe', () => {
     client.emit({ data: null, errors: [{ message: 'bad', extensions: { code: 'NOPE' } }] });
 
     expect(sink.error).toHaveBeenCalledWith(expect.any(GraphQLOperationError));
-    expect((sink.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ extensions: { code: 'NOPE' } });
+    expect((sink.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({
+      extensions: { code: 'NOPE' },
+      operationName: 'Foo',
+    });
   });
 
   it('forwards an error-callback GraphQLError array as GraphQLOperationError', () => {
@@ -111,6 +114,7 @@ describe('subscribe', () => {
 
     const forwarded = (sink.error as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(forwarded).toBeInstanceOf(GraphQLOperationError);
+    expect(forwarded.operationName).toBe('Foo');
     expect(isRateLimitedError(forwarded)).toBe(true);
     expect(sink.error).toHaveBeenCalledTimes(1);
   });

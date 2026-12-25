@@ -10,6 +10,7 @@
     "manyOne": "{{first}} et 1 autre"
   },
   "items": {
+    "referralMilestone": "Tu as atteint un objectif de parrainage.",
     "newFollower": "{{actor}} a commencé à te suivre",
     "followRequest": "{{actor}} veut te suivre",
     "commentReplyWithBody": "{{actor}} a répondu : « {{body}} »",
@@ -119,7 +120,14 @@
     "climbVideoReportLeftUpGeneric": "Nous avons vérifié la vidéo que tu as signalée. Elle est en ligne, mais tu ne la verras pas",
     "climbVideoReportGone": "La vidéo que tu as signalée sur {{climb}} n'est plus là",
     "climbVideoReportGoneGeneric": "La vidéo que tu as signalée n'est plus là",
-    "climbVideoReportGeneric": "Nous avons vérifié la vidéo que tu as signalée"
+    "climbVideoReportGeneric": "Nous avons vérifié la vidéo que tu as signalée",
+    "climberReportAnswered": "Nous avons examiné ton signalement sur une personne. Merci de nous avoir prévenus",
+    "betaLinkTakenOff": "Nous avons retiré ton lien vidéo sur {{climb}}",
+    "betaLinkTakenOffGeneric": "Nous avons retiré un de tes liens vidéo sur un bloc",
+    "betaLinkReportTakenOff": "Nous avons retiré le lien que tu as signalé sur {{climb}}",
+    "betaLinkReportTakenOffGeneric": "Nous avons retiré le lien que tu as signalé",
+    "betaLinkReportLeftOn": "Nous avons vérifié le lien que tu as signalé sur {{climb}}. Nous ne l'avons pas retiré, mais tu ne le verras pas",
+    "betaLinkReportLeftOnGeneric": "Nous avons vérifié le lien que tu as signalé. Nous ne l'avons pas retiré, mais tu ne le verras pas"
   },
   "followRequest": {
     "approve": "Approuver",
@@ -160,7 +168,22 @@
     "yearRecapSends_one": "{{count}} croix",
     "yearRecapSends_other": "{{count}} croix",
     "yearRecapDays_one": "{{count}} jour",
-    "yearRecapDays_other": "{{count}} jours"
+    "yearRecapDays_other": "{{count}} jours",
+    "referralTitle": "Tes parrainages",
+    "referralHalf": "Tu es à mi-chemin",
+    "referralNear": "Tu y es presque !",
+    "referralSignup_one": "Plus que {{count}} inscription pour atteindre ton prochain objectif.",
+    "referralSignup_other": "Plus que {{count}} inscriptions pour atteindre ton prochain objectif.",
+    "referralRemaining": "Encore {{count}} pour atteindre ton prochain objectif de parrainage.",
+    "referralReached": "Tu as débloqué un succès de parrainage. Découvre la suite.",
+    "referralPending": "Objectif atteint ! Ta prime est en attente de validation.",
+    "referralMultiplePending": "Tu as atteint plusieurs objectifs. Consulte les primes en attente de validation.",
+    "referralMultiple": "Tu as atteint plusieurs objectifs de parrainage. Consulte ta progression.",
+    "referralContributorsHalf": "Tu es à mi-chemin de « La communauté grandit »",
+    "referralContributorsNear": "Tu y es presque pour « La communauté grandit »",
+    "referralContributors_one": "Plus que {{count}} invitation qui te rapporte des points pour « La communauté grandit ».",
+    "referralContributors_other": "Plus que {{count}} invitations qui te rapportent des points pour « La communauté grandit ».",
+    "referralContributorsReached": "Tu as débloqué « La communauté grandit ». Tes invitations te rapportent des points."
   },
   "setupChange": {
     "now": "Maintenant {{setup}}",
@@ -187,6 +210,9 @@
     "videoNotNowTitle": "Nous ne pouvons pas afficher cette vidéo pour l'instant",
     "videoNotNowBody": "Réessaie plus tard.",
     "videoFailedTitle": "Ça ne s'est pas ouvert",
-    "videoFailedBody": "Vérifie ton réseau et réessaie."
+    "videoFailedBody": "Vérifie ton réseau et réessaie.",
+    "linkOffTitle": "Pourquoi le lien vers la vidéo a été retiré",
+    "linkOffContact": "Pas d'accord ? Écris à legal@boardsesh.com.",
+    "linkBack": "Ton lien est de retour sur le bloc"
   }
 }
