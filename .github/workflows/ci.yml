@@ -1154,7 +1154,9 @@ jobs:
       # the drift check, so the committed SDL compared is the regenerated one.
       # A deliberate removal opts out with the `schema-breaking-ok` label;
       # adding a label does not re-trigger this workflow, so re-run the job (or
-      # push) afterwards. It reads the base SDL from the base ref fetched above.
+      # push) afterwards. The base SDL is the one this run was merged with (the merge
+      # commit's first parent), not the base's newest: a schema change that lands
+      # while the run is queued is not in this merge, and would read as a removal.
       - name: codegen-drift (generated GraphQL is current, no client-breaking schema change)
         id: codegen-drift
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.sharedSchema == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.rootCi == 'true') }}
@@ -1172,7 +1174,11 @@ jobs:
             exit 1
           fi
           if [ "$EVENT_NAME" = "pull_request" ] && [ "$SCHEMA_BREAKING_OK" != "true" ]; then
-            node --import tsx packages/shared-schema/scripts/check-breaking-changes.ts --base-ref "origin/$BASE_REF"
+            base="origin/$BASE_REF"
+            if git rev-parse --verify --quiet "HEAD^2" >/dev/null; then
+              base="HEAD^1"
+            fi
+            node --import tsx packages/shared-schema/scripts/check-breaking-changes.ts --base-ref "$base"
           fi
 
       # Every step with an `id:` above is setup or a guard; the advisory
