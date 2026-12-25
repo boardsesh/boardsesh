@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
-import { FLAT_STILL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
+import { FLAT_STILL, HOME_WALL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
@@ -18,6 +18,7 @@ import { RailClimb } from './RailClimb';
 import { useIdlePlayback } from './use-idle-playback';
 import { useOwnWords } from './use-own-words';
 import { useVideoMenu } from './use-video-menu';
+import { useVideoPlace } from './use-video-place';
 import { VideoNames } from './VideoNames';
 import { VideoRail } from './VideoRail';
 
@@ -25,7 +26,6 @@ import { VideoRail } from './VideoRail';
 
 const noop = () => {};
 const STILL = posterOf('story', FLAT_STILL);
-const PLACE = 'Kilter';
 const { board, climbs } = STORY_BOARDS.kilter;
 const [CLIMB] = climbs;
 
@@ -92,12 +92,14 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
     shareToReels: canPlay && stage.kind !== 'taken-down' ? noop : null,
     save: canPlay && isLive ? noop : null,
     shareLink: canPlay && isLive ? noop : null,
+    changeBoard: isMine && isLive ? noop : null,
     openProfile: noop,
     report: noop,
     block: { label: blockWords.block, run: noop },
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
   });
+  const where = useVideoPlace(video, video.board);
   const own = useOwnWords(video, { follow: noop, seeRules: noop, seeWhy: noop });
   const line = climbLine(climb, formatGrade, t);
   if (moment === 'getting') {
@@ -113,6 +115,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
   }
 
   const isSaidOnStage = moment === 'gone' && own !== null;
+  const note = own ? own.note : where?.note;
   // A story opens on its words, so none of them are news.
   const notices = {
     playing: null,
@@ -143,9 +146,9 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
             climbName={climb.name}
             climbLine={line}
             onOpenClimb={isKnown ? noop : null}
-            place={PLACE}
+            place={where?.place ?? null}
             line={isSaidOnStage ? null : own?.line}
-            note={isSaidOnStage ? null : own?.note}
+            note={isSaidOnStage ? null : note}
             isWrong={own?.isWrong}
             action={own?.action}
             follow={
@@ -181,7 +184,7 @@ function PlayerStory({ video, moment, at = 0, isKnown = true, sheet, onReady, on
           board={board}
           name={climb.name ?? ''}
           line={line}
-          place={PLACE}
+          place={where?.place ?? null}
           visible
           isAdded={sheet === 'added'}
           onPutOnBoard={sheet === 'other-board' ? null : noop}
@@ -240,7 +243,14 @@ const stories: StoryModule = {
     climb: player('The climb', theirs, 'playing', { at, sheet: 'fits' }),
     climbOtherBoard: player('The climb, on another kind of board', theirs, 'playing', { at, sheet: 'other-board' }),
     climbAdded: player('The climb, just added', theirs, 'playing', { at, sheet: 'added' }),
+    unnamed: player('On a board without a name', theirVideo({ board: null }), 'playing', { at }),
     yours: player('Yours', ownVideo({ kind: 'live' }), 'playing', { at }),
+    yoursAtHome: player(
+      'Yours: on a board others don’t see',
+      { ...ownVideo({ kind: 'live' }), board: HOME_WALL },
+      'playing',
+      { at },
+    ),
     posting: player('Yours: posting, 43%', posting, 'playing', { at }),
     failed: player('Yours: did not post', failed, 'paused'),
     hidden: player('Yours: hidden while we check', ownVideo(takenDown('CHECKING')), 'paused', { at }),

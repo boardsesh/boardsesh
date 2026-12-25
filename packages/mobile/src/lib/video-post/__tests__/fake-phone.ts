@@ -28,6 +28,8 @@ export function fakeServer() {
   const server = {
     rows,
     asked: [] as string[],
+    /** The board of each request for an upload. */
+    boards: [] as (string | null)[],
     removed: [] as string[],
     /** One entry per request to come: what to do instead of answering. */
     trouble: [] as ('lose the reply' | Error | null)[],
@@ -53,6 +55,7 @@ export function fakeServer() {
     },
     async post(post: VideoPost): Promise<UploadTicket> {
       server.asked.push(post.id);
+      server.boards.push(post.boardUuid);
       const trouble = server.trouble.shift() ?? null;
       if (trouble instanceof Error) {
         throw trouble;
@@ -269,7 +272,7 @@ export function startApp({
     pick: (bytes = 30 * MB, more: Partial<NewPost> = {}): NewPost => {
       const uri = `picked-${disk.picked.size + 1}`;
       disk.picked.set(uri, bytes);
-      return { uri, climb: CLIMB, edit: defaultEdit(20_000), clipMs: 20_000, isCut: false, ...more };
+      return { uri, climb: CLIMB, boardUuid: null, edit: defaultEdit(20_000), clipMs: 20_000, isCut: false, ...more };
     },
   });
 }

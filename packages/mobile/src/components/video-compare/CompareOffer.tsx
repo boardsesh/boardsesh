@@ -98,7 +98,11 @@ function Offer({
   const getting = useGettingWords();
   const isAdding = getting !== null;
   const add = useCallback(
-    () => posting?.pick(videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored)),
+    () =>
+      posting?.pick({
+        ...videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored),
+        isFromLog: true,
+      }),
     [posting, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored],
   );
   // Only the row with the button for it says how their own video is doing.

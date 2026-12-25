@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
+import { HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { reelPlan } from '../../lib/video-post/reel-plan';
 import { AlwaysDark } from '../../providers/theme-provider';
+import type { PickableBoard } from '../climb-videos/use-video-boards';
+import VideoBoardSheet, { type VideoBoardSheetProps } from '../climb-videos/VideoBoardSheet';
 import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
 import { PostForm } from './PostForm';
@@ -39,6 +42,8 @@ const flat = () => <View style={styles.footage} />;
 const footage = <VideoFrame aspect={PORTRAIT}>{flat()}</VideoFrame>;
 
 type PostStoryProps = {
+  /** Undefined for a climber without any board. */
+  board?: PickableBoard | null;
   on?: VideoPostTarget;
   audience?: Audience;
   clipMs?: number;
@@ -47,6 +52,7 @@ type PostStoryProps = {
 };
 
 function PostStory({
+  board,
   on = ON_KILTER,
   audience = 'everyone',
   clipMs = 24_000,
@@ -60,6 +66,7 @@ function PostStory({
       <PostForm
         target={on}
         audience={audience}
+        board={board === undefined ? null : { board, boardName: on.climb.boardName, onPress: noop }}
         clipMs={clipMs}
         editor={editor}
         playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop }}
@@ -161,11 +168,53 @@ function LinkStory({ onReady }: Pick<StoryRenderControls, 'onReady'>) {
   );
 }
 
+function BoardsStory({ list, onReady }: Pick<VideoBoardSheetProps, 'list'> & Pick<StoryRenderControls, 'onReady'>) {
+  const [visible, setVisible] = useState(true);
+  const [chosen, setChosen] = useState<string | null>(NAMED_BOARD.uuid);
+  const close = useCallback(() => setVisible(false), []);
+  return (
+    <VideoBoardSheet
+      boardName="kilter"
+      boards={list === 'ready' ? [NAMED_BOARD, HOME_WALL] : [NAMED_BOARD]}
+      chosenUuid={chosen}
+      list={list}
+      visible={visible}
+      onPick={setChosen}
+      onAskAgain={noop}
+      onClose={close}
+      onFullyDismissed={noop}
+      onPresented={onReady}
+    />
+  );
+}
+
 const stories: StoryModule = {
   title: 'Beta videos / Post a video',
   stories: {
-    post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory /> },
+    post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory board={NAMED_BOARD} /> },
     long: { name: 'Post: a video of 1:30', layout: 'fullscreen', render: () => <PostStory clipMs={90_000} /> },
+    homeWall: {
+      name: 'Post: a board others don’t see',
+      layout: 'fullscreen',
+      render: () => <PostStory board={HOME_WALL} />,
+    },
+    noBoard: {
+      name: 'Post: no board picked',
+      layout: 'fullscreen',
+      render: () => <PostStory board={null} />,
+    },
+    boards: {
+      name: 'Which board?',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <BoardsStory list="ready" onReady={onReady} />,
+    },
+    boardsOffline: {
+      name: 'Which board? Without a signal',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <BoardsStory list="failed" onReady={onReady} />,
+    },
     private: {
       name: 'Post: a private account',
       layout: 'fullscreen',

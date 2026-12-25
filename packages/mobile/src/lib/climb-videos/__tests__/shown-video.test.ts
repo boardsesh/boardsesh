@@ -9,6 +9,7 @@ describe('a video as a card shows it', () => {
   it("is what the server says about someone else's", () => {
     expect(shownRow(row())).toEqual({
       id: 'video-1',
+      board: null,
       climb: {
         boardName: 'kilter',
         uuid: 'climb-1',

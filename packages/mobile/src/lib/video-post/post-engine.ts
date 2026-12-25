@@ -389,7 +389,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
 
   return {
     setOwner,
-    async post({ uri, climb, edit, clipMs, isCut }) {
+    async post({ uri, climb, boardUuid, edit, clipMs, isCut }) {
       const poster = owner;
       if (poster === null) {
         throw new PostNotQueued('signed-out');
@@ -407,6 +407,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
           id,
           owner: poster,
           climb,
+          boardUuid,
           edit,
           clipMs,
           file,

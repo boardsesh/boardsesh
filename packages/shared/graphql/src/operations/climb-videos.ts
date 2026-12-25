@@ -3,6 +3,8 @@ import { gql } from 'graphql-request';
 export type {
   ClimbVideo,
   ClimbVideoAccess,
+  ClimbVideoBoard,
+  ClimbVideoBoardChoices,
   ClimbVideoFailure,
   ClimbVideoPlayback,
   ClimbVideoState,
@@ -51,6 +53,13 @@ export const CLIMB_VIDEO_FIELDS = gql`
     removedReason
     removedUntil
     appeal
+    board {
+      uuid
+      name
+      gymUuid
+      gymName
+      isShown
+    }
   }
 `;
 
@@ -109,4 +118,29 @@ export const DELETE_CLIMB_VIDEO = gql`
   mutation DeleteClimbVideo($id: ID!) {
     deleteClimbVideo(id: $id)
   }
+`;
+
+/** Which boards a video of this climb can name, and which of them climbers get to see. */
+export const GET_CLIMB_VIDEO_BOARDS = gql`
+  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {
+    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {
+      boards {
+        uuid
+        name
+        gymUuid
+        gymName
+        isShown
+      }
+      loggedOnUuid
+    }
+  }
+`;
+
+export const SET_CLIMB_VIDEO_BOARD = gql`
+  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {
+    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
 `;

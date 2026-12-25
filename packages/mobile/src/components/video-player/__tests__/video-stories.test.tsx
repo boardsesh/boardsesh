@@ -151,6 +151,8 @@ describe('the stories of the player', () => {
     ['climb-other-board', 'Open climb'],
     ['climb-added', 'In your queue'],
     ['paused', 'Report videoBlock Morgan'],
+    ['unnamed', '40°Kilter BoardCompare'],
+    ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],
     ['expired', '7 of 24'],

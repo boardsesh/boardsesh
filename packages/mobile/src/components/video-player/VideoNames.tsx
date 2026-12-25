@@ -22,10 +22,11 @@ export type VideoNamesProps = {
   climbLine: string | null;
   /** Null where nothing can be done with the climb, and then its line is only words. */
   onOpenClimb: (() => void) | null;
-  /** The board, and the gym it is in. */
+  /** The board and its gym, or only the type of board. */
   place: string | null;
   /** How the climber's own is doing, until it is live. It takes the place of `place`. */
   line?: string | null;
+  /** More about that line, or about who sees `place`. */
   note?: string | null;
   isWrong?: boolean;
   /** The one thing to do about that. */
@@ -114,6 +115,11 @@ export function VideoNames({
         </View>
       )}
       <View style={[styles.state, styles.onlyWords]}>
+        {place && !line ? (
+          <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
+            {place}
+          </CompareText>
+        ) : null}
         {line ? (
           <CompareText
             variant="footnote"
@@ -126,11 +132,6 @@ export function VideoNames({
         {note ? (
           <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
             {note}
-          </CompareText>
-        ) : null}
-        {place && !line ? (
-          <CompareText variant="footnote" color={storyColors.progress} style={[overVideo.words, styles.quiet]}>
-            {place}
           </CompareText>
         ) : null}
       </View>

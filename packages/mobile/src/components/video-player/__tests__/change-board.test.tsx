@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { board as openedOn, button, climb, held, isListOld, isPlaying, menu, open, tap } from './trust-harness';
+import { app } from './fake-app';
+import { HOME_WALL, NAMED_BOARD, takenDown } from '../../../dev/fixtures/videos';
+import { myRow, post, row } from '../../../lib/climb-videos/__tests__/fixture';
+import { shownPost, shownRow } from '../../../lib/climb-videos/shown-video';
+
+const PLACE = 'Kilter Fullride · Blochaus';
+const where = () => screen.getByTestId('whose').textContent;
+const radios = () => screen.getAllByRole('radio').map((each) => each.textContent);
+const offers = (...boards: object[]) => {
+  app.server.climbVideoBoards = async () => ({ boards, loggedOnUuid: null });
+};
+const saves = (saved: object | null) => {
+  app.server.setClimbVideoBoard = async () => ({ board: saved });
+};
+
+describe('where a video was filmed', () => {
+  it('stands under the name of its climber', async () => {
+    await open(shownRow(row({ board: NAMED_BOARD })));
+    expect([where(), menu().includes('Change board')]).toEqual([PLACE, false]);
+  });
+
+  it('is only the type of board when the server says no more', async () => {
+    await open(shownRow(row({ board: null })));
+    expect(where()).toBe('Kilter Board');
+  });
+
+  it('says on their own what others see of it', async () => {
+    await open(shownRow(myRow({ board: HOME_WALL })));
+    expect(where()).toBe('Garage 40 / Climbers only see Kilter Board');
+  });
+
+  it('waits until the server has described one of theirs', async () => {
+    app.posts = [post({ status: { kind: 'live' } })];
+    await open(shownPost(app.posts[0]));
+    expect(where()).toBe('');
+  });
+});
+
+describe('Change board', () => {
+  it('puts a board on an older video, and shows it at once', async () => {
+    offers(NAMED_BOARD, HOME_WALL);
+    saves(NAMED_BOARD);
+    await open(shownRow(myRow()));
+    await tap('Change board');
+    expect(isPlaying()).toBe(false);
+    expect(radios()).toEqual([PLACE, 'Garage 40', 'Don’t show a board']);
+    expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
+    await tap(PLACE, 'radio');
+    expect(app.sent).toEqual([
+      ['climbVideoBoards', 'kilter', 'climb-1', []],
+      ['setClimbVideoBoard', 'video-1', NAMED_BOARD.uuid],
+    ]);
+    expect([screen.queryByRole('dialog'), where(), isListOld(), isPlaying()]).toEqual([null, PLACE, true, true]);
+  });
+
+  it('takes it off, and goes by what the server made of it', async () => {
+    offers(NAMED_BOARD, HOME_WALL);
+    await open(shownRow(myRow({ board: NAMED_BOARD })));
+    saves(null);
+    await tap('Change board');
+    await tap('Garage 40', 'radio');
+    expect(where()).toBe('Kilter Board');
+    await tap('Change board');
+    expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
+  });
+
+  it('sends nothing for the one it has already', async () => {
+    offers(NAMED_BOARD);
+    await open(shownRow(myRow({ board: NAMED_BOARD })));
+    await tap('Change board');
+    await tap(PLACE, 'radio');
+    expect(app.sent.map(([name]) => name)).toEqual(['climbVideoBoards']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('stays open when it did not save, and can be tried again', async () => {
+    offers(NAMED_BOARD);
+    app.server.setClimbVideoBoard = async () => {
+      throw new Error('offline');
+    };
+    await open(shownRow(myRow()));
+    await tap('Change board');
+    await tap(PLACE, 'radio');
+    expect(screen.getByRole('alert').textContent).toBe('That didn’t save. Try again.');
+    saves(NAMED_BOARD);
+    await tap(PLACE, 'radio');
+    expect([screen.queryByRole('dialog'), where()]).toEqual([null, PLACE]);
+  });
+
+  it('takes one answer at a time', async () => {
+    offers(NAMED_BOARD, HOME_WALL);
+    const saving = held();
+    app.server.setClimbVideoBoard = saving.wait;
+    await open(shownRow(myRow()));
+    await tap('Change board');
+    await tap(PLACE, 'radio');
+    expect(screen.getAllByRole<HTMLButtonElement>('radio').every(({ disabled }) => disabled)).toBe(true);
+    await saving.end(Promise.resolve({ board: NAMED_BOARD }));
+    expect(where()).toBe(PLACE);
+  });
+
+  it('saves nothing for the next account', async () => {
+    offers(NAMED_BOARD);
+    await open(shownRow(myRow()));
+    await tap('Change board');
+    app.account = 2;
+    await tap(PLACE, 'radio');
+    expect(app.sent.map(([name]) => name)).not.toContain('setClimbVideoBoard');
+  });
+
+  it.each([
+    ['somebody else’s', () => shownRow(row())],
+    ['one that is still going up', () => shownPost((app.posts = [post()])[0])],
+    ['one that was taken down', () => ({ ...shownRow(myRow()), stage: takenDown('ABUSE') })],
+  ])('is not there on %s', async (_what, video) => {
+    await open(video());
+    expect(menu()).not.toContain('Change board');
+  });
+
+  it('is not there for an admin who looks at a report', async () => {
+    await open(shownRow(myRow()), { climb, board: openedOn, review: { askForLinks: async () => null as never } });
+    expect(menu()).not.toContain('Change board');
+    expect(button('Close')).toBeTruthy();
+  });
+});

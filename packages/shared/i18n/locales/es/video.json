@@ -401,6 +401,22 @@
     "inQueue": "En tu cola",
     "openClimb": "Abrir el bloque"
   },
+  "place": {
+    "which": "¿Qué plafón?",
+    "optional": "Opcional",
+    "shown": "Se ve en tu vídeo",
+    "onlyType": "Los demás solo ven {{type}}",
+    "unsure": "Se ve en tu vídeo si su rocódromo es público",
+    "none": "No mostrar ningún plafón",
+    "spraywall": "Spraywall",
+    "whatShows": "Los demás ven el plafón y su rocódromo si el rocódromo es público.",
+    "noneFit": "Ninguno de tus plafones tiene este bloque.",
+    "loading": "Cargando tus plafones",
+    "failed": "Tus otros plafones no se han cargado. Comprueba la cobertura.",
+    "saving": "Guardando el plafón",
+    "notSaved": "No se ha guardado. Inténtalo de nuevo.",
+    "change": "Cambiar de plafón"
+  },
   "settings": {
     "title": "Vídeos",
     "offer": "Comparar intentos en el Registro",

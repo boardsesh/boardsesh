@@ -401,6 +401,22 @@
     "inQueue": "Dans ta file",
     "openClimb": "Ouvrir le bloc"
   },
+  "place": {
+    "which": "Quelle board ?",
+    "optional": "Facultatif",
+    "shown": "Affiché sur ta vidéo",
+    "onlyType": "Les autres voient seulement {{type}}",
+    "unsure": "Affiché sur ta vidéo si sa salle est publique",
+    "none": "Ne pas afficher de board",
+    "spraywall": "Spraywall",
+    "whatShows": "Les autres voient la board et sa salle si la salle est publique.",
+    "noneFit": "Aucune de tes boards n’a ce bloc.",
+    "loading": "Chargement de tes boards",
+    "failed": "Tes autres boards n’ont pas chargé. Vérifie ton réseau.",
+    "saving": "Enregistrement de la board",
+    "notSaved": "Ça n’a pas été enregistré. Réessaie.",
+    "change": "Changer de board"
+  },
   "settings": {
     "title": "Vidéos",
     "offer": "Comparer les essais dans le Carnet",

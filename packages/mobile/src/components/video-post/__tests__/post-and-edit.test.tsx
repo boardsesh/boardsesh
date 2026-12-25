@@ -82,6 +82,7 @@ vi.mock('../../highlight-share/StickerPreview', () => ({ StickerPreview: () => n
 vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-reel-share', () => ({
   useReelShare: (source: ReelSource): ReelShare => {
     phone.source = source;

@@ -96,6 +96,13 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
 }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
+vi.mock('../use-board-to-post', () => ({
+  useBoardToPost: () => ({
+    boardUuid: 'board-1',
+    row: { board: null, boardName: 'kilter', onPress: () => {} },
+    sheet: <p>the boards</p>,
+  }),
+}));
 vi.mock('../use-reel-handoff', () => ({
   useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
   useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
@@ -243,5 +250,13 @@ describe('the Post screen while a large video gets smaller', () => {
       'We couldn’t make this video small enough to send. Pick a shorter part and try again.',
     );
     expect([making(), bar('trailing').disabled, phone.posted]).toEqual([null, false, []]);
+  });
+
+  it('sends the board along, which can not be changed any more', async () => {
+    await open();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Which board?, Optional' }).disabled).toBe(true);
+    expect(screen.getByText('the boards')).toBeTruthy();
+    await act(async () => phone.cuts[0].end(null));
+    expect(phone.posted).toEqual([expect.objectContaining({ boardUuid: 'board-1' })]);
   });
 });

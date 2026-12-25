@@ -100,6 +100,7 @@ vi.mock('../ShareReelStep', () => ({
     );
   },
 }));
+vi.mock('../use-change-board', async () => (await import('./fake-app')).modules.changeBoard);
 vi.mock('../use-video-trust', async () => (await import('./fake-app')).modules.trust);
 vi.mock('../use-compare-video', () => ({
   useCompareVideo: () => ({ start: app.compare, isGetting: false, cancel: () => {} }),

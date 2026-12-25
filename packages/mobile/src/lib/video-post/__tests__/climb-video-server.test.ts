@@ -13,6 +13,7 @@ const post: VideoPost = {
   id: 'video-1',
   owner: 'alex',
   climb: { ...CLIMB, isMirror: true },
+  boardUuid: null,
   edit: { ...moveTrim(defaultEdit(20_000), 20_000, 'end', 12_000), muted: true },
   clipMs: 20_000,
   file: 'video-1.mp4',
@@ -59,6 +60,10 @@ describe('asking to post', () => {
       coverAtMs: null,
     };
     expect(requests.postClimbVideo.mock.calls).toEqual([[input], [input]]);
+    // The board goes along when there is one, and there is no such field when there is none.
+    expect(requests.postClimbVideo.mock.calls[0]?.[0]).not.toHaveProperty('boardUuid');
+    await climbVideoServer.post({ ...post, boardUuid: 'board-1' });
+    expect(requests.postClimbVideo).toHaveBeenLastCalledWith({ ...input, boardUuid: 'board-1' });
   });
 
   it.each([

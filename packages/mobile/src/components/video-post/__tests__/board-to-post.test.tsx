@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UserBoard } from '@boardsesh/shared-schema';
+import type { ClimbVideoBoard, ClimbVideoBoardChoices } from '../../../lib/video-post/climb-video-requests';
+
+const { phone } = vi.hoisted(() => ({
+  phone: {
+    sessionPath: '',
+    /** By slug. */
+    boards: {} as Record<string, unknown>,
+    active: null as unknown,
+    asked: [] as unknown[],
+    answer: async (): Promise<unknown> => ({ boards: [], loggedOnUuid: null }),
+  },
+}));
+vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
+vi.mock('../../../hooks/use-privacy-scoped-state', async () => {
+  const { useState } = await import('react');
+  return { usePrivacyScopedState: useState };
+});
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useBoardBySlug: (slug: string | null) => ({ data: slug === null ? undefined : phone.boards[slug] }),
+}));
+vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: phone.active }) }));
+vi.mock('../../../lib/video-post/climb-video-requests', () => ({
+  climbVideoBoards: (...asked: unknown[]) => {
+    phone.asked.push(asked);
+    return phone.answer();
+  },
+}));
+vi.mock('../../../providers/queue/queue-contexts', () => ({ useSessionBoardPath: () => phone.sessionPath }));
+vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
+vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
+vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
+vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
+vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
+vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
+vi.mock('../../ModalSheet', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.ModalSheet);
+vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
+vi.mock('../../RadioGroup', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.RadioGroup);
+vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
+vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
+
+import { BoardRow } from '../BoardRow';
+import { useBoardToPost } from '../use-board-to-post';
+import type { VideoPostTarget } from '../video-post-target';
+
+const mine = (uuid: string, changes: Partial<UserBoard> = {}) =>
+  ({ uuid, name: `Board ${uuid}`, boardType: 'kilter', layoutId: 1, hideLocation: false, ...changes }) as UserBoard;
+const listed = (uuid: string, changes: Partial<ClimbVideoBoard> = {}): ClimbVideoBoard => ({
+  uuid,
+  name: `Board ${uuid}`,
+  gymUuid: `gym ${uuid}`,
+  gymName: 'Blochaus',
+  isShown: true,
+  ...changes,
+});
+const answers = (boards: ClimbVideoBoard[], loggedOnUuid: string | null = null) => {
+  phone.answer = async (): Promise<ClimbVideoBoardChoices> => ({ boards, loggedOnUuid });
+};
+const NEVER = () => new Promise<never>(() => {});
+
+function Page({ target }: { target: VideoPostTarget }) {
+  const { boardUuid, row, sheet } = useBoardToPost(target);
+  return (
+    <>
+      {row ? <BoardRow {...row} /> : null}
+      <output>{boardUuid ?? 'no board'}</output>
+      {sheet}
+    </>
+  );
+}
+const settled = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+    // React Query hands over its answers in a timer.
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+async function open(changes: Partial<VideoPostTarget> = {}) {
+  const target: VideoPostTarget = {
+    climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
+    layoutId: 1,
+    difficulty: null,
+    isHidden: false,
+    sticker: null,
+    caption: '',
+    ...changes,
+  };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Page target={target} />
+    </QueryClientProvider>,
+  );
+  await settled();
+}
+const sent = () => screen.getByRole('status').textContent;
+const row = () => screen.queryByRole('button', { name: /Board|board/ })?.getAttribute('aria-label') ?? null;
+const tap = async (name: string | RegExp, role = 'button') => {
+  fireEvent.click(screen.getByRole(role, { name }));
+  await settled();
+};
+
+beforeEach(() => {
+  Object.assign(phone, {
+    sessionPath: '/b/crew/40',
+    boards: { crew: mine('session') },
+    active: mine('active'),
+    asked: [],
+  });
+  answers([listed('active'), listed('session'), listed('log')], 'log');
+});
+afterEach(cleanup);
+
+describe('the board that a new video names', () => {
+  it('is the one of the log it started from', async () => {
+    await open({ isFromLog: true });
+    expect([sent(), row()]).toEqual(['log', 'Board log · Blochaus, Shows on your video']);
+  });
+
+  it('is the one of the live session anywhere else, and then the active one', async () => {
+    await open();
+    expect(sent()).toBe('session');
+    cleanup();
+    phone.sessionPath = '';
+    await open();
+    expect(sent()).toBe('active');
+  });
+
+  it('is the one of the session for a log without a board', async () => {
+    answers([listed('active'), listed('session')]);
+    await open({ isFromLog: true });
+    expect(sent()).toBe('session');
+  });
+
+  it.each([
+    ['another type', { boardType: 'tension' }],
+    ['another layout', { layoutId: 8 }],
+  ])('is never one of %s', async (_what, other) => {
+    phone.boards = { crew: mine('session', other) };
+    phone.active = mine('active', other);
+    phone.answer = NEVER;
+    await open();
+    expect([sent(), row(), phone.asked]).toEqual(['no board', null, [['kilter', 'climb-1', []]]]);
+  });
+
+  it('is none when the climb came without a layout to compare', async () => {
+    phone.answer = NEVER;
+    await open({ layoutId: undefined });
+    expect(sent()).toBe('no board');
+  });
+
+  it('is not one that the server does not take', async () => {
+    answers([listed('other')]);
+    await open();
+    expect([sent(), row()]).toEqual(['no board', 'Which board?, Optional']);
+  });
+
+  it('is not asked about when there is none to pick', async () => {
+    answers([]);
+    await open();
+    expect([sent(), row()]).toEqual(['no board', null]);
+  });
+
+  it('goes by the phone alone without a signal, and promises nothing', async () => {
+    phone.answer = async () => {
+      throw new Error('offline');
+    };
+    phone.sessionPath = '';
+    phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus' });
+    await open();
+    expect([sent(), row()]).toEqual(['active', 'Board active · Blochaus, Shows on your video if its gym is public']);
+    cleanup();
+    phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus', hideLocation: true });
+    await open();
+    expect(row()).toBe('Board active, Climbers only see Kilter Board');
+    cleanup();
+    // At home: no gym.
+    phone.active = mine('active');
+    await open();
+    expect(row()).toBe('Board active, Climbers only see Kilter Board');
+
+    await tap(/Board active/);
+    expect(document.body.textContent).toContain('Your other boards didn’t load.');
+    answers([listed('active'), listed('other')]);
+    await tap('Try again');
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+});
+
+describe('picking another', () => {
+  it('takes a tap for the answer, and says what others see', async () => {
+    answers([listed('session'), listed('home', { gymUuid: null, gymName: null, isShown: false })]);
+    await open();
+    await tap(/Board session/);
+    expect(screen.getAllByRole('radio').map((each) => [each.textContent, each.title])).toEqual([
+      ['Board session · Blochaus', ''],
+      ['Board home', 'Climbers only see Kilter Board'],
+      ['Don’t show a board', 'Climbers only see Kilter Board'],
+    ]);
+    expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Board session · Blochaus');
+    await tap('Board home', 'radio');
+    expect([sent(), row(), screen.queryByRole('dialog')]).toEqual([
+      'home',
+      'Board home, Climbers only see Kilter Board',
+      null,
+    ]);
+  });
+
+  it('leaves the board out, and does not guess again', async () => {
+    await open({ isFromLog: true });
+    await tap(/Board log/);
+    await tap('Don’t show a board', 'radio');
+    expect([sent(), row()]).toEqual(['no board', 'Which board?, Optional']);
+  });
+
+  it('keeps what they picked while the server was still looking', async () => {
+    let answer = (_choices: ClimbVideoBoardChoices) => {};
+    phone.answer = () => new Promise<ClimbVideoBoardChoices>((resolve) => (answer = resolve));
+    await open({ isFromLog: true });
+    await tap(/Board session/);
+    expect(screen.getByLabelText('Getting your boards')).toBeTruthy();
+    await tap('Board active', 'radio');
+    await act(async () => answer({ boards: [listed('log'), listed('active')], loggedOnUuid: 'log' }));
+    expect(sent()).toBe('active');
+  });
+});

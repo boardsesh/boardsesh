@@ -35,6 +35,16 @@ describe('the app is closed during an upload', () => {
     expect(app.server.rows.size).toBe(1);
   });
 
+  it('still knows the board in the video', async () => {
+    const before = signedIn({ systemCarriesOn: false });
+    await before.engine.post(before.pick(40 * MB, { boardUuid: 'board-1' }));
+    await settle();
+    restart(before, { systemCarriesOn: false });
+    await settle();
+    expect(new Set(before.server.boards)).toEqual(new Set(['board-1']));
+    expect(before.server.boards.length).toBeGreaterThan(1);
+  });
+
   it('first lets an iPhone finish what it was given', async () => {
     const before = signedIn();
     const id = await before.engine.post(before.pick(40 * MB));

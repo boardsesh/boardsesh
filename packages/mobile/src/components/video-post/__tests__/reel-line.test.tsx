@@ -82,6 +82,7 @@ vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateCl
 vi.mock('../../highlight-share/render-artwork', () => ({ renderInstagramArtwork: async () => 'sticker.png' }));
 vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({ HighlightBoardThumbnail: () => null }));
 vi.mock('../../highlight-share/StickerPreview', () => ({ StickerPreview: () => null }));
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: () => {}, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({ useReelLinkSheet: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => phone.isDraft }));

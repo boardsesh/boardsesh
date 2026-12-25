@@ -24,6 +24,16 @@ export const takenDown = (because: TakenDown['because'], changes: Partial<TakenD
   ...changes,
 });
 
+export const NAMED_BOARD = {
+  uuid: 'story-board',
+  name: 'Kilter Fullride',
+  gymUuid: 'story-gym',
+  gymName: 'Blochaus',
+  isShown: true,
+};
+/** Only its climber gets to read this name. */
+export const HOME_WALL = { uuid: 'story-home', name: 'Garage 40', gymUuid: null, gymName: null, isShown: false };
+
 /** Somebody else's video. */
 export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   id: 'story-theirs',
@@ -31,6 +41,7 @@ export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   stage: LIVE,
   isMine: false,
   climber: { id: 'story-morgan', displayName: 'Morgan', avatarUrl: null },
+  board: NAMED_BOARD,
   seconds: 24,
   size: { width: 720, height: 1280 },
   hasAudio: true,

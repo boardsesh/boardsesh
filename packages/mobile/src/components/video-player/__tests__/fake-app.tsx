@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../../lib/video-post/post-views';
@@ -9,7 +10,14 @@ import type { PageScrubber } from '../PageScrubber';
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
 
-type TrustRequest = 'reportClimbVideo' | 'appealClimbVideo' | 'removeClimbVideoFromWall' | 'blockUser' | 'unblockUser';
+type TrustRequest =
+  | 'setClimbVideoBoard'
+  | 'climbVideoBoards'
+  | 'reportClimbVideo'
+  | 'appealClimbVideo'
+  | 'removeClimbVideoFromWall'
+  | 'blockUser'
+  | 'unblockUser';
 
 const untouched = () => ({
   account: 1,
@@ -88,6 +96,8 @@ export const modules = {
       app.linksAsked += 1;
       return app.links();
     },
+    climbVideoBoards: request('climbVideoBoards'),
+    setClimbVideoBoard: request('setClimbVideoBoard'),
     deleteClimbVideo: (id: string) => {
       app.deleted.push(id);
       return app.remove();
@@ -139,6 +149,15 @@ export const modules = {
   },
   boards: {
     useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
+  },
+  /** So has Change board. */
+  changeBoard: {
+    useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({
+      board,
+      open: isMine && stage.kind === 'live' ? () => app.done.push('change the board') : null,
+      isOpen: false,
+      sheet: null,
+    }),
   },
   /** Report, Block and the rest have a test of their own, which leaves this one out. */
   trust: {

@@ -47,6 +47,7 @@ export function reviewItem({
       removedReason: 'CHECKING',
       removedUntil: null,
       appeal: null,
+      board: null,
       ...video,
     },
     revision: 4,

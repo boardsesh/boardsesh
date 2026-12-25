@@ -54,6 +54,8 @@ export type VideoPost = {
   id: string;
   owner: string;
   climb: PostedClimb;
+  /** The board in the video. Null when they left it out, and for a post from before there was one. */
+  boardUuid: string | null;
   edit: VideoEdit;
   /** How long the picked clip is. */
   clipMs: number;

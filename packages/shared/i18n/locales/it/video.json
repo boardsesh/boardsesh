@@ -401,6 +401,22 @@
     "inQueue": "Nella tua coda",
     "openClimb": "Apri il blocco"
   },
+  "place": {
+    "which": "Quale pannello?",
+    "optional": "Facoltativo",
+    "shown": "Si vede sul tuo video",
+    "onlyType": "Gli altri vedono solo {{type}}",
+    "unsure": "Si vede sul tuo video se la palestra è pubblica",
+    "none": "Non mostrare il pannello",
+    "spraywall": "Spraywall",
+    "whatShows": "Gli altri vedono il pannello e la palestra se la palestra è pubblica.",
+    "noneFit": "Nessuno dei tuoi pannelli ha questo blocco.",
+    "loading": "Caricamento dei tuoi pannelli",
+    "failed": "Gli altri tuoi pannelli non si sono caricati. Controlla il segnale.",
+    "saving": "Salvataggio del pannello",
+    "notSaved": "Non è stato salvato. Riprova.",
+    "change": "Cambia pannello"
+  },
   "settings": {
     "title": "Video",
     "offer": "Confronta i tentativi nel Diario",

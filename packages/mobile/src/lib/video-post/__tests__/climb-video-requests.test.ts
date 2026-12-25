@@ -78,6 +78,12 @@ describe('requests about climb videos, reports and blocks', () => {
     ['climbVideos', () => requests.climbVideos('kilter', 'abc'), { boardName: 'kilter', climbUuid: 'abc' }],
     ['userVideos', () => requests.userVideos('kim', 20, 40), { userId: 'kim', limit: 20, offset: 40 }],
     ['climbVideoPlayback', () => requests.climbVideoPlayback('one'), { id: 'one' }],
+    [
+      'climbVideoBoards',
+      () => requests.climbVideoBoards('kilter', 'abc', ['board-1']),
+      { boardName: 'kilter', climbUuid: 'abc', alsoBoardUuids: ['board-1'] },
+    ],
+    ['setClimbVideoBoard', () => requests.setClimbVideoBoard('one', null), { id: 'one', boardUuid: null }],
     ['deleteClimbVideo', () => requests.deleteClimbVideo('one'), { id: 'one' }],
     [
       'reportClimbVideo',

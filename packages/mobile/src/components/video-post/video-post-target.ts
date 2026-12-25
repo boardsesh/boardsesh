@@ -7,6 +7,10 @@ import type { BoardConfig } from '../../providers/drawer-host-provider';
 /** The climb a video goes on, with everything the Post screen says about it. */
 export type VideoPostTarget = {
   climb: PostedClimb;
+  /** Which boards can be named on the video. Not there when only the climb's name is known. */
+  layoutId?: number;
+  /** It started at a log of the climb, so the video is most likely of that. */
+  isFromLog?: boolean;
   difficulty: string | null;
   /** Where to look the climb up. Not there when only its name is known. */
   board?: BoardConfig;
@@ -43,6 +47,7 @@ export function videoPostTarget(climb: Climb, board: BoardConfig, isMirror: bool
   const { uuid, name, difficulty, setter_username: setter } = climb;
   return {
     climb: { boardName, uuid, name, angle, isMirror },
+    layoutId,
     difficulty: difficulty || null,
     board,
     isHidden: isOutOfTheLists(climb),

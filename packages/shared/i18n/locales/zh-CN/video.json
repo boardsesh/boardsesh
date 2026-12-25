@@ -401,6 +401,22 @@
     "inQueue": "已在你的队列中",
     "openClimb": "打开线路"
   },
+  "place": {
+    "which": "哪块训练板？",
+    "optional": "选填",
+    "shown": "会显示在你的视频上",
+    "onlyType": "其他人只会看到 {{type}}",
+    "unsure": "如果岩馆是公开的，就会显示在你的视频上",
+    "none": "不显示训练板",
+    "spraywall": "Spraywall",
+    "whatShows": "如果岩馆是公开的，其他人会看到训练板和岩馆。",
+    "noneFit": "你的训练板上都没有这条线路。",
+    "loading": "正在加载你的训练板",
+    "failed": "其他训练板没有加载出来，请检查网络。",
+    "saving": "正在保存训练板",
+    "notSaved": "没有保存成功，请重试。",
+    "change": "更换训练板"
+  },
   "settings": {
     "title": "视频",
     "offer": "在攀爬日志中显示“对比尝试”",

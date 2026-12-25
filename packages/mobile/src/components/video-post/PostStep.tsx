@@ -13,7 +13,7 @@ import { VideoEditor } from '../video-editor/VideoEditor';
 import type { Audience } from './audience';
 import type { VideoDraft } from './open-post-video';
 import { PlayerStills } from './PlayerStills';
-import { PostForm } from './PostForm';
+import { PostForm, type PostFormProps } from './PostForm';
 import { PostVideo, VideoPicture } from './PostVideo';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import type { PostProblem } from './use-posting';
@@ -27,6 +27,7 @@ const STILL_FOR_THE_COPY_MS = 600;
 type PostStepProps = {
   draft: VideoDraft;
   audience: Audience;
+  board: PostFormProps['board'];
   isPosting: boolean;
   making: MakingCopy | null;
   problem: PostProblem | null;
@@ -77,7 +78,17 @@ function useWayOut(making: MakingCopy | null, onStop: () => void, onLeave: () =>
 }
 
 /** The picked video, playing and being trimmed, here or in the editor. Its player goes when this does. */
-export function PostStep({ draft, audience, isPosting, making, problem, onPost, onStop, onClose }: PostStepProps) {
+export function PostStep({
+  draft,
+  audience,
+  board,
+  isPosting,
+  making,
+  problem,
+  onPost,
+  onStop,
+  onClose,
+}: PostStepProps) {
   const { target, video, bytes } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
@@ -171,6 +182,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
     <PostForm
       target={target}
       audience={audience}
+      board={board}
       clipMs={clipMs}
       editor={editor}
       playback={playback}

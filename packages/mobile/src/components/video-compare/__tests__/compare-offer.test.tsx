@@ -222,7 +222,9 @@ describe('CompareOffer for a climber who can post a video', () => {
   it('goes to the picker with this climb, on this board, the way it is shown', () => {
     show();
     fireEvent.click(screen.getByText('offer.addVideo'));
-    expect(phone.posted).toEqual([{ uuid: 'abc', board: { boardName: 'kilter', ...board }, isMirror: true }]);
+    expect(phone.posted).toEqual([
+      { uuid: 'abc', board: { boardName: 'kilter', ...board }, isMirror: true, isFromLog: true },
+    ]);
     expect(phone.picks).toBe(0);
   });
 

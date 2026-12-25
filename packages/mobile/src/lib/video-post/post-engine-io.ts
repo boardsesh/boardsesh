@@ -54,7 +54,7 @@ export type PostEngineIO = {
   report: (error: unknown) => void;
 };
 
-export type NewPost = Pick<VideoPost, 'climb' | 'edit' | 'clipMs' | 'isCut'> & {
+export type NewPost = Pick<VideoPost, 'climb' | 'boardUuid' | 'edit' | 'clipMs' | 'isCut'> & {
   /** The picked video, wherever the picker put it, or the copy that was made of it. */
   uri: string;
 };

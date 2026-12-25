@@ -224,6 +224,8 @@ export const controls = {
     ),
   },
   ReadableColumn: { ReadableColumn: Box },
+  /** A climber without a board that fits. The row and its guess have a test of their own. */
+  NoBoard: { useBoardToPost: () => ({ boardUuid: null, row: null, sheet: null }) },
   InlineSheetError: {
     InlineSheetError: ({ message }: { message: string | null }) => (message ? <p role="alert">{message}</p> : null),
   },
