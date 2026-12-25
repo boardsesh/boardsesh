@@ -115,6 +115,7 @@ describe('Personal sync consent', () => {
     const run = async (work: () => Promise<void>) => work();
     const renderClip = (local: boolean, canEvict: boolean) => (
       <ManageAttempts
+        displayed={[]}
         selected={[{ id: 'one', cloud: true, local, canEvict } as Attempt]}
         archive={archive}
         clear={clear}
@@ -144,4 +145,21 @@ describe('Personal sync consent', () => {
     expect(sync.removeRemote).toHaveBeenCalledWith('one');
     expect(clear).toHaveBeenCalledTimes(2);
   });
+});
+
+it('offers cleanup only with a visible local send and unselected device-only attempts', () => {
+  const { archive } = phone();
+  const sent = { id: 'send', outcome: 'send', local: true } as Attempt;
+  const attempt = { id: 'try', outcome: 'try', local: true } as Attempt;
+  const show = (displayed: Attempt[]) => (
+    <ManageAttempts displayed={displayed} selected={[sent]} archive={archive} run={vi.fn()} clear={vi.fn()} />
+  );
+  const view = render(show([sent, attempt]));
+  expect(screen.getByText('storage.keepSelected')).toBeTruthy();
+  view.rerender(show([sent]));
+  expect(screen.queryByText('storage.keepSelected')).toBeNull();
+  view.rerender(show([sent, { ...attempt, cloud: true }]));
+  expect(screen.queryByText('storage.keepSelected')).toBeNull();
+  view.rerender(show([{ ...sent, local: false }, attempt]));
+  expect(screen.queryByText('storage.keepSelected')).toBeNull();
 });

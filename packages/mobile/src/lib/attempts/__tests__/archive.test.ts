@@ -115,7 +115,7 @@ it('keeps sends and chosen clips and refuses a stale deletion plan', async () =>
     clips.push(await archive.importVideo(project, { ...video, outcome: number === 1 ? 'send' : 'try' }));
   }
   await catalog.db.runAsync('UPDATE clips SET synced=revision WHERE id=?', [clips[3].id]);
-  const plan = await planRemoval(archive, clips.slice(0, 2), true);
+  const plan = await planRemoval(archive, clips.slice(0, 2), true, clips);
   expect(plan.map((clip) => clip.id)).toEqual([clips[2].id]);
   await archive.update(clips[2].id, { outcome: 'send' });
   await expect(removeConfirmed(archive, plan)).rejects.toThrow();
@@ -148,4 +148,69 @@ it('reclaims only incomplete scratch copies and leaves the rest accessible', asy
   expect(files.size).toBe(1);
   expect(await archive.list(project)).toHaveLength(1);
   await archive.close();
+});
+
+describe('cleanup within the loaded list', () => {
+  it('never deletes tries in another tick, filter, unloaded page or later import', async () => {
+    const { archive } = await phone();
+    const save = async (recordedAt: number, angle = 40, tickUuid = 'today', outcome: 'send' | 'try' = 'try') => {
+      files.set(video.uri, 2400);
+      return archive.importVideo({ ...project, angle, tickUuid }, { ...video, recordedAt, outcome });
+    };
+    const send = await save(100, 40, 'today', 'send');
+    const visibleTry = await save(90);
+    const nextPage = await save(80);
+    const earlier = await save(20);
+    const otherAngle = await save(110, 50);
+    const otherLog = await save(120, 40, 'other');
+    const displayed = await archive.list({ ...project, tickUuid: 'today', from: 70, limit: 2 });
+    expect(displayed.map((clip) => clip.id)).toEqual([send.id, visibleTry.id]);
+    const late = await save(130);
+    const plan = await planRemoval(archive, [send], true, displayed);
+    expect(plan.map((clip) => clip.id)).toEqual([visibleTry.id]);
+    await removeConfirmed(archive, plan);
+    expect(archive.uri(visibleTry.id)).toBeNull();
+    for (const clip of [send, nextPage, earlier, otherAngle, otherLog, late]) {
+      expect(archive.uri(clip.id)).toBeTruthy();
+    }
+    await archive.close();
+  });
+
+  it('requires a displayed local send and rejects a stale or missing send before deletion', async () => {
+    const { archive } = await phone();
+    files.set(video.uri, 2400);
+    const send = await archive.importVideo(project, { ...video, outcome: 'send' });
+    files.set(video.uri, 2400);
+    const attempt = await archive.importVideo(project, video);
+    const displayed = [send, attempt];
+    expect(await planRemoval(archive, [send], true, [attempt])).toEqual([]);
+    const unavailable = { ...send, local: false };
+    expect(await planRemoval(archive, [unavailable], true, [unavailable, attempt])).toEqual([]);
+    const plan = await planRemoval(archive, [send], true, displayed);
+    expect(plan).toHaveLength(1);
+    files.delete(archive.movie(send.id).uri);
+    expect(await planRemoval(archive, [send], true, displayed)).toEqual([]);
+    await expect(removeConfirmed(archive, plan)).rejects.toThrow();
+    expect(archive.uri(attempt.id)).toBeTruthy();
+    files.set(archive.movie(send.id).uri, 2400);
+    await archive.update(send.id, { outcome: 'try' });
+    await expect(removeConfirmed(archive, plan)).rejects.toThrow();
+    expect(archive.uri(attempt.id)).toBeTruthy();
+    await archive.close();
+  });
+
+  it('rejects a stale last row before removing earlier rows', async () => {
+    const { archive } = await phone();
+    for (let index = 0; index < 3; index++) {
+      files.set(video.uri, 2400);
+      await archive.importVideo(project, video);
+    }
+    const selected = await archive.list(project);
+    const plan = await planRemoval(archive, selected, false);
+    expect(plan).toHaveLength(3);
+    await archive.update(plan[2].id, { outcome: 'send' });
+    await expect(removeConfirmed(archive, plan)).rejects.toThrow();
+    expect(files.size).toBe(3);
+    await archive.close();
+  });
 });
