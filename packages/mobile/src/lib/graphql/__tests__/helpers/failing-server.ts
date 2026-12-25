@@ -1,4 +1,5 @@
-import { buildSchema, graphql } from 'graphql';
+import { execute } from '@boardsesh/graphql-client';
+import { buildSchema, graphql, parse, validate } from 'graphql';
 import { ClientError, GraphQLClient } from 'graphql-request';
 import { expect } from 'vitest';
 
@@ -16,7 +17,8 @@ const schema = buildSchema(`
   enum Reason { BULLYING, SPAM }
   input Place { country: String! }
   input ReportInput { userId: ID!, reason: Reason!, note: String, places: [Place!] }
-  type Query { unused: Boolean }
+  type Where { country: String }
+  type Query { unused: Boolean, where: Where }
   type Mutation { report(input: ReportInput!): Boolean }
 `);
 
@@ -52,3 +54,15 @@ export const refusedByGraphql = (sent: object) =>
       json(await graphql({ schema, source: query, variableValues: variableValues as Record<string, unknown> }), 400),
     { variables: sent },
   );
+
+type SocketClient = Extract<Parameters<typeof execute>[0], { subscribe: unknown }>;
+
+/** The websocket server doesn't know what a document asks for. It passes on what graphql-js says about it, as it is. */
+export function refusedOverSocket(document: string): Promise<unknown> {
+  const errors = validate(schema, parse(document)).map((error) => error.toJSON());
+  const subscribe = (_payload: unknown, sink: { error: (errors: unknown) => void }) => {
+    sink.error(errors);
+    return () => {};
+  };
+  return execute({ subscribe } as unknown as SocketClient, { query: document }).catch((error: unknown) => error);
+}

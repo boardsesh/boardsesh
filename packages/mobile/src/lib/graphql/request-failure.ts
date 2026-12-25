@@ -23,6 +23,16 @@ const REFUSED_FIELD =
 const REFUSED_PLACE = / at "([\w.[\]]+)"; /;
 const MISSING_VARIABLE =
   /^Variable "\$\w+" of (?:required|non-null) type "[\w[\]!]+" (?:was not provided|must not be null)\.$/;
+// Its lines about a document that asks for something the server doesn't have, up to where it starts to guess.
+const UNKNOWN_IN_DOCUMENT = [
+  /^Cannot query field "\w+" on type "\w+"\./,
+  /^Unknown type "\w+"\./,
+  /^Unknown argument "\w+" on field "\w+\.\w+"\./,
+  /^Field "\w+" argument "\w+" of type "[\w[\]!]+" is required, but it was not provided\./,
+  /^Field "\w+" of type "[\w[\]!]+" must have a selection of subfields\./,
+  /^Field "\w+" must not have a selection since type "[\w[\]!]+" has no subfields\./,
+  /^Variable "\$\w+" of type "[\w[\]!]+" used in position expecting type "[\w[\]!]+"\./,
+];
 
 /** `Variable "$input" got invalid value {…}; …` without the value. Any other text comes back as it is. */
 export function withoutRefusedValue(text: string): string {
@@ -36,22 +46,27 @@ export function withoutRefusedValue(text: string): string {
   });
 }
 
+/** The words of graphql-js itself, without a value. Null for anybody else's. */
+function wordsAboutTheSchema(words: string): string | null {
+  const [line] = words.split('\n');
+  const refusal = line.startsWith('Variable "$') ? withoutRefusedValue(line) : line;
+  if (refusal !== line || MISSING_VARIABLE.test(line)) {
+    return refusal;
+  }
+  return UNKNOWN_IN_DOCUMENT.map((known) => known.exec(line)?.[0]).find(Boolean) ?? null;
+}
+
 function reasonOf(error: object, status: unknown): string {
   const answers = getGraphqlErrors(error);
   const code = answers.map((answer) => answer.extensions?.code).find((candidate) => candidate != null);
   if (typeof code === 'string' || typeof code === 'number') {
     return String(code);
   }
-  // GraphQL refuses a variable without a code, which is what an app and a server of different ages do to each other.
+  // What an app and a server of different ages do to each other often has no code: a variable never has one, and a
+  // document only gets one from Yoga, which answers over HTTP and not over the websocket.
   const words = answers[0]?.message;
-  if (typeof words === 'string' && words.startsWith('Variable "$')) {
-    const [line] = words.split('\n');
-    const refusal = withoutRefusedValue(line);
-    if (refusal !== line || MISSING_VARIABLE.test(line)) {
-      return refusal;
-    }
-  }
-  return typeof status === 'number' ? `status ${status}` : 'no code';
+  const known = typeof words === 'string' ? wordsAboutTheSchema(words) : null;
+  return known ?? (typeof status === 'number' ? `status ${status}` : 'no code');
 }
 
 /** Reads graphql-request's `ClientError` and the websocket's `GraphQLOperationError`. Null for anything else. */

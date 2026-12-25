@@ -68,6 +68,20 @@ describe('reportQueryFailure', () => {
       null,
       '<undefined>',
     ]);
+    expect(keyOf([{ boardName: 'kilter', climber: 'user-1' }, 'user-1'])).toEqual([
+      { boardName: 'kilter', climber: '<string>' },
+      '<string>',
+    ]);
+  });
+
+  it('still reports the error when the key cannot be read', () => {
+    const error = new Error('boom');
+    const key = Object.defineProperty({}, 'id', { enumerable: true, get: () => expect.fail('user-1') });
+    reportQueryFailure(error, ['profile', key]);
+    expect(mockedReport.mock.calls[0]).toEqual([
+      error,
+      expect.objectContaining({ extra: { queryKey: '<unreadable>' } }),
+    ]);
   });
 
   it('is what the app reports for a query that failed', async () => {

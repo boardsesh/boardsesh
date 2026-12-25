@@ -1,10 +1,10 @@
 import { GraphQLOperationError } from '@boardsesh/graphql-client';
 import type { ClientError } from 'graphql-request';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reportHandledError } from '../../error-reporting';
+import { reportError, reportHandledError } from '../../error-reporting';
 import { captureToSentry } from '../../sentry';
-import { textWithoutRequest, valueWithoutRequest, withoutRequest } from '../without-request';
-import { NOTE, PRIVATE, refusedWith, variables } from './helpers/failing-server';
+import { renamedWords, textWithoutRequest, UNREADABLE, valueWithoutRequest, withoutRequest } from '../without-request';
+import { answered, NOTE, PRIVATE, refusedWith, variables } from './helpers/failing-server';
 
 vi.mock('../../sentry', () => ({ captureToSentry: vi.fn(), addBreadcrumbToSentry: vi.fn() }));
 
@@ -112,6 +112,22 @@ describe('what is attached to a report', () => {
     expect(valueWithoutRequest({ said: JSON.stringify({ why: refusal.message }) })).toEqual({
       said: 'GraphQL request failed',
     });
+    const {
+      message: words,
+      graphqlErrors,
+      operationName,
+    } = new GraphQLOperationError([{ message: NOTE }], 'JoinSession');
+    expect(valueWithoutRequest({ failed: { message: words, graphqlErrors, operationName } })).toEqual({
+      failed: 'GraphQL JoinSession failed: no code',
+    });
+  });
+
+  it('has none of the words of the server, whichever of its errors they are from', async () => {
+    const error = await answered([{ message: 'No' }, { message: NOTE }]);
+    const renamed = renamedWords(error, withoutRequest(error));
+    expect(valueWithoutRequest(['No', NOTE], renamed)).toEqual(
+      Array(2).fill('GraphQL ReportClimber failed: status 200'),
+    );
   });
 
   it('may hold itself', () => {
@@ -137,5 +153,70 @@ describe('a text without its request', () => {
   it('is the same when there is none in it', () => {
     const text = 'Request failed: {"answer":{"status":500}}\nresponse: none';
     expect(textWithoutRequest(text)).toBe(text);
+  });
+});
+
+describe('what cannot be read', () => {
+  const thrower = () => {
+    throw new Error(NOTE);
+  };
+  const withThrowing = (part: string) => Object.defineProperty(new Error('a'), part, { get: thrower });
+  const revoked = () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    return proxy;
+  };
+
+  it.each(['message', 'stack', 'cause', 'errors', 'response', 'graphqlErrors', 'request'])(
+    'is replaced, and nothing is thrown: the %s',
+    (part) => {
+      const error = Object.assign(new Error('a'), part === 'request' ? { response: { status: 500 } } : {});
+      expect(withoutRequest(Object.defineProperty(error, part, { get: thrower }))).toEqual(new Error(UNREADABLE));
+    },
+  );
+
+  it('does not stop a report', () => {
+    expect(withoutRequest(revoked())).toEqual(new Error(UNREADABLE));
+    const noText = Object.assign(new Error('a'), { message: Object.create(null) as string });
+    for (const error of [withThrowing('stack'), withThrowing('errors'), noText]) {
+      reportError(error, { tags: { source: 'test' } });
+      expect(captureToSentry).toHaveBeenLastCalledWith(new Error(UNREADABLE), { tags: { source: 'test' } });
+    }
+  });
+
+  it('is all that is lost, of an error around it or of what is attached', () => {
+    expect(cleaned(new Error('Could not sync', { cause: withThrowing('stack') }))).toMatchObject({
+      message: 'Could not sync',
+      cause: { message: UNREADABLE },
+    });
+    const error = new Error('a');
+    const native = Object.defineProperty({}, 'handle', { enumerable: true, get: thrower });
+    reportHandledError(error, { extra: { native, gone: revoked(), attempts: 2 } });
+    expect(captureToSentry).toHaveBeenCalledWith(error, {
+      level: 'error',
+      extra: { native: UNREADABLE, gone: UNREADABLE, attempts: 2 },
+    });
+  });
+
+  it('is found out about once, for errors that are in the list they share', () => {
+    let reads = 0;
+    const list: Error[] = [];
+    for (let count = 0; count < 6; count += 1) {
+      list.push(
+        Object.defineProperty(new Error(`${count}`), 'errors', {
+          get: () => {
+            reads += 1;
+            return list;
+          },
+        }),
+      );
+    }
+    expect(withoutRequest(list[0])).toBe(list[0]);
+    list.push(refusal);
+    reportError(list[0]);
+    const [sent] = vi.mocked(captureToSentry).mock.calls[0] as [AggregateError];
+    expect(sent.errors.map((one: Error) => one.message)).toEqual(['0', '1', '2', '3', '4', '5', CLEAN]);
+    // It was 6 to the power of 8.
+    expect(reads).toBeLessThan(500);
   });
 });

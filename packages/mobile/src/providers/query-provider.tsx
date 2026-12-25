@@ -48,7 +48,11 @@ if (Platform.OS !== 'web') {
 // nothing else in the report says which: there are a handful, and none is about a person. And a value that is
 // missing, because that is what goes wrong when a query runs too early.
 function toReportableKey(key: unknown): string {
-  return JSON.stringify(Array.isArray(key) ? [nameOf(key[0]), ...key.slice(1).map(shapeOf)] : shapeOf(key));
+  try {
+    return JSON.stringify(Array.isArray(key) ? [nameOf(key[0]), ...key.slice(1).map(shapeOf)] : shapeOf(key));
+  } catch {
+    return '<unreadable>';
+  }
 }
 
 function nameOf(first: unknown): unknown {

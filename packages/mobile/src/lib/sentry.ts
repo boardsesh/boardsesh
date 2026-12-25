@@ -7,7 +7,12 @@ import { installGlobalErrorCapture } from './global-error-capture';
 import { resolveAppEnvironment } from './app-environment';
 import type { InterruptedLiveActivityIntentDiagnostic } from './live-activity/live-activity-plugin';
 import { scrubPasswordRecoveryEvent } from '@boardsesh/text-redaction';
-import { prepareBreadcrumbForSentry, prepareEventForSentry } from './sentry-before-send';
+import {
+  prepareBreadcrumbForSentry,
+  prepareEventForSentry,
+  prepareTransactionForSentry,
+  sendFailuresThatDiffer,
+} from './sentry-before-send';
 
 /**
  * Triage context attached to a reported error. Defined here (not in
@@ -57,15 +62,10 @@ if (isSentryEnabled) {
     environment: resolveAppEnvironment(),
     tracesSampleRate: 0.1,
     sendDefaultPii: false,
+    integrations: sendFailuresThatDiffer,
     beforeSend: prepareEventForSentry,
     beforeBreadcrumb: prepareBreadcrumbForSentry,
-    beforeSendTransaction(event) {
-      delete event.user;
-      if (event.contexts?.device) {
-        delete event.contexts.device.id;
-      }
-      return scrubPasswordRecoveryEvent(event);
-    },
+    beforeSendTransaction: prepareTransactionForSentry,
     beforeSendSpan: (span) => scrubPasswordRecoveryEvent(span),
     // Explicit so a future option change can't silently turn either off. Native
     // crash handling persists SIGABRT / native exceptions across the crash and

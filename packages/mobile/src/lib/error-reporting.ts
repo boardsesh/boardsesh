@@ -7,6 +7,7 @@ import { isBackendUnavailableError } from './connectivity/backend-unavailable-er
 import { noteDatabaseHandleFailure } from '../db/dead-handle';
 import { SCHEMA_NEWER_REPORT_KIND } from '../db/schema-downgrade';
 import { captureToObserve } from './observe-runtime';
+import { noteReported } from './sentry-before-send';
 import {
   isExpectedAuthError,
   isExpectedBetaValidationError,
@@ -63,6 +64,9 @@ export function reportError(error: unknown, context?: ErrorReportContext): void 
   // A caller's own fingerprint is a constant, or the words about a schema that are safe to keep. It stays as it is.
   const fingerprint = context?.fingerprint ?? requestGroup;
   captureToSentry(sent, fingerprint ? { ...about, fingerprint } : about);
+  if (sent !== error) {
+    noteReported(error);
+  }
   captureToObserve(sent);
 }
 

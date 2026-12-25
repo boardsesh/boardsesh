@@ -9,6 +9,7 @@ import {
   NOTE,
   PRIVATE,
   refusedByGraphql,
+  refusedOverSocket,
   refusedWith,
   variables,
 } from './helpers/failing-server';
@@ -139,6 +140,44 @@ describe('a request the server could not read', () => {
     // The same issue when it was not `reportHandledError` that met it.
     reportError(error);
     expect(captured()[1]).toEqual({ fingerprint: ['graphql-validation-failed', words] });
+  });
+
+  it.each([
+    ['mutation Ask { reports }', 'Cannot query field "reports" on type "Mutation".'],
+    ['mutation Ask($input: Report!) { report(input: $input) }', 'Unknown type "Report".'],
+    [
+      'mutation Ask($input: ReportInput!) { report(input: $input, inputs: 1) }',
+      'Unknown argument "inputs" on field "Mutation.report".',
+    ],
+    [
+      'mutation Ask { report }',
+      'Field "report" argument "input" of type "ReportInput!" is required, but it was not provided.',
+    ],
+    ['query Ask { where }', 'Field "where" of type "Where" must have a selection of subfields.'],
+    [
+      'query Ask { unused { country } }',
+      'Field "unused" must not have a selection since type "Boolean" has no subfields.',
+    ],
+    [
+      'mutation Ask($input: ReportInput) { report(input: $input) }',
+      'Variable "$input" of type "ReportInput" used in position expecting type "ReportInput!".',
+    ],
+  ])('keeps them over the websocket as well, where they have no code: %s', async (document, words) => {
+    const error = await refusedOverSocket(document);
+    expect(error).toMatchObject({ graphqlErrors: [{ message: expect.stringContaining(words) }], extensions: null });
+    reportHandledError(error, { tags });
+    expect(sent()).toBe(`GraphQL Ask failed: ${words}`);
+    expect(captured()[1]).toEqual({ level: 'error', tags, fingerprint: ['graphql-request-failed', 'Ask', words] });
+  });
+
+  it.each([
+    [`Unknown type "Report". ${NOTE}`, 'Unknown type "Report".'],
+    [`${NOTE} Unknown type "Report".`, 'no code'],
+    [`Variable "$input" got invalid value 1; No.\n${NOTE}`, 'Variable "$input" got an invalid value'],
+    [`${NOTE} Variable "$input" got invalid value 1; No.`, 'no code'],
+  ])('keeps no more than that of an answer that only looks like one: %s', (message, why) => {
+    reportHandledError(new GraphQLOperationError([{ message }], 'Ask'));
+    expect(sent()).toBe(`GraphQL Ask failed: ${why}`);
   });
 });
 

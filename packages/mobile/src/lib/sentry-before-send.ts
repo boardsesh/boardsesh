@@ -1,4 +1,4 @@
-import type { Breadcrumb, ErrorEvent } from '@sentry/react-native';
+import type { Breadcrumb, ErrorEvent, ReactNativeOptions } from '@sentry/react-native';
 import { scrubPasswordRecoveryEvent } from '@boardsesh/text-redaction';
 import { renamedWords, requestFingerprint, valueWithoutRequest, withoutRequest } from './graphql/without-request';
 import { normalizeCapturedValueForSentry } from './sentry-normalization';
@@ -145,19 +145,46 @@ export function applyRequestRemoval<T extends EventWithWords>(event: T, original
   return event;
 }
 
+type EventAboutSomebody = Pick<ErrorEvent, 'user' | 'contexts'>;
+
+function deletePersonAndPhone(event: EventAboutSomebody): void {
+  delete event.user;
+  if (event.contexts?.device) {
+    delete event.contexts.device.id;
+  }
+}
+
+/** `beforeSendTransaction`: a trace, which holds no error. */
+export function prepareTransactionForSentry<T extends EventAboutSomebody>(event: T): T {
+  deletePersonAndPhone(event);
+  return scrubPasswordRecoveryEvent(event);
+}
+
+const reported = new WeakSet<object>();
+
+/**
+ * For an error that went out as another object, without its request. The SDK sends an error once and knows it by the
+ * object, so it can't tell when the first one turns up as well, as the rejection of a promise that nobody caught.
+ */
+export function noteReported(error: unknown): void {
+  if (typeof error === 'object' && error !== null) {
+    reported.add(error);
+  }
+}
+
 /** `beforeSend`: every JavaScript error on its way to Sentry. Null drops it. */
 export function prepareEventForSentry(event: ErrorEvent, hint?: { originalException?: unknown }): ErrorEvent | null {
   const originalException = hint?.originalException;
+  if (typeof originalException === 'object' && originalException !== null && reported.has(originalException)) {
+    return null;
+  }
   // Drop the benign @expo/ui Android sheet "No handler registered" unhandled rejection
   // (partialExpand/expand on a binary whose native layer predates the method). Scoped
   // to that exact signature so every other rejection still reports.
   if (isExpoUiSheetNoHandlerRejection(event, originalException)) {
     return null;
   }
-  delete event.user;
-  if (event.contexts?.device) {
-    delete event.contexts.device.id;
-  }
+  deletePersonAndPhone(event);
   const grouped = applyChunkLoadFingerprint(
     applyCapturedValueNormalization(event, originalException),
     originalException,
@@ -176,4 +203,39 @@ export function prepareBreadcrumbForSentry(breadcrumb: Breadcrumb): Breadcrumb {
     logged.forEach((one) => renamedWords(one, withoutRequest(one), renamed));
   }
   return valueWithoutRequest(breadcrumb, renamed);
+}
+
+type Integration = Extract<ReactNativeOptions['integrations'], unknown[]>[number];
+type ProcessEvent = NonNullable<Integration['processEvent']>;
+
+/**
+ * `integrations`: the SDK's own, with its `Dedupe` looking at one thing more. That one drops an event when its words,
+ * its group and its stack are those of the event before it. Two failures of one request differed by their variables,
+ * and now they look the same, also when one was for another board. So for a failed request the tags and the extras
+ * count too: what says something new is sent, and what says the same again is dropped, as before.
+ */
+export function sendFailuresThatDiffer(integrations: Integration[]): Integration[] {
+  return integrations.map((integration) => {
+    const dedupe = integration.name === 'Dedupe' ? integration.processEvent?.bind(integration) : undefined;
+    return dedupe ? { ...integration, processEvent: comparingWhatIsAttached(dedupe) } : integration;
+  });
+}
+
+function comparingWhatIsAttached(dedupe: ProcessEvent): ProcessEvent {
+  let before: string | null = null;
+  return (event, hint, client) => {
+    const attached = attachedToFailedRequest(event, hint.originalException);
+    const isNew = attached !== null && attached !== before;
+    before = attached ?? before;
+    return dedupe(event, hint, client) ?? (isNew ? event : null);
+  };
+}
+
+/** Null for everything that isn't a failed request, and then the SDK decides alone. */
+function attachedToFailedRequest(event: { tags?: unknown; extra?: unknown }, error: unknown): string | null {
+  try {
+    return requestFingerprint(error) ? JSON.stringify([event.tags, event.extra]) : null;
+  } catch {
+    return null;
+  }
 }

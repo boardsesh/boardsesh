@@ -6,6 +6,7 @@ import {
   type GlobalErrorCaptureDeps,
 } from '../global-error-capture';
 import { PRIVATE, refusedWith } from '../graphql/__tests__/helpers/failing-server';
+import { UNREADABLE } from '../graphql/without-request';
 
 type GlobalErrorHandler = (error: unknown, isFatal?: boolean) => void;
 
@@ -150,6 +151,13 @@ describe('keepRequestsOutOfUncaughtErrors', () => {
     const other = new Error('boom');
     dispatch(other, false);
     expect(previousHandler).toHaveBeenLastCalledWith(other, false);
+  });
+
+  it('hands on an error it cannot read, instead of throwing where nothing would catch it', () => {
+    const { previousHandler, dispatch } = installFakeErrorUtils();
+    keepRequestsOutOfUncaughtErrors();
+    dispatch(Object.defineProperty(new Error('boom'), 'errors', { get: () => expect.fail('read') }), true);
+    expect(previousHandler).toHaveBeenCalledExactlyOnceWith(new Error(UNREADABLE), true);
   });
 
   it('does nothing on the web, which has no such handler', () => {

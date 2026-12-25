@@ -164,11 +164,15 @@ whole record in Observe. So what both get is a different error, made in
 | The server's code, or the HTTP status without one | Yes: `BAD_USER_INPUT`, `status 502` |
 | The server's own words | No. A refusal often repeats what it refused, and nothing marks the ones that don't |
 | The words of `GRAPHQL_VALIDATION_FAILED` | Yes. They are about the document, which is a constant of ours, and name a field of the schema |
+| The same words over the websocket, where they have no code | Yes, recognised by how graphql-js writes them: `GraphQL AddQueueItem failed: Cannot query field "x" on type "Y".` |
 | A variable of the wrong shape | The variable, the place in it and the field: `Variable "$input" got an invalid value: Field "extra" is not defined by type "ReportInput"`. Not the value |
 | The document, the variables, the answer | No |
 
-A resolver error that has to be told apart in Sentry needs a code. Without one it says
-`status 200`.
+A resolver error that has to be told apart in the app's reports needs a code. Without
+one it says `status 200`, together with every other refusal of that operation. That is
+common: about 250 places in the server's resolvers throw a plain `Error`, most of them
+with a fixed sentence. The words are in the server's own event, tagged `graphql-yoga` or
+`graphql-ws`, so look there.
 
 **Grouping.** Every failed request throws from the same line of the client, so Sentry's
 own grouping made catch-alls of them. They carry a fingerprint now:
@@ -176,6 +180,15 @@ own grouping made catch-alls of them. They carry a fingerprint now:
 wins, and `GRAPHQL_VALIDATION_FAILED` keeps the one it had. The stack of a reported one
 starts at the code that reported it, because the one from the client has no frame of
 ours in it.
+
+**What counts as the same report.** The SDK drops an event that is the same as the one
+before it. It compares the words, the group and the stack, and two failures of one
+request differed only by their variables. So for a failed request our `integrations`
+option makes it compare the tags and the extras as well. The same failure on another
+board is sent. One that says nothing new (another climb on that board, right after the
+first) is not, so the number of events in an issue is a lower bound. An error that is
+reported twice, by a screen and by React Query or as an unhandled rejection too, is one
+event, as before.
 
 **Where it's done.** The rule is one function, at every way out:
 
@@ -186,14 +199,22 @@ ours in it.
 | Uncaught errors, unhandled rejections and direct `captureToSentry` calls, in Sentry | `beforeSend` (`lib/sentry-before-send.ts`) |
 | Breadcrumbs, console lines among them | `beforeBreadcrumb` (same file) |
 
-It follows `cause` and the `errors` of an `AggregateError`, finds the message inside an
-error or an extra that was built from it, and also reads the websocket's
-`GraphQLOperationError`.
+It follows `cause` and the `errors` of an `AggregateError`, and also reads the
+websocket's `GraphQLOperationError`. Over HTTP it finds the message anywhere in a text
+that was built from it, because the JSON marks the spot. The server's words on their own,
+which is all that a websocket error has, are found when the text is only that or ends
+with it after a colon and a space, and when the failed request is the reported error, its
+cause or one of its `errors`.
+
+Cleaning never throws. An error or an extra that can't be read, because a getter throws for
+instance, goes out as `Error report could not be cleaned`.
 
 **What JavaScript can't reach.** A render error that no boundary catches goes from React
 straight to React Native's fatal handler. The JavaScript event is clean, the text of the
 native crash after it is not, in Sentry as in Observe. An error made of nothing but the
-server's words, with no failed request next to it, looks like any other error. Reports
+server's words, with no failed request next to it, looks like any other error. So do those
+words in the middle of a sentence of ours, and a websocket error inside a rejected list or
+object. Nothing in the app does either: attach the error as the `cause`. Reports
 that were already waiting on the phone, and phones on an older bundle, send what they
 had.
 

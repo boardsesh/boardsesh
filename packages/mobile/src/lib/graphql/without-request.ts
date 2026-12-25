@@ -7,11 +7,15 @@ import { readRequestFailure, withoutRefusedValue, type RequestFailure } from './
  * console line. Everything here takes something on its way out and gives back the same thing without the request.
  * What has none in it comes back untouched, the same object, so it's cheap to ask about every error.
  *
+ * None of it throws. It runs where an error is being handled already, and on top of every handler for uncaught ones.
+ * What can't be read (a getter that throws, say) is replaced, because nobody can tell what's in it.
+ *
  * The filters of `reportHandledError` read the server's answer, so clean an error after them, never before.
  */
 
 // Deeper than Sentry reads: it follows five causes, and flattens what is attached below six levels.
 const MAX_DEPTH = 8;
+export const UNREADABLE = 'Error report could not be cleaned';
 
 /** What Sentry and Observe get for a failed request. */
 class RequestFailedError extends Error {
@@ -26,34 +30,66 @@ class RequestFailedError extends Error {
 type Renamed = ReadonlyMap<string, string>;
 const NOTHING_RENAMED: Renamed = new Map();
 
+/** The clean errors of each depth. Errors can share a list of `errors`, and a list can be in one of its own. */
+type CleanByDepth = Map<object, unknown>[];
+
+// Sentry sends an error once, and knows it by the object. A screen and React Query both report the same failure, so it
+// has to become the same clean one for both.
+const cleanBefore = new WeakMap<object, unknown>();
+
 export function withoutRequest(error: unknown): unknown {
-  return cleanError(error, 0);
-}
-
-/** Groups a failed request by operation and code. Null for anything else, which keeps Sentry's own grouping. */
-export function requestFingerprint(error: unknown): string[] | null {
-  return error instanceof RequestFailedError ? error.fingerprint : (readRequestFailure(error)?.fingerprint ?? null);
-}
-
-function cleanError(error: unknown, depth: number): unknown {
-  if (typeof error === 'string') {
-    return textWithoutRequest(error);
+  if (typeof error !== 'object' || error === null) {
+    return cleanError(error, 0, []);
   }
-  if (typeof error !== 'object' || error === null || depth > MAX_DEPTH) {
+  const clean = cleanBefore.get(error) ?? cleanError(error, 0, []);
+  if (clean !== error) {
+    cleanBefore.set(error, clean);
+  }
+  return clean;
+}
+
+/** Groups what `withoutRequest` gave back by operation and code. Null for the rest, which Sentry groups by itself. */
+export function requestFingerprint(clean: unknown): string[] | null {
+  return clean instanceof RequestFailedError ? clean.fingerprint : null;
+}
+
+function cleanError(error: unknown, depth: number, known: CleanByDepth): unknown {
+  if ((typeof error !== 'object' && typeof error !== 'string') || error === null || depth > MAX_DEPTH) {
     return error;
   }
-  const failure = readRequestFailure(error);
-  if (failure) {
-    return withNameAndStackOf(error, new RequestFailedError(failure));
+  if (typeof error === 'string') {
+    return orUnreadable(() => textWithoutRequest(error));
   }
-  return error instanceof Error ? cleanWrapper(error, depth) : error;
+  const atThisDepth = (known[depth] ??= new Map<object, unknown>());
+  if (!atThisDepth.has(error)) {
+    atThisDepth.set(
+      error,
+      orUnreadable(() => {
+        const failure = readRequestFailure(error);
+        if (failure) {
+          return withNameAndStackOf(error, new RequestFailedError(failure));
+        }
+        return error instanceof Error ? cleanWrapper(error, depth, known) : error;
+      }),
+    );
+  }
+  return atThisDepth.get(error);
+}
+
+function orUnreadable(clean: () => unknown): unknown {
+  try {
+    return clean();
+  } catch {
+    return new Error(UNREADABLE);
+  }
 }
 
 /** An error that has a failed request as its cause, among its `errors`, or only in its words. */
-function cleanWrapper(error: Error, depth: number): Error {
+function cleanWrapper(error: Error, depth: number, known: CleanByDepth): Error {
   const { cause, errors } = error as { cause?: unknown; errors?: unknown };
-  const cleanCause = cleanError(cause, depth + 1);
-  const cleanErrors = Array.isArray(errors) ? sameUnlessChanged(errors, (one) => cleanError(one, depth + 1)) : errors;
+  const cleanInner = (inner: unknown) => cleanError(inner, depth + 1, known);
+  const cleanCause = cleanInner(cause);
+  const cleanErrors = Array.isArray(errors) ? sameUnlessChanged(errors, cleanInner) : errors;
   // Somebody can put anything in `message`, and an engine can leave `stack` out.
   const [words, stack] = [String(error.message), String(error.stack)];
   const message = textWithoutRequest(words, renamedWords(cause, cleanCause));
@@ -83,10 +119,20 @@ function withNameAndStackOf(error: object, clean: Error): Error {
 
 /** Pairs the words of an error with those of its clean one, and the same for every error inside it. */
 export function renamedWords(error: unknown, clean: unknown, renamed = new Map<string, string>()): Renamed {
-  if (error === clean || !(clean instanceof Error) || typeof error !== 'object' || error === null) {
-    return renamed;
+  try {
+    pairWords(error, clean, renamed, new Set());
+  } catch {
+    // What could be read of it is in there.
   }
-  const { message, cause, errors } = error as { message?: unknown; cause?: unknown; errors?: unknown };
+  return renamed;
+}
+
+function pairWords(error: unknown, clean: unknown, renamed: Map<string, string>, known: Set<Error>): void {
+  if (error === clean || !(clean instanceof Error) || typeof error !== 'object' || error === null || known.has(clean)) {
+    return;
+  }
+  known.add(clean);
+  const { message } = error as { message?: unknown };
   if (typeof message === 'string' && message !== '') {
     renamed.set(message, clean.message);
   }
@@ -96,12 +142,12 @@ export function renamedWords(error: unknown, clean: unknown, renamed = new Map<s
       renamed.set(words, clean.message);
     }
   }
-  renamedWords(cause, clean.cause, renamed);
+  const { cause, errors } = error as { cause?: unknown; errors?: unknown };
+  pairWords(cause, clean.cause, renamed, known);
   const { errors: cleanErrors } = clean as { errors?: unknown };
   if (Array.isArray(errors) && Array.isArray(cleanErrors)) {
-    errors.forEach((one, index) => renamedWords(one, cleanErrors[index], renamed));
+    errors.forEach((one, index) => pairWords(one, cleanErrors[index], renamed, known));
   }
-  return renamed;
 }
 
 const HTTP_ANSWER = '{"response":';
@@ -161,24 +207,26 @@ export function valueWithoutRequest<T>(value: T, renamed: Renamed = NOTHING_RENA
 }
 
 function cleanValue(value: unknown, renamed: Renamed, depth: number, known: WeakMap<object, unknown>): unknown {
-  if (typeof value === 'string') {
-    return textWithoutRequest(value, renamed);
-  }
-  if (typeof value !== 'object' || value === null || depth > MAX_DEPTH) {
-    return value;
-  }
-  if (known.has(value)) {
+  try {
+    if (typeof value === 'string') {
+      return textWithoutRequest(value, renamed);
+    }
+    if (typeof value !== 'object' || value === null || depth > MAX_DEPTH) {
+      return value;
+    }
+    if (!known.has(value)) {
+      known.set(value, '[Circular]');
+      known.set(value, cleanObject(value, renamed, depth, known));
+    }
     return known.get(value);
+  } catch {
+    return UNREADABLE;
   }
-  known.set(value, '[Circular]');
-  const clean = cleanObject(value, renamed, depth, known);
-  known.set(value, clean);
-  return clean;
 }
 
 function cleanObject(value: object, renamed: Renamed, depth: number, known: WeakMap<object, unknown>): unknown {
   if (value instanceof Error) {
-    return cleanError(value, 0);
+    return withoutRequest(value);
   }
   if (Array.isArray(value)) {
     return sameUnlessChanged(value, (one) => cleanValue(one, renamed, depth + 1, known));
