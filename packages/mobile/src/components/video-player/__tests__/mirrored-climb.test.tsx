@@ -63,7 +63,15 @@ const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', an
 /** `isMirror` is the video's. `old` is what the climb happens to say already, from the queue or a peer. */
 function Page({ isMirror, old }: { isMirror: boolean; old: boolean | undefined }) {
   const climb = { uuid: 'climb-1', name: 'x', frames: 'p1r12', angle: 40, mirrored: old } as Climb;
-  const ofVideo = { boardName: 'kilter', uuid: 'climb-1', name: 'x', angle: 40, isMirror, difficulty: null };
+  const ofVideo = {
+    boardName: 'kilter',
+    uuid: 'climb-1',
+    layoutId: null,
+    name: 'x',
+    angle: 40,
+    isMirror,
+    difficulty: null,
+  };
   const { open, sheet } = useClimbSheet({
     known: useVideoClimb(ofVideo, { climb, board }, true),
     name: 'x',

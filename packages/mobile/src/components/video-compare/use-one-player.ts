@@ -36,7 +36,7 @@ export type OnePlayer = Playback & {
 };
 
 /**
- * One video at a time. `source`, `side`, `opening`, `kept` and `onClock` belong to this mount: the next
+ * One video at a time. `source`, `side`, `opening`, `kept`, `onClock` and `setUp` belong to this mount: the next
  * climber gets a player of their own.
  */
 export function useOnePlayer(
@@ -47,8 +47,12 @@ export function useOnePlayer(
   opening: Opening,
   kept: KeptPart | null = null,
   onClock?: OnClock,
+  setUp?: (player: VideoPlayer) => void,
 ): OnePlayer {
-  const player = useVideoPlayer(source, preparePlayer);
+  const player = useVideoPlayer(source, (made) => {
+    preparePlayer(made);
+    setUp?.(made);
+  });
   const players = useMemo(() => ({ [side]: player }), [side, player]);
   const { measured, ...playback } = useDeck(players, opening, onClock);
   const { deck, ready } = playback;

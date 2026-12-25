@@ -7,6 +7,7 @@ import {
   GET_CLIMB_VIDEO_ACCESS,
   GET_CLIMB_VIDEO_BOARDS,
   GET_CLIMB_VIDEO_PLAYBACK,
+  GET_CLIMB_VIDEO_PLAYBACKS,
   GET_CLIMB_VIDEOS,
   GET_USER_VIDEOS,
   POST_CLIMB_VIDEO,
@@ -96,6 +97,16 @@ export async function climbVideoPlayback(id: string): Promise<ClimbVideoPlayback
     id,
   });
   return answer.climbVideoPlayback;
+}
+
+/** Of 10 videos at most. One that can't be watched is missing from the answer, whatever the reason. */
+export async function climbVideoPlaybacks(
+  ids: readonly string[],
+): Promise<readonly { id: string; playback: ClimbVideoPlayback }[]> {
+  const answer = await getHttpClient().request<{
+    climbVideoPlaybacks: readonly { id: string; playback: ClimbVideoPlayback }[];
+  }>(GET_CLIMB_VIDEO_PLAYBACKS, { ids });
+  return answer.climbVideoPlaybacks;
 }
 
 /** True for an id the server does not know, too: then nothing is left to delete. */

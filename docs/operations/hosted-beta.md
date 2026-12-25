@@ -267,7 +267,7 @@ climber's doing.
 | `userVideos` | Those of one climber |
 | `climbVideo(id)` | One, as the lists give it, for opening it from a notice or a link. No app screen uses it yet |
 | `climbVideoPlayback(id)` | The links to one |
-| `climbVideoPlaybacks(ids)` | The links to at most 10, for a player that swipes. No app screen uses it yet |
+| `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-feed.md#the-next-video-loads-before-the-swipe) |
 
 With the watching switch off, the lists are empty, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
@@ -652,7 +652,7 @@ again. Swiping from one to the next is in [video-feed.md](../product/video-feed.
 - **Their own video** plays from the file on this phone, and only the part they kept. It goes on playing from
   there when it goes live meanwhile. The next visit streams.
 - **Links.** `climbVideoPlayback` gives an HLS link to watch and an MP4 link for Compare, saving and
-  Instagram. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
+  Instagram. In the player `climbVideoPlaybacks` gives those of the videos after it along with them. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
   minute before the old ones run out, or when the player stops after it has played. It goes on from the same
   second, and stays paused if it was.
 - **The page** (#9143). The video has the full width of the phone and is never cropped. On a screen too short
@@ -679,9 +679,10 @@ again. Swiping from one to the next is in [video-feed.md](../product/video-feed.
   climb**. Put on board is only there when their board can show the climb. It closes the video, opens the
   climb in the player drawer and presses the button there. A mirrored video gives a mirrored climb to the
   board, the queue and the player: `useVideoClimb` sets the climb's own `mirrored`, the only thing the wall
-  reads. From a profile the app has only the climb's name and id, and doesn't know its layout. It looks the
-  climb up in the boards downloaded to this phone. When it is in none of them there is no picture and the
-  line is only words.
+  reads. From a profile the app has only the climb's name, id and layout. It looks the
+  climb up in the boards downloaded to this phone, which also know its sizes. When it is in none of them it is
+  drawn on the largest size of its layout. On a Woods board that could be another climb, and a Spraywall this
+  phone has not opened can't be read, so there the line is only words.
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **Where it was filmed** is the line under the climb, and in the climb's sheet: "Kilter Fullride · Blochaus", or
   only "Kilter Board" when the board can't be named (`videoPlace()`). A tap on it closes the video and opens the
@@ -978,7 +979,7 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 ### What to watch
 
 Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
-which climb or by whom. The sixth comes from the phone, for a climber who agreed to analytics.
+which climb or by whom. The other two come from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
@@ -988,6 +989,7 @@ which climb or by whom. The sixth comes from the phone, for a climber who agreed
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
 | `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video). `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-feed.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:
 

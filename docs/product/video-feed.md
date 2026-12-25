@@ -36,15 +36,70 @@ The list they came from, in the order of its cards. Never another climb, and nev
 ## Which video plays
 
 - The page that fills more than half of the screen is the one in front. It plays, and the others stand still.
-- **Two players at most**: the page in front and the one before it. `mayPlay` in `VideoPager.tsx` decides, and the
-  place to change it is there. A page lets go of its player for new links and in the background, and `VideoPage.tsx`
-  only makes the next one a step later, on the page in front. So there are never three, not even for a moment.
+- **Two players at most**: the page in front, and first the one before it, then the next one
+  ([The next video](#the-next-video-loads-before-the-swipe)). `turns.ts` decides, and the place to change it is there.
+  A page lets go of its player for new links and in the background, and `VideoPage.tsx` only makes another one a step
+  later. So there are never three, not even for a moment.
 - The cover shows until the first frame.
-- Links are asked for when a page gets its player, not before. `askForLinks` in `VideoPager.tsx` is the one place
-  that says where they come from.
 - **A new video starts at 1×.** Back on one they have seen, it goes on from the same second, at the same speed, and
   stays paused if it was. The places are kept until the player closes.
 - **The sound** starts off and stays as they set it. Only the video in front is heard.
+
+## The next video loads before the swipe
+
+It gets a player while the current one plays, so it starts at once when they swipe. The aim is 0.3 s on a real phone.
+It stands still, without a sound, and is not in the [watch history](#what-they-watched) until it is in front.
+
+- **The video in front goes first.** The next one gets its player once the one in front has read 8 seconds ahead, or up
+  to its end. That comes from what the player reports anyway, so nothing is asked and nothing is timed. A video they
+  pause in its first seconds reports nothing, so then the next one waits.
+- **When the one in front runs dry** (a spinner), a next one that can't play yet is given up until they swipe, and not
+  tried again. One that can play keeps what it has and reads no further until the one in front goes on.
+- **The one before it makes room.** Its player goes in the same step. Swiping back then loads it again, at the same
+  second and speed. Until the next one loads, going back is at once. After they went back, the video they came from is
+  the next one, and keeps its player.
+- **When the next one doesn't load** nothing is said. It starts over when they get there, with the phone to itself.
+- **Under another screen** and in the background both players go. The one in front comes back first.
+- Only in the player. No list, card or cover ever loads a video.
+
+**How much it reads** (`read-limits.ts`). The server cuts a video in pieces of 4 seconds. At 720p a piece is about
+1.2 MB, at 1080p about 2.3 MB.
+
+| | Wi-Fi | Mobile data, or a connection that costs money |
+| --- | --- | --- |
+| The video in front | As far as the phone likes | 12 s |
+| The next one, and the one before | 8 s | 4 s, one piece |
+| Largest picture | 1080p | 720p |
+
+- **Why this much.** On mobile data a next video nobody swipes to costs about 1.2 MB, once: what was read is what they
+  watch when they do swipe. A phone alone reads up to 50 s ahead (Android), and many videos are left after a few.
+- **Why not a smaller picture for the next one.** Android throws away what it has read when a player gets another
+  limit, so 360p would be read twice or be watched. For the same reason a video that was loaded on mobile data stays at
+  720p, also after they find Wi-Fi. The next one goes by the new connection.
+- **Slow motion on mobile data** often has 30 pictures a second: a 60 fps video keeps all 60 only in its
+  largest size, which is 1080p for most.
+- **What the phone tells** (`lib/connectivity/metered.ts`, the same as for uploads). On both: mobile data. On Android
+  also any network marked as metered, such as a hotspot. Data Saver only holds back apps on those, so it needs no
+  question of its own. Not known yet counts as costing money.
+- **What it can't tell.** On an iPhone, Low Data Mode, and that the Wi-Fi is another phone's hotspot. The modules in the
+  app don't know either, and one that does would need a store build.
+- A video from the file on this phone has no limits.
+
+**Links** (`link-batches.ts`). `askForLinks` in `VideoPager.tsx` is the one place that says where they come from. A page
+asks when it may have a player, and gets the links of up to nine videos after it in the same request. A swipe through
+ten videos is one request.
+
+- They stay in memory, go with the player, and are handed out once. After 4 minutes they are thrown away: the server
+  gives them an hour at least, and a page asks for new ones after 55 minutes.
+- A video that is missing from the answer is asked for by itself, which says why. A server that doesn't know the
+  question gets one at a time from then on. Offline is an error with **Try again**, as before.
+- Left out: videos that are hidden here, not live yet, or in this phone's own queue.
+- An admin who opens a report still gets links the way the report says.
+
+**Measuring it.** `Video Swipe Timed` goes to PostHog for the first swipe to a next video, once each time the player is
+open: from the page that turned, halfway through the swipe, to a picture that moves. With their own Allow only. It has
+the wait, whether the video was ready and whether the connection costs money. Never which video, whose, or how many
+they watched. Time in another app doesn't count. In a development build the same line is in the log of Metro.
 
 ## Fingers
 
@@ -143,7 +198,11 @@ In `packages/mobile/src/components/video-player/`:
 | --- | --- |
 | The list a video is opened with | `open-video.ts` |
 | Which list it is, and one page of it after another | `VideoScreen.tsx`, `use-video-list.ts` |
-| The page in front, players, sound, places | `VideoPager.tsx` |
+| The page in front, sound, places | `VideoPager.tsx` |
+| Who has a player | `turns.ts` |
+| How much a player reads | `read-limits.ts`, `lib/connectivity/metered.ts` |
+| Links, ten at a time | `link-batches.ts` |
+| How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |

@@ -9,6 +9,7 @@ export const FLAT_STILL =
 const CLIMB = {
   boardName: 'kilter',
   uuid: 'story-climb',
+  layoutId: 1,
   name: 'Left Hand First',
   difficulty: '7a/V6',
   angle: 40,

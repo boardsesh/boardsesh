@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 
-type Report = { currentTime: number; status: string; isPlaying: boolean };
+type Report = { currentTime: number; bufferedPosition: number; status: string; isPlaying: boolean };
 type Listener = (report: Report) => void;
 /** A file, or a stream with what the player has to know about it. */
 type Source = string | { uri: string };
@@ -16,6 +16,11 @@ class FakePlayer {
   muted = false;
   scrubbingModeOptions = { scrubbingModeEnabled: false };
   audioMixingMode = 'auto';
+  /** How far it has read. */
+  bufferedPosition = 0;
+  /** Every limit it was given on how far it reads ahead, and on the size of its picture. */
+  readsAhead: (number | undefined)[] = [];
+  maxResolution: { width: number; height: number } | undefined;
   /** The phone has it back. */
   released = false;
   generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
@@ -42,6 +47,10 @@ class FakePlayer {
     this.at = to;
   }
 
+  set bufferOptions({ preferredForwardBufferDuration }: { preferredForwardBufferDuration?: number }) {
+    this.readsAhead.push(preferredForwardBufferDuration);
+  }
+
   get heard() {
     return [...this.listeners.values()].some((listeners) => listeners.size > 0);
   }
@@ -61,8 +70,10 @@ class FakePlayer {
   }
 
   emit(event: string) {
-    const { currentTime, status, playing } = this;
-    this.listeners.get(event)?.forEach((listener) => listener({ currentTime, status, isPlaying: playing }));
+    const { currentTime, bufferedPosition, status, playing } = this;
+    this.listeners
+      .get(event)
+      ?.forEach((listener) => listener({ currentTime, bufferedPosition, status, isPlaying: playing }));
   }
 }
 

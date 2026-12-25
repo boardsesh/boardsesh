@@ -1,23 +1,23 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isHidden } from '../../lib/climb-videos/gone-videos';
-import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
-import { climbVideoPlayback } from '../../lib/video-post/climb-video-requests';
+import { useIsMetered } from '../../lib/connectivity/metered';
+import { climbVideoPlayback, climbVideoPlaybacks } from '../../lib/video-post/climb-video-requests';
 import { FROM_THE_START } from '../video-compare/compare-deck';
+import { batchLinks } from './link-batches';
 import type { VideoToWatch } from './open-video';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
 import { PagerList, type PagerListHandle } from './PagerList';
+import { limitsFor } from './read-limits';
+import { hear, secondPlayer, startAt, turnTo, type VideoNews } from './turns';
+import { useSwipeWait } from './use-swipe-wait';
 import { useMoreInTime, type LiveList } from './use-video-list';
 
 /** The last page, after the videos. */
 const END = 'end';
 type Page = ShownVideo | typeof END;
 const keyOf = (page: Page) => (page === END ? END : page.id);
-
-/** The page in front, and the one before that. */
-type Turn = { active: number; before: number | null };
-/** No more than two players at any time. The page they came from keeps its own, so going back is at once. */
-const mayPlay = ({ active, before }: Turn, index: number) => index === active || index === before;
 
 type EndTurns = { isActive: boolean; onPrevious: () => void; onClose: () => void };
 
@@ -37,28 +37,54 @@ type VideoPagerProps = {
  */
 export function VideoPager({ opened, generation, list, renderEnd, onClose }: VideoPagerProps) {
   const { videos, rest } = list;
-  const [turn, setTurn] = useState<Turn>(() => ({
-    active: Math.max(
-      0,
-      videos.findIndex(({ id }) => id === opened.video.id),
+  const [turn, setTurn] = useState(() =>
+    startAt(
+      Math.max(
+        0,
+        videos.findIndex(({ id }) => id === opened.video.id),
+      ),
     ),
-    before: null,
-  }));
-  const { active, before } = turn;
-  const hasTurned = before !== null;
+  );
+  const { active, isStalled } = turn;
+  const [hasTurned, setHasTurned] = useState(false);
+  const isMetered = useIsMetered();
   const hasEnd = renderEnd !== null;
   const pages = useMemo<readonly Page[]>(() => (hasEnd ? [...videos, END] : videos), [hasEnd, videos]);
+  const gone = useGoneVideos();
+  // An admin has to see what was reported, also by themselves.
+  const isAway = (video: ShownVideo) => !opened.review && isHidden(gone, video);
+  const next = videos.at(active + 1);
+  const second = secondPlayer(turn, next !== undefined && (next.post !== null || isOnServer(next)) && !isAway(next));
+  const now = { turn, videos, gone, isMetered };
+  const latest = useRef(now);
+  latest.current = now;
+  const swipe = useSwipeWait();
   const onActive = useCallback(
-    (index: number) => setTurn((last) => (last.active === index ? last : { active: index, before: last.active })),
-    [],
+    (index: number) => {
+      const { turn: last, videos: known, isMetered: isCostly } = latest.current;
+      if (index === last.active) {
+        return;
+      }
+      const isNext = index === last.active + 1 && index < known.length;
+      swipe.turned({ to: isNext ? index : null, isLoaded: last.ahead === 'loaded', isMetered: isCostly });
+      // The list can report the same page again before anything is drawn.
+      latest.current = { ...latest.current, turn: turnTo(last, index) };
+      setTurn((before) => turnTo(before, index));
+      setHasTurned(true);
+    },
+    [swipe],
+  );
+  const onNews = useCallback(
+    (index: number, news: VideoNews) => {
+      swipe.hear(index, news);
+      setTurn((last) => hear(last, index, news));
+    },
+    [swipe],
   );
   const pager = useRef<PagerListHandle>(null);
-  const latest = useRef(active);
-  latest.current = active;
-  const onTurn = useCallback((by: 1 | -1) => pager.current?.goTo(latest.current + by), []);
+  const onTurn = useCallback((by: 1 | -1) => pager.current?.goTo(latest.current.turn.active + by), []);
 
   useMoreInTime(list, active);
-  const gone = useGoneVideos();
 
   const [isSoundOn, setSoundOn] = useState(false);
   const sound = useMemo(() => ({ isOn: isSoundOn, onToggle: () => setSoundOn((isOn) => !isOn) }), [isSoundOn]);
@@ -73,8 +99,23 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
     seen.current.set(video.id, now);
     return now;
   }, []);
-  // The one place that knows where links come from, so asking for several at once starts here.
-  const askForLinks = opened.review?.askForLinks ?? climbVideoPlayback;
+  // The one place that knows where links come from.
+  const [askForLinks] = useState(
+    () =>
+      opened.review?.askForLinks ??
+      batchLinks({
+        one: climbVideoPlayback,
+        many: climbVideoPlaybacks,
+        after: (id) => {
+          const { videos: known, gone: hidden } = latest.current;
+          const index = known.findIndex((video) => video.id === id);
+          return known
+            .slice(index + 1)
+            .filter((video) => isOnServer(video) && video.post === null && !isHidden(hidden, video))
+            .map((video) => video.id);
+        },
+      }),
+  );
 
   const total = rest === 'all' ? videos.length : null;
   const nextOf = (index: number) => {
@@ -94,15 +135,18 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
         number={index + 1}
         total={total}
         isActive={index === active}
-        mayPlay={mayPlay(turn, index)}
+        limits={
+          index === active || index === second ? limitsFor({ isActive: index === active, isStalled, isMetered }) : null
+        }
+        isNext={index === second && index > active}
+        onNews={onNews}
         hasTurned={hasTurned}
         next={nextOf(index)}
         hasPrevious={index > 0}
         onTurn={onTurn}
         sound={sound}
         seen={seenOf(page)}
-        // An admin has to see what was reported, also by themselves.
-        isHidden={!opened.review && isHidden(gone, page)}
+        isHidden={isAway(page)}
         askForLinks={askForLinks}
         onBusy={setBusy}
         onClose={onClose}

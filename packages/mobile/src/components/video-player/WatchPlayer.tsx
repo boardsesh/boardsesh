@@ -7,6 +7,8 @@ import { PlainVideo } from '../video-compare/PlainVideo';
 import type { Playback } from '../video-compare/use-deck';
 import { useOnePlayer } from '../video-compare/use-one-player';
 import type { WatchLook } from '../../lib/video-watches/watch-look';
+import { limitReading, limitSize, ROOM_SECONDS, type ReadLimits } from './read-limits';
+import type { VideoNews } from './turns';
 import type { UnderFinger } from './use-study';
 import type { Watchable } from './use-watch-source';
 
@@ -42,6 +44,29 @@ function useIsLoading(player: VideoPlayer): boolean {
   return isLoading;
 }
 
+/**
+ * Tells once when the video in front has read far enough ahead, or up to its end. From its own reports, so a video
+ * that stands still says nothing: asking a player how far it is would wait for it.
+ */
+function useRoom(player: VideoPlayer, isActive: boolean, seconds: number, onNews: (news: VideoNews) => void) {
+  const end = useRef(seconds);
+  end.current = seconds;
+  useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+    const listener = player.addListener('timeUpdate', ({ currentTime, bufferedPosition }) => {
+      // A length can be a little more than what there is to read.
+      const isAtEnd = end.current > 0 && bufferedPosition >= end.current - 0.5;
+      if (isAtEnd || bufferedPosition - currentTime >= ROOM_SECONDS) {
+        listener.remove();
+        onNews('room');
+      }
+    });
+    return () => listener.remove();
+  }, [player, isActive, onNews]);
+}
+
 /** What the page around a video needs to know about it. */
 export type LiveVideo = {
   playback: Playback;
@@ -54,6 +79,9 @@ type WatchPlayerProps = {
   watchable: Watchable;
   /** The one in front of them. Another one waits, silent and where it was. */
   isActive: boolean;
+  /** For a stream. A file on this phone costs nothing to read. */
+  limits: ReadLimits;
+  onNews: (news: VideoNews) => void;
   isSoundOn: boolean;
   /** Where to start, and where they are from then on. */
   place: RefObject<ReadPlace>;
@@ -70,7 +98,18 @@ type WatchPlayerProps = {
  * The picture of one hosted video, and the player behind it. It starts by itself, because they tapped a
  * video to get here, and starts over at the end. The page around it stays while players come and go.
  */
-export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, look, onLive, onLost }: WatchPlayerProps) {
+export function WatchPlayer({
+  watchable,
+  isActive,
+  limits,
+  onNews,
+  isSoundOn,
+  place,
+  finger,
+  look,
+  onLive,
+  onLost,
+}: WatchPlayerProps) {
   const { source, seconds, kept, onBroke } = watchable;
   const [{ opening, runs: startsRunning }] = useState(() => place.current());
   const { player, deck, timeline, view, ready, failed, lost, playhead } = useOnePlayer(
@@ -81,7 +120,16 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, loo
     opening,
     kept,
     look.hear,
+    (made) => kept || limitSize(made, limits),
   );
+  const isStream = kept === null;
+  const isLimited = useRef(false);
+  useEffect(() => {
+    if (isStream && (isLimited.current || limits.seconds !== null)) {
+      isLimited.current = true;
+      limitReading(player, limits);
+    }
+  }, [player, isStream, limits]);
 
   const runs = useRef(startsRunning);
   // After the deck has loaded, which leaves it standing still. That is once more when the player finds
@@ -139,11 +187,12 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, loo
   const hasPlayed = useRef(false);
   useEffect(() => {
     if (failed) {
+      onNews('failed');
       onBroke(hasPlayed.current);
     } else if (ready) {
       hasPlayed.current = true;
     }
-  }, [failed, ready, onBroke]);
+  }, [failed, ready, onBroke, onNews]);
 
   const isHeard = isSoundOn && isActive;
   useEffect(() => {
@@ -155,6 +204,20 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, loo
   const [isDrawn, setDrawn] = useState(false);
   const draw = useCallback(() => setDrawn(true), []);
   const isLoading = useIsLoading(player);
+  useRoom(player, isActive, (kept?.start ?? 0) + timeline.total, onNews);
+  useEffect(() => {
+    if (ready) {
+      onNews('loaded');
+    }
+  }, [ready, onNews]);
+  useEffect(() => {
+    if (isActive) {
+      onNews(isLoading ? 'stalls' : 'flows');
+      const listener = player.addListener('playingChange', ({ isPlaying }) => isPlaying && onNews('plays'));
+      return () => listener.remove();
+    }
+  }, [player, isActive, isLoading, onNews]);
+  useEffect(() => () => onNews('lost'), [onNews]);
   const isShown = ready && (isDrawn || view.phase === 'running');
   const video = useMemo(
     () => ({ playback: { deck, timeline, view, ready, failed, lost, playhead }, isLoading, isShown }),

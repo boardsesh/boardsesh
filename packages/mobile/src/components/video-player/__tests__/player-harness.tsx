@@ -55,6 +55,9 @@ vi.mock('../../../lib/climb-share-link', () => ({
     url: `https://www/${climb.uuid}/${board.angle}`,
   }),
 }));
+vi.mock('../../../lib/analytics', async () => (await import('./fake-app')).modules.analytics);
+vi.mock('../../../lib/consent-state', async () => (await import('./fake-app')).modules.consent);
+vi.mock('../../../lib/connectivity/metered', async () => (await import('./fake-app')).modules.metered);
 vi.mock('../../../lib/connectivity/connectivity-store', async () => (await import('./fake-app')).modules.connectivity);
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.hooks);

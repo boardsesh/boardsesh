@@ -41,6 +41,9 @@ vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
 }));
 vi.mock('../../../hooks/use-viewer-user-id', () => ({ useViewerUserId: () => 'me' }));
 vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modules.authStore);
+vi.mock('../../../lib/analytics', async () => (await import('./fake-app')).modules.analytics);
+vi.mock('../../../lib/consent-state', async () => (await import('./fake-app')).modules.consent);
+vi.mock('../../../lib/connectivity/metered', async () => (await import('./fake-app')).modules.metered);
 vi.mock('../../../lib/connectivity/connectivity-store', async () => (await import('./fake-app')).modules.connectivity);
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),

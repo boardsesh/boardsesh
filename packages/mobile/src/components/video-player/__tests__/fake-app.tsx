@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import type { BetaLink } from '@boardsesh/shared-schema';
+import { isVideoGone } from '../../../lib/climb-videos/is-video-gone';
 import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
@@ -35,6 +36,13 @@ const untouched = () => ({
   /** Where a video plays from. */
   links: async (_id: string): Promise<unknown> => null,
   linksAsked: 0,
+  /** The ids of every request for several at once. A server that doesn't know the question throws. */
+  batches: [] as (readonly string[])[],
+  batch: null as ((ids: readonly string[]) => Promise<{ id: string; playback: unknown }[]>) | null,
+  /** On mobile data. */
+  isMetered: false,
+  /** The analytics events that went out. */
+  tracked: [] as { name: string; properties: unknown }[],
   /** The climb's own list, and how it stands. */
   climbList: { items: [] as VideoCardItem<BetaLink>[], isKnown: true, isError: false, isRefetching: false },
   /** A climber's, a page at a time. */
@@ -149,6 +157,24 @@ export const modules = {
     climbVideoPlayback: (id: string) => {
       app.linksAsked += 1;
       return app.links(id);
+    },
+    climbVideoPlaybacks: async (ids: readonly string[]) => {
+      app.batches.push(ids);
+      if (app.batch) {
+        return app.batch(ids);
+      }
+      // One that may not be watched is left out. Whatever else goes wrong goes wrong for all of them.
+      const answers = ids.map(async (id) => {
+        try {
+          return [{ id, playback: await app.links(id) }];
+        } catch (error) {
+          if (isVideoGone(error)) {
+            return [];
+          }
+          throw error;
+        }
+      });
+      return (await Promise.all(answers)).flat();
     },
     climbVideoBoards: request('climbVideoBoards'),
     setClimbVideoBoard: request('setClimbVideoBoard'),
@@ -336,6 +362,9 @@ export const modules = {
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
   },
+  metered: { useIsMetered: () => app.isMetered },
+  analytics: { track: (name: string, properties: unknown) => void app.tracked.push({ name, properties }) },
+  consent: { isAttributionAuthorityGranted: () => app.mayTellHow },
   watches: {
     videoWatches: { flush: () => void (app.flushes += 1) },
     createWatchLook: () =>

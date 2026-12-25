@@ -28,6 +28,7 @@ import { becomes, players, reports } from '../../video-compare/__tests__/fake-vi
 import { styleOf } from '../../video-post/__tests__/fake-native';
 import type { PageParts } from '../FeedPage';
 import { VideoScreen } from '../VideoScreen';
+import { limitsFor } from '../read-limits';
 import { VideoPage } from '../VideoPage';
 import type { ReadPlace } from '../WatchPlayer';
 
@@ -253,16 +254,20 @@ describe('one page with a player of its own', () => {
     onBroke: () => {},
   };
   const look = { hear: () => {}, replay: () => {} };
+  const onNews = () => {};
   const place: { current: ReadPlace } = { current: () => ({ opening: FROM_THE_START, runs: true }) };
   beforeEach(() => {
     place.current = () => ({ opening: FROM_THE_START, runs: true });
   });
   /** A new link is another key, and so another player. */
-  const one = (isActive: boolean, key = 'links-1') => (
+  const one = (isActive: boolean, key = 'links-1', isNext = false) => (
     <VideoPage
       page={page}
       watchable={{ ...watchable, key }}
       isActive={isActive}
+      isNext={isNext}
+      limits={limitsFor({ isActive, isStalled: false, isMetered: false })}
+      onNews={onNews}
       notice={null}
       seconds={20}
       place={place}
@@ -280,6 +285,14 @@ describe('one page with a player of its own', () => {
     };
     return { rerender };
   };
+
+  it('loads before its turn when it is the next one, and starts when it is in front', async () => {
+    const { rerender } = await show(one(false, 'links-1', true));
+    await plays();
+    expect([players.length, player().playing, player().muted]).toEqual([1, false, true]);
+    await rerender(one(true));
+    expect([players.length, player().playing]).toEqual([1, true]);
+  });
 
   it('waits until it is in front, and goes on where it was when it is again', async () => {
     const { rerender } = await show(one(false));
