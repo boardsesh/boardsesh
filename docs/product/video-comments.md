@@ -87,9 +87,10 @@ It carries the climb. The apps that are out open the sheet they have for any com
 Never the words. Not when the filter refuses them, and not when the database does: an error of the query that writes a
 comment is stripped of its values first (`utils/query-errors.ts`).
 
-The app drops an error that has a comment or the note of a report in it (`lib/comments/holds-comment.ts`), because
-the request that failed is in its message. **Apps from before that still send it** to our error tracking, words and
-all. The list of comments is masked in session recordings.
+The app's error tracking gets the operation and the code, not the comment
+([what a report says about a failed request](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)).
+That part came with an app update, so a phone on an older one doesn't have it yet. www sends no failed comment
+anywhere. The list of comments is masked in the app's session recordings.
 
 ## In the app
 

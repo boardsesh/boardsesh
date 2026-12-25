@@ -4,10 +4,10 @@ import { getErrorStatus, isNetworkError as isSharedNetworkError } from '@boardse
 import { isDeadDatabaseHandleError, SchemaNewerThanAppError } from '@boardsesh/offline-sync';
 import { addBreadcrumbToSentry, captureToSentry, type ErrorReportContext } from './sentry';
 import { isBackendUnavailableError } from './connectivity/backend-unavailable-error';
-import { holdsComment } from './comments/holds-comment';
 import { noteDatabaseHandleFailure } from '../db/dead-handle';
 import { SCHEMA_NEWER_REPORT_KIND } from '../db/schema-downgrade';
 import { captureToObserve } from './observe-runtime';
+import { noteReported } from './sentry-before-send';
 import {
   isExpectedAuthError,
   isExpectedBetaValidationError,
@@ -16,6 +16,7 @@ import {
   readDuplicateBoardError,
   readGraphqlValidationFailedMessage,
 } from './graphql/extract-error-message';
+import { renamedWords, requestFingerprint, valueWithoutRequest, withoutRequest } from './graphql/without-request';
 
 // Re-exported so the public reporting surface (`{ ErrorReportContext }` from
 // './error-reporting') is unchanged; the type itself lives in './sentry' to keep
@@ -33,6 +34,10 @@ export type { ErrorReportContext };
  * disagree about what counted as an error. Observe takes no context — it records
  * the error against the OTA update id that produced it, which is the question
  * Sentry cannot answer; Sentry keeps the triage detail.
+ *
+ * Neither gets the request of a failed request. A call site passes its error as
+ * it caught it, and what leaves here says which operation failed and with which
+ * code or status (`./graphql/without-request`). Those group by operation and code.
  */
 export function reportError(error: unknown, context?: ErrorReportContext): void {
   // A call this bundle refused on a database a newer bundle migrated
@@ -48,13 +53,21 @@ export function reportError(error: unknown, context?: ErrorReportContext): void 
   // no-op without a DSN, which would make the whole recovery path untestable in
   // development. Never throws, so it cannot turn a handled error into a crash.
   noteDatabaseHandleFailure(error, 'report');
-  // Here and not in `reportHandledError`, so that no other way in can leak one. The server has its own logs of
-  // what failed, without the words.
-  if (holdsComment(error)) {
-    return;
+  // Last, because everything above and every filter in `reportHandledError` reads what the server answered.
+  const sent = withoutRequest(error);
+  const requestGroup = requestFingerprint(sent);
+  if (requestGroup) {
+    // A request fails deep in the client, on a stack with none of our screens in it. Who reported it is on this one.
+    Error.captureStackTrace?.(sent as Error, reportError);
   }
-  captureToSentry(error, context);
-  captureToObserve(error);
+  const about = valueWithoutRequest(context, renamedWords(error, sent));
+  // A caller's own fingerprint is a constant, or the words about a schema that are safe to keep. It stays as it is.
+  const fingerprint = context?.fingerprint ?? requestGroup;
+  captureToSentry(sent, fingerprint ? { ...about, fingerprint } : about);
+  if (sent !== error) {
+    noteReported(error);
+  }
+  captureToObserve(sent);
 }
 
 /**
@@ -202,8 +215,6 @@ const breadcrumbedDiscoveryThrottles = new WeakSet<object>();
  *   - expected beta-attach validation rejections are dropped entirely,
  *   - expected board-account credential rejections (wrong password, already
  *     linked, rate-limited) are dropped entirely — already surfaced as a toast,
- *   - failed requests with a comment in them are dropped entirely, by
- *     `reportError` itself: the message of the error has the climber's words,
  *   - duplicate-board create refusals are dropped entirely — the rejection names
  *     the existing board and the caller uses it,
  *   - GraphQL validation failures (GRAPHQL_VALIDATION_FAILED: this bundle asked

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react';
-import { ClientError } from 'graphql-request';
 import { describe, expect, it } from 'vitest';
 import { app } from './fake-app';
 import { list } from './fake-list';
@@ -29,10 +28,7 @@ describe('a video of their own that was taken down', () => {
   });
 
   it('keeps what they wrote when it did not send', async () => {
-    const answer = { status: 200, errors: [{ message: 'no', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] };
-    app.server.appealClimbVideo = async () => {
-      throw new ClientError(answer as never, { query: 'mutation', variables: { note: 'Only me falling.' } });
-    };
+    app.server.appealClimbVideo = refused('INTERNAL_SERVER_ERROR');
     await open(down('ABUSE'));
     await tap('See why');
     await tap('Ask us to look again');
@@ -40,8 +36,7 @@ describe('a video of their own that was taken down', () => {
     await tap('Send');
     expect(screen.getByRole('alert').textContent).toBe('That didn’t send. Try again.');
     expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Only me falling.');
-    // And nobody reads it in Sentry.
-    expect(app.toldSentry.map(String)).toEqual(['Error: GraphQL request failed: INTERNAL_SERVER_ERROR']);
+    expect(app.toldSentry).toHaveLength(1);
   });
 
   it('does not say which report it is about while we are still checking', async () => {

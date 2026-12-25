@@ -16,7 +16,6 @@ import {
 import { goneComments } from '../../lib/comments/gone-comments';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
 import { reportHandledError } from '../../lib/error-reporting';
-import { withoutRequest } from '../../lib/graphql/without-request';
 import { climberReportTrouble } from '../../lib/user-reports/report-climber';
 import { useConfirm } from '../../providers/dialog-provider';
 import type { NestedSheet } from '../report-problem/ReportProblemSheet';
@@ -98,7 +97,7 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
         refreshAfterRemoval(client, on);
         return;
       } catch (error) {
-        reportHandledError(withoutRequest(error), { tags: { source: 'comment', op: action } });
+        reportHandledError(error, { tags: { source: 'comment', op: action } });
         settle?.(false);
         if (!isAuthCredentialGenerationCurrent(account)) {
           return;
