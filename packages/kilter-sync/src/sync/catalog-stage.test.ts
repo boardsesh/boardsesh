@@ -11,6 +11,8 @@ import {
   type StageCatalogClimbContext,
 } from './catalog-sync';
 import { decodeGripsClimbConcat } from './catalog-parse';
+import { catalogClimb as buildCatalogClimb } from './__fixtures__/catalog';
+import { planCatalogEdit } from './catalog-hold-refresh';
 import { fingerprintFromHolds } from './fingerprint';
 import type { KilterCatalogClimb } from '../api/kilter-rest';
 
@@ -31,35 +33,20 @@ const SOURCE_CONCAT = 'h10p12h20p13';
 const TARGET_CONCAT = 'h4000p12h4001p13';
 
 function catalogClimb(overrides: Partial<KilterCatalogClimb> = {}): KilterCatalogClimb {
-  return {
-    climbUuid: 'CLIMB-1',
-    climbConcat: SOURCE_CONCAT,
-    name: 'Sloper Squeeze',
-    description: '',
-    edgeLeft: 0,
-    edgeRight: 0,
-    edgeBottom: 0,
-    edgeTop: 0,
-    frameCount: 1,
-    framesPace: 0,
-    userUuid: '26394',
-    username: 'DynoClimb',
-    productName: 'Kilter Board Original',
-    productLayoutUuid: '27',
-    allowMatch: true,
-    isDraft: false,
-    isListed: true,
-    isDeleted: false,
-    accumulatedHoldSetValue: 3,
-    origin: 'NATIVE',
-    createdAt: '2026-09-10T00:00:00Z',
-    updatedAt: '2026-09-10T00:00:00Z',
-    ...overrides,
-  };
+  return buildCatalogClimb({ climbUuid: 'CLIMB-1', climbConcat: SOURCE_CONCAT, name: 'Sloper Squeeze', ...overrides });
 }
 
 function catalogRow(overrides: Partial<LayoutCatalogClimbRow> & Pick<LayoutCatalogClimbRow, 'uuid'>) {
-  return { fingerprint: null, isListed: true, userId: null, isDraft: false, ...overrides };
+  return {
+    fingerprint: null,
+    isListed: true,
+    userId: null,
+    isDraft: false,
+    synced: true,
+    isBoardseshAuthored: false,
+    framesCount: 1,
+    ...overrides,
+  };
 }
 
 /** The fingerprint the staging path derives for a concat on a given layout. */
@@ -384,4 +371,77 @@ void describe('stageCatalogClimb — reroute candidates', () => {
     expect(reroute.candidates.size).toBe(0);
     expect(context.result.skips[0]).toMatchObject({ reason: 'unparsable_concat' });
   });
+});
+
+void describe('catalog edits before UUID matching', () => {
+  const fingerprint = fingerprintFor(SOURCE_CONCAT, SOURCE_REMAP, 1);
+  const existing = catalogRow({ uuid: 'CLIMB-1', fingerprint });
+  const changed = catalogClimb({ climbUuid: 'climb-1', climbConcat: 'h10p12h20p15' });
+  const deletions = new Set<string>();
+
+  it('takes the new foot role for the stored UUID, ignoring token order on replay', () => {
+    const { index } = stagingContext({ climbRows: [existing] });
+    expect(planCatalogEdit(changed, index, deletions)).toMatchObject({
+      uuid: existing.uuid,
+      frames: 'p100r12p200r15',
+      holds: [{ holdState: 'STARTING' }, { holdState: 'FOOT' }],
+    });
+    expect(planCatalogEdit(catalogClimb({ climbConcat: 'h20p13h10p12' }), index, deletions)).toBeNull();
+  });
+
+  it('detects a changed off-token even with an identical fingerprint', () => {
+    const { index } = stagingContext({
+      climbRows: [{ ...existing, framesCount: 2, animatedFrames: 'p100r12p200r13,p100r12' }],
+    });
+    expect(planCatalogEdit(catalogClimb({ frameCount: 2 }), index, deletions)?.frames).toBe('p100r12p200r13,"');
+    const equivalent = catalogClimb({ frameCount: 2, climbConcat: 'h10p12h20p13e1' });
+    expect(planCatalogEdit(equivalent, index, deletions)).toBeNull();
+  });
+
+  it.each([{ userId: 'owner' }, { isBoardseshAuthored: true }, { synced: false }])(
+    'protects a local climb with %o',
+    (overrides) => {
+      const { index } = stagingContext({ climbRows: [{ ...existing, ...overrides }] });
+      expect(planCatalogEdit(changed, index, deletions)).toBeNull();
+    },
+  );
+
+  it('keeps the published definition for a stale draft, deletion or bad payload', () => {
+    const { index } = stagingContext({ climbRows: [existing] });
+    for (const overrides of [
+      { isDraft: true },
+      { isDeleted: true },
+      { isListed: false },
+      { frameCount: 0 },
+      { climbConcat: '' },
+      { climbConcat: 'h20p999' },
+      { climbConcat: 'h10p12h999p15' },
+    ]) {
+      expect(planCatalogEdit({ ...changed, ...overrides }, index, deletions)).toBeNull();
+    }
+    expect(planCatalogEdit(changed, index, new Set(['climb-1']))).toBeNull();
+  });
+
+  it('stages an unlisted draft privately even if a published climb has the same holds', () => {
+    const { index } = stagingContext({ climbRows: [existing] });
+    const draft = catalogClimb({ climbUuid: 'private', isDraft: true, isListed: false });
+    expect(planCatalogEdit(draft, index, deletions)).toMatchObject({ uuid: 'private', fingerprint });
+  });
+
+  it('does not fold another climb onto a private draft or expose a blocked publication', () => {
+    const context = stagingContext({ climbRows: [{ ...existing, isDraft: true, isListed: false }] });
+    expect(planCatalogEdit(changed, context.index, null)).toBeNull();
+    expect(stageCatalogClimb(changed, context)).toBe('identity');
+    expect(context.climbUuidToCanonical.size).toBe(0);
+    expect(context.batch.aliasRows).toEqual([]);
+    expect(context.canonicalsToRelist.size).toBe(0);
+    expect(stageCatalogClimb(catalogClimb({ climbUuid: 'other' }), context)).toBe('inserted');
+  });
+});
+
+it('requires explicit publication flags to make a stored draft public', () => {
+  const { index } = stagingContext({ climbRows: [catalogRow({ uuid: 'CLIMB-1', isDraft: true, isListed: false })] });
+  for (const field of ['isDraft', 'isListed', 'isDeleted']) {
+    expect(planCatalogEdit({ ...catalogClimb(), [field]: null }, index, new Set())).toBeNull();
+  }
 });

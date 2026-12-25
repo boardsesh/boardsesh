@@ -107,10 +107,7 @@ vi.mock('../anonymous-ota-health', () => ({
     return analytics.flush();
   },
 }));
-vi.mock('../error-reporting', () => ({
-  reportHandledError: errors.reportHandledError,
-  addErrorBreadcrumb: errors.addErrorBreadcrumb,
-}));
+vi.mock('../error-reporting', () => errors);
 vi.mock('../preference-store', () => ({
   getPreference: preferences.getPreference,
   setPreference: preferences.setPreference,
@@ -125,9 +122,10 @@ vi.mock('../connectivity/connectivity-store', () => ({
     return connectivity.snapshot;
   },
 }));
-vi.mock('../ota-channel-override-cleanup-run', () => ({
-  runChannelOverrideCleanupOnce: cleanup.runChannelOverrideCleanupOnce,
-}));
+vi.mock('../ota-channel-override-cleanup-run', () => cleanup);
+// A launch that a share started has a file of its own, launch-update-gate-share.test.ts.
+vi.mock('expo-share-intent', () => ({ ShareIntentModule: null }));
+vi.mock('expo-linking', () => ({ getLinkingURL: () => null }));
 vi.mock('../qa/qa-surf', async () => {
   const { readOtaHeaderRevision } = await import('../ota-operation-owner');
   const capture = () => {

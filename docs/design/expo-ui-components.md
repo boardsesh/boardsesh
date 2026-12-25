@@ -150,12 +150,14 @@ glass modifiers, with a `bordered` fallback below iOS 26 picked by `useGlassCapa
 (it replaces the Material top-chrome filter button + grade control + summary). See
 "Quick filter capsules" in `docs/design/mobile-chrome.md`.
 
-`RadioGroup` (`src/components/RadioGroup.*`) is a third, two-platform example —
-single-choice selection. iOS is a SwiftUI `Picker` with `pickerStyle('inline')` (each
-option a `Text` carrying a `tag` modifier; string-guard `onSelectionChange`); Android is a
-`Column`/`Row` of `RadioButton`s where the row owns the tap via
-`selectable(..., 'radioButton')`. It's generic (`<T extends string>`), so its `.d.ts`
-declares a function (like `SegmentedControl`), not a `const`. Selection logic is shared via
+`RadioGroup` (`src/components/RadioGroup.*`) is a third example, for picking one of a
+few. Android is a `Column`/`Row` of `RadioButton`s where the row owns the tap via
+`selectable(..., 'radioButton')`. iOS is React Native rows in an `InsetGroupedList` with a
+trailing checkmark, **not** a SwiftUI `Picker`: outside a `Form` or `List`,
+`pickerStyle('inline')` draws a wheel, and a wheel always has a row under its marker, so an
+unanswered question looks answered and its first option can't be chosen without spinning
+away from it and back. It's generic (`<T extends string>`), so its `.d.ts` declares a
+function (like `SegmentedControl`), not a `const`. Selection logic is shared via
 `makeRadioSelectHandler`.
 
 ### Whole-screen forms: MoreForm / FeatureFlagsForm / SwitcherForm

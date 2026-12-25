@@ -70,6 +70,7 @@ export type PrivacyModelInput = {
   onAnonymousOnForeignBoardsChange: (next: boolean) => void;
   onOpenFollowRequests: () => void;
   onOpenFollowers: () => void;
+  onOpenBlockedClimbers: () => void;
   onReviewBoards: () => void;
   onAnalyticsChange: (next: boolean) => void;
   onSessionRecordingChange: (next: boolean) => void;
@@ -129,6 +130,13 @@ export function buildPrivacyModel(input: PrivacyModelInput): MoreFormModel {
   const { t, signedIn, settings } = input;
   const sections: MoreSection[] = [];
   const writeLocked = input.writePending || input.offline;
+  // For everyone who is signed in, also while the settings load or when they can't: it is no part of them.
+  const blockedClimbersRow: MoreRow = {
+    kind: 'nav',
+    key: 'blockedClimbers',
+    label: t('settings:block.listTitle'),
+    onPress: input.onOpenBlockedClimbers,
+  };
 
   if (signedIn) {
     const statusRows: MoreRow[] = [];
@@ -194,6 +202,7 @@ export function buildPrivacyModel(input: PrivacyModelInput): MoreFormModel {
         label: t('settings:privacy.followers'),
         onPress: input.onOpenFollowers,
       });
+      peopleRows.push(blockedClimbersRow);
       sections.push({ key: 'people', rows: peopleRows });
 
       const audienceOptions: MoreOption[] = DEFAULT_SESSION_AUDIENCES.map((audience) => ({
@@ -233,6 +242,7 @@ export function buildPrivacyModel(input: PrivacyModelInput): MoreFormModel {
           },
         ],
       });
+      sections.push({ key: 'people', rows: [blockedClimbersRow] });
     }
 
     // You on other people's boards, and who can reach yours. The anonymity
@@ -263,6 +273,8 @@ export function buildPrivacyModel(input: PrivacyModelInput): MoreFormModel {
       footer: enabled ? t('settings:privacy.boardReview') : undefined,
       rows: boardRows,
     });
+  } else if (signedIn) {
+    sections.push({ key: 'people', rows: [blockedClimbersRow] });
   }
 
   // Local consent, not a server write: works signed out and offline alike. The

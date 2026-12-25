@@ -14,6 +14,7 @@ const captures = vi.hoisted(() => ({
   onChange: undefined as ((index: number) => void) | undefined,
   managedOptions: undefined as Record<string, unknown> | undefined,
   columnStyle: undefined as unknown,
+  modifiers: undefined as unknown,
   onHostLayout: undefined as ((event: LayoutChangeEvent) => void) | undefined,
 }));
 const haptics = vi.hoisted(() => ({ hapticSelection: vi.fn() }));
@@ -34,12 +35,19 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
         snapPoints,
         enableDynamicSizing,
         onChange,
-      }: ViewMockProps & { snapPoints?: unknown; enableDynamicSizing?: unknown; onChange?: (index: number) => void },
+        modifiers,
+      }: ViewMockProps & {
+        snapPoints?: unknown;
+        enableDynamicSizing?: unknown;
+        onChange?: (index: number) => void;
+        modifiers?: unknown;
+      },
       ref: Ref<unknown>,
     ) => {
       captures.onChange = onChange;
       captures.snapPoints = snapPoints;
       captures.enableDynamicSizing = enableDynamicSizing;
+      captures.modifiers = modifiers;
       return createElement('div', { 'data-sheet': 'true', ref }, children);
     },
   ),
@@ -153,8 +161,13 @@ vi.mock('../../theme/tokens', () => ({
   spacing: { 3: 12, 4: 16 },
 }));
 
+const theme = vi.hoisted(() => ({ alwaysDark: false }));
+vi.mock('../sheet-modifiers', () => ({
+  sheetModifiers: (listBody: boolean, alwaysDark: boolean) => ({ listBody, alwaysDark }),
+}));
 vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({
+    ...theme,
     systemColors: { secondaryBackground: '#fff', separator: '#ccc' },
     sheet: { handleStyle: {} },
   }),
@@ -208,6 +221,20 @@ function reportHostHeight(height: number): void {
 }
 
 describe('ModalSheet', () => {
+  it('tells iOS when it opens over a screen that is always dark', () => {
+    const sheet = () => (
+      <ModalSheet visible bodyClearsBottomInset>
+        <div>body</div>
+      </ModalSheet>
+    );
+    const { rerender } = render(sheet());
+    expect(captures.modifiers).toEqual({ listBody: true, alwaysDark: false });
+    theme.alwaysDark = true;
+    rerender(sheet());
+    theme.alwaysDark = false;
+    expect(captures.modifiers).toEqual({ listBody: true, alwaysDark: true });
+  });
+
   it('lifts its chrome when the native host shrinks after the keyboard event', () => {
     render(
       <ModalSheet visible scrollable footer={<div>save</div>}>

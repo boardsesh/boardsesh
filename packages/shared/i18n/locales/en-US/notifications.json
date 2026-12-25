@@ -10,6 +10,7 @@
     "manyOne": "{{first}} and 1 other"
   },
   "items": {
+    "referralMilestone": "You reached a referral milestone.",
     "newFollower": "{{actor}} started following you",
     "followRequest": "{{actor}} wants to follow you",
     "commentReplyWithBody": "{{actor}} replied: \"{{body}}\"",
@@ -102,7 +103,31 @@
     "gymReportOpenedGeneric": "A climber flagged a gym you run",
     "gymReportResolvedGeneric": "A gym listing you reported was sorted",
     "gymClaimedWithYourBoardGeneric": "A gym with one of your boards is now run by its staff",
-    "gymClaimDeniedGeneric": "We couldn't confirm your gym claim. Reply to our email if we got it wrong."
+    "gymClaimDeniedGeneric": "We couldn't confirm your gym claim. Reply to our email if we got it wrong.",
+    "climbVideoHidden": "Your video on {{climb}} is hidden while we check a report",
+    "climbVideoHiddenGeneric": "One of your videos is hidden while we check a report",
+    "climbVideoTakenDown": "We took down your video on {{climb}}",
+    "climbVideoTakenDownGeneric": "We took down one of your videos",
+    "climbVideoOffWall": "The owner of the Spraywall removed your video on {{climb}}",
+    "climbVideoOffWallGeneric": "The owner of a Spraywall removed your video",
+    "climbVideoStaysDown": "We looked again: your video on {{climb}} stays down",
+    "climbVideoStaysDownGeneric": "We looked again: your video stays down",
+    "climbVideoRestored": "Your video on {{climb}} is back up",
+    "climbVideoRestoredGeneric": "Your video is back up",
+    "climbVideoReportTakenDown": "We took down the video you reported on {{climb}}",
+    "climbVideoReportTakenDownGeneric": "We took down the video you reported",
+    "climbVideoReportLeftUp": "We checked the video you reported on {{climb}}. It's up, but you won't see it",
+    "climbVideoReportLeftUpGeneric": "We checked the video you reported. It's up, but you won't see it",
+    "climbVideoReportGone": "The video you reported on {{climb}} is gone",
+    "climbVideoReportGoneGeneric": "The video you reported is gone",
+    "climbVideoReportGeneric": "We checked the video you reported",
+    "climberReportAnswered": "We looked at your report about a climber. Thanks for telling us",
+    "betaLinkTakenOff": "We took your video link off {{climb}}",
+    "betaLinkTakenOffGeneric": "We took one of your video links off a climb",
+    "betaLinkReportTakenOff": "We took off the link you reported on {{climb}}",
+    "betaLinkReportTakenOffGeneric": "We took off the link you reported",
+    "betaLinkReportLeftOn": "We checked the link you reported on {{climb}}. We didn't take it off, but you won't see it",
+    "betaLinkReportLeftOnGeneric": "We checked the link you reported. We didn't take it off, but you won't see it"
   },
   "followRequest": {
     "approve": "Approve",
@@ -143,7 +168,22 @@
     "yearRecapSends_one": "{{count}} send",
     "yearRecapSends_other": "{{count}} sends",
     "yearRecapDays_one": "{{count}} day",
-    "yearRecapDays_other": "{{count}} days"
+    "yearRecapDays_other": "{{count}} days",
+    "referralTitle": "Your referrals",
+    "referralHalf": "Halfway to your referral goal",
+    "referralNear": "Almost there!",
+    "referralSignup_one": "Just {{count}} more signup to reach your next milestone.",
+    "referralSignup_other": "Just {{count}} more signups to reach your next milestone.",
+    "referralRemaining": "Only {{count}} more to reach your next referral milestone.",
+    "referralReached": "You unlocked a referral achievement. See what’s next.",
+    "referralPending": "You reached a milestone. Your bonus is pending review.",
+    "referralMultiplePending": "You reached several milestones. Check which bonuses are pending review.",
+    "referralMultiple": "You reached several referral milestones. See your progress.",
+    "referralContributorsHalf": "Halfway to Community builder",
+    "referralContributorsNear": "Almost a Community builder",
+    "referralContributors_one": "Just {{count}} more invite earning you points to unlock Community builder.",
+    "referralContributors_other": "Just {{count}} more invites earning you points to unlock Community builder.",
+    "referralContributorsReached": "You unlocked Community builder. Your invites are earning you points."
   },
   "setupChange": {
     "now": "Now {{setup}}",
@@ -164,6 +204,15 @@
     "boardDeletedBody": "It's gone for every climber who saved it. Your logged sends stay in your logbook.",
     "claimDeniedTitle": "We couldn't confirm your claim",
     "claimDeniedBody": "We couldn't confirm you run {{gym}}. Reply to our email if we got it wrong.",
-    "ok": "OK"
+    "ok": "OK",
+    "videoGoneTitle": "This video is gone",
+    "videoGoneBody": "It was deleted, so there's nothing left to see.",
+    "videoNotNowTitle": "We can't show this video right now",
+    "videoNotNowBody": "Try again later.",
+    "videoFailedTitle": "That didn't open",
+    "videoFailedBody": "Check your signal and try again.",
+    "linkOffTitle": "Why your link came off",
+    "linkOffContact": "Not right? Write to legal@boardsesh.com.",
+    "linkBack": "Your link is back on the climb"
   }
 }

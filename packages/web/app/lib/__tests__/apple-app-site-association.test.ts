@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test';
+import { CLIMB_VIDEO_RULES_PATH } from '@boardsesh/shared-schema';
 import { GET } from '@/app/.well-known/apple-app-site-association/route';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
 import { boardQrUrl, gymQrUrl } from '@/app/lib/gym-attribution';
@@ -134,6 +135,12 @@ describe('apple-app-site-association paths', () => {
         expect(opensInApp(paths, `${prefix}${route}?ref=search`)).toBe(false);
       }
       expect(opensInApp(paths, `${prefix}/app`)).toBe(true);
+    }
+  });
+
+  it('keeps the video rules in the browser, with or without locale', () => {
+    for (const prefix of ['', ...nonDefaultLocales.map((locale) => `/${locale}`)]) {
+      expect(opensInApp(paths, `${prefix}${CLIMB_VIDEO_RULES_PATH}`)).toBe(false);
     }
   });
 
@@ -279,6 +286,12 @@ describe('apple-app-site-association paths', () => {
       'NOT /de/compare/spray-wall-apps/',
       'NOT /it/compare/spray-wall-apps/',
       'NOT /zh-CN/compare/spray-wall-apps/',
+      'NOT /video-rules',
+      'NOT /es/video-rules',
+      'NOT /fr/video-rules',
+      'NOT /de/video-rules',
+      'NOT /it/video-rules',
+      'NOT /zh-CN/video-rules',
       '/*',
     ]);
   });

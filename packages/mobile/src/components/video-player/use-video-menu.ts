@@ -1,0 +1,83 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { CompareMenuAction } from '../video-compare/CompareTopBar';
+
+type VideoActions = {
+  isMine: boolean;
+  climberName: string;
+  /** Each is null where it can't be done. */
+  shareToReels: (() => void) | null;
+  save: (() => void) | null;
+  shareLink: (() => void) | null;
+  changeBoard: (() => void) | null;
+  openProfile: (() => void) | null;
+  report: (() => void) | null;
+  reportClimber: { label: string; run: () => void } | null;
+  block: { label: string; run: () => void } | null;
+  /** For the owner of the Spraywall it is on. */
+  takeOffWall: (() => void) | null;
+  remove: { label: string; run: () => void };
+};
+
+/** The ⋯ on a video, the one place for everything that can be done with it. */
+export function useVideoMenu({
+  isMine,
+  climberName,
+  shareToReels,
+  save,
+  shareLink,
+  changeBoard,
+  openProfile,
+  report,
+  reportClimber,
+  block,
+  takeOffWall,
+  remove: { label: removeLabel, run: remove },
+}: VideoActions): CompareMenuAction[] {
+  const { t } = useTranslation('video');
+  const blockLabel = block?.label;
+  const runBlock = block?.run;
+  const reportClimberLabel = reportClimber?.label;
+  const runReportClimber = reportClimber?.run;
+  return useMemo(() => {
+    const row = (label: string, systemIcon: string, onSelect: (() => void) | null): CompareMenuAction[] =>
+      onSelect ? [{ label, systemIcon, onSelect }] : [];
+    if (isMine) {
+      return [
+        ...row(t('sent.share'), 'camera', shareToReels),
+        ...row(t('player.save'), 'square.and.arrow.down', save),
+        ...row(t('player.shareLink'), 'link', shareLink),
+        ...row(t('place.change'), 'building.2', changeBoard),
+        { label: removeLabel, systemIcon: 'trash', destructive: true, dividerBefore: true, onSelect: remove },
+      ];
+    }
+    const against = [
+      ...row(t('report.title'), 'flag', report),
+      ...row(reportClimberLabel ?? '', 'flag', runReportClimber ?? null),
+      ...row(blockLabel ?? '', 'nosign', runBlock ?? null).map((block) => ({ ...block, destructive: true })),
+      ...row(t('wall.takeOff'), 'rectangle.badge.minus', takeOffWall).map((off) => ({ ...off, destructive: true })),
+    ];
+    return [
+      ...row(t('player.profile', { name: climberName }), 'person.crop.circle', openProfile),
+      ...row(t('player.shareLink'), 'link', shareLink),
+      ...against.map((action, index) => ({ ...action, dividerBefore: index === 0 })),
+    ];
+  }, [
+    t,
+    isMine,
+    climberName,
+    shareToReels,
+    save,
+    shareLink,
+    changeBoard,
+    openProfile,
+    report,
+    reportClimberLabel,
+    runReportClimber,
+    blockLabel,
+    runBlock,
+    takeOffWall,
+    removeLabel,
+    remove,
+  ]);
+}

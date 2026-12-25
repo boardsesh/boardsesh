@@ -6,7 +6,7 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { ListRow } from '../ListRow';
 
-type DrawerRowProps = {
+export type DrawerRowProps = {
   icon: IconName;
   title: string;
   onPress: () => void;
@@ -17,7 +17,7 @@ type DrawerRowProps = {
   disabled?: boolean;
 };
 
-/** One entry in the Account menu. */
+/** One single-line entry of the user drawer's menu groups (app/user-drawer.tsx). */
 export function DrawerRow({
   icon,
   title,

@@ -6,6 +6,7 @@ import { openDiscordInvite } from '../../lib/discord';
 import { resolveAppStackState } from '../../lib/phone-split-player';
 import { useConfirmSignOut } from '../../hooks/use-confirm-sign-out';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
+import { usePointsPrefetch } from '../contributions/use-points-prefetch';
 import { FeedbackSheet, type FeedbackSheetMode } from './FeedbackSheet';
 import { QaVerdictSheet } from './QaVerdictSheet';
 import { SupportAsksWarmup } from './SupportAsksWarmup';
@@ -67,6 +68,7 @@ export function UserDrawerProvider({ children }: { children: ReactNode }) {
   const qaVerdictSheetRef = useRef<ManagedSheetHandle>(null);
   const [feedbackMode, setFeedbackMode] = useState<FeedbackSheetMode>('rating');
   const [feedbackVisible, setFeedbackVisible] = useState(false);
+  const prefetchPoints = usePointsPrefetch();
 
   // Mirror the latest focused-route segments into a ref so the callbacks below
   // stay referentially stable (no `segments` in their deps). Assigning during
@@ -97,10 +99,12 @@ export function UserDrawerProvider({ children }: { children: ReactNode }) {
       return;
     }
     returnToRef.current = currentBoardReturnTo(segmentsRef.current);
+    // The "Your points" row waits on this read; starting it now keeps the row from arriving late.
+    prefetchPoints();
     // Repeated taps can queue before navigation state changes. NAVIGATE reuses
     // the route in that case; PUSH creates duplicate modals or inner pages.
     router.navigate(Platform.OS === 'ios' ? '/account' : '/user-drawer');
-  }, [navigationRef]);
+  }, [navigationRef, prefetchPoints]);
 
   const closeUserDrawer = useCallback(() => {
     router.back();

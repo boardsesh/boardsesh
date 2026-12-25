@@ -9,7 +9,12 @@ import type {
   ActivityFeedItem,
 } from '@boardsesh/shared-schema';
 import { CREW_CLIMB_GROUP_LIMIT } from '@boardsesh/shared-schema';
-import { followedAuthorCondition, sprayClimbVisibilityCondition, withSerialPlan } from '@boardsesh/db/queries';
+import {
+  followedAuthorCondition,
+  notBlockedCondition,
+  sprayClimbVisibilityCondition,
+  withSerialPlan,
+} from '@boardsesh/db/queries';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { boardClimbs, boardClimbStats, boardDifficultyGrades, users, userProfiles } from '@boardsesh/db/schema';
 import { dbRead } from '../../../db/client';
@@ -84,6 +89,7 @@ function visibleClimbs(viewerId: string) {
     eq(boardClimbs.isHidden, false),
     sprayClimbVisibilityCondition({ boardType: boardClimbs.boardType, layoutId: boardClimbs.layoutId }, viewerId),
     followedAuthorCondition(viewerId),
+    notBlockedCondition(boardClimbs.userId, viewerId),
   ];
 }
 

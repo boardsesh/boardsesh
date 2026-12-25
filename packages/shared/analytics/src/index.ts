@@ -407,3 +407,33 @@ export {
   type GymPickBindProperty,
   type GymPickOpenedProps,
 } from './gym-pick-events';
+
+// Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.
+export {
+  COMPARE_EVENTS,
+  COMPARE_SOURCES,
+  COMPARE_SURFACES,
+  compareMoveLinedUp,
+  compareOpened,
+  comparePickFailed,
+  compareReelStarted,
+  type CompareAgainst,
+  type CompareEventName,
+  type CompareModeProperty,
+  type CompareMoveLinedUpProps,
+  type CompareOpenedProps,
+  type ComparePickFailedProps,
+  type ComparePickFailure,
+  type CompareReelStartedProps,
+  type CompareSource,
+  type CompareSurface,
+} from './video-events';
+
+// A climber's own video on a climb (mobile). Out of SHARED_EVENTS: www posts none.
+export {
+  VIDEO_POST_EVENTS,
+  videoMadeSmaller,
+  type VideoMadeSmallerOutcome,
+  type VideoMadeSmallerProps,
+  type VideoPostEventName,
+} from './video-post-events';

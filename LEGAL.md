@@ -76,6 +76,16 @@ Questions about this policy: [legal@boardsesh.com](mailto:legal@boardsesh.com)
 
 ---
 
+## Videos on Climbs
+
+A climber can post a video to a climb once they agree to the [video rules](https://www.boardsesh.com/video-rules). The video stays theirs. By posting it they let Boardsesh store it, convert it and show it to everyone who may watch it, until they delete it. We use it for nothing else.
+
+We take down videos that break the rules, and we can stop an account posting. A video can be reported in the app. Somebody without an account, or whose own video was posted by somebody else, can write to [legal@boardsesh.com](mailto:legal@boardsesh.com). What we store and for how long is in the [privacy policy](https://www.boardsesh.com/privacy).
+
+The rules have a version, `CLIMB_VIDEO_RULES_VERSION`. Raise it when a climber has to agree to something new, and we ask everyone again before their next video.
+
+---
+
 ## Build Plans
 
 Boardsesh sells CNC build plans for a climbing home wall: a generated set of DXF cutting files, PDFs and a bill of materials for one wall, in the size and the manufacturing options the buyer picked.
@@ -122,4 +132,4 @@ If you are a board manufacturer and would like to discuss collaboration or have 
 
 ---
 
-_This document is provided for informational purposes and does not constitute legal advice. Last updated: 10-08-2026_
+_This document is provided for informational purposes and does not constitute legal advice. Last updated: 12-24-2026_

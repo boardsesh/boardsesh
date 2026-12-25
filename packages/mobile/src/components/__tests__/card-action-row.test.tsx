@@ -99,6 +99,10 @@ const LABEL_WIDTHS: Record<string, number> = {
   'Mein MoonBoard-Routenbuch importieren': 268,
   'Jetzt nicht': 96,
   'Play your year': 108,
+  'Compare tries': 112,
+  'Add video': 86,
+  'Versuche vergleichen': 157,
+  'Video hinzufügen': 133,
 };
 /** A leading line's own width on one line, and its height. */
 const LINE_HEIGHT = 20;
@@ -112,7 +116,8 @@ function layOut(root: Element, direction: 'ltr' | 'rtl' = 'ltr') {
     CARD_WIDTH,
     (element) => {
       if (element.tagName === 'P') {
-        return { width: Number(element.getAttribute('data-width')), height: LINE_HEIGHT };
+        const height = Number(element.getAttribute('data-height') ?? LINE_HEIGHT);
+        return { width: Number(element.getAttribute('data-width')), height };
       }
       if (element.tagName !== 'BUTTON') {
         return null;
@@ -123,17 +128,17 @@ function layOut(root: Element, direction: 'ltr' | 'rtl' = 'ltr') {
   );
 }
 
-function fireLayout(element: Element, width: number) {
+function fireLayout(element: Element, width: number, height = 44) {
   const handler = ctrl.layoutHandlers.get(element);
   if (!handler) {
     throw new Error('That element has no onLayout');
   }
-  act(() => handler({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } } as LayoutChangeEvent));
+  act(() => handler({ nativeEvent: { layout: { x: 0, y: 0, width, height } } } as LayoutChangeEvent));
 }
 
 /** The row reports the card's width and each button its label's, as native layout would. */
-function measureRow(row: HTMLElement, containerWidth: number) {
-  fireLayout(row, containerWidth);
+function measureRow(row: HTMLElement, containerWidth: number, height?: number) {
+  fireLayout(row, containerWidth, height);
   for (const button of Array.from(row.querySelectorAll('button'))) {
     fireLayout(button.parentElement as Element, LABEL_WIDTHS[button.getAttribute('data-title') ?? ''] ?? 120);
   }
@@ -285,8 +290,8 @@ describe('CardActionRow', () => {
   describe('with a leading line', () => {
     const play: CardAction = { title: 'Play your year', size: 'small', onPress: () => {}, testID: 'play' };
     /** A line of copy the suite sizes: `width` is its own width on one line. */
-    const line = (text: string, width: number) =>
-      createElement('p', { 'data-testid': 'line', 'data-width': width }, text);
+    const line = (text: string, width: number, height = LINE_HEIGHT) =>
+      createElement('p', { 'data-testid': 'line', 'data-width': width, 'data-height': height }, text);
 
     /** The row reports the card's width, the line its own and the button its label's. */
     function measureLeading(row: HTMLElement, lineWidth: number) {
@@ -351,6 +356,104 @@ describe('CardActionRow', () => {
       );
       expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'column' });
       expect(styleOf(getByTestId('play'))).toEqual({ alignSelf: 'stretch' });
+    });
+
+    describe('that is about one of the buttons for now', () => {
+      // Far more than one line on this card. Its box takes what the button leaves.
+      const long = { leading: line('A long video can take a minute.', 380), leadingKey: 'b' };
+
+      it.each([
+        ['primary', 'Play your year', 108],
+        ['secondary', 'Not now', 82],
+      ] as const)('wraps beside the %s, and the other one makes way', (leadingBeside, title, width) => {
+        const { getByTestId } = render(
+          <CardActionRow primary={play} secondary={notNow} {...long} leadingBeside={leadingBeside} testID="row" />,
+        );
+        const row = getByTestId('row');
+        fireLayout(row, CARD_WIDTH);
+        expect(styleOf(row)).toMatchObject({ flexDirection: 'row' });
+        expect(buttonTitles(row)).toEqual([title]);
+        const layout = layOut(row);
+        const words = layout.boxOf(getByTestId('line').parentElement as Element);
+        expect([words.left, words.right]).toEqual([0, CARD_WIDTH - width - 12]);
+        expect(layout.boxOf(row.querySelector('button')?.parentElement as Element).right).toBe(CARD_WIDTH);
+        layout.free();
+      });
+
+      describe.each([
+        // 66 + 12 + 112 + 8 + 86 = 284 points on a 329-point card.
+        { where: 'beside the line', compare: 'Compare tries', add: 'Add video', question: 66, top: -8, height: 28 },
+        // 57 + 12 + 157 + 8 + 133 = 367 points: the line is above.
+        {
+          where: 'under the line',
+          compare: 'Versuche vergleichen',
+          add: 'Video hinzufügen',
+          question: 57,
+          top: 24,
+          height: 60,
+        },
+      ])('$where', ({ compare, add, question, top, height }) => {
+        const buttons = {
+          primary: { title: add, size: 'small', onPress: () => {}, testID: 'add' },
+          secondary: { title: compare, size: 'small', onPress: () => {} },
+          testID: 'row',
+        } as const;
+        const asked = <CardActionRow {...buttons} leading={line('?', question)} leadingKey="?" />;
+        const saying = (lines: number) => (
+          <CardActionRow
+            {...buttons}
+            leading={line(`${lines}`, 184, 18 * lines)}
+            leadingKey={`${lines}`}
+            leadingBeside="primary"
+          />
+        );
+        /** Where the button and the words are, and how tall the row is. The phone tells the row its sizes. */
+        const look = (row: HTMLElement) => {
+          const layout = layOut(row);
+          const button = layout.boxOf(row.querySelector('[data-testid="add"]')?.parentElement as Element);
+          const words = layout.boxOf(row.querySelector('p') as Element);
+          const own = layout.boxOf(row);
+          layout.free();
+          measureRow(row, CARD_WIDTH, own.height);
+          return { button: [button.top, button.right], words: words.top, height: own.height };
+        };
+
+        it('keeps the button and the row where they are, before, during and after', () => {
+          const { getByTestId, rerender } = render(asked);
+          const row = getByTestId('row');
+          measureLeading(row, question);
+          const before = look(row);
+          expect(before).toMatchObject({ button: [top, CARD_WIDTH], height });
+          // The words are where the line was, or in the middle beside the button.
+          for (const lines of height === 28 ? [1, 2] : [1, 2, 3]) {
+            rerender(saying(lines));
+            expect(look(row)).toEqual({ ...before, words: height === 28 ? (28 - 18 * lines) / 2 : 0 });
+          }
+          rerender(asked);
+          expect(look(row)).toEqual(before);
+        });
+
+        it('gets taller for words that would run into something else', () => {
+          const { getByTestId, rerender } = render(asked);
+          const row = getByTestId('row');
+          measureLeading(row, question);
+          look(row);
+          rerender(saying(5));
+          // 90 points, less what hangs over the room around the row.
+          expect(look(row).height).toBe(height === 28 ? 90 - 2 * 8 : 90 - 8);
+          // That is not how tall it was.
+          rerender(saying(1));
+          expect(look(row).height).toBe(height);
+        });
+      });
+
+      it('changes nothing about stacked buttons', () => {
+        ctrl.fontScale = 1.35;
+        const { getByTestId } = render(
+          <CardActionRow primary={play} secondary={notNow} {...long} leadingBeside="secondary" testID="row" />,
+        );
+        expect(buttonTitles(getByTestId('row'))).toEqual(['Play your year', 'Not now']);
+      });
     });
 
     it('hangs 4dp on Android, nothing in the browser, and nothing for a larger button', () => {

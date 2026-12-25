@@ -4,6 +4,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { CLIMBER_VOTE_GRADE_BOARDS, recomputeClimbStats } from '@boardsesh/db/queries';
 import { queueClimbStatsRecompute } from '../../ticks/debounced-climb-stats-publisher';
 import type { ProposalExecutor } from './lifecycle';
+import { enqueueClimbStateReplan } from '../../../../services/contribution-points/enqueue';
 
 /**
  * On a board whose grade is the climbers' vote (#5971, spray), the approved
@@ -112,6 +113,8 @@ export async function applyProposalEffect(
       .where(
         and(eq(dbSchema.boardClimbs.uuid, proposal.climbUuid), eq(dbSchema.boardClimbs.boardType, proposal.boardType)),
       );
+    // A hidden climb earns no contribution points; the worker replans it.
+    await enqueueClimbStateReplan(executor, proposal.boardType, proposal.climbUuid);
   } else if (proposal.type === 'classic') {
     // UPSERT climb_classic_status
     const [existing] = await executor
@@ -237,6 +240,7 @@ export async function revertProposalEffect(
       .where(
         and(eq(dbSchema.boardClimbs.uuid, proposal.climbUuid), eq(dbSchema.boardClimbs.boardType, proposal.boardType)),
       );
+    await enqueueClimbStateReplan(executor, proposal.boardType, proposal.climbUuid);
   } else if (proposal.type === 'classic') {
     // Find the most recent other approved classic proposal for this climb
     const [previousProposal] = await executor

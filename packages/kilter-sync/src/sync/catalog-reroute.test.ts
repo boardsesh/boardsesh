@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTableName, type Table } from 'drizzle-orm';
 
-import type { KilterCatalogClimb, KilterCatalogStat } from '../api/kilter-rest';
+import type { KilterCatalogStat } from '../api/kilter-rest';
 import { KilterApiError } from '../api/errors';
-import type { KilterReferencePull } from './reference-pull';
+import { catalogClimb, referencePull } from './__fixtures__/catalog';
+import { fingerprintFromHolds } from './fingerprint';
 
 // The REST layer and the three side-effect passes are mocked so a whole
 // syncKilterCatalog cycle can run against a fake database. vi.hoisted keeps the
@@ -35,60 +36,11 @@ const SOURCE_LAYOUT_ID = 1;
 const TARGET_LAYOUT_ID = 8;
 // 'h4000p12' places only on the Homewall layout, so a climb Kilter tags
 // Original decodes nowhere but layout 8 — the live mis-tagging.
-const MISTAGGED_CONCAT = 'h4000p12';
 const SOURCE_CONCAT = 'h10p12';
 
 type Rows = Array<Record<string, unknown>>;
 /** Canned select results per table, consumed in call order; an Error throws. */
 type TableQueues = Record<string, Array<Rows | Error>>;
-
-function catalogClimb(overrides: Partial<KilterCatalogClimb> = {}): KilterCatalogClimb {
-  return {
-    climbUuid: 'MISTAGGED',
-    climbConcat: MISTAGGED_CONCAT,
-    name: 'Put em up',
-    description: '',
-    edgeLeft: 0,
-    edgeRight: 0,
-    edgeBottom: 0,
-    edgeTop: 0,
-    frameCount: 1,
-    framesPace: 0,
-    userUuid: '26394',
-    username: 'DynoClimb',
-    productName: 'Kilter Board Original',
-    productLayoutUuid: '27',
-    allowMatch: true,
-    isDraft: false,
-    isListed: true,
-    isDeleted: false,
-    accumulatedHoldSetValue: 3,
-    origin: 'NATIVE',
-    createdAt: '2026-09-10T00:00:00Z',
-    updatedAt: '2026-09-10T00:00:00Z',
-    ...overrides,
-  };
-}
-
-function referencePull(): KilterReferencePull {
-  const layout = (productLayoutUuid: string, productName: string) => ({
-    productLayoutUuid,
-    productName,
-    isListed: true,
-    edgeLeft: 0,
-    edgeRight: 0,
-    edgeBottom: 0,
-    edgeTop: 0,
-  });
-  return {
-    products: [],
-    productLayouts: [layout('27', 'Kilter Board Original'), layout('17', 'Kilter Board Homewall')],
-    holds: [],
-    difficultyGrades: [],
-    gyms: [],
-    walls: [],
-  };
-}
 
 /**
  * Minimal drizzle shim: selects are answered from a per-table queue (so the
@@ -124,7 +76,7 @@ function createFakeDb(queues: TableQueues) {
 
   const insertResult = () => ({
     onConflictDoUpdate: () => Promise.resolve([]),
-    onConflictDoNothing: () => Promise.resolve([]),
+    onConflictDoNothing: () => ({ returning: () => Promise.resolve([]) }),
     returning: () => Promise.resolve([]),
     then: (onFulfilled: (rows: Rows) => unknown) => Promise.resolve([]).then(onFulfilled),
   });
@@ -141,12 +93,13 @@ function createFakeDb(queues: TableQueues) {
         return insertResult();
       },
     }),
+    delete: () => ({ where: () => Promise.resolve([]) }),
     update: (table: Table) => ({
       set: (values: Record<string, unknown>) => {
         updates.push({ table: getTableName(table), values });
         const written = {
           where: () => written,
-          returning: () => Promise.resolve([]),
+          returning: () => Promise.resolve(pending.updatedClimbs?.shift() ?? []),
           then: (onFulfilled: (rows: Rows) => unknown) => Promise.resolve([]).then(onFulfilled),
         };
         return written;
@@ -190,6 +143,7 @@ function baseQueues(overrides: TableQueues = {}): TableQueues {
     // Preload order follows reference.productLayouts: layout 1, then layout 8.
     board_placements: [[{ holeId: 10, id: 100 }], [{ holeId: 4000, id: 900 }]],
     ...overrides,
+    board_climbs: [[], ...(overrides.board_climbs ?? [])], // run-wide draft UUIDs, then layout reads
   };
 }
 
@@ -453,4 +407,63 @@ void describe('the Verified list', () => {
       expect(updates.some((row) => row.table === 'board_climb_stats')).toBe(false);
     });
   });
+});
+
+it('stores a Grips draft privately without counting it as a healthy public catalog', async () => {
+  const { db, inserts } = createFakeDb(baseQueues());
+  restMocks.fetchLayoutClimbs
+    .mockResolvedValueOnce([catalogClimb({ climbConcat: SOURCE_CONCAT, isDraft: true, isListed: false })])
+    .mockResolvedValue([]);
+  await expect(
+    syncKilterCatalog({ db, tokenProvider: async () => 'token', reference: referencePull() }),
+  ).rejects.toThrow(/no listed climbs/);
+  expect(inserts.find(({ table }) => table === 'board_climbs')?.values).toMatchObject([
+    { uuid: 'MISTAGGED', isDraft: true, isListed: false, frames: 'p100r12' },
+  ]);
+  expect(inserts.some(({ table }) => table === 'board_climb_aliases')).toBe(false);
+  expect(notificationMocks.createSetterSyncNotifications).not.toHaveBeenCalled();
+  expect(deletionMocks.reconcileDeletions).not.toHaveBeenCalled();
+});
+
+it('refreshes an edited UUID from a later endpoint before folding new climbs', async () => {
+  const reference = referencePull();
+  reference.productLayouts.push({ ...reference.productLayouts[0], productLayoutUuid: '28' });
+  const original = {
+    uuid: 'old',
+    userId: null,
+    isBoardseshAuthored: false,
+    isDraft: false,
+    isListed: true,
+    framesCount: 1,
+    synced: true,
+    fingerprint: fingerprintFromHolds([{ holdId: 100, holdState: 'STARTING', frameNumber: 0 }]),
+  };
+  const edited = {
+    ...original,
+    fingerprint: fingerprintFromHolds([{ holdId: 100, holdState: 'FOOT', frameNumber: 0 }]),
+  };
+  const { db, inserts } = createFakeDb(baseQueues({ board_climbs: [[original]], updatedClimbs: [[edited]] }));
+  restMocks.fetchLayoutClimbs
+    .mockResolvedValueOnce([catalogClimb({ climbUuid: 'new', climbConcat: SOURCE_CONCAT })])
+    .mockResolvedValueOnce([catalogClimb({ climbUuid: 'old', climbConcat: 'h10p15' })]);
+  await syncKilterCatalog({ db, reference, layoutUuids: ['27', '28'], tokenProvider: async () => 'token' });
+  expect(inserts.find(({ table }) => table === 'board_climbs')?.values).toMatchObject([{ uuid: 'new' }]);
+});
+
+it('does not announce or append holds to a draft on a different layout', async () => {
+  const queues = baseQueues();
+  queues.board_climbs = [[{ uuid: 'Draft' }], []];
+  const { db, inserts } = createFakeDb(queues);
+  restMocks.fetchLayoutClimbs.mockResolvedValue([
+    catalogClimb({
+      climbUuid: 'DRAFT',
+      climbConcat: SOURCE_CONCAT,
+      createdAt: new Date().toISOString(),
+    }),
+  ]);
+  await runCatalog(db);
+  expect(
+    inserts.some(({ table }) => ['board_climbs', 'board_climb_holds', 'board_climb_aliases'].includes(table)),
+  ).toBe(false);
+  expect(notificationMocks.createSetterSyncNotifications).not.toHaveBeenCalled();
 });

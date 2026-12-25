@@ -569,7 +569,7 @@ vi.mock('../../../lib/board-details', () => ({
 // those helpers into the render is exactly what this file exists to measure.
 
 const { AccessibilityInfo } = await import('react-native');
-const { PlayDrawer, SHARED_BROWSE_LATCH_RELEASE_MS } = await import('../PlayDrawer');
+const { PlayCore: PlayDrawer, SHARED_BROWSE_LATCH_RELEASE_MS } = await import('../PlayCore');
 const { getSetting, setSetting, resetAllSettings } = await import('../../../settings');
 const { _resetJoinedBrowseNoticeForTests } = await import('../joined-browse-notice');
 const { resetPreviewNotesForTests } = await import('../use-then-signposts');

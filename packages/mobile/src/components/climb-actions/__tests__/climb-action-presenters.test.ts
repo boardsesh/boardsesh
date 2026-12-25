@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
-vi.mock('../../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => 0 }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
+const app = vi.hoisted(() => ({ account: 0, reported: 0 }));
+vi.mock('../../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => app.account }));
+vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (app.reported += 1) }));
 import {
   getClimbActionPresenters,
+  openAfterSourceSheet,
   openPresentedClimbAction,
   registerClimbActionPresenters,
 } from '../climb-action-presenters';
@@ -60,5 +62,32 @@ describe('player-owned climb action sheets', () => {
     await Promise.resolve();
     expect(hosts.playlist).not.toHaveBeenCalled();
     expect(getClimbActionPresenters()).toBeNull();
+  });
+});
+
+describe('something that opens after the sheet a menu came from', () => {
+  type Dismissal = Awaited<ReturnType<NonNullable<ClimbActionsTarget['dismissSourceSheet']>>>;
+  const after = async (dismissSourceSheet?: () => Promise<Dismissal>) => {
+    const open = vi.fn();
+    openAfterSourceSheet({ ...target, dismissSourceSheet }, open);
+    await new Promise((resolve) => setTimeout(resolve));
+    return open.mock.calls.length;
+  };
+
+  it('opens at once without a sheet, and never when the sheet stays or fails', async () => {
+    expect(await after()).toBe(1);
+    expect(await after(async () => ({ status: 'dismissed' }))).toBe(1);
+    expect(await after(async () => ({ status: 'aborted' }))).toBe(0);
+    expect(app.reported).toBe(0);
+    expect(await after(() => Promise.reject(new Error('gone')))).toBe(0);
+    expect(app.reported).toBe(1);
+  });
+
+  it('opens for nobody who signed in while the sheet closed', async () => {
+    const opened = await after(async () => {
+      app.account += 1;
+      return { status: 'dismissed' };
+    });
+    expect(opened).toBe(0);
   });
 });

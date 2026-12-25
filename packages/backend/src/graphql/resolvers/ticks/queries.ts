@@ -1,21 +1,4 @@
-import {
-  eq,
-  ne,
-  and,
-  or,
-  asc,
-  desc,
-  inArray,
-  isNull,
-  isNotNull,
-  sql,
-  count,
-  ilike,
-  gte,
-  lt,
-  lte,
-  type SQL,
-} from 'drizzle-orm';
+import { eq, ne, and, or, asc, desc, inArray, isNotNull, sql, count, ilike, gte, lt, lte, type SQL } from 'drizzle-orm';
 import {
   type ConnectionContext,
   type BoardName,
@@ -34,7 +17,9 @@ import {
   sprayReferenceVisibilityCondition,
 } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
-import { tickPrivacyCondition, betaPrivacyCondition } from '../shared/activity-privacy';
+import { tickPrivacyCondition } from '../shared/activity-privacy';
+import { countComments } from '../shared/comment-counts';
+import { commentNotBlockedCondition } from '../shared/comment-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
 import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
@@ -80,7 +65,7 @@ import {
 } from '../../../validation/schemas';
 import { escapeLikePattern } from '../../../utils/like-pattern';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
-import { extractInstagramHandle } from '../beta-videos/queries';
+import { fetchUserBetaClimbKeys } from './user-beta-climb-keys';
 import { selectedFieldNames, isFieldSelected } from '../shared/selected-fields';
 import { logSlowRead } from '../shared/slow-read-log';
 import type { GraphQLResolveInfo } from 'graphql';
@@ -226,49 +211,6 @@ export function buildAscentClimbConditions(validated: AscentFeedFilterInput, vie
   ];
 }
 
-/**
- * Which of these climbs carry a beta video of THIS user's — created by them,
- * matching their Instagram handle (legacy synced rows have tick_uuid NULL), or
- * directly attached to one of the given ticks. Ownership mirrors userBetaLinks
- * (the profile beta shelf). One profile lookup + one links query per call.
- * Returns `boardType:climbUuid` keys.
- */
-async function fetchUserBetaClimbKeys(
-  userId: string,
-  climbUuids: string[],
-  tickUuids: string[],
-  viewerId?: string | null,
-): Promise<Set<string>> {
-  if (climbUuids.length === 0) {
-    return new Set();
-  }
-  const profileRows = await db
-    .select({ instagramUrl: dbSchema.userProfiles.instagramUrl })
-    .from(dbSchema.userProfiles)
-    .where(eq(dbSchema.userProfiles.userId, userId))
-    .limit(1);
-  const igHandle = extractInstagramHandle(profileRows[0]?.instagramUrl ?? null);
-  // createdByUserId is unconditional, so this array is never empty — or()
-  // always gets at least one condition (single-arg or() is valid but don't
-  // let a refactor remove the guaranteed first element).
-  const ownershipConditions = [
-    eq(dbSchema.boardBetaLinks.createdByUserId, userId),
-    ...(tickUuids.length > 0 ? [inArray(dbSchema.boardBetaLinks.tickUuid, tickUuids)] : []),
-    ...(igHandle ? [eq(dbSchema.boardBetaLinks.foreignUsername, igHandle)] : []),
-  ];
-  const betaLinkRows = await db
-    .select({ boardType: dbSchema.boardBetaLinks.boardType, climbUuid: dbSchema.boardBetaLinks.climbUuid })
-    .from(dbSchema.boardBetaLinks)
-    .where(
-      and(
-        inArray(dbSchema.boardBetaLinks.climbUuid, climbUuids),
-        or(...ownershipConditions),
-        betaPrivacyCondition(viewerId),
-      ),
-    );
-  return new Set(betaLinkRows.map((row) => `${row.boardType}:${row.climbUuid}`));
-}
-
 // Shape of a row produced by the userAscentsFeed item mapper. Declared so
 // userAscentCaptionMatches (which reuses that builder) returns a typed ascent
 // row instead of unknown[]. Mirrors the GraphQL AscentFeedItem fields.
@@ -375,7 +317,7 @@ export const tickQueries = {
 
     // Batch social totals to avoid one lookup per tick on unbounded logbooks.
     const tickUuids = results.map((r) => r.tick.uuid);
-    const [voteRows, commentRows] =
+    const [voteRows, commentsByTick] =
       tickUuids.length > 0
         ? await Promise.all([
             db
@@ -386,22 +328,11 @@ export const tickQueries = {
               })
               .from(dbSchema.voteCounts)
               .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids))),
-            db
-              .select({
-                entityId: dbSchema.comments.entityId,
-                commentCount: sql<number>`COUNT(*)::int`.as('comment_count'),
-              })
-              .from(dbSchema.comments)
-              .where(
-                and(
-                  eq(dbSchema.comments.entityType, 'tick'),
-                  inArray(dbSchema.comments.entityId, tickUuids),
-                  isNull(dbSchema.comments.deletedAt),
-                ),
-              )
-              .groupBy(dbSchema.comments.entityId),
+            // The logs are the viewer's own, and whoever owns an item reads every
+            // comment on it, except across a block.
+            countComments('tick', tickUuids, commentNotBlockedCondition(userId)),
           ]).catch(logFailedRead)
-        : [[], []];
+        : [[], new Map<string, number>()];
 
     logSlowRead('ticks', startedAt, {
       boardType: input.boardType,
@@ -410,7 +341,6 @@ export const tickQueries = {
     });
 
     const voteMap = new Map(voteRows.map((v) => [v.entityId, v]));
-    const commentMap = new Map(commentRows.map((c) => [c.entityId, Number(c.commentCount)]));
 
     return results.map((row) => {
       const { tick, layoutId, boardseshDifficulty, boardseshConfidence, effectiveQuality, currentOpinion } = row;
@@ -445,7 +375,7 @@ export const tickQueries = {
         boardseshConfidence: toConfidenceTier(boardseshConfidence),
         upvotes: votes ? Number(votes.upvotes) : 0,
         downvotes: votes ? Number(votes.downvotes) : 0,
-        commentCount: commentMap.get(tick.uuid) ?? 0,
+        commentCount: commentsByTick.get(tick.uuid) ?? 0,
       };
     });
   },

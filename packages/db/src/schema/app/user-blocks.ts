@@ -6,6 +6,7 @@ import { users } from '../auth/users';
  * One climber blocking another. One row is enough to hide the two from each
  * other in both directions, so every read asks from both ends: the primary key
  * answers "who does this climber block", the index "who blocks this climber".
+ * See docs/product/blocking.md.
  */
 export const userBlocks = pgTable(
   'user_blocks',

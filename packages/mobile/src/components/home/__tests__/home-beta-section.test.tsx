@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 type Video = {
   climbName: string | null;
@@ -95,6 +95,7 @@ vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState:
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 
+import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
 import { HomeBetaSection } from '../HomeBetaSection';
 
 const VIDEO: Video = {
@@ -114,6 +115,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  goneVideos.clear();
 });
 
 describe('HomeBetaSection', () => {
@@ -152,6 +154,18 @@ describe('HomeBetaSection', () => {
       { kind: 'ref', climbUuid: 'climb-1', boardType: 'kilter', layoutId: 1, angle: 40 },
       expect.anything(),
     );
+  });
+
+  it('loses a link that was reported on its climb, and says there is nothing once that was the only one', () => {
+    const elsewhere = { ...VIDEO, betaLink: { ...VIDEO.betaLink, climb_uuid: 'climb-2' } };
+    state.query.data = [VIDEO];
+    const { rerender } = render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: true }));
+    act(() => goneVideos.hide([linkId({ climb_uuid: 'climb-1', link: VIDEO.betaLink.link })]));
+    expect(screen.queryByTestId('beta-list')).toBeNull();
+    expect(screen.getByText('mobile.home.sections.beta.empty')).toBeTruthy();
+    state.query = { ...state.query, data: [elsewhere] };
+    rerender(createElement(HomeBetaSection, { boardType: 'kilter', layoutId: null, enabled: true }));
+    expect(screen.getByTestId('beta-list').children).toHaveLength(1);
   });
 
   it('holds a skeleton, and asks for nothing, until the scope settles', () => {

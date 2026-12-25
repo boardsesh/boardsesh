@@ -1,6 +1,94 @@
 {
-  "generatedAt": "2026-12-24T09:09:47.568Z",
+  "generatedAt": "2026-12-25T04:35:10.665Z",
   "entries": [
+    {
+      "prNumber": 9181,
+      "category": "fixed",
+      "title": "Android: the app stays open when you post a large video, or compare two, on a phone with less memory.",
+      "mergedAt": "2026-12-25T03:59:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9181"
+    },
+    {
+      "prNumber": 9179,
+      "category": "new",
+      "title": "Check your match when lining up two tries: play both videos around the move in slow motion, then pick up where you were.",
+      "mergedAt": "2026-12-25T03:47:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9179"
+    },
+    {
+      "prNumber": 9162,
+      "category": "new",
+      "title": "Large videos go up faster, and they're a better fit for Instagram Reels.",
+      "mergedAt": "2026-12-25T03:26:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9162"
+    },
+    {
+      "prNumber": 9126,
+      "category": "new",
+      "title": "Share a video from your photos to Boardsesh and pick its climb",
+      "mergedAt": "2026-12-25T03:26:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9126",
+      "body": "The climb you logged closest to when you filmed it is on top"
+    },
+    {
+      "prNumber": 9159,
+      "category": "new",
+      "title": "Comments with slurs or threats don't get posted any more. Swearing at the crux is still fine.",
+      "mergedAt": "2026-12-25T03:11:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9159"
+    },
+    {
+      "prNumber": 9168,
+      "category": "new",
+      "title": "Stop on the exact frame when you line up two tries: the filmstrips now slide a few seconds at a time instead of squeezing in the whole video.",
+      "mergedAt": "2026-12-25T03:02:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9168"
+    },
+    {
+      "prNumber": 9154,
+      "category": "new",
+      "title": "Lining up two tries is easier: mark every move in one go, see them numbered on both videos, and undo a wrong one.",
+      "mergedAt": "2026-12-25T02:26:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9154"
+    },
+    {
+      "prNumber": 9152,
+      "category": "fixed",
+      "title": "Share a large video to Reels right after posting it, without waiting twice.",
+      "mergedAt": "2026-12-25T01:19:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9152",
+      "body": "When Boardsesh does have to make your video first, you see how far it is and can cancel."
+    },
+    {
+      "prNumber": 9136,
+      "category": "fixed",
+      "title": "Post beta videos of any size, no trimming in Photos first",
+      "mergedAt": "2026-12-24T23:26:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9136",
+      "body": "Large videos get smaller on your phone before they upload, and you see how far along it is\nYou now see when your phone is still getting a video from Photos or iCloud"
+    },
+    {
+      "prNumber": 9114,
+      "category": "fixed",
+      "title": "Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published.",
+      "mergedAt": "2026-12-24T20:32:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9114"
+    },
+    {
+      "prNumber": 9120,
+      "category": "new",
+      "title": "Block a climber from the ⋯ on their profile. You won't see each other's comments or profiles.",
+      "mergedAt": "2026-12-24T17:47:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9120",
+      "body": "Settings › Privacy has everyone you blocked, with Unblock."
+    },
+    {
+      "prNumber": 9123,
+      "category": "fixed",
+      "title": "Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel.",
+      "mergedAt": "2026-12-24T15:18:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9123"
+    },
     {
       "prNumber": 9102,
       "category": "new",
@@ -12107,6 +12195,69 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T03:26:48Z",
+      "sha": "fc062e41a68aa8e8736309346a49aec7f4a96ef8",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "9e5a0c630150a9a4619ab8c673426779cea7de0e",
+        "ios": "8ced97b1ce987304ca89e3ed25dfc2595014a024"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T14:08:10Z",
+      "sha": "9aa4a2a26fcd98acc219317ff6db87ad03d6b72c",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "04490cb7293e33f0ee76ea3b591d14273ab274bb",
+        "ios": "8c55ad8b79e3398985f6c0e4fc5ce4e8e9dace67"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T12:54:32Z",
+      "sha": "3c551b9bc6496257dc6ba2abcdc34264ecc68c9a",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "2c2079cd808124582953d3815a5dc5f597bd1c3b",
+        "ios": "b684a3ae8fd4404d96a0a9cf027b1c26903b888d"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T11:58:27Z",
+      "sha": "df950bd9704f5faf25053208e4abb2930912f27a",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "17a0bbb0901a11777942db75a248ccaad19e0f79"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T10:35:43Z",
+      "sha": "04a6a265ea14bd1aa3e96f94f4323767915328e2",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "226a919714994cd64f0837c2362932d7b54db20f",
+        "ios": "6c6aa4bfecbef758504daf57501152c9c1755e31"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-21T16:49:30+11:00",

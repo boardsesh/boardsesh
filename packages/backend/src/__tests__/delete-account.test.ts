@@ -139,7 +139,8 @@ function setupTransactionMock(options?: {
             if (options?.failOnUserDelete && txCalls.filter((c) => c.method === 'delete').length === 2) {
               return Promise.reject(new Error('DB error'));
             }
-            return Promise.resolve(undefined);
+            // The beta delete returns its rows; none are user-posted here.
+            return Object.assign(Promise.resolve(undefined), { returning: vi.fn(async () => []) });
           }),
         };
       }),

@@ -5,13 +5,13 @@ import type { MoreNavRow } from '../../../MoreForm.types';
 
 const echo = (key: string, options?: Record<string, unknown>) => (options ? `${key}:${JSON.stringify(options)}` : key);
 
-const ALL_VISIBLE = { account: true, earlyAccess: true, developer: true } as const;
+const ALL_VISIBLE = { account: true, videos: true, earlyAccess: true, developer: true } as const;
 
 function makeInput(overrides: Partial<SettingsRootModelInput> = {}): SettingsRootModelInput {
   return {
     t: echo,
     syncIssues: null,
-    visible: { account: true, earlyAccess: false, developer: false },
+    visible: { account: true, videos: false, earlyAccess: false, developer: false },
     values: {},
     onOpen: vi.fn(),
     ...overrides,
@@ -41,7 +41,9 @@ describe('buildSettingsRootModel — order', () => {
   });
 
   it('signed out: the same groups, without Account', () => {
-    expect(rowKeysBySection(makeInput({ visible: { account: false, earlyAccess: false, developer: false } }))).toEqual([
+    expect(
+      rowKeysBySection(makeInput({ visible: { account: false, videos: false, earlyAccess: false, developer: false } })),
+    ).toEqual([
       ['app', ['general', 'privacy', 'integrations']],
       ['climbing', ['board', 'climbs', 'home', 'discover', 'timers']],
     ]);
@@ -79,8 +81,19 @@ describe('buildSettingsRootModel — who sees what', () => {
   });
 
   it('shows Developer without Early access', () => {
-    const sections = rowKeysBySection(makeInput({ visible: { account: true, earlyAccess: false, developer: true } }));
+    const sections = rowKeysBySection(
+      makeInput({ visible: { account: true, videos: false, earlyAccess: false, developer: true } }),
+    );
     expect(sections.at(-1)).toEqual(['testing', ['developer']]);
+  });
+
+  it('shows Videos after Timers, only for climbers who can compare videos', () => {
+    const visible = { account: true, videos: true, earlyAccess: false, developer: false };
+    expect(rowKeysBySection(makeInput({ visible }))[1]).toEqual([
+      'climbing',
+      ['board', 'climbs', 'home', 'discover', 'timers', 'videos'],
+    ]);
+    expect(navRow(makeInput({ visible }), 'videos').label).toBe('video:settings.title');
   });
 
   it('no longer lists Offline or Board lighting, which live on General and Board', () => {

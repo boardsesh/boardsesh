@@ -78,6 +78,15 @@ export default async function PrivacyPolicyPage() {
         <Prose>{t('privacy.sprayPhotos.body5')}</Prose>
       </PageSection>
 
+      <PageSection title={t('privacy.videos.title')}>
+        <Prose>{t('privacy.videos.stored')}</Prose>
+        <Prose>{t('privacy.videos.watch')}</Prose>
+        <Prose>{t('privacy.videos.reports')}</Prose>
+        <Prose>{t('privacy.videos.deletion')}</Prose>
+        <Prose>{t('privacy.videos.rules')}</Prose>
+        <Prose>{t('privacy.videos.processing')}</Prose>
+      </PageSection>
+
       {partnerAppsOn ? (
         <PageSection title={t('privacy.connectedApps.title')}>
           <Prose>{t('privacy.connectedApps.intro')}</Prose>

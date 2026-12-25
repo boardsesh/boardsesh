@@ -18,13 +18,14 @@ replaces the database's TCP proxy; a password rotation does not change it.
 
 ## Architecture
 
-Production is four services, each answering to a different platform:
+Production is five services, each answering to a different platform:
 
 | Service                       | Runs on                        |
 | ------------------------------ | ------------------------------- |
 | Web (`packages/web`)           | Railway (`web` container).      |
 | Backend (`packages/backend`)   | Railway.                        |
 | `app.boardsesh.com`            | Cloudflare Pages.               |
+| `video.boardsesh.com`          | A Cloudflare Worker with containers, by [its own workflow](#the-video-server). |
 | Database                       | Railway PostgreSQL.             |
 
 Every run of `production-deploy.yml` follows the same shape:
@@ -67,6 +68,21 @@ Instant Rollback probe — was deleted on 2026-09-02. See
 [hosting migration compatibility](#hosting-migration-compatibility) for the
 history and [Rollback runbook](#rollback-runbook-web-on-railway) for what
 replaced Instant Rollback.
+
+### The video server
+
+`deploy-hosted-beta.yml` (**Video Server Deploy**) deploys `video.boardsesh.com`. It starts when a run of
+`production-deploy.yml` on `main` succeeds, ships the commit of that run, and does nothing when neither the Worker nor
+its encoder changed. See [how the video server deploys](hosted-beta.md#how-the-video-server-deploys).
+
+It is not a job in `production-deploy.yml` because of what a failure would do there. Two things look for the last
+production run that **succeeded**: `detect-changes`, for its baseline, and the
+[daily stable app update](mobile-ota-updates.md), for the update to release. With a failed video job in the run, app
+updates would wait, and the next run would deploy the backend and www again. Letting the job fail without failing the run
+would move the baseline past a video change that never went out.
+
+- It has its own concurrency group. A video deploy never holds up a production deploy.
+- **Renaming `Production Deploy` stops it.** GitHub finds the run by that name. A test compares the two files.
 
 ## Build a backend artifact while publishers are paused
 

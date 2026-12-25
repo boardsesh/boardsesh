@@ -40,7 +40,7 @@ export function SegmentedControl<K extends string = string>({
   accessibilityLabel,
   tint: tintColor,
 }: SegmentedControlProps<K>) {
-  const { brandColors } = useTheme();
+  const { brandColors, colorScheme } = useTheme();
   const boldText = useBoldText();
   const { fontScale } = useWindowDimensions();
   const handleSelect = makeSelectHandler(onSelect, disabledKeys);
@@ -73,7 +73,7 @@ export function SegmentedControl<K extends string = string>({
     // frame, which squeezes the Picker (#5773, same shape as #5663 on Button). The
     // RN layout (the sheets' KeyboardAvoidingView) owns keyboard avoidance, and
     // 'all' also covers a control that mounts while scrolled off-screen.
-    <Host ignoreSafeArea="all" style={styles.host}>
+    <Host colorScheme={colorScheme} ignoreSafeArea="all" style={styles.host}>
       <Picker
         selection={selectedKey}
         onSelectionChange={(value) => {

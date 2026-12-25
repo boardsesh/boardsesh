@@ -17,8 +17,8 @@ export const STATIC_ENTRIES: readonly SitemapItem[] = [
   { path: '/bring-your-logbook', changeFrequency: 'weekly', priority: 0.9, lastModified: new Date('2026-11-18') },
   { path: '/about', changeFrequency: 'monthly', priority: 0.8, lastModified: new Date('2026-04-30') },
   { path: '/support', changeFrequency: 'monthly', priority: 0.6, lastModified: new Date('2026-09-16') },
-  { path: '/legal', changeFrequency: 'monthly', priority: 0.4, lastModified: new Date('2026-02-08') },
-  { path: '/privacy', changeFrequency: 'monthly', priority: 0.4, lastModified: new Date('2026-04-01') },
+  { path: '/legal', changeFrequency: 'monthly', priority: 0.4, lastModified: new Date('2026-12-24') },
+  { path: '/privacy', changeFrequency: 'monthly', priority: 0.4, lastModified: new Date('2026-12-24') },
   { path: '/playlists', changeFrequency: 'weekly', priority: 0.6, lastModified: new Date('2026-04-30') },
 ];
 

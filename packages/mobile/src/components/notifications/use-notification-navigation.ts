@@ -16,6 +16,10 @@ import { notificationClimbRender } from './notification-climb-render';
 import { notificationToClimb } from './notification-to-climb';
 import { directoryNoticeRoute, isDirectoryNoticeType } from './directory-notice-route';
 import { explainDirectoryNotice } from './explain-directory-notice';
+import { isAboutClimbOutOfReach } from './report-answer-notice';
+import { useExplainLinkOff } from './use-explain-link-off';
+import { useOpenVideoNotice } from './use-open-video-notice';
+import { isVideoNoticeType } from './video-notice';
 import { aboutBoardHref, reviewBoardReportsHref } from '../../lib/boards/about-board-href';
 import { useActivateBoard } from '../../lib/boards/use-activate-board';
 import { fetchBoardByUuid } from '../../lib/graphql/hooks/fetch-board-by-uuid';
@@ -67,6 +71,12 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  *   nothing left to open, a short explanation (`directoryNoticeRoute`).
  *   With the `directory-reports` flag off they still open the board, on its
  *   plain detail sheet: no review sheet and no "Ask {{gym}} to list it again".
+ * - A notice about the climber's own video opens that video, on why it is off
+ *   the climb when it is. One about a video they reported opens the climb: that
+ *   video is never on their screens again.
+ * - `climber_report_answered` opens the profile of the climber they reported.
+ * - `beta_link_taken_off` says in a dialog why their link came off. The two about
+ *   a link they reported open the climb.
  * - everything climb-bearing opens the climb.
  *
  * Two rows are deliberately coarser than they look:
@@ -122,6 +132,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
   useEffect(() => {
     activateBoardRef.current = activateBoard;
   }, [activateBoard]);
+
+  const openVideoNotice = useOpenVideoNotice();
+  const explainLinkOff = useExplainLinkOff();
 
   // Bumped on every tap. The approval branch fetches the board before binding,
   // and a later tap (a second approval, or any row that routes elsewhere) must
@@ -185,6 +198,18 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
+      if (isVideoNoticeType(notification.type) && notification.type !== 'climb_video_report_resolved') {
+        const tapGeneration = tapGenerationRef.current;
+        openVideoNotice(notification, () => tapGeneration !== tapGenerationRef.current);
+        return;
+      }
+
+      if (notification.type === 'beta_link_taken_off') {
+        const tapGeneration = tapGenerationRef.current;
+        explainLinkOff(notification, () => tapGeneration !== tapGenerationRef.current);
+        return;
+      }
+
       if (notification.type === 'app_feedback_reply') {
         if (notification.entityId && /^\d+$/.test(notification.entityId)) {
           router.push({ pathname: '/bug-reports/[id]', params: { id: notification.entityId } });
@@ -221,6 +246,13 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
           );
         } else {
           router.push('/boards');
+        }
+        return;
+      }
+
+      if (notification.type === 'climber_report_answered') {
+        if (notification.entityId) {
+          router.push({ pathname: '/users/[userId]', params: { userId: notification.entityId } });
         }
         return;
       }
@@ -301,7 +333,7 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
-      if (!climbUuid || !boardType) {
+      if (!climbUuid || !boardType || isAboutClimbOutOfReach(notification)) {
         return;
       }
 
@@ -385,9 +417,11 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
       activeBoardSetIds,
       moderationEnabled,
       directoryReportsEnabled,
+      explainLinkOff,
       markGroupAsRead,
       openCommentThread,
       openPlayDrawer,
+      openVideoNotice,
       router,
     ],
   );

@@ -34,6 +34,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Sql, TransactionSql } from 'postgres';
 import { createPool, closePool } from '@boardsesh/db/client';
+import { betaLinkIdentityText } from '@boardsesh/db/queries';
 import { normalizeRow, type RawRow } from '../graphql/resolvers/sync/row-normalize';
 import { uploadToS3, isS3Configured, deleteFromS3, listS3Objects } from '../storage/s3';
 import { logger } from '../utils/logger';
@@ -201,13 +202,20 @@ async function streamTableIntoSqlite(
     .join(', ');
   // Immutable public artifacts contain published manufacturer catalog data only:
   // no beta or alias row points at a draft. Personal beta remains revocable
-  // through the authenticated API, including its URL.
+  // through the authenticated API, including its URL. A link that an admin took
+  // off stays out by the rule of `linkNotTakenOff`, said plainly: this reads every
+  // link once a night, so the shortcuts of that one would gain nothing here.
   const resolveCatalogueScope = () => {
     if (tableName === 'board_beta_links') {
       return ` WHERE created_by_user_id IS NULL AND tick_uuid IS NULL AND board_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM content_privacy snapshot_beta_privacy
           WHERE snapshot_beta_privacy.entity_type = 'beta'
             AND snapshot_beta_privacy.entity_id = board_beta_links.board_type || ':' || board_beta_links.climb_uuid || ':' || board_beta_links.link)
+        AND NOT EXISTS (SELECT 1 FROM beta_link_removals snapshot_beta_removal
+          WHERE snapshot_beta_removal.video_identity = ${betaLinkIdentityText('board_beta_links.link')}
+            AND (snapshot_beta_removal.reason <> 'NOT_THE_CLIMB'
+              OR (snapshot_beta_removal.board_type = board_beta_links.board_type
+                AND snapshot_beta_removal.climb_uuid = board_beta_links.climb_uuid)))
         AND EXISTS (SELECT 1 FROM board_climbs snapshot_beta_climb
           WHERE snapshot_beta_climb.board_type = board_beta_links.board_type
             AND snapshot_beta_climb.uuid = board_beta_links.climb_uuid

@@ -99,6 +99,9 @@ vi.mock('../../ListRow', () => ({
   ListRow: ({ title, trailing }: { title: string; trailing?: ReactNode }) =>
     createElement('div', null, createElement('span', null, title), trailing),
 }));
+vi.mock('../../user-blocks/BlockedClimbersScreen', () => ({
+  BlockedClimbersScreen: () => createElement('p', null, 'blocked climbers'),
+}));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('span', null, 'spinner') }));
 vi.mock('../../OfflineState', () => ({
   OfflineState: ({ reason, onRetry }: { reason: string; onRetry?: () => void }) =>
@@ -297,5 +300,12 @@ describe('A read that fails while online', () => {
     expect(screen.getByText('privacy.followFailed')).toBeTruthy();
     expect(screen.queryByText('privacy.offline')).toBeNull();
     expect(screen.getByRole('button', { name: 'privacy.approveNamed:{"name":"Ana"}' })).toBeTruthy();
+  });
+
+  it('has the blocked climbers on the same page', () => {
+    state.mode = 'blocked';
+    renderScreen();
+    expect(screen.getByText('blocked climbers')).toBeTruthy();
+    expect(screen.queryByText('privacy.noFollowers')).toBeNull();
   });
 });

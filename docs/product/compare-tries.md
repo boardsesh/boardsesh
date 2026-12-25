@@ -1,0 +1,217 @@
+# Compare tries
+
+Two videos of one climb, played side by side (**Split**) or one over the other (**Ghost**), and
+lined up on the same moves (#9043). They are two tries of your own, or your try and somebody else's video: a
+reel, or one they posted here. The faster climber waits at each lined-up move. It is behind the
+mobile flag `compare-tries`.
+
+**Watch only.** Nothing here is uploaded, exported or shared, and no request to our servers carries
+a video, a file name or a moment. A video that was posted here comes in as a download, and nothing goes
+back out. Keep it that way.
+
+## Where the code lives
+
+| Piece | File |
+| --- | --- |
+| The clock for two videos, the ghost's place, lined-up moves. Pure | `packages/shared/video-compare` |
+| What is saved, and finding an earlier pair again | `packages/mobile/src/lib/video-compare/` |
+| Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
+| Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
+| One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
+| The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `ZoomStrip.tsx`, `use-strip-pan.ts`, `use-tile-stills.ts`, `use-match-preview.ts`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
+| The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
+| "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
+| Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
+| Saving a picked pair, for all of those | `keep-pair.ts` in `packages/mobile/src/lib/video-compare/` |
+| Settings › Videos | `packages/mobile/src/components/settings/videos/` |
+| Events | `packages/shared/analytics/src/video-events.ts` |
+
+## Getting in
+
+- **The Logbook card's last row**, "Compare tries". It shows for 7 days after a log on that climb
+  (`OFFERED_FOR_DAYS`), and for as long as a pair for that climb has its videos on the phone. It
+  stays in view while the card is folded (`CollapsibleSection`'s `footer`). Climbers turn it off in
+  Settings › Videos (`logbookCompareOfferShown`). Pairs with a reel don't count here: they would take
+  the place of picking two tries. Climbers who can post a video get **Add video** in the same row for
+  the same 7 days ([Beta videos posted to Boardsesh](../operations/hosted-beta.md)). The setting covers both, and is
+  named after the buttons this climber has. After a send, Add video is the main button of the two. After
+  a try, Compare tries is.
+- **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
+  with that reel when its videos are still on the phone, and the sheet below when not. Under it is
+  [Report this link](beta-link-reports.md#sending-one), which TikTok cards have too.
+- **Compare in the player** of a video that was posted here, on its right.
+- **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
+  gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
+  the [editor's](../operations/hosted-beta.md#the-editor) First sticker and its tabs there.
+- **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
+  pair has no lined-up move yet.
+
+Compare tries in the row, the ⋯ and the list of pairs need the flag, a signed-in climber and a build
+with the `ExpoVideo` native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
+the module too. The web never shows them.
+
+## Picking
+
+`use-compare-tries.ts` opens the phone's own picker for two videos and needs no photo permission.
+iOS hands the file over as it was filmed; the default makes a compatible copy first, which takes
+about as long as the video. With only one picked, we ask for the second.
+
+What goes wrong is said in a dialog, not a toast. On iOS the player and Compare are covers, and
+toasts draw behind them. Files that end up unused are deleted straight away, whatever failed.
+
+The climb can change while the picker is open, because someone in the crew puts up another one. The
+pair is saved either way, and we ask before opening it over the new climb.
+
+`CompareView` stays mounted while "Pick other videos" is open and only lets go of the players. A
+climber who comes back without picking any is where they were.
+
+Two tries of your own open in Ghost, because they were most likely filmed from about the same spot.
+A reel opens in Split.
+
+Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb, board,
+and each video's length, dimensions and size in bytes. Two tries match in either order. A reel matches
+only on its own side, and only a pair with that same reel: plenty of reels are exactly 15 or 30 seconds
+long. When the phone doesn't say how large a file is, it starts a new comparison.
+
+## Comparing with a reel
+
+A sheet with three steps: save the reel in Instagram (Share, then Download), pick it, pick your try.
+The two videos are picked one at a time, so we know whose is whose and can put the poster's name on
+theirs. The comparison remembers the reel's link (`other.reel`) and the poster's
+name (`other.name`), and nothing else about either.
+
+**Instagram does the download. We never do**, not on the phone and not on a server. App Review
+guideline 5.2.3 bars apps that save media from another service without its permission. Instagram has
+Download on many public reels, but not all: the poster can turn it off, and it is only in the Instagram
+app, not on its website. We can't tell which it is, so the sheet names both and blames nobody.
+
+Only Instagram reels can be compared. TikTok has a save button of its own, so it could follow.
+
+- `CompareReelHost` holds the sheet, so it is still there when the climber comes back from Instagram.
+  It wraps the whole player: the shelf goes away while another climb settles, and the crew can put one
+  up meanwhile. Where the player is a pane (an Android tablet, an unfolded iPhone Duo), turning or
+  folding the device takes the player away too, so that one wraps the tabs (`app/(tabs)/_layout.tsx`).
+- `/compare` opens once the sheet is fully gone. iOS drops a screen opened over a closing sheet.
+- "Pick other videos" on a comparison with a reel comes back to this sheet.
+- Compare is dark whatever the phone is set to, so its sheet has to be told. iOS paints a sheet's
+  background itself, and `ModalSheet` asks for a dark one inside `AlwaysDark` (`sheet-modifiers.ios.ts`).
+- An open sheet keeps the player route busy (`useReportRoutePlayerBusy`). Otherwise unfolding an iPhone
+  Duo would close the player, the sheet and the videos picked so far.
+
+## Comparing with a video posted here
+
+One tap: the phone's picker opens for your own try while the other video downloads as an MP4. Going back from
+the picker stops the download. What goes wrong with it is asked about once the picker is gone, because no
+dialog opens over it. After a failed download the picked try is kept for the next go.
+
+- The comparison remembers the video's id (`other.video`) and its climber's name (`other.name`). Compare on
+  the same video opens that pair again, as they left it.
+- A video of your own goes next to another try of yours. That pair opens in Ghost, like two picked tries.
+- The download goes into the same folder as the other videos here and follows the same rules. If its climber
+  deletes the video, the copy in your pair stays on your phone until the pair goes.
+- Compare is not offered until the video is live, and only when the server knows its length and size.
+
+## What is saved, and where
+
+- The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips,
+  lined-up moves and, for somebody else's video, their name with the reel's link or the video's id. It carries its owner, and another account on the phone never sees it.
+- The two videos are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
+  (`KEPT_WITH_VIDEOS`). Older pairs, and any the system clears, keep their moves and ask for the
+  videos again.
+- Signing out or deleting the account removes all of it, as the first step after the token is gone. That
+  also goes for a sign-out where the server turns out to have ended the session already. A session that
+  only expired removes nothing. Another account signing in removes what the one before left, and never its
+  own pairs, also when the clean-up comes late. The videos in the upload queue follow the same rule, in the
+  same place (`packages/mobile/src/lib/account-files.ts`). `VideoPostRuntime` asks for it at every sign-in
+  and start.
+- PostHog session recordings mask images but not videos, so the stage and the filmstrips sit in a
+  `PostHogMaskView`. Any new view that shows a frame needs the same.
+
+## Playing two videos
+
+`step()` in `@boardsesh/video-compare` holds the rules and returns commands. `CompareDeck` carries
+them out on two expo-video players. Things that are easy to break:
+
+- On iOS, setting the speed of a paused player starts it. Play first, then set the speed.
+- After a seek, iOS reports the old position once before the new one.
+- A new timeline stops both videos. Flipping one changes only the ghost's place, so the timeline is
+  rebuilt only when a moment changes.
+- The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
+- An Android player holds what it has read ahead in the app's Java memory: up to 138 MiB each when nobody says
+  otherwise, where many phones give the whole app 192. `limitReadAhead` (`lib/video-read-ahead.ts`) gives a video
+  on the phone 40 MiB and leaves a stream alone. `preparePlayer` calls it. A player made any other way has to call it too.
+
+## Lining up
+
+The step stays open until the climber is done, so a whole climb takes one visit. **The scrubber moves both
+videos, a strip moves only its own.** Lined-up moves have the same number on both strips and the scrubber,
+and a tap on a number goes there.
+
+- **A strip shows about five seconds, sliding under a fixed line** (`ZoomStrip`): 60 points a second, two for a
+  frame of most videos. A drag goes on from where the strip is, so a touch never moves the video by itself. It
+  comes to rest in the middle of the frame on screen, where a rounding error can't show the one before. The
+  arrows step by the length of a frame in that file, or 1/30 s when it doesn't say.
+- **Anything else that decides where a video is ends a drag or a coast** (`onStrip`, `stopStrips`), and at once
+  rather than with the next drawing. A strip that still coasts would otherwise seek away from the number that was
+  just tapped, or from the spot that was just lined up.
+- **While a finger is down, the players are in scrubbing mode** (`useLineUpHolds`), and no stills are read: both
+  want the same decoder. On Android a player in that mode can't play, so leaving the step turns it off first. On iOS a player in
+  that mode skips a seek to where the last drag took it, so the last seek of a drag comes after letting go.
+- **Stills arrive nearest the line first** and are kept as long as the player is. Every one makes a new `Map`,
+  because the React Compiler draws nothing for one that changed in place.
+- **The arrows stay beside the strip.** In a row of their own the strip would be 88 points wider, but the videos
+  would lose the height of that row.
+- **Play next to the scrubber checks the match** (`useMatchPreview`): from a second before it to a second after,
+  over and over at half speed, then back to the same frames. It has a clock of its own with one leg
+  (`buildAround`), because on the real one the faster climber stops at every move. The deck lends the players to
+  a second deck for it, so its place, speed and loop are still there afterwards. Anything that moves a video,
+  lines up or leaves the step ends it, and so does the phone stopping a video. The strips and the scrubber stand
+  still meanwhile, because "Line up here" still saves the match. The button shows stop, not pause: it doesn't
+  hold the frame it was tapped on.
+- **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
+  nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
+  because lining up is a quick repeated commit. Close and Done are in the top bar.
+- **Dragging both strips on is the next move.** One video half a second or more away and the other along with
+  it, in the same direction (`hasLeft`), starts a new move. Less, or only one video, corrects the move it was on.
+- **The newest match wins.** Climbers don't go backwards, so a move that is later in one video and earlier in
+  the other, or within `CLOSEST_MOVES` of another, can't stand next to it. `settleMove` takes the old one out.
+  We say so before the tap (never while a finger is dragging) and Undo brings it back. Refusing the new one
+  was a dead end: the older one is just as likely to be wrong.
+- **Each move is saved as it is lined up.** Done also keeps the last new match made by hand, on screen or
+  scrubbed away from to check it, then plays on from where the videos are. Lining up, removing, undoing or a
+  tap on a number drops a match that was scrubbed away from, so it can't come back uninvited. Close and Android's Back leave
+  only that out. Undo goes back one tap, and Done after it leaves out what was undone. A change to a move
+  that was already lined up counts only while it is on screen.
+- **A new spot is a guess** (`guessAt`): between two moves both climbers are the same share of the way there.
+  The clock that plays has the faster one wait at the move instead, and starting from that put the new move
+  on top of the old one.
+- **A match by hand counts for the scrubber right away** (`useLineUpCourse`), so scrubbing on without lining up
+  keeps the two together.
+- Don't lower `CLOSEST_MOVES`: older app versions drop moves that are closer when they read a pair.
+
+A phone that can't decode two videos falls back to one climber at a time, on the same clock.
+Switching climbers stays on the same move.
+
+## Ghost
+
+Each lined-up move keeps where the faded video goes (`GhostPlacement`): shares of the frame, a size
+and a turn. Between two moves it glides. If a camera moved between them, the page says the ghost can
+drift. That is a limit of placing by hand.
+
+## Events
+
+`Compare Opened` (surface, source, against a try or a climber, layout, number of moves),
+`Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
+Closed values and small counts only: no climb, climber, reel, file or length.
+
+Surface `share` is a video that another app shared, from somebody who can't post it.
+
+`Compare Reel Started` carries where the sheet was opened (`reel` or `compare`). From `reel`, set against
+`Compare Opened` from that surface (source `new` or `restored`), it says how many get through the detour
+to Instagram. Compare in the video player counts as surface `reel` too, without a `Compare Reel Started`.
+Give it a surface of its own before reading that number once climbers can watch videos here.
+
+## Not proven yet
+
+Two 4K HDR videos on a cheap Android phone. If that fails without an error from the player, the
+fallback will not start by itself.

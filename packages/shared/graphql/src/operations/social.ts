@@ -1,6 +1,5 @@
 import { gql } from 'graphql-request';
 import type {
-  PublicUserProfile,
   FollowConnection,
   UserSearchConnection,
   UnifiedSearchConnection,
@@ -30,20 +29,6 @@ export const UNFOLLOW_USER = gql`
 // ============================================
 // Follow Queries
 // ============================================
-
-export const GET_PUBLIC_PROFILE = gql`
-  query GetPublicProfile($userId: ID!) {
-    publicProfile(userId: $userId) {
-      id
-      displayName
-      avatarUrl
-      instagramUrl
-      followerCount
-      followingCount
-      isFollowedByMe
-    }
-  }
-`;
 
 export const GET_FOLLOWERS = gql`
   query GetFollowers($input: FollowListInput!) {
@@ -200,14 +185,6 @@ export type UnfollowUserMutationVariables = {
 
 export type UnfollowUserMutationResponse = {
   unfollowUser: boolean;
-};
-
-export type GetPublicProfileQueryVariables = {
-  userId: string;
-};
-
-export type GetPublicProfileQueryResponse = {
-  publicProfile: PublicUserProfile | null;
 };
 
 export type GetFollowersQueryVariables = {

@@ -170,6 +170,25 @@ describeWithDatabase('newClimbCreated push (real DB)', () => {
     });
   });
 
+  it('announces the climb under its setter name to someone in a block with the account', async () => {
+    const [blockerId, blockedId] = [PRIVATE_AUTHOR, FOLLOWER];
+    for (const pair of [
+      { blockerId, blockedId },
+      { blockerId: blockedId, blockedId: blockerId },
+    ]) {
+      await db.insert(schema.userBlocks).values(pair);
+      expect(await firstAnnouncedClimb(ctxFor(FOLLOWER), [PUBLISHED])).toMatchObject({
+        uuid: PUBLISHED,
+        setterDisplayName: SETTER_NAME,
+        setterAvatarUrl: null,
+      });
+      expect(await firstAnnouncedClimb(ctxFor(STRANGER), [PUBLISHED])).toMatchObject({
+        setterDisplayName: PRIVATE_DISPLAY,
+      });
+      await db.delete(schema.userBlocks);
+    }
+  });
+
   it('skips a climb the community hid after it was announced', async () => {
     await db.update(schema.boardClimbs).set({ isHidden: true }).where(eq(schema.boardClimbs.uuid, LATER_HIDDEN));
     expect(await firstAnnounced(ctxFor(STRANGER), [LATER_HIDDEN, PUBLISHED])).toBe(PUBLISHED);

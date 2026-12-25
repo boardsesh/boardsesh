@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import manifest from '../infra/video/wrangler.json';
-import { prepareVideoDeployment, verifyVideoDeployment } from './hosted-beta-deploy';
+import { checkSecrets, prepareVideoDeployment, verifyVideoDeployment } from './hosted-beta-deploy';
 
 const accountId = 'a'.repeat(32);
 const apiToken = 'test-cloudflare-token';
 const serviceToken = 's'.repeat(48);
+const secrets = { HOSTED_BETA_SERVICE_TOKEN: serviceToken, HOSTED_BETA_PLAYBACK_KEY: 'p'.repeat(48) };
 const api = 'https://api.cloudflare.com/client/v4';
 const account = `${api}/accounts/${accountId}`;
 const hostname = 'video.boardsesh.com';
@@ -19,7 +20,12 @@ const foreignRule = {
   deleteObjectsTransition: { condition: { type: 'Age', maxAge: 86400 } },
 };
 
-function mockCloudflare({ persistLifecycle = true, unsignedStatus = 404, videoStatus = 'missing' } = {}) {
+function mockCloudflare({
+  persistLifecycle = true,
+  unsignedStatus = 404,
+  videoStatus = 'missing',
+  playStatus = 404,
+} = {}) {
   vi.stubEnv('CLOUDFLARE_ZONE_ID', undefined);
   const responses = new Map<string, unknown>([
     [domainPath, []],
@@ -40,6 +46,9 @@ function mockCloudflare({ persistLifecycle = true, unsignedStatus = 404, videoSt
     const request = new Request(input, init);
     if (!request.url.startsWith(`${api}/`)) {
       probes.push(request);
+      if (request.method === 'GET') {
+        return new Response(null, { status: playStatus });
+      }
       if (!request.headers.has('authorization')) {
         return new Response(null, { status: unsignedStatus });
       }
@@ -135,20 +144,26 @@ describe('private video deployment', () => {
     expect(writes).toHaveLength(0);
   });
 
-  it.each(['short', ' ' + serviceToken, serviceToken + '\n'])(
-    'rejects malformed secrets before calling Cloudflare',
-    async (invalidSecret) => {
-      const { reads, probes } = mockCloudflare();
-      await expect(verifyVideoDeployment(accountId, apiToken, invalidSecret)).rejects.toThrow();
-      expect(reads).toHaveLength(0);
-      expect(probes).toHaveLength(0);
-    },
-  );
+  it.each(Object.keys(secrets))('names a missing or malformed %s before calling Cloudflare', async (name) => {
+    const { reads, probes } = mockCloudflare();
+    for (const invalid of [undefined, '', 'short', ' ' + serviceToken, serviceToken + '\n']) {
+      const environment = { ...secrets, [name]: invalid };
+      expect(() => checkSecrets(environment)).toThrow('Missing or invalid ' + name);
+      await expect(verifyVideoDeployment(accountId, apiToken, environment)).rejects.toThrow(name);
+    }
+    expect(reads).toHaveLength(0);
+    expect(probes).toHaveLength(0);
+  });
+
+  it('refuses one secret for both jobs', () => {
+    expect(checkSecrets(secrets)).toEqual({ serviceToken });
+    expect(() => checkSecrets({ ...secrets, HOSTED_BETA_PLAYBACK_KEY: serviceToken })).toThrow('have to differ');
+  });
 
   it('does not send the service token to a domain bound to another Worker', async () => {
     const { responses, probes, reads } = mockCloudflare();
     responses.set(domainPath, [{ ...workerDomain, service: 'other' }]);
-    await expect(verifyVideoDeployment(accountId, apiToken, serviceToken)).rejects.toThrow();
+    await expect(verifyVideoDeployment(accountId, apiToken, secrets)).rejects.toThrow();
     expect(reads).toContain(domainPath);
     expect(probes).toHaveLength(0);
   });
@@ -156,29 +171,39 @@ describe('private video deployment', () => {
   it('stops before sending the service token if anonymous status succeeds', async () => {
     const { responses, probes } = mockCloudflare({ unsignedStatus: 200 });
     responses.set(domainPath, [workerDomain]);
-    await expect(verifyVideoDeployment(accountId, apiToken, serviceToken)).rejects.toThrow();
+    await expect(verifyVideoDeployment(accountId, apiToken, secrets)).rejects.toThrow();
     expect(probes.map((request) => request.headers.get('authorization'))).toEqual([null]);
   });
 
   it('rejects an unexpected authenticated status even with HTTP 200', async () => {
     const { responses, probes } = mockCloudflare({ videoStatus: 'ready' });
     responses.set(domainPath, [workerDomain]);
-    await expect(verifyVideoDeployment(accountId, apiToken, serviceToken)).rejects.toThrow();
+    await expect(verifyVideoDeployment(accountId, apiToken, secrets)).rejects.toThrow();
     expect(probes).toHaveLength(2);
+  });
+
+  it('fails while the Worker has no playback key', async () => {
+    const { responses, probes } = mockCloudflare({ playStatus: 503 });
+    responses.set(domainPath, [workerDomain]);
+    await expect(verifyVideoDeployment(accountId, apiToken, secrets)).rejects.toThrow('playback link (HTTP 503)');
+    expect(probes).toHaveLength(3);
   });
 
   it('probes the deployed Worker anonymously and with the service token, without following redirects', async () => {
     const { responses, probes, writes } = mockCloudflare();
     responses.set(domainPath, [workerDomain]);
-    await verifyVideoDeployment(accountId, apiToken, serviceToken);
+    await verifyVideoDeployment(accountId, apiToken, secrets);
     expect(writes).toHaveLength(0);
-    expect(probes.map((request) => request.headers.get('authorization'))).toEqual([null, `Bearer ${serviceToken}`]);
-    for (const request of probes) {
-      const url = new URL(request.url);
-      expect(url.origin).toBe(manifest.vars.WORKER_ORIGIN);
-      expect(url.pathname).toMatch(/^\/internal\/videos\/[a-f0-9-]{36}\/status$/);
-      expect(request.method).toBe('POST');
+    const authorizations = probes.map((request) => request.headers.get('authorization'));
+    expect(authorizations).toEqual([null, `Bearer ${serviceToken}`, null]);
+    const paths = probes.map((request) => {
+      const { origin, pathname } = new URL(request.url);
+      expect(origin).toBe(manifest.vars.WORKER_ORIGIN);
       expect(request.redirect).toBe('error');
-    }
+      return `${request.method} ${pathname}`;
+    });
+    const status = expect.stringMatching(/^POST \/internal\/videos\/[a-f0-9-]{36}\/status$/);
+    const link = expect.stringMatching(/^GET \/play\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/\d{13}\/0{64}\/master\.m3u8$/);
+    expect(paths).toEqual([status, status, link]);
   });
 });

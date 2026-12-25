@@ -6,6 +6,9 @@ const { mockDbSelect } = vi.hoisted(() => ({
       // The conflict check uses LEFT JOIN (changed from INNER JOIN so beta links
       // for unsynced climbs are not silently excluded from the dedup query).
       leftJoin: () => ({ where: () => Promise.resolve([]) }),
+      // Whether an admin took the video off, asked first. Nobody did: what happens
+      // then is in beta-link-taken-off.test.ts.
+      where: () => Promise.resolve([]),
     }),
   })),
 }));
@@ -96,7 +99,7 @@ describe('validateAndEnrichBetaLinkInsert (gate)', () => {
 
     expect(result).toEqual({ action: 'insert', thumbnail: null, foreignUsername: null });
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(mockDbSelect).toHaveBeenCalledTimes(1);
+    expect(mockDbSelect).toHaveBeenCalledTimes(2);
   });
 
   it('returns insert plan for short-form TikTok URLs', async () => {
@@ -110,7 +113,7 @@ describe('validateAndEnrichBetaLinkInsert (gate)', () => {
 
     expect(result).toEqual({ action: 'insert', thumbnail: null, foreignUsername: null });
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(mockDbSelect).toHaveBeenCalledTimes(1);
+    expect(mockDbSelect).toHaveBeenCalledTimes(2);
   });
 
   it('rate-limits non-Instagram URLs too so TikTok attachments share the per-user write budget', async () => {

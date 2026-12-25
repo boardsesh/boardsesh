@@ -30,6 +30,18 @@ export function localWranglerConfig(
 }
 
 /**
+ * The two secrets that the Worker and the backend share, as lines of an env file.
+ * Keeps the ones it is given, so clips and links made earlier stay valid.
+ */
+export function localSecrets(existing: string, create: () => string): string {
+  const lines = ['HOSTED_BETA_SERVICE_TOKEN', 'HOSTED_BETA_PLAYBACK_KEY'].map((name) => {
+    const kept = new RegExp(`^${name}=\\S{32,}$`, 'm').exec(existing);
+    return kept ? kept[0] : `${name}=${create()}`;
+  });
+  return `${lines.join('\n')}\n`;
+}
+
+/**
  * Wrangler points the container's DNS at public resolvers, so a private
  * `*.ts.net` name does not resolve there. Add it to /etc/hosts as root, then
  * drop back to the user the production image runs as.

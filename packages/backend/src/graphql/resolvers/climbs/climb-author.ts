@@ -1,6 +1,7 @@
-import { and, inArray } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import {
+  notBlockedCondition,
   publicClimbCondition,
   sprayClimbVisibilityCondition,
   userActivityVisibilityCondition,
@@ -12,7 +13,7 @@ type AuthorClaim = { climbUuid: string | null; claimedAuthorId: string | null };
 type Resolution = {
   /**
    * Published, listed climbs in the batch the viewer may read, by uuid: the
-   * author their own row names (null for none).
+   * author their own row names (null for none, or for one in a block with the viewer).
    */
   publicAuthors: Map<string, string | null>;
   /** Claimed authors this viewer may see under the account rule, for the claims no public row settled. */
@@ -32,7 +33,7 @@ const pendingByViewer = new Map<string | null, Batch>();
  * One batch's answers.
  *
  * First the climbs: a published, listed climb names the account in its own
- * `user_id`, for everyone. Read from the row, never from the parent, which can
+ * `user_id`, for everyone but a viewer in a block with that account. Read from the row, never from the parent, which can
  * omit the field (`userClimbs`, `setterClimbsFull`) or be a `ClimbInput` a
  * session member sent back through the queue. A climb on a spray wall the
  * viewer may not read is not public to them: the wall's rule still applies to
@@ -49,7 +50,12 @@ async function resolveClaims(claims: AuthorClaim[], viewerId: string | null): Pr
   const climbUuids = [...new Set(claims.flatMap((claim) => (claim.climbUuid ? [claim.climbUuid] : [])))];
   if (climbUuids.length > 0) {
     const publicClimbs = await db
-      .select({ uuid: schema.boardClimbs.uuid, userId: schema.boardClimbs.userId })
+      .select({
+        uuid: schema.boardClimbs.uuid,
+        userId: sql<
+          string | null
+        >`CASE WHEN ${notBlockedCondition(schema.boardClimbs.userId, viewerId)} THEN ${schema.boardClimbs.userId} END`,
+      })
       .from(schema.boardClimbs)
       .where(
         and(
@@ -115,7 +121,9 @@ function resolvedClaims(claim: AuthorClaim, viewerId: string | null): Promise<Re
  * privacy: the same id travels in the board sync behind every offline download.
  * So for such a climb everyone gets the `user_id` on its own row, signed in or
  * not, whatever the parent carried: a producer that never selected the field
- * gets it filled, and a stale or forged claim gets the real author.
+ * gets it filled, and a stale or forged claim gets the real author. The one
+ * exception is a block: the climb stays, and who set it leads nowhere
+ * (docs/product/blocking.md).
  *
  * Anything else keeps the account rule on the parent's claim. An unlisted
  * climb opened by its link, a draft riding a session queue, or a parent whose

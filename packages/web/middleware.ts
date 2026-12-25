@@ -1,5 +1,6 @@
 // middleware.ts
 import { NextResponse, type NextRequest } from 'next/server';
+import { referralLanding } from './app/lib/referral-landing';
 import { SUPPORTED_BOARDS } from './app/lib/board-data';
 import {
   isClimbViewRequest,
@@ -119,6 +120,11 @@ function routeRequest(request: NextRequest) {
       status: 403,
       headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
     });
+  }
+
+  const invitation = referralLanding(request);
+  if (invitation) {
+    return invitation;
   }
 
   // Block PHP requests

@@ -583,7 +583,8 @@
       },
       "edit": {
         "sections": "Modifier les sections",
-        "description": "Choisis ce qu'affiche ton profil, et dans quel ordre."
+        "description": "Choisis ce qu'affiche ton profil, et dans quel ordre.",
+        "footnote": "Masquer une section ne change que ce que tu vois."
       },
       "detail": {
         "emptyTitle": "Rien ici pour l'instant",

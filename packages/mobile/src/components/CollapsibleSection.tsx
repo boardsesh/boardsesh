@@ -63,6 +63,8 @@ type CollapsibleSectionProps = {
    *  `defaultExpanded` is then only the first-ever state before the user touches
    *  the section. Omit to keep the section's state ephemeral. */
   persistKey?: string;
+  /** Stays in view under the header while the section is folded, and ends the section while it is open. */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -81,6 +83,7 @@ export function CollapsibleSection({
   onExpandedChange,
   onToggle,
   persistKey,
+  footer,
   children,
 }: CollapsibleSectionProps) {
   const { systemColors } = useTheme();
@@ -101,6 +104,7 @@ export function CollapsibleSection({
           {headerAction}
         </View>
         <View style={styles.content}>{children}</View>
+        {footer}
       </View>
     );
   }
@@ -120,6 +124,7 @@ export function CollapsibleSection({
       onExpandedChange={onExpandedChange}
       onToggle={onToggle}
       persistKey={persistKey}
+      footer={footer}
     >
       {children}
     </CollapsibleSectionInternal>
@@ -140,6 +145,7 @@ function CollapsibleSectionInternal({
   onExpandedChange,
   onToggle,
   persistKey,
+  footer,
   children,
 }: {
   title: string;
@@ -158,6 +164,7 @@ function CollapsibleSectionInternal({
   onExpandedChange?: (expanded: boolean) => void;
   onToggle?: (expanded: boolean) => void;
   persistKey?: string;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const { systemColors } = useTheme();
@@ -301,6 +308,7 @@ function CollapsibleSectionInternal({
       {/* Plain View, not a FadeIn/FadeOut Animated.View: inside a FlashList header
           the iOS entering animation settles at ~0 height and paints the body blank. */}
       {expanded && <View style={styles.content}>{children}</View>}
+      {footer}
     </View>
   );
 }

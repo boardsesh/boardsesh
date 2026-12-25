@@ -1,3 +1,156 @@
+type ReferralCounts {
+  signup: Int!
+  activation: Int
+  retention: Int
+  contributors: Int
+}
+type ReferralRule {
+  id: ID!
+  target: String!
+  threshold: Int!
+  repeats: Int!
+  amountCents: Int!
+}
+input ReferralRuleInput {
+  target: String!
+  threshold: Int!
+  repeats: Int!
+  amountCents: Int!
+}
+type ReferralBonus {
+  id: ID!
+  ruleId: ID!
+  occurrence: Int!
+  amountCents: Int!
+  status: String!
+  reason: String
+  paidAt: String
+  reference: String
+}
+input ReferralReviewInput {
+  bonusId: ID!
+  status: String!
+  reason: String
+  paidAt: String
+  reference: String
+}
+type ReferralDeal {
+  id: ID!
+  userId: ID!
+  instagram: String!
+  name: String!
+  startsAt: String!
+  endsAt: String!
+  status: String!
+  currency: String!
+  budgetCents: Int!
+  counts: ReferralCounts!
+  rules: [ReferralRule!]!
+  bonuses: [ReferralBonus!]!
+  needsReview: Int!
+}
+input ReferralDealInput {
+  userId: ID!
+  instagram: String!
+  shortName: String
+  startsAt: String!
+  currency: String!
+  budgetCents: Int!
+  rules: [ReferralRuleInput!]!
+  applePageId: String
+}
+type ReferralDashboard {
+  name: String!
+  username: String
+  counts: ReferralCounts!
+  reminders: Boolean!
+  celebrations: Boolean!
+  deals: [ReferralDeal!]!
+  "Whether contributor points are on: show the Community builder bar and its footnote."
+  contributorPoints: Boolean!
+}
+type ReferralCreator {
+  instagram: String!
+  name: String!
+}
+type ReferralAccount {
+  userId: ID!
+  email: String!
+  displayName: String
+  name: String
+}
+type ReferralEligibility {
+  canClaim: Boolean!
+  deadline: String!
+  dismissed: Boolean!
+}
+type AdminReferralClaim {
+  userId: ID!
+  signedUpAt: String!
+  activatedAt: String
+  retainedAt: String
+  needsReview: Boolean!
+  excluded: Boolean!
+}
+"One invite for the admin points veto. Points only: cash is untouched."
+type AdminReferralInvite {
+  referredUserId: ID!
+  signedUpAt: String!
+  "UTC signup month, YYYY-MM: the invite's points cohort."
+  cohortMonth: String!
+  dealAttributed: Boolean!
+  activated: Boolean!
+  retained: Boolean!
+  needsReview: Boolean!
+  excluded: Boolean!
+  "An admin veto is in force on either invite kind."
+  vetoed: Boolean!
+  "Points the inviter holds for this invite now."
+  livePoints: Int!
+}
+"Lasting points blocks on one inviter. They cover invites made after them too."
+type AdminReferralInviteBlocks {
+  "Every invite of this account, now and later, earns no points."
+  allInvites: Boolean!
+  "UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points."
+  months: [String!]!
+}
+"One veto or restore of one invite kind, from the append-only audit."
+type AdminReferralInviteEvent {
+  kind: String!
+  "vetoed or restored"
+  action: String!
+  reason: String!
+  adminId: ID!
+  createdAt: String!
+}
+extend type Query {
+  adminReferralClaims(dealId: ID!): [AdminReferralClaim!]!
+  adminReferralInvites(inviterId: ID!): [AdminReferralInvite!]!
+  adminReferralInviteEvents(referredUserId: ID!): [AdminReferralInviteEvent!]!
+  adminReferralInviteBlocks(inviterId: ID!): AdminReferralInviteBlocks!
+  referralDashboard: ReferralDashboard!
+  referralEligibility: ReferralEligibility!
+  searchReferralCreators(query: String!): [ReferralCreator!]!
+  adminReferralAccounts(query: String!): [ReferralAccount!]!
+  adminReferralDeals: [ReferralDeal!]!
+}
+extend type Mutation {
+  setReferralExclusion(dealId: ID!, userId: ID!, excluded: Boolean!, reason: String!): Boolean!
+  "Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched."
+  setReferralInvitePoints(referredUserId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
+  "The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed."
+  setReferralCohortPoints(inviterId: ID!, month: String!, earnsPoints: Boolean!, reason: String!): Int!
+  "Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched."
+  setReferralInviterPoints(inviterId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
+  claimReferral(name: String): Boolean!
+  claimReferralUsername(name: String!): String!
+  setReferralAlerts(reminders: Boolean!, celebrations: Boolean!): Boolean!
+  createReferralDeal(input: ReferralDealInput!): ID!
+  endReferralDeal(id: ID!): Boolean!
+  reviewReferralBonus(input: ReferralReviewInput!): Boolean!
+}
+
 input OfflineWriteReleaseInput {
   applicationId: String
   platform: String!
@@ -1740,6 +1893,104 @@ input RemoveFavoriteInput {
   climbUuid: String!
   "Legacy storage hint; ignored for favorite identity. Kept for shipped clients."
   angle: Int
+}
+
+# ============================================
+# Climb Later Types
+# ============================================
+
+"""
+Input for saving a climb to climb later (idempotent, sync-safe). One save per
+climb: angle and mirror say how it was seen, and are not part of its identity.
+"""
+input AddClimbLaterInput {
+  "Board type of the climb"
+  boardType: String!
+  "Climb UUID to save"
+  climbUuid: String!
+  "The wall angle the climb was seen at, when known"
+  angle: Int
+  "Whether the climb was seen mirrored. Defaults to false."
+  isMirror: Boolean
+  """
+  When the climber saved it, ISO-8601. Sent by a queued offline save, so a send
+  logged since then still takes the climb off. A time in the future counts as
+  now, and one before 2016 is refused. Omitted means now.
+  """
+  savedAt: String
+}
+
+"""
+Input for taking a climb off the Climb later list (idempotent, sync-safe).
+"""
+input RemoveClimbLaterInput {
+  "Board type of the climb"
+  boardType: String!
+  "Climb UUID to remove. Every duplicate of the climb goes with it."
+  climbUuid: String!
+  """
+  The savedAt of the save being removed, ISO-8601: what was read from the list,
+  not the time of the tap. A save made later, on another phone, then stays.
+  Omitted removes the climb whenever it was saved.
+  """
+  savedAt: String
+}
+
+"""
+A climb on the caller's Climb later list.
+"""
+type ClimbLaterEntry {
+  "Board type of the climb"
+  boardType: String!
+  "Climb UUID. The canonical climb's, when the saved one is a duplicate of it."
+  climbUuid: String!
+  "The wall angle it was saved at, when known"
+  angle: Int
+  "Whether it was saved mirrored"
+  isMirror: Boolean!
+  "When it was last saved, ISO-8601"
+  savedAt: String!
+}
+
+extend type Query {
+  """
+  The climbs on the caller's own Climb later list, newest save first. Every
+  save is returned: a climber can hold at most 5,000. A climb they flashed or
+  sent after saving it, at any angle, is left out, and so is one they can no
+  longer read. Requires authentication.
+  """
+  myClimbLater: [ClimbLaterEntry!]!
+
+  """
+  Offline sync pull: the authenticated user's Climb later saves changed since
+  the cursor, those of climbs sent since included. Same shape as syncFavorites.
+  """
+  syncClimbLater(cursor: SyncCursorInput, limit: Int! = 500): SyncResult!
+}
+
+extend type Mutation {
+  """
+  Save a climb to climb later. Idempotent, so the offline mutation queue can
+  safely retry: a climb already saved takes the angle, mirror and savedAt of
+  the latest save, and an older save arriving late changes nothing. A climber
+  with 5,000 saves is refused a new climb with CLIMB_LATER_FULL, and can still
+  save one of those again. Always returns true. At most 120 a minute.
+  """
+  addClimbLater(input: AddClimbLaterInput!): Boolean!
+
+  """
+  Take a climb off the Climb later list. Idempotent: a climb that is not on it
+  is a no-op. Always returns true. At most 120 a minute.
+  """
+  removeClimbLater(input: RemoveClimbLaterInput!): Boolean!
+
+  """
+  Take every climb saved at or before savedBefore (ISO-8601) off the Climb
+  later list, on every board. A climb saved after the climber looked at the
+  list stays. Returns how many saves were removed, including those of climbs
+  sent since. At most 10 a minute.
+  """
+  clearClimbLater(savedBefore: String!): Int!
 }
 
 extend type Query {
@@ -3960,7 +4211,7 @@ playlistId, or a logbook smart list with smartType and userId.
 input PlaylistSettersInput {
   "User playlist ID. Omit for a smart list."
   playlistId: ID
-  "Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS or LIKED_CLIMBS. A recommendation is rejected."
+  "Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS, LIKED_CLIMBS or the caller's own CLIMB_LATER. A recommendation is rejected."
   smartType: SmartPlaylistType
   "Whose smart list, with smartType"
   userId: ID
@@ -4284,6 +4535,9 @@ Logbook-derived:
 - MOST_REPEATED: climbs the user has logged the most attempts on
 - PROJECTS: climbs with the most attempts that have never been sent
 - LIKED_CLIMBS: climbs the user has favourited
+- CLIMB_LATER: climbs the user saved for later and has not flashed or sent
+  since. Private to that user: anyone else gets an empty list. It is never in
+  mySmartPlaylistCounts, since apps from before it cannot read the value.
 
 Recommendations (ranked within climbs that fit the user's biggest board,
 excluding ones they've already sent):
@@ -4298,6 +4552,7 @@ enum SmartPlaylistType {
   PROJECTS
   LIKED_CLIMBS
   CREATED_CLIMBS
+  CLIMB_LATER
   RECOMMENDED_CROWD_FAVORITES
   RECOMMENDED_HIDDEN_GEMS
   RECOMMENDED_AT_LEVEL
@@ -4364,14 +4619,15 @@ input GetSmartPlaylistInput {
   activeSetIds: String
   """
   Sort and filters, on the logbook lists only (FIVE_STARS, MOST_REPEATED,
-  PROJECTS, LIKED_CLIMBS). The RECOMMENDED_* lists are already ranked for the
+  PROJECTS, LIKED_CLIMBS, CLIMB_LATER). The RECOMMENDED_* lists are already ranked for the
   climber and reject a view with BAD_USER_INPUT. Omitted means the list's own
   order with no filter. The position sort is the list's own order: latest
-  five-star climb first, most attempts first, or most recently liked first.
-  added is when the climb entered the list where the list records it (the like,
-  on LIKED_CLIMBS), and the list's own order elsewhere. Grades and stats read
-  the angle each row displays: activeAngle on activeBoardName's board type,
-  else the most-ascended angle (the lower angle on a tie).
+  five-star climb first, most attempts first, or most recently liked or saved
+  first. added is when the climb entered the list where the list records it (the
+  like on LIKED_CLIMBS, the save on CLIMB_LATER), and the list's own order
+  elsewhere. Grades and stats read the angle each row displays: activeAngle on
+  activeBoardName's board type, else the angle the climb was saved at on
+  CLIMB_LATER, else the most-ascended angle (the lower angle on a tie).
   """
   view: PlaylistClimbViewInput
   "Page number"
@@ -6654,6 +6910,7 @@ enum NotificationType {
   logbook_import_arrived
   # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
   year_recap_ready
+  referral_milestone
 }
 
 """
@@ -8146,6 +8403,608 @@ extend type Mutation {
   resumeHostedBetaUpload(id: ID!): HostedBetaUpload!
   finishHostedBetaUpload(id: ID!, etags: [String!]!): Boolean!
   deleteHostedBetaVideo(id: ID!): Boolean!
+}
+
+enum ClimbVideoState {
+  "Parts of the file are still missing."
+  UPLOADING
+  "All of the file is there and is being prepared."
+  PROCESSING
+  "Ready to watch."
+  READY
+  FAILED
+  "Deleted. This id never comes back."
+  REMOVED
+}
+
+"Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault."
+enum ClimbVideoFailure {
+  TOO_LONG
+  TOO_LARGE
+  UNREADABLE
+  NO_VIDEO
+  TIMEOUT
+  EXPIRED
+  INTERNAL
+}
+
+"What this viewer can do with beta videos right now. Signed out, only watching can be open."
+type ClimbVideoAccess {
+  "Posting is open to this climber. They may still have to accept the rules first."
+  canPost: Boolean!
+  canWatch: Boolean!
+  "Whether they accepted the rules for videos that count now."
+  rulesAccepted: Boolean!
+  "The version that counts now. Send it with acceptClimbVideoRules."
+  rulesVersion: Int!
+}
+
+"""
+A video and where it goes. Times are milliseconds on the clip's own clock. The
+part that is kept can be 60 seconds, measured generously as 61.
+"""
+input PostClimbVideoInput {
+  "Made by the phone: a lower-case UUID. The same id with the same input is the same video."
+  id: ID!
+  boardName: String!
+  climbUuid: String!
+  angle: Int!
+  isMirror: Boolean!
+  "Size of the file the phone will send."
+  bytes: Int!
+  "Null is the start of the clip."
+  trimStartMs: Int
+  "Null is the end of the clip."
+  trimEndMs: Int
+  muted: Boolean!
+  "The picture for the cover. Null lets the server choose."
+  coverAtMs: Int
+  """
+  The board in the video. One that does not fit the climb, or that this climber may
+  not use, is saved as none. It is not a part of which video this is: only the first
+  request saves it, and setClimbVideoBoard changes it.
+  """
+  boardUuid: ID
+}
+
+"Where the parts go. The links work for a day and give access, so never save them."
+type ClimbVideoUpload {
+  id: ID!
+  state: ClimbVideoState!
+  "Null unless FAILED."
+  failure: ClimbVideoFailure
+  "Bytes in every part but the last."
+  partSize: Int!
+  "One link per part, in order. Empty once nothing is left to send."
+  urls: [String!]!
+  "Numbers of the parts that arrived, counted from 1."
+  uploadedParts: [Int!]!
+}
+
+type ClimbVideoClimber {
+  id: ID!
+  displayName: String
+  avatarUrl: String
+}
+
+"Who gets to see the name of a board on a video. Everybody else sees no more than the type of board."
+enum ClimbVideoBoardViewers {
+  EVERYONE
+  "Climbers with access to the board, such as its followers or those it was shared with."
+  WITH_ACCESS
+  NOBODY
+}
+
+"The board in a video, for a viewer who may know."
+type ClimbVideoBoard {
+  uuid: ID!
+  name: String!
+  "Null when nobody but the climber sees the name."
+  gymUuid: ID
+  gymName: String
+  "Who else sees this name. For the climber: null on somebody else's video."
+  seenBy: ClimbVideoBoardViewers
+}
+
+"What a climber can pick from for a video of one climb."
+type ClimbVideoBoardChoices {
+  """
+  Boards that fit the climb: their own and those they follow, the last used first.
+  Also what they logged it on, and those of alsoBoardUuids that they may use.
+  """
+  boards: [ClimbVideoBoard!]!
+  "The one of their newest log of this climb in the past week. Null when that log has no board."
+  loggedOnUuid: ID
+}
+
+"A beta video on a climb. Only its own climber ever sees one that is not READY."
+type ClimbVideo {
+  id: ID!
+  boardName: String!
+  climbUuid: String!
+  "Null when the viewer can't open the climb, such as an own video on a wall that is private now."
+  climbName: String
+  "The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb."
+  difficulty: String
+  angle: Int!
+  isMirror: Boolean!
+  state: ClimbVideoState!
+  "Null unless FAILED."
+  failure: ClimbVideoFailure
+  isMine: Boolean!
+  climber: ClimbVideoClimber!
+  postedAt: String!
+  "The part that was kept, once the video is READY. So are the sizes, which are of the largest file."
+  durationMs: Int
+  width: Int
+  height: Int
+  hasAudio: Boolean
+  "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
+  posterUrl: String
+  "Where it was filmed. Null when nobody said, or when this viewer may not know."
+  board: ClimbVideoBoard
+  """
+  Only ever true on your own: it names a board that you can't open any more, and others
+  may still see that name. board is null then. setClimbVideoBoard takes it off.
+  """
+  namesLostBoard: Boolean!
+}
+
+"Links to one video. They give access until they end, so never save or share them."
+type ClimbVideoPlayback {
+  "For watching. Adapts to the connection."
+  hlsUrl: String!
+  "One file in the largest size up to 1080, for saving or for playing two videos side by side."
+  mp4Url: String!
+  posterUrl: String!
+  "At least an hour from now. Ask again after it. A video that is deleted or taken down ends its links sooner."
+  expiresAt: String!
+}
+
+extend type Query {
+  climbVideoAccess: ClimbVideoAccess!
+  "Videos on a climb: your own that are not ready first, then the newest. At most 50."
+  climbVideos(boardName: String!, climbUuid: String!): [ClimbVideo!]!
+  "A climber's videos in the same order. 50 at a time, at most 100."
+  userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
+  "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
+  climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+  "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
+  climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
+}
+
+extend type Mutation {
+  """
+  Post a video to a climb, or ask how that is going. Send the same input again to
+  get fresh links and the parts that are there. The server finishes the video by
+  itself once the last part arrives. A new video fails with CLIMB_VIDEO_RULES until
+  the climber accepted the rules: show them, then send the same input again.
+  """
+  postClimbVideo(input: PostClimbVideoInput!): ClimbVideoUpload!
+  """
+  The climber read the rules for videos and agrees. Once per version, and true
+  again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
+  counts now: ask climbVideoAccess again.
+  """
+  acceptClimbVideoRules(version: Int!): Boolean!
+  "Delete your video for good. Also true when there is nothing to delete."
+  deleteClimbVideo(id: ID!): Boolean!
+  "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
+  setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+}
+
+"""
+What is wrong with a video. The first three hide it for everyone until an admin
+has looked. All of them hide it from the reporter for good.
+"""
+enum ClimbVideoReportReason {
+  "The reporter is in it and didn't agree."
+  DID_NOT_AGREE
+  "Nudity, hate or abuse."
+  ABUSE
+  "Shows a child or private details."
+  CHILD_OR_PRIVATE
+  "Somebody else's video."
+  NOT_THEIRS
+  "The wrong climb, or not climbing."
+  NOT_THE_CLIMB
+  "Something else. Needs a note."
+  OTHER
+}
+
+"Why nobody else sees a video."
+enum ClimbVideoRemovedReason {
+  "Hidden for now, while we check a report. What the report says stays with us."
+  CHECKING
+  DID_NOT_AGREE
+  ABUSE
+  CHILD_OR_PRIVATE
+  NOT_THEIRS
+  NOT_THE_CLIMB
+  OTHER
+  "The owner of the Spraywall took it off their wall."
+  WALL_OWNER
+}
+
+"Whether the climber can ask us to look again at a video that is taken down."
+enum ClimbVideoAppeal {
+  AVAILABLE
+  "They asked, and we haven't answered. Nothing is deleted until we have."
+  WAITING
+  "We looked again and it stays down. There is no second time."
+  DECLINED
+}
+
+extend type ClimbVideo {
+  """
+  Set when nobody else sees the video any more. It is still READY, and its
+  climber can still play and save it. Null for everybody but its climber, and
+  in the admins' queue.
+  """
+  removedReason: ClimbVideoRemovedReason
+  """
+  When the files of a video that is taken down are deleted. Null while we check a
+  report and while an appeal waits.
+  """
+  removedUntil: String
+  "Null unless the video is taken down. Also null when the wall's owner took it off."
+  appeal: ClimbVideoAppeal
+}
+
+extend type ClimbVideoAccess {
+  "An admin stopped this climber posting. canPost is false too."
+  postingStopped: Boolean!
+}
+
+enum ClimbVideoDecision {
+  TAKE_DOWN
+  LEAVE_UP
+}
+
+"One climber's report. For admins."
+type ClimbVideoReport {
+  id: ID!
+  reason: ClimbVideoReportReason!
+  note: String
+  "Null when the reporter deleted their account."
+  reporter: ClimbVideoClimber
+  "This report hid the video from everyone at once."
+  hidVideo: Boolean!
+  createdAt: String!
+  "Null while the report waits."
+  outcome: ClimbVideoDecision
+  resolvedAt: String
+}
+
+"A video that waits for an admin, because of a report or because its climber asked for another look."
+type ClimbVideoReviewItem {
+  "Its cover and playback work here also when it is hidden. removedReason is null when it is up."
+  video: ClimbVideo!
+  "Links that give access until they end, so never save or share them. Null while links can't be made."
+  playback: ClimbVideoPlayback
+  "Pass this with the decision. It goes up with every report, appeal and decision."
+  revision: Int!
+  "The first report or appeal that nobody has answered yet."
+  waitingSince: String!
+  "The ones that wait first, then the newest. At most 50."
+  reports: [ClimbVideoReport!]!
+  "How many climbers wait for an answer. 0 for an appeal alone."
+  waitingReports: Int!
+  "What the climber wrote with an appeal that waits. Their video.appeal is WAITING, also without a note."
+  appealNote: String
+  "An admin stopped this climber posting."
+  postingStopped: Boolean!
+}
+
+type ClimbVideoReviewPage {
+  items: [ClimbVideoReviewItem!]!
+  "For the next page. Null on the last one."
+  nextCursor: String
+  "Everything that waits, on all pages."
+  totalCount: Int!
+}
+
+type ClimbVideoPostingStop {
+  climber: ClimbVideoClimber!
+  stoppedAt: String!
+}
+
+enum ClimbVideoReportOutcome {
+  TAKEN_DOWN
+  LEFT_UP
+  "The video was gone before anybody decided: its climber or the wall's owner took it away."
+  GONE
+}
+
+"What a climb_video_* notification is about. The climb is in the notification itself."
+type ClimbVideoNotice {
+  "Find the video with climbVideos on the climb of the notification. It can be gone by now."
+  videoId: ID!
+  "For the climber who posted. As it was then, so ask for the video to see how it is now."
+  removedReason: ClimbVideoRemovedReason
+  "For somebody who reported it."
+  reportOutcome: ClimbVideoReportOutcome
+}
+
+# Here and not with the others, because the app has no words for them until #9077.
+# Its test wants words for every type in the main list, so move them there with that.
+extend enum NotificationType {
+  "To the climber: hidden for now, while we check a report."
+  climb_video_hidden
+  "To the climber: taken down, with the reason. Also when the wall's owner did it."
+  climb_video_taken_down
+  "To the climber: we looked again, and it stays down."
+  climb_video_stays_down
+  "To the climber: we looked, and it is up again."
+  climb_video_restored
+  "To everyone who reported it: what came of it."
+  climb_video_report_resolved
+}
+
+extend type Notification {
+  climbVideoNotice: ClimbVideoNotice
+}
+
+extend type GroupedNotification {
+  climbVideoNotice: ClimbVideoNotice
+}
+
+extend type Query {
+  "For admins. The longest waiting first, 20 at a time, at most 50."
+  climbVideoReports(limit: Int, cursor: String): ClimbVideoReviewPage!
+  "For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100."
+  climbVideoPostingStops(limit: Int, offset: Int): [ClimbVideoPostingStop!]!
+}
+
+extend type Mutation {
+  """
+  Report a video. It leaves the reporter's sight at once. Reporting it again
+  changes nothing and is true as well. CLIMB_VIDEO_UNAVAILABLE for one they can't
+  see, CLIMB_VIDEO_OWN for their own. A note has at most 500 characters, and at
+  least 10 for OTHER.
+  """
+  reportClimbVideo(id: ID!, reason: ClimbVideoReportReason!, note: String): Boolean!
+  """
+  For admins. Answers every report and the appeal that wait for this video.
+  CLIMB_VIDEO_REVIEW_CHANGED when something came in since the revision, or when
+  another admin was first: load the queue again. reason is what the climber is
+  told, for TAKE_DOWN. Without it that is the gravest of the reports.
+  """
+  resolveClimbVideoReports(
+    id: ID!
+    decision: ClimbVideoDecision!
+    revision: Int!
+    reason: ClimbVideoReportReason
+  ): Boolean!
+  "For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up."
+  setClimbVideoPosting(userId: ID!, allowed: Boolean!): Boolean!
+  """
+  Ask us to look again at your video that is taken down. Works once. Asking again
+  while we haven't answered changes nothing. CLIMB_VIDEO_APPEAL_CLOSED otherwise.
+  The note is optional, at most 500 characters.
+  """
+  appealClimbVideo(id: ID!, note: String): Boolean!
+  "Take somebody's video off your Spraywall for good. Also true when it is off already."
+  removeClimbVideoFromWall(id: ID!): Boolean!
+}
+
+"What is wrong with a climber, the gravest first."
+enum ClimberReportReason {
+  "A name or a picture that isn't OK."
+  NAME_OR_PICTURE
+  "Bullying or threats."
+  BULLYING
+  "Pretending to be somebody else."
+  PRETENDING
+  "Something else. Needs a note."
+  OTHER
+}
+
+enum ClimberReportDecision {
+  NOTHING_TO_DO
+  "Needs a note about what was done. Nothing else keeps that."
+  DEALT_WITH
+}
+
+"One climber's report of another. For admins."
+type ClimberReport {
+  id: ID!
+  reason: ClimberReportReason!
+  note: String
+  "Null when the reporter deleted their account."
+  reporter: ClimbVideoClimber
+  "The name the reporter saw. Null when it is still the same, or when there was none."
+  nameThen: String
+  "The climber has another picture since, or none any more. The old one is not kept."
+  pictureChanged: Boolean!
+  createdAt: String!
+  "Null while the report waits."
+  outcome: ClimberReportDecision
+  "What an admin did about it. Only admins read it."
+  adminNote: String
+  resolvedAt: String
+}
+
+"A climber with a report that waits for an admin."
+type ClimberReviewItem {
+  climber: ClimbVideoClimber!
+  "At most 50. First the ones that wait, oldest first, then the newest answered."
+  reports: [ClimberReport!]!
+  "How many reports wait for an answer. Can be more than the 50 in here."
+  waitingReports: Int!
+  "The first report that nobody has answered yet."
+  waitingSince: String!
+  "The last report in here that waits. Pass this with the decision."
+  upTo: ID!
+  "An admin stopped this climber posting videos."
+  postingStopped: Boolean!
+}
+
+type ClimberReviewPage {
+  items: [ClimberReviewItem!]!
+  "For the next page. Null on the last one."
+  nextCursor: String
+  "Every climber who waits, on all pages."
+  totalCount: Int!
+}
+
+extend type Query {
+  """
+  For admins. The longest waiting first, 20 at a time, at most 50. Never the admin
+  who asks: a report about them waits for another one.
+  """
+  climberReports(limit: Int, cursor: String): ClimberReviewPage!
+}
+
+extend type Mutation {
+  """
+  Report a climber. Only admins learn of it, and nothing changes for anybody.
+  While a report of theirs waits, another one changes nothing and is true as well.
+  BAD_USER_INPUT for yourself, NOT_FOUND for an account whose profile the caller
+  cannot open. A note has at most 500 characters, and at least 10 for OTHER.
+  """
+  reportClimber(userId: ID!, reason: ClimberReportReason!, note: String): Boolean!
+  """
+  For admins. Answers the reports about this climber that wait, up to the one the
+  admin saw last. Later ones keep waiting, and so does the climber then.
+  CLIMBER_REPORTS_CHANGED when none of them waits any more: load the queue again.
+  DEALT_WITH needs a note, at most 500 characters.
+  """
+  resolveClimberReports(climberId: ID!, decision: ClimberReportDecision!, upTo: ID!, note: String): Boolean!
+}
+
+"""
+What is wrong with a link, the gravest first. Any of them takes it out of the
+reporter's sight for good. NOT_THE_CLIMB is about that one climb, the others are
+about the video on every climb.
+"""
+enum BetaLinkReportReason {
+  "The reporter is in it and didn't agree."
+  DID_NOT_AGREE
+  "Nudity, hate or abuse."
+  ABUSE
+  "Shows a child or private details."
+  CHILD_OR_PRIVATE
+  "Spam or ads."
+  SPAM
+  "The wrong climb, or not climbing."
+  NOT_THE_CLIMB
+  "Something else. Needs a note."
+  OTHER
+}
+
+enum BetaLinkDecision {
+  "Off the climb for NOT_THE_CLIMB, off every climb for any other reason. It stays off."
+  TAKE_OFF
+  LEAVE_ON
+}
+
+input ReportBetaLinkInput {
+  boardType: String!
+  "The one in the BetaLink itself. The climb on screen can have another."
+  climbUuid: String!
+  "Any spelling of the address will do, such as the one in the BetaLink."
+  link: String!
+  reason: BetaLinkReportReason!
+  "At most 500 characters, and at least 10 for OTHER."
+  note: String
+}
+
+"One climber's report of a link. For admins."
+type BetaLinkReport {
+  id: ID!
+  reason: BetaLinkReportReason!
+  note: String
+  "Null when the reporter deleted their account."
+  reporter: ClimbVideoClimber
+  createdAt: String!
+  "What came of it. Null while the report waits."
+  outcome: BetaLinkDecision
+  resolvedAt: String
+}
+
+"A video on one climb, with a report that waits for an admin."
+type BetaLinkReviewItem {
+  "For lists only. It changes once the oldest report has its answer."
+  id: ID!
+  boardType: String!
+  climbUuid: String!
+  "Null when the climb is gone."
+  climbName: String
+  "Opens the video on Instagram or TikTok."
+  link: String!
+  thumbnail: String
+  "The name on Instagram or TikTok. Often not who added the link."
+  postedBy: String
+  "Null when the link came with the board's own list, or when that account is gone."
+  addedBy: ClimbVideoClimber
+  "False when the link went from the climb since, or is off already. It can still be kept off."
+  isOnClimb: Boolean!
+  "At most 50. First the ones that wait, oldest first, then the newest answered."
+  reports: [BetaLinkReport!]!
+  "How many reports wait for an answer. Can be more than the 50 in here."
+  waitingReports: Int!
+  "The first report that nobody has answered yet."
+  waitingSince: String!
+  "The last report in here that waits. Pass this with the decision."
+  upTo: ID!
+}
+
+type BetaLinkReviewPage {
+  items: [BetaLinkReviewItem!]!
+  "For the next page. Null on the last one."
+  nextCursor: String
+  "Every video and climb that waits, on all pages."
+  totalCount: Int!
+}
+
+input ResolveBetaLinkReportsInput {
+  boardType: String!
+  climbUuid: String!
+  link: String!
+  decision: BetaLinkDecision!
+  upTo: ID!
+  "For TAKE_OFF. Left out, it is the gravest of the reports that the admin saw."
+  reason: BetaLinkReportReason
+}
+
+extend type Query {
+  "For admins. The longest waiting first, 20 at a time, at most 50."
+  betaLinkReports(limit: Int, cursor: String): BetaLinkReviewPage!
+  """
+  Why a link came off, for whoever added it. Null unless this is a
+  beta_link_taken_off notice of the climber who asks, and null once the link is back.
+  """
+  betaLinkTakenOffReason(notificationUuid: ID!): BetaLinkReportReason
+}
+
+extend type Mutation {
+  """
+  Report a link on a climb. The reporter never sees it again, whatever comes of it.
+  Everybody else does until an admin takes it off. The second report of a link on the
+  same climb is true as well, and changes nothing. BETA_LINK_UNAVAILABLE for a link
+  that the caller can't see on that climb.
+  """
+  reportBetaLink(input: ReportBetaLinkInput!): Boolean!
+  """
+  For admins. Answers the reports of this video on this climb that wait, up to the one
+  the admin saw last. Later ones keep waiting, unless the video comes off every climb:
+  that answers every report of it. BETA_LINK_REPORTS_CHANGED when none of what the
+  admin saw waits any more: load the queue again.
+  """
+  resolveBetaLinkReports(input: ResolveBetaLinkReportsInput!): Boolean!
+}
+
+# Next to the reports they answer, and not in the main list. The app has words for all four.
+extend enum NotificationType {
+  "To everyone who reported a climber: we looked at it. Never what we did."
+  climber_report_answered
+  "To whoever added a link: we took it off. Never that somebody reported it."
+  beta_link_taken_off
+  "To everyone who reported a link: we took it off."
+  beta_link_report_taken_off
+  "To everyone who reported a link: we didn't take it off, and they still don't see it."
+  beta_link_report_left_on
 }
 
 # ============================================
@@ -15877,6 +16736,45 @@ extend type GroupedAscentFeedResult {
   sessions: [LogbookSession!]!
 }
 
+"Someone the signed-in climber blocks."
+type BlockedUser {
+  "User ID"
+  id: ID!
+  "Display name"
+  displayName: String
+  "Avatar URL"
+  avatarUrl: String
+  "When the block was made (ISO 8601)"
+  blockedAt: String!
+}
+extend type PublicUserProfile {
+  """
+  Whether the signed-in climber blocks this one. The profile then carries only
+  a name and a picture. A climber who blocks the viewer reads as a missing
+  profile, so this never says anything about the other direction.
+  """
+  isBlockedByMe: Boolean!
+}
+extend type Query {
+  "The climbers the signed-in climber blocks, latest first. Requires authentication."
+  blockedUsers: [BlockedUser!]!
+}
+extend type Mutation {
+  """
+  Block a climber: neither sees the other anywhere, and follows and follow
+  requests between the two are removed. They are not told. Blocking someone
+  already blocked is fine, and removes whatever is left between the two.
+  BAD_USER_INPUT for yourself, NOT_FOUND for an account whose profile the
+  caller cannot open, BLOCK_LIMIT_REACHED for one more than 1,000.
+  """
+  blockUser(userId: ID!): Boolean!
+  """
+  Lift a block. The follows it removed do not come back. True whether or not
+  there was a block.
+  """
+  unblockUser(userId: ID!): Boolean!
+}
+
 "Where a comp stands. A draft is seen only by its staff."
 enum CompStatus {
   draft
@@ -16747,4 +17645,207 @@ enum BoardSetupSource {
 extend type UserBoard {
   "Where this board's setup came from. Null when the board can no longer be read."
   setupSource: BoardSetupSource
+}
+
+"""
+What a history group counts, the same names as the app's history model
+(HistoryKindGroup in @boardsesh/contribution-points). Scarce rating bonuses
+fold into their field's group.
+"""
+enum ContributionKindGroup {
+  "A week you climbed. One per ISO week."
+  activeWeek
+  "Climbs you sent for the first time."
+  firstSends
+  "The strength bonus on your hardest new sends."
+  strength
+  "Climbs you rated for quality."
+  ratingQuality
+  "Climbs you rated for grade."
+  ratingGrade
+  "The first beta video on a climb."
+  betaFirst
+  "The first beta video at an angle where at least 5 climbers other than the setter had already sent the climb."
+  betaWanted
+  "Another video on a climb that already had beta."
+  betaAlternative
+  "Your climb sent by one of its first 10 climbers."
+  settingEarly
+  "Your climb sent by one of its 11th to 50th climbers."
+  settingLater
+  "A climber you invited became active in their first week."
+  referralActivation
+  "A climber you invited came back."
+  referralRetention
+}
+
+"How long a history group's period is."
+enum ContributionHistoryPeriodKind {
+  "A UTC day: period is YYYY-MM-DD."
+  day
+  "An ISO week: period is its Monday, YYYY-MM-DD."
+  week
+  """
+  A lifetime group, shown as "All time": period is "all". Only invite
+  (referral) groups, which never carry a date: a date would reveal when an
+  invited climber joined.
+  """
+  all
+}
+
+"""
+Why points were taken back, as the earner may see it: the history model's
+HistoryReason. The stored revoke reason never leaves the server. A cause
+that is another climber's choice (their send deleted, made private, or their
+account closed) always reads sendRemoved; the specific send reasons appear
+only on your own climbing, ratings and beta. An invite that stops counting
+always reads inviteRemoved.
+"""
+enum ContributionHistoryReason {
+  sendRemoved
+  sendDeleted
+  sendPrivate
+  climbHidden
+  climbDraft
+  videoRemoved
+  inviteRemoved
+  corrected
+}
+
+"""
+The signed-in climber's contribution points (#8409): points for climbing,
+setting, helping and inviting, which together place you on a rung. Private
+to the climber. See docs/product/contribution-points.md.
+"""
+type ContributionStanding {
+  """
+  Climbing + setting + help points, plus community points once you have 5
+  counted signups. The rung is placed on this total.
+  """
+  lifetimePoints: Int!
+  "Points from your own climbing: active weeks, first sends and the strength bonus. Rung only."
+  climbingPoints: Int!
+  "Points from other climbers sending your climbs. Rung only."
+  settingPoints: Int!
+  "Karma (#8422): points from your ratings and beta. Counts toward the rung too."
+  helpPoints: Int!
+  "Points from climbers you invited. Rung only. 0 until you have 5 counted signups."
+  communityPoints: Int!
+  """
+  Live points of this UTC month (server time), counted the same way as
+  lifetimePoints and filed by history period: an active week counts in the
+  month of its Monday. Equals the live points of this month's history
+  groups. Invite points are left out: invite groups are lifetime groups and
+  sit under All time, never in a month.
+  """
+  pointsThisMonth: Int!
+  "Your rung. Null below the first rung: there is no rung 0."
+  rung: Int
+  "Points at which your current rung starts. Null below the first rung."
+  rungFloor: Int
+  "Points at which the next rung starts."
+  nextRungAt: Int!
+  """
+  Whether another climber's profile would show your rung and lifetime
+  points (PublicUserProfile.contributionStanding) by the same rules it uses
+  for them, leaving out their own flag: the contribution-points-public flag
+  is on, your account is public and you are on a rung. Lets your Profile
+  caption the Points section "Shown on your profile".
+  """
+  shownOnProfile: Boolean!
+}
+
+"""
+What another climber's profile shows of their contribution points: the rung
+and the lifetime total, nothing else. The category split, points this month,
+the distance to the next rung and the history stay private to the climber.
+"""
+type PublicContributionStanding {
+  "Their rung. Always 1 or more: below the first rung the profile shows none."
+  rung: Int!
+  """
+  Climbing + setting + help points, plus community points once they have 5
+  counted signups: the total the rung is placed on.
+  """
+  lifetimePoints: Int!
+}
+
+"The climb a history group is about: enough to name it, draw it and open it."
+type ContributionClimbSummary {
+  uuid: ID!
+  boardType: String!
+  "Null when the climb has no name."
+  name: String
+  "Encoded holds. Null when the catalogue has none."
+  frames: String
+  layoutId: Int!
+}
+
+"""
+One row of the points history: the rows of one period, climb and kind group
+that were all live, or all taken back for the same reason. Never names or
+points to the climber whose action caused it.
+"""
+type ContributionHistoryGroup {
+  """
+  YYYY-MM-DD: the UTC day of the server time the points were earned, or the
+  ISO week's Monday for activeWeek. "all" for referral groups, which are
+  lifetime groups and come first on the first page.
+  """
+  period: String!
+  periodKind: ContributionHistoryPeriodKind!
+  kind: ContributionKindGroup!
+  """
+  The group's one climb, when you may read it. Null for a group over several
+  climbs (first sends, strength or ratings of one day), for referrals, and
+  for a climb you may no longer read, such as one its setter pulled back to
+  drafts.
+  """
+  climb: ContributionClimbSummary
+  "True when the group's one climb exists but you may not read it: show it as 'A climb'."
+  unreadableClimb: Boolean!
+  "The board type every row shares, else null."
+  boardType: String
+  "The angle every row shares, else null."
+  angle: Int
+  """
+  By kind: weeks (activeWeek), climbs (first sends, strength, ratings),
+  climbers (setting), videos (beta) or invited climbers (referrals).
+  """
+  count: Int!
+  points: Int!
+  revoked: Boolean!
+  "Set exactly when revoked is true."
+  revokeReason: ContributionHistoryReason
+}
+
+"A page of the points history, newest period first."
+type ContributionHistoryPage {
+  groups: [ContributionHistoryGroup!]!
+  "Pass as after to read the next page. Null on the last page."
+  cursor: String
+  hasMore: Boolean!
+}
+
+extend type PublicUserProfile {
+  """
+  Their rung and lifetime contribution points (#8409). Null unless the
+  contribution-points and contribution-points-public flags are on for the
+  service, the contribution-points flag is on for them and for you (a
+  signed-out visitor sees it only once contribution-points-public-signed-out
+  is on, at launch), their account is public (even to approved followers)
+  and they are on a rung. Read in one batch for a whole list.
+  """
+  contributionStanding: PublicContributionStanding
+}
+
+extend type Query {
+  "Your contribution points. Null when signed out or while the contribution-points server flag is off."
+  myContributionStanding: ContributionStanding
+  """
+  Your points history, grouped (period, climb, kind, taken back, reason).
+  Only ever your own: there is no user argument. Null when signed out or while
+  the contribution-points server flag is off. first is clamped to 1..50.
+  """
+  myContributionHistory(first: Int = 30, after: String): ContributionHistoryPage
 }

@@ -279,7 +279,7 @@ jobs:
               - 'scripts/mobile-ota-publish-workflow.test.ts'
               - 'scripts/production-deploy-changes*'
               - 'scripts/__tests__/pr-test-plan-workflow.test.ts'
-              - 'scripts/__tests__/untrusted-code-workflow-guard.test.ts'
+              - 'scripts/__tests__/untrusted-code-workflow-guard*'
               - 'scripts/__tests__/expo-web-preview*.test.ts'
               - '.github/workflows/mobile-ota-preview*.yml'
               - '.github/workflows/pr-test-plan.yml'
@@ -319,6 +319,12 @@ jobs:
               # via readFileSync, so a workflow-only edit needs the same call-out).
               - '.github/workflows/background-worker-image.yml'
               - 'scripts/__tests__/homelab-dispatch-workflow.test.ts'
+              # When the video server deploys, and what counts as a change to it.
+              # The spec reads all of these, and the imports of the Worker, via readFileSync.
+              - '.github/workflows/deploy-hosted-beta.yml'
+              - '.github/workflows/hosted-beta-video.yml'
+              - 'infra/video/**'
+              - 'scripts/__tests__/video-deploy-changes.test.ts'
             # Everything scripts/store-metadata-limits.test.ts reads via fs at
             # run time, plus the test itself.
             storeMetadata:
@@ -1035,7 +1041,8 @@ jobs:
             scripts/__tests__/ci-docker-web-workflow.test.ts \
             scripts/__tests__/public-page-overflow-workflow.test.ts \
             scripts/__tests__/service-image-build-cache.test.ts \
-            scripts/__tests__/homelab-dispatch-workflow.test.ts
+            scripts/__tests__/homelab-dispatch-workflow.test.ts \
+            scripts/__tests__/video-deploy-changes.test.ts
           vp test run --project scripts --reporter=agent \
             scripts/lib/app-build-inputs.test.ts \
             scripts/lib/expo-web-inputs.test.ts \

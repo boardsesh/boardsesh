@@ -123,9 +123,10 @@ export function createSystemServerFlag(options: {
   logLabel: string;
   outageConsequence: string;
   booleanOnly?: boolean;
+  /** Another fixed id to ask for, when `system:<flagKey>` won't do. Never a person's. */
+  distinctId?: `system:${string}`;
 }): SystemServerFlag {
-  const { flagKey } = options;
-  const distinctId = `system:${flagKey}`;
+  const { flagKey, distinctId = `system:${flagKey}` } = options;
 
   /**
    * The answer the reads use. `carried` marks the last answer kept through an

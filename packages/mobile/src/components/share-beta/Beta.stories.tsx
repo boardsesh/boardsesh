@@ -167,23 +167,23 @@ function SignedOutShareStory() {
     />
   );
 }
+const clipKeyOf = ({ link }: BetaLink) => link;
+const renderClip = ({ item }: { item: BetaLink }) => <BetaVideoCardView link={item} size="compact" onPress={noop} />;
 function ShelfStory() {
   const [expanded, setExpanded] = useState(true);
   return (
     <View style={{ flex: 1, paddingTop: 64 }}>
       <ProfileBetaShelfView
-        count={clips.length}
+        items={clips}
+        renderItem={renderClip}
+        keyExtractor={clipKeyOf}
         isLoading={false}
         isLoadingMore={false}
         expanded={expanded}
         onToggle={() => setExpanded((previous) => !previous)}
         onLoadMore={noop}
         onSeeAll={noop}
-      >
-        {clips.map((clip) => (
-          <BetaVideoCardView key={clip.link} link={clip} size="compact" onPress={noop} />
-        ))}
-      </ProfileBetaShelfView>
+      />
     </View>
   );
 }

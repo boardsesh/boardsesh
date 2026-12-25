@@ -187,6 +187,21 @@ describe('CollapsibleSection body rendering', () => {
     (await getMockStorage()).__reset();
   });
 
+  it('keeps the footer in view while folded, and last while open', () => {
+    const { container, getByRole, getByText, queryByText } = render(
+      createElement(CollapsibleSection, {
+        title: 'Logbook',
+        defaultExpanded: false,
+        footer: createElement('span', null, 'FOOTER'),
+        children: createElement('span', null, BODY),
+      }),
+    );
+    expect(queryByText(BODY)).toBeNull();
+    expect(getByText('FOOTER')).toBeTruthy();
+    fireEvent.click(getByRole('button', { name: 'Logbook' }));
+    expect(container.textContent).toMatch(new RegExp(`${BODY}FOOTER$`));
+  });
+
   // Guards the mount/unmount contract of the expanded body. NOTE: Vitest mocks
   // react-native-reanimated (the `entering` prop is ignored) and .ios.tsx files
   // resolve to stubs, so this cannot reproduce the native iOS FadeIn-blank bug

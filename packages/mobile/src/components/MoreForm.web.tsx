@@ -50,6 +50,7 @@ const MORE_ICON: Record<MoreIconName, string> = {
   home: 'home-outline',
   discover: 'bookmark-outline',
   timers: 'timer-outline',
+  videos: 'video-outline',
   earlyAccess: 'flask-outline',
   developer: 'wrench-outline',
   export: 'export-variant',

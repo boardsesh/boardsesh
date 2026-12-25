@@ -14,6 +14,7 @@ import {
   type PlayDrawerHiddenButtons,
   type PlayDrawerMenuRow,
 } from '../play-drawer/play-drawer-menu-rows';
+import { usePickVideoFor } from '../climb-videos/use-add-video';
 import { iconMap } from '../icon-map';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
@@ -223,8 +224,10 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   const viewOptionsHref = climbViewSettingsHref(segments);
   const handleOpenViewOptions = useCallback(() => router.push(viewOptionsHref), [router, viewOptionsHref]);
 
-  // Log ascent, Add beta video and Report are left to `useClimbActions`' root
-  // openers (`useDrawerHost()`), which are the right ones off `/play`.
+  // Log ascent, Report and, for whoever can't post one here, Add beta video are
+  // left to `useClimbActions`' root openers (`useDrawerHost()`), which are the
+  // right ones off `/play`.
+  const pickVideo = usePickVideoFor();
   const items = useClimbActions({
     climb,
     boardConfig: climbBoard,
@@ -232,6 +235,7 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
     currentUserId,
     isAuthenticated,
     onSelectPlaylist: handleSelectPlaylist,
+    onAddBetaVideo: pickVideo ?? undefined,
     onOpenQueue: openQueue,
     onOpenViewOptions: handleOpenViewOptions,
     mirrorControl,

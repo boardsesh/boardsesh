@@ -115,6 +115,31 @@ jobs:
             -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
           vp exec "$RUNNER_TEMP/wifi-join-http-tests"
 
+      - name: Test the on-phone video cut
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/video-cut/ios/VideoCutter.swift \
+            packages/mobile/modules/video-cut/ios/VideoLayers.swift \
+            packages/mobile/modules/video-cut/ios/LayerCompositor.swift \
+            packages/mobile/modules/video-cut/ios/tests/VideoCutterTests.swift \
+            packages/mobile/modules/video-cut/ios/tests/VideoLayersTests.swift \
+            -o "$RUNNER_TEMP/video-cut-tests"
+          vp exec "$RUNNER_TEMP/video-cut-tests"
+          # The picture of a view needs UIKit. Mac Catalyst has it without starting a simulator.
+          MAC_SDK="$(xcrun --sdk macosx --show-sdk-path)"
+          vp exec swiftc -swift-version 5 \
+            -target "$(uname -m)-apple-ios17.0-macabi" -sdk "$MAC_SDK" \
+            -Fsystem "$MAC_SDK/System/iOSSupport/System/Library/Frameworks" \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/video-cut/ios/VideoCutter.swift \
+            packages/mobile/modules/video-cut/ios/VideoLayers.swift \
+            packages/mobile/modules/video-cut/ios/LayerCompositor.swift \
+            packages/mobile/modules/video-cut/ios/ViewSnapshot.swift \
+            packages/mobile/modules/video-cut/ios/tests/ViewSnapshotTests.swift \
+            -o "$RUNNER_TEMP/view-snapshot-tests"
+          vp exec "$RUNNER_TEMP/view-snapshot-tests"
+
       - name: Check the Release launch guard
         run: >-
           vp test run --project scripts

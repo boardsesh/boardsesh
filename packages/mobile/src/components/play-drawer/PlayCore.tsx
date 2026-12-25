@@ -2873,9 +2873,7 @@ export function PlayCore({
   // so every one of these goes through `usePushAfterPlayerDismiss`.
   const pushAfterPlayerDismiss = usePushAfterPlayerDismiss(dismissPlayerAndWait);
   const handleOpenClimberProfile = useCallback(
-    (userId: string) => {
-      pushAfterPlayerDismiss(() => router.push({ pathname: '/users/[userId]', params: { userId } }));
-    },
+    (userId: string) => pushAfterPlayerDismiss(() => router.push({ pathname: '/users/[userId]', params: { userId } })),
     [pushAfterPlayerDismiss],
   );
   const handleSignIn = useCallback(() => {
@@ -2887,6 +2885,7 @@ export function PlayCore({
     boardConfig: renderBoardConfig,
     onOpenProfile: handleOpenClimberProfile,
     onSignIn: handleSignIn,
+    leaveClimb: pushAfterPlayerDismiss,
   });
   // The Logbook card's note composer, its prompt event and Log a try.
   const noteSheet = useLogbookNoteSheet({
@@ -3400,15 +3399,13 @@ export function PlayCore({
       displayedClimb
         ? {
             climb: displayedClimb,
-            boardName,
-            layoutId,
-            angle,
+            ...renderBoardConfig,
             isMirrored,
             onOpenFullLogbook: handleOpenFullLogbook,
             logbookCardActions: noteSheet.cardActions,
           }
         : null,
-    [displayedClimb, boardName, layoutId, angle, isMirrored, handleOpenFullLogbook, noteSheet.cardActions],
+    [displayedClimb, renderBoardConfig, isMirrored, handleOpenFullLogbook, noteSheet.cardActions],
   );
 
   // The controls region sits under the board, or between the header and the

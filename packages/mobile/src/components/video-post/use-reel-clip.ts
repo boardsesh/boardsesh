@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { VideoEdit } from '@boardsesh/video-edit';
+import { copyClipForSharing, releaseClip } from '../../lib/temporary-share-image';
+import { keptVideos } from '../../lib/video-post/kept-videos';
+import { cutVideoAgainWhenBack } from '../../lib/video-post/phone-copy';
+import type { PostView } from '../../lib/video-post/post-views';
+import { COPY_MAX_BYTES } from '../../lib/video-post/smaller-copy';
+
+/** A copy that is ready sooner than this comes without words: they would be gone before anyone read them. */
+const WORTH_SAYING_MS = 1_000;
+
+/** Makes the copy with everything from the editor on it, and gives back its file. `edit` is the one for that source. */
+export type DrawClip = (
+  sourceUri: string,
+  edit: VideoEdit,
+  options: { signal: AbortSignal; onProgress: (fraction: number) => void },
+) => Promise<string>;
+
+const cutOut: DrawClip = async (sourceUri, { trim, muted }, options) => {
+  const kept = { startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted };
+  return (await cutVideoAgainWhenBack({ sourceUri, ...kept, maxBytes: COPY_MAX_BYTES }, options)).uri;
+};
+
+/** The queue's own copy. Of a large video that is only the part that was kept, so it has its own trim. */
+export type KeptClip = Pick<PostView, 'uri' | 'edit' | 'isCut'>;
+
+type ReelClipSource = {
+  /** The picker's file, in the cache. It stays for as long as the screen does. */
+  pickedUri: string;
+  /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
+  kept: KeptClip | null;
+  edit: VideoEdit;
+  /** The account that posts. Whatever is made here never outlives its sign-out. */
+  generation: number;
+  draw: DrawClip | null;
+};
+/** `drawn` has the stickers in it, `cut` only the part that is kept, and `whole` is the file as it was picked. */
+export type ReelClipKind = 'drawn' | 'cut' | 'whole';
+type Made = { kind: ReelClipKind; uri: string; release: (handedOver: boolean) => void };
+
+/** Tells how far `make` is, in whole percents, from `fromMs` on. Never tells a thing about one that is over by then. */
+async function tellHowFar<Copy>(
+  make: (onProgress: (done: number) => void) => Promise<Copy>,
+  fromMs: number,
+  tell: (percent: number) => void,
+): Promise<Copy> {
+  let percent = 0;
+  let isTold = fromMs === 0;
+  const say = () => {
+    if (isTold) {
+      tell(percent);
+    }
+  };
+  say();
+  const slow = setTimeout(() => {
+    isTold = true;
+    say();
+  }, fromMs);
+  try {
+    return await make((done) => {
+      percent = Math.floor(done * 100);
+      say();
+    });
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+/** The file that Instagram gets, and its clean-up. */
+export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelClipSource) {
+  // Made once and used again for "Open Instagram again".
+  const made = useRef<Made | null>(null);
+  /** Android's Instagram can still be reading it. */
+  const wasHandedOver = useRef(false);
+  /** How far the copy is. Null when none is being made, or for less than a moment. */
+  const [percent, setPercent] = useState<number | null>(null);
+  useEffect(
+    () => () => {
+      made.current?.release(wasHandedOver.current);
+      made.current = null;
+    },
+    [],
+  );
+
+  const clipFor = useCallback(
+    async (kind: ReelClipKind, signal: AbortSignal): Promise<string> => {
+      if (made.current) {
+        if (made.current.kind === kind && keptVideos.sizeOf(made.current.uri) !== null) {
+          return made.current.uri;
+        }
+        // The phone cleared the cache while they were in Instagram, or they want it without the stickers now.
+        made.current.release(false);
+        made.current = null;
+      }
+      const isPickedHere = keptVideos.sizeOf(pickedUri) !== null;
+      const { uri: from, edit: fitting } =
+        isPickedHere || kept === null
+          ? { uri: pickedUri, edit }
+          : // The queue knows nothing of what is only for Instagram.
+            { uri: kept.uri, edit: { ...edit, trim: kept.edit.trim, coverAtMs: kept.edit.coverAtMs } };
+      if (kind === 'whole' && isPickedHere) {
+        return pickedUri;
+      }
+      const make = async () => {
+        if (kind === 'whole') {
+          return copyClipForSharing(from, generation);
+        }
+        if (kind === 'cut' && kept?.isCut) {
+          // What went up is this very cut. Instagram gets a copy of it: the app may only hand over files in the
+          // cache, and the queue deletes its own when it is done with it. Once that is gone, it is cut again.
+          const same = await copyClipForSharing(kept.uri, generation).catch(() => null);
+          if (same) {
+            return same;
+          }
+        }
+        const copyIt = kind === 'cut' ? cutOut : draw;
+        if (!copyIt) {
+          throw new Error('There is nothing to draw with');
+        }
+        // Gone as soon as the file is there: its Cancel would stop nothing while Instagram is being opened.
+        const tell = (now: number | null) => {
+          if (!signal.aborted) {
+            setPercent(now);
+          }
+        };
+        const uri = await tellHowFar(
+          (onProgress) => copyIt(from, fitting, { signal, onProgress }),
+          kind === 'cut' ? WORTH_SAYING_MS : 0,
+          tell,
+        ).finally(() => tell(null));
+        return { uri, release: (handedOver: boolean) => releaseClip(uri, generation, handedOver) };
+      };
+      const copy = await make();
+      if (signal.aborted) {
+        copy.release(false);
+        throw new Error('The screen is gone');
+      }
+      made.current = { kind, ...copy };
+      return copy.uri;
+    },
+    [pickedUri, kept, edit, generation, draw],
+  );
+  const markHandedOver = useCallback(() => {
+    wasHandedOver.current = true;
+  }, []);
+  const clearPercent = useCallback(() => setPercent(null), []);
+  return { clipFor, percent, clearPercent, markHandedOver };
+}

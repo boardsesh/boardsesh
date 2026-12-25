@@ -24,6 +24,7 @@ import {
   isFirstPartyObserveEndpointConfigured,
   type ObserveRuntimeOverrides,
 } from './observe-config';
+import { keepRequestsOutOfUncaughtErrors } from './global-error-capture';
 import { setObserveRuntime } from './observe-runtime';
 
 // Without this explicit embedded endpoint, the native SDK falls back to o.expo.dev.
@@ -42,3 +43,6 @@ setObserveRuntime({
 });
 
 Observe.configure(buildObserveConfig());
+
+// Importing the SDK put its handler for uncaught errors on top of Sentry's and ours.
+keepRequestsOutOfUncaughtErrors();
