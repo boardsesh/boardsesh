@@ -266,10 +266,9 @@ The app shows the standing in two places: the "Your points" row in the avatar
 drawer, and the Points section of your own Profile (section id `points`,
 after Logbook by default, left out of Edit sections while the standing is
 null). Both open the Your points screen. On a private account the section's
-caption reads "Only you see this". Someone else's profile does not draw your
-rung until the public rung read ships, so until then a public account's section
-has no caption; the Profile passes `visibleToOthers` once visitors can see it,
-and the caption then reads "Shown on your profile".
+caption reads "Only you see this". A public account's section has no caption
+until the app reads `shownOnProfile` (below) and passes `visibleToOthers`; the
+caption then reads "Shown on your profile".
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
@@ -281,7 +280,11 @@ and the caption then reads "Shown on your profile".
   month sections, so invite points are never in it: invite groups are lifetime
   groups (below), and a month total that moved when an invitee activated would
   date them. There is no age gate, so
-  there is no "points start on" date.
+  there is no "points start on" date. `shownOnProfile` says whether another
+  climber's profile shows this rung by the public rules below, leaving out any
+  one viewer's flag: `contribution-points-public` on, a public account and a
+  rung. It is a field resolver, so the standing reads it only when a query
+  selects it.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
   same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
   the ISO week's Monday for active weeks; `all` for invites), climb, kind
@@ -323,7 +326,85 @@ revoked, so the points appear the day the inviter reaches 5 and hide again if
 an exclusion takes them back to 4. Counted signups are the referral
 dashboard's own `signup` count (`getCounts`: non-excluded `referrals` rows by
 `referrer_id`), read by `referral-floor.ts`, so this floor and the dashboard's
-`visibleCounts` agree. Any future public rung read must go through it too.
+`visibleCounts` agree. The public rung read below goes through it too.
+
+### Public rung
+
+Other climbers see two numbers of yours: your rung and your lifetime points,
+as the nullable `PublicUserProfile.contributionStanding { rung, lifetimePoints }`
+(`contributions/public-standing.ts`). The history, the climbing / setting /
+help / invites split, invite counts, points this month and the distance to
+the next rung stay private to you; the type has no field for them.
+
+The field is null unless all of these hold:
+
+- the flags (`read-flag.ts`): `contribution-points` on for the service,
+  `contribution-points-public` on (it holds public rungs back until the ladder
+  is calibrated, [feature-flags.md](../operations/feature-flags.md)), the
+  owner's own `contribution-points` answer on, and the viewer's own
+  `contribution-points` answer on. A signed-out viewer has no person answer,
+  so `contribution-points-public-signed-out` decides for them instead:
+  signed-out visitors see no rung until it is on, whatever percentage
+  `contribution-points` is rolled out to. Person answers always apply. There
+  is no launch mode that skips them: with every whole-service flag on, an
+  owner whose own answer is off still shows no rung, to anyone;
+- the owner's account is public. A private account shows no rung to anyone,
+  approved followers and the owner included, as leaderboards will leave it
+  out (#8415). There is no separate "hide my rung" switch: going private is it;
+- the viewer may see the owner's activity, the profile's own check
+  (`userActivityVisibilityCondition`), so it never shows where the profile
+  withholds the climber. That check includes blocks: when either climber has
+  blocked the other, neither sees the other's rung ([blocking](blocking.md));
+- the owner is on a rung (25 points or more) after the referral display
+  floor. Below it the field is null: "First rung at 25 points" on someone
+  else's page would read as a put-down.
+
+The totals go through the referral display floor as above, so below 5
+counted signups the public total and rung leave community points out too.
+
+Rollout order: first `contribution-points` to a plain 100% condition, so
+every climber is shown their own points; then `contribution-points-public`;
+then `contribution-points-public-signed-out`. To roll back, turn
+`contribution-points-public-signed-out` off first.
+
+The field is read only when a query selects it, in one batch per request for
+a whole list (`batchedLookup`): one totals query and one counted-signups query
+(`countedReferralSignupsByUser`, the dashboard's own condition and counter)
+whatever the list's length. The whole-service answers come first, asked in
+parallel and about no person: `contribution-points`,
+`contribution-points-public` and, for a signed-out viewer,
+`contribution-points-public-signed-out`. While any of them is off the batch
+answers null at once, asks PostHog about no person, takes no token and runs
+no query. So does a signed-in viewer whose cached answer says they are not
+shown points (a non-tester, after their first read). Boot reads the three
+answers before the server starts and keeps them warm with the shared
+system-flag refresh (`startContributionPointsFlagRefresh`), so a request
+rarely waits on PostHog for them. Each batch that gets past them costs one
+token of its own rate limit (`publicContributionStanding`, 60 a minute),
+because `publicProfile` and the follower lists have none. The token's Redis
+step waits at most 100 ms (`withRedisDeadline`): a slow or paused Redis reads
+as allowed, and the in-memory step has already counted the request.
+
+Then the viewer's answer and, for a batch of 5 or fewer owners (a profile),
+the owners' answers are asked in parallel with both queries
+(`startPublicStandingAnswers`), so the rung is there on first open. A longer
+list reads the answers of its owners on a rung from the cache instead of
+waiting on PostHog per owner: a cold one reads as off and starts a refresh,
+so that rung shows from the next read on. On cold caches a profile waits at
+most for the service answers (1.5 s), then the token (100 ms), then the
+longer of the person answers (1.5 s) and the two queries. A rate limit or a
+failed read answers null (a failed read is logged), so the profile or list
+that selected the field still loads.
+
+Known gap, for an owner call before `contribution-points-public` is turned
+on: points this month stay private only as a field. The lifetime total counts
+followers-only ticks (only `only_me` never earns) and setting points from
+sends by climbers on private accounts. So a visitor who reads it twice, say
+on the 1st and later in the month, gets the month's points by subtraction,
+and reading it daily dates followers-only sends on a public account. The
+ways out: publish a total without followers-only earnings, publish a delayed
+snapshot (such as the total at the last closed week), or publish the rung
+only. Until one is picked, the public total leaks this much.
 
 ### Community builder and the flag
 

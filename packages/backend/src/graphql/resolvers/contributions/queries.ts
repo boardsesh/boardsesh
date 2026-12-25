@@ -1,9 +1,9 @@
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import type { ContributionHistoryPage, ContributionStanding } from '@boardsesh/shared-schema/generated';
+import type { ContributionHistoryPage } from '@boardsesh/shared-schema/generated';
 import { isContributionPointsShownTo } from '../../../services/contribution-points/read-flag';
 import { applyRateLimit } from '../shared/helpers';
 import { readContributionHistory } from './history';
-import { readContributionStanding } from './standing';
+import { readContributionStanding, type OwnContributionStanding } from './standing';
 
 /**
  * "Your points" (#8409; docs/product/contribution-points.md). Both reads serve the signed-in climber
@@ -26,7 +26,7 @@ export const contributionQueries = {
     _: unknown,
     __: unknown,
     ctx: ConnectionContext,
-  ): Promise<ContributionStanding | null> => {
+  ): Promise<OwnContributionStanding | null> => {
     if (!ctx.isAuthenticated || !ctx.userId) {
       return null;
     }

@@ -17745,6 +17745,29 @@ type ContributionStanding {
   rungFloor: Int
   "Points at which the next rung starts."
   nextRungAt: Int!
+  """
+  Whether another climber's profile would show your rung and lifetime
+  points (PublicUserProfile.contributionStanding) by the same rules it uses
+  for them, leaving out their own flag: the contribution-points-public flag
+  is on, your account is public and you are on a rung. Lets your Profile
+  caption the Points section "Shown on your profile".
+  """
+  shownOnProfile: Boolean!
+}
+
+"""
+What another climber's profile shows of their contribution points: the rung
+and the lifetime total, nothing else. The category split, points this month,
+the distance to the next rung and the history stay private to the climber.
+"""
+type PublicContributionStanding {
+  "Their rung. Always 1 or more: below the first rung the profile shows none."
+  rung: Int!
+  """
+  Climbing + setting + help points, plus community points once they have 5
+  counted signups: the total the rung is placed on.
+  """
+  lifetimePoints: Int!
 }
 
 "The climb a history group is about: enough to name it, draw it and open it."
@@ -17802,6 +17825,18 @@ type ContributionHistoryPage {
   "Pass as after to read the next page. Null on the last page."
   cursor: String
   hasMore: Boolean!
+}
+
+extend type PublicUserProfile {
+  """
+  Their rung and lifetime contribution points (#8409). Null unless the
+  contribution-points and contribution-points-public flags are on for the
+  service, the contribution-points flag is on for them and for you (a
+  signed-out visitor sees it only once contribution-points-public-signed-out
+  is on, at launch), their account is public (even to approved followers)
+  and they are on a rung. Read in one batch for a whole list.
+  """
+  contributionStanding: PublicContributionStanding
 }
 
 extend type Query {

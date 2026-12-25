@@ -9,6 +9,9 @@ import { countedReferralSignups } from './referral-floor';
 /** The current UTC month's first instant, in database server time. */
 const monthStart = sql`date_trunc('month', now(), 'UTC')`;
 
+/** The standing before its `shownOnProfile` field resolver runs. */
+export type OwnContributionStanding = Omit<ContributionStanding, 'shownOnProfile'>;
+
 const NO_TOTALS = { lifetimePoints: 0, climbingPoints: 0, settingPoints: 0, helpPoints: 0, communityPoints: 0 };
 
 /**
@@ -25,34 +28,38 @@ const NO_TOTALS = { lifetimePoints: 0, climbingPoints: 0, settingPoints: 0, help
  * science-alignment 4.4): below 5 counted signups community points are left
  * out of the total, the split and so the rung, because a visible +10 would
  * reveal one invitee's activity. The ledger still holds them.
+ * `shownOnProfile` is a field resolver (`contributionStandingFields` in
+ * `public-standing.ts`), read only when a query selects it.
  */
-export async function readContributionStanding(userId: string): Promise<ContributionStanding> {
-  const countedSignups = await countedReferralSignups(userId);
-  const [stored] = await db
-    .select({
-      lifetimePoints: contributionTotals.lifetimePoints,
-      climbingPoints: contributionTotals.climbingPoints,
-      settingPoints: contributionTotals.settingPoints,
-      helpPoints: contributionTotals.helpPoints,
-      communityPoints: contributionTotals.communityPoints,
-    })
-    .from(contributionTotals)
-    .where(eq(contributionTotals.userId, userId))
-    .limit(1);
-  const [month] = await db
-    .select({ points: sql<number>`COALESCE(SUM(${contributionPoints.points}), 0)::int` })
-    .from(contributionPoints)
-    .where(
-      and(
-        eq(contributionPoints.userId, userId),
-        isNull(contributionPoints.revokedAt),
-        // The first condition keeps the read on the `(user_id, earned_at)` index;
-        // a period never starts after its row's `earned_at`.
-        gte(contributionPoints.earnedAt, monthStart),
-        gte(historyPeriodStart, monthStart),
-        inArray(contributionPoints.kind, MONTH_KINDS),
+export async function readContributionStanding(userId: string): Promise<OwnContributionStanding> {
+  const [countedSignups, [stored], [month]] = await Promise.all([
+    countedReferralSignups(userId),
+    db
+      .select({
+        lifetimePoints: contributionTotals.lifetimePoints,
+        climbingPoints: contributionTotals.climbingPoints,
+        settingPoints: contributionTotals.settingPoints,
+        helpPoints: contributionTotals.helpPoints,
+        communityPoints: contributionTotals.communityPoints,
+      })
+      .from(contributionTotals)
+      .where(eq(contributionTotals.userId, userId))
+      .limit(1),
+    db
+      .select({ points: sql<number>`COALESCE(SUM(${contributionPoints.points}), 0)::int` })
+      .from(contributionPoints)
+      .where(
+        and(
+          eq(contributionPoints.userId, userId),
+          isNull(contributionPoints.revokedAt),
+          // The first condition keeps the read on the `(user_id, earned_at)` index;
+          // a period never starts after its row's `earned_at`.
+          gte(contributionPoints.earnedAt, monthStart),
+          gte(historyPeriodStart, monthStart),
+          inArray(contributionPoints.kind, MONTH_KINDS),
+        ),
       ),
-    );
+  ]);
 
   const totals = displayedTotals(stored ?? NO_TOTALS, countedSignups);
   const rung = rungFor(totals.lifetimePoints);

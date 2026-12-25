@@ -4047,6 +4047,14 @@ export type ContributionStanding = {
   rungFloor?: Maybe<Scalars['Int']['output']>;
   /** Points from other climbers sending your climbs. Rung only. */
   settingPoints: Scalars['Int']['output'];
+  /**
+   * Whether another climber's profile would show your rung and lifetime
+   * points (PublicUserProfile.contributionStanding) by the same rules it uses
+   * for them, leaving out their own flag: the contribution-points-public flag
+   * is on, your account is public and you are on a rung. Lets your Profile
+   * caption the Points section "Shown on your profile".
+   */
+  shownOnProfile: Scalars['Boolean']['output'];
 };
 
 /**
@@ -11969,12 +11977,37 @@ export type PublicClimbRelatedContentInput = {
   sizeId: Scalars['Int']['input'];
 };
 
+/**
+ * What another climber's profile shows of their contribution points: the rung
+ * and the lifetime total, nothing else. The category split, points this month,
+ * the distance to the next rung and the history stay private to the climber.
+ */
+export type PublicContributionStanding = {
+  __typename?: 'PublicContributionStanding';
+  /**
+   * Climbing + setting + help points, plus community points once they have 5
+   * counted signups: the total the rung is placed on.
+   */
+  lifetimePoints: Scalars['Int']['output'];
+  /** Their rung. Always 1 or more: below the first rung the profile shows none. */
+  rung: Scalars['Int']['output'];
+};
+
 /** Public-facing user profile for social features. */
 export type PublicUserProfile = {
   __typename?: 'PublicUserProfile';
   /** Avatar URL */
   avatarUrl?: Maybe<Scalars['String']['output']>;
   canViewActivity: Scalars['Boolean']['output'];
+  /**
+   * Their rung and lifetime contribution points (#8409). Null unless the
+   * contribution-points and contribution-points-public flags are on for the
+   * service, the contribution-points flag is on for them and for you (a
+   * signed-out visitor sees it only once contribution-points-public-signed-out
+   * is on, at launch), their account is public (even to approved followers)
+   * and they are on a rung. Read in one batch for a whole list.
+   */
+  contributionStanding?: Maybe<PublicContributionStanding>;
   /** Display name */
   displayName?: Maybe<Scalars['String']['output']>;
   /** Number of followers */
