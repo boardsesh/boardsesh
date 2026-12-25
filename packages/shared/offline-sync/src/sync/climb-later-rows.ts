@@ -9,6 +9,17 @@ type QueuedClimbLaterWrite = {
 
 const climbKey = (boardType: unknown, climbUuid: unknown) => `${String(boardType)}:${String(climbUuid)}`;
 
+/** Whether a pulled save is the later word on its climb. A save the phone queued itself is, once it comes back. */
+function isNewerThan(savedAt: string, write: QueuedClimbLaterWrite | undefined): boolean {
+  if (!write) {
+    return true;
+  }
+  if (write.savedAt === null) {
+    return false;
+  }
+  return write.operation === 'delete' ? savedAt > write.savedAt : savedAt >= write.savedAt;
+}
+
 /**
  * The rows of a pulled `user_climb_later` page that may be written over the
  * phone's own copy.
@@ -18,6 +29,10 @@ const climbKey = (boardType: unknown, climbUuid: unknown) => `${String(boardType
  * over the new one. A save made later on another phone is newer than the queued
  * write and goes through, as it does on the server. Only `pending` writes count:
  * the server refused a dead letter, so its own row is right again.
+ *
+ * A remove takes every duplicate of its climb off with it, but the outbox only
+ * names those this phone knew of. So a row is also held against a remove of the
+ * climb it stands for.
  *
  * A write with no time came from a phone whose clock is years behind. The answer
  * cannot be placed before or after it, so the tap stands until it is sent.
@@ -39,14 +54,9 @@ export async function withoutQueuedClimbLaterChanges(
   }
   const queuedByClimb = new Map(queued.map((write) => [climbKey(write.boardType, write.climbUuid), write]));
   return documents.filter((document) => {
-    const write = queuedByClimb.get(climbKey(document.board_type, document.climb_uuid));
-    if (!write) {
-      return true;
-    }
-    if (write.savedAt === null) {
-      return false;
-    }
     const savedAt = String(document.saved_at);
-    return write.operation === 'delete' ? savedAt > write.savedAt : savedAt >= write.savedAt;
+    const own = queuedByClimb.get(climbKey(document.board_type, document.climb_uuid));
+    const canonical = queuedByClimb.get(climbKey(document.board_type, document.canonical_climb_uuid));
+    return isNewerThan(savedAt, own) && (canonical?.operation !== 'delete' || isNewerThan(savedAt, canonical));
   });
 }

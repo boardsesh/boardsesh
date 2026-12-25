@@ -255,7 +255,8 @@
       "historyTitle": "训练板历史",
       "historyHint": "查看这面墙点亮过哪些线路",
       "myClimbs": "我的线路",
-      "myDrafts": "我的草稿（{{count}}）"
+      "myDrafts": "我的草稿（{{count}}）",
+      "climbLater": "稍后攀爬（{{count}}）"
     },
     "moderation": {
       "title": "内容审核",

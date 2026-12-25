@@ -201,7 +201,29 @@
       },
       "climbLater": {
         "title": "Escalar más tarde",
-        "description": "Bloques que guardaste para volver a ellos."
+        "description": "Bloques que guardaste para volver a ellos.",
+        "empty": {
+          "title": "Nada guardado para más tarde",
+          "supporting": "Los bloques que guardes para más tarde te esperan aquí hasta que los encadenes.",
+          "sentTitle": "Has encadenado todos los bloques que guardaste",
+          "sentSupporting": "Si borras un encadene, su bloque vuelve aquí.",
+          "notOnPhoneTitle": "Tus bloques guardados no están en este móvil"
+        },
+        "notOnPhone_one": "1 bloque guardado no está en este móvil. Descarga su plafón para verlo sin conexión.",
+        "notOnPhone_other": "{{count}} bloques guardados no están en este móvil. Descarga sus plafones para verlos sin conexión.",
+        "savedAt": "Guardado a {{angle}}°",
+        "clear": {
+          "action": "Vaciar lista",
+          "title_one": "¿Quitar tu bloque de «Escalar más tarde»?",
+          "title_other": "¿Quitar los {{count}} bloques de «Escalar más tarde»?",
+          "titleUnknown": "¿Quitar todos los bloques de «Escalar más tarde»?",
+          "message": "Tus favoritos y tu logbook se quedan.",
+          "messageWithSent_one": "Incluye 1 que ya encadenaste. Tus favoritos y tu logbook se quedan.",
+          "messageWithSent_other": "Incluye {{count}} que ya encadenaste. Tus favoritos y tu logbook se quedan.",
+          "done": "«Escalar más tarde» vuelve a estar vacía",
+          "needsConnection": "Para vaciar la lista necesitas conexión. Tus bloques siguen guardados.",
+          "failed": "La lista no se vació. Tus bloques siguen guardados."
+        }
       },
       "crowdFavorites": {
         "title": "Favoritos de todos",

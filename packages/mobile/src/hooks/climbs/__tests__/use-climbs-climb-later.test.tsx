@@ -82,7 +82,7 @@ vi.mock('@boardsesh/playlists-react', () => {
     }: {
       tokenLoading: boolean;
       userId: string;
-      activeBoardInput?: { activeBoardName: string; activeAngle: number };
+      activeBoardInput?: { activeBoardName: string; activeLayoutId: number; activeAngle: number };
     }) => {
       const boardName = activeBoardInput?.activeBoardName ?? '';
       const key = `${userId}|${boardName}|${activeBoardInput?.activeAngle}`;
@@ -92,7 +92,8 @@ vi.mock('@boardsesh/playlists-react', () => {
       const uuids = tokenLoading ? undefined : mocks.fits.get(boardName);
       const cacheKey = `${key}|${uuids?.join()}`;
       if (uuids && !cached.has(cacheKey)) {
-        const climbs = uuids.map((uuid) => ({ uuid, name: uuid, frames: '' }));
+        const layoutId = activeBoardInput?.activeLayoutId;
+        const climbs = uuids.map((uuid) => ({ uuid, name: uuid, frames: '', boardType: boardName, layoutId }));
         cached.set(cacheKey, { pages: [{ climbs, totalCount: uuids.length, hasMore: false }] });
       }
       return {
@@ -379,9 +380,13 @@ describe('useClimbsClimbLater', () => {
       expect(climbs.shelf).toMatchObject({ visible: false, pending: false });
     });
 
-    it('mirrors a climb the way it was saved', () => {
-      hold(save('old', at(24, 18), { isMirror: true }));
-      expect(openClimbs().shelf.fitting?.climbs[0]?.mirrored).toBe(true);
+    it('shows a climb the way it was saved, also when a duplicate of it was', () => {
+      mocks.fits.set('tension', ['listed']);
+      hold(save('tapped', at(24, 18), { boardType: 'tension', canonicalUuid: 'listed', isMirror: true }));
+      expect(openClimbs({ board: tension }).shelf).toMatchObject({
+        visible: true,
+        fitting: { climbs: [{ uuid: 'listed', mirrored: true }] },
+      });
     });
   });
 

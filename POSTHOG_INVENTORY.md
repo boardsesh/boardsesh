@@ -759,7 +759,7 @@ filters the climb list to the climber's hearts on the active board. These rows m
 
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
-| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `other`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
+| `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
 | `Favorite Toggle` (changed) | adds `connected` on mobile (`mobile_play_drawer`, `play_drawer_menu`, and `mobile_climb_actions`) | `use-play-favorite.ts`, `use-climb-actions.ts` | Unchanged |
 
 Reading it:
@@ -786,6 +786,9 @@ A climb a climber saves to come back to, apart from hearts. Mobile only, in
 - Coming back to the shelf within half an hour is the same showing and sends nothing. Its See all tile sends
   `Smart Playlist Opened` with `source = 'climbs_shelf'`. Undo after hiding sends nothing, so `hide` counts
   taps on the ✕, not climbers who keep it hidden.
+- **People who come back to the list**: `Smart Playlist Opened` where `type = 'CLIMB_LATER'`, by
+  `source`. Undo on the list sends `added` with `source = 'list'`: leave `list` out when counting saves.
+- Clear list sends nothing.
 - No climb, board or climber is named. `Climb Later Toggled` with `action = 'added'`, by `source`, says
   which screens earn saves.
 

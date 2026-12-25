@@ -55,7 +55,7 @@ vi.mock('../../../hooks/use-display-grade', () => ({
 }));
 vi.mock('../../../hooks/climbs/use-fitting-climb-later', () => ({
   FITTING_CLIMB_LATER_VIEW: { onlyActiveBoard: true },
-  mirrorAsSaved: (climbs: readonly Climb[]) => climbs.map((climb) => ({ ...climb, mirrored: true })),
+  asSavedOnBoard: (climbs: readonly Climb[]) => climbs.map((climb) => ({ ...climb, mirrored: true })),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: mocks.track }));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
@@ -119,7 +119,8 @@ const boardInput = {
   activeSizeId: 7,
   activeSetIds: '1,20',
 };
-const climb = (index: number) => ({ uuid: `climb-${index}`, name: `Climb ${index}`, frames: 'p1r12' }) as Climb;
+const climb = (index: number) =>
+  ({ uuid: `climb-${index}`, name: `Climb ${index}`, frames: 'p1r12', boardType: 'kilter' }) as Climb;
 const range = (count: number) => Array.from({ length: count }, (_, index) => index);
 
 function save(index: number, extra: Partial<ClimbLaterSave> = {}): ClimbLaterSave {

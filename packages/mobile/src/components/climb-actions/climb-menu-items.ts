@@ -24,6 +24,7 @@ export type ClimbMenuArgs = Pick<
   | 'currentUserId'
   | 'isAuthenticated'
   | 'onEditEntry'
+  | 'onRemoveFromClimbLater'
   | 'onOpenQueue'
   | 'onOpenViewOptions'
   | 'mirrorControl'
@@ -71,6 +72,7 @@ export function buildClimbMenuItems(
     currentUserId,
     isAuthenticated,
     onEditEntry,
+    onRemoveFromClimbLater,
     onOpenQueue,
     onOpenViewOptions,
     mirrorControl,
@@ -144,6 +146,9 @@ export function buildClimbMenuItems(
   };
   const favoriteLabel = resolveFavoriteLabel();
   push('favorite', favoriteLabel, isFavorited ? 'favorite.fill' : 'favorite', favoriteColor);
+  if (onRemoveFromClimbLater) {
+    push('climbLater', t('common:climbLater.remove'), 'saved.fill', accentColor);
+  }
   push('tick', t('mobile.climbActions.tick'), 'tick', successColor);
   if (onEditEntry) {
     push('editEntry', t('mobile.climbActions.editEntry'), 'edit', accentColor);

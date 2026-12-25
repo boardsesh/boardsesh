@@ -255,7 +255,8 @@
       "historyTitle": "Board-Verlauf",
       "historyHint": "Sieh, welche Boulder an diesem Board beleuchtet wurden",
       "myClimbs": "Meine Boulder",
-      "myDrafts": "Meine Entwürfe ({{count}})"
+      "myDrafts": "Meine Entwürfe ({{count}})",
+      "climbLater": "Später klettern ({{count}})"
     },
     "moderation": {
       "title": "Moderation",

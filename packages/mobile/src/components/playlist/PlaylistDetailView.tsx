@@ -43,8 +43,9 @@ export type {
   PlaylistDetailFilterAction,
   PlaylistDetailHero,
   PlaylistDetailViewProps,
+  PlaylistEntryRows,
   PlaylistRowBoard,
-} from './PlaylistDetailPresentation';
+} from './playlist-detail-types';
 const SKELETON_ROW_COUNT = 8;
 const noopReorder = () => {};
 const noopRemove = () => {};
@@ -64,6 +65,7 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const {
     climbs,
     renderBoard,
+    entryRows,
     onActivateClimb,
     editMode = false,
     onReorderClimb,
@@ -177,9 +179,13 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
         return;
       }
       const { boardName, layoutId, sizeId, setIds, angle } = resolved.renderBoard;
-      return getClimbActions(tapped, { boardName, layoutId, sizeId, setIds, angle });
+      return getClimbActions(
+        tapped,
+        { boardName, layoutId, sizeId, setIds, angle },
+        entryRows ? { onRemoveFromClimbLater: () => entryRows.onRemove(toQueueClimb(tapped)) } : undefined,
+      );
     },
-    [getClimbActions, resolvedRowsByClimbUuid],
+    [getClimbActions, resolvedRowsByClimbUuid, entryRows],
   );
   // Rows that open something (My climbs › Drafts) hand the tap the board the
   // row is drawn on, so the creator opens on a board the climb fits.
@@ -216,9 +222,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
         return (
           <UnrenderablePlaylistClimbRow
             climb={item}
-            editMode={editMode}
+            removable={editMode || !!entryRows}
             minimumHeight={editRowHeight}
-            onRemove={onRemoveClimb ?? noopRemove}
+            onRemove={entryRows ? () => entryRows.onRemove(item) : (onRemoveClimb ?? noopRemove)}
             onDelete={onPressClimb ? onDeleteUnrenderableClimb : undefined}
           />
         );
@@ -271,13 +277,16 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
           onOpenActions={handleOpenActions}
           onPlayNext={handlePlayNext}
           onOpenPlaylist={handleOpenPlaylist}
-          unsupported={resolvedRow.incompatible}
+          unsupported={resolvedRow.incompatible && !entryRows}
+          detailText={entryRows?.detailText(item, { board: resolvedRow.renderBoard, fits: !resolvedRow.incompatible })}
+          showMoreButton={!!entryRows}
           showProgress
         />
       );
     },
     [
       resolvedRowsByClimbUuid,
+      entryRows,
       editMode,
       editRowHeight,
       dragControls,
@@ -331,15 +340,16 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
 }
 function UnrenderablePlaylistClimbRow({
   climb,
-  editMode,
+  removable,
   onRemove,
   onDelete,
   minimumHeight,
 }: {
   climb: Climb;
-  editMode: boolean;
+  /** It has a button to take it off the list. */
+  removable: boolean;
   onRemove: (climbUuid: string) => void;
-  /** Outside edit mode: a delete button for a climb that can be deleted but not drawn (a stuck draft). */
+  /** Without that: a delete button for a climb that can be deleted but not drawn (a stuck draft). */
   onDelete?: (climb: Climb) => void;
   minimumHeight?: number;
 }) {
@@ -359,10 +369,10 @@ function UnrenderablePlaylistClimbRow({
     onRemove(climb.uuid);
   }, [onRemove, climb.uuid]);
   const handleDelete = useCallback(() => onDelete?.(climb), [onDelete, climb]);
-  const hasOwnButton = editMode || !!onDelete;
+  const hasOwnButton = removable || !!onDelete;
 
   const renderRowAction = () => {
-    if (editMode) {
+    if (removable) {
       return (
         <PressableSurface
           onPress={handleRemove}

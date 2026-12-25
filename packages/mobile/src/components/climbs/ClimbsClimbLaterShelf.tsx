@@ -15,11 +15,12 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbsClimbLater } from '../../hooks/climbs/use-climbs-climb-later';
 import {
   FITTING_CLIMB_LATER_VIEW,
-  mirrorAsSaved,
+  asSavedOnBoard,
   type FittingClimbLater,
 } from '../../hooks/climbs/use-fitting-climb-later';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import { track } from '../../lib/analytics';
+import { saveOfListedClimb } from '../../lib/climb-later/saved-climb-view';
 import { toQueueClimbs } from '../../lib/climb-types';
 import { offlineAwareRequest } from '../../lib/graphql/offline-request';
 import { useViewportExposure } from '../../lib/offline-nudges/use-viewport-exposure';
@@ -74,7 +75,7 @@ export const ClimbsClimbLaterShelf = memo(function ClimbsClimbLaterShelf({
   const cards = useMemo<ClimbLaterShelfClimb[]>(
     () =>
       climbs.slice(0, CLIMB_LATER_SHELF_CARDS).map((climb) => {
-        const savedAngle = climbLaterStore.getSave({ boardType, climbUuid: climb.uuid })?.angle ?? null;
+        const savedAngle = saveOfListedClimb(climb)?.angle ?? null;
         const grade = resolveGrade(climb, boardType);
         return {
           uuid: climb.uuid,
@@ -113,12 +114,12 @@ export const ClimbsClimbLaterShelf = memo(function ClimbsClimbLaterShelf({
         { signal },
       );
       return {
-        climbs: mirrorAsSaved(toQueueClimbs(smartPlaylist.climbs), boardType),
+        climbs: asSavedOnBoard(toQueueClimbs(smartPlaylist.climbs), board),
         hasMore: smartPlaylist.hasMore,
         totalCount: smartPlaylist.totalCount,
       };
     },
-    [userId, boardType, boardInput],
+    [userId, boardType, board, boardInput],
   );
   const { activate } = usePlaylistActivation({
     sourceId: listSourceId(

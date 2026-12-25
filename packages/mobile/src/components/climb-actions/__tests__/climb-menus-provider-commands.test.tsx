@@ -188,6 +188,16 @@ describe('climb menu commands through the root command host', () => {
     expect(presenters.playlist).not.toHaveBeenCalled();
   });
 
+  it('takes a climb off Climb later from a row of that list, and from no other row', async () => {
+    const onRemoveFromClimbLater = vi.fn();
+    const { unmount } = renderRow({ climb, boardConfig: board, onRemoveFromClimbLater });
+    fireEvent.click(screen.getByText('common:climbLater.remove'));
+    await waitFor(() => expect(onRemoveFromClimbLater).toHaveBeenCalledOnce());
+    unmount();
+    renderRow({ climb, boardConfig: board });
+    expect(screen.queryByText('common:climbLater.remove')).toBeNull();
+  });
+
   describe('Add beta video', () => {
     const add = () => fireEvent.click(screen.getByText('mobile.climbActions.addBetaVideo'));
 

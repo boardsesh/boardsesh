@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { climbLaterStore } from '@boardsesh/climb-actions';
 import {
   useSmartPlaylist,
   type PlaylistClimbsView,
   type SmartPlaylistActiveBoardInput,
 } from '@boardsesh/playlists-react';
+import { asSavedClimb } from '../../lib/climb-later/saved-climb-view';
 
 /** Newest save first, on the board the request names. The Climb later screen's "Fits my board" list. */
 export const FITTING_CLIMB_LATER_VIEW: PlaylistClimbsView = { onlyActiveBoard: true };
@@ -18,7 +18,7 @@ export type FittingClimbLater = {
   /** The board as the request named it, so the player pages the same list. */
   boardInput: SmartPlaylistActiveBoardInput;
   angle: number;
-  /** Newest first, each mirrored the way it was saved. */
+  /** Newest first, each the way it was saved. */
   climbs: Climb[];
   /** Every saved climb that fits, past this page too. */
   totalCount: number;
@@ -29,12 +29,13 @@ export function climbLaterShelfScope(userId: string, board: UserBoard): string {
   return [userId, board.boardType, board.layoutId, board.sizeId, board.setIds].join('|');
 }
 
-/** The climbs as the climber saved them: the same way round. The map read per climb is constant time. */
-export function mirrorAsSaved(climbs: readonly Climb[], boardType: string): Climb[] {
-  return climbs.map((climb) => {
-    const mirrored = climbLaterStore.getSave({ boardType, climbUuid: climb.uuid })?.isMirror ?? false;
-    return mirrored === (climb.mirrored ?? false) ? climb : { ...climb, mirrored };
-  });
+/** The climbs the way they were saved, by the same rule as the rows of the list's own screen. */
+export function asSavedOnBoard(
+  climbs: readonly Climb[],
+  { boardType, layoutId, sizeId, setIds, angle }: UserBoard,
+): Climb[] {
+  const renderBoard = { boardName: boardType, layoutId, sizeId, setIds, angle };
+  return climbs.map((climb) => asSavedClimb(climb, renderBoard));
 }
 
 /**
@@ -87,7 +88,7 @@ export function useFittingClimbLater({
       scope,
       boardInput,
       angle: board.angle,
-      climbs: mirrorAsSaved(firstPage.climbs as Climb[], board.boardType),
+      climbs: asSavedOnBoard(firstPage.climbs as Climb[], board),
       totalCount: firstPage.totalCount,
     };
   }, [firstPage, scope, board, boardInput]);

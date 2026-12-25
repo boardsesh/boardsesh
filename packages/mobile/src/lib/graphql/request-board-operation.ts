@@ -1,6 +1,7 @@
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { GET_TICKS, SAVE_TICK, UPDATE_TICK, type SaveTickMutationVariables } from '@boardsesh/graphql/operations';
 import { graphqlErrorRejectsUnknownInputField } from '@boardsesh/offline-sync';
+import { reportHandledError } from '../error-reporting';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { offlineAwareRequest } from './offline-request';
 
@@ -18,7 +19,12 @@ function rejectsSelection(error: unknown, selection: string): boolean {
  */
 function noteSavedTick({ input }: SaveTickMutationVariables): void {
   const now = new Date().toISOString();
-  climbLaterStore.noteTick(input, { status: input.status, climbedAt: input.climbedAt ?? now, createdAt: now });
+  try {
+    climbLaterStore.noteTick(input, { status: input.status, climbedAt: input.climbedAt ?? now, createdAt: now });
+  } catch (error) {
+    // The server has the tick. Failing here would tell the climber it was lost.
+    reportHandledError(error, { tags: { source: 'climb-later', kind: 'note-tick' } });
+  }
 }
 
 /** The direct HTTP fallback can hit a rolled-back API just like a queued save.

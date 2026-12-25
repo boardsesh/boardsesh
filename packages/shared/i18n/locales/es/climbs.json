@@ -255,7 +255,8 @@
       "historyTitle": "Historial del plafón",
       "historyHint": "Mira los bloques que se han iluminado en este muro",
       "myClimbs": "Mis bloques",
-      "myDrafts": "Mis borradores ({{count}})"
+      "myDrafts": "Mis borradores ({{count}})",
+      "climbLater": "Escalar más tarde ({{count}})"
     },
     "moderation": {
       "title": "Moderación",

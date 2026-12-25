@@ -41,27 +41,10 @@ import { useDeleteClimbAction, type RequestDeleteClimb } from './use-delete-clim
 
 import { resolveTickMirror } from '../../lib/queue-mirror-orientation';
 import { buildClimbMenuItems, climbAuroraAppUrl } from './climb-menu-items';
+import type { ClimbActionId, ClimbListEntryActions } from './climb-action-types';
 import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
 
-export type ClimbActionId =
-  | 'queue'
-  | 'openQueue'
-  | 'playNext'
-  | 'replayFromHere'
-  | 'mirror'
-  | 'angle'
-  | 'playlist'
-  | 'favorite'
-  | 'tick'
-  | 'editEntry'
-  | 'betaVideo'
-  | 'edit'
-  | 'fork'
-  | 'viewOptions'
-  | 'share'
-  | 'openInApp'
-  | 'report'
-  | 'delete';
+export type { ClimbActionId };
 
 export type ClimbActionItem = {
   id: ClimbActionId;
@@ -102,7 +85,7 @@ export type ClimbActionsMirrorControl = {
   onToggle: () => void;
 };
 
-export type UseClimbActionsArgs = {
+export type UseClimbActionsArgs = ClimbListEntryActions & {
   climb: Climb | null;
   boardConfig: BoardConfig | null;
   /**
@@ -115,8 +98,6 @@ export type UseClimbActionsArgs = {
   currentUserId?: string | null;
   /** Gates the "Add beta video" action. */
   isAuthenticated: boolean;
-  /** When provided, adds an "Edit entry" action wired to the tick editor (logbook only). */
-  onEditEntry?: () => void;
   /** Run after any action fires. The sheet passes its `onClose`; the native menu omits it. */
   onAfterAction?: () => void;
   /** Required sheet opener owned by the current surface, above any player route. */
@@ -202,6 +183,7 @@ export function useClimbActions({
   currentUserId,
   isAuthenticated,
   onEditEntry,
+  onRemoveFromClimbLater,
   onAfterAction,
   onSelectPlaylist,
   onAddBetaVideo,
@@ -524,6 +506,11 @@ export function useClimbActions({
         onEditEntry?.();
         after();
       },
+      climbLater: () => {
+        // The menu goes first: the toast that offers Undo draws under it.
+        after();
+        onRemoveFromClimbLater?.();
+      },
       betaVideo: () => {
         // In-tree override (play drawer) stacks the sheet above the `/play` modal;
         // the root sheet can't. Both take the climb/board snapshot so a live queue
@@ -605,6 +592,7 @@ export function useClimbActions({
         currentUserId,
         isAuthenticated,
         onEditEntry,
+        onRemoveFromClimbLater,
         onOpenQueue,
         onOpenViewOptions,
         mirrorControl,
@@ -623,6 +611,7 @@ export function useClimbActions({
     wallArchived,
     isAuthenticated,
     onEditEntry,
+    onRemoveFromClimbLater,
     onSelectPlaylist,
     onAddBetaVideo,
     onTick,

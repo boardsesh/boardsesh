@@ -26,6 +26,7 @@ import {
   setClimbLaterShelfHidden,
   useClimbLaterShelfHidden,
 } from '../../lib/climb-later/climb-later-shelf-state';
+import { saveOfListedClimb } from '../../lib/climb-later/saved-climb-view';
 import { nowMs } from '../../lib/clock';
 import { hapticSelection } from '../../lib/haptics';
 import { useAuth } from '../../providers/auth-provider';
@@ -108,7 +109,6 @@ export function useClimbsClimbLater(
   // Only whether there are any, so a save does not render the Climbs screen again.
   const hasSaves = useSyncExternalStore(climbLaterStore.subscribe, readHasSaves, readHasSaves);
   const scope = userId && board ? climbLaterShelfScope(userId, board) : null;
-  const boardType = board?.boardType ?? '';
 
   const [showing, setShowing] = useState<Showing | null>(null);
   const current = scope !== null && showing?.scope === scope ? showing : null;
@@ -200,13 +200,11 @@ export function useClimbsClimbLater(
       return;
     }
     if (fitting) {
-      const savedAt = fitting.climbs.flatMap(
-        (climb) => climbLaterStore.getSave({ boardType, climbUuid: climb.uuid })?.savedAt ?? [],
-      );
+      const savedAt = fitting.climbs.flatMap((climb) => saveOfListedClimb(climb)?.savedAt ?? []);
       const isAtTop = visibleRowsStore.getFirst() === 0;
       settle(isAtTop && hasSettledClimbLaterSave(savedAt, nowMs()) ? 'up' : 'lapsed');
     }
-  }, [current, isWaiting, nothingToWaitFor, fitting, boardType, visibleRowsStore]);
+  }, [current, isWaiting, nothingToWaitFor, fitting, visibleRowsStore]);
 
   const hasRows = climbCount > 0;
   useEffect(() => {

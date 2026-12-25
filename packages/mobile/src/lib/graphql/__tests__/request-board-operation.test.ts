@@ -5,6 +5,7 @@ import { requestBoardOperation } from '../request-board-operation';
 
 const { request, sameUser } = vi.hoisted(() => ({ request: vi.fn(), sameUser: vi.fn() }));
 vi.mock('../offline-request', () => ({ offlineAwareRequest: request }));
+vi.mock('../../error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../auth-store', () => ({
   captureAuthCredentialGeneration: () => 1,
   isAuthCredentialGenerationCurrent: sameUser,
@@ -88,6 +89,16 @@ describe('a tick saved straight on the server', () => {
     await saveTick('send');
     expect(isSavedForLater()).toBe(false);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays saved when Climb later cannot take the news', async () => {
+    const broken = vi.spyOn(climbLaterStore, 'noteTick').mockImplementation(() => {
+      throw new Error('a listener broke');
+    });
+    request.mockResolvedValue({ saveTick: { uuid: 'tick' } });
+    await expect(saveTick('send')).resolves.toEqual({ saveTick: { uuid: 'tick' } });
+    expect(request).toHaveBeenCalledOnce();
+    broken.mockRestore();
   });
 
   it('leaves it on when the save failed or the account changed', async () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { ADD_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
 
@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => mocks.database }));
 vi.mock('../../../hooks/climb-later-offline-writes', () => ({
   addClimbLaterLocal: mocks.addLocal,
-  climbLaterAddKey: ({ climbUuid }: { climbUuid: string }) => `add:${climbUuid}`,
   removeClimbLaterLocal: mocks.removeLocal,
 }));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: mocks.scheduleDrain }));
@@ -26,8 +25,8 @@ import { publishMutationDeliveryEvent } from '../../../offline/mutation-delivery
 import { startClimbLaterSession, toggleClimbLater } from '../climb-later-session';
 
 const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: true };
-const invalidateQueries = vi.fn();
-const queryClient = { invalidateQueries } as unknown as QueryClient;
+const queryClient = new QueryClient();
+const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
 const isSaved = () => climbLaterStore.getSave(CLIMB) !== undefined;
 const start = (userId = 'viewer', offline = false) =>
   startClimbLaterSession({ userId, queryClient, offlineEnabled: () => offline });
@@ -43,10 +42,10 @@ function heldRequests() {
 const fullList = Object.assign(new Error('refused'), {
   response: { status: 200, errors: [{ extensions: { code: 'CLIMB_LATER_FULL' } }] },
 });
-/** What the drainer says when it is done with a queued save. */
-const deliver = (refusedWith?: string, tableName = 'user_climb_later') =>
+/** What the drainer says when it is done with a queued save: the latest, unless told which. */
+const deliver = (refusedWith?: string, tableName = 'user_climb_later', mutationId = mocks.addLocal.mock.calls.length) =>
   publishMutationDeliveryEvent(
-    { tableName, operation: 'create', idempotencyKey: 'add:one', status: 'acknowledged', refusedWith },
+    { tableName, operation: 'create', idempotencyKey: 'add:one', mutationId, status: 'acknowledged', refusedWith },
     ({ error }) => {
       throw error;
     },
@@ -56,7 +55,7 @@ let end: () => void;
 beforeEach(() => {
   mocks.database = null;
   mocks.request.mockReset().mockResolvedValue({});
-  mocks.addLocal.mockReset().mockResolvedValue(undefined);
+  mocks.addLocal.mockReset().mockImplementation(async () => mocks.addLocal.mock.calls.length);
   mocks.removeLocal.mockReset().mockResolvedValue(undefined);
   mocks.scheduleDrain.mockClear();
   mocks.track.mockClear();
@@ -94,7 +93,7 @@ describe('a tap with the local database', () => {
     const save = { ...CLIMB, savedAt: '2026-12-01T10:00:00.000Z' };
     climbLaterStore.replaceAll([save], climbLaterStore.getWriteStamp());
     await toggleClimbLater(CLIMB, 'list')?.saved;
-    expect(mocks.removeLocal).toHaveBeenCalledWith(mocks.database, 'viewer', save);
+    expect(mocks.removeLocal).toHaveBeenCalledWith(mocks.database, 'viewer', [save]);
   });
 
   it('goes back when the phone could not write it', async () => {
@@ -117,6 +116,33 @@ describe('a tap with the local database', () => {
     deliver('CLIMB_LATER_FULL');
     expect(isSaved()).toBe(false);
     expect(onFailure.mock.calls).toEqual([['full']]);
+  });
+
+  it.each([undefined, 'CLIMB_LATER_FULL'])(
+    'tells the second save, whatever the late answer to the first',
+    async (late) => {
+      vi.useFakeTimers({ now: new Date('2026-12-01T10:00:00.000Z'), toFake: ['Date'] });
+      const onFirst = vi.fn();
+      const onSecond = vi.fn();
+      await toggleClimbLater(CLIMB, 'player', onFirst)?.saved;
+      await toggleClimbLater(CLIMB, 'player')?.saved;
+      vi.setSystemTime(new Date('2026-12-01T10:00:05.000Z'));
+      await toggleClimbLater(CLIMB, 'player', onSecond)?.saved;
+      deliver(late, 'user_climb_later', 1);
+      expect(isSaved()).toBe(true);
+      deliver('CLIMB_LATER_FULL', 'user_climb_later', 2);
+      expect(isSaved()).toBe(false);
+      expect([onFirst.mock.calls, onSecond.mock.calls]).toEqual([[], [['full']]]);
+    },
+  );
+
+  it('removes every save of the climb, its duplicate’s too', async () => {
+    const climbSave = { ...CLIMB, savedAt: '2026-12-01T10:00:00.000Z' };
+    const duplicateSave = { ...CLIMB, climbUuid: 'old', canonicalUuid: 'one', savedAt: '2026-12-01T11:00:00.000Z' };
+    climbLaterStore.replaceAll([climbSave, duplicateSave], climbLaterStore.getWriteStamp());
+    await toggleClimbLater(CLIMB, 'list')?.saved;
+    expect(mocks.removeLocal).toHaveBeenCalledWith(mocks.database, 'viewer', [duplicateSave, climbSave]);
+    expect(isSaved()).toBe(false);
   });
 
   it('says nothing once the save is delivered, taken off again, or another account’s', async () => {
@@ -163,6 +189,27 @@ describe('a tap without the local database', () => {
     expect(isSaved()).toBe(false);
   });
 
+  it('sends taps on two rows of one climb in order, whichever uuid each names', async () => {
+    const held = heldRequests();
+    const older = { ...CLIMB, savedAt: '2026-12-01T09:00:00.000Z' };
+    const newer = { ...CLIMB, climbUuid: 'old', canonicalUuid: 'one', savedAt: '2026-12-01T10:00:00.000Z' };
+    climbLaterStore.replaceAll([older, newer], climbLaterStore.getWriteStamp());
+    // The remove names the duplicate, its newest save. The save names the tapped row.
+    const written = [1, 2, 3].map(async () => toggleClimbLater(CLIMB, 'list')?.saved);
+    const sent = () => mocks.request.mock.calls.map(([query, { input }]) => [query, input.climbUuid]);
+    await flush();
+    expect(sent()).toEqual([[REMOVE_CLIMB_LATER, 'old']]);
+    held[0].resolve({});
+    await flush();
+    expect(sent().slice(1)).toEqual([[ADD_CLIMB_LATER, 'one']]);
+    held[1].resolve({});
+    await flush();
+    expect(sent().slice(2)).toEqual([[REMOVE_CLIMB_LATER, 'one']]);
+    held[2].resolve({});
+    expect(await Promise.all(written)).toEqual([true, true, true]);
+    expect(isSaved()).toBe(false);
+  });
+
   it('keeps the newest tap when an old one fails late', async () => {
     const held = heldRequests();
     const written = [1, 2, 3].map(async () => toggleClimbLater(CLIMB, 'video')?.saved);
@@ -196,9 +243,19 @@ describe('a tap without the local database', () => {
     ]);
   });
 
+  it('sends one remove for a climb and its duplicate, with the time of the newest', async () => {
+    const savedAt = '2026-12-01T10:00:00.000Z';
+    const older = { ...CLIMB, climbUuid: 'old', canonicalUuid: 'one', savedAt: '2026-12-01T09:00:00.000Z' };
+    climbLaterStore.replaceAll([{ ...CLIMB, savedAt }, older], climbLaterStore.getWriteStamp());
+    await toggleClimbLater({ boardType: 'kilter', climbUuid: 'old' }, 'list')?.saved;
+    expect(mocks.request.mock.calls).toEqual([
+      [REMOVE_CLIMB_LATER, { input: { boardType: 'kilter', climbUuid: 'one', savedAt } }],
+    ]);
+  });
+
   it('refreshes the list once the server has it, and never the whole saved list', async () => {
     await toggleClimbLater(CLIMB, 'video')?.saved;
-    const keys = invalidateQueries.mock.calls.map(([{ queryKey }]) => queryKey[0]);
+    const keys = invalidateQueries.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
     expect(keys).toContain('smartPlaylist');
     expect(keys).not.toContain('myClimbLater');
   });

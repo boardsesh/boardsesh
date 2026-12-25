@@ -255,7 +255,8 @@
       "historyTitle": "Board history",
       "historyHint": "See what has been lit on this wall",
       "myClimbs": "My climbs",
-      "myDrafts": "My drafts ({{count}})"
+      "myDrafts": "My drafts ({{count}})",
+      "climbLater": "Climb later ({{count}})"
     },
     "moderation": {
       "title": "Moderation",
