@@ -135,6 +135,8 @@ them out on two expo-video players. Things that are easy to break:
 - After a seek, iOS reports the old position once before the new one.
 - A new timeline stops both videos. Flipping one changes only the ghost's place, so the timeline is
   rebuilt only when a moment changes.
+- Up to 2× the players report no more often, so a video gets further between two reports. The slack around a move
+  grows with the speed (`stretch`). Without that, a climber who waits would jump back at every move.
 - The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
 - An Android player holds what it has read ahead in the app's Java memory: up to 138 MiB each when nobody says
   otherwise, where many phones give the whole app 192. `limitReadAhead` (`lib/video-read-ahead.ts`) gives a video
@@ -161,12 +163,17 @@ and a tap on a number goes there.
 - **The arrows stay beside the strip.** In a row of their own the strip would be 88 points wider, but the videos
   would lose the height of that row.
 - **Play next to the scrubber checks the match** (`useMatchPreview`): from a second before it to a second after,
-  over and over at half speed, then back to the same frames. It has a clock of its own with one leg
+  over and over at half speed, then back to the same frames. The button at the other end changes the speed, from
+  ¼ to 2×, and a faster loop goes through more of the climb (four seconds either way at 2×). It is a speed of
+  its own: the one outside the step stays as it was. It has a clock of its own with one leg
   (`buildAround`), because on the real one the faster climber stops at every move. The deck lends the players to
   a second deck for it, so its place, speed and loop are still there afterwards. Anything that moves a video,
   lines up or leaves the step ends it, and so does the phone stopping a video. The strips and the scrubber stand
   still meanwhile, because "Line up here" still saves the match. The button shows stop, not pause: it doesn't
   hold the frame it was tapped on.
+- **The icon next to Done switches between Split and Ghost.** It isn't the control of the page outside, because
+  that would take its height from the videos. Nothing else changes with it: an unsaved match and a ghost that
+  was already placed stay.
 - **The button says what it does:** Line up here, Change move 3, Replace move 3, or Lined up when there is
   nothing to do. Remove is always next to it, so neither moves under a thumb. It is a `BottomActionBar`
   because lining up is a quick repeated commit. Close and Done are in the top bar.

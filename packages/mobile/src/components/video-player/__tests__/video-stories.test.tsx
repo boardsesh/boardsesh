@@ -144,7 +144,7 @@ describe('the stories of the video cards', () => {
 describe('the stories of the player', () => {
   it.each([
     ['playing', '0:07 / 0:24'],
-    ['slow', '7 of 24go to 91×'],
+    ['slow', '7 of 24go to 92×1×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
     ['climb', 'playView.wallControl.putOnBoard'],

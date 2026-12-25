@@ -61,6 +61,11 @@ vi.mock('../TransportButton', () => ({
     <button onClick={onPress}>{label}</button>
   ),
 }));
+vi.mock('../SpeedButton', () => ({
+  SpeedButton: ({ rate, onRate }: { rate: number; onRate: (rate: number) => void }) => (
+    <button onClick={() => onRate(2)}>{`${rate}×`}</button>
+  ),
+}));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../use-scrub', () => ({
   useScrub: (given: Finger) => {
@@ -76,6 +81,7 @@ function show(at: number, isPlaying = false) {
   const seekBoth = vi.fn<(to: number) => void>();
   const togglePlay = vi.fn();
   const goToMove = vi.fn<(index: number) => void>();
+  const setSpeed = vi.fn<(rate: number) => void>();
   const playhead = { value: at, get: () => at };
   const both = vi.fn<(isHeld: boolean) => void>();
   const onHold = { a: () => {}, b: () => {}, both };
@@ -88,13 +94,22 @@ function show(at: number, isPlaying = false) {
         playhead: playhead as never,
         isPlaying,
         togglePlay,
+        speed: 0.5,
+        setSpeed,
         seekBoth,
         goToMove,
         onHold,
       }}
     />,
   );
-  return { seekBoth, goToMove, togglePlay, both, value: screen.getByLabelText('lineUp.bothVideos').dataset.value };
+  return {
+    seekBoth,
+    goToMove,
+    togglePlay,
+    setSpeed,
+    both,
+    value: screen.getByLabelText('lineUp.bothVideos').dataset.value,
+  };
 }
 
 beforeEach(() => {
@@ -132,6 +147,14 @@ describe('the button next to it', () => {
     const { togglePlay } = show(8, isPlaying);
     fireEvent.click(screen.getByText(label));
     expect(togglePlay).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the speed next to it', () => {
+  it('is the one the match plays at', () => {
+    const { setSpeed } = show(8);
+    fireEvent.click(screen.getByText('0.5×'));
+    expect(setSpeed).toHaveBeenCalledWith(2);
   });
 });
 

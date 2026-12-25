@@ -7,7 +7,9 @@ import { compareMoveLinedUp } from '@boardsesh/analytics';
 import type { LinedUpMove, Side } from '@boardsesh/video-compare';
 import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
+import { hapticSelection } from '../../lib/haptics';
 import type { Comparison, ComparisonChange, CompareMode, VideoCrop } from '../../lib/video-compare/comparison';
+import { ChromeIconButton } from '../ChromeIconButton';
 import { SegmentedControl } from '../SegmentedControl';
 import { SheetTopBar } from '../SheetTopBar';
 import type { Opening } from './compare-deck';
@@ -128,6 +130,18 @@ export function CompareTogether({
         <SheetTopBar
           title={t('lineUp.title')}
           leading={{ kind: 'close', onPress: lineUp.close, accessibilityHint: t('lineUp.closeHint') }}
+          // The control of the page outside would take its height from the videos.
+          trailingAccessory={
+            <ChromeIconButton
+              icon={mode === 'split' ? 'ghost' : 'compare'}
+              role="action"
+              onPress={() => {
+                hapticSelection();
+                chooseMode(mode === 'split' ? 'ghost' : 'split');
+              }}
+              accessibilityLabel={mode === 'split' ? t('lineUp.toGhost') : t('lineUp.toSplit')}
+            />
+          }
           trailing={{
             label: common('actions.done'),
             kind: 'confirm',

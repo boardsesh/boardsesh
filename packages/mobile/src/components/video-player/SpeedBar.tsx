@@ -8,8 +8,8 @@ import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 
 /** Not ⅛: most videos are 30 pictures a second, so it would show about four. */
-export const SPEEDS = [1, 0.75, 0.5, 0.25] as const;
-const LABELS = { 1: '1×', 0.75: '¾', 0.5: '½', 0.25: '¼' } as const;
+export const SPEEDS = [2, 1, 0.75, 0.5, 0.25] as const;
+const LABELS = { 2: '2×', 1: '1×', 0.75: '¾', 0.5: '½', 0.25: '¼' } as const;
 
 type SpeedBarProps = { rate: number; disabled: boolean; onRate: (rate: number) => void };
 
@@ -17,6 +17,7 @@ type SpeedBarProps = { rate: number; disabled: boolean; onRate: (rate: number) =
 export const SpeedBar = memo(function SpeedBar({ rate, disabled, onRate }: SpeedBarProps) {
   const { t } = useTranslation('video');
   const spoken = {
+    2: t('player.speedDouble'),
     1: t('player.speedFull'),
     0.75: t('player.speedThreeQuarters'),
     0.5: t('player.speedHalf'),
@@ -68,7 +69,7 @@ const HIT = { top: PADDING, bottom: PADDING };
 const styles = StyleSheet.create({
   /** Shrinks on a narrow phone, so the buttons next to it keep their size. */
   bar: {
-    width: 178,
+    width: 221,
     flexShrink: 1,
     height: 44,
     borderRadius: 22,

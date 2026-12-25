@@ -3,14 +3,16 @@ import { SIDES, type Side, type SideTimes } from './types';
 
 /** Players report the end of a file up to a couple of frames early. */
 const END_SLACK = 0.08;
-/** A player this far past its move goes back, so one late report can't put the climbers out of step. */
+/** A player this far past its move goes back, so one late report can't put the climbers out of step. At normal speed. */
 const OVERSHOOT = 0.12;
 /** After a seek, reports further away than this are left over from before it. Players land within a millisecond. */
 const SEEK_REACH = 0.02;
-/** Between moves, a climber this far ahead stands still until the gap is down to `CAUGHT_UP`. */
+/** Between moves, a climber this far ahead stands still until the gap is down to `CAUGHT_UP`. At normal speed. */
 const TOO_FAR_AHEAD = 0.3;
 const CAUGHT_UP = 0.1;
 const SHORTEST_LOOP = 0.2;
+/** Reports come as often at any speed, so a faster video gets further between two of them. */
+const stretch = (rate: number) => Math.max(1, rate);
 
 export type PlaybackState = {
   phase: 'paused' | 'running' | 'ended';
@@ -197,7 +199,8 @@ function settleArrivals(timeline: Timeline, state: PlaybackState): PlaybackState
   if (!leg || state.phase !== 'running' || leg.kind === 'afterLast' || stopOf(leg, state.loop).loops) {
     return state;
   }
-  const late = (side: Side) => state.seeking[side] === null && state.time[side] > leg.to[side] + OVERSHOOT;
+  const late = (side: Side) =>
+    state.seeking[side] === null && state.time[side] > leg.to[side] + OVERSHOOT * stretch(state.rate);
   return SIDES.filter(late).reduce<PlaybackState>((back, side) => sent(back, side, leg.to[side]), state);
 }
 
@@ -231,7 +234,7 @@ function heldUp(leg: Leg, before: PlaybackState, state: PlaybackState, side: Sid
     // On the way to where they wait anyway is no reason. Anywhere else, both start together.
     return heading < stopOf(leg, state.loop).times[other] - INSTANT;
   }
-  const allowed = before.going[side] ? TOO_FAR_AHEAD : CAUGHT_UP;
+  const allowed = (before.going[side] ? TOO_FAR_AHEAD : CAUGHT_UP) * stretch(state.rate);
   return before.going[other] && !arrived(leg, state, other) && aheadBy(leg, state, side) > allowed;
 }
 

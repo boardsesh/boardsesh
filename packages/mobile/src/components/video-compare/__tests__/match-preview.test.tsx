@@ -27,6 +27,32 @@ describe('playing the match', () => {
     expect(spots()).toEqual([6, 6.5]);
   });
 
+  it('goes on at another speed from the start, through more of the video when that is faster', () => {
+    const { land, lineUp, toggle } = preview();
+    land();
+    reports('mine.mov', 7.4);
+    act(() => lineUp().setSpeed(2));
+    expect(lineUp()).toMatchObject({ isPlaying: true, speed: 2, at: { a: 7, b: 7.5 } });
+    expect(spots()).toEqual([3, 3.5]);
+    land();
+    expect(players.map(({ playbackRate }) => playbackRate)).toEqual([2, 2]);
+    toggle();
+    expect(spots()).toEqual([7, 7.5]);
+  });
+
+  it('keeps a speed that was picked while it stood still, and leaves the players alone', () => {
+    const { land, lineUp, toggle, stopOn } = preview();
+    toggle();
+    act(() => lineUp().setSpeed(0.25));
+    expect([lineUp().isPlaying, ...playing()]).toEqual([false, false, false]);
+    expect(spots()).toEqual([7, 7.5]);
+    stopOn(8, 8.5);
+    toggle();
+    expect(spots()).toEqual([7, 7.5]);
+    land();
+    expect(players.map(({ playbackRate }) => playbackRate)).toEqual([0.25, 0.25]);
+  });
+
   it('starts where the first video does for a match in the first second', () => {
     preview(0.4, 0.6);
     expect(spots()).toEqual([0, expect.closeTo(0.2)]);

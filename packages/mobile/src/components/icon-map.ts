@@ -299,6 +299,8 @@ export const iconMap = {
   'turn.right': { ios: 'rotate.right', android: 'rotate-right' },
   // Two videos side by side.
   compare: { ios: 'rectangle.split.2x1', android: 'compare' },
+  // One video over the other.
+  ghost: { ios: 'square.on.square.dashed', android: 'layers-outline' },
   instagram: { ios: 'camera.fill', android: 'instagram' },
   // MaterialCommunityIcons has no standalone tiktok glyph — `play-box` is the
   // closest neutral "short-form video clip" cue and matches our visual

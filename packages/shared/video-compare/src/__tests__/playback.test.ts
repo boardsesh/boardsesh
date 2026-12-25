@@ -115,6 +115,19 @@ describe('two players', () => {
     expect(pair.players.a.at).toBeGreaterThan(5.1);
   });
 
+  it.each([1, 2])('waits at a move without jumping back to it at %d×', (rate) => {
+    // The report that says it is there comes a tenth of a second late, which is twice as far at double speed.
+    const there = 14 / rate;
+    const pair = new FakePair(timeline, { seconds, busy: [[there - 0.01, there + 0.09]] });
+    pair.send({ type: 'rate', rate });
+    pair.log.length = 0;
+    pair.send({ type: 'play' });
+    pair.run(there + 1);
+    expect(waitingSide(timeline, pair.state)).toBe('a');
+    expect(pair.log.filter(({ run }) => run === 'seek')).toEqual([]);
+    expect(pair.players.a.at).toBeGreaterThan(14);
+  });
+
   it('closes the gap when one climber falls behind between moves', () => {
     const even = { a: 30, b: 30 };
     const pair = new FakePair(buildTimeline({ seconds: even, moves: [] }), {

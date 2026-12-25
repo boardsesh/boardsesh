@@ -3,13 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
-import { PressableSurface } from '../PressableSurface';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
 import { FRAME_SECONDS } from './frames';
+import { SpeedButton } from './SpeedButton';
 import { TransportButton } from './TransportButton';
-
-const SPEEDS = [1, 0.5, 0.25] as const;
 
 /** For a video that can be heard. Left out, there is no button for it. */
 export type TransportSound = { isOn: boolean; onToggle: () => void };
@@ -39,8 +35,6 @@ export const CompareTransport = memo(function CompareTransport({
   sound = null,
 }: CompareTransportProps) {
   const { t } = useTranslation('video');
-  const speed = t('compare.speedValue', { rate });
-  const nextSpeed = SPEEDS[(SPEEDS.findIndex((each) => each === rate) + 1) % SPEEDS.length];
   const main = {
     running: { icon: 'pause.fill', label: t('compare.pause') },
     paused: { icon: 'play.fill', label: t('compare.play') },
@@ -48,22 +42,7 @@ export const CompareTransport = memo(function CompareTransport({
   } as const;
   return (
     <View style={[styles.row, sound ? styles.fuller : null]}>
-      <PressableSurface
-        onPress={() => {
-          hapticSelection();
-          onRate(nextSpeed);
-        }}
-        disabled={disabled}
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={t('compare.speed')}
-        accessibilityValue={{ text: speed }}
-        style={styles.speed}
-      >
-        <Text variant="subheadline" emphasized numeric color={storyColors.label} maxFontSizeMultiplier={1.3}>
-          {speed}
-        </Text>
-      </PressableSurface>
+      <SpeedButton rate={rate} disabled={disabled} onRate={onRate} />
       <TransportButton
         icon="chevron.left"
         label={t('compare.frameBack')}
@@ -119,12 +98,4 @@ const styles = StyleSheet.create({
   },
   /** One more button has to fit on the narrowest phone. */
   fuller: { paddingHorizontal: spacing[3] },
-  speed: {
-    minWidth: 64,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: storyColors.chromeFill,
-  },
 });
