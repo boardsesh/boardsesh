@@ -1,11 +1,10 @@
 import { useCallback, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { isBetaVideoUrl, isInstagramShareUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { useScopedSheetError } from '../../hooks/use-scoped-sheet-error';
 import { track } from '../../lib/analytics';
-import { extractGraphqlMessage } from '../../lib/graphql/extract-error-message';
 import { useAttachBetaLink } from '../../lib/graphql/hooks';
+import { useAttachTrouble } from './use-attach-trouble';
 
 export type BetaLinkTarget = { boardName: string; climbUuid: string; angle: number };
 
@@ -25,8 +24,8 @@ type BetaLinkFormOptions = {
 
 /** An Instagram or TikTok link on its way to a climb: what is typed, whether it can go, and sending it. */
 export function useBetaLinkForm({ target, visible, onAttached }: BetaLinkFormOptions) {
-  const { t } = useTranslation('session');
   const attach = useAttachBetaLink();
+  const troubleOf = useAttachTrouble();
   const [url, setUrl] = useState('');
   const { submitError, setSubmitError, clearError } = useScopedSheetError(
     target?.climbUuid ?? 'beta',
@@ -62,11 +61,11 @@ export function useBetaLinkForm({ target, visible, onAttached }: BetaLinkFormOpt
           onAttached();
         },
         onError: (error: unknown) => {
-          setSubmitError(extractGraphqlMessage(error) ?? t('mobile.betaVideos.attachError'));
+          setSubmitError(troubleOf(error));
         },
       },
     );
-  }, [target, canSubmit, attach, link, setSubmitError, onAttached, t]);
+  }, [target, canSubmit, attach, link, setSubmitError, onAttached, troubleOf]);
 
   return {
     url,

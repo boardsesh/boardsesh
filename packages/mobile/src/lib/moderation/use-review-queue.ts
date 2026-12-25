@@ -3,7 +3,6 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient }
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { reportHandledError } from '../error-reporting';
-import { withoutRequest } from '../graphql/without-request';
 import { PROFILE_ADMIN_FLAG_QUERY_KEY } from '../graphql/query-keys';
 import { changePages } from './change-pages';
 
@@ -119,7 +118,7 @@ export function useQueueAnswers<Item extends Reported>({ name, keyOf, changedCod
         }
         failed.current.add(key);
         askWhoTheyAre(client);
-        reportHandledError(withoutRequest(error), { tags: { source, op: 'review' } });
+        reportHandledError(error, { tags: { source, op: 'review' } });
         return 'failed';
       }
       if (isSettled) {

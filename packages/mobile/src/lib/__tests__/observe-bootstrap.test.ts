@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { refusedWith } from '../graphql/__tests__/helpers/failing-server';
 
 const sdk = vi.hoisted(() => ({
   configure: vi.fn(),
@@ -50,4 +51,20 @@ describe('Observe public SDK bootstrap', () => {
       expect(sdk.reportError).not.toHaveBeenCalled();
     },
   );
+
+  it('gives the SDK an uncaught error without the request of a failed one', async () => {
+    const sdkHandler = vi.fn();
+    let handler: (error: unknown, isFatal?: boolean) => void = () => {};
+    vi.stubGlobal('ErrorUtils', {
+      getGlobalHandler: () => handler,
+      setGlobalHandler: (next: typeof handler) => (handler = next),
+    });
+    // The real one goes on top of the others when it loads, which is before this at the latest.
+    sdk.configure.mockImplementationOnce(() => (handler = sdkHandler));
+    await import('../observe-bootstrap');
+    handler(await refusedWith('FORBIDDEN'), true);
+    vi.unstubAllGlobals();
+    expect(sdkHandler).toHaveBeenCalledOnce();
+    expect((sdkHandler.mock.calls[0] as [Error])[0].message).toBe('GraphQL ReportClimber failed: FORBIDDEN');
+  });
 });

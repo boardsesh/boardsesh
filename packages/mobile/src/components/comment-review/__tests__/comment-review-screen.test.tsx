@@ -294,17 +294,14 @@ describe('keep', () => {
     expect(text()).toContain('No comments waiting');
   });
 
-  it('tells Sentry that it failed, and nothing about the comment', async () => {
-    const sent = { request: { variables: { commentUuid: 'one' } } };
-    const failure = refused('INTERNAL_SERVER_ERROR');
-    server.resolveCommentReports.mockRejectedValue(
-      Object.assign(new Error(`failed: ${JSON.stringify(sent)}`), sent, failure),
-    );
+  it('says so when it did not save, and can be tried again', async () => {
+    server.resolveCommentReports.mockRejectedValueOnce(refused('INTERNAL_SERVER_ERROR'));
     await open();
     await tap('Keep');
     expect(text()).toContain('That didn’t save. Try again.');
-    const about = { tags: { source: 'comment-report', op: 'review' } };
-    expect(app.reported).toEqual(['GraphQL request failed: INTERNAL_SERVER_ERROR', about]);
+    expect(app.reported).toEqual(['INTERNAL_SERVER_ERROR', { tags: { source: 'comment-report', op: 'review' } }]);
+    await tap('Keep');
+    expect(text()).toContain('No comments waiting');
   });
 });
 

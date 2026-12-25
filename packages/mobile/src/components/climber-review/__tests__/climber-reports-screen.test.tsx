@@ -256,7 +256,7 @@ describe('nothing to do', () => {
     await tap('Nothing to do');
     expect(screen.getByText('That didn’t save. Try again.')).toBeDefined();
     const about = { tags: { source: 'climber-report', op: 'review' } };
-    expect(app.reported).toEqual(['GraphQL request failed: INTERNAL_SERVER_ERROR', about]);
+    expect(app.reported).toEqual(['INTERNAL_SERVER_ERROR', about]);
   });
 });
 

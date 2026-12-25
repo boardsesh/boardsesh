@@ -39,6 +39,13 @@ const linkAnswer: links.ResolveBetaLinkReportsInput = {
   upTo: '7',
   reason: 'SPAM',
 };
+const linkReport: links.ReportBetaLinkInput = {
+  boardType: 'kilter',
+  climbUuid: 'abc',
+  link: 'https://www.instagram.com/reel/One/',
+  reason: 'OTHER',
+  note: 'why',
+};
 const schema = buildSchema(typeDefs.join('\n'));
 const post: requests.PostClimbVideoInput = {
   id: 'one',
@@ -129,6 +136,7 @@ describe('requests about climb videos, reports and blocks', () => {
     ],
     ['climbVideo', () => comments.commentedVideo('one'), { id: 'one' }],
     ['betaLinkReports', () => links.betaLinkReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    ['reportBetaLink', () => links.reportBetaLink(linkReport), { input: linkReport }],
     ['resolveBetaLinkReports', () => links.resolveBetaLinkReports(linkAnswer), { input: linkAnswer }],
     ['betaLinkTakenOffReason', () => links.betaLinkTakenOffReason('n1'), { notificationUuid: 'n1' }],
     ['blockedUsers', () => blocks.blockedUsers(), undefined],
