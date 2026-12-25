@@ -207,7 +207,8 @@
           "supporting": "Tap Climb later on a beta video. The climb waits here until you send it.",
           "sentTitle": "You've sent every climb you saved",
           "sentSupporting": "Delete a send and its climb comes back.",
-          "notOnPhoneTitle": "Your saved climbs aren't on this phone"
+          "notOnPhoneTitle": "Your saved climbs aren't on this phone",
+          "unfinishedTitle": "Your list may not be empty yet"
         },
         "notOnPhone_one": "1 saved climb isn't on this phone. Download its board to see it with no signal.",
         "notOnPhone_other": "{{count}} saved climbs aren't on this phone. Download their boards to see them with no signal.",
@@ -221,8 +222,10 @@
           "messageWithSent_one": "That includes 1 you've sent since. Your likes and logbook stay.",
           "messageWithSent_other": "That includes {{count}} you've sent since. Your likes and logbook stay.",
           "done": "Climb later is empty again",
-          "needsConnection": "Clearing the list needs a connection. Your climbs are still saved.",
-          "failed": "The list didn't clear. Your climbs are still saved."
+          "needsConnection": "Clearing the list needs a connection.",
+          "failed": "The list didn't clear.",
+          "running": "Clearing your list…",
+          "unfinished": "Climbs that were still syncing may come back. Clear the list again to take them off."
         }
       },
       "crowdFavorites": {

@@ -24,11 +24,20 @@ vi.mock('../../graphql/client', () => ({
   }),
 }));
 
+import * as links from '../../link-reports/beta-link-report-requests';
 import * as blocks from '../../user-blocks/user-block-requests';
 import * as climbers from '../../user-reports/climber-report-requests';
 import * as reports from '../climb-video-report-requests';
 import * as requests from '../climb-video-requests';
 
+const linkAnswer: links.ResolveBetaLinkReportsInput = {
+  boardType: 'kilter',
+  climbUuid: 'abc',
+  link: 'https://www.instagram.com/reel/One/',
+  decision: 'TAKE_OFF',
+  upTo: '7',
+  reason: 'SPAM',
+};
 const schema = buildSchema(typeDefs.join('\n'));
 const post: requests.PostClimbVideoInput = {
   id: 'one',
@@ -94,12 +103,20 @@ describe('requests about climb videos, reports and blocks', () => {
       { id: 'one', decision: 'TAKE_DOWN', revision: 7, reason: 'ABUSE' },
     ],
     ['setClimbVideoPosting', () => reports.setClimbVideoPosting('kim', false), { userId: 'kim', allowed: false }],
+    [
+      'reportClimber',
+      () => climbers.reportClimber('kim', 'OTHER', 'why'),
+      { userId: 'kim', reason: 'OTHER', note: 'why' },
+    ],
     ['climberReports', () => climbers.climberReports(20, 'next'), { limit: 20, cursor: 'next' }],
     [
       'resolveClimberReports',
       () => climbers.resolveClimberReports('kim', 'DEALT_WITH', '7', 'Talked to them.'),
       { climberId: 'kim', decision: 'DEALT_WITH', upTo: '7', note: 'Talked to them.' },
     ],
+    ['betaLinkReports', () => links.betaLinkReports(20, 'next'), { limit: 20, cursor: 'next' }],
+    ['resolveBetaLinkReports', () => links.resolveBetaLinkReports(linkAnswer), { input: linkAnswer }],
+    ['betaLinkTakenOffReason', () => links.betaLinkTakenOffReason('n1'), { notificationUuid: 'n1' }],
     ['blockedUsers', () => blocks.blockedUsers(), undefined],
     ['blockUser', () => blocks.blockUser('kim'), { userId: 'kim' }],
     ['unblockUser', () => blocks.unblockUser('kim'), { userId: 'kim' }],
