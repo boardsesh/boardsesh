@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type { WatchLook } from '../../lib/video-watches/watch-look';
 import { FeedPage, type PageParts } from './FeedPage';
 import { useIdlePlayback } from './use-idle-playback';
 import type { UnderFinger } from './use-study';
@@ -44,6 +45,7 @@ type VideoPageProps = {
   seconds: number;
   /** Where they are in it. It outlives every player. */
   place: RefObject<ReadPlace>;
+  look: Pick<WatchLook, 'hear' | 'replay'>;
   /** False when no video is going to come. */
   hasControls: boolean;
 };
@@ -53,7 +55,17 @@ type VideoPageProps = {
  * or a return from the background. The page stays, and with it an open menu, the place of a screen reader and
  * what the buttons say.
  */
-export function VideoPage({ page, watchable, isActive, turns, notice, seconds, place, hasControls }: VideoPageProps) {
+export function VideoPage({
+  page,
+  watchable,
+  isActive,
+  turns,
+  notice,
+  seconds,
+  place,
+  look,
+  hasControls,
+}: VideoPageProps) {
   const [live, setLive] = useState<LiveVideo | null>(null);
   const [resting, setResting] = useState(() => place.current().opening);
   const idle = useIdlePlayback(seconds, resting);
@@ -90,6 +102,7 @@ export function VideoPage({ page, watchable, isActive, turns, notice, seconds, p
           isSoundOn={page.sound?.isOn === true}
           place={place}
           finger={finger}
+          look={look}
           onLive={hear}
           onLost={reopen}
         />

@@ -13,6 +13,8 @@ const TENSION: Board = { boardName: 'tension', layoutId: 10, sizeId: 6, setIds: 
 const phone = vi.hoisted(() => ({
   board: null as object | null,
   done: [] as unknown[][],
+  /** What the watch history hears. */
+  did: [] as string[],
   added: 'added' as string,
   dismissed: 'dismissed' as string,
   art: [] as object[],
@@ -110,6 +112,7 @@ function Page({ climb: shown = known as VideoClimb | null, isOverClimb = false }
     line: 'V3 · 40°',
     place: 'Kilter',
     isOverClimb,
+    look: { did: (what) => void phone.did.push(what) },
     dismiss: dismiss as Parameters<typeof useClimbSheet>[0]['dismiss'],
     onClose: closed,
   });
@@ -144,6 +147,7 @@ beforeEach(() => {
     known: true,
   });
   phone.done.length = 0;
+  phone.did.length = 0;
   phone.askedFor.length = 0;
 });
 afterEach(cleanup);
@@ -172,6 +176,17 @@ describe('the climb of a video', () => {
       ['leave the video'],
       ['play drawer', 'climb-1', { previewQueueItem: expect.objectContaining({ uuid: 'new' }), putOnBoard: true }],
     ]);
+  });
+
+  it('tells the watch history what they did with it, and not what they only looked at', async () => {
+    await openSheet();
+    await press('Add to queue');
+    expect(phone.did).toEqual([]);
+    await press(PUT_ON_BOARD);
+    cleanup();
+    await openSheet();
+    await press('Open climb');
+    expect(phone.did).toEqual(['putOnBoard', 'openedClimb']);
   });
 
   it('does nothing to the board when the video did not go away', async () => {

@@ -4,6 +4,7 @@ import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { VideoFile } from '../../../lib/climb-videos/video-file';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
+import { WatchLook, type Look } from '../../../lib/video-watches/watch-look';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
 import { VideoPostingContext, type VideoPosting } from '../../video-post/video-posting';
@@ -70,7 +71,21 @@ const untouched = () => ({
   sent: [] as unknown[][],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
   wall: null as { uuid: string; name: string; ownerId: string } | null,
+  /** What the watch history got, and for which account. */
+  watched: [] as { look: Look; account: number }[],
+  /** How often it was told to send that without waiting. */
+  flushes: 0,
+  clock: Date.parse('2026-12-25T18:00:00.000Z'),
+  /** Whether they allow analytics on this phone. */
+  mayTellHow: true,
 });
+
+const consent = new Set<() => void>();
+/** They turn analytics on or off, wherever they are. */
+export const allowAnalytics = (isAllowed: boolean) => {
+  app.mayTellHow = isAllowed;
+  consent.forEach((listener) => listener());
+};
 
 /** What the player's tests read back from the app around it, and what they set in it. */
 export const app = untouched();
@@ -304,6 +319,19 @@ export const modules = {
   },
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  },
+  watches: {
+    videoWatches: { flush: () => void (app.flushes += 1) },
+    createWatchLook: () =>
+      new WatchLook({
+        now: () => app.clock,
+        mayTellHow: () => app.mayTellHow,
+        onConsent: (listener) => {
+          consent.add(listener);
+          return () => consent.delete(listener);
+        },
+        keep: (look, account) => app.watched.push({ look, account }),
+      }),
   },
   textAction: {
     TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (

@@ -54,6 +54,7 @@ vi.mock(
   async () => (await import('./fake-app')).modules.reportRequests,
 );
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
+vi.mock('../../../lib/video-watches/video-watches', async () => (await import('./fake-app')).modules.watches);
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));

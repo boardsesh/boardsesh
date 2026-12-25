@@ -6,6 +6,7 @@ import type { Opening } from '../video-compare/compare-deck';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import type { Playback } from '../video-compare/use-deck';
 import { useOnePlayer } from '../video-compare/use-one-player';
+import type { WatchLook } from '../../lib/video-watches/watch-look';
 import type { UnderFinger } from './use-study';
 import type { Watchable } from './use-watch-source';
 
@@ -57,6 +58,8 @@ type WatchPlayerProps = {
   /** Where to start, and where they are from then on. */
   place: RefObject<ReadPlace>;
   finger: RefObject<UnderFinger | null>;
+  /** What they see of it, for their watch history. Always the same one. */
+  look: Pick<WatchLook, 'hear' | 'replay'>;
   /** Null once this player is gone. `place` has the last word from it by then. Has to be stable. */
   onLive: (video: LiveVideo | null) => void;
   /** The system took the video away. Mount this again to go on from `place`. */
@@ -67,7 +70,7 @@ type WatchPlayerProps = {
  * The picture of one hosted video, and the player behind it. It starts by itself, because they tapped a
  * video to get here, and starts over at the end. The page around it stays while players come and go.
  */
-export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, onLive, onLost }: WatchPlayerProps) {
+export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, look, onLive, onLost }: WatchPlayerProps) {
   const { source, seconds, kept, onBroke } = watchable;
   const [{ opening, runs: startsRunning }] = useState(() => place.current());
   const { player, deck, timeline, view, ready, failed, lost, playhead } = useOnePlayer(
@@ -77,6 +80,7 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, onL
     NO_MOVES,
     opening,
     kept,
+    look.hear,
   );
 
   const runs = useRef(startsRunning);
@@ -108,9 +112,10 @@ export function WatchPlayer({ watchable, isActive, isSoundOn, place, finger, onL
   }, [ready, isActive, view.phase]);
   useEffect(() => {
     if (view.phase === 'ended' && isActive) {
+      look.replay(deck.playhead);
       deck.toggle();
     }
-  }, [view.phase, isActive, deck]);
+  }, [view.phase, isActive, deck, look]);
 
   // A layout effect, because the deck forgets where it was in an ordinary one.
   useLayoutEffect(() => {

@@ -70,6 +70,7 @@ function Page({ isMirror, old }: { isMirror: boolean; old: boolean | undefined }
     line: null,
     place: null,
     isOverClimb: false,
+    look: { did: () => {} },
     dismiss: async () => ({ status: 'dismissed' }),
     onClose: () => {},
   });

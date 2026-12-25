@@ -33,6 +33,7 @@ import { useVideoMenu } from './use-video-menu';
 import { useVideoPlace } from './use-video-place';
 import type { AskForLinks } from './use-video-links';
 import { useVideoTrust } from './use-video-trust';
+import { useWatchLook } from './use-watch-look';
 import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
 import { VideoNames } from './VideoNames';
@@ -119,6 +120,7 @@ export const PagedVideo = memo(function PagedVideo({
   const { video, follow } = useWatchedVideo(lastSeen);
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
+  const look = useWatchLook({ videoId: id, generation, isActive, counts: isLive && !isMine && !review });
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
 
   const compare = useCompareVideo(video, generation, isActive);
@@ -276,6 +278,7 @@ export const PagedVideo = memo(function PagedVideo({
     line,
     place: where?.place ?? null,
     isOverClimb: wholeClimb !== undefined,
+    look,
     dismiss,
     onClose,
   });
@@ -387,6 +390,7 @@ export const PagedVideo = memo(function PagedVideo({
         notice={isHidden ? noticeOfHidden : notice()}
         seconds={seconds ?? 0}
         place={place}
+        look={look}
         hasControls={canPlay && !isHidden}
       />
     );

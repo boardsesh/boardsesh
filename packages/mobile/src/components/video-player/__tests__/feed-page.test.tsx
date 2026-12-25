@@ -251,6 +251,7 @@ describe('one page with a player of its own', () => {
     kept: null,
     onBroke: () => {},
   };
+  const look = { hear: () => {}, replay: () => {} };
   const place: { current: ReadPlace } = { current: () => ({ opening: FROM_THE_START, runs: true }) };
   beforeEach(() => {
     place.current = () => ({ opening: FROM_THE_START, runs: true });
@@ -264,6 +265,7 @@ describe('one page with a player of its own', () => {
       notice={null}
       seconds={20}
       place={place}
+      look={look}
       hasControls
     />
   );
