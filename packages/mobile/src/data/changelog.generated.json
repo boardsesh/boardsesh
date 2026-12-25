@@ -1,6 +1,46 @@
 {
-  "generatedAt": "2026-12-25T13:16:33.784Z",
+  "generatedAt": "2026-12-25T14:01:01.843Z",
   "entries": [
+    {
+      "prNumber": 9201,
+      "category": "new",
+      "title": "Pick up the climbs you saved for later right from Home",
+      "mergedAt": "2026-12-25T13:52:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9201",
+      "body": "Your three newest saves show there, on whatever board they belong to\nHide or move the section in Customize Home"
+    },
+    {
+      "prNumber": 9203,
+      "category": "new",
+      "title": "See a send you want to try? Tap the bookmark beside it to save it for later.",
+      "mergedAt": "2026-12-25T13:49:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9203",
+      "body": "It is on your crew's sessions and new climbs on Home, and in other climbers' logbooks."
+    },
+    {
+      "prNumber": 9192,
+      "category": "new",
+      "title": "Climbs you saved for later now greet you above the climb list, once a day",
+      "mergedAt": "2026-12-25T13:48:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9192",
+      "body": "Only climbs that fit your board show up. Hide the row for good with the ✕"
+    },
+    {
+      "prNumber": 9211,
+      "category": "new",
+      "title": "Save a climb for later with one tap in the climb player",
+      "mergedAt": "2026-12-25T13:35:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9211",
+      "body": "Add a Climb later button to the player or the mini player in View options"
+    },
+    {
+      "prNumber": 9200,
+      "category": "new",
+      "title": "Save any climb for later from its menu, and find it in your Climb later list.",
+      "mergedAt": "2026-12-25T13:22:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9200",
+      "body": "The list keeps the angle you saw it at, and a climb leaves it once you send it."
+    },
     {
       "prNumber": 9244,
       "category": "fixed",
