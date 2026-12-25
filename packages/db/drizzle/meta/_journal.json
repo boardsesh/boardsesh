@@ -2808,6 +2808,13 @@
       "when": 1798180627402,
       "tag": "0400_contribution_points_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798180668636,
+      "tag": "0401_contribution_points_triggers",
+      "breakpoints": true
     }
   ]
 }

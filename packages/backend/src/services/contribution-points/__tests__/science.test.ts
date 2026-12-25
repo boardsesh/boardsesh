@@ -20,7 +20,6 @@ import {
   boardClimbAliases,
   boardClimbGrades,
   boardClimbs,
-  boardDifficultyGrades,
   boardseshTicks,
   contentPrivacy,
   contributionDirty,
@@ -41,15 +40,16 @@ import {
   ANGLE,
   BOARD,
   CLIMBS,
+  dirtyKeys,
   insertPastSend,
   ledgerRows,
   livePoints,
+  nameTestGrades,
   resetLedger,
   seedAccountsAndClimbs,
   SENDER,
   SETTERS,
   settleAndRun,
-  STRENGTH_TEST_GRADES,
 } from './fixtures';
 
 beforeAll(async () => {
@@ -254,7 +254,8 @@ describe('climb state and catalogue changes', () => {
       canonicalUuid: CLIMBS[0],
       source: 'backfill',
     });
-    await db.insert(contributionDirty).values({ groupKey: canonGroupKey(BOARD, CLIMBS[0]), reason: 'alias' });
+    // The alias trigger names the alias climb and the climb it now resolves to.
+    expect(await dirtyKeys()).toEqual([canonGroupKey(BOARD, ALIAS_CLIMB), canonGroupKey(BOARD, CLIMBS[0])].sort());
     await settleAndRun();
 
     const [fact] = await db.select().from(contributionTickFacts).where(eq(contributionTickFacts.userId, SENDER));
@@ -266,15 +267,7 @@ describe('climb state and catalogue changes', () => {
   });
 
   it('pays strength from the current grade and reprices it from a grade key', async () => {
-    await db
-      .insert(boardDifficultyGrades)
-      .values(
-        [...STRENGTH_TEST_GRADES].map(([difficulty, boulderName]) => ({ boardType: BOARD, difficulty, boulderName })),
-      )
-      .onConflictDoUpdate({
-        target: [boardDifficultyGrades.boardType, boardDifficultyGrades.difficulty],
-        set: { boulderName: sql`excluded.boulder_name` },
-      });
+    await nameTestGrades(BOARD);
     await db.insert(boardClimbGrades).values({
       boardType: BOARD,
       climbUuid: CLIMBS[0],
@@ -293,7 +286,8 @@ describe('climb state and catalogue changes', () => {
       .update(boardClimbGrades)
       .set({ localGrade: 96 })
       .where(and(eq(boardClimbGrades.boardType, BOARD), eq(boardClimbGrades.climbUuid, CLIMBS[0])));
-    await db.insert(contributionDirty).values({ groupKey: gradeGroupKey(BOARD, CLIMBS[0], ANGLE), reason: 'grade' });
+    // The grade trigger saw the bonus move.
+    expect(await dirtyKeys()).toEqual([gradeGroupKey(BOARD, CLIMBS[0], ANGLE)]);
     await settleAndRun();
 
     // 96 maps to V10: floor(10 / 2) = 5, the cap.

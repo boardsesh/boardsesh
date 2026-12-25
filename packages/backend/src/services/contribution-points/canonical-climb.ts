@@ -15,6 +15,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { climbSourceId } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import type { ClimbRef } from './fact-reader';
 
@@ -91,4 +92,33 @@ export async function climbMembers(
     members.set(key, [...(members.get(key) ?? []), row.member_uuid]);
   }
   return members;
+}
+
+/**
+ * The canonical climb of each `(board, climb)` a writer named, keyed by
+ * `climbKeyOf` of the named climb. Outbox source keys carry the climb the
+ * writer touched, which may be an alias; every group key uses the canonical
+ * climb.
+ */
+export async function canonicalClimbsOf(
+  transaction: FeedTransaction,
+  climbs: readonly ClimbRef[],
+): Promise<Map<string, string>> {
+  const canonical = new Map<string, string>();
+  if (climbs.length === 0) {
+    return canonical;
+  }
+  const wanted = sql.join(
+    climbs.map((ref) => sql`(${ref.boardType}::text, ${ref.climbUuid}::text)`),
+    sql`, `,
+  );
+  const rows = (await transaction.execute(sql`
+    SELECT wanted.board_type, wanted.climb_uuid,
+           ${canonicalClimbSql(sql`wanted.board_type`, sql`wanted.climb_uuid`)} AS canonical_uuid
+      FROM (VALUES ${wanted}) AS wanted(board_type, climb_uuid)
+  `)) as unknown as Array<{ board_type: string; climb_uuid: string; canonical_uuid: string }>;
+  for (const row of rows) {
+    canonical.set(climbSourceId(row.board_type, row.climb_uuid), row.canonical_uuid);
+  }
+  return canonical;
 }

@@ -25,6 +25,8 @@ import {
   users,
 } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import { describeNewBetaLink } from '../../../graphql/resolvers/ticks/beta-link-insert';
+import { insertUserBetaLink, type UserBetaLink } from '../../../graphql/resolvers/ticks/insert-beta-link';
 import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
 import { userMutations } from '../../../graphql/resolvers/users/mutations';
 import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
@@ -33,6 +35,8 @@ import type { ContributionPageSizes } from '../outbox-pages';
 import { runContributionPoints } from '../worker';
 
 export const BOARD = 'kilter';
+/** The one board whose catalogue benchmark is a strength grade. */
+export const MOONBOARD = 'moonboard';
 export const ANGLE = 40;
 export const LAYOUT = 1;
 export const SENDER = 'cp-sender';
@@ -42,15 +46,45 @@ export const ALL_USERS = [SENDER, ...SETTERS];
 /** A climb uuid the alias tests point at a test climb. */
 export const ALIAS_CLIMB = 'cp-climb-alias';
 /**
- * Difficulties far above any real board grade, so the strength test owns their
- * `board_difficulty_grades` names outright and removes them again.
+ * Difficulties far above any real board grade, so the strength tests own their
+ * `board_difficulty_grades` names outright on both boards and `resetLedger`
+ * removes exactly those rows again.
  */
 export const STRENGTH_TEST_GRADES = new Map([
   [90, 'test/V6'],
+  // V7 is skipped, so a tie at 90.5 moves the bonus (3 or 4) with the rounding rule.
+  [91, 'test/V8'],
   [96, 'test/V10'],
 ]);
+const STRENGTH_TEST_BOARDS = [BOARD, MOONBOARD];
+
+/** Name the strength test difficulties on a board. */
+export async function nameTestGrades(boardType: string): Promise<void> {
+  await db
+    .insert(boardDifficultyGrades)
+    .values([...STRENGTH_TEST_GRADES].map(([difficulty, boulderName]) => ({ boardType, difficulty, boulderName })))
+    .onConflictDoUpdate({
+      target: [boardDifficultyGrades.boardType, boardDifficultyGrades.difficulty],
+      set: { boulderName: sql`excluded.boulder_name` },
+    });
+}
 
 let nextTick = 0;
+
+/** The parts of a climber's beta row a test picks; `describeNewBetaLink` adds the video's columns. */
+export type TestBetaLink = Omit<UserBetaLink, 'shortcode' | 'videoIdentity' | 'isListed'>;
+
+/**
+ * A climber's beta insert as `attachBetaLink` makes it, in its own transaction:
+ * the video's columns from `describeNewBetaLink`, then `insertUserBetaLink`.
+ * False when the row was already there.
+ */
+export async function postUserBeta({ link, thumbnail, foreignUsername, ...row }: TestBetaLink): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const video = await describeNewBetaLink(tx, { ...row, link }, { thumbnail, foreignUsername }, 'throw');
+    return insertUserBetaLink(tx, { ...row, ...video });
+  });
+}
 
 export async function seedAccountsAndClimbs(): Promise<void> {
   await db
@@ -89,20 +123,20 @@ export async function finishRebuild(): Promise<void> {
 }
 
 /**
- * Empty every contribution table and this file's ticks, then let the worker
+ * Empty every contribution table and this file's ticks and beta, then let the worker
  * start its cursor afresh, with the rebuild that asks for already done.
  */
 export async function resetLedger(): Promise<void> {
   await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
-  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS]));
-  await db.delete(betaLinkRemovals).where(inArray(betaLinkRemovals.climbUuid, [...CLIMBS]));
+  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS, ALIAS_CLIMB]));
+  await db.delete(betaLinkRemovals).where(inArray(betaLinkRemovals.climbUuid, [...CLIMBS, ALIAS_CLIMB]));
   await db.delete(boardClimbAliases).where(eq(boardClimbAliases.aliasUuid, ALIAS_CLIMB));
   await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, [...CLIMBS]));
   await db
     .delete(boardDifficultyGrades)
     .where(
       and(
-        eq(boardDifficultyGrades.boardType, BOARD),
+        inArray(boardDifficultyGrades.boardType, STRENGTH_TEST_BOARDS),
         inArray(boardDifficultyGrades.difficulty, [...STRENGTH_TEST_GRADES.keys()]),
       ),
     );
@@ -132,6 +166,7 @@ export async function insertPastSend(options: {
   kilterDetached?: boolean;
   reportingBoardId?: number;
   reportingGymId?: number;
+  userId?: string;
 }): Promise<string> {
   nextTick += 1;
   const uuid = `cp-tick-${process.pid}-${nextTick}`;
@@ -139,7 +174,7 @@ export async function insertPastSend(options: {
   const climbedAt = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${options.climbedDaysAgo ?? options.daysAgo})`;
   await db.insert(boardseshTicks).values({
     uuid,
-    userId: SENDER,
+    userId: options.userId ?? SENDER,
     boardType: BOARD,
     climbUuid: options.climbUuid,
     angle: ANGLE,
@@ -197,26 +232,41 @@ export async function saveThirdSetterSend(quality: number | null): Promise<strin
 }
 
 /**
- * Delete the sender's account through the real mutation. Production cascades
- * the ticks with the account, and that cascade is what deletion purges from
- * the change feed; the test schema leaves the foreign key out, so add it here.
+ * Delete an account through the real mutation. Production cascades the ticks
+ * with the account, and that cascade is what deletion purges from the change
+ * feed; it also clears the account from the beta rows it posted (0093). The
+ * shared test schema leaves both foreign keys out, so add them for the call
+ * and always drop both, each on its own, so a failure can't strand one in the
+ * per-worker database.
  */
-export async function deleteSenderAccount(): Promise<void> {
-  await db.execute(sql`
-    ALTER TABLE boardsesh_ticks ADD CONSTRAINT contribution_test_tick_user_fk
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-  `);
+export async function deleteAccountOf(userId: string): Promise<void> {
   try {
+    await db.execute(sql`
+      ALTER TABLE boardsesh_ticks ADD CONSTRAINT contribution_test_tick_user_fk
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    `);
+    await db.execute(sql`
+      ALTER TABLE board_beta_links ADD CONSTRAINT contribution_test_beta_user_fk
+        FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+    `);
     const context: ConnectionContext = {
       connectionId: 'contribution-account-deletion',
       transport: 'http',
       isAuthenticated: true,
-      userId: SENDER,
+      userId,
     };
     await userMutations.deleteAccount(undefined, { input: { removeSetterName: false } }, context);
   } finally {
-    await db.execute(sql`ALTER TABLE boardsesh_ticks DROP CONSTRAINT contribution_test_tick_user_fk`);
+    try {
+      await db.execute(sql`ALTER TABLE boardsesh_ticks DROP CONSTRAINT IF EXISTS contribution_test_tick_user_fk`);
+    } finally {
+      await db.execute(sql`ALTER TABLE board_beta_links DROP CONSTRAINT IF EXISTS contribution_test_beta_user_fk`);
+    }
   }
+}
+
+export async function deleteSenderAccount(): Promise<void> {
+  await deleteAccountOf(SENDER);
 }
 
 /** Wait until every committed write is below the feed horizon, then run the worker to the end. */
@@ -287,4 +337,15 @@ export async function livePoints(): Promise<Map<string, number>> {
     }
   }
   return points;
+}
+
+/** The outbox keys waiting for the worker, sorted. */
+export async function dirtyKeys(): Promise<string[]> {
+  const entries = await db.select({ groupKey: contributionDirty.groupKey }).from(contributionDirty);
+  return entries.map((entry) => entry.groupKey).sort();
+}
+
+/** `[earner, kind, revoked, reason]` per ledger row, for a compact comparison. */
+export async function rowStates() {
+  return (await ledgerRows()).map((row) => [row.userId, row.kind, row.revoked, row.revokeReason]);
 }

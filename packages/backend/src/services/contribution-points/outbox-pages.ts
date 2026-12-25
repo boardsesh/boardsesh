@@ -10,7 +10,10 @@
  * - `canon:<board>:<climb>` (an alias change) names every tick whose
  *   canonical climb may have moved: the facts and blockers stored on the
  *   climb, and every tick on a climb that resolves to it now. A page hands
- *   1,000 of their uuids to the page's fact sync.
+ *   1,000 of their uuids to the page's fact sync. The key's first page also
+ *   names the climb's `poster_climb` key: the beta reader resolves members
+ *   when it plans, so beta on an alias with no tick of its own (an Aurora
+ *   video on a Kilter duplicate) moves with the alias only through that key.
  *
  * A key with more to read is written again with the next cursor and a new
  * `seq`, so it goes to the back of the outbox. That write only lands where the
@@ -27,6 +30,7 @@ import {
 } from '@boardsesh/db/schema';
 import {
   climbStateExpansion,
+  posterClimbGroupKey,
   setterClimbGroupKey,
   type ClimbFact,
   type TickFact,
@@ -140,13 +144,18 @@ export async function expandClimbStatePage(
   return { enqueued: groupKeys.length, nextCursor };
 }
 
-export type CanonPage = { tickUuids: string[]; nextCursor: string | null };
+export type CanonPage = { tickUuids: string[]; groupKeys: string[]; nextCursor: string | null };
 
 /**
  * One page of a `canon` key: the next 1,000 tick uuids, in uuid order, among
  * the facts and blockers stored on the climb and the ticks on its members.
  * Each source is read sorted and capped at the page size, so the first 1,000
  * of their union are exact.
+ *
+ * The first page (no cursor yet) also returns the climb's `poster_climb` key.
+ * The trigger writes `canon:` for the alias, its old canonical and its new
+ * one, so that key covers the beta rows before the move (the live ledger rows
+ * on the old canonical) and after it (the beta on the new one's members).
  */
 export async function readCanonPage(
   transaction: FeedTransaction,
@@ -198,5 +207,6 @@ export async function readCanonPage(
   const merged = unique([...factRows, ...blockerRows, ...tickRows].map((row) => row.uuid)).sort();
   const tickUuids = merged.slice(0, pageSize);
   const full = tickUuids.length === pageSize;
-  return { tickUuids, nextCursor: full ? (tickUuids.at(-1) ?? null) : null };
+  const groupKeys = after === null ? [posterClimbGroupKey(entry.boardType, entry.climbUuid)] : [];
+  return { tickUuids, groupKeys, nextCursor: full ? (tickUuids.at(-1) ?? null) : null };
 }

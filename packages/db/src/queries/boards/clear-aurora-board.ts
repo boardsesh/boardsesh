@@ -25,6 +25,7 @@ import {
   boardUsers,
   boardWalls,
 } from '../../schema/boards/unified';
+import { contributionBetaKeySql, enqueueContributionDirtyKeys } from '../contribution-dirty';
 
 // The unified Aurora importer (packages/db/scripts/import-aurora-board-unified.ts)
 // refreshes a whole direct-Aurora board (decoy / touchstone / grasshopper / soill)
@@ -173,6 +174,20 @@ export async function clearAuroraBoardData(tx: Tx, boardName: string): Promise<B
 
   // Boardsesh-attached beta links (created_by_user_id IS NOT NULL) are preserved
   // wherever they hang — a Boardsesh user can attach a link to an upstream climb.
+  // An unattributed row competes for a climb's first beta (#8409), so every climb
+  // losing one gets a contribution `beta:` key first; the re-import's upsert keys
+  // only the climbs it writes back.
+  await enqueueContributionDirtyKeys(
+    tx,
+    tx
+      .selectDistinct({
+        groupKey: contributionBetaKeySql(boardBetaLinks.boardType, boardBetaLinks.climbUuid).as('group_key'),
+      })
+      .from(boardBetaLinks)
+      .where(and(eq(boardBetaLinks.boardType, boardName), isNull(boardBetaLinks.createdByUserId)))
+      .as('contribution_cleared_beta'),
+    'aurora_beta_clear',
+  );
   await tx
     .delete(boardBetaLinks)
     .where(and(eq(boardBetaLinks.boardType, boardName), isNull(boardBetaLinks.createdByUserId)));

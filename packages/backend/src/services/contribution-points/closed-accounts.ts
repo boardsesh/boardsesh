@@ -17,7 +17,8 @@
  *    a `source_id` of the row's own id. The earner keeps a "Send removed" row.
  */
 import { and, inArray, isNull, sql } from 'drizzle-orm';
-import { contributionDirty, contributionPoints, contributionTickFacts, users } from '@boardsesh/db/schema';
+import { contributionPoints, contributionTickFacts, users } from '@boardsesh/db/schema';
+import { enqueueContributionDirty } from '@boardsesh/db/queries';
 import { isContributionKind, kindFamilyOf, type ContributionFactChange } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import { applyLedgerPlan } from './apply';
@@ -39,13 +40,7 @@ export function closedAccountIdOf(groupKey: string): string | null {
 
 /** Called in the deletion's own transaction, before the account's change rows are purged. */
 export async function enqueueClosedAccount(transaction: FeedTransaction, userId: string): Promise<void> {
-  await transaction
-    .insert(contributionDirty)
-    .values({ groupKey: closedAccountKey(userId), reason: 'account_deleted' })
-    .onConflictDoUpdate({
-      target: contributionDirty.groupKey,
-      set: { seq: sql`nextval(pg_get_serial_sequence('contribution_dirty', 'seq'))`, reason: 'account_deleted' },
-    });
+  await enqueueContributionDirty(transaction, [closedAccountKey(userId)], 'account_deleted');
 }
 
 /** The candidates whose account no longer exists. A live account is never touched. */

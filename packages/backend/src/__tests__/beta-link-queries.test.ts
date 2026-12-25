@@ -92,14 +92,12 @@ vi.mock('../db/client', () => ({
       );
     },
     execute: (...args: unknown[]) => Promise.resolve(executeMock(...args)),
-    update: () => ({
-      set: () => ({
-        where: (...args: unknown[]) => {
-          updateMock(...args);
-          return Promise.resolve();
-        },
+    transaction: <T>(callback: (transaction: unknown) => Promise<T>) =>
+      callback({
+        update: () => ({
+          set: () => ({ where: (...args: unknown[]) => ({ returning: async () => updateMock(...args) ?? [] }) }),
+        }),
       }),
-    }),
   },
 }));
 
