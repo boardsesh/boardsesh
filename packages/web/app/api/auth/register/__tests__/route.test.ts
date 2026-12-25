@@ -276,15 +276,17 @@ describe('POST /api/auth/register', () => {
     });
   });
 
-  it('reports a verification-email failure to Sentry while returning the account response', async () => {
-    const smtpError = new Error('smtp failed');
-    mockSendVerificationEmail.mockRejectedValueOnce(smtpError);
+  it('reports a verification-email failure to Sentry without the address, while returning the account response', async () => {
+    mockSendVerificationEmail.mockRejectedValueOnce(new Error('550 mailbox test@example.com unavailable'));
 
     const response = await POST(createRequest({ email: 'test@example.com', password: 'password123' }));
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ emailSent: false, requiresVerification: true });
-    expect(mockCaptureException).toHaveBeenCalledWith(smtpError, expect.objectContaining({ tags: expect.anything() }));
+    expect(mockCaptureException).toHaveBeenCalledExactlyOnceWith(
+      new Error('Registration verification email delivery failed'),
+      { tags: { area: 'auth', flow: 'register', phase: 'send-email' } },
+    );
   });
 });
 

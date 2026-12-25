@@ -25,6 +25,7 @@ import {
   type CncBoardConfigInputValidated,
 } from '../../../validation/schemas';
 import type { CncOrderOptions } from '@boardsesh/db/schema';
+import { clipForMessage } from '../../../utils/clip-for-message';
 
 /**
  * The one path from a client's `CncBoardConfigInput` to a generator request.
@@ -35,6 +36,9 @@ import type { CncOrderOptions } from '@boardsesh/db/schema';
  * the process. A configuration that fails any of those never costs a round
  * trip.
  */
+
+/** Room for a message about every option in the catalogue. */
+const MAX_OPTION_MESSAGES_LENGTH = 1000;
 
 /** A configuration the buyer can fix: not on sale, bad set ids, an option out of range. */
 export const CNC_INVALID_CONFIG_CODE = 'CNC_INVALID_CONFIG';
@@ -112,7 +116,8 @@ export function resolveCncConfig(rawConfig: unknown): ResolvedCncConfig {
 
   const optionsResult = validateCatalogOptions(entry, config.options);
   if (!optionsResult.ok) {
-    throw invalidConfigError(optionsResult.errors.map((error) => error.message).join(' '), optionsResult.errors);
+    const messages = optionsResult.errors.map((error) => error.message).join(' ');
+    throw invalidConfigError(clipForMessage(messages, MAX_OPTION_MESSAGES_LENGTH), optionsResult.errors);
   }
 
   const artworkInput = config.artwork ?? [];

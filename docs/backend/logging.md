@@ -37,7 +37,7 @@ The `instanceId` field comes from `pubsub.getInstanceId()`, which is itself popu
 - Log calls after pubsub init read the current id.
 - In local-only / no-Redis mode the provider returns `null` and the prefix / field is omitted.
 
-This indirection also keeps the logger module free of project imports, so `pubsub`, `redis-adapter`, and friends can import the logger without creating a cycle.
+This indirection also keeps the logger module free of imports that lead back to it, so `pubsub`, `redis-adapter`, and friends can import the logger without creating a cycle. What it does import are leaves: the Sentry transport and the pure functions that take query values out of a line.
 
 ## Spying on the logger in tests
 
@@ -56,30 +56,35 @@ The `() => logger` return matches winston's method signature (each level method 
 
 ## Why winston (and not Pino / native console / pretty-printed wrapper)
 
-- The previous global `console.*` patch (`installInstanceLogTag`) leaked the instance prefix into every third-party library's output. Replacing it with a structured logger gives us per-call control without monkey-patching.
+- The previous global `console.*` patch (`installInstanceLogTag`) leaked the instance prefix into every third-party library's output. Replacing it with a structured logger gives us per-call control without monkey-patching. One console patch is left, `lib/redact-console`. It adds nothing to a line and only [takes query values out](#in-our-own-logs).
 - Winston was chosen over Pino for its mature format-combine API — the `instanceIdFormat` step uses a closure to read the provider at log time, which avoids the alternative of mutating `defaultMeta` from `server.ts` and depending on import-evaluation order.
 - The dev format intentionally mirrors the old console-patch output (`[i:abcd1234] ` prefix) so grep / tail workflows don't change.
 
 ## Sentry forwarding
 
-`logger.error(message, err)` automatically forwards to `Sentry.captureException` via `SentryWinstonTransport` (`packages/backend/src/utils/sentry-transport.ts`), which is attached alongside the Console transport in `createBackendLogger`. The captured event carries `tags: { source: 'winston-logger' }`, the log message as `extra.logMessage`, and the current `instanceId` when present.
+`logger.error(message, err)` automatically forwards to `Sentry.captureException` via `SentryWinstonTransport` (`packages/backend/src/utils/sentry-transport.ts`), which is attached alongside the Console transport in `createBackendLogger`. The captured event carries `tags: { source: 'winston-logger' }`, the log message as `extra.logMessage`, and the current `instanceId` when present. The other arguments are not sent: `logger.error('[updateProfile] db failure', { userId, error })` reports the error and those words.
 
-Two rules to remember when adding an `error` log:
+**A user id stays in our own logs.** That is where a person is looked up, by the message and time of the event. Put the id in the metadata of the log call, never in its message text or in the `extra` or tags of a `captureException`.
+
+**Printed lines are not attached to an event.** `instrument.ts` and the server and edge configs of the web leave out the integration that would add the `console` lines before an error to its event (`Console`). Printed lines stay in our own logs. Look them up there.
+
+Three rules to remember when adding an `error` log:
 
 - **Pass the underlying `Error` as the trailing arg.** `logger.error('Auth check failed:', err)` reaches Sentry. `logger.error('Auth check failed')` does not — message-only error logs are intentionally skipped to keep Sentry quiet, since most are operational status lines. Wrap raw strings in `new Error(...)` if you want them captured.
+- **Pass `new LoggedStack(err)` when Sentry must not get the error**, because the caller reports it itself (`utils/logged-stack`). Not `err.stack`: in plain text the frames of a failed query can't be told from its values, so the line loses them.
 - **`logger.warn` is never forwarded.** Use `logger.error` (with an `Error`) for events that should page; keep `logger.warn` for noisy operational lines (origin rejections, retry counters, etc.).
 
 The transport is gated to prod-like environments (`!isLocalDevelopment() && !isTestEnvironment()`, from `@boardsesh/db/client/config`), matching the same gate on `Sentry.init({ enabled })` in `instrument.ts`, so dev and test runs do not emit Sentry events even when an `Error` is attached. This is deliberately **not** a bare `NODE_ENV === 'production'` check: the Railway backend deploy leaves `NODE_ENV` unset, so the old equality gate silently disabled Sentry in production (issues #3603 / #3183).
 
 Specialised error paths still call `Sentry.captureException` directly (`graphql/yoga.ts`, `websocket/setup.ts`, `handlers/sync.ts`, `index.ts`, `services/github-mirror-report.ts`) — those exist to attach finer-grained tags or filter out noisy client-input `GraphQLError`s before capture. The winston transport is the default; direct capture is the exception.
 
-`services/github-mirror-report.ts` is the pattern to copy when a failure needs per-event context. It pairs a **message-only** `logger.error` (which the transport deliberately skips) with its own `Sentry.withScope` capture, so the event carries the row that was lost and the user whose write it was — a `logger.error(msg, err)` there would file a second, poorer copy of the same failure.
+`services/github-mirror-report.ts` is the pattern to copy when a failure needs per-event context. It pairs a **message-only** `logger.error` (which the transport deliberately skips) with its own `Sentry.withScope` capture, so the event carries the row that was lost and how to replay it — a `logger.error(msg, err)` there would file a second, poorer copy of the same failure.
 
 ### Query values never leave
 
-A failed query ends in the values it was called with: emails, user ids, comment text. Sentry gets the SQL with its `$1` placeholders and the SQLSTATE, never the values (#9156). `@boardsesh/db/client/redact-query-values` does that for the backend and the web server in one place, as the last step of `beforeSend`, `beforeSendTransaction`, `beforeSendSpan` and `beforeSendLog`, so a new `captureException` or `Sentry.logger` call needs nothing extra.
+A failed query ends in the values it was called with: emails, user ids, comment text. Sentry and the backend's logs get the SQL with its `$1` placeholders and the SQLSTATE, never the values (#9156, #9165). For Sentry, `@boardsesh/db/client/redact-query-values` does that for the backend and the web server in one place, as the last step of `beforeSend`, `beforeSendTransaction`, `beforeSendSpan` and `beforeSendLog`, so a new `captureException` or `Sentry.logger` call needs nothing extra.
 
-| Text | What Sentry gets |
+| Text | What is left |
 | --- | --- |
 | `Failed query: select … where a = $1\nparams: me@example.com` | `Failed query: select … where a = $1\nparams: [redacted]` |
 | `Key (email)=(me@example.com) already exists.` | `Key (email)=([redacted]) already exists.` |
@@ -90,16 +95,32 @@ Rules behind it:
 
 - **When unsure, text goes.** The cut is at the first `params:`, because a value can contain newlines and `params:` too. SQL that has `params:` in a literal loses its tail. Quoted text in a Postgres message counts as a value unless it follows a word such as `column` or `constraint`. Any other Postgres detail, the context and the internal query are dropped whole.
 - **An attached error counts too.** Sentry copies an error's own fields into `extra`, contexts, breadcrumbs and log attributes, so `params`, `detail`, `where` and the message inside `stack` are recognised by the shape of the object.
-- **Stack frames can come out of a value.** Sentry reads the stack as text, message included, and takes `see you at me@example.com` for a frame. The live error behind the event decides which frames are real: one stays when it is printed behind the message in the error's own stack, or in the SQL that is kept. So `Promise.all (index 1)` stays, and issues group as before. When that can't be told, the frames go: an event with a value but no live error (`captureEvent` by hand), or an error whose message was shortened after its stack was printed. Sentry stops at 50 frames, so a value with 50 lines that read as one leaves an event without real frames.
-- **The time has to grow in line with the text.** All of this runs synchronously, on text a climber can send: an import body goes up to 200 MB. A pattern or a search that rescans the text from every match stops the whole replica. `redact-exceptions.test.ts` times the hook on long values made to provoke that, so add the new wording there when you add a pattern.
-- **Sentry reads the stack before any hook.** Its own parser has the same problem with some lines, so both configs pass `boundedStackParser` (`@boardsesh/db/client/stack-lines`) as `stackParser`. It hands the SDK's parser only the lines that give a frame, each cut to a length it reads in one go. It also keeps the event when a value reads as a file name the SDK can't decode, which on its own throws out of `captureException`. The frames of a stack V8 prints come out the same, which `sentry-stack-lines.test.ts` compares with the installed SDK. Keep the option when you change `Sentry.init`.
-- **Sentry reads files too.** To show the lines of code around a frame it opens the file the frame names, also before any hook. `readOnlyCode` (`@boardsesh/db/client/source-lines`) wraps that integration in both configs, so it only opens files that hold code. The scheduler reads none. Keep the wrapper when you change `integrations`, and in the web config its place in the list: the SDK rewrites file names after it.
+- **Stack frames can come out of a value.** Sentry reads the stack as text, message included, and takes `see you at me@example.com` for a frame. The live error behind the event decides which frames are real: one stays when it is printed behind the message in the error's own stack, or in the SQL that is kept. So `Promise.all (index 1)` stays, and issues group as before. When that can't be told, the frames go: an event with a value but no live error (`captureEvent` by hand), or an error whose message was shortened after its stack was printed. Sentry reads a limited number of frames, so an event can come without the real ones.
+- **Every wording has its tests.** `redact-exceptions.test.ts` runs the hook on each. Add the new wording to its list when you add a pattern.
+- **Sentry reads the stack before any hook.** Both configs pass `boundedStackParser` (`@boardsesh/db/client/stack-lines`) as `stackParser`. It hands the SDK's parser only the lines that give a frame, each cut to a readable length. It also keeps an event with a file name in it that the SDK can't decode. The frames of a stack V8 prints come out the same, which `sentry-stack-lines.test.ts` compares with the installed SDK. Keep the option when you change `Sentry.init`.
+- **Sentry reads files too.** To show the lines of code around a frame it opens the file the frame names, also before any hook. `readOnlyCode` (`@boardsesh/db/client/source-lines`) wraps that integration in both configs, so it only opens files that hold code, and for one event at a time. An event waits a limited time for its lines and then goes out without them, and so does one whose files can't be read. The scheduler reads none. Keep the wrapper when you change `integrations`, and in the web config its place in the list: the SDK rewrites file names after it.
 - **It never throws.** If redaction itself fails, the event goes out without its text, as `Query value redaction failed`.
-- **The process logs are not covered.** `logger.error(message, err)` still prints the full error to stdout.
 
 A Postgres message in words the helper doesn't know still goes out when somebody copies only its text into a message or a string, without the error itself. Pass the error.
 
-SQL built with `sql.raw` has no placeholders, so a value in it is part of the SQL and is sent. Pass values as parameters.
+SQL built with `sql.raw` has no placeholders, so a value in it is part of the SQL and is sent and printed. Pass values as parameters.
+
+#### In our own logs
+
+The first step of both log formats takes the values out with the same rules (`withoutQueryValues` in `@boardsesh/db/client/redact-log-values`), so no call site has to remember it: an error behind the message, in the metadata, as a cause, or already part of a string.
+
+- **What finds the bug stays**: the SQL, SQLSTATE, constraint, table and column names, and the stack frames. An error has the fields it always had, with `[redacted]` for a value; `params` becomes that one word. A line without a value is not touched, and neither are the objects beside the error on a line with one.
+- **An object that prints itself shows no more than it chose to.** One with a `toJSON` and a value in it prints what that returned, without its values. A `Map`, a `Set` or an object with its own `util.inspect` method prints as `{}`. A promise prints as `Promise {}`, because what it settled with can't be read to check it. One that the object around it does not show, as in a `Response`, changes nothing.
+- **It edits a copy.** The caller's objects stay as they are, and Sentry gets the live error, which its own step cleans.
+- **A line always comes out, and `logger.error` and its siblings do not throw because of what they were given.** What can't be read or printed, such as a getter that throws or a frozen error logged alone, gives `This log line could not be printed safely`, with the level, the fields that are a number or a boolean, and what the error on the line says: name, message, SQLSTATE, stack and causes, without the values. So does a line with more in it than one line is read for. The error among the arguments still goes to Sentry. For one that can't be read itself, Sentry gets an error with that sentence.
+- **`console` has the same step**, for code without this logger: the sync packages, `graphql-ws`, and Sentry when it prints a crash. A line that can't be read or printed has the same sentence there, and what its errors say. `keepQueryValuesOffConsole()` runs in `instrument.ts` before `Sentry.init` and at the top of `workers/index.ts`.
+- **An error nobody caught goes through `console` too.** Node prints it without asking `console`, so `printUncaughtErrors()` (`lib/uncaught-errors`) does it in `index.ts` and `workers/index.ts` and ends the process with the same code, 1. Where Sentry is on it adds nothing: Sentry's own handlers print the error and decide whether the process ends.
+- **A new entry file calls both**, `keepQueryValuesOffConsole()` first.
+- **It runs on every line**, so `readLogged` only looks, and the copy is made when it found something. Measure a plain line before and after you change it.
+
+Some values are not looked for: one used as the name of a field or a symbol, one in a field somebody added to a function, a date or a buffer, and one in an object that prints more than its fields hold, such as an iterator, a `String` object, a regular expression or `URLSearchParams`.
+
+Two kinds of process print for themselves and are not covered: command-line tools (those of the sync packages, and in the backend `src/scripts`, `src/cli` and `workers/operator.ts`) and the web server. The scheduler prints for itself too, but runs no query. On the web server Next lists the frames of an error under the names of our own files. A line in a message can look like a frame, so `installErrorPrinting` (`packages/web/app/lib/observability/error-printing.server.ts`) keeps that list to the real ones. An error whose message was changed after its stack was first read is printed with the stack as it was written: the first message, and the names of the built files.
 
 ### Job queue diagnostics
 
@@ -120,10 +141,11 @@ Sentry; local and preview environments retain the structured log.
 
 ### Dedup and DB-error masking
 
-Two small helpers keep the direct-capture paths from double-reporting and from leaking SQL:
+Three small helpers keep the direct-capture paths from double-reporting, from leaking SQL and from repeating a client's text at length:
 
 - **`utils/sentry-dedupe.ts`** — a resolver that captures a failure itself (e.g. `updateProfile`, `createSession`) calls `markErrorReported(err)`; the generic `graphql/yoga.ts` handler checks `wasErrorReported(err)` (which also inspects a `GraphQLError`'s `originalError`) and skips its own capture, so one failure yields one Sentry event. If you see a backend error reported exactly once with rich tags, that's this marker at work.
 - **`graphql/mask-error.ts`** — in prod-like environments `graphql/yoga.ts` installs a targeted `maskError`. It sanitizes **only** raw database errors (drizzle's `Failed query: …` wrapper, or anything with a PostgresError code on its cause chain) into a generic `GraphQLError`, captures the real cause to Sentry (deduped as above) with the SQL but not its values, and passes every other error through unchanged. Global masking stays off so intentional `throw new Error(message)` resolver copy still reaches clients.
+- **`utils/clip-for-message.ts`**: an error message repeats at most a short piece of what a client sent, on one line. Wrap a value no schema has checked in `clipForMessage` before it goes into a message. `invalidBoardNameError` (`db/queries/util/table-select.ts`) does it for a board we don't know, and `validateInput` for what it says about an input.
 
 #### Why masked DB errors carry an explicit fingerprint
 
@@ -298,4 +320,3 @@ changing concurrency or pool size.
 
 - A request-id propagation layer is a separate concern (separate issue).
 - Per-subsystem log-level matrices (e.g. promote `pubsub` to `debug` while leaving `events` at `info`) are not wired — set `LOG_LEVEL=debug` globally if you need that, or add a `child()` logger per subsystem when the need is real.
-- Sentry breadcrumbs auto-generated from `console.*` no longer fire for backend log calls (we routed off console) — irrelevant now that the winston transport handles forwarding directly.

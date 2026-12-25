@@ -23,6 +23,9 @@ import { verifyEmailWithCommand } from '@/app/lib/auth/email-verification-comman
 import { stagedPasswordClientKey } from '@/app/lib/auth/trusted-client-ip.server';
 import { LEGACY_EMAIL_VERIFICATION_LIFETIME_MS, legacyLinkAccount } from '@/app/lib/auth/legacy-link-account';
 
+/** Our tokens are UUIDs and sign-up takes no such address, so a link of ours never holds one. */
+const GAP_OR_CONTROL_CHARACTER = /[\s\p{Cc}]/u;
+
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get('token');
   const email = request.nextUrl.searchParams.get('email');
@@ -38,7 +41,8 @@ export async function GET(request: NextRequest) {
   if (versioned && (mode !== 'backend-staging' || !token.startsWith('ev1_'))) {
     return emailVerificationUnavailableResponse(request);
   }
-  if (!versioned && isReservedAuthRecordIdentifier(email)) {
+  const neverIssued = isReservedAuthRecordIdentifier(email) || GAP_OR_CONTROL_CHARACTER.test(`${token}${email}`);
+  if (!versioned && neverIssued) {
     return emailVerificationRedirect(request, '/auth/verify-request?error=InvalidToken');
   }
   // Rate limiting - 20 attempts per minute per IP

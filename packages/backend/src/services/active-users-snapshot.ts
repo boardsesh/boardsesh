@@ -6,6 +6,7 @@ import { captureBackendEvent } from './analytics/posthog';
 import { deterministicEventUuid } from './analytics/deterministic-event-uuid';
 import { utcDayOf } from './user-activity';
 import { logger } from '../utils/logger';
+import { clipForMessage } from '../utils/clip-for-message';
 
 /**
  * The daily first-party active-user snapshot and the retention sweep behind
@@ -114,7 +115,7 @@ export function resolveSnapshotDay(now: Date, requested: string | null | undefin
   // Round-tripping through Date rejects 2026-02-30 (it rolls over) and 2026-13-01 (invalid).
   const parsed = UTC_DAY_PATTERN.test(requested) ? new Date(`${requested}T00:00:00.000Z`) : null;
   if (!parsed || Number.isNaN(parsed.getTime()) || utcDayOf(parsed) !== requested) {
-    throw new InvalidSnapshotDayError(`day must be a UTC date as YYYY-MM-DD, got "${requested}"`);
+    throw new InvalidSnapshotDayError(`day must be a UTC date as YYYY-MM-DD, got "${clipForMessage(requested)}"`);
   }
   const earliest = shiftUtcDay(utcDayOf(now), -MAX_SNAPSHOT_BACKFILL_DAYS);
   // YYYY-MM-DD strings compare in date order.

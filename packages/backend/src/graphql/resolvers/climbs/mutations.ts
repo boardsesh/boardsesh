@@ -5,7 +5,6 @@ import {
   type ConnectionContext,
   type SaveClimbResult,
   type UpdateClimbResult,
-  SUPPORTED_BOARDS,
   CLIMB_CHARACTERISTICS,
   TOGGLEABLE_CLIMB_CHARACTERISTICS,
   findCharacteristicConflict,
@@ -18,7 +17,7 @@ import type { BoardName } from '@boardsesh/board-constants';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { recomputeMissingHoldCountForClimb } from '@boardsesh/db/queries';
-import { UNIFIED_TABLES, isValidBoardName } from '../../../db/queries/util/table-select';
+import { UNIFIED_TABLES, invalidBoardNameError, isValidBoardName } from '../../../db/queries/util/table-select';
 import { publishSocialEvent } from '../../../events';
 import { notifyClimbRevalidated } from '../../../lib/web-revalidate';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
@@ -158,9 +157,7 @@ export const climbMutations = {
     const isListed = !validated.isDraft;
 
     if (!isValidBoardName(validated.boardType)) {
-      throw new Error(
-        `Invalid board type: ${String(validated.boardType)}. Must be one of ${SUPPORTED_BOARDS.join(', ')}`,
-      );
+      throw invalidBoardNameError(validated.boardType, 'board type');
     }
     const boardType = validated.boardType as BoardName;
 
@@ -674,9 +671,7 @@ export const climbMutations = {
     const validated = validateInput(UpdateClimbInputSchema, input, 'input');
 
     if (!isValidBoardName(validated.boardType)) {
-      throw new Error(
-        `Invalid board type: ${String(validated.boardType)}. Must be one of ${SUPPORTED_BOARDS.join(', ')}`,
-      );
+      throw invalidBoardNameError(validated.boardType, 'board type');
     }
     const boardType = validated.boardType as BoardName;
 

@@ -2,8 +2,9 @@
 // patching without pulling a driver in (same rule as `config`).
 //
 // Takes the values a query was called with out of everything sent to Sentry
-// (#9156) and leaves the SQL with its `$1` placeholders, which is what a failed
-// query is diagnosed from (#4105). Three writers put values in an error:
+// (#9156) and, by way of `redact-log-values`, out of our own logs (#9165). Leaves
+// the SQL with its `$1` placeholders, which is what a failed query is diagnosed
+// from (#4105). Three writers put values in an error:
 //
 // - Drizzle: `Failed query: <sql>\nparams: <values>`, plus `query` and `params`
 //   as own properties.
@@ -160,7 +161,7 @@ export function redactQueryValues(text: string): string {
   return text.slice(0, drizzleStart) + redactDrizzleText(text.slice(drizzleStart));
 }
 
-type Rewrite = (text: string) => string;
+export type Rewrite = (text: string) => string;
 
 /** The part of Sentry's `EventHint` that has the live errors behind an event. */
 export type ErrorHint = { originalException?: unknown; syntheticException?: unknown };
@@ -170,10 +171,10 @@ export type ErrorHint = { originalException?: unknown; syntheticException?: unkn
  * (`AggregateError`). When a value is found, the frames of an error past this
  * number go.
  */
-const MAX_LINKED_ERRORS = 100;
+export const MAX_LINKED_ERRORS = 100;
 
 /** Every error an event can have been made from. */
-function linkedErrorsOf({ originalException, syntheticException }: ErrorHint): Array<Record<string, unknown>> {
+export function linkedErrorsOf({ originalException, syntheticException }: ErrorHint): Array<Record<string, unknown>> {
   const linkedErrors = new Set<Record<string, unknown>>();
   const link = (candidate: unknown) => {
     if (typeof candidate === 'object' && candidate !== null && linkedErrors.size < MAX_LINKED_ERRORS) {
@@ -191,7 +192,7 @@ function linkedErrorsOf({ originalException, syntheticException }: ErrorHint): A
   return [...linkedErrors];
 }
 
-/** V8 finds a text up to this long in one pass. A longer one can take it time that grows with the square. */
+/** The longest message that is searched for as a whole. */
 const MAX_SEARCHED_LENGTH = 200;
 
 /** The text with a driver's message made safe. Behind a long one, the rest of the text goes too. */
@@ -208,23 +209,24 @@ function replaceDriverMessage(text: string, raw: string, safe: string): string {
  * event. Knowing the error is Postgres's own covers any wording it has, wherever
  * the message was copied to, not only the ones `DRIVER_WORDING` lists.
  */
-function rewriteFor(linkedErrors: Array<Record<string, unknown>>): Rewrite {
-  const driverMessages: Array<{ raw: string; safe: string }> = [];
+export function rewriteFor(linkedErrors: Array<Record<string, unknown>>): Rewrite {
+  // What a driver said, and the same without its values.
+  const driverMessages = new Map<string, string>();
   for (const linkedError of linkedErrors) {
     const { message } = linkedError;
     if (typeof message === 'string' && isDriverError(linkedError)) {
       const safe = redactDriverText(message, 'whole');
       if (safe !== message) {
-        driverMessages.push({ raw: message, safe });
+        driverMessages.set(message, safe);
       }
     }
   }
-  if (driverMessages.length === 0) {
+  if (driverMessages.size === 0) {
     return redactQueryValues;
   }
   return (text) => {
     let rewritten = text;
-    for (const { raw, safe } of driverMessages) {
+    for (const [raw, safe] of driverMessages) {
       rewritten = replaceDriverMessage(rewritten, raw, safe);
     }
     return redactQueryValues(rewritten);
@@ -232,7 +234,7 @@ function rewriteFor(linkedErrors: Array<Record<string, unknown>>): Rewrite {
 }
 
 /** Both drivers, postgres.js and pg, put these on an error the server sent. */
-function isDriverError(record: Record<string, unknown>): boolean {
+export function isDriverError(record: Record<string, unknown>): boolean {
   return typeof record.code === 'string' && typeof record.severity === 'string';
 }
 
@@ -241,9 +243,18 @@ function isDriverError(record: Record<string, unknown>): boolean {
  * plain object with its own properties, so its values are separate strings that
  * nothing in the text gives away. Only the shape of the object does.
  */
+export function hasValueFields(record: Record<string, unknown>): boolean {
+  const { query, message } = record;
+  return (
+    isDriverError(record) ||
+    typeof query === 'string' ||
+    (typeof message === 'string' && message.includes(FAILED_QUERY))
+  );
+}
+
 function redactErrorFields(record: Record<string, unknown>): void {
-  const { query, message, stack, detail, hint } = record;
-  if (typeof query === 'string' || (typeof message === 'string' && message.includes(FAILED_QUERY))) {
+  const { message, stack, detail, hint } = record;
+  if (hasValueFields(record)) {
     for (const field of ['params', 'parameters', 'args']) {
       if (record[field] !== undefined) {
         record[field] = REDACTED;
@@ -283,30 +294,55 @@ function isPlainContainer(value: object): boolean {
   return prototype === Object.prototype || prototype === null;
 }
 
-/**
- * Rewrite every string under `node` in place. Only plain objects and arrays are
- * walked: class instances (Sentry scopes) are never sent. Stack frames hold our
- * own source lines and paths, and Sentry groups on them, so they stay as they
- * are; `redactExceptions` takes out the ones a value was mistaken for.
- */
-function redactInPlace(node: object, rewrite: Rewrite, seen: WeakSet<object>): void {
-  if (seen.has(node) || !isPlainContainer(node)) {
-    return;
+/** How one kind of output is walked. A Sentry event is edited where it is, a log line copied on the way (`redact-log-values`). */
+export type Walk = {
+  /** What to edit for `node`: itself, a copy, or undefined to leave it as it is. */
+  editable: (node: object, field: string) => object | undefined;
+  /** The string in `field` of `owner` without its values. `owner` is as it was before the walk edited a copy of it. */
+  rewrite: (text: string, field: string, owner: object) => string;
+  seen: Map<object, object>;
+};
+
+/** Rewrite every string under `node` and hand back what was edited for it. */
+export function redactTree(node: object, walk: Walk, field = ''): object {
+  const known = walk.seen.get(node);
+  if (known) {
+    return known;
   }
-  seen.add(node);
-  const record = node as Record<string, unknown>;
+  const editable = walk.editable(node, field);
+  if (!editable) {
+    return node;
+  }
+  walk.seen.set(node, editable);
+  const record = editable as Record<string, unknown>;
   redactErrorFields(record);
   for (const key of Object.keys(record)) {
     const value = record[key];
+    let redacted = value;
     if (typeof value === 'string') {
-      const rewritten = rewrite(value);
-      if (rewritten !== value) {
-        record[key] = rewritten;
-      }
-    } else if (typeof value === 'object' && value !== null && key !== 'stacktrace') {
-      redactInPlace(value, rewrite, seen);
+      redacted = walk.rewrite(value, key, node);
+    } else if (typeof value === 'object' && value !== null) {
+      redacted = redactTree(value, walk, key);
+    }
+    if (redacted !== value) {
+      record[key] = redacted;
     }
   }
+  return record;
+}
+
+/**
+ * Only plain objects and arrays are walked: class instances (Sentry scopes) are
+ * never sent. Stack frames hold our own source lines and paths, and Sentry groups
+ * on them, so they stay as they are; `redactExceptions` takes out the ones a value
+ * was mistaken for.
+ */
+function redactInPlace(node: object, rewrite: Rewrite): void {
+  redactTree(node, {
+    editable: (value, field) => (field !== 'stacktrace' && isPlainContainer(value) ? value : undefined),
+    rewrite: (text) => rewrite(text),
+    seen: new Map(),
+  });
 }
 
 /** Ids, times and names the SDK sets itself. None of them can hold a query's values. */
@@ -362,7 +398,7 @@ export function redactQueryValuesFromEvent<TEvent>(event: TEvent, hint?: ErrorHi
     if (Array.isArray(exception?.values)) {
       redactExceptions(exception.values, linkedErrors, rewrite);
     }
-    redactInPlace(event, rewrite, new WeakSet());
+    redactInPlace(event, rewrite);
     return event;
   } catch {
     return withoutText(event);
@@ -383,7 +419,7 @@ function redactAttribute(attribute: unknown): unknown {
   }
   try {
     const wrapped = JSON.parse(JSON.stringify({ attribute })) as { attribute?: unknown };
-    redactInPlace(wrapped, redactQueryValues, new WeakSet());
+    redactInPlace(wrapped, redactQueryValues);
     return wrapped.attribute;
   } catch {
     return REDACTED;

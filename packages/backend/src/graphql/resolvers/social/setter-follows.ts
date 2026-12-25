@@ -3,7 +3,7 @@ import { countOwnDraftClimbs, fetchUserClimbs } from '../shared/user-climbs';
 import { notBlockedCondition, userActivityVisibilityCondition } from '../../../services/privacy';
 import { eq, and, count, desc, sql, inArray, exists, isNotNull } from 'drizzle-orm';
 import { isSizeScopedBoard } from '@boardsesh/board-config';
-import { type ConnectionContext, type Climb, type BoardName, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { type ConnectionContext, type Climb, type BoardName } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { getClimbStars, getGradeLabel, sprayClimbVisibilityCondition, toConfidenceTier } from '@boardsesh/db/queries';
@@ -17,7 +17,7 @@ import {
   UserClimbsInputSchema,
 } from '../../../validation/schemas';
 import { publishSocialEvent } from '../../../events/index';
-import { UNIFIED_TABLES, isValidBoardName } from '../../../db/queries/util/table-select';
+import { UNIFIED_TABLES, invalidBoardNameError, isValidBoardName } from '../../../db/queries/util/table-select';
 import { logger } from '../../../utils/logger';
 import { searchUsersAndSetters } from './search-users-and-setters';
 
@@ -496,7 +496,7 @@ export const setterFollowQueries = {
       // === Specific board mode ===
       const boardName = boardType;
       if (!isValidBoardName(boardName)) {
-        throw new Error(`Invalid board name: ${String(boardName)}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
+        throw invalidBoardNameError(boardName);
       }
 
       const angle = validatedInput.angle ?? DEFAULT_ANGLE;

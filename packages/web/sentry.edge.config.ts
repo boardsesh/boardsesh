@@ -59,9 +59,12 @@ Sentry.init({
   beforeSendSpan: (span) => redactOriginProof(redactSensitiveSpanUrls(span)),
 
   // Same list as the server config. The edge SDK (@sentry/vercel-edge) ships
-  // no Graphql integration, so there is nothing to filter out of
-  // `integrations` here; the list covers the tunnel forward and any Next span.
+  // no Graphql integration, so there is none to filter out of `integrations`;
+  // the list covers the tunnel forward and any Next span.
   ignoreSpans: WEB_IGNORED_SPANS,
+
+  // As in the server config: printed lines stay in our own logs.
+  integrations: (defaultIntegrations) => defaultIntegrations.filter(({ name }) => name !== 'Console'),
 });
 
 // A share link's capability (?invite=, ?wall=, a recap's ?sig=) never leaves in an event.

@@ -4,6 +4,7 @@ import { notBlockedCondition, publicClimbCondition } from '@boardsesh/db/queries
 import { type ConnectionContext, type NewClimbCreatedEvent, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { pubsub } from '../../../pubsub/index';
+import { clipForMessage } from '../../../utils/clip-for-message';
 import { createAsyncIterator } from '../shared/async-iterators';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { isSprayBoardType, sprayLayoutIsReadable, sprayStreamGate } from '../climbs/spray-read-access';
@@ -17,7 +18,7 @@ export const newClimbFeedSubscription = {
       ctx: ConnectionContext,
     ) {
       if (!SUPPORTED_BOARDS.includes(boardType as (typeof SUPPORTED_BOARDS)[number])) {
-        throw new Error(`Invalid boardType: ${boardType}`);
+        throw new Error(`Invalid boardType: ${clipForMessage(boardType)}`);
       }
       if (!Number.isInteger(layoutId) || layoutId <= 0) {
         throw new Error('layoutId must be a positive integer');

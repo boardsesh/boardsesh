@@ -1,6 +1,7 @@
 // The exceptions of a Sentry event: their messages without query values, and
 // their stacks without the frames Sentry read out of one. A leaf of pure
-// functions, only for `redact-query-values`, which knows what a value looks like.
+// functions, only for `redact-query-values`, which knows what a value looks like,
+// and for `redact-log-values`, which has to find the frames in a printed stack too.
 //
 // Sentry reads `error.stack` as text and takes any line with `at ` in it for a
 // frame. V8 prints the message into that text first, so a value such as
@@ -20,6 +21,9 @@ const FRAME_LINE = /at (?:async )?(?:(.+?)\s+\()?(?:(.+:\d+:\d*)|([^)]+))\)?/;
 
 /** What V8 prints behind a message: frames, or nothing at all. */
 const FRAMES_ONLY = /^(?:\n +at |$)/;
+
+/** The failures of one batch start the same, so a message is compared from its end. */
+const COMPARED_FIRST = 64;
 
 /** What Sentry's Next.js SDK writes for the build directory. */
 const NEXT_BUILD_DIRECTORY = 'app:///_next';
@@ -58,13 +62,19 @@ function isPrintedAs(frame: StackFrame, printed: PrintedFrame): boolean {
  * the error it wraps. When a message was shortened after the stack was printed,
  * the rest of it comes next instead of a frame, and the stack is returned whole.
  */
-function behindMessage(stack: string, messages: string[]): string {
+export function behindMessage(stack: string, messages: string[]): string {
   const [firstLine] = stack.split('\n', 1);
   let end = 0;
   for (const start of [0, firstLine.indexOf(': ') + 2]) {
     for (const message of messages) {
-      if (message !== '' && start + message.length > end && stack.startsWith(message, start)) {
-        end = Math.max(end, start + message.length);
+      const messageEnd = start + message.length;
+      if (
+        message !== '' &&
+        messageEnd > end &&
+        stack.endsWith(message.slice(-COMPARED_FIRST), messageEnd) &&
+        stack.startsWith(message, start)
+      ) {
+        end = messageEnd;
       }
     }
   }
