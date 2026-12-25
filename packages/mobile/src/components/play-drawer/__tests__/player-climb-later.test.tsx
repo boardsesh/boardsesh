@@ -143,6 +143,7 @@ function Player({
     isPane,
     isSignedIn,
     isBoardConnected: false,
+    isConnecting: false,
     wallState: 'connect',
     hasBoard: true,
     hasBluetooth: true,

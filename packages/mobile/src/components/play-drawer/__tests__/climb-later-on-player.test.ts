@@ -9,6 +9,7 @@ import type { WallControlState } from '../wall-control';
 const UNCONNECTED = {
   isReady: true,
   isBoardConnected: false,
+  isConnecting: false,
   wallState: 'connect' as WallControlState,
   hasBoard: true,
   hasBluetooth: true,
@@ -40,6 +41,10 @@ describe('resolveClimbLaterOffer', () => {
     expect(placeFor({ wallState, isBoardConnected: true })).toBeNull();
   });
 
+  it.each(STATES)('has no bookmark while a connect is on its way, at %s', (wallState) => {
+    expect(placeFor({ wallState, isConnecting: true })).toBeNull();
+  });
+
   it.each(STATES)('leaves a spray wall and a board without lights to ⋯, at %s', (wallState) => {
     expect(placeFor({ wallState, boardHasLights: false })).toBeNull();
     expect(resolveClimbLaterOffer({ ...UNCONNECTED, wallState, boardHasLights: false }).isReady).toBe(true);
@@ -49,6 +54,8 @@ describe('resolveClimbLaterOffer', () => {
     expect(placeFor({ wallState: null, hasBoard: false })).toBe('alone');
     expect(placeFor({ wallState: null, hasBluetooth: false })).toBe('alone');
     expect(placeFor({ wallState: null, hasBoard: false, boardHasLights: false })).toBeNull();
+    // No wall button there, so nothing a connect could turn into Disconnect.
+    expect(placeFor({ wallState: null, hasBluetooth: false, isConnecting: true })).toBe('alone');
     // The button is only waiting for its board here, and a row that came and went would move the board.
     expect(placeFor({ wallState: null })).toBeNull();
   });

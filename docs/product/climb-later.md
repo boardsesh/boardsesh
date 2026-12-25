@@ -139,8 +139,10 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 | --- | --- |
 | Put on board with no link (`connect`), or on a preview (`put_on_wall`), Switch to {board} (`switch_board`), Put on the gym's board (`move_to_board`) | A round bookmark after the wall button, as tall as it is |
 | Nothing: no board picked, or no Bluetooth | A full-width button in that row |
-| Anything else: the climb is up, or a crewmate's phone lights it | In ⋯ |
+| Anything else: the climb on screen is already up, or already the crew's | In ⋯ |
 | The busy-wall question, or Fell / Sent in a block | In ⋯ |
+
+**While the phone connects** the bookmark is away, and it is back if that fails. The wall button widens over its place and ignores presses until the connect is done. If the bookmark left only once the link landed, a tap meant for it would hit Disconnect. The full-width button stays as long as there is no wall button to take its place.
 
 With the bulb chosen the bookmark is last in the bulb's row. Beside a MiniPlayer it is in the wall button's row, wherever that is. The row and the board keep their size. The bookmark is violet, and turns grey with a filled glyph once the climb is saved.
 

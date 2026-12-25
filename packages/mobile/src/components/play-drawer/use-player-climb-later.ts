@@ -30,6 +30,7 @@ type PlayerClimbLaterInput = {
   isPane: boolean;
   isSignedIn: boolean;
   isBoardConnected: boolean;
+  isConnecting: boolean;
   wallState: WallControlState;
   hasBoard: boolean;
   hasBluetooth: boolean;
@@ -48,6 +49,7 @@ export function usePlayerClimbLater({
   isPane,
   isSignedIn,
   isBoardConnected,
+  isConnecting,
   wallState,
   hasBoard,
   hasBluetooth,
@@ -62,8 +64,17 @@ export function usePlayerClimbLater({
   const isPlayerInSight = useIsPlayerInSight(isPane);
   const isReady = useClimbLaterStatus() === 'ready' && isSignedIn;
   const offer = useMemo(
-    () => resolveClimbLaterOffer({ isReady, isBoardConnected, wallState, hasBoard, hasBluetooth, boardHasLights }),
-    [isReady, isBoardConnected, wallState, hasBoard, hasBluetooth, boardHasLights],
+    () =>
+      resolveClimbLaterOffer({
+        isReady,
+        isBoardConnected,
+        isConnecting,
+        wallState,
+        hasBoard,
+        hasBluetooth,
+        boardHasLights,
+      }),
+    [isReady, isBoardConnected, isConnecting, wallState, hasBoard, hasBluetooth, boardHasLights],
   );
   const target = useMemo(
     () => (climb ? climbLaterTargetOf(climb, { boardName, angle }, isMirrored) : null),

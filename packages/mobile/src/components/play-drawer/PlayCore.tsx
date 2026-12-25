@@ -1812,8 +1812,7 @@ export function PlayCore({
   // layout's key (a second row that comes or goes moves the board).
   const hasBluetooth = bluetooth !== null;
   const angleAvailable = resolvePlayerAngle({ isAngleAdjustable, angle: activeAngle }) !== null;
-  // A wall with lights to put a climb on (LEDs, or a wall device); without one
-  // the wall button's row folds.
+  // A wall with lights to put a climb on (LEDs, or a wall device). Without one the wall button's row folds.
   const playerHasWall = hasBluetooth && playerBoardHasLights;
   const { climbLater, climbLaterLine } = usePlayerClimbLater({
     climb: displayedClimb,
@@ -1822,6 +1821,7 @@ export function PlayCore({
     isPane,
     isSignedIn: isAuthenticated && !isAnonymous,
     isBoardConnected: phoneLinked,
+    isConnecting: lightbulbPending,
     wallState: wallControl.state,
     hasBoard: activeBoardForNavigation != null,
     hasBluetooth,

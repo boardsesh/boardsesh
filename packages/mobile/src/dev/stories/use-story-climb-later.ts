@@ -101,6 +101,7 @@ export function useStoryClimbLater(
       offer: resolveClimbLaterOffer({
         isReady,
         isBoardConnected,
+        isConnecting: false,
         wallState,
         hasBoard,
         hasBluetooth: true,

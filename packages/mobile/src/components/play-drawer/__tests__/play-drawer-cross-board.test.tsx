@@ -27,6 +27,7 @@ import {
 } from './helpers/cross-board-climbs';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import { connectedBluetooth } from './helpers/connected-bluetooth';
+import { lightbulbState, resetLightbulbState } from './helpers/lightbulb-state';
 import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
@@ -567,33 +568,8 @@ vi.mock('../use-wall-climb', () => ({
   useWallClimb: () => ({ uuid: wallClimbState.uuid, name: wallClimbState.uuid, sentAt: wallClimbState.sentAt }),
   usePresenceClearedClimbUuid: () => null,
 }));
-// The status-line cases drive a wall and pick a ledless board; the wall-control
-// cases (#7000) also hold the link and say what a bare tap would do.
-const lightbulbState = vi.hoisted(() => ({
-  lit: false,
-  ledless: false,
-  localConnected: false,
-  pressAction: 'noop' as string,
-  holderIsAuthoritative: false,
-  onPress: vi.fn(),
-  connect: vi.fn(async () => true),
-  moveToClimbBoard: vi.fn(async () => true),
-}));
 vi.mock('../../ble/use-lightbulb-control', () => ({
-  useLightbulbControl: (options: { canRelay?: boolean; onRelayToHolder?: () => void }) => {
-    recorded.lightbulb.push(options);
-    return {
-      lit: lightbulbState.lit,
-      localConnected: lightbulbState.localConnected,
-      pending: false,
-      onPress: lightbulbState.onPress,
-      connect: lightbulbState.connect,
-      moveToClimbBoard: lightbulbState.moveToClimbBoard,
-      pressAction: lightbulbState.pressAction,
-      holderIsAuthoritative: lightbulbState.holderIsAuthoritative,
-      ledless: lightbulbState.ledless,
-    };
-  },
+  useLightbulbControl: (options: Props) => (recorded.lightbulb.push(options), { ...lightbulbState }),
 }));
 vi.mock('../../../lib/analytics-board-connect', () => ({ trackBoardControlsOpened: boardSheet.opened }));
 vi.mock('../../../lib/ble/bluetooth-status-store', async (importOriginal) => ({
@@ -749,12 +725,7 @@ beforeEach(() => {
   queueState.currentClimbQueueItem = null;
   queueState.suggestionSource = null;
   bluetoothContext.value = null;
-  lightbulbState.lit = false;
-  lightbulbState.ledless = false;
-  lightbulbState.localConnected = false;
-  lightbulbState.pressAction = 'noop';
-  lightbulbState.holderIsAuthoritative = false;
-  disconnectAllBluetooth.mockClear();
+  resetLightbulbState();
   crew.shared = false;
   crew.crew = null;
   crewGymBoard.held = false;
@@ -808,29 +779,58 @@ describe('takeover identity for a sanitized saved board', () => {
 });
 
 describe('PlayDrawer and Climb later (#6002)', () => {
-  it('gives the bar and ⋯ one tap, for the climb on screen, and draws no board again for a save', () => {
-    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
+  beforeEach(() => {
+    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
     bluetoothContext.value = {};
     lightbulbState.pressAction = 'connect';
+  });
+  afterEach(() => act(() => climbLaterStore.reset()));
+
+  it('gives the bar and ⋯ one tap, for the climb on screen, and draws no board again for a save', () => {
     renderDrawer();
     const target = { boardType: 'kilter', climbUuid: TWELVE_CLIMB.uuid, angle: 40, isMirror: false };
     const { climbLater } = recorded.actionBar.at(-1) as { climbLater: { toggle: () => void } };
     expect(climbLater).toMatchObject({ target, offer: { isReady: true, place: 'besideWall' } });
     expect(recorded.actionsMenu.at(-1)).toMatchObject({ onToggleClimbLater: climbLater.toggle });
-    expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: false } });
     const drawn = recorded.board.length;
     act(() => climbLaterStore.replaceAll([{ ...target, savedAt: '2026-01-01' }], climbLaterStore.getWriteStamp()));
     expect(recorded.board).toHaveLength(drawn);
-    // The same button state on a phone that holds the board: ⋯ only.
+  });
+
+  it.each([[false, 'alone'] as const, [true, null] as const])('without Bluetooth, ledless %s: %s', (ledless, place) => {
+    Object.assign(lightbulbState, { ledless, pressAction: 'noop' });
+    bluetoothContext.value = null;
+    renderDrawer();
+    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { isReady: true, place } } });
+  });
+
+  it('saves a preview as it is mirrored, and leaves it to ⋯ on a phone that holds the board', () => {
     bluetoothContext.value = connectedBluetooth(null);
     lightbulbState.localConnected = true;
     const openTarget = { climb: climbOn('kilter', 1, 40, 'PREVIEW'), nonce: 1 };
-    const pane = { presentation: 'pane' as const, boardConfig: TWELVE_BY_TWELVE, openTarget, onOpenQueue: vi.fn() };
-    render(createElement(PlayDrawer, pane));
-    const linked = { wallControlState: 'put_on_wall', climbLater: { offer: { isReady: true, place: null } } };
-    expect(recorded.actionBar.at(-1)).toMatchObject(linked);
-    act(() => climbLaterStore.reset());
+    render(createElement(PlayDrawer, { ...drawerElement().props, openTarget }));
+    const [wallControlState, offer] = ['put_on_wall', { isReady: true, place: null }];
+    expect(recorded.actionBar.at(-1)).toMatchObject({ wallControlState, climbLater: { offer } });
+    act(() => pressBar('onMirror'));
+    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { target: { isMirror: true } } });
+  });
+
+  it('takes the bookmark away as a connect starts, never as the link lands under a thumb', () => {
+    const drawer = renderDrawer();
+    const expectBar = (change: Partial<typeof lightbulbState>, place: string | null, pending: boolean) => {
+      Object.assign(lightbulbState, change);
+      drawer.rerender(drawerElement(vi.fn()));
+      expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { place } }, wallControl: { pending } });
+      expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: place === null } });
+    };
+    expectBar({}, 'besideWall', false);
+    expectBar({ pending: true }, null, true);
+    expectBar({ pending: false }, 'besideWall', false); // It failed: back it comes.
+    expectBar({ pending: true }, null, true);
+    // The link lands before the connect is done. Nothing moves for either.
+    expectBar({ localConnected: true, pressAction: 'disconnect' }, null, true);
+    expectBar({ pending: false }, null, false);
   });
 });
 

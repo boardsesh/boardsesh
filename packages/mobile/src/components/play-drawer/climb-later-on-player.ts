@@ -20,7 +20,7 @@ export const NO_CLIMB_LATER: ClimbLaterOffer = Object.freeze({ isReady: false, p
 /**
  * What the wall button says when the climber is away from a wall they could light,
  * which is when a climb is worth keeping for later. Left out on purpose:
- * `on_wall_unlinked` and `crew`: the climb is up, or a friend's phone has the board.
+ * `on_wall_unlinked` and `crew`: the climb on screen is already up, or already the crew's.
  */
 const AWAY_FROM_THE_WALL: ReadonlySet<WallControlState> = new Set([
   'connect',
@@ -32,6 +32,7 @@ const AWAY_FROM_THE_WALL: ReadonlySet<WallControlState> = new Set([
 export function resolveClimbLaterOffer({
   isReady,
   isBoardConnected,
+  isConnecting,
   wallState,
   hasBoard,
   hasBluetooth,
@@ -41,6 +42,12 @@ export function resolveClimbLaterOffer({
   isReady: boolean;
   /** This phone holds a board. */
   isBoardConnected: boolean;
+  /**
+   * A connect is on its way. The bookmark leaves now, while the wall button that
+   * widens over its place ignores presses. Leaving when the link lands would put
+   * Disconnect under a thumb on its way to the bookmark.
+   */
+  isConnecting: boolean;
   wallState: WallControlState;
   /** The climber has picked a board. */
   hasBoard: boolean;
@@ -59,7 +66,7 @@ export function resolveClimbLaterOffer({
       return null;
     }
     if (AWAY_FROM_THE_WALL.has(wallState)) {
-      return 'besideWall';
+      return isConnecting ? null : 'besideWall';
     }
     // The wall button has nothing to say and never will here.
     return wallState === null && !(hasBoard && hasBluetooth) ? 'alone' : null;
