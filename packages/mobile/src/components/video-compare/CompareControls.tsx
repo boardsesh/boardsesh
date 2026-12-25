@@ -12,7 +12,8 @@ export function CompareControls({
   ready,
   playhead,
   sound,
-}: Playback & { sound?: TransportSound | null }) {
+  onRateChange,
+}: Playback & { sound?: TransportSound | null; onRateChange?: (rate: number) => void }) {
   const { t } = useTranslation('video');
   // Dragging the scrubber holds playback, then carries on if it was playing.
   const wasPlaying = useRef(false);
@@ -47,7 +48,10 @@ export function CompareControls({
         disabled={!ready}
         onToggle={deck.toggle}
         onNudge={deck.nudge}
-        onRate={deck.setRate}
+        onRate={(rate) => {
+          deck.setRate(rate);
+          onRateChange?.(rate);
+        }}
         onLoop={deck.toggleLoop}
         sound={sound}
       />

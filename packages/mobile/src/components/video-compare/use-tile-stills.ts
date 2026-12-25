@@ -1,3 +1,4 @@
+import { fileTime } from './player-trim';
 import { useEffect, useState } from 'react';
 import { PixelRatio } from 'react-native';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
@@ -52,7 +53,7 @@ export function useTileStills({ player, count, tileSeconds, last, height, middle
           continue;
         }
         const [still] = await player
-          .generateThumbnailsAsync([Math.min(last, (index + 0.5) * tileSeconds)], {
+          .generateThumbnailsAsync([fileTime(player, Math.min(last, (index + 0.5) * tileSeconds))], {
             maxWidth: size * 2,
             maxHeight: size,
           })

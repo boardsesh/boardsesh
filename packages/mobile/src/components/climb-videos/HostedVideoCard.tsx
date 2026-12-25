@@ -26,6 +26,7 @@ const JUST_LIVE_MS = 1_500;
 type HostedVideoCardProps = {
   video: ShownVideo;
   size?: VideoCardSize;
+  accessibilityHint?: string;
   /**
    * What the page around it already says. On a climb the card says whose it is, and its angle when that
    * is another than the climb is open at. On a climber's own page it says which climb.
@@ -58,6 +59,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   size = 'default',
   on,
   onOpen,
+  accessibilityHint,
 }: HostedVideoCardProps) {
   const { t } = useTranslation('video');
   const { formatGrade } = useGradeFormat();
@@ -129,7 +131,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
       onPress={open}
       accessibilityRole="button"
       accessibilityLabel={label.filter(Boolean).join(', ')}
-      accessibilityHint={t('card.hint')}
+      accessibilityHint={accessibilityHint ?? t('card.hint')}
     >
       {angleTag ? (
         <VideoCardTag at="leading" size={size}>

@@ -1,3 +1,5 @@
+import type { ComparedVideo } from '../../lib/video-compare/comparison';
+import { applyPlayerTrim, clipSeconds, clipTime } from './player-trim';
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -32,7 +34,8 @@ export type Playback = {
 export type DeckPlayers = Partial<Record<Side, VideoPlayer>>;
 
 /** `source` is what the player was made with. Another kind of source needs another player. */
-export function preparePlayer(player: VideoPlayer, source: VideoSource) {
+export function preparePlayer(player: VideoPlayer, source: VideoSource, clip?: ComparedVideo) {
+  applyPlayerTrim(player, clip);
   limitReadAhead(player, source);
   player.muted = true;
   // Watching beta never stops the climber's music.
@@ -102,10 +105,14 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: OnCloc
       }
       setFailed(false);
       if (used.every(({ side, player }) => statuses.get(side) === 'readyToPlay' && player.duration > 0)) {
+        if (used.some(({ player }) => clipSeconds(player) <= 0)) {
+          setFailed(true);
+          return;
+        }
         setMeasured((known) =>
-          used.every(({ side, player }) => known[side] === player.duration)
+          used.every(({ side, player }) => known[side] === clipSeconds(player))
             ? known
-            : { ...known, ...Object.fromEntries(used.map(({ side, player }) => [side, player.duration])) },
+            : { ...known, ...Object.fromEntries(used.map(({ side, player }) => [side, clipSeconds(player)])) },
         );
         setReadyDeck(deck);
       }
@@ -115,7 +122,7 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: OnCloc
       const report = (read: () => number) => {
         // Android reports a seek as done before the frame has loaded.
         if (deck.listens && statuses.get(side) === 'readyToPlay') {
-          deck.send({ type: 'time', side, at: read() });
+          deck.send({ type: 'time', side, at: clipTime(player, read()) });
         }
       };
       return [

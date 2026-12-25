@@ -80,7 +80,11 @@ export function discardVideo(uri: string): void {
 }
 
 /** Where a saved video is now, or null once the system has reclaimed it. */
-export function videoUri({ file }: Pick<ComparedVideo, 'file'>): string | null {
+export function videoUri({ file, attempt }: Pick<ComparedVideo, 'file' | 'attempt'>): string | null {
+  // Only the authenticated archive can resolve borrowed videos.
+  if (attempt || !file) {
+    return null;
+  }
   const stored = new File(folder(), file);
   return stored.exists ? stored.uri : null;
 }
@@ -122,6 +126,9 @@ export async function addComparison(
   }
   const kept: File[] = [];
   const take = (side: Side): ComparedVideo => {
+    if (videos[side].attempt) {
+      return videos[side];
+    }
     const file = keepVideo(uris[side]);
     kept.push(file);
     arriving.add(file.name);
@@ -151,15 +158,19 @@ export async function updateComparison(comparison: Comparison): Promise<void> {
   }
 }
 
+function cachedNames(videos: Comparison['videos']): string[] {
+  return SIDES.flatMap((side) => (videos[side].attempt ? [] : [videos[side].file]));
+}
+
 export async function deleteComparison({ id, videos }: Comparison): Promise<void> {
   await removePreference(`${KEY_PREFIX}${id}`);
-  SIDES.forEach((side: Side) => removeQuietly(new File(folder(), videos[side].file)));
+  cachedNames(videos).forEach((name) => removeQuietly(new File(folder(), name)));
   tellEveryone();
 }
 
 /** How much room these comparisons' video copies take up, in bytes. */
 export function comparedVideosSize(comparisons: readonly Comparison[]): number {
-  const files = comparisons.flatMap(({ videos }) => SIDES.map((side) => new File(folder(), videos[side].file)));
+  const files = comparisons.flatMap(({ videos }) => cachedNames(videos).map((name) => new File(folder(), name)));
   return files.reduce((bytes, file) => bytes + (file.exists ? file.size : 0), 0);
 }
 
@@ -169,11 +180,11 @@ export async function dropOldVideos(): Promise<void> {
   if (copies.length === 0) {
     return;
   }
-  const recent = (await allComparisons()).slice(0, KEPT_WITH_VIDEOS);
-  removeAllBut(
-    copies,
-    recent.flatMap(({ videos }) => SIDES.map((side) => videos[side].file)),
-  );
+  const recent = (await allComparisons())
+    .map(({ videos }) => cachedNames(videos))
+    .filter((names) => names.length > 0)
+    .slice(0, KEPT_WITH_VIDEOS);
+  removeAllBut(copies, recent.flat());
   tellEveryone();
 }
 

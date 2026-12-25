@@ -9,7 +9,9 @@ export const CENTRED_CROP: VideoCrop = { x: 0.5, y: 0.5, zoom: 1 };
 export type CompareMode = 'split' | 'ghost';
 
 export type ComparedVideo = {
-  /** A name in the comparison folder, never a path: iOS moves the app's folder between updates. */
+  /** The library keeps ownership. The same trim reopens the same clock, even if the asset moves. */
+  attempt?: { id: string; startMs: number };
+  /** A name in the comparison cache, never a path. Empty on a borrowed side. */
   file: string;
   seconds: number;
   width: number;
@@ -62,12 +64,13 @@ export type Comparison = {
   other: ComparedWith;
   climb: ComparedClimb;
   mode: CompareMode;
+  rate?: number;
   videos: Record<Side, ComparedVideo>;
   moves: LinedUpMove[];
   savedAt: number;
 };
 
 /** What the climber can change while watching. */
-export type ComparisonChange = Partial<Pick<Comparison, 'mode' | 'moves'>> & {
+export type ComparisonChange = Partial<Pick<Comparison, 'mode' | 'moves' | 'rate'>> & {
   videos?: Partial<Comparison['videos']>;
 };

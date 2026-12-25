@@ -17,6 +17,8 @@ export type HostedToCompare = {
   height: number;
   /** Whose it is. `try` for one of their own. */
   other: ComparedWith;
+  /** When launched from My attempts the video already has a home. The player resolves its ID later. */
+  borrowed?: PickedVideo & { attempt: NonNullable<PickedVideo['attempt']> };
 };
 
 type CompareHosted = Pick<GetVideo, 'isGetting' | 'cancel'> & { start: (hosted: HostedToCompare) => void };
@@ -35,11 +37,17 @@ export function useCompareHosted(
   const { isGetting, cancel, get } = useGetVideo(generation);
 
   const start = useCallback(
-    async ({ id, climb, seconds, width, height, other }: HostedToCompare) => {
+    async ({ id, climb, seconds, width, height, other, borrowed }: HostedToCompare) => {
       if (!owner || isGetting) {
         return;
       }
-      let picked: Promise<PickedVideo | null> | null = pickTry();
+      const getMine = () => (borrowed ? Promise.resolve(borrowed) : pickTry());
+      const releaseMine = (mine: PickedVideo) => {
+        if (!mine.attempt) {
+          discardVideo(mine.uri);
+        }
+      };
+      let picked: Promise<PickedVideo | null> | null = getMine();
       const answered = picked.then((mine) => {
         if (!mine) {
           cancel();
@@ -48,7 +56,7 @@ export function useCompareHosted(
       await get(
         id,
         async (file, stillWanted) => {
-          picked ??= pickTry();
+          picked ??= getMine();
           const mine = await picked;
           if (!mine) {
             file.release(false);
@@ -60,15 +68,17 @@ export function useCompareHosted(
             const theirs = { uri: file.uri, seconds, width, height, bytes: file.bytes };
             const kept = await keepPair({ owner, climb, picked: [mine, theirs], other, stillWanted });
             if (!kept) {
-              discardVideo(mine.uri);
+              releaseMine(mine);
               return;
             }
             const { comparison, restored } = kept;
-            trackOpened(surface, restored ? 'restored' : 'new', comparison);
+            if (!borrowed) {
+              trackOpened(surface, restored ? 'restored' : 'new', comparison);
+            }
             onReady(comparison.id, comparison.moves.length === 0);
           } catch (error) {
-            discardVideo(mine.uri);
-            throw error;
+            releaseMine(mine);
+            throw borrowed ? new Error('Could not save the comparison') : error;
           } finally {
             file.release(false);
           }
@@ -78,7 +88,7 @@ export function useCompareHosted(
       // They stopped the download, or it never came.
       const unused = await picked;
       if (unused) {
-        discardVideo(unused.uri);
+        releaseMine(unused);
       }
     },
     [owner, isGetting, pickTry, cancel, get, surface, onReady],

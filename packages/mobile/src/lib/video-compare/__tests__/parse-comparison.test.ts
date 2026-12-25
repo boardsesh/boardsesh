@@ -55,6 +55,17 @@ describe('parseComparison', () => {
     }
   });
 
+  it('allows only an opaque library id with a nonnegative offset and no cache file', () => {
+    const { videos } = comparison();
+    const id = 'accba869-f2ea-4b0e-b97d-f964f7ca2074';
+    const a = { ...videos.a, file: '', attempt: { id, startMs: 1500 } };
+    expect(parseComparison(stored({ videos: { ...videos, a } }))?.videos.a).toEqual(a);
+    for (const attempt of [null, {}, { id: '../a', startMs: 0 }, { id, startMs: -1 }, { id, startMs: Infinity }]) {
+      expect(parseComparison(stored({ videos: { ...videos, a: { ...a, attempt } } }))).toBeNull();
+    }
+    expect(parseComparison(stored({ videos: { ...videos, a: { ...a, file: 'mine.mp4' } } }))).toBeNull();
+  });
+
   it('keeps the moves it can use and drops the rest', () => {
     const good = { id: 'hold', at: { a: 5, b: 7 }, ghost: GHOST_AT_REST };
     const moves = [

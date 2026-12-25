@@ -54,8 +54,9 @@ export function CompareView({
     track(COMPARE_EVENTS.FellBack);
     setOneAtATime(true);
   }, []);
-  const place = useRef<Opening>(FROM_THE_START);
-  const placeAlone = useRef<PlaceAlone>({ side: 'a', opening: FROM_THE_START });
+  const start = { ...FROM_THE_START, rate: body.comparison.rate ?? 1 };
+  const place = useRef<Opening>(start);
+  const placeAlone = useRef<PlaceAlone>({ side: 'a', opening: start });
   const opensLiningUp = useRef(startLiningUp);
   const [visit, setVisit] = useState(0);
   const reopen = useCallback((at: Opening) => {

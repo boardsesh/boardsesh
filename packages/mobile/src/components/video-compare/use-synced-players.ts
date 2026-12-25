@@ -1,3 +1,4 @@
+import type { ComparedVideo } from '../../lib/video-compare/comparison';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
@@ -36,9 +37,10 @@ export function useSyncedPlayers(
   stated: SideTimes,
   moves: readonly LinedUpMove[],
   opening: Opening,
+  clips?: Record<Side, ComparedVideo>,
 ): SyncedPlayers {
-  const a = useVideoPlayer(sources.a, (made) => preparePlayer(made, sources.a));
-  const b = useVideoPlayer(sources.b, (made) => preparePlayer(made, sources.b));
+  const a = useVideoPlayer(sources.a, (made) => preparePlayer(made, sources.a, clips?.a));
+  const b = useVideoPlayer(sources.b, (made) => preparePlayer(made, sources.b, clips?.b));
   const players = useMemo(() => ({ a, b }), [a, b]);
 
   const ghost = useSharedValue<GhostPlacement>(GHOST_AT_REST);

@@ -12,6 +12,7 @@ import { CompareControls } from './CompareControls';
 import { CompareNotice } from './CompareNotice';
 import { CompareVideo } from './CompareVideo';
 import { aspectOf } from './stage-layout';
+import { applyPlayerTrim } from './player-trim';
 import { useOnePlayer } from './use-one-player';
 import { useStageSize } from './use-stage-size';
 
@@ -31,11 +32,22 @@ type OneClimberProps = {
   /** Where the climber was, once this is gone. */
   place: RefObject<PlaceAlone>;
   /** The system took the video away. Mount this again to go on from there. */
+  onRateChange: (rate: number) => void;
   onLost: (at: Opening) => void;
 };
 
 /** One climber's video with its own controls. Mounted anew for the other climber. */
-export function OneClimber({ ref, comparison, side, source, name, opening, place, onLost }: OneClimberProps) {
+export function OneClimber({
+  ref,
+  comparison,
+  side,
+  source,
+  name,
+  opening,
+  place,
+  onLost,
+  onRateChange,
+}: OneClimberProps) {
   const { t } = useTranslation('video');
   const { moves, videos } = comparison;
   const { player, leave, ...playback } = useOnePlayer(
@@ -44,6 +56,9 @@ export function OneClimber({ ref, comparison, side, source, name, opening, place
     { a: videos.a.seconds, b: videos.b.seconds },
     moves,
     opening,
+    null,
+    undefined,
+    (made) => applyPlayerTrim(made, videos[side]),
   );
   const { deck, ready, failed, lost } = playback;
   useImperativeHandle(ref, () => ({ leave }), [leave]);
@@ -83,7 +98,7 @@ export function OneClimber({ ref, comparison, side, source, name, opening, place
           {t('compare.oneAtATime')}
         </CompareText>
       </View>
-      <CompareControls {...playback} />
+      <CompareControls {...playback} onRateChange={onRateChange} />
     </>
   );
 }

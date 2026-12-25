@@ -1,3 +1,4 @@
+import { fileTime } from './player-trim';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -139,7 +140,7 @@ export function useLineUp(
       stop();
       ghost.value = next.move.ghost;
       SIDES.forEach((side) => {
-        players[side].currentTime = next.move.at[side];
+        players[side].currentTime = fileTime(players[side], next.move.at[side]);
       });
       setShown(next);
     },
@@ -174,7 +175,7 @@ export function useLineUp(
         return;
       }
       stop();
-      players[side].currentTime = to;
+      players[side].currentTime = fileTime(players[side], to);
       setShown((last) => {
         if (!last) {
           return last;

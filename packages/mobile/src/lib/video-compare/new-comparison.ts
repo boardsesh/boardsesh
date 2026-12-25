@@ -11,6 +11,7 @@ import {
 /** A video as the phone's picker hands it over: a copy in the app's cache, measured the way it is watched. */
 export type PickedVideo = {
   uri: string;
+  attempt?: ComparedVideo['attempt'];
   seconds: number;
   width: number;
   height: number;
@@ -34,6 +35,8 @@ export function usableVideo({ uri, width, height, duration, fileSize }: PickerAs
  * sure, and a new comparison is better than moves that were lined up on other footage.
  */
 const isSameVideo = (saved: ComparedVideo, picked: PickedVideo) =>
+  saved.attempt?.id === picked.attempt?.id &&
+  saved.attempt?.startMs === picked.attempt?.startMs &&
   saved.bytes !== null &&
   saved.bytes === picked.bytes &&
   Math.abs(saved.seconds - picked.seconds) <= SAME_LENGTH &&
@@ -72,7 +75,10 @@ export function comparisonFor({ id, owner, climb, picked, other, known, now }: N
   // Plenty of reels are exactly 15 or 30 seconds long, so the same length doesn't make it the same reel.
   const candidates = known.filter(
     (saved) =>
-      saved.climb.uuid === climb.uuid && saved.climb.boardName === climb.boardName && isSameOther(saved.other, other),
+      saved.owner === owner &&
+      saved.climb.uuid === climb.uuid &&
+      saved.climb.boardName === climb.boardName &&
+      isSameOther(saved.other, other),
   );
   for (const saved of candidates) {
     const pair = orders.find(({ a, b }) => isSameVideo(saved.videos.a, a) && isSameVideo(saved.videos.b, b));
@@ -84,7 +90,8 @@ export function comparisonFor({ id, owner, climb, picked, other, known, now }: N
       };
     }
   }
-  const video = ({ seconds, width, height, bytes }: PickedVideo): ComparedVideo => ({
+  const video = ({ seconds, width, height, bytes, attempt }: PickedVideo): ComparedVideo => ({
+    ...(attempt ? { attempt } : {}),
     file: '',
     seconds,
     width,

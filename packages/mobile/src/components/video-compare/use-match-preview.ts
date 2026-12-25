@@ -1,3 +1,4 @@
+import { fileTime } from './player-trim';
 import { useCallback, useRef, useState } from 'react';
 import type { VideoPlayer } from 'expo-video';
 import { buildAround, SIDES, type Side, type SideTimes } from '@boardsesh/video-compare';
@@ -22,7 +23,7 @@ export function useMatchPreview({ deck, players, seconds }: Previewed) {
     from.current = null;
     deck.endPreview();
     SIDES.forEach((side) => {
-      players[side].currentTime = at[side];
+      players[side].currentTime = fileTime(players[side], at[side]);
     });
     setPlaying(false);
   }, [deck, players]);

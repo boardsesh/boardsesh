@@ -173,8 +173,8 @@ vi.mock('../BetaVideosSection', () => ({
   BetaVideosSection: ({ leaveClimb }: { leaveClimb?: () => void }) =>
     createElement('div', { 'data-testid': 'beta-videos', onClick: leaveClimb }),
 }));
-
 const logbookSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../../attempts/AttemptEntry', () => ({ ProjectEntry: () => null }));
 vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../LogbookSection', () => ({
   LogbookSection: (props: Record<string, unknown>) => {
