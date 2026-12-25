@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, isInaccessible, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { VideoEdit } from '@boardsesh/video-edit';
@@ -142,8 +142,20 @@ function Harness({
 export const open = (props: HarnessProps = {}) => render(<Harness {...props} />);
 
 const settled = () => act(async () => {});
-export const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
-export const hasButton = (name: string) => screen.queryByRole('button', { name }) !== null;
+// `getByRole` works out the name of every button on the page and whether it shows. A video full of stickers has
+// hundreds, and that took longer than a test may. So the words come first, and only a match is looked at.
+const buttons = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button, [role="button"]')].filter(
+    (each) => (each.getAttribute('aria-label') ?? each.textContent) === name && !isInaccessible(each),
+  );
+export const button = (name: string) => {
+  const found = buttons(name);
+  if (found.length !== 1) {
+    throw new Error(`there are ${found.length} buttons “${name}”`);
+  }
+  return found[0];
+};
+export const hasButton = (name: string) => buttons(name).length > 0;
 export const tap = async (name: string) => {
   fireEvent.click(button(name));
   await settled();
