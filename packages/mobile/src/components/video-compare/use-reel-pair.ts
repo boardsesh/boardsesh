@@ -87,7 +87,7 @@ export function useReelPair(reel: ReelToCompare, owner: string, onKept: (kept: K
           giveUp({ ...NOTHING, [side]: files.current[side] });
           hold({ ...files.current, [side]: video });
         };
-        const [asset] = await pickVideos(1).catch((error: unknown) => {
+        const [asset] = await pickVideos(1, { isWanted: () => shown.current === reel }).catch((error: unknown) => {
           if (shown.current === reel) {
             swap(null);
           }

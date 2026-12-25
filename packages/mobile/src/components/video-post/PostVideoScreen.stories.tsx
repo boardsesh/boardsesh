@@ -10,6 +10,7 @@ import { reelPlan } from '../../lib/video-post/reel-plan';
 import { AlwaysDark } from '../../providers/theme-provider';
 import VideoBoardSheet, { type VideoBoardSheetProps } from '../climb-videos/VideoBoardSheet';
 import type { Audience } from './audience';
+import { GettingVideo } from './GettingVideo';
 import { OnItsWay } from './OnItsWay';
 import { PostForm } from './PostForm';
 import { ReelLinkSheetView } from './ReelLinkSheet';
@@ -87,6 +88,12 @@ function PostStory({
     </AlwaysDark>
   );
 }
+
+const GettingStory = ({ isLastOne = false }) => (
+  <AlwaysDark>
+    <GettingVideo target={ON_KILTER} audience="everyone" isLastOne={isLastOne} onCancel={noop} />
+  </AlwaysDark>
+);
 
 type SentStoryProps = Pick<StoryRenderControls, 'onReady' | 'onError'> & {
   status: PostStatus;
@@ -191,6 +198,16 @@ function BoardsStory({ list, onReady }: Pick<VideoBoardSheetProps, 'list'> & Pic
 const stories: StoryModule = {
   title: 'Beta videos / Post a video',
   stories: {
+    getting: {
+      name: 'Getting the video from the phone',
+      layout: 'fullscreen',
+      render: () => <GettingStory />,
+    },
+    'last-one': {
+      name: 'Waiting for the last video',
+      layout: 'fullscreen',
+      render: () => <GettingStory isLastOne />,
+    },
     post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory board={NAMED_BOARD} /> },
     long: { name: 'Post: a video of 1:30', layout: 'fullscreen', render: () => <PostStory clipMs={90_000} /> },
     homeWall: {

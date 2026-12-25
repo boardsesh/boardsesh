@@ -53,6 +53,7 @@ vi.mock('posthog-react-native', () => ({
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 // The editor has its own tests. This phone's build is from before it could draw.
+vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   isVideoCutAvailable: () => false,
@@ -137,20 +138,8 @@ import { becomes, newest, players } from '../../video-compare/__tests__/fake-vid
 import { openPostVideo, type VideoDraft } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
 import { native, pressBack, resetNative } from './fake-native';
+import { READY } from './fake-reel';
 
-const READY: ReelShare = {
-  state: 'ready',
-  choices: ['beta', 'text', 'none'],
-  choice: 'beta',
-  choose: vi.fn(),
-  stickerImage: 'beta.png',
-  plan: { cut: false, extra: 'none', fit: 'ok' },
-  isSharing: false,
-  failure: null,
-  hasOpened: false,
-  share: vi.fn(),
-  making: null,
-};
 const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
   target: {
     climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: false },
