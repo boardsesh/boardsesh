@@ -1,6 +1,85 @@
 {
-  "generatedAt": "2026-12-25T14:01:01.843Z",
+  "generatedAt": "2026-12-25T16:09:06.260Z",
   "entries": [
+    {
+      "prNumber": 9223,
+      "category": "new",
+      "title": "Find attempts from different sessions and line up two videos to compare your moves.",
+      "mergedAt": "2026-12-25T15:19:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9223"
+    },
+    {
+      "prNumber": 9238,
+      "category": "fixed",
+      "title": "What you're writing under a comment on the website stays when somebody else comments.",
+      "mergedAt": "2026-12-25T15:00:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9238",
+      "body": "Long comment threads on the website now show every comment and reply."
+    },
+    {
+      "prNumber": 9245,
+      "category": "fixed",
+      "title": "Fresh beta puts new videos up front again when you pull to refresh.",
+      "mergedAt": "2026-12-25T14:39:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9245",
+      "body": "A video that wouldn't play gets a fresh start when you swipe back to it."
+    },
+    {
+      "prNumber": 9237,
+      "category": "new",
+      "title": "Pick which buttons show beside a beta video, and put them in your own order.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9237",
+      "body": "Anything you hide is still in ⋯."
+    },
+    {
+      "prNumber": 9199,
+      "category": "new",
+      "title": "Boardsesh remembers which beta videos you've watched. Nobody else can see it.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9199",
+      "body": "Switch it off or clear it in Settings › Videos."
+    },
+    {
+      "prNumber": 9234,
+      "category": "new",
+      "title": "Watch fresh beta from every climb on your board in one feed",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9234",
+      "body": "Each video says why it is there, like a climb you tried or someone you follow"
+    },
+    {
+      "prNumber": 9212,
+      "category": "improved",
+      "title": "Swipe to the next beta video and it plays right away",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9212",
+      "body": "On mobile data, beta videos load less ahead"
+    },
+    {
+      "prNumber": 9229,
+      "category": "new",
+      "title": "Comment on beta videos. Type a time like 0:07 and it jumps right there.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9229",
+      "body": "Reply to a comment, and keep watching while you read.\nReport a comment or block its climber, wherever there are comments."
+    },
+    {
+      "prNumber": 9194,
+      "category": "new",
+      "title": "Like a beta video: tap the heart, or double tap the video.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9194",
+      "body": "When someone likes yours, tap the notice to watch it."
+    },
+    {
+      "prNumber": 9240,
+      "category": "new",
+      "title": "Tap a notice about a comment and land on it, in the video.",
+      "mergedAt": "2026-12-25T14:38:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9240",
+      "body": "Pick which video notices you get: likes, comments, and a push for comments."
+    },
     {
       "prNumber": 9201,
       "category": "new",
@@ -12307,6 +12386,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T14:51:13Z",
+      "sha": "b07ae8444bd3c29ee7abd1c94337c9f35ed8e953",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "6bc3ae9abd24a84a5021215a9c6c7953883d05e7"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-25T10:46:09Z",
