@@ -141,13 +141,11 @@ const SavedClimbRow = memo(function SavedClimbRow({
     grade && gradeAngle !== null
       ? `${grade} ${t('climbs:mobile.climbRow.setAngleMarker', { angle: gradeAngle })}`
       : grade;
-  const subtitle = [
-    gradeText,
-    formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind')),
-    savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle }),
-  ]
-    .filter((part): part is string => !!part)
-    .join(' · ');
+  const boardLabel = formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind'));
+  const savedText = savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle });
+  // The saved angle has a line of its own, so no separator is left hanging where
+  // the text wraps. No line limit: large text wraps, and the grade stays whole.
+  const subtitle = [[gradeText, boardLabel].filter(Boolean).join(' · '), savedText].filter(Boolean).join('\n');
   return (
     <ArtRow
       art={thumbnail}
@@ -156,7 +154,7 @@ const SavedClimbRow = memo(function SavedClimbRow({
       subtitle={subtitle}
       accessory="chevron"
       onPress={handlePress}
-      accessibilityLabel={`${climb.name}, ${subtitle}`}
+      accessibilityLabel={[climb.name, gradeText, boardLabel, savedText].filter(Boolean).join(', ')}
       testID={`home-climb-later-${climb.uuid}`}
     />
   );

@@ -84,10 +84,17 @@ vi.mock('../../ClimbListThumbnail', () => ({
     createElement('i', { 'data-testid': 'art' }, `${boardName} ${sizeId}${mirrored ? ' mirrored' : ''}`),
 }));
 vi.mock('../../ArtRow', () => ({
-  ArtRow: (row: { art: ReactNode; title: string; subtitle: string; onPress: () => void; testID: string }) =>
+  ArtRow: (row: {
+    art: ReactNode;
+    title: string;
+    subtitle: string;
+    accessibilityLabel: string;
+    onPress: () => void;
+    testID: string;
+  }) =>
     createElement(
       'button',
-      { onClick: row.onPress, 'data-testid': row.testID, title: row.title },
+      { onClick: row.onPress, 'data-testid': row.testID, title: row.title, 'aria-label': row.accessibilityLabel },
       row.art,
       createElement('span', null, row.subtitle),
     ),
@@ -227,10 +234,14 @@ describe('the rows', () => {
     await waitFor(() => expect(rows()).toEqual([tensionClimb.uuid, homewallClimb.uuid, moonboardClimb.uuid]));
     const texts = screen.getAllByTestId(/^home-climb-later-(?!all)/).map((row) => row.textContent);
     // Saved at 30, graded at 40: the grade says so. The climber's own board opens at its own 40.
-    expect(texts[0]).toMatch(/^tension \d+ mirrored.+ setAngleMarker\(40\) · .+ · savedAt\(30\)$/);
-    expect(texts[1]).toMatch(new RegExp(`^kilter ${HOMEWALL.board.sizeId}.+ · .+ · savedAt\\(20\\)$`));
+    expect(texts[0]).toMatch(/^tension \d+ mirrored.+ setAngleMarker\(40\) · [^·]+\nsavedAt\(30\)$/);
+    expect(texts[1]).toMatch(new RegExp(`^kilter ${HOMEWALL.board.sizeId}.+ · [^·]+\nsavedAt\\(20\\)$`));
     expect(texts[1]).not.toContain('setAngleMarker');
-    expect(texts[2]).toMatch(/^moonboard \d+.+ · savedAt\(25\)$/);
+    expect(texts[2]).toMatch(/^moonboard \d+.+ · [^·]+\nsavedAt\(25\)$/);
+    // Spoken as one sentence, with no line break or separator in it.
+    expect(screen.getByTestId(rowId(homewallClimb)).getAttribute('aria-label')).toMatch(
+      new RegExp(`^${homewallClimb.name}, [^·\\n]+, [^·\\n]+, savedAt\\(20\\)$`),
+    );
     expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
     await settle();
     expect(mocks.request).not.toHaveBeenCalled();
