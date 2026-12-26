@@ -36,7 +36,7 @@ describe('linked review trims', () => {
       } else if (cause === 'edit') {
         here(linked('one', { edited: true, editedAtMs: 123 }));
       } else if (cause === 'no access') {
-        library.access = false;
+        library.look.mockResolvedValueOnce([{ state: 'access' }]);
       } else if (cause === 'bad duration') {
         here(linked('one', { durationMs: 0 }));
       } else {
