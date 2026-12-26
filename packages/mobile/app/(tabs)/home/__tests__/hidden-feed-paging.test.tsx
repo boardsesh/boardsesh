@@ -91,7 +91,9 @@ vi.mock('../../../../src/components/home/home-scope-menu', () => ({
   buildHomeScopeMenu: () => ({ title: '', actions: [], onSelectIndex: () => {} }),
 }));
 vi.mock('../../../../src/components/session-screen/InviteSheet', () => ({ InviteSheet: () => null }));
-vi.mock('../../../../src/components/you/CommentSheet', () => ({ CommentSheet: () => null }));
+vi.mock('../../../../src/components/you/use-feed-thread', () => ({
+  useFeedThread: () => ({ openThread: vi.fn(), threadSheet: null }),
+}));
 vi.mock('../../../../src/components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../../src/lib/profiling/HomeStartupCommit', () => ({ HomeStartupCommit: () => null }));
 vi.mock('../../../../src/lib/profiling/startup-profile', () => ({ STARTUP_PROFILING_ENABLED: false }));
