@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { BackHandler } from 'react-native';
 import { getDatabaseHandle } from '../../db';
 import { attachmentSession } from '../../lib/attempts/attachment-session';
+import { playableAttempts } from '../../lib/attempts/playable-attempts';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { filmedDuring, type ReviewSession } from '../../lib/attempts/review-session';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
@@ -41,7 +42,7 @@ function useSavedClips(archive: Archive, ids: readonly string[]) {
   useEffect(() => {
     let here = true;
     void archive
-      .run(() => archive.catalog.byIds(ids))
+      .run(() => playableAttempts(archive, ids))
       .then((found) => {
         if (here && archive.current()) {
           setClips(found);

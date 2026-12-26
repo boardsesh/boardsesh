@@ -274,5 +274,9 @@ describe('a send that stays in their own photos', () => {
     // The editor holds it from here, and must find the same file.
     expect(phone.holdBriefly).toHaveBeenCalledBefore(phone.download);
     expect(openings.asked).toEqual([]);
+    phone.isSame.mockResolvedValueOnce(false);
+    const [draft] = phone.review.mock.calls[0];
+    await expect(draft.archive?.linked?.isSame()).resolves.toBe(false);
+    expect(phone.isSame).toHaveBeenCalledWith(expect.objectContaining({ isKept: true }));
   });
 });

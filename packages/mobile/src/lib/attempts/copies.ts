@@ -7,6 +7,7 @@ import { notifyArchive } from './changes';
 import { isSameVideo, readVersion, VideoChanged } from './link-version';
 import { followEdit, renewStill } from './link-rows';
 import { openSteady } from './open-latest';
+import { originalWhenDamaged } from './playable-attempts';
 import { linkedBytes, readClip, validId, type Attempt } from './types';
 
 type Waiting = { signal: AbortSignal; onProgress: (fraction: number) => void };
@@ -72,7 +73,13 @@ async function settle(archive: Archive, id: string) {
       await follow(archive, id, row.copyVersion, row.version);
     }
     await setBytes(archive, id, size);
-    await archive.catalog.db.runAsync("UPDATE sources SET copy='kept',copyVersion=version WHERE id=?", [id]);
+    // Stamp only on install. Subsequent edits to the trim, outcome or log leave this file intact.
+    await archive.catalog.db.runAsync(
+      `UPDATE sources SET copy='kept',
+         copyVersion=json_set(version,'$.installedRevision',(SELECT revision FROM clips WHERE id=?1))
+       WHERE id=?1`,
+      [id],
+    );
   });
   clear(earlier(archive, id));
 }
@@ -202,7 +209,10 @@ export async function withoutLostCopy(archive: Archive, clip: Attempt): Promise<
   const movie = archive.movie(clip.id);
   if (movie.exists) {
     // A damaged one doesn't play. It is not deleted here, because a phone that is locked can misread it.
-    return movie.size === clip.bytes ? clip : { ...clip, isKept: undefined, local: clip.link === 'here' };
+    if (movie.size === clip.bytes) {
+      return clip;
+    }
+    return originalWhenDamaged(archive, clip);
   }
   await finishDrop(archive, clip.id);
   const [now] = await archive.catalog.byIds([clip.id]);

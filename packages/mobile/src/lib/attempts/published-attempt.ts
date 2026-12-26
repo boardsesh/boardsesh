@@ -2,6 +2,8 @@ import { postOf } from '../climb-videos/log-videos';
 import { postFates } from '../climb-videos/post-fates';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
+import { sameLinkedSource, type LinkedSource } from './link-version';
+import { playableAttempts } from './playable-attempts';
 import { postLinks, type PostLink, type PublishedOn } from './post-links';
 import type { Attempt, AttemptEdit, AttemptProject, ProjectKey } from './types';
 import { currentArchive } from './use-archive';
@@ -15,8 +17,18 @@ function onThatLog(attempt: Pick<Attempt, 'tickUuid'>, log: PublishedOn): Attemp
   return attempt.tickUuid === uuid ? {} : { tickUuid: uuid, sessionId: null, angle, isMirror };
 }
 
-const write = (archive: Archive, attempt: Pick<Attempt, 'id' | 'tickUuid'>, { postId, log }: PostLink) =>
-  archive.change([attempt.id], (id) => archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) }));
+type PublishedAttempt = Pick<Attempt, 'id' | 'tickUuid' | 'link'> & LinkedSource;
+
+const write = (archive: Archive, attempt: PublishedAttempt, { postId, log }: PostLink) =>
+  archive.change([attempt.id], async (id) => {
+    if (attempt.link) {
+      const [now] = await playableAttempts(archive, [id]);
+      if (!now || !sameLinkedSource(attempt, now)) {
+        return;
+      }
+    }
+    await archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) });
+  });
 
 /**
  * Notes that a saved attempt is on the climb now, on that log. Without a log it stays where it was filed. When the
@@ -24,7 +36,7 @@ const write = (archive: Archive, attempt: Pick<Attempt, 'id' | 'tickUuid'>, { po
  */
 export async function markPublished(
   archive: Archive,
-  attempt: Pick<Attempt, 'id' | 'tickUuid'>,
+  attempt: PublishedAttempt,
   postId: string,
   log: PublishedOn | null,
 ): Promise<void> {

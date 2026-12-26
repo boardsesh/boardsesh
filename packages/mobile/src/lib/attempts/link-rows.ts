@@ -192,7 +192,7 @@ export async function saveLinks(
   }
   for (const { id, link, isMoved } of seenAgain) {
     if (isMoved) {
-      await db.runAsync('UPDATE sources SET link=?,sharedId=NULL WHERE id=?', [link, id]);
+      await replaceLink(db, id, link);
     }
   }
   await applyNews(catalog, seenAgain);
@@ -293,11 +293,15 @@ export async function repairLink(
     return 'done';
   }
   if (holder?.link !== link) {
-    await db.runAsync('UPDATE sources SET link=?,sharedId=NULL WHERE id=?', [link, id]);
+    await replaceLink(db, id, link);
   }
   await applyNews(catalog, [{ id, link, state: 'here', version }]);
   return 'done';
 }
+
+/** A still from the old address can never stand in for the replacement, even offline. */
+const replaceLink = (db: CatalogDb, id: string, link: VideoLink) =>
+  db.runAsync('UPDATE sources SET link=?,sharedId=NULL,still=NULL,stillOf=NULL WHERE id=?', [link, id]);
 
 /** Inside a transaction. For an attempt or a video in review: the climber chose a different video for it. */
 async function takeOther(catalog: Catalog, id: string, { link, version }: LinkedVideo) {
@@ -305,12 +309,8 @@ async function takeOther(catalog: Catalog, id: string, { link, version }: Linked
   if (!(await followEdit(catalog, id, version))) {
     throw new Error('Nothing that plays');
   }
-  await renewStill(db, id);
-  await db.runAsync("UPDATE sources SET link=?,sharedId=NULL,state='here',version=? WHERE id=?", [
-    link,
-    JSON.stringify(ordered(version)),
-    id,
-  ]);
+  await replaceLink(db, id, link);
+  await db.runAsync("UPDATE sources SET state='here',version=? WHERE id=?", [JSON.stringify(ordered(version)), id]);
 }
 
 /**

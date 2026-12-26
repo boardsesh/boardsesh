@@ -38,6 +38,9 @@ export function sendDraft(
       owner: archive.owner,
       edit: moveCover({ ...defaultEdit(durationMs), trim, muted: true }, attempt.coverMs),
       current: () => archive.current(),
+      ...(attempt.isKept && {
+        linked: { isSame: () => archive.links.isSame(attempt), release: () => {} },
+      }),
       onQueued: (postId, log) => void markPublished(archive, attempt, postId, log).catch(() => {}),
     },
   };

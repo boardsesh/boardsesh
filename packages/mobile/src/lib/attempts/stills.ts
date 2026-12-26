@@ -30,23 +30,24 @@ export class Stills {
   }
 
   /** At the chosen cover, or the phone's own picture without one. An older one when there is nothing better. */
-  get(id: string, coverMs: number): Promise<string | null> {
-    const atMs = coverMs > 0 ? Math.round(coverMs) : null;
-    const key = `${id} ${atMs}`;
-    const running = this.making.get(key);
-    if (running) {
-      return running;
-    }
-    const still = this.read(id, atMs).finally(() => this.making.delete(key));
-    this.making.set(key, still);
-    return still;
-  }
-
-  private async read(id: string, atMs: number | null): Promise<string | null> {
+  async get(id: string, coverMs: number): Promise<string | null> {
     const row = await this.archive.run(() => this.row(id));
     if (!row) {
       return null;
     }
+    const atMs = coverMs > 0 ? Math.round(coverMs) : null;
+    // A repair can point this id at another video while an older request is running.
+    const key = `${id} ${atMs} ${row.link}`;
+    const running = this.making.get(key);
+    if (running) {
+      return running;
+    }
+    const still = this.read(id, atMs, row).finally(() => this.making.delete(key));
+    this.making.set(key, still);
+    return still;
+  }
+
+  private async read(id: string, atMs: number | null, row: StillRow): Promise<string | null> {
     const stored = row.still === null ? null : this.file(row.still);
     const before = stored?.exists ? stored.uri : null;
     const wanted = atMs === null ? ownPicture : String(atMs);

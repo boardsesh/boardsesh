@@ -1,4 +1,4 @@
-import { isSameVideo } from './link-version';
+import { isSameVideo, LibraryItem } from './link-version';
 import { postLinks } from './post-links';
 import {
   linkedBytes,
@@ -75,6 +75,7 @@ export type ClipRow = {
   digest: string | null;
   synced: number | null;
   link?: LinkState | null;
+  libraryLink?: string | null;
   copy?: string | null;
   version?: string | null;
   copyVersion?: string | null;
@@ -83,20 +84,29 @@ const sourceOf = (table: 'clips' | 'review', column: string) => `(SELECT ${colum
 export const linkOf = (table: 'clips' | 'review') =>
   `${sourceOf(table, 'state')} AS link,${sourceOf(table, 'copy')} AS copy,
    ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
-export const fields = `payload,revision,state,digest,synced,${linkOf('clips')}`;
+export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink`;
 const visible = "state IN ('ready','remote','missing')";
 
-function linkFields({ link, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
+function linkFields({ link, libraryLink, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
   if (!link) {
     return {};
   }
   if (copy !== 'kept') {
-    return { link, ...(version ? { version } : {}) };
+    return {
+      link,
+      ...(libraryLink ? { libraryItem: new LibraryItem(libraryLink) } : {}),
+      ...(version ? { version } : {}),
+    };
   }
+  // Copies installed before the stamp was added keep their original generation until replaced.
+  const { installedRevision = 0, ...metadata } = (copyVersion ? JSON.parse(copyVersion) : {}) as {
+    installedRevision?: number;
+  };
   return {
     link,
     isKept: true,
-    ...(copyVersion ? { version: copyVersion } : {}),
+    libraryItem: new LibraryItem(installedRevision),
+    ...(copyVersion ? { version: JSON.stringify(metadata) } : {}),
     ...(isSameVideo(copyVersion, version) ? {} : { isCopyOld: true }),
   };
 }

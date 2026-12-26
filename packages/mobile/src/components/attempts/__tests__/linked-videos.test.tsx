@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
+import { LibraryItem } from '../../../lib/attempts/link-version';
 import { VideoChanged } from '../../../lib/attempts/link-version';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -140,6 +141,19 @@ describe('the picture of a linked video', () => {
     rerender(<AttemptStill archive={archive} attempt={film()} />);
     await settled();
     expect(still).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides the previous poster when a same-length replacement has no picture', async () => {
+    still.mockResolvedValueOnce('file:///old.jpg').mockResolvedValueOnce(null);
+    const first = film({ libraryItem: new LibraryItem('one') });
+    const second = film({ libraryItem: new LibraryItem('two') });
+    const { rerender } = render(<AttemptStill archive={archive} attempt={first} />);
+    await screen.findByAltText('still');
+    rerender(<AttemptStill archive={archive} attempt={second} />);
+    expect(screen.queryByAltText('still')).toBeNull();
+    await settled();
+    expect(still).toHaveBeenCalledTimes(2);
+    expect(screen.queryByAltText('still')).toBeNull();
   });
 });
 

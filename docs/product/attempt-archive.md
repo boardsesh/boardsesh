@@ -122,7 +122,11 @@ The log also decides who can watch. Each card says who that is, from the log as 
 
 A send that stays in the climber's own photos is cut straight from there (`open-linked-send.ts`), so nothing is copied in full first. The cut is the post. After an edit in Photos that post stops and says why, before the cut and after it. Deleting the video once the cut is there changes nothing. The post form says that it posts a copy.
 
-**View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. Stickers only appear in the Instagram edit. The private original stays in the archive.
+Replacing a linked video requires a fresh look even when the new recording has the same length and dimensions. The other approved sends can still go up. If the phone replaces a copy kept inside Boardsesh, it also resets approval for that file. Changing the Photos link alone leaves the kept copy intact.
+
+Boardsesh compares the library item in memory. Its address stays out of saved attempt data and upload requests. A kept copy uses the archive revision from when it was installed. This number lives in the local copy metadata and stays the same when you log a result. If a video changes while its post is entering the queue, the replacement does not inherit the post or its log.
+
+**View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. If the original has been replaced, sharing uses the approved cut while it remains available. Without that cut, the replacement needs fresh approval. Stickers only appear in the Instagram edit. The private original stays in the archive.
 
 ### How matching works
 

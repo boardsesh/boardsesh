@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit, editOfCut, trimLength } from '@boardsesh/video-edit';
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import type { Attempt } from '../../attempts/types';
+import { LibraryItem } from '../../attempts/link-version';
 import type { Archive } from '../../attempts/use-archive';
 import type { PickedClip, ClipToSend } from '../smaller-copy';
 import { LogNotSaved } from '../log-not-saved';
@@ -253,6 +254,7 @@ describe('posting sends that stay in their own photos', () => {
     ...video('a'),
     bytes: 1,
     link: 'here',
+    libraryItem: new LibraryItem('original'),
     version: version(),
     ...changes,
   });
@@ -319,6 +321,32 @@ describe('posting sends that stay in their own photos', () => {
     await queueSends(batch);
     expect(phone.queue).toHaveBeenCalledOnce();
     expect(batch.onSkipped).not.toHaveBeenCalled();
+  });
+
+  it.each(['before', 'opening', 'cutting'])('rejects a same-length replacement %s and continues', async (phase) => {
+    const { batch, rows, openVideo, release } = setupLinked();
+    const replace = () => rows.set('a', linked({ libraryItem: new LibraryItem('replacement') }));
+    if (phase === 'before') {
+      replace();
+    } else if (phase === 'opening') {
+      openVideo.mockImplementationOnce(() => {
+        replace();
+        return { opened: Promise.resolve({ uri: 'file:///photos/before.mov' }), onProgress: () => {}, release };
+      });
+    } else {
+      phone.make.mockImplementationOnce((clip) => {
+        replace();
+        return exported(clip);
+      });
+    }
+    const next = linked({ id: 'b', climbUuid: 'climb-b', libraryItem: new LibraryItem('other') });
+    rows.set('b', next);
+    await queueSends({ ...batch, selected: [...batch.selected, { ...choice('b'), attempt: next }] });
+    expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
+    expect(batch.selected[0].log.settle).not.toHaveBeenCalled();
+    expect(phone.make).toHaveBeenCalledTimes(phase === 'cutting' ? 2 : 1);
+    expect(phone.queue).toHaveBeenCalledOnce();
+    expect(phone.queue.mock.calls[0][0].logUuid).toBe('log-b');
   });
 
   it('does not post when the phone can not say whether the video changed during the cut', async () => {

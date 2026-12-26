@@ -26,12 +26,16 @@ function remember(archive: Archive, key: string, frame: VideoThumbnail) {
 }
 
 /** The picture that is stored for a linked video, which also shows while the video itself is out of reach. */
-const linkStills = new WeakMap<Archive, Map<string, string>>();
-function useLinkStill(archive: Archive, { id, coverMs, link, version }: Props['attempt']): string | null {
+type LinkedStill = Pick<Attempt, 'libraryItem'> & { uri: string };
+const linkStills = new WeakMap<Archive, Map<string, LinkedStill>>();
+function useLinkStill(
+  archive: Archive,
+  { id, coverMs, link, version, libraryItem, isKept }: Props['attempt'],
+): string | null {
   const key = [id, coverMs, version].join(':');
   const known = linkStills.get(archive)?.get(key) ?? null;
-  const [read, setRead] = useState<{ archive: Archive; key: string; uri: string }>();
-  const isLinked = link !== undefined;
+  const [read, setRead] = useState<LinkedStill & { archive: Archive; key: string }>();
+  const isLinked = link !== undefined && !isKept;
   useEffect(() => {
     if (!isLinked) {
       return;
@@ -42,10 +46,10 @@ function useLinkStill(archive: Archive, { id, coverMs, link, version }: Props['a
         if (uri === null || !archive.current()) {
           return;
         }
-        const stills = linkStills.get(archive) ?? new Map<string, string>();
-        linkStills.set(archive, stills.set(key, uri));
+        const stills = linkStills.get(archive) ?? new Map<string, LinkedStill>();
+        linkStills.set(archive, stills.set(key, { uri, libraryItem }));
         if (isHere) {
-          setRead({ archive, key, uri });
+          setRead({ archive, key, uri, libraryItem });
         }
       },
       () => {},
@@ -54,16 +58,20 @@ function useLinkStill(archive: Archive, { id, coverMs, link, version }: Props['a
       isHere = false;
     };
     // Once the video is back within reach there can be a picture where there was none.
-  }, [archive, isLinked, link, id, coverMs, key]);
+  }, [archive, isLinked, link, id, coverMs, key, libraryItem]);
   if (!isLinked) {
     return null;
   }
-  return read?.archive === archive && read.key === key ? read.uri : known;
+  const still = read?.archive === archive && read.key === key ? read : known;
+  if (!still || !(libraryItem === still.libraryItem || libraryItem?.matches(still.libraryItem))) {
+    return null;
+  }
+  return still.uri;
 }
 
 type Props = {
   archive: Archive;
-  attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local' | 'link' | 'version'>;
+  attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local' | 'link' | 'version' | 'libraryItem' | 'isKept'>;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
   ambient?: boolean;
@@ -74,9 +82,9 @@ type Props = {
 export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, ambient, isPlain }: Props) {
   const { systemColors } = useTheme();
   const { id, coverMs, durationMs, link } = attempt;
-  const local = attempt.local && link === undefined;
+  const local = attempt.local && (link === undefined || !!attempt.isKept);
   const linkStill = useLinkStill(archive, attempt);
-  const key = id + ':' + coverMs;
+  const key = [id, coverMs, attempt.libraryItem?.copyRevision].join(':');
   const [read, setRead] = useState<{ archive: Archive; key: string; frame: VideoThumbnail }>();
   useEffect(() => {
     let current = true;

@@ -27,7 +27,7 @@ import {
   type SavedLink,
 } from './link-rows';
 import { LinkList } from './link-list';
-import { isSameVideo } from './link-version';
+import { sameLinkedSource, type LinkedSource } from './link-version';
 import { Stills } from './stills';
 import type { Attempt } from './types';
 
@@ -262,12 +262,12 @@ export class Links {
   }
 
   /** Whether this is still the video that the climber saw. One that was deleted since did not change. */
-  async isSame({ id, link, version }: Pick<Attempt, 'id' | 'link' | 'version'>): Promise<boolean> {
-    if (!link) {
+  async isSame(before: Pick<Attempt, 'id' | 'link'> & LinkedSource): Promise<boolean> {
+    if (!before.link) {
       return true;
     }
-    const now = await this.certain(id);
-    return now !== undefined && isSameVideo(version, now.version);
+    const now = await this.certain(before.id);
+    return now !== undefined && sameLinkedSource(before, now);
   }
 
   /** Which of these are within reach, without asking the phone. */

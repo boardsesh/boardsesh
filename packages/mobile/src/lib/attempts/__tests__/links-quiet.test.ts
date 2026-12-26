@@ -40,6 +40,7 @@ vi.mock('../../../../modules/video-intake/src/library', () => ({
   },
 }));
 import { Archive } from '../archive';
+import { markPublished } from '../published-attempt';
 import { subscribeArchive } from '../changes';
 import { planRemoval, removeConfirmed } from '../cleanup';
 
@@ -89,6 +90,41 @@ it('writes and refreshes nothing for videos that stayed the same', async () => {
   stop();
   expect(refreshed).not.toHaveBeenCalled();
   expect(statements).not.toHaveBeenCalled();
+});
+
+it('distinguishes a replacement video with the same length, dimensions and filming time', async () => {
+  const { archive, videos, ids } = await withVideos(1);
+  const [approved] = await archive.list(project);
+  expect(await archive.links.isSame(approved)).toBe(true);
+  const other = linked('replacement');
+  library.videos.set(other.link, other);
+  library.picked = [{ index: 0, video: other }];
+  expect(await archive.links.repair(ids[0], 'repair')).toBe('done');
+  const [current] = await archive.list(project);
+  expect(current.version).toBe(approved.version);
+  expect(current.id).toBe(approved.id);
+  expect(await archive.links.isSame(approved)).toBe(false);
+  expect(await archive.links.isSame(current)).toBe(true);
+  expect(JSON.stringify([approved, current])).not.toContain(videos[0].link);
+  expect(JSON.stringify([approved, current])).not.toContain(other.link);
+  await markPublished(archive, approved, 'post', { uuid: 'another-log', angle: 45, isMirror: true });
+  expect(await archive.list(project)).toMatchObject([{ postId: null, tickUuid: null, angle: 40, isMirror: false }]);
+  await markPublished(archive, current, 'new-post', null);
+  expect(await archive.list(project)).toMatchObject([{ postId: 'new-post' }]);
+});
+
+it('never uses a stored picture of a different library item after repair', async () => {
+  const { archive, ids } = await withVideos(1);
+  library.still.mockImplementationOnce(async () => {
+    files.add('cache/still');
+    return { uri: 'cache/still' };
+  });
+  expect(await archive.links.stills.get(ids[0], 0)).toBeTruthy();
+  const second = linked('second');
+  library.videos.set(second.link, second);
+  library.picked = [{ index: 0, video: second }];
+  expect(await archive.links.repair(ids[0], 'other')).toBe('done');
+  expect(await archive.links.stills.get(ids[0], 0)).toBeNull();
 });
 
 it('looks again on the way back, however long the pictures take', async () => {
