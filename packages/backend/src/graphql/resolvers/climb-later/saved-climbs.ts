@@ -53,7 +53,7 @@ const standsForClimb = ({ boardType, climbUuid }: { boardType: SQL; climbUuid: S
  * duplicate of it, each row leaving a tombstone for the phones that hold it.
  *
  * The climb's row in `user_climb_later`, the store before favourites, goes too.
- * Migration 0410 copies that table, and could be run again: a climb taken off
+ * Migration 0411 copies that table, and could be run again: a climb taken off
  * must not come back from there.
  */
 export async function deleteSavedClimb(database: SaveDb, userId: string, climbUuid: string): Promise<void> {

@@ -18,11 +18,11 @@ import {
   unsave,
 } from './climb-later-fixtures';
 
-// Migration 0410 (real DB): the climbs saved before Climb later became the
+// Migration 0411 (real DB): the climbs saved before Climb later became the
 // climber's favourites are copied into them, once or as often as it is run.
 
 const COPY_SQL = readFileSync(
-  new URL('../../../db/drizzle/0410_climb_later_to_favorites.sql', import.meta.url),
+  new URL('../../../db/drizzle/0411_climb_later_to_favorites.sql', import.meta.url),
   'utf8',
 );
 const runCopy = () => db.execute(sql.raw(COPY_SQL));

@@ -80,7 +80,7 @@ Apps up to 2.9.1 know the list as Liked Climbs, and the server has to serve them
 
 Test builds had Climb later in a store of its own, `user_climb_later`, and so has the browser app since 25 December 2026, because it deploys from `main`:
 
-- Migration `0410_climb_later_to_favorites.sql` copies its rows into `user_favorites`. It adds the missing ones, and changes and deletes none. It has to be run once more after the deploy: see [Release step](#release-step-run-the-copy-once-more).
+- Migration `0411_climb_later_to_favorites.sql` copies its rows into `user_favorites`. It adds the missing ones, and changes and deletes none. It has to be run once more after the deploy: see [Release step](#release-step-run-the-copy-once-more).
 - `addClimbLater` and `removeClimbLater` write favorites. Writes that wait on a phone are queued under those names.
 - `clearClimbLater` is refused with `CLIENT_UPDATE_REQUIRED`. Its confirm, in a test build or a browser tab that is still open, counted only the climbs in the old store, and it would now delete every heart.
 - `syncClimbLater` still serves the old table. Nothing writes to it, and dropping it is a later decision.
@@ -91,12 +91,12 @@ Test builds had Climb later in a store of its own, `user_climb_later`, and so ha
 
 The migration runs before the backend is replaced. Until it is, the old server still saves into `user_climb_later`, from the browser app and test builds. Those climbs are missing from the list until the copy runs again.
 
-1. Wait until the backend deploy with migration 0410 is done, and the old instances have stopped.
+1. Wait until the backend deploy with migration 0411 is done, and the old instances have stopped.
 2. Run the same statement on the primary, from a checkout of the deployed commit:
 
    ```bash
    psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 \
-     -f packages/db/drizzle/0410_climb_later_to_favorites.sql
+     -f packages/db/drizzle/0411_climb_later_to_favorites.sql
    ```
 
    It prints `INSERT 0 n`, with n the climbs saved in the gap. Usually that is 0 or a few.
