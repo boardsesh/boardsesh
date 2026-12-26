@@ -12,6 +12,9 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Everything you ever hearted is now on your Climb later list ([#9284](https://github.com/boardsesh/boardsesh/pull/9284))
+  Sent climbs stay on the list with a Sent mark, until you take them off
+  Take every climb you've sent off Climb later in one go
 - Your video now goes on a log. Pick which one when you post, or log the climb right there ([#9296](https://github.com/boardsesh/boardsesh/pull/9296))
   Whoever can see your log can watch its video. Change both in one place
   Posting several videos at once? Each one goes on its own log

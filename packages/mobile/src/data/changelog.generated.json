@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-26T14:26:05.085Z",
+  "generatedAt": "2026-12-26T20:13:39.593Z",
   "entries": [
+    {
+      "prNumber": 9284,
+      "category": "new",
+      "title": "Everything you ever hearted is now on your Climb later list",
+      "mergedAt": "2026-12-26T20:04:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9284",
+      "body": "Sent climbs stay on the list with a Sent mark, until you take them off\nTake every climb you've sent off Climb later in one go"
+    },
     {
       "prNumber": 9329,
       "category": "fixed",
@@ -12530,10 +12538,12 @@
       "date": "2026-12-26T13:24:49Z",
       "sha": "b0aee06e31463fadbf9849bb743b6947e2b4dd1e",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "e18b6cef123ac9c435f8851bbc714c75c4cee1ff"
+        "android": "e18b6cef123ac9c435f8851bbc714c75c4cee1ff",
+        "ios": "5b8508630eac3944273dd5138e07c7b39b7f1012"
       }
     },
     {
