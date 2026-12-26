@@ -30,9 +30,10 @@ const choice = { screen: 'choose' } as const;
 const doubleTapMs = 400;
 const before = ({ id, project, outcome }: ReviewClip): Edit => ({ id, project, outcome });
 
-export function useVideoReview({ archive, mode, session }: ReviewIntent, focused: boolean, onClose: () => void) {
+export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: () => void) {
+  const { archive, session } = intent;
   const { t } = useTranslation('video');
-  const inbox = useReviewClips(archive, mode, focused, onClose);
+  const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, loading, recent } = useReviewMatches(archive, clips, session);
   const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);

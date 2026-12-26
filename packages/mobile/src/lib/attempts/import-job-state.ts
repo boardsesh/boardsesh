@@ -65,6 +65,8 @@ export function useImportJob(archive: ImportArchive | null) {
   return current && current.archive === archive ? current : null;
 }
 export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';
+/** It ended without some of the videos. */
+export const hasFailed = (current: ImportJob | null) => current?.phase === 'done' && current.slots.length > 0;
 
 /** A damaged file stays that way, and a lost one only comes back through the picker. */
 export const canRetry = ({ state, problem }: Pick<ImportSlot, 'state' | 'problem'>) =>

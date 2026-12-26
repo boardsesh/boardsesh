@@ -78,12 +78,12 @@ export function useArchiveSections(): MoreSection[] {
   if (projects.length > listed) {
     rows.push({ kind: 'button', key: 'more', label: t('settings.showMore'), onPress: () => setListed(listed + 20) });
   }
-  const waiting: MoreRow[] = inbox.count
+  const waiting: MoreRow[] = inbox.isWaiting
     ? [
         {
           kind: 'nav',
           key: 'review',
-          label: t('bulk.resume', { number: inbox.count }),
+          label: inbox.count ? t('bulk.resume', { number: inbox.count }) : t('bulk.title'),
           onPress: () => openReview(archive, 'resume'),
         },
       ]

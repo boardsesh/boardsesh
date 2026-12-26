@@ -1,6 +1,6 @@
 import type { ReviewCandidate, ReviewMatch } from './match-clips';
 import type { ReviewClip, ReviewPatch } from './review';
-import { filmedDuring, type ReviewSession } from './review-session';
+import { belongsTo, type ReviewSession } from './review-session';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Attempt, AttemptProject } from './types';
 
@@ -135,6 +135,6 @@ export function groupReadings(
     return all;
   }
   const isOwn = ({ project, clips }: ReviewGroup) =>
-    project?.sessionId ? project.sessionId === session.id : filmedDuring(session, clips[0].clip.filmedMs);
+    project?.sessionId ? project.sessionId === session.id : belongsTo(session, clips[0].clip);
   return [...all.filter(isOwn), ...all.filter((group) => !isOwn(group))];
 }

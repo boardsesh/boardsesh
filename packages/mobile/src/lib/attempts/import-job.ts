@@ -16,6 +16,7 @@ import {
   type Intake,
   type IntakeProblem,
 } from './import-job-state';
+import { bringInto } from './review-session';
 
 const quietMs = 5_000;
 const reserve = 500 * 1024 * 1024;
@@ -44,6 +45,8 @@ export function retryImport() {
 export async function startImport(
   archive: ImportArchive,
   open: (wanted: () => boolean) => Promise<Intake | null>,
+  /** The session the import was opened from. */
+  sessionId?: string,
 ): Promise<'dismissed' | 'started' | false> {
   const job = importJob();
   if ((isImporting(job) && job?.archive.current()) || !archive.current()) {
@@ -100,7 +103,7 @@ export async function startImport(
     return 'dismissed';
   }
   held?.stopRunning?.();
-  bringIn(archive, intake, { wanted, isShown: () => turn === mine, forget: stop });
+  bringIn(archive, intake, { wanted, isShown: () => turn === mine, forget: stop, sessionId });
   return 'started';
 }
 
@@ -109,9 +112,10 @@ type Turn = {
   /** False while the picker is open for more videos. */
   isShown: () => boolean;
   forget: () => void;
+  sessionId?: string;
 };
 
-function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forget }: Turn) {
+function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forget, sessionId }: Turn) {
   let slots: ImportSlot[] = intake.items.map((item, index) => ({
     ...item,
     index,
@@ -219,6 +223,9 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
     if (wanted()) {
       const { id } = await archive.importForReview(source);
       landed.push(id);
+      if (sessionId) {
+        bringInto(sessionId, id);
+      }
     }
     return null;
   }

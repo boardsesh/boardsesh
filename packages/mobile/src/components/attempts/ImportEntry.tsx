@@ -12,7 +12,7 @@ import { openReview, useReviewSummary } from './open-review';
 
 export function ImportEntry() {
   const archive = useArchive();
-  const { count } = useReviewSummary(archive);
+  const { count, isWaiting } = useReviewSummary(archive);
   const { t } = useTranslation('video');
   if (!archive) {
     return null;
@@ -25,10 +25,10 @@ export function ImportEntry() {
         onPress={() => openReview(archive, 'add')}
         testID="import-logbook-videos"
       />
-      {count ? (
+      {isWaiting ? (
         <EntryRow
           icon="queue"
-          label={t('bulk.resume', { number: count })}
+          label={count ? t('bulk.resume', { number: count }) : t('bulk.title')}
           onPress={() => openReview(archive, 'resume')}
           testID="review-logbook-videos"
         />
