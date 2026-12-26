@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
-/** The only folders a video or a layer may come from. */
+/** The only folders a layer may come from, or a video that isn't a link, see `VideoCutSource.kt`. */
 internal fun ownFolders(context: Context): List<File> = listOf(context.cacheDir, context.filesDir)
 
 internal data class VideoCutResult(val file: File, val clip: VideoClip)
@@ -69,7 +69,7 @@ internal class VideoCutter(private val context: Context) {
      * `maxBytes` is about what the file may weigh. null leaves the size to media3.
      */
     suspend fun cut(
-        source: File, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit, maxBytes: Long?,
+        source: Uri, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit, maxBytes: Long?,
         onProgress: (Double) -> Unit
     ): VideoCutResult {
         edit.frame?.check()
@@ -106,19 +106,19 @@ internal class VideoCutter(private val context: Context) {
                 painter.close()
             }
         }
-        return VideoCutResult(output, withContext(Dispatchers.IO) { readClip(context, output) })
+        return VideoCutResult(output, withContext(Dispatchers.IO) { readClip(context, Uri.fromFile(output)) })
     }
 
     @OptIn(UnstableApi::class)
     private fun composition(
-        source: File, reading: CutRange, effects: List<Effect>, keepSound: Boolean, opening: OpeningTiming?
+        source: Uri, reading: CutRange, effects: List<Effect>, keepSound: Boolean, opening: OpeningTiming?
     ): Composition {
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionUs(reading.startUs)
             .setEndPositionUs(reading.endUs)
             .build()
         val item = EditedMediaItem.Builder(
-            MediaItem.Builder().setUri(Uri.fromFile(source)).setClippingConfiguration(clipping).build()
+            MediaItem.Builder().setUri(source).setClippingConfiguration(clipping).build()
         )
             .setRemoveAudio(!keepSound)
             .setEffects(Effects(emptyList(), effects))
