@@ -11,6 +11,7 @@ import {
 } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
+import { postLinks } from './post-links';
 import { withoutLostCopy } from './copies';
 import {
   applyNews,
@@ -199,6 +200,11 @@ export class Links {
       await this.matchShared().catch(() => {});
     })().finally(() => {
       this.waking = null;
+      // A formerly unreadable video can be available with exactly the same metadata.
+      // Give any deferred post another try even when look() had no changes to report.
+      if (this.archive.current() && postLinks.of(this.archive.owner).length) {
+        notifyArchive();
+      }
       // Pictures can take minutes when the videos are in iCloud, and the next look can't wait for that.
       void this.settle();
     });

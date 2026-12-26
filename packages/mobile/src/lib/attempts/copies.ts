@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { VideoLibraryError } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
-import { parseRow, type ClipRow } from './catalog';
+import { storedClip, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import { isSameVideo, readVersion, VideoChanged } from './link-version';
 import { followEdit, renewStill } from './link-rows';
@@ -37,7 +37,7 @@ const mark = ({ catalog }: Archive, id: string, copy: 'making' | 'removing') =>
 async function setBytes({ catalog }: Archive, id: string, bytes: number) {
   const row = await catalog.find(id);
   if (row) {
-    const clip = readClip({ ...parseRow(row), bytes });
+    const clip = readClip({ ...storedClip(row), bytes });
     await catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   }
 }

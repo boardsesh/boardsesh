@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { isSameVersion, type VideoVersion } from '../../../modules/video-intake/src/library-contract';
 
 /** Two different videos can have identical metadata. Compare the phone's address in memory
@@ -12,6 +14,19 @@ export class LibraryItem {
 
   matches(other?: LibraryItem) {
     return other instanceof LibraryItem && this.#identity === other.#identity;
+  }
+
+  /** Scope the pending post to this attempt. Never save a Photos address in the post store. */
+  postFingerprint(id: string, version?: string) {
+    const details = readVersion(version);
+    const { bytes = null, editedAtMs = null, ...required } = details ?? {};
+    const hash = (fields: unknown[]) => bytesToHex(sha256(utf8ToBytes(JSON.stringify(fields))));
+    const item = hash([id, this.#identity, required]);
+    return {
+      item,
+      bytes: bytes === null ? null : hash([item, 'bytes', bytes]),
+      editedAt: editedAtMs === null ? null : hash([item, 'editedAt', editedAtMs]),
+    };
   }
 
   get copyRevision() {

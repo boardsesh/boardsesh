@@ -87,13 +87,20 @@ export function followPosts(archive: Archive): () => void {
     isBusy = true;
     // First the links: one of them can still have the old id of a post.
     void linkPosts(archive)
-      .then(() => renamePosts(archive, names))
+      .then(async (complete) => {
+        await renamePosts(archive, names);
+        return complete;
+      })
       .then(
-        () => {
+        (complete) => {
           isBusy = false;
           done = now;
-          postFates.renamed(settled);
-          follow();
+          const waiting = new Set(postLinks.of(archive.owner).map(([, link]) => link.postId));
+          postFates.renamed(settled.filter((id) => !waiting.has(id)));
+          // An unreadable video waits for news from the phone or queue.
+          if (complete) {
+            follow();
+          }
         },
         () => {
           // The next news of the queue or of the library tries again.

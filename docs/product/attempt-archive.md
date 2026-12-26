@@ -126,6 +126,8 @@ Replacing a linked video requires a fresh look even when the new recording has t
 
 Boardsesh compares the library item in memory. Its address stays out of saved attempt data and upload requests. A kept copy uses the archive revision from when it was installed. This number lives in the local copy metadata and stays the same when you log a result. If a video changes while its post is entering the queue, the replacement does not inherit the post or its log.
 
+If the library is locked when a send is queued, the phone keeps a fingerprint of the approved item and edit for that attempt. It checks the fingerprint before showing the post on the attempt and again before saving the link, even after a restart. The phone drops the pending link once the save succeeds or the video changes.
+
 **View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. If the original has been replaced, sharing uses the approved cut while it remains available. Without that cut, the replacement needs fresh approval. Stickers only appear in the Instagram edit. The private original stays in the archive.
 
 ### How matching works

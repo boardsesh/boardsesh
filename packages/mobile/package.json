@@ -65,6 +65,7 @@
     "@boardsesh/wled-ble-protocol": "workspace:*",
     "@boardsesh/workout-summary": "workspace:*",
     "@expo/ui": "58.2.0",
+    "@noble/hashes": "2.4.0",
     "@react-native-async-storage/async-storage": "3.1.1",
     "@react-native-community/blur": "4.4.1",
     "@react-native-community/datetimepicker": "9.2.1",

@@ -1,5 +1,5 @@
 import { isSameVideo, LibraryItem } from './link-version';
-import { postLinks } from './post-links';
+import { matchesPost, postLinks } from './post-links';
 import {
   linkedBytes,
   readClip,
@@ -111,21 +111,23 @@ function linkFields({ link, libraryLink, copy, version, copyVersion }: ClipRow):
   };
 }
 
-/** The post that it became counts before the row has it: the library may have been locked just then. */
-function readPayload({ payload }: ClipRow): Clip {
-  const clip = readClip(JSON.parse(payload));
-  const link = postLinks.get(clip.id);
-  return link ? { ...clip, postId: link.postId } : clip;
-}
+/** An unrelated edit must not commit a pending post before its source is checked. */
+export const storedClip = ({ payload }: ClipRow): Clip => readClip(JSON.parse(payload));
 
-export const parseRow = (row: ClipRow): Attempt => ({
-  ...readPayload(row),
-  local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
-  ...linkFields(row),
-  cloud: row.synced !== null,
-  ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
-  ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
-});
+export function parseRow(row: ClipRow): Attempt {
+  const clip = storedClip(row);
+  const source = linkFields(row);
+  const link = postLinks.get(clip.id);
+  return {
+    ...clip,
+    ...source,
+    ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
+    local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
+    cloud: row.synced !== null,
+    ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
+    ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
+  };
+}
 
 export class Catalog {
   constructor(readonly db: CatalogDb) {}

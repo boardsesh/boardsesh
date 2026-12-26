@@ -4,7 +4,7 @@ import {
   type VideoLink,
   type VideoVersion,
 } from '../../../modules/video-intake/src/library-contract';
-import { parseRow, type Catalog, type CatalogDb } from './catalog';
+import { storedClip, type Catalog, type CatalogDb } from './catalog';
 import { ordered, readVersion } from './link-version';
 import { isNear, isSameFilm, matchVideos, type LostVideo } from './match-links';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
@@ -333,7 +333,7 @@ export async function measureAgain(catalog: Catalog, id: string, version: VideoV
     ]);
     return true;
   }
-  const before = parseRow(row);
+  const before = storedClip(row);
   const endMs = before.endMs === before.durationMs ? durationMs : Math.min(before.endMs, durationMs);
   let clip: Clip;
   try {
@@ -359,7 +359,7 @@ export async function followEdit(catalog: Catalog, id: string, version: VideoVer
   if (row) {
     let clip: Clip;
     try {
-      clip = readClip({ ...parseRow(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0 });
+      clip = readClip({ ...storedClip(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0 });
     } catch {
       // One damaged row must not keep the news from the others.
       return false;

@@ -66,7 +66,7 @@ vi.mock('../../../../modules/video-intake/src/library', async () => ({
 }));
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library';
 import { Archive } from '../archive';
-import { markPublished } from '../published-attempt';
+import { linkPosts, markPublished } from '../published-attempt';
 import { playableAttempts } from '../playable-attempts';
 import { planRemoval, removeConfirmed } from '../cleanup';
 import { copySizes, dropCopy, keepCopy } from '../copies';
@@ -150,6 +150,19 @@ it('invalidates an approval after replacing a kept copy at the same path', async
   await keepCopy(archive, id, waiting());
   expect(await row()).toMatchObject({ bytes: approved.bytes, version: approved.version, isKept: true });
   expect(await archive.links.isSame(approved)).toBe(false);
+});
+
+it('does not give a new copy a queued post while recovering the library', async () => {
+  const { archive, id, row } = await phone();
+  await keepCopy(archive, id, waiting());
+  vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+  await expect(markPublished(archive, await row(), 'post', null)).rejects.toThrow('locked');
+  expect((await row()).postId).toBe('post');
+  await dropCopy(archive, id);
+  await keepCopy(archive, id, waiting());
+  expect((await row()).postId).toBeNull();
+  await linkPosts(archive);
+  expect((await row()).postId).toBeNull();
 });
 
 it('a damaged copy needs approval of the original before posting', async () => {
