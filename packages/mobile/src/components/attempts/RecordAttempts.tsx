@@ -128,7 +128,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
     setStage('saving');
     setPending(take);
     try {
-      await saveTake(archive, project, take.uri, take.started);
+      await saveTake(archive, project, take.uri, { started: take.started });
     } catch (error) {
       if (!archive.current()) {
         take.preserve(take.uri);

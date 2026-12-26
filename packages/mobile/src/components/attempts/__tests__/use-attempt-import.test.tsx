@@ -40,18 +40,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it('shows the new ones, and has nothing to add when all of them came in as links', async () => {
-  phone.bringIn.mockResolvedValue({ saved: 2, total: 2, repeats: 0, copied: 0 });
+  phone.bringIn.mockResolvedValue({ saved: 2, total: 2, repeats: 0, elsewhere: [], copied: 0 });
   expect(await tapImport()).toEqual({ problem: undefined, notice: undefined });
   expect(phone.bringIn).toHaveBeenCalledWith(archive, project, { way: { kind: 'link' }, ask: expect.any(Function) });
   expect(onSaved).toHaveBeenCalledOnce();
 });
 
 it('says what was copied, what was here before and what did not come in', async () => {
-  phone.bringIn.mockResolvedValue({ saved: 2, total: 3, repeats: 1, copied: 2 });
+  phone.bringIn.mockResolvedValue({ saved: 2, total: 3, repeats: 1, elsewhere: [], copied: 2 });
   expect(await tapImport()).toEqual({
     problem: 'attempts.importPartial 2 3',
     notice: 'linking.copied 2 bulk.arriving.repeats 1',
   });
+});
+
+it('says which climb has a video that is not added here', async () => {
+  phone.bringIn.mockResolvedValue({ saved: 0, total: 0, repeats: 0, elsewhere: ['Lake'], copied: 0 });
+  expect(await tapImport()).toEqual({ problem: undefined, notice: 'linking.elsewhere 1 Lake' });
+  phone.bringIn.mockResolvedValue({ saved: 0, total: 0, repeats: 0, elsewhere: [''], copied: 0 });
+  expect((await tapImport()).notice).toBe('linking.elsewhere 1 detail.unknownClimb');
 });
 
 it('does nothing when they go back, before the picker or in it, or when the account is gone', async () => {

@@ -5,6 +5,7 @@ import { linkPicked } from '../link-picked';
 const take = vi.fn();
 const ask = vi.fn();
 const giveAccess = vi.fn();
+let isOn = true;
 const landed = (index: number, isRepeat = false) => ({ index, saved: { id: `video-${index}`, isRepeat } });
 const refused = (index: number, reason: NoLinkReason) => ({ index, reason });
 const link = (count: number, canGiveAccess = true) =>
@@ -13,11 +14,13 @@ const link = (count: number, canGiveAccess = true) =>
     job: 'job',
     indexes: Array.from({ length: count }, (_, index) => index),
     ask,
+    wanted: () => isOn,
     giveAccess: canGiveAccess ? giveAccess : null,
   });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  isOn = true;
   giveAccess.mockResolvedValue(undefined);
 });
 
@@ -51,7 +54,7 @@ describe('a pick that becomes links', () => {
       take.mockResolvedValue([landed(0), refused(1, 'room')]);
       ask.mockResolvedValue(answer);
       expect((await link(2)).toCopy).toEqual(answer === 'copy' ? [1] : []);
-      expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'room', count: 1, canGiveAccess: false });
+      expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'room', count: 1 });
     },
   );
 
@@ -71,7 +74,7 @@ describe('a pick that becomes links', () => {
     expect(toCopy).toHaveLength(51);
     // They said so themselves.
     expect(copyReason).toBeUndefined();
-    expect(ask).toHaveBeenCalledWith({ about: 'many', count: 51, canGiveAccess: false });
+    expect(ask).toHaveBeenCalledWith({ about: 'many', count: 51 });
   });
 
   it('copies what the phone could not measure, or could not answer about', async () => {
@@ -79,5 +82,49 @@ describe('a pick that becomes links', () => {
     expect(await link(1)).toMatchObject({ toCopy: [0], copyReason: 'unsupported' });
     take.mockRejectedValueOnce(new Error('unavailable'));
     expect(await link(2)).toMatchObject({ toCopy: [0, 1] });
+  });
+
+  it('has nothing to ask about access when they gave all of it', async () => {
+    take.mockResolvedValue([refused(0, 'access')]);
+    expect(await link(1, false)).toMatchObject({ toCopy: [0], copyReason: 'unsupported' });
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('gives the general reason when copies they asked for come along', async () => {
+    take.mockResolvedValue([refused(0, 'room'), refused(1, 'cloud')]);
+    ask.mockResolvedValue('copy');
+    expect(await link(2)).toMatchObject({ toCopy: [0, 1], copyReason: 'unsupported' });
+  });
+
+  it('never copies one that is linked already, also when they untick it or the phone gives up', async () => {
+    const before = [landed(0), landed(1, true), refused(2, 'access')];
+    take.mockResolvedValueOnce(before).mockResolvedValueOnce([refused(0, 'access'), landed(1, true), landed(2)]);
+    ask.mockResolvedValue('access');
+    expect(await link(3)).toEqual({ landed: ['video-0', 'video-2'], repeats: ['video-1'], toCopy: [] });
+    expect(ask).toHaveBeenCalledOnce();
+    take.mockResolvedValueOnce(before).mockRejectedValueOnce(new Error('unavailable'));
+    expect(await link(3)).toMatchObject({ landed: ['video-0'], repeats: ['video-1'], toCopy: [2] });
+  });
+
+  it('asks and copies nothing more after Stop, or for another account', async () => {
+    take.mockImplementationOnce(async () => {
+      isOn = false;
+      return [landed(0), refused(1, 'room'), refused(2, 'cloud')];
+    });
+    expect(await link(3)).toMatchObject({ landed: ['video-0'], toCopy: [] });
+    isOn = true;
+    take.mockImplementationOnce(async () => {
+      isOn = false;
+      throw new Error('Archive closed');
+    });
+    expect(await link(60)).toMatchObject({ landed: [], toCopy: [] });
+    expect(ask).not.toHaveBeenCalled();
+    isOn = true;
+    take.mockResolvedValue([refused(0, 'room')]);
+    ask.mockImplementationOnce(async () => {
+      isOn = false;
+      return 'copy';
+    });
+    expect((await link(1)).toCopy).toEqual([]);
   });
 });

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LibraryAccess } from '../../../modules/video-intake/src/library-contract';
+import { announceQueued } from '../../lib/announce-queued';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -34,15 +35,24 @@ export function ImportGateView(props: ViewProps) {
   const { top, bottom } = useSafeAreaInsets();
   const isIntro = screen === 'intro';
   const isOff = access === 'denied' || access === 'blocked';
-  const [title, ...lines] = isIntro
-    ? [
-        t('linking.introTitle'),
-        t('linking.introLinks'),
-        t('linking.introPrivate'),
-        ...(access === 'unasked' ? [t('linking.introAsks')] : []),
-        ...(isOff ? [t('linking.introOff')] : []),
-      ]
-    : [t('linking.limitedTitle'), t('linking.limitedBody'), t('linking.limitedWarning')];
+  const words = () => {
+    if (!isIntro) {
+      return [t('linking.limitedTitle'), t('linking.limitedBody'), t('linking.limitedWarning')];
+    }
+    if (isOff) {
+      return [t('linking.introOffTitle'), t('linking.introOff'), t('linking.introPrivate')];
+    }
+    const asks = access === 'unasked' ? [t('linking.introAsks')] : [];
+    return [t('linking.introTitle'), t('linking.introLinks'), t('linking.introPrivate'), ...asks];
+  };
+  const [title, ...lines] = words();
+  // Only an iPhone gets here, and that reads no live region.
+  useEffect(() => AccessibilityInfo.announceForAccessibility(title), [title]);
+  useEffect(() => {
+    if (notice) {
+      announceQueued(notice);
+    }
+  }, [notice]);
   return (
     <AlwaysDark>
       <View style={[styles.stage, { paddingTop: top }]}>
@@ -76,7 +86,7 @@ export function ImportGateView(props: ViewProps) {
               </Text>
             ))}
             {notice ? (
-              <Text variant="body" color={colors.label} accessibilityLiveRegion="polite" accessibilityRole="alert">
+              <Text variant="body" color={colors.label} accessibilityRole="alert">
                 {notice}
               </Text>
             ) : null}

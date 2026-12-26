@@ -67,7 +67,7 @@ it('hands over the copies one by one and drops the ones nobody took, in an app w
   phone.hasPicker = false;
   picker.pick.mockResolvedValue([{ uri: 'file:///cache/one', fileSize: 500 }, { uri: 'file:///cache/two' }]);
   const intake = await openIntake('me', wanted);
-  expect(picker.pick).toHaveBeenCalledWith(50, { isWanted: wanted });
+  expect(picker.pick).toHaveBeenCalledWith(50, { isWanted: expect.any(Function) });
   expect(intake?.items).toEqual([{ bytes: 500 }, { bytes: undefined }]);
   expect(intake?.isCopied).toBe(true);
   expect(await intake?.load(1)).toEqual({ uri: 'file:///cache/two' });
@@ -219,12 +219,16 @@ describe('videos that stay in their photos', () => {
     expect(native.load).toHaveBeenCalledWith('job', 2);
   });
 
-  it.each(['limited', 'all'])('offers to give access only where that can help: %s', async (access) => {
-    library.access.mockResolvedValue(access);
+  it('offers to give access only where that can help', async () => {
+    library.access.mockResolvedValue('limited');
     links.take.mockResolvedValue([{ index: 0, reason: 'access' }]);
     ask.mockResolvedValue('leave');
     expect((await openIntake('me', wanted, link))?.items).toEqual([]);
-    expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'access', count: 1, canGiveAccess: access === 'limited' });
+    expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'access', count: 1 });
+    // They gave us everything, so there is nothing to ask and only a copy is left.
+    library.access.mockResolvedValue('all');
+    expect(await openIntake('me', wanted, link)).toMatchObject({ items: [{ bytes: 5 }], copyReason: 'unsupported' });
+    expect(ask).toHaveBeenCalledOnce();
   });
 
   it('lets go of the pick when it can not be saved', async () => {

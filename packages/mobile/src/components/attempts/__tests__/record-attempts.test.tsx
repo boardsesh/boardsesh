@@ -110,7 +110,7 @@ describe('recording interruptions', () => {
       expect(screen.getByTestId('camera')).toBe(mounted);
       expect(phone.save).not.toHaveBeenCalled();
       await act(async () => finish(take));
-      expect(phone.save).toHaveBeenCalledWith(archive, project, take.uri, expect.any(Number));
+      expect(phone.save).toHaveBeenCalledWith(archive, project, take.uri, { started: expect.any(Number) });
       expect(screen.queryByTestId('camera')).toBeNull();
       phone.focused = true;
       view.rerender(capture());

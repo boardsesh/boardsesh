@@ -40,7 +40,10 @@ export async function openBatch(
 type Opening = {
   archive: Pick<Archive, 'key' | 'links'>;
   way: ImportWay;
+  /** False once the climber stopped it or the account changed. */
   wanted: () => boolean;
+  /** Whoever left before the picker opened gets none. After it the videos come in on any screen. */
+  isHere?: () => boolean;
   /** What to do with videos that can't be linked. */
   ask: (question: LinkQuestion) => Promise<LinkAnswer>;
   limit?: 10;
@@ -50,13 +53,15 @@ type Opening = {
 
 /** Answers as soon as the picker closes. Every video that is copied is then asked for on its own. */
 async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Intake | null> {
-  const { archive, way, wanted, ask, recovers = true } = opening;
+  const { archive, way, wanted, ask, isHere = () => true, recovers = true } = opening;
   const isLinking = way.kind === 'link' && videoLibrary !== null;
   const { limit = isLinking ? mostLinks : mostCopies } = opening;
   // First, so the clean-up after launch leaves the new files alone.
   markVideosPicked();
-  // The archive's key, so a pick that outlived the app never reaches another login.
-  const picked = await pickJob(native, { owner: archive.key, limit, wanted, recovers });
+  // The archive's key, so a pick that outlived the app never reaches another login. One that nobody takes back gets
+  // an owner of its own, or a review would find videos in it that were meant for a climb.
+  const owner = recovers ? archive.key : `${archive.key}/climb`;
+  const picked = await pickJob(native, { owner, limit, wanted: () => wanted() && isHere(), recovers });
   if (!picked) {
     return null;
   }
@@ -69,6 +74,7 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
         job,
         indexes: picked.items.map(({ index }) => index),
         ask,
+        wanted,
         giveAccess: isLimited && videoLibrary ? videoLibrary.extend : null,
       }).catch((failure: unknown) => {
         release();
@@ -119,9 +125,9 @@ async function openChosen({ links }: Opening['archive'], videos: Extract<ImportW
 export { hadNoPicker, hadNoRoom } from './pick-job';
 
 export function openIntake(opening: Opening): Promise<Intake | null> {
-  const { archive, way, wanted, limit } = opening;
+  const { archive, way, wanted, isHere = () => true, limit } = opening;
   if (way.kind === 'chosen') {
     return openChosen(archive, way.videos);
   }
-  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(wanted, limit);
+  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere(), limit);
 }

@@ -168,11 +168,11 @@ describe('bringing links in', () => {
     expect(other?.isRepeat).toBe(false);
     files.set(film.uri, 5000);
     const otherFilm = { ...film, durationMs: 9010, recordedAt: filmedAt + 60_300 };
-    expect(await archive.hasRecording(otherFilm)).toBe(true);
-    expect(await archive.hasRecording({ ...otherFilm, durationMs: 9400 })).toBe(false);
+    expect(await archive.findRecording(otherFilm)).toBe(other?.id);
+    expect(await archive.findRecording({ ...otherFilm, durationMs: 9400 })).toBe(null);
     // One that left Photos can come back as a copy.
     await archive.links.look([other?.id ?? '']);
-    expect(await archive.hasRecording(otherFilm)).toBe(false);
+    expect(await archive.findRecording(otherFilm)).toBe(null);
   });
 
   it('answers in the order of the pick and gives back what it did not save', async () => {

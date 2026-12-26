@@ -4,11 +4,18 @@ import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Archive } from '../../../lib/attempts/use-archive';
 
-const state = vi.hoisted(() => ({ screen: 'list' as string, mounted: 0, unmounted: 0 }));
+const state = vi.hoisted(() => ({
+  screen: 'list' as string,
+  linked: 0,
+  gate: null as { screen: string } | null,
+  said: vi.fn(),
+  mounted: 0,
+  unmounted: 0,
+}));
 const pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
 
 vi.mock('react-native', () => ({
-  AccessibilityInfo: { announceForAccessibility: vi.fn() },
+  AccessibilityInfo: { announceForAccessibility: state.said },
   ActivityIndicator: () => null,
   BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
   Platform: { OS: 'android', select: (options: { android?: unknown }) => options.android },
@@ -38,7 +45,7 @@ vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../ReadableColumn', () => ({ ReadableColumn: pass }));
 vi.mock('../../Text', () => ({ Text: pass }));
 vi.mock('../ImportStatus', () => ({ ImportStatus: () => null, ImportWaiting: () => null }));
-vi.mock('../ImportGate', () => ({ ImportGate: () => null }));
+vi.mock('../ImportGate', () => ({ ImportGate: () => <p>gate</p> }));
 vi.mock('../ReviewAngle', () => ({ ReviewAngle: () => null }));
 vi.mock('../ReviewBackdrop', () => ({ ReviewBackdrop: () => null }));
 vi.mock('../ReviewChoice', () => ({ ReviewChoice: () => <p>choice</p> }));
@@ -68,11 +75,17 @@ vi.mock('../use-video-review', () => ({
       matches: new Map(),
       recent: [],
       climbBefore: () => undefined,
-      place: { screen: state.screen, count: 1, covers: [], ids: ['one'], saved: { ids: ['one'], covers: [] } },
+      place: {
+        screen: state.screen,
+        count: 1,
+        covers: [],
+        ids: ['one'],
+        saved: { ids: ['one'], covers: [], linked: state.linked },
+      },
       reading: state.screen === 'play' ? reading : undefined,
       chosen: state.screen === 'choose' ? [reading] : [],
       job: null,
-      gate: { step: null },
+      gate: { step: state.gate },
       back: vi.fn(),
     };
   },
@@ -81,7 +94,7 @@ vi.mock('../use-video-review', () => ({
 const { ReviewVideos } = await import('../ReviewVideos');
 const screen = () => <ReviewVideos archive={{} as Archive} mode="resume" focused onClose={vi.fn()} />;
 
-afterEach(() => Object.assign(state, { screen: 'list', mounted: 0, unmounted: 0 }));
+afterEach(() => Object.assign(state, { screen: 'list', linked: 0, gate: null, mounted: 0, unmounted: 0 }));
 
 describe('ReviewVideos', () => {
   it('keeps the list where it was while a video or a climb choice is open, out of reach', () => {
@@ -101,6 +114,18 @@ describe('ReviewVideos', () => {
     view.rerender(screen());
     expect(layer()).toMatchObject({ hidden: 'false' });
     expect(state).toMatchObject({ mounted: 1, unmounted: 0 });
+  });
+
+  it('tells a screen reader where it is after the screen before the picker, and where the videos went', () => {
+    state.gate = { screen: 'limited' };
+    const view = render(screen());
+    view.getByText('gate');
+    state.gate = null;
+    view.rerender(screen());
+    expect(state.said).toHaveBeenLastCalledWith('bulk.title');
+    Object.assign(state, { screen: 'saved', linked: 1 });
+    view.rerender(screen());
+    expect(state.said).toHaveBeenLastCalledWith('linking.saved');
   });
 
   it('drops the list once everything is saved', () => {

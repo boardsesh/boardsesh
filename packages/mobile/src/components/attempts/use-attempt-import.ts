@@ -16,6 +16,7 @@ type Options = Pick<ReturnType<typeof useOneAtATime>, 'run' | 'setProblem' | 'se
 /** Videos from the phone onto one climb. */
 export function useAttemptImport({ archive, project, run, setProblem, setNotice, onSaved }: Options) {
   const { t } = useTranslation('video');
+  const { t: session } = useTranslation('session');
   const gate = useImportGate();
   const ask = useLinkQuestions();
   const bringIn = async () => {
@@ -27,7 +28,7 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
     if (!came) {
       return;
     }
-    const { saved, total, repeats, copied } = came;
+    const { saved, total, repeats, elsewhere, copied } = came;
     if (saved > 0) {
       onSaved();
     }
@@ -37,6 +38,11 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
     const notes = [
       copied > 0 && t('linking.copied', { count: copied }),
       repeats > 0 && t('bulk.arriving.repeats', { count: repeats }),
+      elsewhere.length > 0 &&
+        t('linking.elsewhere', {
+          count: elsewhere.length,
+          name: elsewhere[0] || session('detail.unknownClimb'),
+        }),
     ].filter((note) => note !== false);
     if (notes.length) {
       setNotice(notes.join(' '));

@@ -81,9 +81,9 @@ export const lostVideos = (db: CatalogDb) =>
 const copiedVideos = (db: CatalogDb) => films(db, "state IN ('ready','remote') AND id NOT IN (SELECT id FROM sources)");
 
 /** The video plays from the climber's photos already, so a copy of it is one too many. */
-export async function isLinkedHere(db: CatalogDb, video: Omit<LostVideo, 'id'>): Promise<boolean> {
+export async function linkedAs(db: CatalogDb, video: Omit<LostVideo, 'id'>): Promise<string | null> {
   const linked = await films(db, "state='ready' AND id IN (SELECT id FROM sources WHERE state='here')");
-  return linked.some((one) => isSameFilm(one, video));
+  return linked.find((one) => isSameFilm(one, video))?.id ?? null;
 }
 
 /** Which of ours the videos with an unknown address are, by that address. */

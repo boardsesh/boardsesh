@@ -8,7 +8,7 @@ export function useLinkQuestions() {
   const { t } = useTranslation('video');
   const choose = useChoose();
   return useCallback(
-    ({ about, count, canGiveAccess }: LinkQuestion) => {
+    ({ about, count }: LinkQuestion) => {
       const words = {
         access: { title: t('linking.accessTitle', { count }), message: t('linking.accessBody') },
         room: { title: t('linking.roomTitle', { count }), message: t('linking.roomBody') },
@@ -17,7 +17,7 @@ export function useLinkQuestions() {
       return choose<LinkAnswer>({
         ...words,
         options: [
-          ...(canGiveAccess ? [{ value: 'access' as const, label: t('linked.giveAccess') }] : []),
+          ...(about === 'access' ? [{ value: 'access' as const, label: t('linked.giveAccess') }] : []),
           { value: 'copy', label: t('linking.copy') },
           { value: 'leave', label: t('linking.leave'), cancel: true },
         ],

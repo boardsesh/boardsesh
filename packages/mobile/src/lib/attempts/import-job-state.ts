@@ -53,12 +53,12 @@ export type ImportJob = {
   landed: readonly string[];
   /** Videos this archive already had. */
   repeats: number;
-  /** Copied although the climber didn't ask for a copy. */
+  /** Copied because there was no link for them. Missing when the climber asked for all of the copies. */
   copies?: { count: number; reason: CopyReason };
   /** What has not landed yet. */
   slots: readonly ImportSlot[];
 };
-export type ImportArchive = Pick<Archive, 'current' | 'importForReview' | 'hasRecording'>;
+export type ImportArchive = Pick<Archive, 'current' | 'importForReview' | 'findRecording'>;
 
 const listeners = new Set<() => void>();
 let job: ImportJob | null = null;

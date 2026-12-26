@@ -17,8 +17,10 @@ const phone = vi.hoisted(() => ({
   library: { access: vi.fn(), ask: vi.fn(), extend: vi.fn() },
   settings: vi.fn(),
   returns: (_state: string) => {},
+  said: vi.fn(),
 }));
 vi.mock('react-native', () => ({
+  AccessibilityInfo: { announceForAccessibility: phone.said },
   View: ({ children }: Container) => <div>{children}</div>,
   ScrollView: ({ children }: Container) => <div>{children}</div>,
   StyleSheet: { create: (styles: unknown) => styles },
@@ -144,6 +146,9 @@ describe('the first import', () => {
     expect(came.way).toBeUndefined();
     expect(screen.queryByText('linking.introAsks')).toBeNull();
     expect(screen.queryByText('linking.introOff') !== null).toBe(line !== null);
+    // Nothing stays in Photos then, so it doesn't say so.
+    expect(screen.queryByText('linking.introLinks') !== null).toBe(line === null);
+    expect(phone.said).toHaveBeenCalledWith(line ? 'linking.introOffTitle' : 'linking.introTitle');
     await press('linked.continue');
     expect(came.way).toEqual(way);
     expect(phone.library.ask).not.toHaveBeenCalled();
@@ -221,6 +226,7 @@ describe('with access to some of their videos', () => {
     const came = await tapImport();
     await press('linking.chooseNew');
     expect(screen.getByText('linking.noneNew')).toBeTruthy();
+    expect(phone.said).toHaveBeenLastCalledWith('linking.noneNew');
     expect(came.way).toBeUndefined();
     await press('linking.pick');
     expect(came.way).toEqual({ kind: 'link' });

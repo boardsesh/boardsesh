@@ -99,10 +99,17 @@ export async function startImport(
     }
     return 'dismissed';
   }
-  if (!intake || !(intake.items.length || intake.linked) || !wanted()) {
+  const { landed = [], repeats = [] } = intake?.linked ?? {};
+  const isEmpty = !intake?.items.length && !landed.length && !repeats.length;
+  if (!intake || isEmpty || !wanted()) {
+    // Links are in from the start, so Stop comes too late for them. They stay, and still belong to the session.
+    const areKept = landed.length > 0 && archive.current();
+    if (areKept && sessionId && !intake?.isRecovered) {
+      landed.forEach((id) => bringInto(sessionId, id));
+    }
     intake?.release();
     putBack();
-    return 'dismissed';
+    return areKept ? 'started' : 'dismissed';
   }
   held?.stopRunning?.();
   bringIn(archive, intake, {
@@ -241,7 +248,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
       durationMs: video.seconds * 1000,
       recordedAt: filmedMs ?? undefined,
     };
-    if (await archive.hasRecording(source)) {
+    if ((await archive.findRecording(source)) !== null) {
       repeats += 1;
       return null;
     }

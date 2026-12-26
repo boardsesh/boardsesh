@@ -48,7 +48,9 @@ afterEach(cleanup);
 it('asks for the videos of this login only', async () => {
   visit();
   await waitFor(() => expect(open).toHaveBeenCalled());
-  expect(open.mock.calls).toEqual([[{ archive, way: { kind: 'link' }, ask, wanted: expect.any(Function) }]]);
+  expect(open.mock.calls).toEqual([
+    [{ archive, way: { kind: 'link' }, ask, wanted: expect.any(Function), isHere: expect.any(Function) }],
+  ]);
 });
 
 it('blames free space only when files were being copied', async () => {

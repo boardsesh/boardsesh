@@ -5,10 +5,21 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
 import { lookAtVideo } from '../../lib/share-video/look-at-video';
 
-type Destination = Pick<Archive, 'current' | 'importVideo'>;
+type Destination = Pick<Archive, 'current' | 'importVideo' | 'findRecording'>;
+type Take = {
+  /** When the camera started. */
+  started?: number;
+  /** Told about a video that is here already, which is then not stored again. */
+  onRepeat?: (id: string) => void;
+};
 
 /** Decode a frame first. Handles camera rotation and reads the original timestamp without Photos permissions. */
-export async function saveTake(archive: Destination, project: AttemptProject, uri: string, started?: number) {
+export async function saveTake(
+  archive: Destination,
+  project: AttemptProject,
+  uri: string,
+  { started, onRepeat }: Take = {},
+) {
   if (!archive.current()) {
     throw new Error('Account changed');
   }
@@ -18,13 +29,14 @@ export async function saveTake(archive: Destination, project: AttemptProject, ur
     throw new Error('Video unavailable');
   }
   const { video, filmedMs } = checked;
-  return archive.importVideo(project, {
-    uri,
-    width: video.width,
-    height: video.height,
-    durationMs: video.seconds * 1000,
-    recordedAt: started ?? filmedMs ?? pickedAt,
-  });
+  const source = { uri, width: video.width, height: video.height, durationMs: video.seconds * 1000 };
+  // Only by the time in the file. Without one nothing tells two videos apart.
+  const known = onRepeat && filmedMs !== null ? await archive.findRecording({ ...source, recordedAt: filmedMs }) : null;
+  if (onRepeat && known !== null) {
+    onRepeat(known);
+    return null;
+  }
+  return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? pickedAt });
 }
 
 export function discardCachedVideo(uri: string) {

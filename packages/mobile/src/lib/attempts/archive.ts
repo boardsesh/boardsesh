@@ -13,7 +13,7 @@ import { withoutLostCopy } from './copies';
 import { recoverArchive } from './recover';
 import {
   discardReview,
-  hasRecording,
+  findRecording,
   editReview,
   fileReview,
   filedSends,
@@ -269,12 +269,12 @@ export class Archive {
   }
 
   /** Undated videos never count as the same one: nothing tells two of them apart. */
-  async hasRecording({ uri, width, height, durationMs, recordedAt }: ImportSource) {
+  async findRecording({ uri, width, height, durationMs, recordedAt }: ImportSource) {
     if (recordedAt == null) {
-      return false;
+      return null;
     }
     const filmed = { durationMs: Math.round(durationMs), filmedMs: Math.round(recordedAt) };
-    return this.run(() => hasRecording(this, { ...filmed, width, height, bytes: new File(uri).size }));
+    return this.run(() => findRecording(this, { ...filmed, width, height, bytes: new File(uri).size }));
   }
 
   reviewClips() {

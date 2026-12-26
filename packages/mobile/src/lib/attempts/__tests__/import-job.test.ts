@@ -29,7 +29,7 @@ function library() {
   let current = true;
   return {
     current: vi.fn(() => current),
-    hasRecording: vi.fn(async () => false),
+    findRecording: vi.fn(async (): Promise<string | null> => null),
     importForReview: vi.fn(async () => ({ id: 'clip-' + id++ }) as never),
     retire: () => {
       current = false;
@@ -110,6 +110,31 @@ describe('bringing videos in', () => {
     await settle();
     expect(importJob()).toBeNull();
     expect(broughtInto('later')).toHaveLength(0);
+  });
+
+  it('ends like a pick they backed out of when every video was left out', async () => {
+    const { intake } = camera(0);
+    const linked = { landed: [], repeats: [] };
+    expect(await startImport(library(), async () => ({ ...intake, linked }))).toBe('dismissed');
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what was linked before Stop, for its session too', async () => {
+    const { intake } = camera(2);
+    const linked = { landed: ['early'], repeats: [] };
+    const opened = startImport(
+      library(),
+      async () => {
+        stopImport();
+        return { ...intake, linked };
+      },
+      'stopped-trip',
+    );
+    expect(await opened).toBe('started');
+    expect(importJob()).toBeNull();
+    expect(intake.load).not.toHaveBeenCalled();
+    expect(broughtInto('stopped-trip')).toEqual(['early']);
   });
 
   it('counts linked videos as landed, for the session too, and ends without a word', async () => {
@@ -245,7 +270,7 @@ describe('bringing videos in', () => {
 
   it('skips a video that is already here and says so until the next import', async () => {
     const archive = library();
-    archive.hasRecording.mockResolvedValueOnce(true);
+    archive.findRecording.mockResolvedValueOnce('known');
     const { intake, load } = camera(1);
     await startImport(archive, async () => intake);
     load(0).resolve();

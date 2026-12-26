@@ -8,14 +8,20 @@ import { openBatch, openIntake } from './open-intake';
 /** They all go on one climb, so nobody picks a whole trip here. */
 const most = 10;
 
-type Destination = Pick<Archive, 'key' | 'links' | 'current' | 'importVideo' | 'finishReview' | 'reviewClips'>;
+type Destination = Pick<
+  Archive,
+  'key' | 'links' | 'current' | 'run' | 'catalog' | 'importVideo' | 'findRecording' | 'finishReview' | 'reviewClips'
+>;
 type Options = { way: ImportWay; ask: (question: LinkQuestion) => Promise<LinkAnswer> };
 
 export type Imported = {
   saved: number;
   /** Without the ones that were on a climb already. */
   total: number;
+  /** On this climb already. */
   repeats: number;
+  /** The climbs that the others are on, one for each video. They stay there. */
+  elsewhere: readonly string[];
   /** Copied, although the climber expected them to stay in their photos. */
   copied: number;
 };
@@ -24,14 +30,27 @@ export type Imported = {
 async function putOnClimb(
   archive: Destination,
   project: AttemptProject,
-  { landed, repeats }: { landed: readonly string[]; repeats: readonly string[] },
+  landed: readonly string[],
+  known: Iterable<string>,
 ) {
-  const inReview = repeats.length ? new Set((await archive.reviewClips()).map(({ id }) => id)) : null;
-  const ids = [...landed, ...repeats.filter((id) => inReview?.has(id))];
+  const repeats = [...new Set(known)];
+  const inReview = new Map(repeats.length ? (await archive.reviewClips()).map((clip) => [clip.id, clip.outcome]) : []);
+  const ids = [...landed, ...repeats.filter((id) => inReview.has(id))];
   if (ids.length) {
-    await archive.finishReview(ids, new Map(ids.map((id) => [id, { project, outcome: 'try' }])));
+    // What they said about one in the review still counts.
+    const accepted = ids.map((id) => [id, { project, outcome: inReview.get(id) ?? 'try' }] as const);
+    await archive.finishReview(ids, new Map(accepted));
   }
-  return ids.length;
+  const filed = repeats.filter((id) => !inReview.has(id));
+  const clips = filed.length ? await archive.run(() => archive.catalog.byIds(filed)) : [];
+  const others = clips.filter(
+    ({ boardName, climbUuid }) => boardName !== project.boardName || climbUuid !== project.climbUuid,
+  );
+  return {
+    placed: ids.length,
+    here: filed.length - others.length,
+    elsewhere: others.map(({ climbName }) => climbName),
+  };
 }
 
 /** Null when they went back. */
@@ -51,9 +70,11 @@ export async function importAttempts(
   // A camera-roll video can be years older than the active board session.
   const target = project.tickUuid ? project : { ...project, sessionId: null };
   const { linked, items } = intake;
+  const isExpectingLinks = way.kind !== 'copy' || way.reason !== undefined;
   try {
-    const placed = linked ? await putOnClimb(archive, target, linked) : 0;
-    const known = linked ? linked.landed.length + linked.repeats.length : 0;
+    // They need no waiting, so they are there before the first copy.
+    const links = await putOnClimb(archive, target, linked?.landed ?? [], linked?.repeats ?? []);
+    const known: string[] = [];
     let copied = 0;
     for (const [index, { problem }] of items.entries()) {
       if (!archive.current()) {
@@ -65,8 +86,8 @@ export async function importAttempts(
       try {
         const { uri } = await intake.load(index);
         try {
-          await saveTake(archive, target, uri);
-          copied += 1;
+          const onRepeat = isExpectingLinks ? (id: string) => void known.push(id) : undefined;
+          copied += (await saveTake(archive, target, uri, { onRepeat })) ? 1 : 0;
         } finally {
           intake.discard(uri);
         }
@@ -74,11 +95,13 @@ export async function importAttempts(
         // One unreadable file need not stop the next. The camera-roll originals stay in place.
       }
     }
+    const again = await putOnClimb(archive, target, [], known);
     const isTold = way.kind === 'copy' ? way.reason !== undefined : intake.copyReason !== undefined;
     return {
-      saved: placed + copied,
-      total: placed + items.length,
-      repeats: known - placed,
+      saved: links.placed + copied + again.placed,
+      total: links.placed + items.length - known.length + again.placed,
+      repeats: links.here + again.here,
+      elsewhere: [...links.elsewhere, ...again.elsewhere],
       copied: isTold ? copied : 0,
     };
   } finally {
