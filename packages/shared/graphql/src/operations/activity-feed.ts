@@ -1,5 +1,11 @@
 import { gql } from 'graphql-request';
-import type { ActivityFeedInput, ActivityFeedResult, SessionFeedResult, SessionDetail } from '@boardsesh/shared-schema';
+import type {
+  ActivityFeedInput,
+  ActivityFeedResult,
+  SessionFeedResult,
+  SessionDetail,
+  SessionDetailTick,
+} from '@boardsesh/shared-schema';
 
 // ============================================
 // Activity Feed Queries
@@ -334,6 +340,21 @@ export const GET_SESSION_DETAIL = GET_SESSION_DETAIL_WITH_ARTWORK.replace(
   'GetSessionDetail',
 ).replace('      artworkScope\n', '');
 
+/** Only what names a log. A log without a session is on its day: `daily:<userId>:<date>`. */
+export const GET_SESSION_LOG_NAMES = gql`
+  query GetSessionLogNames($sessionId: ID!) {
+    sessionDetail(sessionId: $sessionId) {
+      ticks {
+        uuid
+        boardType
+        climbUuid
+        climbName
+        layoutId
+      }
+    }
+  }
+`;
+
 export const SET_SESSION_HEALTHKIT_WORKOUT_ID = gql`
   mutation SetSessionHealthKitWorkoutId($sessionId: ID!, $workoutId: String!) {
     setSessionHealthKitWorkoutId(sessionId: $sessionId, workoutId: $workoutId)
@@ -366,4 +387,10 @@ export type GetSessionDetailQueryVariables = {
 
 export type GetSessionDetailQueryResponse = {
   sessionDetail: SessionDetail | null;
+};
+
+export type GetSessionLogNamesQueryResponse = {
+  sessionDetail: {
+    ticks: Pick<SessionDetailTick, 'uuid' | 'boardType' | 'climbUuid' | 'climbName' | 'layoutId'>[];
+  } | null;
 };

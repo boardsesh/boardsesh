@@ -32,13 +32,13 @@ export type WallDisplay = {
 };
 type Recording = Pick<ReviewClip, 'id' | 'filmedMs' | 'durationMs'>;
 type Evidence = { project: AttemptProject; at: number; status?: TickStatus; wall?: WallDisplay };
-type Ranked = { candidate: ReviewCandidate; distance: number; eligible: boolean };
+type Ranked = { candidate: ReviewCandidate; distance: number; eligible: boolean; status?: TickStatus };
 
 const minute = 60_000;
 const maxTickGap = 10 * minute;
 const maxWallGap = 5 * minute;
 const closeCall = 90_000;
-const maxNextGap = 120 * minute;
+export const maxNextGap = 120 * minute;
 
 function tickEvidence(tick: VideoTick): Evidence | null {
   try {
@@ -86,6 +86,11 @@ function firstAtOrAfter(events: Evidence[], time: number) {
   }
   return lower;
 }
+
+/** People log each go, so one climb often has several logs close together. They only compete when they
+ * disagree on the climb, its setup or the result. */
+const isSameAnswer = (left: Ranked, right: Ranked) =>
+  !!left.status && left.status === right.status && sameProject(left.candidate.project, right.candidate.project);
 
 /** An earlier display on the same wall stops being evidence once replaced.
  * Keep changes during filming as alternatives: someone else may have lit the next climb. */
@@ -220,7 +225,7 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   const { ticks, displays } = nearby(events, start, end);
   const ranked: Ranked[] = [];
   const corroborated = new Set<WallDisplay>();
-  for (const { project, at } of ticks) {
+  for (const { project, at, status } of ticks) {
     // A log can land while the camera is running. Logs before a clip are
     // useful, but weaker than a log just after the finish.
     const gap = Math.max(start - at, at - end, 0);
@@ -238,7 +243,7 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
       wallAt: display?.wallAt ?? null,
     };
     const distance = gap + (at < start ? minute : 0);
-    ranked.push({ candidate, distance, eligible: gap <= maxWallGap });
+    ranked.push({ candidate, distance, eligible: gap <= maxWallGap, status });
   }
   for (const wall of displays) {
     if (
@@ -257,8 +262,8 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
     });
   }
   ranked.sort((left, right) => left.distance - right.distance);
-  const [best, second] = ranked;
-  const close = second && second.distance - best.distance <= closeCall;
+  const [best, ...others] = ranked;
+  const close = others.some((other) => other.distance - best.distance <= closeCall && !isSameAnswer(best, other));
   const changed = displays.some((wall) => !sameProject(best.candidate.project, wall.project, wall));
   const clear = best?.eligible && !close && !changed;
   // Even a wall that wins by minutes must agree on the setup when a log competes.

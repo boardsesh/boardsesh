@@ -73,6 +73,22 @@ describe('suggestions from local timestamps', () => {
     expect(match([{ ...other, climbedAt: '2026-04-01T03:44:30Z' }, tick]).suggested?.project.tickUuid).toBe('tick');
   });
 
+  it('takes the closest of several logs of one climb when they all say the same', () => {
+    const again = { ...tick, uuid: 'again', climbedAt: '2026-04-01T03:41:30Z' };
+    expect(match([again, tick]).suggested?.project.tickUuid).toBe('tick');
+    const sends = match([{ ...again, status: 'attempt' }, tick]);
+    expect(sends.suggested).toBeNull();
+    expect(sends.candidates.map(({ project }) => project.tickUuid)).toEqual(['tick', 'again']);
+  });
+
+  it('asks when another climb is as close, also behind a second log of the same climb', () => {
+    const again = { ...tick, uuid: 'again', climbedAt: '2026-04-01T03:41:05Z' };
+    const other = { ...tick, uuid: 'other', climbUuid: 'slab', climbedAt: '2026-04-01T03:41:30Z' };
+    const result = match([other, again, tick]);
+    expect(result.suggested).toBeNull();
+    expect(result.candidates.map(({ project }) => project.tickUuid)).toEqual(['tick', 'again', 'other']);
+  });
+
   it.each([{ angle: 50 }, { isMirror: true }, { layoutId: 3 }, { boardType: 'tension' }])(
     'keeps two choices when the same UUID has different settings %o',
     (changes) => {
