@@ -911,6 +911,18 @@ Additional policies are managed the same way (declared in
   transiting Cloudflare to Vercel (~54 GB/day). Keeping the rule protects old
   URLs and makes a Vercel Instant Rollback safe.
 
+  Both hosts are behind Cloudflare, so the rewrite must not pass on the visitor's
+  `CF-Connecting-IP`: Cloudflare answers such a request with a 403 (error 1000,
+  "DNS points to prohibited IP"). A `next.config.mjs` rewrite cannot drop request
+  headers, so `packages/web/middleware.ts` also runs on `/api/internal/board-render`
+  and `/api/internal/board-geometry` and removes them
+  (`app/lib/cloudflare-request-headers.ts`). Any new rewrite from www to
+  `ws.boardsesh.com` needs the same. The backend then counts www callers under the
+  web server's address, so they share one limit of 120 uncached renders a minute.
+  In the 30 days to 2026-12-26 this path had at most 86 requests a day, mostly
+  Bingbot. Released iPhone Live Activities ask `ws.boardsesh.com` directly. ESP32
+  firmware still defaults to www.
+
   Because the rule makes Cloudflare honour that year-long TTL, the URL has to
   identify the bytes it names. Every web-built board-render URL now carries a
   `&v=<12 hex>` renderer version (#4773), derived from the shipped board

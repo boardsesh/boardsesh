@@ -441,12 +441,13 @@ function listStaticApiV1Families(): string[] {
 
 describe('middleware matcher config', () => {
   it('pins the exact matcher entries', () => {
-    // Vercel bills per invocation. Guard both accidental /api/:path* matches
-    // and narrower patterns that would miss an auth path.
+    // Guard accidental /api/:path* matches and patterns that miss a needed path.
     expect(config.matcher).toEqual([
       '/api/v1/:path*',
       '/api/auth/:path*',
       '/api/internal/ws-auth',
+      '/api/internal/board-render',
+      '/api/internal/board-geometry',
       '/api/links/auth/verify-email',
       '/api/links/auth/confirm-email',
       '/api/links/auth/confirm-first-password',
@@ -464,14 +465,12 @@ describe('middleware matcher config', () => {
     );
   }
 
-  it.each([
-    '/api/internal/board-render',
-    '/api/og/setter',
-    '/api/internal/profile-percentiles',
-    '/api/internal/revalidate-climb',
-  ])('does not run middleware on %s (no CORS/locale/board-validation work needed there)', (pathname) => {
-    expect(isMatchedByConfig(pathname)).toBe(false);
-  });
+  it.each(['/api/og/setter', '/api/internal/profile-percentiles', '/api/internal/revalidate-climb'])(
+    'does not run middleware on %s (no CORS/locale/board-validation work needed there)',
+    (pathname) => {
+      expect(isMatchedByConfig(pathname)).toBe(false);
+    },
+  );
 
   it.each([
     '/api/internal/ws-auth',

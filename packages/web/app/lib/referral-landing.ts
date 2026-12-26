@@ -1,17 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getPublicBackendHttpUrl } from './backend-url';
+import { withoutCloudflareHeaders } from './cloudflare-request-headers';
 import { REFERRAL_COOKIE, referralCookieDomain } from './referral-invitation';
-
-/**
- * www and the backend host are both behind Cloudflare. A rewrite passes on the
- * visitor's request headers, and Cloudflare answered ours with a 403 (error
- * 1000): it refuses one that brings CF-Connecting-IP but no CDN-Loop. It sets
- * these headers again itself, with this server's address, which is what the
- * backend's rate limit then counts.
- */
-function withoutCloudflareHeaders(headers: Headers): Headers {
-  return new Headers([...headers].filter(([name]) => !name.startsWith('cf-') && name !== 'true-client-ip'));
-}
 
 /** Strip the invite before rendering the public, cacheable home page or loading analytics. */
 export function referralLanding(request: NextRequest): NextResponse | null {

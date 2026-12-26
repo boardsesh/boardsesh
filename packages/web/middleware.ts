@@ -1,6 +1,7 @@
 // middleware.ts
 import { NextResponse, type NextRequest } from 'next/server';
 import { referralLanding } from './app/lib/referral-landing';
+import { isBackendRewritePath, withoutCloudflareHeaders } from './app/lib/cloudflare-request-headers';
 import { SUPPORTED_BOARDS } from './app/lib/board-data';
 import {
   isClimbViewRequest,
@@ -120,6 +121,12 @@ function routeRequest(request: NextRequest) {
       status: 403,
       headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
     });
+  }
+
+  // next.config.mjs proxies these to the backend after this returns. Nothing
+  // else below applies to them.
+  if (isBackendRewritePath(pathname)) {
+    return NextResponse.next({ request: { headers: withoutCloudflareHeaders(request.headers) } });
   }
 
   const invitation = referralLanding(request);
@@ -425,19 +432,18 @@ function routeRequest(request: NextRequest) {
   return response;
 }
 
-// Vercel bills and logs per middleware invocation. The previous catch-all
-// matcher (`/api/:path*`-shaped, via the page-routes negative-lookahead not
-// excluding /api/) ran this middleware on every /api/** request, including
-// ~50k+/day board-render image fetches that take nothing from it — the
-// function does no locale/session/CORS work for those paths and every
-// invocation was pure cost. These /api paths need middleware:
+// Most /api paths take nothing from this middleware, so they are left out.
+// These need it:
 //   - Email landing pages read the saved language without a redirect.
 //   - /api/v1/:path* — board-name validation (404s an unsupported board).
 //   - /api/auth/:path* — all 9 CORS_AUTH_PATHS auth endpoints live here
 //     (see cross-subdomain-cors.ts) and need the credentialed-CORS handling.
 //   - /api/internal/ws-auth — the one /api/internal path in CORS_AUTH_PATHS;
 //     its OPTIONS preflight is answered by middleware itself, so it must stay
-//     matched even though the rest of /api/internal/** is now excluded.
+//     matched even though most of /api/internal/** is excluded.
+//   - /api/internal/board-render and board-geometry — next.config.mjs rewrites
+//     them to the backend host, and Cloudflare answers 403 unless its own
+//     request headers are dropped first (see cloudflare-request-headers.ts).
 // Pre-verified safe: no route under packages/web/app/api reads the
 // locale/pathname headers middleware sets, and nothing excluded here accepts
 // a `?session=` query param that middleware needs to intercept.
@@ -446,6 +452,8 @@ export const config = {
     '/api/v1/:path*',
     '/api/auth/:path*',
     '/api/internal/ws-auth',
+    '/api/internal/board-render',
+    '/api/internal/board-geometry',
     '/api/links/auth/verify-email',
     '/api/links/auth/confirm-email',
     '/api/links/auth/confirm-first-password',
