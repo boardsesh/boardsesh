@@ -18,10 +18,21 @@ const phone = vi.hoisted(() => ({
   /** The log of each video, as the server has it. */
   on: {} as Record<string, string>,
   refused: '',
+  forgotten: [] as unknown[],
+  askedAudience: [] as string[],
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ resetQueries: () => {} }) }));
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({
+    // The question about one video, as the real one has it in its cache.
+    resetQueries: ({ predicate }: { predicate: (query: { queryKey: unknown[] }) => boolean }) => {
+      const key = ['contentAudience', 'alex', 3];
+      const known = ['video-1', 'video-2'].map((id) => [...key, 'beta', id]);
+      phone.forgotten = [...known, [...key, 'tick', 'video-1']].filter((queryKey) => predicate({ queryKey }));
+    },
+  }),
+}));
 vi.mock('../../../lib/attempts/published-attempt', () => ({
   movePublishedAttempt: async (...asked: unknown[]) => void phone.moved.push(asked),
 }));
@@ -41,6 +52,7 @@ vi.mock('../../../lib/graphql/content-audience', () => ({
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.account }) }));
 vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
   useContentAudience: (type: string, uuid = '') => {
+    phone.askedAudience.push(uuid);
     const logUuid = type === 'beta' ? phone.on[uuid] : uuid;
     if (logUuid === 'refused') {
       return { data: { audience: 'only_me', canEdit: false } };
@@ -97,8 +109,8 @@ import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { useChangeLog } from '../use-change-log';
 
-function Page({ video, canChange }: { video: ShownVideo; canChange: boolean }) {
-  const { logUuid, whoWatches, open, isOpen, sheet } = useChangeLog(video, 1, canChange);
+function Page({ video, canChange, isActive }: { video: ShownVideo; canChange: boolean; isActive: boolean }) {
+  const { logUuid, whoWatches, open, isOpen, sheet } = useChangeLog(video, 1, { canChange, isActive });
   return (
     <>
       <output>{[logUuid ?? 'no log', whoWatches, isOpen ? 'open' : null].filter(Boolean).join(', ')}</output>
@@ -111,8 +123,8 @@ const settled = () =>
   act(async () => {
     await vi.dynamicImportSettled();
   });
-const show = (video = shownRow(myRow({ logUuid: 'mine' })), canChange = true) =>
-  render(<Page video={video} canChange={canChange} />);
+const show = (video = shownRow(myRow({ logUuid: 'mine' })), canChange = true, isActive = true) =>
+  render(<Page video={video} canChange={canChange} isActive={isActive} />);
 const now = () => screen.getByRole('status').textContent;
 const tap = async (name: string, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
@@ -142,6 +154,8 @@ beforeEach(() => {
     moved: [],
     on: { 'video-1': 'mine' },
     refused: '',
+    forgotten: [],
+    askedAudience: [],
   });
 });
 afterEach(cleanup);
@@ -161,6 +175,21 @@ it('puts the video on the log they pick, with the attempt of it on this phone, a
   ]);
 });
 
+it('forgets who could watch it, and nothing else, so that the next answer is about the new log', async () => {
+  show();
+  await pick(55);
+  expect(phone.forgotten).toEqual([['contentAudience', 'alex', 3, 'beta', 'video-1']]);
+});
+
+it('asks who can watch only for the page in front of them, and keeps its log and its button on the others', () => {
+  phone.on = { 'video-1': 'refused' };
+  const page = show(undefined, true, false);
+  expect([now(), phone.askedAudience.filter(Boolean)]).toEqual(['mine', []]);
+  expect(screen.getByRole('button', { name: 'Change log' })).toBeTruthy();
+  page.rerender(<Page video={shownRow(myRow({ logUuid: 'mine' }))} canChange isActive />);
+  expect([now(), phone.askedAudience.filter(Boolean)]).toEqual(['mine, Only you until it’s on a log', ['video-1']]);
+});
+
 it('sends nothing for the log it is on already', async () => {
   show();
   await pick(40);
@@ -175,8 +204,8 @@ it.each([
   phone.audiences = { theirs: 'only_me', mine: 'only_me' };
   show(video(), canChange);
   expect(screen.queryByRole('button', { name: 'Change log' })).toBeNull();
-  // Nor who can watch it: that is between the climber and their log.
-  expect(now()).not.toContain('Only you');
+  // Nor who can watch it: that is between the climber and their log, so nobody asks.
+  expect([now()?.includes('Only you'), phone.askedAudience.filter(Boolean)]).toEqual([false, []]);
 });
 
 describe('who can watch it then', () => {

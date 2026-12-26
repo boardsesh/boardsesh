@@ -156,7 +156,15 @@ export const PagedVideo = memo(function PagedVideo({
 
   const compare = useCompareVideo(video, generation, isActive);
   const { get, isGetting, cancel } = useGetVideo(generation);
-  const { open: changeLog, logUuid, whoWatches, ...logChange } = useChangeLog(video, generation, !review);
+  const {
+    open: changeLog,
+    logUuid,
+    whoWatches,
+    ...logChange
+  } = useChangeLog(video, generation, {
+    canChange: !review,
+    isActive,
+  });
   const onLog = useMemo(() => ({ ...video, logUuid }), [video, logUuid]);
   const remove = useDeleteVideo(onLog, generation, onClose);
   const save = useCallback(

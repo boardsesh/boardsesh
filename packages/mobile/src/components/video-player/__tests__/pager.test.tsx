@@ -291,6 +291,16 @@ describe('a video in the list that is gone', () => {
   });
 });
 
+it('says who can watch their own only on the page in front of them', async () => {
+  app.audiences.set('video-2', 'Only you');
+  await open();
+  expect(on(1).queryByText('Only you')).toBeNull();
+  await list.dragsTo(1);
+  expect(on(1).getByText('Only you')).toBeTruthy();
+  await list.dragsTo(2);
+  expect(on(1).queryByText('Only you')).toBeNull();
+});
+
 describe('without a finger', () => {
   it('hears who can watch their own, with the rest about the video it turned to', async () => {
     app.audiences.set('video-2', 'Only you');

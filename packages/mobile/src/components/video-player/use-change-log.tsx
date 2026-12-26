@@ -33,7 +33,11 @@ export type ChangeLog = {
 };
 
 /** "Change log" on one of the climber's own videos: the likes, the comments and who can watch follow the log. */
-export function useChangeLog(video: ShownVideo, generation: number, canChange: boolean): ChangeLog {
+export function useChangeLog(
+  video: ShownVideo,
+  generation: number,
+  { canChange, isActive }: { canChange: boolean; isActive: boolean },
+): ChangeLog {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const client = useQueryClient();
@@ -45,7 +49,8 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
   const { data: isMounted, visible, open: show, close, clearIfClosed } = useDeferredSheetData<true>();
   const { logs, list, askAgain } = useClimbLogs(climb, isMounted === true);
   const { data: account } = usePrivacySettings({ enabled: isTheirs });
-  const audience = useVideoAudience(isTheirs ? id : null);
+  // Only for the page in front of them. Without a log it asks again and again.
+  const audience = useVideoAudience(isTheirs && isActive ? id : null);
   const isRefused = useIsLogRefused(climb.uuid, logUuid ?? video.post?.logUuid ?? null, audience === 'no-log');
   const [isSaving, setSaving] = useState(false);
   const isBusy = useRef(false);
