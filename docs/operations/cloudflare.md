@@ -1304,9 +1304,18 @@ help and marketing pages, so it remains allowed.
 The owner approved a path restriction for Claude's search crawler instead of
 a blanket block. The shared crawler policy identifies board climb-view/list
 routes and setter routes, including locale and short-board forms. Only GET
-requests from Claude-SearchBot on those paths are refused. Guides, the homepage,
-the boards directory and sitemaps remain readable; human-triggered Claude
+requests from scoped search crawlers on those paths are refused. Guides, the
+homepage, the boards directory and sitemaps remain readable; human-triggered
 fetches and other search crawlers retain their existing access.
+
+On 2026-12-26 PerplexityBot began a persistent bulk catalogue crawl. In the
+latest complete five-minute origin window it generated 849 requests, including
+811 climb views, while total www traffic reached 1,025 requests and web CPU
+reached 149 seconds. The crawl covered 848 unique URLs. A brief four-response
+503 burst had cleared, but the climb and CPU thresholds remained exceeded.
+PerplexityBot therefore joins Claude-SearchBot in the same reversible path
+scope. Perplexity-User remains allowed, as do marketing guides, discovery
+documents, API/session routes, previews and other search crawlers.
 
 The policy is enforced by the existing custom WAF rules and the web origin
 fallback. Rule markers and the five-rule quota remain unchanged. Robots adds
