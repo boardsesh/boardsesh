@@ -54,6 +54,7 @@ export const CREW_BOARD: ClimbVideoBoard = {
 export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   id: 'story-theirs',
   climb: CLIMB,
+  logUuid: null,
   stage: LIVE,
   isMine: false,
   climber: { id: 'story-morgan', displayName: 'Morgan', avatarUrl: null },
@@ -84,6 +85,7 @@ export function ownVideo(stage: VideoStage, percent = 0): ShownVideo {
   const post = {
     id: video.id,
     climb: { boardName, uuid, name, angle, isMirror },
+    logUuid: null,
     edit: defaultEdit(24_000),
     clipMs: 24_000,
     bytes: 42 * 1024 * 1024,

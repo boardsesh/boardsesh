@@ -179,11 +179,7 @@ describe('requests about climb videos, reports and blocks', () => {
     const document = parse(server.sent[0]?.document ?? '');
     expect(validate(schema, document)).toEqual([]);
     expect(document.definitions[0]).toMatchObject({ selectionSet: { selections: [{ name: { value: field } }] } });
-    // Which log a video is on is only asked for in the lists and the player.
-    expect(leftOut(document).filter((name) => name !== 'ClimbVideo.logUuid')).toEqual([]);
-    expect(server.sent[0]?.document.includes('logUuid')).toBe(
-      ['climbVideos', 'userVideos', 'climbVideoFeed'].includes(field),
-    );
+    expect(leftOut(document)).toEqual([]);
   });
 
   it.each([
@@ -213,6 +209,14 @@ describe('requests about climb videos, reports and blocks', () => {
     await expect(requests.climbVideos('kilter', 'abc')).resolves.toEqual([]);
     await expect(requests.climbVideos('kilter', 'def')).resolves.toEqual([]);
     expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, false, false]);
+  });
+
+  it('trusts the names of the logs again once that server was replaced', async () => {
+    const aWhileAgo = Date.now() - 16 * 60_000;
+    logUuidRefusal.learn(new Error('Cannot query field "logUuid" on type "ClimbVideo".'), aWhileAgo);
+    server.answer = { userVideos: [] };
+    await requests.userVideos('kim', 20, 0);
+    expect(logUuidRefusal.wasRefused()).toBe(false);
   });
 
   const LISTS: [string, (video: object) => object, () => Promise<unknown>][] = [
@@ -275,4 +279,12 @@ describe('a post that was called gone', () => {
     expect(postFates.get('send')).toMatchObject({ kind: 'there', row: { logUuid: 'log-1' } });
     postFates.clear();
   });
+});
+
+it('knows on which log a video is as soon as the server has moved it', async () => {
+  postFates.hear([myRow({ id: 'send', logUuid: 'log-1' })]);
+  server.answer = { setClimbVideoLog: myRow({ id: 'send', logUuid: 'log-2' }) };
+  await requests.setClimbVideoLog('send', 'log-2');
+  expect(postFates.get('send')).toMatchObject({ kind: 'there', row: { logUuid: 'log-2' } });
+  postFates.clear();
 });

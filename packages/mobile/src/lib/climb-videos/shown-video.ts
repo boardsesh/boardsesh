@@ -53,6 +53,8 @@ export type ShownVideo = {
   board: ClimbVideoBoard | null;
   /** It names a board that its climber can't open any more. Others may still see that name. */
   namesLostBoard: boolean;
+  /** The log it is on, for whoever may read that. */
+  logUuid: string | null;
   seconds: number | null;
   size: { width: number; height: number } | null;
   hasAudio: boolean | null;
@@ -113,6 +115,8 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   climber: row?.climber ?? null,
   board: row?.board ?? null,
   namesLostBoard: row?.namesLostBoard ?? false,
+  // The server can have put it on another log. A list kept by an older app says nothing about logs.
+  logUuid: (row ? row.logUuid : post?.logUuid) ?? null,
   seconds: secondsOf(row?.durationMs) ?? (post && secondsOf(trimLength(post.edit))),
   size: row?.width && row.height ? { width: row.width, height: row.height } : null,
   hasAudio: row?.hasAudio ?? null,

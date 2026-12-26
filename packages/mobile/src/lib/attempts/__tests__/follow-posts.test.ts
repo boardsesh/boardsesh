@@ -31,6 +31,8 @@ const post = (id: string, changes: Partial<VideoPost> = {}): VideoPost => ({
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb', name: 'The ridge', angle: 40, isMirror: false },
   boardUuid: null,
+  logUuid: null,
+  isBoundToLog: false,
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: `${id}.mp4`,

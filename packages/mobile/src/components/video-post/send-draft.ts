@@ -1,4 +1,5 @@
 import { LONGEST_MS, defaultEdit, moveCover } from '@boardsesh/video-edit';
+import { markPublished } from '../../lib/attempts/published-attempt';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { LinkedSend } from '../../lib/video-post/open-linked-send';
@@ -19,18 +20,25 @@ export function sendDraft(
   attempt: Attempt,
   uri: string,
 ): VideoDraft & { archive: NonNullable<VideoDraft['archive']> } {
-  const { id, boardName, climbUuid, climbName, angle, isMirror, layoutId, durationMs, width, height, bytes } = attempt;
+  const { boardName, climbUuid, climbName, angle, isMirror, layoutId, durationMs, width, height, bytes } = attempt;
+  const { tickUuid, recordedAt } = attempt;
   const trim = { startMs: Math.max(attempt.startMs, attempt.endMs - LONGEST_MS), endMs: attempt.endMs };
   const target = targetWithoutClimb({ boardName, uuid: climbUuid, name: climbName, angle, isMirror }, null);
   return {
-    target: { ...target, layoutId: layoutId ?? undefined, isFromLog: true },
+    target: {
+      ...target,
+      layoutId: layoutId ?? undefined,
+      isFromLog: true,
+      ...(tickUuid !== null && { logUuids: [tickUuid] }),
+    },
     video: { uri, seconds: durationMs / 1000, width, height, bytes },
     bytes,
+    filmedMs: recordedAt,
     archive: {
       owner: archive.owner,
       edit: moveCover({ ...defaultEdit(durationMs), trim, muted: true }, attempt.coverMs),
       current: () => archive.current(),
-      onQueued: (postId) => void archive.update(id, { postId }).catch(() => {}),
+      onQueued: (postId, log) => void markPublished(archive, attempt, postId, log).catch(() => {}),
     },
   };
 }

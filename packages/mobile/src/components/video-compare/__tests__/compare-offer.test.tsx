@@ -82,6 +82,7 @@ import { CompareOffer } from '../CompareOffer';
 const tries = (changes: Partial<Comparison> = {}) => comparison({ other: { kind: 'try' }, ...changes });
 const climb = { uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5' } as Climb;
 const logged = (at: string, { uuid = 'abc', isSend = false } = {}) => ({
+  uuid: `log ${at}`,
   climb_uuid: uuid,
   climbed_at: at,
   is_ascent: isSend,
@@ -211,11 +212,17 @@ describe('CompareOffer for a climber who can post a video', () => {
     ]);
   });
 
-  it('goes to the picker with this climb, on this board, the way it is shown', () => {
+  it('goes to the picker with this climb, on this board, the way it is shown, and the log it is about', () => {
     show();
     fireEvent.click(screen.getByText('offer.addVideo'));
     expect(phone.posted).toEqual([
-      { uuid: 'abc', board: { boardName: 'kilter', ...board }, isMirror: true, isFromLog: true },
+      {
+        uuid: 'abc',
+        board: { boardName: 'kilter', ...board },
+        isMirror: true,
+        isFromLog: true,
+        logUuids: ['log 2026-12-23 18:00:00'],
+      },
     ]);
     expect(phone.picks).toBe(0);
   });

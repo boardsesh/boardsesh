@@ -58,6 +58,10 @@ export type VideoPost = {
   climb: PostedClimb;
   /** The board in the video. Null when they left it out, and for a post from before there was one. */
   boardUuid: string | null;
+  /** The log it goes on, which can still be on its way too. Null lets the server find the one that fits. */
+  logUuid: string | null;
+  /** That log is not for everyone, or this phone couldn't tell, so the video only goes to a server that keeps the two together. */
+  isBoundToLog: boolean;
   edit: VideoEdit;
   /** How long the picked clip is. */
   clipMs: number;

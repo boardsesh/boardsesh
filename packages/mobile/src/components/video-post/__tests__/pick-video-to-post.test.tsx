@@ -102,6 +102,10 @@ vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateCl
 vi.mock('../../launch-update/hold-until-launch-ready', () => ({ holdUntilLaunchReady: (route: unknown) => route }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
+vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
+vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-posting', () => ({ usePosting: () => ({ sent: null }) }));
 vi.mock('../SentStep', () => ({ SentStep: () => null }));
 vi.mock('../PostStep', () => ({
@@ -111,6 +115,7 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
+vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 
@@ -195,7 +200,7 @@ describe('picking a video to post', () => {
     await passes(1_000);
     expect([isDrawn(), getting()]).toEqual([true, GETTING]);
     expect(screen.getByTestId('sheet-top-bar-title').textContent).toBe('Floats Your Boat');
-    expect(screen.getByText('Everyone can watch this on Floats Your Boat.')).toBeTruthy();
+    expect(screen.getByText('Whoever can see your log can watch this on Floats Your Boat.')).toBeTruthy();
     expect(screen.getByTestId('sheet-top-bar-trailing').hasAttribute('disabled')).toBe(true);
     await passes(60_000);
     expect(getting()).toBe(GETTING);
@@ -297,7 +302,7 @@ describe('leaving while the phone still copies the video', () => {
     expect([posted(), phone.discarded]).toEqual([null, ['good.mov']]);
     // A video from another app gets a Post screen of its own, which says nothing about this one.
     const shared = { uri: 'shared.mov', seconds: 19, width: 1080, height: 1920, bytes: MB };
-    act(() => openPostVideo({ target, video: shared, bytes: MB }));
+    act(() => openPostVideo({ target, video: shared, bytes: MB, filmedMs: null }));
     expect([isDrawn(), phone.animations.at(-1)]).toEqual([false, 'none']);
     phone.isFocused = true;
     rerender(<PostVideoRoute />);
