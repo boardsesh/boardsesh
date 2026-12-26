@@ -757,7 +757,10 @@
     "save": "Save changes",
     "original": "Trimming keeps your original video intact.",
     "importPartial": "Saved {{saved}} of {{total}}. Check the other videos and your free space.",
-    "importFailed": "Couldn’t import videos. Check your free space and try again."
+    "importFailed": "Couldn’t import videos. Check your free space and try again.",
+    "move": "Change climb",
+    "moved_one": "{{count}} video moved to {{name}}",
+    "moved_other": "{{count}} videos moved to {{name}}"
   },
   "archiveCompare": {
     "beta": "Compare with beta",
@@ -775,7 +778,7 @@
     "keepSelected": "Keep sends and selected tries",
     "keepAll": "Keep everything",
     "remove": "Delete from library",
-    "removeBody": "Permanently delete {{number}} device-only videos ({{size}})? Camera roll, synced videos and posted copies stay untouched.",
+    "removeBody": "Permanently delete {{number}} videos ({{size}}) from this phone? Videos you recorded in Boardsesh have no other copy. Photos, synced videos and posted copies stay.",
     "removeFailed": "No more videos could be removed. Check which copies are on this device only.",
     "export": "Export original",
     "exportBody": "The original includes everything outside your trim and any recorded sound. Choose a private destination.",
@@ -834,7 +837,6 @@
     "remove": "Remove this video?",
     "original": "This deletes the copy in Boardsesh. We don’t touch your photos.",
     "suggested": "Suggested",
-    "saved": "{{number}} saved to My attempts",
     "same": "Use the previous climb",
     "recent": "Recent climbs",
     "title": "Videos",
@@ -879,6 +881,13 @@
       "more": "Import more videos",
       "saved_one": "{{count}} video saved from this session",
       "saved_other": "{{count}} videos saved from this session"
-    }
+    },
+    "saved_one": "{{count}} video saved on this phone",
+    "saved_other": "{{count}} videos saved on this phone",
+    "keepOriginals": "Keep the originals in Photos. These copies aren’t in your phone’s backup.",
+    "unlogged_one": "{{count}} send isn’t in your logbook",
+    "unlogged_other": "{{count}} sends aren’t in your logbook",
+    "logSend": "Log",
+    "openSaved": "Opens the videos of this climb"
   }
 }

@@ -8,6 +8,8 @@ import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabaseHandle } from '../../db';
 import { attachmentSession } from '../../lib/attempts/attachment-session';
+import { moveAttempts } from '../../lib/attempts/move-attempts';
+import { projectKey } from '../../lib/attempts/review-groups';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera-module';
@@ -22,6 +24,7 @@ import { AttemptCompare } from '../video-compare/AttemptCompare';
 import { RecordAttempts } from './RecordAttempts';
 import { importAttempts } from './attempt-import';
 import { AttachAttempts } from './AttachAttempts';
+import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
 import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
@@ -41,6 +44,8 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const { clips, angles, loading, failed, reload, next } = useAttempts(archive, project, filters);
   const [selected, setSelected] = useState<Attempt[]>([]);
   const [attaching, setAttaching] = useState(false);
+  const [moving, setMoving] = useState<Attempt[]>();
+  const [notice, setNotice] = useState<string>();
   const [watching, setWatching] = useState<Viewing | null>(null);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,6 +61,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
       working.current = true;
       setBusy(true);
       setProblem(undefined);
+      setNotice(undefined);
       try {
         await work();
       } catch {
@@ -108,6 +114,27 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     },
     [archive, run, selected, project, t],
   );
+
+  const stopMoving = useCallback(() => setMoving(undefined), []);
+  const move = (to: AttemptProject) => {
+    if (!moving || moving.every((clip) => projectKey(clip) === projectKey(to))) {
+      return stopMoving();
+    }
+    void run(async () => {
+      try {
+        await moveAttempts(
+          archive,
+          moving.map(({ id }) => id),
+          to,
+        );
+        setSelected([]);
+        const name = to.climbName || session('detail.unknownClimb');
+        setNotice(t('attempts.moved', { count: moving.length, name }));
+      } finally {
+        stopMoving();
+      }
+    }, t('attempts.changeFailed'));
+  };
 
   const one = selected.length === 1 ? selected[0] : null;
   const mark = () => {
@@ -259,6 +286,15 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                 {t('attempts.selected', { number: selected.length })}
               </Text>
               <Button title={t('attempts.attach')} variant="tonal" onPress={() => setAttaching(true)} disabled={busy} />
+              {selected.some(({ postId }) => postId) ? null : (
+                <Button
+                  title={t('attempts.move')}
+                  variant="text"
+                  onPress={() => setMoving([...selected].sort((left, right) => left.recordedAt - right.recordedAt))}
+                  disabled={busy}
+                  testID="move-attempts"
+                />
+              )}
               {one ? (
                 <Button
                   title={one.outcome === 'send' ? t('attempts.markTry') : t('attempts.markSend')}
@@ -285,6 +321,9 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     );
   };
 
+  if (moving) {
+    return <MoveAttempts archive={archive} clips={moving} busy={busy} onMove={move} onClose={stopMoving} />;
+  }
   return (
     <PostHogMaskView
       style={[styles.fill, { backgroundColor: systemColors.background, paddingTop: top, paddingBottom: bottom }]}
@@ -293,6 +332,11 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
         {problem ? (
           <Text accessibilityRole="alert" variant="body" color={brandColors.error} style={styles.content}>
             {problem}
+          </Text>
+        ) : null}
+        {notice ? (
+          <Text accessibilityLiveRegion="polite" variant="subheadline" style={styles.content}>
+            {notice}
           </Text>
         ) : null}
         {content()}

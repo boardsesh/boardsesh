@@ -4,22 +4,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportJob } from '../../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import type { Archive } from '../../../lib/attempts/use-archive';
-import type { ReviewCandidate, ReviewMatch } from '../../../lib/attempts/match-clips';
+import type { LoggedSend, ReviewCandidate, ReviewMatch } from '../../../lib/attempts/match-clips';
 import type { OutcomeSuggestion } from '../../../lib/attempts/suggest-outcome';
 import { useVideoReview } from '../use-video-review';
 import { openReview, clearIntent, reviewIntent } from '../open-review';
 
-const { pick, push, stop, show, success } = vi.hoisted(() => ({
-  success: vi.fn(),
-  pick: vi.fn(),
-  push: vi.fn(),
-  stop: vi.fn(),
-  show: {
-    job: null as ImportJob | null,
-    revision: 0,
-    found: { matches: new Map(), outcomes: new Map(), logs: new Map(), recent: [], loading: false },
-  },
-}));
+const { maps, pick, push, stop, show, success } = vi.hoisted(() => {
+  const maps = () => ({ matches: new Map(), outcomes: new Map(), logs: new Map() });
+  return {
+    maps,
+    success: vi.fn(),
+    pick: vi.fn(),
+    push: vi.fn(),
+    stop: vi.fn(),
+    show: {
+      job: null as ImportJob | null,
+      revision: 0,
+      found: { sends: [] as LoggedSend[], since: -Infinity, recent: [], loading: false, ...maps() },
+    },
+  };
+});
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../open-intake', () => ({ openIntake: () => {} }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => show.revision }));
@@ -100,7 +104,7 @@ function phone(rows: ReviewClip[] = [first, second]) {
 beforeEach(() => {
   vi.resetAllMocks();
   show.job = null;
-  show.found = { matches: new Map(), outcomes: new Map(), logs: new Map(), recent: [], loading: false };
+  show.found = { ...show.found, ...maps(), sends: [] };
 });
 afterEach(cleanup);
 
@@ -124,7 +128,7 @@ describe('private video review', () => {
     expect(pick).not.toHaveBeenCalled();
     expect(database.updateReview).not.toHaveBeenCalled();
     act(() => result.current.finish());
-    await waitFor(() => expect(result.current.place).toMatchObject({ screen: 'saved', count: 2 }));
+    await waitFor(() => expect(result.current.place).toMatchObject({ screen: 'saved', saved: { ids: ['a', 'b'] } }));
     expect(database.finishReview).toHaveBeenCalledWith(
       ['a', 'b'],
       new Map([
@@ -175,6 +179,17 @@ describe('private video review', () => {
     act(() => tap('c'));
     await waitFor(() => expect(result.current.error).toBe('attempts.changeFailed'));
     expect(outcomes()).toEqual([null, null, null]);
+  });
+
+  it('hands on which sends the logbook may have, or that cannot be dated', async () => {
+    const day = 24 * 60 * 60_000;
+    const clips = [first, second, { ...first, id: 'c', filmedMs: 3 * day }];
+    suggest(...clips.map((clip): [ReviewClip, 'log', 'send'] => [clip, 'log', 'send']));
+    show.found.sends = [{ project, at: 1 }];
+    const { result } = phone(clips).start();
+    await waitFor(() => expect(result.current.count).toBe(3));
+    act(() => result.current.finish());
+    await waitFor(() => expect(result.current.place).toMatchObject({ saved: { settled: new Set(['a', 'b']) } }));
   });
 
   it('opens no video by itself after the climber answered or saved something', async () => {
@@ -332,7 +347,9 @@ describe('private video review', () => {
     act(() => result.current.finish());
     await waitFor(() => expect(result.current.count).toBe(1));
     act(() => result.current.finish());
-    await waitFor(() => expect(result.current.place).toMatchObject({ screen: 'saved', count: 1 }));
+    await waitFor(() =>
+      expect(result.current.place).toMatchObject({ screen: 'saved', saved: { ids: [expect.any(String)] } }),
+    );
     expect(database.finishReview).toHaveBeenLastCalledWith(['a'], expect.anything());
     expect(success).toHaveBeenCalledTimes(1);
   });

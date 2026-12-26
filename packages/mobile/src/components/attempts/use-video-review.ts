@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { acceptedReadings, groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
+import { mayBeLogged } from '../../lib/attempts/saved-piles';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
 import type { ReviewIntent } from './open-review';
+import type { SavedReview } from './ReviewSaved';
 import { useReviewClips } from './use-review-clips';
 
 type Watching = {
@@ -19,8 +21,7 @@ type Place =
   | { screen: 'list' }
   | Watching
   | { screen: 'choose'; ids: readonly string[]; from: { screen: 'list' } | Watching }
-  // Only descriptors for the covers. The files belong to the archive.
-  | { screen: 'saved'; count: number; covers: readonly ReviewClip[] };
+  | { screen: 'saved'; saved: SavedReview };
 type Edit = Pick<ReviewClip, 'id' | 'project' | 'outcome'>;
 /** How the videos were, and where the climber was looking at them. */
 type Undo = { edits: readonly Edit[]; from: { screen: 'list' } | Watching };
@@ -34,7 +35,7 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
   const { t } = useTranslation('video');
   const inbox = useReviewClips(archive, mode, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
-  const { matches, outcomes, logs, loading, recent } = useReviewMatches(archive, clips, session);
+  const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
   const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);
   const groups = useMemo(
     () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
@@ -231,7 +232,15 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
       filed.forEach(({ id }) => times.current.delete(id));
       setClips((all) => all.filter(({ id }) => !accepted.has(id)));
       setLast(undefined);
-      setPlace({ screen: 'saved', count: filed.length, covers: filed.slice(0, 3) });
+      const settled = filed.flatMap(({ id, filmedMs }) => {
+        const project = accepted.get(id)?.project;
+        return !project || filmedMs === null || mayBeLogged(project, filmedMs, { sends, since }) ? [id] : [];
+      });
+      // Only descriptors for the covers. The files belong to the archive.
+      setPlace({
+        screen: 'saved',
+        saved: { ids: filed.map(({ id }) => id), covers: filed.slice(0, 3), settled: new Set(settled) },
+      });
       hapticSuccess();
     }, failed);
   };

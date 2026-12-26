@@ -757,7 +757,10 @@
     "save": "Salva modifiche",
     "original": "Il video originale resta intatto anche se lo tagli.",
     "importPartial": "Salvati {{saved}} su {{total}}. Controlla gli altri video e lo spazio libero.",
-    "importFailed": "Importazione non riuscita. Controlla lo spazio libero e riprova."
+    "importFailed": "Importazione non riuscita. Controlla lo spazio libero e riprova.",
+    "move": "Cambia blocco",
+    "moved_one": "{{count}} video spostato su {{name}}",
+    "moved_other": "{{count}} video spostati su {{name}}"
   },
   "archiveCompare": {
     "beta": "Confronta con una beta",
@@ -775,7 +778,7 @@
     "keepSelected": "Tieni ripetizioni e tentativi selezionati",
     "keepAll": "Tieni tutto",
     "remove": "Elimina dalla raccolta",
-    "removeBody": "Eliminare definitivamente {{number}} video solo su questo dispositivo ({{size}})? Galleria, video sincronizzati e pubblicazioni restano intatti.",
+    "removeBody": "Eliminare definitivamente {{number}} video ({{size}}) da questo telefono? Di quelli girati in Boardsesh non esiste un’altra copia. Foto, video sincronizzati e pubblicazioni restano intatti.",
     "removeFailed": "Nessun altro video eliminato. Verifica quali sono solo su questo dispositivo.",
     "export": "Esporta originale",
     "exportBody": "L’originale include le parti tagliate e l’audio registrato. Scegli una destinazione privata.",
@@ -834,7 +837,6 @@
     "remove": "Rimuovere questo video?",
     "original": "Viene eliminata la copia in Boardsesh. Le tue foto non si toccano.",
     "suggested": "Suggerito",
-    "saved": "Salvati in I miei tentativi ({{number}})",
     "same": "Usa il blocco precedente",
     "recent": "Blocchi recenti",
     "title": "Video",
@@ -880,6 +882,13 @@
       "saved_one": "{{count}} video salvato di questa session",
       "saved_many": "{{count}} video salvati di questa session",
       "saved_other": "{{count}} video salvati di questa session"
-    }
+    },
+    "saved_one": "{{count}} video salvato su questo telefono",
+    "saved_other": "{{count}} video salvati su questo telefono",
+    "keepOriginals": "Conserva gli originali in Foto. Queste copie non sono nel backup del telefono.",
+    "unlogged_one": "{{count}} ripetizione non è nel tuo diario",
+    "unlogged_other": "{{count}} ripetizioni non sono nel tuo diario",
+    "logSend": "Registra",
+    "openSaved": "Apre i video di questo blocco"
   }
 }

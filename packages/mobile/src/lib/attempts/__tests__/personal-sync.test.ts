@@ -37,6 +37,7 @@ vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
 import { Archive } from '../archive';
+import { moveAttempts } from '../move-attempts';
 import { PersonalSync } from '../personal-sync';
 import { planRemoval, removeConfirmed } from '../cleanup';
 import { parseManifest, manifestName, movieName } from '../manifests';
@@ -460,6 +461,17 @@ describe('Foreground personal storage', () => {
     expect((await catalog.find(clip.id))?.synced).toBe((await catalog.find(clip.id))?.revision);
     expect(remote.has(manifestName(clip.id, prior!.revision))).toBe(true);
     await archive.close();
+  });
+
+  it('takes a corrected climb over from another phone', async () => {
+    const [{ sync, archive }, other] = [await phone(), await phone('second')];
+    await sync.connect();
+    await other.sync.connect();
+    await moveAttempts(archive, [clip.id], { ...clip, climbUuid: 'other', climbName: 'Next door' });
+    await sync.retry();
+    await other.sync.retry();
+    expect(other.sync.status).toBe('current');
+    expect((await other.catalog.byIds([clip.id]))[0]).toMatchObject({ climbUuid: 'other', climbName: 'Next door' });
   });
 
   it('prevents concurrent deletion during an upload and releases a stale picker grant', async () => {

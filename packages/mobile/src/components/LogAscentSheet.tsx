@@ -4,10 +4,17 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
 import type { PresenterGroup } from '../providers/sheet-presentation-provider';
 import { QuickTickBar, type QuickTickBarProps } from './play-drawer/QuickTickBar';
-import { useQuickTickForm, type QuickTickDismissSnapshot } from './play-drawer/use-quick-tick-form';
+import {
+  useQuickTickForm,
+  type QuickTickDismissSnapshot,
+  type QuickTickFormInput,
+} from './play-drawer/use-quick-tick-form';
 import { LogAscentSheetView } from './LogAscentSheetView';
 
-type LogAscentSheetProps = {
+/** What a video already knows about the send it shows. */
+export type FilmedSend = Pick<QuickTickFormInput, 'climbedOn' | 'tries' | 'onLogged'>;
+
+type LogAscentSheetProps = FilmedSend & {
   /** Only set when this host is physically inside another native sheet. */
   presenterGroup?: PresenterGroup;
   parentSheetId?: string;
@@ -80,6 +87,9 @@ function LogAscentSheetContent({
   sessionId,
   consensusGradeName,
   boardLabel,
+  climbedOn,
+  tries,
+  onLogged,
 }: LogAscentSheetProps) {
   // Tracks whether the open tick got saved, so handleClose below can tell a
   // completed save (TickLogged already covers it) apart from a genuine
@@ -126,6 +136,9 @@ function LogAscentSheetContent({
     setIds,
     sessionId,
     consensusGradeName,
+    climbedOn,
+    tries,
+    onLogged,
     onDismiss: handleClose,
     savedRef,
     fieldSnapshotRef,

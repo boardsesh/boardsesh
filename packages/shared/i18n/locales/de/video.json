@@ -757,7 +757,10 @@
     "save": "Änderungen speichern",
     "original": "Beim Kürzen bleibt dein Original erhalten.",
     "importPartial": "{{saved}} von {{total}} gespeichert. Prüfe die übrigen Videos und den freien Speicher.",
-    "importFailed": "Import fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut."
+    "importFailed": "Import fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.",
+    "move": "Boulder ändern",
+    "moved_one": "{{count}} Video zu {{name}} verschoben",
+    "moved_other": "{{count}} Videos zu {{name}} verschoben"
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
@@ -775,7 +778,7 @@
     "keepSelected": "Begehungen und Auswahl behalten",
     "keepAll": "Alle behalten",
     "remove": "Aus der Mediathek löschen",
-    "removeBody": "{{number}} nur lokal gespeicherte Videos ({{size}}) endgültig löschen? Galerie, synchronisierte Videos und Beiträge bleiben erhalten.",
+    "removeBody": "{{number}} Videos ({{size}}) endgültig von diesem Handy löschen? Von Videos, die du in Boardsesh gefilmt hast, gibt es keine andere Kopie. Fotos, synchronisierte Videos und Beiträge bleiben erhalten.",
     "removeFailed": "Keine weiteren Videos gelöscht. Prüfe, welche nur auf diesem Gerät sind.",
     "export": "Original exportieren",
     "exportBody": "Das Original enthält auch weggeschnittene Teile und den aufgenommenen Ton. Wähle ein privates Ziel.",
@@ -834,7 +837,6 @@
     "remove": "Dieses Video entfernen?",
     "original": "Die Kopie in Boardsesh wird gelöscht. Deine Fotos bleiben unberührt.",
     "suggested": "Vorschlag",
-    "saved": "In „Meine Versuche“ gespeichert ({{number}})",
     "same": "Vorherigen Boulder verwenden",
     "recent": "Letzte Boulder",
     "title": "Videos",
@@ -879,6 +881,13 @@
       "more": "Weitere Videos importieren",
       "saved_one": "{{count}} Video aus dieser Session gespeichert",
       "saved_other": "{{count}} Videos aus dieser Session gespeichert"
-    }
+    },
+    "saved_one": "{{count}} Video auf diesem Handy gespeichert",
+    "saved_other": "{{count}} Videos auf diesem Handy gespeichert",
+    "keepOriginals": "Behalte die Originale in Fotos. Diese Kopien fehlen in der Sicherung deines Handys.",
+    "unlogged_one": "{{count}} Begehung fehlt in deinem Routenbuch",
+    "unlogged_other": "{{count}} Begehungen fehlen in deinem Routenbuch",
+    "logSend": "Eintragen",
+    "openSaved": "Öffnet die Videos zu diesem Boulder"
   }
 }
