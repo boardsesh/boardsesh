@@ -11,6 +11,7 @@ import { NO_TOTALS, totalsOf, type ThreadTotals } from '../../../services/hosted
 import { placeKey } from '../shared/social-places';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
+import { logsOfVideos } from './logs';
 
 type Page = {
   limit: number;
@@ -79,6 +80,7 @@ export function describeVideo(
   viewerId: string | null,
   onBoard: BoardOnVideo | undefined,
   { upvotes, viewerLiked, commentCount }: ThreadTotals = NO_TOTALS,
+  logUuid: string | null = null,
 ): ClimbVideo {
   return {
     id: video.id,
@@ -104,6 +106,7 @@ export function describeVideo(
     likeCount: upvotes,
     viewerLiked,
     commentCount,
+    logUuid,
     ...describeRemoval(video),
   };
 }
@@ -119,7 +122,7 @@ export async function videoTotals(videoIds: string[], viewerId: string | null) {
 
 /**
  * The videos in `scope` that this viewer may know about, without the Worker. One query,
- * one more for the boards, and a few for the likes and comments of all of them.
+ * one more each for the boards and the logs, and a few for the likes and comments of all of them.
  */
 export async function listVideos(
   viewerId: string | null,
@@ -135,11 +138,13 @@ export async function listVideos(
     .limit(limit)
     .offset(offset);
   const watchable = rows.flatMap(({ video, isWatchable }) => (isWatchable ? [video.id] : []));
-  const [boards, totals] = await Promise.all([
+  const [boards, totals, logs] = await Promise.all([
     boardsOnVideos(rows, viewerId),
     counted ?? videoTotals(watchable, viewerId),
+    logsOfVideos(rows, viewerId),
   ]);
-  return rows.map((row) =>
-    describeVideo(row, viewerId, boards.get(row.video.id), totals.get(placeKey(onVideo(row.video.id)))),
-  );
+  return rows.map((row) => {
+    const { id } = row.video;
+    return describeVideo(row, viewerId, boards.get(id), totals.get(placeKey(onVideo(id))), logs.get(id));
+  });
 }

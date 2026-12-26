@@ -24,7 +24,7 @@ export function climbVideoLogs({ people }: Pick<ClimbVideoWorld, 'people'>) {
     entityId: string,
     audience: LogAudience,
     entityType: 'tick' | 'beta' = 'tick',
-    ownerId = people.owner,
+    ownerId: string = people.owner,
     publicConsentRevision: number | null = null,
   ) => {
     const change = { ownerId, audience, publicConsentRevision };

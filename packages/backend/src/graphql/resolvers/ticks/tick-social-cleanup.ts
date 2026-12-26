@@ -2,6 +2,13 @@ import { and, eq, inArray } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../../db/after-commit';
 import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue';
+import { purgeDetachedVideo } from '../../../services/hosted-beta/lifecycle';
+import { detachVideos } from '../../../services/hosted-beta/logs';
+import { workThrough } from '../../../services/hosted-beta/work-through';
+import { logger } from '../../../utils/logger';
+import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
+
+type RemovedWithTicks = { detachedBetaLinks: boolean; removedVideoIds: string[] };
 
 /**
  * Removes what other people attached to ticks that are about to be deleted:
@@ -9,6 +16,11 @@ import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue
  * the tick link on beta videos. Run it inside the transaction that deletes the
  * ticks, before the delete. Used by `deleteTick` and by the comp logbook writer
  * when it takes back a tick of its own.
+ *
+ * Climb videos on these ticks stay up on their own unless `isWithVideos` is true. Then
+ * they are detached from their climber too, and `removedVideoIds` are what
+ * `finishTickRemoval` needs once the transaction has committed. The sweep finds any that
+ * a crash leaves behind.
  *
  * Returns whether a beta link lost its tick, so the caller can invalidate the
  * recent-beta cache once the transaction has committed. A video that lost its
@@ -18,10 +30,13 @@ import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue
 export async function deleteTickSocialRows(
   tx: DbTransaction,
   tickUuids: string[],
-): Promise<{ detachedBetaLinks: boolean }> {
+  isWithVideos = false,
+): Promise<RemovedWithTicks> {
   if (tickUuids.length === 0) {
-    return { detachedBetaLinks: false };
+    return { detachedBetaLinks: false, removedVideoIds: [] };
   }
+  // Before the comments: whoever writes on a video holds the video first.
+  const removedVideoIds = await detachVideos(tx, tickUuids, isWithVideos);
   // Comment notifications first: their commentId FK is SET NULL, so they would outlive the comments.
   // The comments are held before that, and in this order, as in `removeComment`.
   const tickComments = await tx
@@ -69,5 +84,15 @@ export async function deleteTickSocialRows(
       climbUuid: dbSchema.boardBetaLinks.climbUuid,
     });
   await enqueueBetaReplan(tx, detachedBetaLinks);
-  return { detachedBetaLinks: detachedBetaLinks.length > 0 };
+  return { detachedBetaLinks: detachedBetaLinks.length > 0, removedVideoIds };
+}
+
+/** What is left to do once the ticks are gone for good. Nobody waits for it. */
+export function finishTickRemoval({ detachedBetaLinks, removedVideoIds }: RemovedWithTicks) {
+  if (detachedBetaLinks) {
+    invalidateRecentBetaLinksCache().catch((err) => {
+      logger.error('[deleteTick] recent-beta-links cache invalidation failed:', err);
+    });
+  }
+  void workThrough(removedVideoIds, purgeDetachedVideo);
 }

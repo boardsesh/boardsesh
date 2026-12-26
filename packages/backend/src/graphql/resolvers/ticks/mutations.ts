@@ -4,6 +4,7 @@ import { eq, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
 import { GraphQLError } from 'graphql';
 import { betaLinkIdentity, type ConnectionContext, type TickStatus } from '@boardsesh/shared-schema';
+import type { MutationDeleteTickArgs } from '@boardsesh/shared-schema/generated';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -28,7 +29,7 @@ import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
 import { describeNewBetaLink, validateAndEnrichBetaLinkInsert, type BetaLinkInsertPlan } from './beta-link-insert';
-import { deleteTickSocialRows } from './tick-social-cleanup';
+import { deleteTickSocialRows, finishTickRemoval } from './tick-social-cleanup';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
 import { insertUserBetaLink } from './insert-beta-link';
 import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
@@ -763,7 +764,7 @@ function distinctTickBoards(ticks: dbSchema.BoardseshTick[]): Array<{ boardId: n
 
 export const tickMutations = {
   /** Delete the owner's logical ascent and remember its upstream IDs atomically. */
-  deleteTick: async (_: unknown, { uuid }: { uuid: string }, ctx: ConnectionContext): Promise<boolean> => {
+  deleteTick: async (_: unknown, { uuid, withVideos }: MutationDeleteTickArgs, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
     const userId = ctx.userId!;
 
@@ -774,7 +775,7 @@ export const tickMutations = {
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
       // Social rows other people attached across the logical ascent go first.
-      const { detachedBetaLinks } = await deleteTickSocialRows(tx, affectedUuids);
+      const removedWithTicks = await deleteTickSocialRows(tx, affectedUuids, withVideos === true);
 
       // The trigger writes one offline tombstone per UUID.
       await tx.delete(dbSchema.boardseshTicks).where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids));
@@ -793,10 +794,10 @@ export const tickMutations = {
         await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
       }
 
-      return { affectedTicks, touchedStatsKeys, detachedBetaLinks };
+      return { affectedTicks, touchedStatsKeys, removedWithTicks };
     });
 
-    const { affectedTicks: deletedTicks, detachedBetaLinks } = mutationResult;
+    const { affectedTicks: deletedTicks, removedWithTicks } = mutationResult;
 
     const targetTick = deletedTicks.find((tick) => tick.uuid === uuid)!;
     logger.info(
@@ -809,11 +810,7 @@ export const tickMutations = {
       }
       queueClimbStatsRecompute(key.boardType, key.climbUuid, key.angle);
     }
-    if (detachedBetaLinks) {
-      invalidateRecentBetaLinksCache().catch((err) => {
-        logger.error('[deleteTick] recent-beta-links cache invalidation failed:', err);
-      });
-    }
+    finishTickRemoval(removedWithTicks);
 
     for (const { boardId, boardType } of distinctTickBoards(deletedTicks)) {
       queueBoardStatsPublish(boardId, boardType);

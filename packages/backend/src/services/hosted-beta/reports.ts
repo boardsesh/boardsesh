@@ -4,6 +4,7 @@ import type { ClimbVideoReportOutcome } from '@boardsesh/shared-schema/generated
 import { transactionWithAfterCommit, type DbTransaction } from '../../db/after-commit';
 import { lockAccounts } from '../lock-accounts';
 import { deleteVideoSocialRows } from './likes';
+import { forgetOwnAudience } from './logs';
 import { sendVideoNotices } from './notices';
 
 /**
@@ -49,6 +50,7 @@ export function forgetVideo(id: string) {
       const waiting = await tx.select({ reporterId: reports.reporterId }).from(reports).where(waitingReports(id));
       await tellReporters(tx, video, waiting, 'GONE');
       await deleteVideoSocialRows(tx, id);
+      await forgetOwnAudience(tx, id);
       await tx.delete(videos).where(eq(videos.id, id));
     }
   });
