@@ -399,6 +399,7 @@
     "profile": "Perfil de {{name}}",
     "deleteTitle": "¿Eliminar este vídeo?",
     "deleteBody": "Se quita de {{climb}} para todo el mundo. Tu reel y tu original se quedan.",
+    "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "takenDown": "Este vídeo se ha retirado.",
     "takenDownBody": "Tu reel y tu original se quedan.",
     "stop": "Dejar de publicar",

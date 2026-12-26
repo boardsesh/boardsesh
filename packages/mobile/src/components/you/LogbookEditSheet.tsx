@@ -42,6 +42,7 @@ import {
   MAXIMUM_CLIMBED_AT_REFRESH_MS,
 } from '../logbook/climbed-at';
 import { useGrades } from '../../lib/graphql/hooks';
+import { videoLogs } from '../../lib/climb-videos/video-logs';
 import { isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { hapticSuccess, hapticError } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
@@ -286,6 +287,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
     deleteTick.mutate(ascent.uuid, {
       onSuccess: () => {
         track(SHARED_EVENTS.LogbookEntryDeleted, { method: 'sheet' });
+        videoLogs.forgetLog(ascent.uuid);
         sheetRef.current?.close();
       },
       onError: () => {

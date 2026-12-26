@@ -29,7 +29,14 @@ vi.mock('@shopify/flash-list', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../SessionsFeedHeader', () => ({ SessionsFeedHeader: () => null }));
 vi.mock('../FeedSectionLabel', () => ({ FeedSectionLabel: () => null }));
-vi.mock('../CommentSheet', () => ({ CommentSheet: () => null }));
+const sheet = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../CommentSheet', () => ({
+  CommentSheet: (props: Record<string, unknown>) => {
+    sheet.props = props;
+    return null;
+  },
+}));
+vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../Card', () => ({ Card: () => null }));
 vi.mock('../../EmptyState', () => ({ EmptyState: () => null }));
@@ -50,8 +57,10 @@ vi.mock('../SessionFeedCard', async () => {
     SessionFeedCard: ({
       session,
       voteSummary,
+      onOpenComments,
     }: {
       session: { socialEntityId: string; upvotes: number };
+      onOpenComments: (entityId: string, entityType: string) => void;
       voteSummary?: { upvotes: number; userVote: number | null };
     }) => {
       const { voted, count, toggle } = useOptimisticVote(
@@ -59,10 +68,17 @@ vi.mock('../SessionFeedCard', async () => {
         voteSummary?.upvotes ?? session.upvotes,
         voteSummary?.userVote ?? null,
       );
+      const open = (entityType: string) => () => onOpenComments(session.socialEntityId, entityType);
       return createElement(
-        'button',
-        { type: 'button', onClick: toggle, 'aria-label': session.socialEntityId, 'aria-pressed': voted },
-        count,
+        'div',
+        null,
+        createElement(
+          'button',
+          { type: 'button', onClick: toggle, 'aria-label': session.socialEntityId, 'aria-pressed': voted },
+          count,
+        ),
+        createElement('button', { onClick: open('tick') }, 'comments on the log'),
+        createElement('button', { onClick: open('session') }, 'comments on the session'),
       );
     },
   };
@@ -106,9 +122,9 @@ const summary = (entityId: string, upvotes: number, userVote: number) => ({
   voteScore: upvotes,
   userVote,
 });
-const tab = () => (
+const tab = (userId = 'me') => (
   <QueryClientProvider client={client}>
-    <SessionsTab userId="me" />
+    <SessionsTab userId={userId} />
   </QueryClientProvider>
 );
 const heart = () => {
@@ -131,6 +147,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   client.clear();
+});
+
+it.each([
+  ['me', 'comments on the log', { entityType: 'tick', isOwnLog: true }],
+  ['me', 'comments on the session', { entityType: 'session', isOwnLog: false }],
+  ['robin', 'comments on the log', { entityType: 'tick', isOwnLog: false }],
+])('the sessions of %s open the %s as theirs to keep tidy, or not', (userId, button, opened) => {
+  render(tab(userId));
+  expect(sheet.props?.isOwnLog).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: button }));
+  expect(sheet.props).toMatchObject({ entityId: 's1', ...opened });
 });
 
 describe('a like on the You feed', () => {

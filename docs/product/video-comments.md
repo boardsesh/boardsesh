@@ -247,10 +247,35 @@ A part of the player, not the native sheet. Why is in
 goes back to half height to show it. Nothing is stored about it (`lib/comments/comment-times.ts`). While the video stands
 still a button **Add 0:07** puts that time in the comment.
 
+### On a log
+
+The comments on a log open in the app's comment sheet, from the player, from the Everyone list and from the menu of a row in
+a Logbook (`LogThreadSheet.tsx`). In that sheet a log has what a video has: replies under a comment, the rules before a first
+comment when the server asks for them, and the same ⋯. It uses the same parts, for a log without a video too. Sessions and playlists have the
+sheet as it was, without replies. A time in a comment is only words there, because a log can have several videos or none.
+
+**The app has one place that joins a log and its videos** (`one-conversation.ts`). Every list and the player's videos
+say which log a video is on (`logUuid`), and `videoLogs` keeps that for whoever is signed in.
+
+- **The videos** read `videoLikes` and `videoCommentCounts`, which have one entry for a log and everything on it.
+- **The lists of logs** have their own copies: the Climbers card and the list behind it, your Logbook card, session
+  cards and the rows of a Logbook. A like is written into all of them at once, and goes back in all of them when it
+  fails. A comment is counted there once the server has it. The open comments of both ends get it as well.
+- **One like at a time**, also when somebody taps the heart on the log while the one on the video is on its way.
+- **A like that failed** goes back, and then the app asks how that log is. Only that one, because a logbook can have
+  many pages loaded. The same when the video came to another log while the like was on its way: nobody on the phone can
+  say which log the answer counted, so the old one goes back and both are asked about (`refreshPlaces`).
+- **A video on no log** passes through with its own numbers. So does one that isn't up, and one whose log the viewer may not
+  know: the server gives no `logUuid` for it, and the app forgets the one it had.
+- **An older server** doesn't know `logUuid`. The app then asks for the same lists without it, and each end has its own
+  numbers, as before.
+- An answer that comes after somebody else signed in teaches the app nothing.
+
 ### When it doesn't send
 
 The text stays in the field, and a line above it says why: the words, comments that are off, an account that was
-stopped, too many at once, no signal, a video or a comment that is gone. For those last two the server has no code, so
+stopped, too many at once, no signal, a video or a comment that is gone. On a log the line about an account that was
+stopped is about the log. For those last two the server has no code, so
 `readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts`, `comment-target.ts` and
 `entity-validation.ts`, which has them for a log, a session, a playlist, a climb, a board and a gym. Tests in
 `climb-video-comments.test.ts` and `comment-refusal-words.test.ts` fail when they don't. For
@@ -269,13 +294,13 @@ The same one for comments on videos, logs, sessions, playlists, climbs, boards a
 | | Who sees it | What it does |
 |---|---|---|
 | Delete | Its author | Asks first. With replies it says that those stay |
-| Remove from your video | Who posted the video, on somebody else's comment | Asks first, and says that the author isn't told |
+| Remove from your video, or your log | Whose video or log it is, on somebody else's comment | Asks first, and says that the author isn't told |
 | Report | Everybody else | Five reasons, see [comment-reports.md](comment-reports.md). It is gone from their sight at once |
 | Block | Everybody else | See [blocking.md](blocking.md) |
 
 ### The number
 
-It follows at once on every screen that has the video, and goes back when the request fails. A list that is refreshed
+It follows at once on every screen that has the video, or [another one on the same log](#on-a-log), and goes back when the request fails. A list that is refreshed
 updates it too, also in a player that is open. `videoCommentCounts` keeps what the lists say: one that was asked for
 before the last answer is older news.
 
@@ -298,7 +323,7 @@ at that comment, on another background. For a reply its thread is open.
   The profile is then under it ([#9242](https://github.com/boardsesh/boardsesh/issues/9242)).
 - **A like** opens its video without the comments, or the climb.
 
-Stories: `video-comments--*`, `video-notices--rows` and `video-notice-settings--*` in the story index of a development
+Stories: `video-comments--*`, `log-thread--*`, `video-notices--rows` and `video-notice-settings--*` in the story index of a development
 build.
 
 ## Where it is
@@ -318,6 +343,8 @@ build.
 | The panel and the button | `packages/mobile/src/components/video-comments/` |
 | The ⋯, sending, one comment, for every kind of comment | `packages/mobile/src/components/comments/`, `packages/mobile/src/lib/comments/` |
 | The number | `packages/mobile/src/lib/climb-videos/video-comment-counts.ts` |
+| One set of likes and comments for a log and its videos | `one-conversation.ts` and `video-logs.ts` in `packages/mobile/src/lib/climb-videos` |
+| The comments on a log | `packages/mobile/src/components/you/CommentSheet.tsx`, `CommentThread.tsx` |
 | What a tap on a notice opens | `packages/mobile/src/components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
 | The same for a push | `packages/mobile/src/notifications/video-comment-push.ts`, `use-open-pushed-video.ts` |
 | Going to the comment | `packages/mobile/src/components/video-comments/use-go-to-comment.ts` |

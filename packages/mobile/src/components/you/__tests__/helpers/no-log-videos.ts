@@ -5,3 +5,5 @@ vi.mock('../../../climb-videos/use-log-extras', () => import('../../../../../tes
 vi.mock('../../../climb-videos/use-log-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../climb-videos/use-row-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../climb-videos/LogVideoThumb', () => import('../../../../../test/log-videos-stub'));
+// And no likes and comments on them either.
+vi.mock('../../use-logbook-social', () => import('../../../../../test/logbook-social-stub'));

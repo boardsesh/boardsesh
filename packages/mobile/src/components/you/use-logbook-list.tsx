@@ -1,15 +1,17 @@
 // What every Logbook list shares, whether it sits in the Profile tab or on the
 // Logbook screen: how a row draws, what a tap on it does (the climb opens
 // playing from this logbook) and the sheets the rows and capsules open (edit,
-// the day-entries chooser, filters).
+// the day-entries chooser, a log's likes and comments, filters).
 
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
+import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
 import { useLogExtras } from '../climb-videos/use-log-extras';
-import { logsOf, useLogPictures } from '../climb-videos/use-log-videos';
+import { useLogPictures } from '../climb-videos/use-log-videos';
+import { logsOf } from '../climb-videos/use-row-logs';
 import { LogbookDayDivider, LogbookWallSubDivider } from './LogbookDayDivider';
 import { LogbookGradeReminder } from './LogbookGradeReminder';
 import { LogbookEditSheet } from './LogbookEditSheet';
@@ -19,6 +21,7 @@ import { LogbookRow } from './LogbookRow';
 import type { LogbookScreenListRow } from './logbook-list-rows';
 import type { LogbookBoardOption } from './use-logbook-board-options';
 import { useLogbookEntryActions } from './use-logbook-entry-actions';
+import { useLogbookSocial } from './use-logbook-social';
 import type { LogbookFeed } from './use-logbook-feed';
 import type { LogbookFilterSurfaces } from './use-logbook-filter-surfaces';
 import type { LogbookFilters } from './use-logbook-filters';
@@ -58,7 +61,9 @@ export function useLogbookList({
   // Asked for here and not in the rows, so a page of them is one request.
   const pictures = useLogPictures(viewerIsOwner);
   const logUuids = useMemo(() => entryRows.flatMap(logsOf), [entryRows]);
-  useLogExtras(logUuids, pictures === 'all');
+  const [{ social: showSocial }] = useLogbookViewOptions();
+  useLogExtras(logUuids, pictures === 'all' || showSocial);
+  const { openSocial, overlay: socialOverlay } = useLogbookSocial(userId);
 
   // Tap → the climb opens playing from this logbook (own and another climber's
   // alike, issue #6665): swipes walk the rows on screen, in their order, and
@@ -85,7 +90,8 @@ export function useLogbookList({
     handleEdit,
     handleDeleteRequest,
     handleOpenActions,
-  } = useLogbookEntryActions({ viewerIsOwner });
+    handleOpenSocial,
+  } = useLogbookEntryActions({ viewerIsOwner, onOpenSocial: openSocial });
 
   const renderItem = useCallback(
     ({ item: row }: { item: LogbookScreenListRow }) => {
@@ -115,10 +121,23 @@ export function useLogbookList({
           canSaveForLater={!viewerIsOwner}
           climberId={userId}
           pictures={pictures}
+          showSocial={showSocial}
+          onOpenSocial={handleOpenSocial}
         />
       );
     },
-    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, userId, viewerIsOwner, fontScale, pictures],
+    [
+      handleActivate,
+      handleOpenActions,
+      handleOpenSocial,
+      handleEdit,
+      handleDeleteRequest,
+      userId,
+      viewerIsOwner,
+      fontScale,
+      pictures,
+      showSocial,
+    ],
   );
 
   const { filters, sort, name } = logbookFilters;
@@ -141,6 +160,7 @@ export function useLogbookList({
           onDismiss={closeChooser}
         />
       ) : null}
+      {socialOverlay}
       {surfaces.filterSheetOpen ? (
         <LogbookFilterSheet
           onDismiss={surfaces.handleCloseFilters}
@@ -170,10 +190,11 @@ export function useLogbookList({
     () => ({
       onActivate: handleActivate,
       onOpenActions: handleOpenActions,
+      onOpenSocial: handleOpenSocial,
       onEdit: viewerIsOwner ? handleEdit : undefined,
       onDeleteRequest: viewerIsOwner ? handleDeleteRequest : undefined,
     }),
-    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, viewerIsOwner],
+    [handleActivate, handleOpenActions, handleOpenSocial, handleEdit, handleDeleteRequest, viewerIsOwner],
   );
 
   const gradeRecovery =

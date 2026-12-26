@@ -399,6 +399,7 @@
     "profile": "Profilo di {{name}}",
     "deleteTitle": "Eliminare questo video?",
     "deleteBody": "Sparisce da {{climb}} per tutti. Il tuo reel e il tuo originale restano.",
+    "deleteBodyLog": "Sparisce da {{climb}} per tutti. La tua salita resta, con i suoi mi piace e i commenti. Il tuo reel e il tuo originale restano.",
     "takenDown": "Questo video è stato rimosso.",
     "takenDownBody": "Il tuo reel e il tuo originale restano.",
     "stop": "Interrompi la pubblicazione",

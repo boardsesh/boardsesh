@@ -11,12 +11,12 @@ import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../lib/video-post/post-views';
 import { postViews, videoPosts } from '../../lib/video-post/video-posts';
-import { repeatsOf } from '../attempts/log-project';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { useHostedOnClimb } from './use-hosted-on-climb';
 import { useLogExtras } from './use-log-extras';
 import { usePostFates } from './use-post-fates';
+import { useRowLogs } from './use-row-logs';
 
 /**
  * Which pictures the rows of a logbook have. `saved`: only the climber's own attempts, for one who can't watch
@@ -36,11 +36,6 @@ export function useLogPictures(viewerIsOwner: boolean): LogPictures {
   return viewerIsOwner ? 'saved' : 'off';
 }
 
-/** The logs behind one row: all of them for "Combine repeats". */
-export const logsOf = (ascent: LogbookGroupUnit): readonly string[] =>
-  repeatsOf(ascent)?.map(({ uuid }) => uuid) ?? [ascent.uuid];
-
-const NO_LOGS: readonly string[] = [];
 const NO_ROWS: readonly ClimbVideo[] = [];
 const never = () => () => {};
 
@@ -95,9 +90,7 @@ export function useLogbookRowVideos(
   ascent: LogbookGroupUnit,
   { isOwn, pictures }: { isOwn: boolean; pictures: LogPictures },
 ): LogVideos | null {
-  // By value: the list builds its groups anew for every page, and an unchanged row must not blink.
-  const key = pictures === 'off' ? '' : logsOf(ascent).join(' ');
-  const logs = useMemo(() => (key === '' ? NO_LOGS : key.split(' ')), [key]);
+  const logs = useRowLogs(ascent, pictures !== 'off');
   const isAsked = pictures === 'all';
   const subscribe = useCallback((listener: () => void) => logExtras.subscribe(logs, listener), [logs]);
   const extras = useStoreList(subscribe, () => (isAsked ? logs.flatMap((uuid) => logExtras.get(uuid) ?? []) : []));

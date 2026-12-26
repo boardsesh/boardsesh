@@ -33,8 +33,8 @@ type LogThreadSheetProps = {
   /** With a parent, called at once: the parent takes both sheets down. Otherwise once this one has closed. */
   onOpenProfile: (userId: string) => void;
   onSignIn: () => void;
-  /** Closes the player, and then goes somewhere else. For a video opened from here. */
-  leaveClimb: (push: () => void) => void;
+  /** Closes the player, and then goes somewhere else. For a video opened from here. Not without a player. */
+  leaveClimb?: (push: () => void) => void;
   /** The parent's way to take both sheets down first. Only with a parent. */
   leaveSheet?: (open: () => void) => void;
 };
@@ -105,6 +105,7 @@ export function LogThreadSheet({
       entityId={shown?.log.uuid ?? null}
       entityType="tick"
       canComment={isAuthenticated}
+      isOwnLog={isOwnLog}
       presenterGroup={nested ? `log-thread:${parentSheetId}` : undefined}
       parentSheetId={parentSheetId}
       header={

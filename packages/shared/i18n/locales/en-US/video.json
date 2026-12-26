@@ -399,6 +399,7 @@
     "profile": "{{name}}’s profile",
     "deleteTitle": "Delete this video?",
     "deleteBody": "It comes off {{climb}} for everyone. Your reel and your original stay.",
+    "deleteBodyLog": "It comes off {{climb}} for everyone. Your log stays, with its likes and comments. Your reel and your original stay.",
     "takenDown": "This video was taken down.",
     "takenDownBody": "Your reel and your original stay.",
     "stop": "Stop posting",

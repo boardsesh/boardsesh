@@ -1,6 +1,13 @@
 import { REQUEST_FOLLOW, type PrivacyRelationship, type PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import { useCallback, useMemo } from 'react';
-import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import {
   VOTE,
   GET_COMMENTS,
@@ -31,6 +38,8 @@ import {
 import { batchVoteSummaryEntityIds, type SocialEntityType } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../client';
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
+import { placesOf, wishLike } from '../../climb-videos/one-conversation';
+import { videoLikes, type VideoLike } from '../../climb-videos/video-likes';
 import { MY_DRAFT_CLIMBS_QUERY_KEY } from '../../my-climbs/my-climbs-drafts';
 import { invalidateAuthorQueries, useToggleAuthorFollow } from './use-followed-authors';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
@@ -265,6 +274,8 @@ type CastVoteInput = VoteMutationVariables['input'] & {
    * the wire. See `castVote`.
    */
   wantVoted?: boolean;
+  /** What the heart showed when they tapped. With this the like of a log also shows on its videos. Not sent either. */
+  from?: VideoLike;
 };
 
 /**
@@ -274,13 +285,35 @@ type CastVoteInput = VoteMutationVariables['input'] & {
  * where the vote ended up, and when that is not what was asked for, the same
  * request once more puts it right.
  */
-async function castVote({ wantVoted, ...input }: CastVoteInput) {
+async function castVote({ wantVoted, from: _from, ...input }: CastVoteInput) {
   const send = async () => (await getHttpClient().request<VoteMutationResponse>(VOTE, { input })).vote;
   const summary = await send();
   if (wantVoted === undefined || (summary.userVote === 1) === wantVoted) {
     return summary;
   }
   return send();
+}
+
+/** A tap on the heart of a log. The one that is lost fails with why, like any other vote. */
+async function castLogLike(client: QueryClient, input: CastVoteInput, wantVoted: boolean, from: VideoLike) {
+  const { entityType, entityId } = input;
+  let answer: VoteMutationResponse['vote'] | null = null;
+  let trouble: unknown = new Error('The like was not saved');
+  const { isLost } = await wishLike(client, input, wantVoted, from, async (wish) => {
+    try {
+      answer = await castVote({ ...input, wantVoted: wish });
+    } catch (error) {
+      trouble = error;
+      throw error;
+    }
+    return { liked: answer.userVote === 1, count: answer.upvotes };
+  });
+  if (isLost) {
+    throw trouble;
+  }
+  const { liked, count: upvotes } = videoLikes.get(entityId) ?? { liked: wantVoted, count: from.count };
+  const downvotes = (answer as VoteMutationResponse['vote'] | null)?.downvotes ?? 0;
+  return { entityType, entityId, upvotes, downvotes, voteScore: upvotes - downvotes, userVote: liked ? 1 : 0 };
 }
 
 /**
@@ -293,8 +326,16 @@ async function castVote({ wantVoted, ...input }: CastVoteInput) {
 export function useVote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: castVote,
+    mutationFn: (input: CastVoteInput) => {
+      const { entityType, wantVoted, from } = input;
+      return entityType === 'tick' && wantVoted !== undefined && from
+        ? castLogLike(queryClient, input, wantVoted, from)
+        : castVote(input);
+    },
     onSuccess: (summary, variables) => {
+      if (variables.from) {
+        return; // Written where it shows already (`wishLike`).
+      }
       patchVoteSummary(queryClient, summary);
       if (variables.entityType === 'tick') {
         patchTickSocial(queryClient, variables.entityId, {
@@ -431,7 +472,7 @@ export function useComments(
   });
 }
 
-/** Add a comment, refreshing the thread and every reply count that shows it. */
+/** Add a comment, refreshing the thread. Whoever sends it counts it as well (`countComments`). */
 export function useAddComment() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -440,12 +481,11 @@ export function useAddComment() {
       return response.addComment;
     },
     onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['comments', variables.entityType, variables.entityId] });
+      for (const { entityType, entityId } of placesOf(variables)) {
+        void queryClient.invalidateQueries({ queryKey: ['comments', entityType, entityId] });
+      }
       void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
       void queryClient.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
-      if (variables.entityType === 'tick') {
-        patchTickSocial(queryClient, variables.entityId, { addedReplies: 1 });
-      }
     },
   });
 }

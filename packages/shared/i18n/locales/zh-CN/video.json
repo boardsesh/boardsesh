@@ -399,6 +399,7 @@
     "profile": "{{name}} 的个人主页",
     "deleteTitle": "删除这段视频？",
     "deleteBody": "所有人都不会再在 {{climb}} 看到它。你的短视频和原视频会保留。",
+    "deleteBodyLog": "所有人都不会再在 {{climb}} 看到它。你的记录会保留，点赞和评论也会保留。你的短视频和原视频也会保留。",
     "takenDown": "这段视频已被移除。",
     "takenDownBody": "你的短视频和原视频会保留。",
     "stop": "停止发布",

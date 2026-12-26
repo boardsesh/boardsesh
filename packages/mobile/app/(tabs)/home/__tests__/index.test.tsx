@@ -129,7 +129,7 @@ vi.mock('../../../../src/components/home/FreshBetaGate', () => ({
 }));
 vi.mock('../../../../src/components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../../src/components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
-vi.mock('../../../../src/components/you/CommentSheet', () => ({ CommentSheet: () => null }));
+vi.mock('../../../../src/components/you/use-feed-thread', () => ({ useFeedThread: () => ({ openThread: vi.fn() }) }));
 vi.mock('../../../../src/components/feed/FeedScopeTitle', () => ({ FeedScopeTitle: () => null }));
 vi.mock('../../../../src/components/feed/HomeTopChrome', () => ({
   TOP_ISLAND_BAND: 56,
