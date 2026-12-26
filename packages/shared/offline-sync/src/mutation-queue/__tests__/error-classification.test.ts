@@ -763,7 +763,6 @@ describe('permanent GraphQL verdicts served over HTTP 200 (issue #5295)', () => 
     expect(Array.from(PERMANENT_GRAPHQL_ERROR_CODES).sort()).toEqual([
       'BAD_REQUEST',
       'BAD_USER_INPUT',
-      'CLIMB_LATER_FULL',
       'CLIMB_NOT_FOUND',
       'FORBIDDEN',
       'GRAPHQL_VALIDATION_FAILED',

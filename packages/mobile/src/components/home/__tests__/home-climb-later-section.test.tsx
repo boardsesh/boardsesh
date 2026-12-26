@@ -118,15 +118,16 @@ const tensionClimb = climbOf(TENSION);
 const moonboardClimb = climbOf(MOONBOARD);
 
 const savedAt = (hour: number) => `2026-12-01T${String(hour).padStart(2, '0')}:00:00.000Z`;
-const saveOf = (climb: Climb, hour: number, angle: number | null = 40, isMirror = false): ClimbLaterSave => ({
+const saveOf = (climb: Climb, hour: number, angle: number | null = 40, isSent = false): ClimbLaterSave => ({
   boardType: climb.boardType ?? '',
   climbUuid: climb.uuid,
   angle,
-  isMirror,
+  isMirror: false,
   savedAt: savedAt(hour),
+  isSent,
 });
 const hold = (...saves: ClimbLaterSave[]) =>
-  act(() => climbLaterStore.replaceAll(saves, climbLaterStore.getWriteStamp(), []));
+  act(() => climbLaterStore.replaceAll(saves, climbLaterStore.getWriteStamp()));
 
 let db: TestSqliteDb;
 async function onPhone(climb: Climb, angle = 40) {
@@ -210,6 +211,11 @@ describe('draws nothing and asks for nothing', () => {
     await expectNoWork();
   });
 
+  it('with every climb on the list sent', async () => {
+    hold(saveOf(homewallClimb, 2, 40, true), saveOf(tensionClimb, 1, 30, true));
+    await expectNoWork();
+  });
+
   it('signed out, and before the saves are read', async () => {
     await expectNoWork();
   });
@@ -222,19 +228,19 @@ describe('draws nothing and asks for nothing', () => {
 });
 
 describe('the rows', () => {
-  it('are the last three saves, each on its board with its angle and mirror, with no request', async () => {
+  it('are the last three saves, each on its board with its angle, with no request', async () => {
     await Promise.all([homewallClimb, otherHomewallClimb, tensionClimb, moonboardClimb].map((climb) => onPhone(climb)));
     hold(
       saveOf(otherHomewallClimb, 1),
       saveOf(moonboardClimb, 2, 25),
-      saveOf(tensionClimb, 4, 30, true),
+      saveOf(tensionClimb, 4, 30),
       saveOf(homewallClimb, 3, 20),
     );
     show();
     await waitFor(() => expect(rows()).toEqual([tensionClimb.uuid, homewallClimb.uuid, moonboardClimb.uuid]));
     const texts = screen.getAllByTestId(/^home-climb-later-(?!all)/).map((row) => row.textContent);
     // Saved at 30, graded at 40: the grade says so. The climber's own board opens at its own 40.
-    expect(texts[0]).toMatch(/^tension \d+ mirrored.+ setAngleMarker\(40\) · [^·]+\nsavedAt\(30\)$/);
+    expect(texts[0]).toMatch(/^tension \d+.+ setAngleMarker\(40\) · [^·]+\nsavedAt\(30\)$/);
     expect(texts[1]).toMatch(new RegExp(`^kilter ${HOMEWALL.board.sizeId}.+ · [^·]+\nsavedAt\\(20\\)$`));
     expect(texts[1]).not.toContain('setAngleMarker');
     expect(texts[2]).toMatch(/^moonboard \d+.+ · [^·]+\nsavedAt\(25\)$/);
@@ -253,17 +259,29 @@ describe('the rows', () => {
     hold(...climbs.map((climb, index) => saveOf(climb, 10 - index)));
     show();
     await waitFor(() => expect(rows()).toHaveLength(3));
-    act(() =>
-      climbLaterStore.noteTick(
-        { boardType: 'kilter', climbUuid: homewallClimb.uuid },
-        { status: 'send', climbedAt: savedAt(20), createdAt: savedAt(20) },
-      ),
-    );
+    act(() => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid: homewallClimb.uuid }, { status: 'send' }));
     // At once: the climbs were read already.
     expect(rows()).toEqual([otherHomewallClimb.uuid, tensionClimb.uuid, moonboardClimb.uuid]);
-    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('mobile.home.sections.climbLater.seeAll');
+    // See all still opens on all four: the sent climb stays on the list.
+    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
     await settle();
     expect(rows()).toHaveLength(3);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it('are only the climbs not sent yet, however new the sent ones are', async () => {
+    const climbs = [homewallClimb, otherHomewallClimb, tensionClimb, moonboardClimb];
+    await Promise.all(climbs.map((climb) => onPhone(climb)));
+    hold(
+      saveOf(homewallClimb, 10, 40, true),
+      saveOf(otherHomewallClimb, 9, 40, true),
+      saveOf(tensionClimb, 8),
+      saveOf(moonboardClimb, 7),
+    );
+    show();
+    await waitFor(() => expect(rows()).toEqual([tensionClimb.uuid, moonboardClimb.uuid]));
+    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
+    await settle();
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
@@ -302,7 +320,7 @@ describe('a climb this phone has no copy of', () => {
   it('comes from the list’s own request', async () => {
     await onPhone(homewallClimb);
     serverLists([tensionClimb, homewallClimb]);
-    hold(saveOf(tensionClimb, 2, 30, true), saveOf(homewallClimb, 1));
+    hold(saveOf(tensionClimb, 2, 30), saveOf(homewallClimb, 1));
     show();
     await waitFor(() => expect(rows()).toEqual([tensionClimb.uuid, homewallClimb.uuid]));
     const [, variables] = mocks.request.mock.calls[0] as [string, { input: GetSmartPlaylistInput }];
@@ -373,15 +391,15 @@ describe('a climb this phone has no copy of', () => {
 });
 
 describe('a tap', () => {
-  it('opens the climb the way it was saved, on its own board, and is counted', async () => {
+  it('opens the climb at the angle it was saved at, on its own board, and is counted', async () => {
     await onPhone(tensionClimb);
-    hold(saveOf(tensionClimb, 1, 30, true));
+    hold(saveOf(tensionClimb, 1, 30));
     show();
     fireEvent.click(await screen.findByTestId(rowId(tensionClimb)));
     const [args, deps] = mocks.openClimb.mock.calls[0];
     expect(args).toMatchObject({
       kind: 'climb',
-      climb: { uuid: tensionClimb.uuid, mirrored: true, angle: 30 },
+      climb: { uuid: tensionClimb.uuid, angle: 30 },
       boardConfig: { boardName: 'tension', layoutId: tensionClimb.layoutId, angle: 30 },
     });
     expect(deps).toEqual({ openPlayDrawer: mocks.openPlayDrawer, router: mocks.router });

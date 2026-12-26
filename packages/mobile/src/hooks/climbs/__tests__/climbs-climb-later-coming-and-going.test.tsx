@@ -25,12 +25,7 @@ const { readClimbLaterShelf } = await import('../../../lib/climb-later/climb-lat
 const { CLIMB_LATER_ANSWER_MS, CLIMB_LATER_LANDING_MS } = await import('../use-climbs-climb-later');
 
 const send = (climbUuid: string) =>
-  act(() =>
-    climbLaterStore.noteTick(
-      { boardType: 'kilter', climbUuid },
-      { status: 'send', climbedAt: new Date().toISOString(), createdAt: null },
-    ),
-  );
+  act(() => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid }, { status: 'send' }));
 
 describe('useClimbsClimbLater, coming and going', () => {
   setUpShelf();
@@ -94,7 +89,7 @@ describe('useClimbsClimbLater, coming and going', () => {
     expect(climbs.shelf.visible).toBe(true);
   });
 
-  describe('when nothing is saved any more', () => {
+  describe('when no unsent climb is saved any more', () => {
     // The list's answer is left as it was: the store alone has to take the shelf down.
     it.each([
       ['sent', () => send('old')],
@@ -117,6 +112,16 @@ describe('useClimbsClimbLater, coming and going', () => {
       send('old');
       setFocus(true);
       expect(climbs.shelf).toMatchObject({ visible: false, fitting: null });
+    });
+
+    it('never comes in, asks for nothing and holds nothing when every climb was sent before', () => {
+      hold(save('old', at(24, 18), { isSent: true }), save('older', at(23, 18), { isSent: true }));
+      const climbs = openClimbs();
+      setFocus(false);
+      setFocus(true);
+      expect(climbs.shelf).toMatchObject({ visible: false, pending: false, fitting: null });
+      expect(climbs.pendings).not.toContain(true);
+      expect(mocks.requested).toEqual([]);
     });
 
     it('does not bring yesterday back at another angle the day after', () => {

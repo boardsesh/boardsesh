@@ -45,10 +45,11 @@ type Documents = {
   '\n  query InstagramBetaScan($input: InstagramBetaScanInput!) {\n    instagramBetaScan(input: $input) {\n      scanned\n      parsed\n      missing {\n        shortcode\n        link\n        climbUuid\n        climbName\n        boardType\n        angle\n      }\n      alreadyLinked {\n        shortcode\n        link\n        climbUuid\n        climbName\n        boardType\n        angle\n      }\n      ambiguous {\n        shortcode\n        link\n        parsedName\n        boardType\n        angle\n        candidates {\n          climbUuid\n          name\n          layoutId\n          setterUsername\n        }\n      }\n      unmatched {\n        shortcode\n        link\n        parsedName\n        reason\n      }\n    }\n  }\n': typeof types.InstagramBetaScanDocument;
   '\n  query BoardseshGrade($boardName: String!, $climbUuid: String!, $angle: Int!) {\n    boardseshGrade(boardName: $boardName, climbUuid: $climbUuid, angle: $angle) {\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n': typeof types.BoardseshGradeDocument;
   '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n': typeof types.BoardseshGradesForAnglesDocument;
-  '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n': typeof types.MyClimbLaterDocument;
+  '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      savedAt\n      isSent\n      savedUuids\n    }\n  }\n': typeof types.MyClimbLaterDocument;
   '\n  mutation AddClimbLater($input: AddClimbLaterInput!) {\n    addClimbLater(input: $input)\n  }\n': typeof types.AddClimbLaterDocument;
   '\n  mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {\n    removeClimbLater(input: $input)\n  }\n': typeof types.RemoveClimbLaterDocument;
-  '\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n': typeof types.ClearClimbLaterDocument;
+  '\n  query ClimbLaterClearPreview {\n    climbLaterClearPreview {\n      climbCount\n      sentCount\n      savedBefore\n    }\n  }\n': typeof types.ClimbLaterClearPreviewDocument;
+  '\n  mutation ClearClimbLaterList($input: ClearClimbLaterListInput!) {\n    clearClimbLaterList(input: $input) {\n      removed {\n        boardType\n        climbUuid\n        savedUuids\n      }\n      confirmAgain\n    }\n  }\n': typeof types.ClearClimbLaterListDocument;
   '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n        upvotes\n        userVote\n        commentCount\n        sharedSends\n      }\n      cursor\n      hasMore\n      climberCount\n    }\n  }\n': typeof types.GetClimbLogsDocument;
   '\n  query GetClimbLogsWithoutSocial($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n': typeof types.GetClimbLogsWithoutSocialDocument;
   '\n  query ClimbStatsForAngles($boardName: String!, $climbUuid: ID!) {\n    climbStatsForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForAnglesDocument;
@@ -106,6 +107,8 @@ type Documents = {
   '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n': typeof types.CreateSessionDocument;
   '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n': typeof types.FavoritesDocument;
   '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n': typeof types.ToggleFavoriteDocument;
+  '\n  mutation AddFavorite($input: AddFavoriteInput!) {\n    addFavorite(input: $input)\n  }\n': typeof types.AddFavoriteDocument;
+  '\n  mutation RemoveFavorite($input: RemoveFavoriteInput!) {\n    removeFavorite(input: $input)\n  }\n': typeof types.RemoveFavoriteDocument;
   '\n  query UserFavoritesCounts {\n    userFavoritesCounts {\n      boardName\n      count\n    }\n  }\n': typeof types.UserFavoritesCountsDocument;
   '\n  query UserActiveBoards {\n    userActiveBoards\n  }\n': typeof types.UserActiveBoardsDocument;
   '\n  query GetUserFavoriteClimbs($input: GetUserFavoriteClimbsInput!) {\n    userFavoriteClimbs(input: $input) {\n      climbs {\n        uuid\n        layoutId\n        setter_username\n        name\n        description\n        frames\n        framesCount\n        framesPace\n        controllerRouteUuid\n        angle\n        ascensionist_count\n        difficulty\n        quality_average\n        stars\n        difficulty_error\n        benchmark_difficulty\n        boardseshDifficulty\n        boardseshConfidence\n        compatibleSizeIds\n        characteristics\n        is_no_match\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetUserFavoriteClimbsDocument;
@@ -364,14 +367,16 @@ const documents: Documents = {
     types.BoardseshGradeDocument,
   '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n':
     types.BoardseshGradesForAnglesDocument,
-  '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n':
+  '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      savedAt\n      isSent\n      savedUuids\n    }\n  }\n':
     types.MyClimbLaterDocument,
   '\n  mutation AddClimbLater($input: AddClimbLaterInput!) {\n    addClimbLater(input: $input)\n  }\n':
     types.AddClimbLaterDocument,
   '\n  mutation RemoveClimbLater($input: RemoveClimbLaterInput!) {\n    removeClimbLater(input: $input)\n  }\n':
     types.RemoveClimbLaterDocument,
-  '\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n':
-    types.ClearClimbLaterDocument,
+  '\n  query ClimbLaterClearPreview {\n    climbLaterClearPreview {\n      climbCount\n      sentCount\n      savedBefore\n    }\n  }\n':
+    types.ClimbLaterClearPreviewDocument,
+  '\n  mutation ClearClimbLaterList($input: ClearClimbLaterListInput!) {\n    clearClimbLaterList(input: $input) {\n      removed {\n        boardType\n        climbUuid\n        savedUuids\n      }\n      confirmAgain\n    }\n  }\n':
+    types.ClearClimbLaterListDocument,
   '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n        upvotes\n        userVote\n        commentCount\n        sharedSends\n      }\n      cursor\n      hasMore\n      climberCount\n    }\n  }\n':
     types.GetClimbLogsDocument,
   '\n  query GetClimbLogsWithoutSocial($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n':
@@ -482,6 +487,10 @@ const documents: Documents = {
     types.FavoritesDocument,
   '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n':
     types.ToggleFavoriteDocument,
+  '\n  mutation AddFavorite($input: AddFavoriteInput!) {\n    addFavorite(input: $input)\n  }\n':
+    types.AddFavoriteDocument,
+  '\n  mutation RemoveFavorite($input: RemoveFavoriteInput!) {\n    removeFavorite(input: $input)\n  }\n':
+    types.RemoveFavoriteDocument,
   '\n  query UserFavoritesCounts {\n    userFavoritesCounts {\n      boardName\n      count\n    }\n  }\n':
     types.UserFavoritesCountsDocument,
   '\n  query UserActiveBoards {\n    userActiveBoards\n  }\n': types.UserActiveBoardsDocument,
@@ -1070,8 +1079,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n',
-): (typeof documents)['\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      isMirror\n      savedAt\n    }\n  }\n'];
+  source: '\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      savedAt\n      isSent\n      savedUuids\n    }\n  }\n',
+): (typeof documents)['\n  query MyClimbLater {\n    myClimbLater {\n      boardType\n      climbUuid\n      angle\n      savedAt\n      isSent\n      savedUuids\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1088,8 +1097,14 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n',
-): (typeof documents)['\n  mutation ClearClimbLater($savedBefore: String!) {\n    clearClimbLater(savedBefore: $savedBefore)\n  }\n'];
+  source: '\n  query ClimbLaterClearPreview {\n    climbLaterClearPreview {\n      climbCount\n      sentCount\n      savedBefore\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbLaterClearPreview {\n    climbLaterClearPreview {\n      climbCount\n      sentCount\n      savedBefore\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ClearClimbLaterList($input: ClearClimbLaterListInput!) {\n    clearClimbLaterList(input: $input) {\n      removed {\n        boardType\n        climbUuid\n        savedUuids\n      }\n      confirmAgain\n    }\n  }\n',
+): (typeof documents)['\n  mutation ClearClimbLaterList($input: ClearClimbLaterListInput!) {\n    clearClimbLaterList(input: $input) {\n      removed {\n        boardType\n        climbUuid\n        savedUuids\n      }\n      confirmAgain\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1432,6 +1447,18 @@ export function graphql(
 export function graphql(
   source: '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n',
 ): (typeof documents)['\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation AddFavorite($input: AddFavoriteInput!) {\n    addFavorite(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation AddFavorite($input: AddFavoriteInput!) {\n    addFavorite(input: $input)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation RemoveFavorite($input: RemoveFavoriteInput!) {\n    removeFavorite(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation RemoveFavorite($input: RemoveFavoriteInput!) {\n    removeFavorite(input: $input)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

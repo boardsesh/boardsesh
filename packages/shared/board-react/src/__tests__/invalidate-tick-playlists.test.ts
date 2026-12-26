@@ -14,11 +14,11 @@ function staleTypesAfter(invalidate: (queryClient: QueryClient) => void): string
 }
 
 describe('the smart lists a tick refreshes', () => {
-  it('includes Climb later when a send is logged, and leaves Liked alone', () => {
+  it('includes Climb later when a send is logged (#6002)', () => {
     expect(staleTypesAfter(invalidateTickPlaylists)).toEqual(['PROJECTS', 'CLIMB_LATER']);
   });
 
-  it('includes Climb later when a send is edited or deleted, which puts the climb back (#6002)', () => {
+  it('includes Climb later when a send is edited or deleted', () => {
     expect(staleTypesAfter(invalidateTickDependents)).toEqual(['PROJECTS', 'CLIMB_LATER']);
   });
 });

@@ -41,6 +41,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'BoardseshGrade',
   'BoardseshGradesForAngles',
   'BrowseProposals',
+  'ClimbLaterClearPreview', // Behind Clear list and Remove sent climbs, two taps into Climb later.
   'ClimbStatsHistory',
   // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
   'ClimbUpdateReceipt',

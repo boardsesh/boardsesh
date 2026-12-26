@@ -99,18 +99,13 @@ export function runLocalWrite(
 // Other items and ticks can still use the database during retry sleeps.
 const toggleWaiters = new WeakMap<OfflineDatabase, Map<string, Array<() => void>>>();
 
-type OrderedToggleTable =
-  | 'user_favorites'
-  | 'user_climb_later'
-  | 'user_follows'
-  | 'setter_follows'
-  | 'user_playlist_pins';
+type OrderedToggleTable = 'user_favorites' | 'user_follows' | 'setter_follows' | 'user_playlist_pins';
 
 /**
  * Taps with the same key run in the order they were made. Two kinds of tap reach
  * past the row they name, and only find out how far inside the transaction:
- * unfollowing a setter also removes a linked user, and taking a climb off Climb
- * later also takes off its duplicates. Each of those kinds shares one key, so a
+ * unfollowing a setter also removes a linked user, and taking a favourite off also
+ * takes off the climb's duplicates. Each of those kinds shares one key, so a
  * retry cannot undo a later tap on another row.
  */
 function toggleOrderKey(table: OrderedToggleTable, identifier: string): string {
@@ -118,7 +113,7 @@ function toggleOrderKey(table: OrderedToggleTable, identifier: string): string {
     case 'setter_follows':
     case 'user_follows':
       return 'authors';
-    case 'user_climb_later':
+    case 'user_favorites':
       return table;
     default:
       return `${table}:${identifier}`;

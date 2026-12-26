@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClimbLaterStore, nameSavesAsTapped, savedAtOfRemoval, type ClimbLaterSave } from '../climb-later-store';
+import { ClimbLaterStore, type ClimbLaterSave } from '../climb-later-store';
 
 const save = (climbUuid: string, minute = 0, boardType = 'kilter'): ClimbLaterSave => ({
   boardType,
@@ -122,25 +122,77 @@ describe('a full read', () => {
 });
 
 describe('sends', () => {
-  const tick = { status: 'send', climbedAt: '2026-12-01T11:00:00.000Z', createdAt: null };
+  const isSent = () => store.getSave(CLIMB)?.isSent ?? false;
 
-  it('take the climb off, and only that one', () => {
-    load(save('one'), save('two'));
-    store.noteTick(CLIMB, tick);
-    expect(store.getSaves().map(({ climbUuid }) => climbUuid)).toEqual(['two']);
+  it('mark the climb and leave it in its place, and only that one', () => {
+    load(save('one', 1), save('two'));
+    const one = vi.fn();
+    const two = vi.fn();
+    store.subscribeToClimb(CLIMB, one);
+    store.subscribeToClimb({ boardType: 'kilter', climbUuid: 'two' }, two);
+    store.noteTick(CLIMB, { status: 'send' });
+
+    expect(store.getSaves()).toEqual([{ ...save('one', 1), isSent: true }, save('two')]);
+    expect([store.getCount(), store.getSentCount()]).toEqual([2, 1]);
+    expect(one).toHaveBeenCalledOnce();
+    expect(two).not.toHaveBeenCalled();
+    // A second send changes nothing.
+    store.noteTick(CLIMB, { status: 'flash' });
+    expect(one).toHaveBeenCalledOnce();
   });
 
-  it('are not undone by a read that began before them', () => {
+  it('are not undone by a read that began before them, and are by one after', () => {
     load(save('one'));
     const startedAt = store.getWriteStamp();
-    store.noteTick(CLIMB, tick);
+    store.noteTick(CLIMB, { status: 'flash' });
+    store.replaceAll([save('one')], startedAt);
+    expect(isSent()).toBe(true);
+    // The send was deleted.
+    load({ ...save('one'), isSent: false });
+    expect(isSent()).toBe(false);
+  });
+
+  it('leave it unmarked for a try, and do not save a climb that is not on the list', () => {
+    load(save('one'));
+    store.noteTick(CLIMB, { status: 'attempt' });
+    expect(isSent()).toBe(false);
+    store.noteTick({ boardType: 'kilter', climbUuid: 'two' }, { status: 'send' });
+    expect(store.getCount()).toBe(1);
+  });
+
+  it('do not take a waiting tap’s right to put the climb back', () => {
+    load(save('one'));
+    const removal = store.beginToggle(CLIMB, undefined);
+    store.noteTick(CLIMB, { status: 'send' });
+    expect(isSaved()).toBe(false);
+    removal.settle(false);
+    expect(isSaved()).toBe(true);
+  });
+});
+
+describe('climbs that are gone from the server', () => {
+  it('leave at once, their duplicates with them, telling the list once', () => {
+    load(save('one'), { ...save('one-old'), canonicalUuid: 'one' }, save('two'), save('three'));
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.dropClimbs([CLIMB, { boardType: 'kilter', climbUuid: 'three' }]);
+    expect(store.getSaves()).toEqual([save('two')]);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it('do not come back with a read that began before', () => {
+    load(save('one'));
+    const startedAt = store.getWriteStamp();
+    store.dropClimbs([CLIMB]);
     store.replaceAll([save('one')], startedAt);
     expect(isSaved()).toBe(false);
   });
 
-  it('leave it on for a try', () => {
+  it('keep one that is being saved again', () => {
     load(save('one'));
-    store.noteTick(CLIMB, { ...tick, status: 'attempt' });
+    store.beginToggle(CLIMB, undefined).settle(true);
+    store.beginToggle(CLIMB, save('one', 5));
+    store.dropClimbs([CLIMB]);
     expect(isSaved()).toBe(true);
   });
 });
@@ -151,11 +203,6 @@ it('ignores a read that began before the account came or came back', () => {
   store.replaceAll([save('one')], startedAt);
   expect(store.getStatus()).toBe('loading');
   expect(isSaved()).toBe(false);
-});
-
-it('removes up to the newest save, and whatever the time when one of them is not known', () => {
-  expect(savedAtOfRemoval([save('one', 1), save('one-old', 9), save('older', 5)])).toBe(save('one', 9).savedAt);
-  expect(savedAtOfRemoval([save('one', 1), { savedAt: '1970-01-02T00:00:00.000Z' }])).toBeUndefined();
 });
 
 it('lists climbs saved in the same moment by board and climb, as the server does, whatever came first', () => {
@@ -174,47 +221,12 @@ it('lists climbs saved in the same moment by board and climb, as the server does
   expect(listed()).toEqual(inOrder);
 });
 
-describe('how many saves are held', () => {
-  const loadWithSent = (saves: ClimbLaterSave[], sent: ClimbLaterSave[]) =>
-    store.replaceAll(saves, store.getWriteStamp(), sent);
-
-  it('counts climbs sent since, and says so when it cannot', () => {
-    expect(store.getHeldCount()).toBeNull();
-    const listener = vi.fn();
-    store.subscribe(listener);
-    loadWithSent([], [save('sent')]);
-    expect([store.getCount(), store.getHeldCount()]).toEqual([0, 1]);
-    expect(listener).toHaveBeenCalledOnce();
-    load();
-    expect(store.getHeldCount()).toBeNull();
-  });
-
-  it('keeps a climb that is sent now, and counts a sent one saved again only once', () => {
-    loadWithSent([save('one')], [save('sent')]);
-    store.noteTick(CLIMB, { status: 'send', climbedAt: '2026-12-02T10:00:00.000Z', createdAt: null });
-    expect([store.getCount(), store.getHeldCount()]).toEqual([0, 2]);
-    store.beginToggle(save('sent'), save('sent', 30)).settle(true);
-    expect([store.getCount(), store.getHeldCount()]).toEqual([1, 2]);
-    store.beginToggle(save('sent'), undefined).settle(true);
-    expect(store.getHeldCount()).toBe(1);
-  });
-
-  it('counts the climbs sent by climb, and none that is still on the list under another id', () => {
-    expect(store.getSentCount()).toBeNull();
-    const duplicate = { ...save('one-old'), canonicalUuid: 'one' };
-    loadWithSent([], [save('one'), duplicate, save('two')]);
-    expect([store.getHeldCount(), store.getSentCount()]).toEqual([3, 2]);
-    loadWithSent([duplicate], [save('one')]);
-    expect([store.getHeldCount(), store.getSentCount()]).toEqual([2, 0]);
-  });
-
-  it('is not put back by a read that began before the tap', () => {
-    loadWithSent([], [save('one')]);
-    const startedAt = store.getWriteStamp();
-    store.beginToggle(CLIMB, save('one', 30)).settle(true);
-    store.replaceAll([], startedAt, [save('one')]);
-    expect([store.getCount(), store.getHeldCount()]).toEqual([1, 1]);
-  });
+it('gives two duplicates saved in the same moment one order, whichever came first', () => {
+  const duplicates = ['one-old', 'one-older'].map((climbUuid) => ({ ...save(climbUuid), canonicalUuid: 'one' }));
+  for (const saves of [duplicates, [...duplicates].reverse()]) {
+    load(...saves);
+    expect(store.getSaves()).toEqual([duplicates[0]]);
+  }
 });
 
 describe('another account', () => {
@@ -282,13 +294,11 @@ describe('a save of a duplicate', () => {
     rows.forEach((listener) => expect(listener).toHaveBeenCalledTimes(2));
   });
 
-  it('comes off for a send on either', () => {
-    const tick = { status: 'send', climbedAt: '2026-12-01T11:00:00.000Z', createdAt: null };
-    for (const climb of [DUPLICATE, CLIMB]) {
-      load(duplicateSave);
-      store.noteTick(climb, tick);
-      expect(store.getSaves()).toEqual([]);
-    }
+  it.each([DUPLICATE, CLIMB])('is marked for a send on $climbUuid', (climb) => {
+    load(duplicateSave, save('one'));
+    store.noteTick(climb, { status: 'send' });
+    expect(store.getSentCount()).toBe(1);
+    expect([store.getSave(DUPLICATE)?.isSent, store.getSave(CLIMB)?.isSent]).toEqual([true, true]);
   });
 
   it('gives one entry when the climb was saved too, the newest save’s', () => {
@@ -338,14 +348,6 @@ describe('a save of a duplicate', () => {
     const again = save('one', 30);
     store.beginToggle(CLIMB, again).settle(true);
     expect(store.getSave(DUPLICATE)).toBe(again);
-  });
-
-  it('keeps the tapped uuid when the server answers with the climb it shows', () => {
-    const answer = [save('one', 5), save('two', 1)];
-    expect(nameSavesAsTapped(answer, [save('one-old', 5), save('two', 1)])).toEqual([duplicateSave, save('two', 1)]);
-    // The climb itself was saved again since: that is another save.
-    expect(nameSavesAsTapped([save('one', 9)], [save('one-old', 5)])).toEqual([save('one', 9)]);
-    expect(nameSavesAsTapped(answer, [])).toEqual(answer);
   });
 });
 

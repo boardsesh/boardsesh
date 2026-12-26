@@ -69,7 +69,6 @@ const USER_DATA_TABLES_TO_CLEAR = [
   'playlists',
   'playlist_climbs',
   'user_favorites',
-  'user_climb_later',
   'user_follows',
   'setter_follows',
   'followed_author_snapshots',

@@ -50,13 +50,13 @@ The defaults are today's Home (Climbing now, then the feed), so nobody's Home ch
 
 ### Climb later
 
-`HomeClimbLaterSection` (#6002), on by default right after Back to your projects: the three climbs saved last, on any board. What the list holds and when a climb leaves it is in [Climb later](../../product/climb-later.md).
+`HomeClimbLaterSection` (#6002), on by default right after Back to your projects: the three climbs saved last that are not sent yet, on any board. What the list holds and what counts as sent is in [Climb later](../../product/climb-later.md).
 
-- Each row is drawn on the climber's own board when the climb goes on it, else on the climb's. The subtitle is grade · board, with "Saved at 30°" on a line of its own. A climb saved mirrored is drawn and opened mirrored.
+- Each row is drawn on the climber's own board when the climb goes on it, else on the climb's. The subtitle is grade · board, with "Saved at 30°" on a line of its own.
 - A tap opens the climb itself in the play drawer: at the board's angle on the climber's own board, at the saved angle on any other. That is the angle the list opens it at too.
 - Climbs Back to your projects shows are left out, while that section is on Home.
-- The section ends in "See all", or "See all 12" when there are more than the rows show.
-- Nothing saved, signed out, or a server without the list: nothing is drawn, read or asked for.
+- The section ends in "See all", or "See all 12" when there are more than the rows show. The number is the whole list's, sent climbs included, as the list opens with those too.
+- Nothing saved, every saved climb sent, signed out, or a server without the list: nothing is drawn, read or asked for.
 - Which climbs are saved comes from the store the save buttons read, so a send or a removal takes a row off at once. Names and holds come from this phone (`['localSavedClimbs']`). Next come the list's cached pages, however old. Only when one of the first three is in neither does Home ask the server, for the first page alone, into the list's own cache entry (`useClimbLaterFirstPage`). It never refetches the pages the climber scrolled through.
 - When the climber's board or its angle changes, the rows on screen stay until the new answers are in, with no signal too. Another account never sees them.
 - While Back to your projects is on Home, the section waits for the logbook read, so no climb shows here and then moves up. It goes ahead when that read fails or the logbook on the phone is not complete.

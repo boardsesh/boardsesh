@@ -45,7 +45,7 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../hooks/use-tell', () => ({ useTell: () => vi.fn() }));
 vi.mock('expo-router', () => ({ useRouter: () => ({}), useNavigationContainerRef: () => ({}) }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
+vi.mock('../../../hooks/favorite-offline-writes', () => ({}));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: vi.fn() }) }));

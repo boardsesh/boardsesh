@@ -6,7 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
-import { ADD_CLIMB_LATER } from '@boardsesh/graphql/operations';
+import { ADD_FAVORITE } from '@boardsesh/graphql/operations';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -75,7 +75,7 @@ vi.mock('../../../hooks/use-screen-reader-enabled', () => ({ useScreenReaderEnab
 vi.mock('../../../hooks/use-tell', () => ({ useTell: () => mocks.tell }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.toast }) }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
+vi.mock('../../../hooks/favorite-offline-writes', () => ({}));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
@@ -173,8 +173,6 @@ const bookmark = () => screen.getByTestId('player-climb-later-beside');
 const tap = () => fireEvent.click(bookmark());
 const line = () => screen.queryByTestId('player-climb-later-line')?.textContent ?? null;
 const SAVED_LINE = 'climbLater.savedTo · climbLater.seeList';
-const FULL = { response: { errors: [{ message: 'full', extensions: { code: 'CLIMB_LATER_FULL' } }] } };
-
 let end: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -209,8 +207,8 @@ describe('a tap on the bookmark', () => {
     expect(mocks.hapticSelection).toHaveBeenCalledOnce();
     expect(mocks.announce).toHaveBeenCalledExactlyOnceWith('climbLater.savedTo');
     await settle();
-    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(ADD_CLIMB_LATER, {
-      input: expect.objectContaining({ boardType: 'kilter', climbUuid: 'crimp', angle: 40, isMirror: true }),
+    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(ADD_FAVORITE, {
+      input: { boardName: 'kilter', climbUuid: 'crimp', angle: 40 },
     });
 
     wait(CLIMB_LATER_LINE_MS - 1);
@@ -309,19 +307,10 @@ describe('a save that is lost', () => {
     expect(mocks.tell).not.toHaveBeenCalled();
   });
 
-  it('gives a full list both lines, and leads there', async () => {
-    loseWith(FULL);
-    render(<Player />);
-    tap();
-    await settle();
-    expect(line()).toBe('climbLater.errors.full · climbLater.seeList');
-    expect(screen.getByTestId('track').textContent).toBe('');
-  });
-
   it.each([
-    ['save', false, FULL, 'climbLater.errors.full'],
-    ['removal', true, new Error('no'), 'climbLater.errors.notRemoved'],
-  ])('names the climb of a lost %s in a dialog once another one is on screen', async (_lost, isSaved, error, words) => {
+    ['save', false, 'climbLater.errors.failed'],
+    ['removal', true, 'climbLater.errors.notRemoved'],
+  ])('names the climb of a lost %s in a dialog once another one is on screen', async (_lost, isSaved, words) => {
     const { rerender } = render(<Player />);
     if (isSaved) {
       tap();
@@ -330,7 +319,7 @@ describe('a save that is lost', () => {
     const fail = failLater();
     tap();
     rerender(<Player climb={SLOPER} />);
-    await fail(error);
+    await fail(new Error('no'));
     expect(line()).toBeNull();
     expect(mocks.tell).toHaveBeenCalledExactlyOnceWith(words, 'Crimp Line');
     expect(mocks.announce).not.toHaveBeenCalledWith(words);

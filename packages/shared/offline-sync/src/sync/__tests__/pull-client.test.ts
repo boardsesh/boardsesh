@@ -40,13 +40,13 @@ type SqlCall = { sql: string; params: unknown[] };
 
 /**
  * The markers an empty cycle stamps, each in its own transaction since #5851:
- * climb-later coverage, deletions coverage and user_data_complete. The counts
+ * deletions coverage and user_data_complete. The counts
  * below add them explicitly rather than hiding them.
  */
-const EMPTY_CYCLE_MARKER_TRANSACTIONS = 3;
+const EMPTY_CYCLE_MARKER_TRANSACTIONS = 2;
 /** A board downloading for the first time adds three: its start stamp, its Started marker, its completion. */
 const PENDING_SCOPE_MARKER_TRANSACTIONS = 3;
-const EMPTY_CYCLE_MARKER_KEYS = new Set(['deletions-coverage', 'checkpoint:climb-later-mode', USER_DATA_COMPLETE_KEY]);
+const EMPTY_CYCLE_MARKER_KEYS = new Set(['deletions-coverage', USER_DATA_COMPLETE_KEY]);
 const isMarkerWrite = ([sql, params]: unknown[]): boolean =>
   String(sql).includes('sync_meta') &&
   Array.isArray(params) &&
@@ -809,7 +809,7 @@ describe('pullSync', () => {
       if (params[0] === USER_DATA_COMPLETE_KEY) {
         return userDataComplete ? { key: USER_DATA_COMPLETE_KEY } : null;
       }
-      return params[0] === 'checkpoint:climb-later-mode' ? { mode: 'read' } : null;
+      return null;
     };
     // The pre-check reads the main connection; the decision and the write happen
     // in the marker's own transaction (#5851).

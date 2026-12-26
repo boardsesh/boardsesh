@@ -1,4 +1,4 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import type {
   ConnectionContext,
   ToggleFavoriteInput,
@@ -10,33 +10,31 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, validateInput } from '../shared/helpers';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
+import { deleteSavedClimb, lockSavedClimbs } from '../climb-later/saved-climbs';
 import {
   ToggleFavoriteInputSchema,
   AddFavoriteInputSchema,
   RemoveFavoriteInputSchema,
 } from '../../../validation/schemas';
 
-// Separate advisory-lock namespace ("FAVS"). The transaction lock serializes
-// one user's writes to one climb across backend instances, even before the
-// database has a unique (user_id, climb_uuid) index. Hash collisions only
-// serialize unrelated favorites; they cannot mix their rows.
-const FAVORITE_LOCK_NAMESPACE = 0x46415653;
-
-async function writeFavorite(
+/**
+ * Every write to `user_favorites`, the store behind Climb later. Taking a climb off
+ * takes every angle and every duplicate of it (`deleteSavedClimb`).
+ */
+export async function writeFavorite(
   userId: string,
   input: AddFavoriteInput,
   operation: 'add' | 'remove' | 'toggle',
 ): Promise<boolean> {
   return db.transaction(async (transaction) => {
-    const lockKey = JSON.stringify([userId, input.climbUuid]);
-    await transaction.execute(sql`SELECT pg_advisory_xact_lock(${FAVORITE_LOCK_NAMESPACE}, hashtext(${lockKey}))`);
+    await lockSavedClimbs(transaction, userId);
     const favoriteKey = and(
       eq(dbSchema.userFavorites.userId, userId),
       eq(dbSchema.userFavorites.climbUuid, input.climbUuid),
     );
 
     if (operation === 'remove') {
-      await transaction.delete(dbSchema.userFavorites).where(favoriteKey);
+      await deleteSavedClimb(transaction, userId, input.climbUuid);
       return false;
     }
 
@@ -47,8 +45,7 @@ async function writeFavorite(
       .limit(1);
     if (existingFavorite) {
       if (operation === 'toggle') {
-        // Remove every old angle variant; a heart belongs to the climb.
-        await transaction.delete(dbSchema.userFavorites).where(favoriteKey);
+        await deleteSavedClimb(transaction, userId, input.climbUuid);
         return false;
       }
       return true;
@@ -88,7 +85,7 @@ async function writeFavorite(
       // An older backend that does not take the lock can still race us while
       // this compatibility release rolls out. Reconcile an insert conflict
       // as the second toggle instead of reporting a heart we did not add.
-      await transaction.delete(dbSchema.userFavorites).where(favoriteKey);
+      await deleteSavedClimb(transaction, userId, input.climbUuid);
       return false;
     }
     return true;

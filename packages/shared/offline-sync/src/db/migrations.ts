@@ -41,7 +41,7 @@ import { ensureMutationQueueDependencies, TICK_FAILURE_TRIGGERS } from '../mutat
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import { ensureOfflineWriteDeliveryJournal } from '../mutation-queue/delivery-journal';
 import { LOCAL_OPINION_VIEWS } from './local-opinion-views';
-import { CLIMB_LATER_TABLE_SQL } from './climb-later-table';
+import { addLateColumns } from './late-columns';
 
 export type Migration = {
   version: number;
@@ -454,20 +454,11 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
     });
   }
 
+  await addLateColumns(db);
   // Additive user cache only. Raising schema_version would lock the previous
   // stable bundle out of its v16 logbook and outbox after an OTA rollback.
   // A rolled-back bundle doesn't know this table, so its normal stamp removal
   // also needs to wipe the cache when accounts change.
-  const hasGroup = "SELECT 1 FROM pragma_table_info('boardsesh_ticks') WHERE name = 'mutation_group_uuid'";
-  if (!(await db.getFirstAsync(hasGroup))) {
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      await applyBusyTimeout(txn);
-      if (!(await txn.getFirstAsync(hasGroup))) {
-        await txn.execAsync('ALTER TABLE boardsesh_ticks ADD COLUMN mutation_group_uuid TEXT');
-        await txn.runAsync("DELETE FROM sync_meta WHERE key = 'checkpoint:boardsesh_ticks'");
-      }
-    });
-  }
   await db.execAsync(`CREATE TABLE IF NOT EXISTS board_climb_ratings (
     user_id TEXT NOT NULL,
     board_type TEXT NOT NULL,
@@ -486,7 +477,6 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
       DELETE FROM board_climb_ratings;
       DELETE FROM sync_meta WHERE key IN ('checkpoint:board_climb_ratings', 'checkpoint:climb-opinions-mode');
     END;
-  ${CLIMB_LATER_TABLE_SQL}
   ${TICK_FAILURE_TRIGGERS}
   ${LOCAL_OPINION_VIEWS}`);
   return classifySchemaVersion(LATEST_SCHEMA_VERSION);

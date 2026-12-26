@@ -103,7 +103,7 @@ export function evaluateDeletionsCoverage(coverageAt: number | null, nowMs: numb
  * cycle that follows re-pulls them from the epoch.
  *
  * WHAT IS DELETED: the rows of every USER_DATA_TABLES entry (ticks, playlists,
- * playlist climbs, favourites, climb later, the three follow tables), each of
+ * playlist climbs, favourites, the three follow tables), each of
  * their `checkpoint:<table>` keys and coverage markers, and the single `checkpoint:deletions` key. Rewinding
  * a checkpoint alone would not do: the delta resolver never re-emits a row the
  * server deleted, so a row that lost its tombstone can only be removed by

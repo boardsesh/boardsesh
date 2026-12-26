@@ -10,6 +10,7 @@ import {
   smartPlaylistCountsSql,
   type LogbookPlaylistType,
 } from '../graphql/resolvers/playlists/queries/smart-playlists';
+import { climbLaterViewSource } from '../graphql/resolvers/climb-later/smart-list';
 import {
   buildPlaylistViewQueries,
   type PlaylistViewSource,
@@ -36,7 +37,7 @@ import { PlaylistClimbViewInputSchema } from '../validation/schemas';
  *
  * The smart playlists' logbook views run through the same builder and get the
  * same gate, over the heaviest logbook in the DB (the heaviest favouriter's for
- * LIKED_CLIMBS), with its first Kilter or Tension board as the active board.
+ * CLIMB_LATER), with its first Kilter or Tension board as the active board.
  * The page query carries its match count as `count(*) OVER ()`, so the gate
  * also checks the window is there and the probes stay probes beneath it.
  *
@@ -202,7 +203,7 @@ if (!EXPLAIN_DB_URL) {
       const [favouriter] = await client<Array<{ user_id: string; likes: number }>>`
         SELECT user_id, count(*)::int AS likes FROM user_favorites GROUP BY user_id ORDER BY count(*) DESC LIMIT 1
       `;
-      // A DB with no hearts at all still plans the LIKED_CLIMBS shape, over nobody's likes.
+      // A DB with no hearts at all still plans the Climb later shape, over nobody's likes.
       favouriterUserId = favouriter?.user_id ?? logbookUserId;
       console.info(
         `[playlist-view-explain] likes: ${favouriter ? `${favouriter.likes} by ${favouriter.user_id}` : 'none'}`,
@@ -224,27 +225,25 @@ if (!EXPLAIN_DB_URL) {
       );
     });
 
-    const logbookCases: Array<[LogbookPlaylistType, PlaylistClimbViewInput]> = [
+    const logbookCases: Array<[LogbookPlaylistType | 'CLIMB_LATER', PlaylistClimbViewInput]> = [
       ['MOST_REPEATED', { sortBy: 'difficulty' }],
       ['PROJECTS', { minGrade: 12, maxGrade: 20, gradeSource: 'BOARDSESH', hideCompleted: true }],
-      ['LIKED_CLIMBS', { sortBy: 'quality', onlyActiveBoard: true }],
+      ['CLIMB_LATER', { sortBy: 'quality', onlyActiveBoard: true }],
       ['FIVE_STARS', { sortBy: 'random', sortSeed: '9', minGrade: 12 }],
     ];
     for (const [type, view] of logbookCases) {
       const label = `${type} ${JSON.stringify(view)}`;
       it(`probes stats and grades by primary key: ${label}`, async () => {
-        const userId = type === 'LIKED_CLIMBS' ? favouriterUserId : logbookUserId;
-        const source = logbookViewSource(
-          type,
-          {
-            userId,
-            activeBoardName: activeBoard.boardType,
-            activeAngle: activeBoard.angle,
-            activeLayoutId: activeBoard.layoutId,
-            activeSizeId: activeBoard.sizeId,
-          },
+        const userId = type === 'CLIMB_LATER' ? favouriterUserId : logbookUserId;
+        const input = {
           userId,
-        );
+          activeBoardName: activeBoard.boardType,
+          activeAngle: activeBoard.angle,
+          activeLayoutId: activeBoard.layoutId,
+          activeSizeId: activeBoard.sizeId,
+        };
+        const source =
+          type === 'CLIMB_LATER' ? climbLaterViewSource(type, userId, input) : logbookViewSource(type, input, userId);
         await assertViewPlans(viewQueries(source, view, userId), label);
       });
     }

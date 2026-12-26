@@ -18,7 +18,7 @@ import { projectKey, type ProjectClimbView } from './use-project-climbs';
 const noop = () => {};
 
 /** A climb saved on a story board, as `useClimbLaterShelf` hands it on. */
-function savedOn(boardKey: string, { savedAngle, opensAt = savedAngle, mirrored = false }: SavedOptions) {
+function savedOn(boardKey: string, { savedAngle, opensAt = savedAngle }: SavedOptions) {
   const { board, climbs } = STORY_BOARDS[boardKey];
   const climb: Climb = {
     ...toQueueClimbs(climbs)[0],
@@ -26,17 +26,16 @@ function savedOn(boardKey: string, { savedAngle, opensAt = savedAngle, mirrored 
     layoutId: board.layoutId,
     angle: opensAt,
     statsAngle: opensAt,
-    ...(mirrored ? { mirrored: true } : {}),
   };
   return { climb, board: { ...board, angle: opensAt }, savedAngle } satisfies ClimbLaterShelfRow;
 }
-type SavedOptions = { savedAngle: number; opensAt?: number; mirrored?: boolean };
+type SavedOptions = { savedAngle: number; opensAt?: number };
 
 /** The climber's Homewall is at 40 and the climb was saved at 25: it opens at 40. */
 const ON_MY_BOARD = savedOn('kilter-homewall-7x10', { savedAngle: 25, opensAt: 40 });
-const MIRRORED_TENSION = savedOn('tension-2-mirror', { savedAngle: 30, mirrored: true });
+const TENSION = savedOn('tension-2-mirror', { savedAngle: 30 });
 const MOONBOARD = savedOn('moonboard-2024', { savedAngle: 40 });
-const THREE = [MIRRORED_TENSION, ON_MY_BOARD, MOONBOARD];
+const THREE = [TENSION, ON_MY_BOARD, MOONBOARD];
 
 const PROJECT_BOARD = STORY_BOARDS['kilter-homewall-7x10'];
 /** Not the climb saved on this board above. */
@@ -120,7 +119,7 @@ const stories: StoryModule = {
     },
     three: {
       ...page,
-      name: 'Three climbs on three boards, one saved mirrored',
+      name: 'Three climbs on three boards',
       render: (controls) => <ClimbLaterStory {...controls} rows={THREE} total={3} onHome />,
     },
     'many-beside-projects': {

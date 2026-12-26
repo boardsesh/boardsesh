@@ -44,7 +44,6 @@ const SHELF_CLIMBS: readonly ClimbLaterShelfClimb[] = SAVED.map((climb) => ({
   uuid: coverClimb(climb.cover).uuid,
   name: climb.name,
   frames: coverClimb(climb.cover).frames,
-  mirrored: false,
   gradeLabel: climb.grade,
   savedAngle: 'savedAngle' in climb ? climb.savedAngle : null,
 }));

@@ -43,9 +43,9 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   //   re-graded climb in the band it just left.
   // ['sessionWorkouts'] — a session's workout blocks (#6903) are tallied from
   //   its ticks on read, so a tick landing, edited or deleted moves them.
-  // ['smartPlaylist', 'CLIMB_LATER'] — a send takes a climb off the list. The
-  //   network read of what is saved (['myClimbLater']) stays out on purpose: a
-  //   tick must not cost a request for the whole list.
+  // ['smartPlaylist', 'CLIMB_LATER'] — the list can be filtered and sorted by the
+  //   climber's own logbook. The network read of what is saved (['myClimbLater'])
+  //   stays out on purpose: a tick must not cost a request for the whole list.
   // ['climbLogs'] — everyone's logs on a climb hold the viewer's own row, so a
   //   queued save changes it once the server has it.
   boardsesh_ticks: [
@@ -97,23 +97,27 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   // ['favoriteStatus'] — the per-climb heart, which must refetch AFTER a queued
   //   favorite lands: the optimistic write at enqueue time can otherwise be
   //   overwritten by a network refetch that raced the drain.
-  // ['smartPlaylist', 'LIKED_CLIMBS'] / ['mySmartPlaylistCounts'] — the Liked
-  //   smart list and its library-card count, which must drop an un-liked climb
-  //   once the toggle lands (otherwise Play drains a fresh list that no longer
-  //   holds the rows on screen, #5304).
+  // ['smartPlaylist', 'CLIMB_LATER'] / ['smartPlaylist', 'LIKED_CLIMBS'] /
+  //   ['mySmartPlaylistCounts'] — the Climb later list, under both its names, and
+  //   its library-card count, which must drop a climb taken off it once the write
+  //   lands (otherwise Play drains a fresh list that no longer holds the rows on
+  //   screen, #5304).
+  // ['localTicks', 'climbLater']: which climbs are saved, read from SQLite. It
+  //   sits under ['localTicks'] because each save says whether the climb was sent,
+  //   so every tick that lands, moves or goes re-reads it with no key of its own.
   user_favorites: [
     ['searchClimbs'],
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
     ['favoriteStatus'],
+    ['localTicks', 'climbLater'],
+    ['smartPlaylist', 'CLIMB_LATER'],
     ['smartPlaylist', 'LIKED_CLIMBS'],
     ['mySmartPlaylistCounts'],
   ],
 
-  // ['localTicks', 'climbLater']: which climbs are saved, read from SQLite. It
-  //   sits under ['localTicks'] because a send takes a climb off, so every tick
-  //   that lands, moves or goes re-reads it with no key of its own.
-  // ['smartPlaylist', 'CLIMB_LATER']: the list itself.
+  // Not pulled any more. An outbox can still hold writes to it from an older
+  // bundle, which the server puts into the climber's favourites.
   user_climb_later: [
     ['localTicks', 'climbLater'],
     ['smartPlaylist', 'CLIMB_LATER'],

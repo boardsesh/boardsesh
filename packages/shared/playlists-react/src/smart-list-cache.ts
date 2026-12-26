@@ -149,34 +149,31 @@ export function restoreClimbToSmartList(queryClient: QueryClient, type: HandKept
 }
 
 /**
- * Shows the list empty at once, after the whole of it was cleared, and forgets
- * the rows removed from it: none of them may come back. The caller invalidates
- * the key as well, so the server has the last word.
+ * Drops many climbs at once from every cached page of the list, and what was kept
+ * of them for a restore: none of them may come back. One edit per cached view,
+ * whatever the number of climbs. The caller invalidates the key as well, so the
+ * server has the last word.
  */
-export function emptySmartList(queryClient: QueryClient, type: HandKeptSmartList): void {
+export function removeClimbsFromSmartList(
+  queryClient: QueryClient,
+  type: HandKeptSmartList,
+  climbUuids: ReadonlySet<string>,
+): void {
   const rowsByClimb = removedRowsFor(queryClient);
-  for (const key of rowsByClimb.keys()) {
-    if (key.startsWith(`${type}:`)) {
-      rowsByClimb.delete(key);
-    }
+  for (const climbUuid of climbUuids) {
+    rowsByClimb.delete(rowKey(type, climbUuid));
   }
   queryClient.setQueriesData<InfiniteData<SmartPlaylistResult>>({ queryKey: smartListKeyPrefix(type) }, (cached) => {
-    const firstPage = cached?.pages[0];
-    if (!firstPage) {
+    if (!cached) {
       return cached;
     }
-    return {
-      pageParams: [0],
-      pages: [
-        {
-          ...firstPage,
-          climbs: [],
-          totalCount: 0,
-          hasMore: false,
-          unfilteredCount: null,
-          meta: { ...firstPage.meta, climbCount: 0 },
-        },
-      ],
-    };
+    const kept = cached.pages.map((page) => page.climbs.filter((climb) => !climbUuids.has(climb.uuid)));
+    const goneCount = cached.pages.reduce((sum, page, index) => sum + page.climbs.length - kept[index].length, 0);
+    return goneCount === 0
+      ? cached
+      : {
+          ...cached,
+          pages: cached.pages.map((page, index) => ({ ...shiftListCounts(page, -goneCount), climbs: kept[index] })),
+        };
   });
 }

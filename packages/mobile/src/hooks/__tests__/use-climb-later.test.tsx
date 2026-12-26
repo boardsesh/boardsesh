@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { climbLaterStore } from '@boardsesh/climb-actions';
 import { enqueue, runMigrations, stampLocalUserId, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { __resetDrainerStateForTests, createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 
@@ -59,72 +59,30 @@ vi.mock('../../offline/offline-write-context', () => ({
     await txn.runAsync(sql, params);
   },
 }));
-vi.mock('../use-offline-mutations', () => ({
-  scheduleDrain: vi.fn(),
-  newEnqueueOutcome: () => ({ result: null }),
-  reportEnqueueOutcome: vi.fn(),
-}));
+vi.mock('../use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 
 import { drainMutationQueue, pullSync } from '../../offline/offline-sync-adapter';
-import { useClimbLater, useClimbLaterHeldCount } from '../use-climb-later';
-import { localClimbLaterQueryKey, myClimbLaterQueryKey, useClimbLaterLoader } from '../use-climb-later-loader';
-import { addClimbLaterLocal } from '../climb-later-offline-writes';
+import { localClimbLaterQueryKey, myClimbLaterQueryKey } from '../../lib/climb-later/climb-later-query-keys';
+import { removeFavoriteLocal } from '../favorite-offline-writes';
+import { useClimbLater } from '../use-climb-later';
+import { useClimbLaterLoader } from '../use-climb-later-loader';
+import { createServer, EARLIER, LATER } from './climb-later-test-server';
 
-const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: true };
-const EARLIER = '2026-12-01T10:00:00.000Z';
-const LATER = '2099-12-01T10:00:00.000Z';
+const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: false };
+/** The same climb as a favourite's write names it, and as `myClimbLater` answers. */
+const FAVORITE = { boardName: 'kilter', climbUuid: 'one', angle: 40 };
+const ENTRY = {
+  boardType: 'kilter',
+  climbUuid: 'one',
+  angle: 40,
+  savedAt: EARLIER,
+  isSent: false,
+  savedUuids: ['one'],
+};
 const UNKNOWN = (field: string) =>
   Object.assign(new Error('rejected'), {
     response: { status: 400, errors: [{ message: `Cannot query field "${field}" on type "Query".` }] },
   });
-
-/** Another phone and this one share it. `known: false` is a server from before Climb later. */
-function createServer({ known = true } = {}) {
-  const saves = new Map<string, ClimbLaterSave>();
-  let ticks: Record<string, unknown>[] = [];
-  let revision = 0;
-  const fetchGraphql = (async (query: string, variables: { input?: ClimbLaterSave } = {}) => {
-    const { input } = variables;
-    if (query.includes('addClimbLater') && input) {
-      const current = saves.get(input.climbUuid);
-      if (!current || input.savedAt > current.savedAt) {
-        saves.set(input.climbUuid, input);
-      }
-      return {};
-    }
-    if (query.includes('removeClimbLater') && input) {
-      if ((saves.get(input.climbUuid)?.savedAt ?? LATER) <= input.savedAt) {
-        saves.delete(input.climbUuid);
-      }
-      return {};
-    }
-    revision += 1;
-    const cursor = { updatedAt: EARLIER, syncSeq: String(revision) };
-    if (query.includes('syncDeletions')) {
-      return { syncDeletions: { deletions: [], cursor, hasMore: false } };
-    }
-    const queryName = /\b(sync[A-Z]\w*)\(/.exec(query.slice(query.indexOf('{')))?.[1] ?? '';
-    if (queryName === 'syncClimbLater' && !known) {
-      throw UNKNOWN('syncClimbLater');
-    }
-    const pages: Record<string, Record<string, unknown>[]> = {
-      syncTicks: ticks,
-      syncClimbLater: [...saves.values()].map((save) => ({
-        board_type: save.boardType,
-        climb_uuid: save.climbUuid,
-        angle: save.angle,
-        is_mirror: save.isMirror,
-        saved_at: save.savedAt,
-        user_id: 'viewer',
-        created_at: save.savedAt,
-        updated_at: save.savedAt,
-        canonical_climb_uuid: save.canonicalUuid ?? null,
-      })),
-    };
-    return { [queryName]: { documents: pages[queryName] ?? [], cursor, hasMore: false } };
-  }) as unknown as GraphQLFetch;
-  return { saves, fetchGraphql, setTicks: (next: Record<string, unknown>[]) => (ticks = next) };
-}
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -138,6 +96,7 @@ const render = (climb: typeof CLIMB | null = CLIMB) =>
     },
     { wrapper },
   );
+const sentCount = () => climbLaterStore.getSentCount();
 const sync = (server: ReturnType<typeof createServer>) =>
   act(async () => {
     await drainMutationQueue(db, client, server.fetchGraphql);
@@ -163,7 +122,7 @@ afterEach(() => {
 });
 
 describe('without a signal', () => {
-  it('saves, takes the climb off when it is sent, and agrees with the server after a sync', async () => {
+  it('saves, marks the climb when it is sent, and agrees with the server after a sync', async () => {
     const server = createServer();
     await pullSync(db, client, server.fetchGraphql);
     const { result } = render();
@@ -172,7 +131,8 @@ describe('without a signal', () => {
     await act(async () => {
       await result.current.toggle('player')?.saved;
     });
-    expect(result.current).toMatchObject({ isSaved: true, savedAngle: 40, isMirror: true });
+    expect(result.current).toMatchObject({ isSaved: true, savedAngle: 40 });
+    expect(sentCount()).toBe(0);
 
     // A send at another angle, written to this phone only.
     const tick = { uuid: 'tick', user_id: 'viewer', board_type: 'kilter', climb_uuid: 'one', angle: 25 };
@@ -182,66 +142,135 @@ describe('without a signal', () => {
       [LATER, LATER],
     );
     await act(() => client.invalidateQueries({ queryKey: ['localTicks', 'climbLater'] }));
-    await waitFor(() => expect(result.current.isSaved).toBe(false));
+    await waitFor(() => expect(sentCount()).toBe(1));
+    expect(result.current.isSaved).toBe(true);
 
     server.setTicks([{ ...tick, status: 'send', climbed_at: LATER, created_at: LATER, updated_at: LATER }]);
     await sync(server);
-    expect(server.saves.has('one')).toBe(true);
-    expect(result.current).toMatchObject({ isReady: true, isSaved: false });
-    // Off the list, and still held: Clear list has something to do.
-    expect(renderHook(() => useClimbLaterHeldCount()).result.current).toBe(1);
+    expect(server.favorites.has('one')).toBe(true);
+    expect(result.current).toMatchObject({ isReady: true, isSaved: true });
+    expect(sentCount()).toBe(1);
     // Not one request for the list, from the first pull to the last.
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
-  it('keeps a save made on another phone when an older removal goes out after it', async () => {
+  it('marks a climb that was sent years ago the moment it is saved', async () => {
+    await pullSync(db, client, createServer().fetchGraphql);
+    await db.runAsync(
+      `INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at)
+       VALUES ('tick', 'viewer', 'kilter', 'one', 40, 'flash', '2019-01-01T00:00:00.000Z')`,
+    );
+    const { result } = render();
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.toggle('player')?.saved;
+    });
+    await waitFor(() => expect(sentCount()).toBe(1));
+  });
+});
+
+describe('two phones', () => {
+  const startSaved = async () => {
     const server = createServer();
-    server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+    server.favorites.set('one', { angle: 20, createdAt: EARLIER });
     await pullSync(db, client, server.fetchGraphql);
     const { result } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
+    return { server, result };
+  };
 
+  it('that both save a climb, at two angles, end with one favourite', async () => {
+    const server = createServer();
+    await pullSync(db, client, server.fetchGraphql);
+    const { result } = render();
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await act(async () => {
+      await result.current.toggle('player')?.saved;
+    });
+    server.favorites.set('one', { angle: 20, createdAt: EARLIER });
+    await sync(server);
+    await sync(server);
+    expect([...server.favorites.values()]).toEqual([{ angle: 20, createdAt: EARLIER }]);
+    expect(await db.getAllAsync('SELECT angle FROM user_favorites')).toEqual([{ angle: 20 }]);
+    await waitFor(() => expect(result.current).toMatchObject({ isSaved: true, savedAngle: 20 }));
+  });
+
+  it('go by the write that reaches the server last: a removal made here with no signal', async () => {
+    const { server, result } = await startSaved();
     await act(async () => {
       await result.current.toggle('list')?.saved;
     });
     expect(result.current.isSaved).toBe(false);
-    server.saves.set('one', { ...CLIMB, angle: 25, savedAt: LATER });
     await sync(server);
+    expect(server.favorites.size).toBe(0);
+    expect(result.current.isSaved).toBe(false);
+  });
 
-    expect(server.saves.get('one')?.savedAt).toBe(LATER);
-    await waitFor(() => expect(result.current).toMatchObject({ isSaved: true, savedAngle: 25 }));
+  it('take a climb off here when it went on the other', async () => {
+    const { server, result } = await startSaved();
+    server.remove('one');
+    await sync(server);
+    await waitFor(() => expect(result.current.isSaved).toBe(false));
   });
 });
 
 describe('before the first pull has finished', () => {
   it('asks the server, and a tick does not ask it again', async () => {
-    mocks.request.mockResolvedValue({ myClimbLater: [{ ...CLIMB, savedAt: EARLIER }] });
+    mocks.request.mockResolvedValue({ myClimbLater: [ENTRY] });
     const { result } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
     expect(mocks.request).toHaveBeenCalledOnce();
 
     await act(() => client.invalidateQueries({ queryKey: ['localTicks'] }));
-    act(() => climbLaterStore.noteTick(CLIMB, { status: 'send', climbedAt: LATER, createdAt: null }));
-    expect(result.current.isSaved).toBe(false);
+    act(() => climbLaterStore.noteTick(CLIMB, { status: 'send' }));
+    expect([result.current.isSaved, sentCount()]).toEqual([true, 1]);
     expect(mocks.request).toHaveBeenCalledOnce();
   });
 
   it('lays the taps still waiting over the answer', async () => {
-    await enqueue(db, 'user_climb_later', 'create', { ...CLIMB, savedAt: EARLIER }, 'tap');
+    await enqueue(db, 'user_favorites', 'create', FAVORITE, 'tap');
     const { result } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
   });
 });
 
-describe('a climb saved under a duplicate’s uuid', () => {
-  // The server answers with the climb it shows, not with the uuid it was sent.
-  const shown = { ...CLIMB, climbUuid: 'canonical', savedAt: EARLIER };
+describe('a tap while the list loads, on a climb that is saved already', () => {
+  const firstSave = { savedAt: EARLIER, angle: 20 };
 
+  it('keeps its first time and angle, from this phone', async () => {
+    const server = createServer();
+    server.favorites.set('one', { angle: 20, createdAt: EARLIER });
+    await pullSync(db, client, server.fetchGraphql);
+    const { result } = render();
+    expect(climbLaterStore.getStatus()).toBe('loading');
+    await act(async () => {
+      expect(await result.current.toggle('player')?.saved).toBe(true);
+    });
+    await waitFor(() => expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining(firstSave)]));
+    await sync(server);
+    expect([...server.favorites.values()]).toEqual([{ angle: 20, createdAt: EARLIER }]);
+    expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining(firstSave)]);
+  });
+
+  it('and where the server has to say', async () => {
+    mocks.offline = false;
+    mocks.request.mockImplementation(async (query: unknown) =>
+      String(query).includes('myClimbLater') ? { myClimbLater: [{ ...ENTRY, angle: 20 }] } : { addFavorite: true },
+    );
+    const { result } = render();
+    expect(climbLaterStore.getStatus()).toBe('loading');
+    await act(async () => {
+      expect(await result.current.toggle('player')?.saved).toBe(true);
+    });
+    await waitFor(() => expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining(firstSave)]));
+  });
+});
+
+describe('a climb saved under a duplicate’s uuid', () => {
   it('comes off with the climb when both were saved, here and on the server', async () => {
     const server = createServer();
-    server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
-    const duplicate = { ...CLIMB, climbUuid: 'one-old', canonicalUuid: 'one', savedAt: '2026-12-01T11:00:00.000Z' };
-    server.saves.set('one-old', duplicate);
+    server.favorites.set('one', { angle: 40, createdAt: EARLIER });
+    server.favorites.set('one-old', { angle: 40, createdAt: LATER, canonical: 'one' });
     await pullSync(db, client, server.fetchGraphql);
     const { result } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
@@ -252,65 +281,84 @@ describe('a climb saved under a duplicate’s uuid', () => {
     expect(climbLaterStore.getSaves()).toEqual([]);
     // A page from before the removal brings neither back, nor does reading SQLite again.
     await act(() => pullSync(db, client, server.fetchGraphql));
-    expect(result.current.isSaved).toBe(false);
     expect(climbLaterStore.getSaves()).toEqual([]);
     await sync(server);
-    expect(server.saves.size).toBe(0);
+    expect(server.favorites.size).toBe(0);
     expect(climbLaterStore.getSaves()).toEqual([]);
   });
 
-  it('still reads as saved on its own row, and comes off there by the time of its save', async () => {
-    await addClimbLaterLocal(db, 'viewer', { ...CLIMB, savedAt: EARLIER });
-    // Delivered: the outbox is empty and only the row says what was tapped.
-    await db.runAsync('DELETE FROM pending_mutations');
+  // The server answers with the climb it shows, and the uuids of the rows it stored.
+  const shown = { ...ENTRY, climbUuid: 'canonical', savedUuids: ['one'] };
+
+  it.each([
+    ['on its own row', CLIMB],
+    ['on the climb the server shows', { ...CLIMB, climbUuid: 'canonical' }],
+  ])('reads as saved %s, and stays off once it was taken off there', async (_where, climb) => {
     mocks.request.mockResolvedValue({ myClimbLater: [shown] });
-    const { result } = render();
+    const { result } = render(climb);
     await waitFor(() => expect(result.current.isSaved).toBe(true));
     expect(climbLaterStore.getSave(shown)?.climbUuid).toBe('one');
 
     await act(async () => {
       await result.current.toggle('player')?.saved;
     });
-    expect(result.current.isSaved).toBe(false);
     expect(climbLaterStore.getSaves()).toEqual([]);
-    const [queued] = await db.getAllAsync<{ operation: string; payload: string }>('SELECT * FROM pending_mutations');
-    expect(queued.operation).toBe('delete');
-    expect(JSON.parse(queued.payload)).toEqual({ boardType: 'kilter', climbUuid: 'one', savedAt: EARLIER });
-
     // The server has not heard of the removal yet and still lists the climb.
     await act(() => client.invalidateQueries({ queryKey: myClimbLaterQueryKey('viewer') }));
     expect(mocks.request).toHaveBeenCalledTimes(2);
     expect(climbLaterStore.getSaves()).toEqual([]);
   });
-
-  it('does so with no local database too, for as long as the app is open', async () => {
-    mocks.offline = false;
-    const { result } = render();
-    await waitFor(() => expect(result.current.isReady).toBe(true));
-    await act(async () => {
-      await result.current.toggle('player')?.saved;
-    });
-    const savedAt = climbLaterStore.getSave(CLIMB)?.savedAt;
-    mocks.request.mockResolvedValue({ myClimbLater: [{ ...shown, savedAt }] });
-    await act(() => client.invalidateQueries({ queryKey: myClimbLaterQueryKey('viewer') }));
-    await waitFor(() => expect(climbLaterStore.getSave(shown)).toBeDefined());
-    expect(result.current.isSaved).toBe(true);
-  });
 });
 
-describe('a server without Climb later', () => {
-  it('never becomes ready, until it is upgraded', async () => {
-    mocks.request.mockRejectedValue(UNKNOWN('myClimbLater'));
-    await pullSync(db, client, createServer({ known: false }).fetchGraphql);
-    const { result } = render();
-    await waitFor(() => expect(climbLaterStore.getStatus()).toBe('unsupported'));
-    expect(result.current.isReady).toBe(false);
-    expect(result.current.toggle('player')).toBeNull();
-    expect(await db.getAllAsync('SELECT * FROM pending_mutations')).toEqual([]);
+describe('a server that is not deployed yet', () => {
+  // It has the favourites, their sync, `addFavorite` and `removeFavorite`, and
+  // nothing that names a duplicate or a list of saves.
+  const oldServer = () => {
+    const server = createServer();
+    const fetchGraphql = (async (query: string, variables: object) => {
+      const answer = (await server.fetchGraphql(query, variables as never)) as Record<string, unknown>;
+      const favorites = answer.syncFavorites as { documents: Record<string, unknown>[] } | undefined;
+      favorites?.documents.forEach((row) => delete row.canonical_climb_uuid);
+      return answer;
+    }) as unknown as GraphQLFetch;
+    return { ...server, fetchGraphql };
+  };
 
-    await sync(createServer());
-    await waitFor(() => expect(result.current.isReady).toBe(true));
+  it('is enough for the whole list on a phone that has pulled: no request it would refuse', async () => {
+    mocks.request.mockRejectedValue(UNKNOWN('myClimbLater'));
+    const server = oldServer();
+    server.favorites.set('one', { angle: 40, createdAt: EARLIER });
+    await pullSync(db, client, server.fetchGraphql);
+    const { result } = render();
+    await waitFor(() => expect(result.current).toMatchObject({ isReady: true, isSaved: true }));
+    await act(async () => {
+      await result.current.toggle('list')?.saved;
+    });
+    await sync(server);
+    expect(server.favorites.size).toBe(0);
+    await act(async () => {
+      await result.current.toggle('list')?.saved;
+    });
+    await sync(server);
+    expect([...server.favorites.keys()]).toEqual(['one']);
+    expect(mocks.request).not.toHaveBeenCalled();
   });
+
+  // The two later fields: a server with the store before favourites answers `myClimbLater` with other climbs.
+  it.each(['myClimbLater', 'isSent', 'savedUuids'])(
+    'offers nothing where only the server can say, until the first pull: no %s',
+    async (field) => {
+      mocks.request.mockRejectedValue(UNKNOWN(field));
+      const { result } = render();
+      await waitFor(() => expect(climbLaterStore.getStatus()).toBe('unsupported'));
+      expect(result.current.isReady).toBe(false);
+      expect(result.current.toggle('player')).toBeNull();
+      expect(await db.getAllAsync('SELECT * FROM pending_mutations')).toEqual([]);
+
+      await sync(createServer());
+      await waitFor(() => expect(result.current.isReady).toBe(true));
+    },
+  );
 
   it('is not what a lost connection looks like: that one keeps loading', async () => {
     mocks.request.mockRejectedValue(new Error('Network request failed'));
@@ -324,12 +372,12 @@ describe('a server without Climb later', () => {
 describe('the account', () => {
   it('leaves nothing on the button after signing out or switching', async () => {
     const server = createServer();
-    server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+    server.favorites.set('one', { angle: 40, createdAt: EARLIER });
     await pullSync(db, client, server.fetchGraphql);
     const { result, rerender } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
 
-    await enqueue(db, 'user_climb_later', 'create', { ...CLIMB, climbUuid: 'waiting', savedAt: EARLIER }, 'tap');
+    await enqueue(db, 'user_favorites', 'create', { ...FAVORITE, climbUuid: 'waiting' }, 'tap');
     mocks.auth = { isAuthenticated: false, isLoading: false };
     rerender();
     expect(result.current).toMatchObject({ isSaved: false, isReady: false });
@@ -347,7 +395,7 @@ describe('the account', () => {
 
 it('reads the list again when the same account comes back', async () => {
   const server = createServer();
-  server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+  server.favorites.set('one', { angle: 40, createdAt: EARLIER });
   await pullSync(db, client, server.fetchGraphql);
   const { result, rerender } = render();
   await waitFor(() => expect(result.current.isSaved).toBe(true));
@@ -355,7 +403,7 @@ it('reads the list again when the same account comes back', async () => {
   // The keychain did not answer for a moment, and the climb was taken off meanwhile.
   mocks.auth = { isAuthenticated: false, isLoading: false };
   rerender();
-  await db.runAsync('DELETE FROM user_climb_later');
+  await removeFavoriteLocal(db, FAVORITE);
   mocks.auth = { isAuthenticated: true, isLoading: false };
   const savedOnReturn = vi.fn();
   const stop = climbLaterStore.subscribe(() => savedOnReturn(climbLaterStore.getSaves().length));
@@ -368,7 +416,7 @@ it('reads the list again when the same account comes back', async () => {
 
 it('asks the server again when the same account comes back without a local list', async () => {
   mocks.offline = false;
-  mocks.request.mockResolvedValue({ myClimbLater: [{ ...CLIMB, savedAt: EARLIER }] });
+  mocks.request.mockResolvedValue({ myClimbLater: [ENTRY] });
   const { result, rerender } = render();
   await waitFor(() => expect(result.current.isSaved).toBe(true));
   mocks.auth = { isAuthenticated: false, isLoading: false };
@@ -383,7 +431,7 @@ it('asks the server again when the same account comes back without a local list'
 
 it('reads the phone again once its database opens, with no signal', async () => {
   const server = createServer();
-  server.saves.set('one', { ...CLIMB, savedAt: EARLIER });
+  server.favorites.set('one', { angle: 40, createdAt: EARLIER });
   await pullSync(db, client, server.fetchGraphql);
   mocks.request.mockRejectedValue(new Error('Network request failed'));
   database.isOpen = false;

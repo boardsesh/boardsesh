@@ -159,7 +159,11 @@ vi.mock('../../../../../src/components/climb-later/use-clear-climb-later', () =>
   useClearClimbLater: () => mocks.onClear,
 }));
 vi.mock('../../../../../src/components/climb-later/ClimbLaterListMenu', () => ({
-  ClimbLaterListMenu: () => createElement('button', null, 'list-menu'),
+  ClimbLaterListMenu: ({ hasSent }: { hasSent: boolean }) =>
+    createElement('button', null, hasSent ? 'list-menu with sent' : 'list-menu'),
+}));
+vi.mock('../../../../../src/components/climb-later/ClimbLaterListBusy', () => ({
+  ClimbLaterListBusy: () => createElement('i', null, 'list-busy'),
 }));
 vi.mock('../../../../../src/components/my-climbs/MyClimbsSegmentBar', () => ({ MyClimbsSegmentBar: () => null }));
 vi.mock('../../../../../src/components/my-climbs/use-my-climbs-drafts', () => ({
@@ -181,7 +185,10 @@ vi.mock('../../../../../src/components/playlist', () => ({
   },
 }));
 
-import { setClimbLaterClearState } from '../../../../../src/lib/climb-later/climb-later-clear-state';
+import {
+  setClimbLaterClearing,
+  setClimbLaterCounting,
+} from '../../../../../src/lib/climb-later/climb-later-clear-state';
 import SmartPlaylistDetail from '../[type]';
 
 const listView = () => mocks.view as PlaylistDetailViewProps;
@@ -190,19 +197,20 @@ const activation = () => mocks.activation as ActivationOptions;
 const climbOn = (boardType: string, layoutId: number, uuid: string, angle: number) =>
   ({ uuid, name: uuid, boardType, layoutId, angle, statsAngle: angle }) as unknown as Climb;
 const HOMEWALL_CLIMB = climbOn('kilter', 8, 'on-my-wall', 40);
-const TENSION_CLIMB = climbOn('tension', 10, 'mirrored', 45);
-const saveOf = (climb: Climb, angle: number, isMirror = false): ClimbLaterSave => ({
+const TENSION_CLIMB = climbOn('tension', 10, 'elsewhere', 45);
+const saveOf = (climb: Climb, angle: number): ClimbLaterSave => ({
   boardType: climb.boardType ?? '',
   climbUuid: climb.uuid,
   angle,
-  isMirror,
+  isMirror: false,
   savedAt: '2026-12-01T10:00:00.000Z',
 });
+const SENT = 'library.smart.climbLater.sent';
 const HOMEWALL_SAVE = saveOf(HOMEWALL_CLIMB, 25);
-const TENSION_SAVE = saveOf(TENSION_CLIMB, 30, true);
+const TENSION_SAVE = saveOf(TENSION_CLIMB, 30);
 
-function holdSaves(saves: ClimbLaterSave[], sent?: ClimbLaterSave[]) {
-  climbLaterStore.replaceAll(saves, climbLaterStore.getWriteStamp(), sent);
+function holdSaves(saves: ClimbLaterSave[]) {
+  climbLaterStore.replaceAll(saves, climbLaterStore.getWriteStamp());
 }
 function listClimbs(climbs: Climb[], notOnPhoneCount?: number) {
   mocks.page = { climbs, totalCount: climbs.length, unfilteredCount: null, notOnPhoneCount };
@@ -218,12 +226,12 @@ beforeEach(() => {
   mocks.takeOff.mockReset();
   mocks.putOn.mockReset();
   mocks.track.mockReset();
-  holdSaves([HOMEWALL_SAVE, TENSION_SAVE], []);
+  holdSaves([HOMEWALL_SAVE, TENSION_SAVE]);
   listClimbs([HOMEWALL_CLIMB, TENSION_CLIMB]);
 });
 afterEach(() => {
   climbLaterStore.reset();
-  setClimbLaterClearState('idle');
+  setClimbLaterClearing(false);
 });
 
 describe('Climb later', () => {
@@ -247,7 +255,7 @@ describe('Climb later', () => {
     const [onMyWall, elsewhere] = listView().climbs;
     expect(onMyWall).toMatchObject({ angle: 40 });
     expect(activation().viewOnlyBoard(onMyWall)).toBeNull();
-    expect(elsewhere).toMatchObject({ angle: 30, statsAngle: 45, mirrored: true });
+    expect(elsewhere).toMatchObject({ angle: 30, statsAngle: 45 });
     expect(activation().viewOnlyBoard(elsewhere)).toMatchObject({ boardName: 'tension', angle: 30 });
     // The same climbs the player walks, or a tap would open the undecorated one.
     expect(activation().allClimbs).toBe(listView().climbs);
@@ -280,7 +288,7 @@ describe('Climb later', () => {
     });
     expect(mocks.request.mock.calls[0][1].input).toMatchObject({ type: 'CLIMB_LATER', boardName: 'tension' });
     // Swiped to, a climb is as it was saved too.
-    expect(page.climbs[0]).toMatchObject({ mirrored: true, angle: 30 });
+    expect(page.climbs[0]).toMatchObject({ angle: 30 });
   });
 });
 
@@ -290,7 +298,7 @@ describe('Remove from Climb later', () => {
     render(<SmartPlaylistDetail />);
     act(() => listView().entryRows!.onRemove(TENSION_CLIMB));
     expect(mocks.takeOff).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ boardType: 'tension', climbUuid: 'mirrored' }),
+      expect.objectContaining({ boardType: 'tension', climbUuid: 'elsewhere' }),
       'list',
       expect.any(Function),
     );
@@ -322,7 +330,7 @@ describe('Remove from Climb later', () => {
 
 describe('an empty Climb later', () => {
   it('says what the list is for, with nothing to clear', () => {
-    holdSaves([], []);
+    holdSaves([]);
     listClimbs([]);
     const { queryByText } = render(<SmartPlaylistDetail />);
     expect(listView().emptyState).toMatchObject({
@@ -332,41 +340,65 @@ describe('an empty Climb later', () => {
     expect(queryByText('list-menu')).toBeNull();
   });
 
-  it('says the climbs were all sent, and still offers Clear list for them', () => {
-    holdSaves([], [HOMEWALL_SAVE]);
-    listClimbs([]);
-    const { getByText } = render(<SmartPlaylistDetail />);
-    expect(listView().emptyState?.title).toBe('library.smart.climbLater.empty.sentTitle');
-    expect(getByText('list-menu')).toBeTruthy();
-  });
-
-  it('says a clear is running and offers no second one, then keeps Clear list when it did not finish', () => {
-    holdSaves([], []);
+  it('says climbs are being taken off while they are, and offers no second clear', () => {
+    holdSaves([]);
     listClimbs([]);
     const { queryByText } = render(<SmartPlaylistDetail />);
-    act(() => setClimbLaterClearState('running'));
+    act(() => setClimbLaterClearing(true));
     expect(listView().emptyState?.title).toBe('library.smart.climbLater.clear.running');
-    act(() => setClimbLaterClearState('unfinished'));
-    expect(listView().emptyState).toMatchObject({
-      title: 'library.smart.climbLater.empty.unfinishedTitle',
-      supporting: 'library.smart.climbLater.clear.unfinished',
-    });
-    expect(queryByText('list-menu')).toBeTruthy();
+    act(() => setClimbLaterClearing(false));
+    expect(listView().emptyState?.title).toBe('library.smart.climbLater.empty.title');
+    expect(queryByText(/list-menu/)).toBeNull();
   });
 
   it('says so above the rows too, which are about to go', () => {
     const { queryByText } = render(<SmartPlaylistDetail />);
     expect(queryByText('list-menu')).toBeTruthy();
-    act(() => setClimbLaterClearState('running'));
+    act(() => setClimbLaterClearing(true));
     expect(queryByText('library.smart.climbLater.clear.running')).toBeTruthy();
     expect(queryByText('list-menu')).toBeNull();
   });
+});
 
-  it('offers Clear list when this phone cannot say what is held', () => {
-    holdSaves([]);
-    listClimbs([]);
-    const { getByText } = render(<SmartPlaylistDetail />);
-    expect(listView().emptyState?.title).toBe('library.smart.climbLater.empty.title');
+it('shows that it works from the tap on, in the header and above the rows, with no menu to tap again', () => {
+  const { queryByText } = render(<SmartPlaylistDetail />);
+  expect(queryByText('list-busy')).toBeNull();
+  act(() => setClimbLaterCounting(true));
+  expect(queryByText('library.smart.climbLater.clear.counting')).toBeTruthy();
+  expect(queryByText('list-busy')).toBeTruthy();
+  expect(queryByText('list-menu')).toBeNull();
+  act(() => setClimbLaterCounting(false));
+  expect(queryByText('list-menu')).toBeTruthy();
+});
+
+describe('a climb the climber has sent', () => {
+  const send = (climb: Climb) =>
+    act(() =>
+      climbLaterStore.noteTick({ boardType: climb.boardType ?? '', climbUuid: climb.uuid }, { status: 'flash' }),
+    );
+
+  it('keeps its row and its place, and says it is sent first', () => {
+    render(<SmartPlaylistDetail />);
+    const uuids = () => listView().climbs.map(({ uuid }) => uuid);
+    const before = uuids();
+    const tension = { ...HOMEWALL, boardName: 'tension', angle: 30 };
+    send(HOMEWALL_CLIMB);
+    send(TENSION_CLIMB);
+    const { detailText } = listView().entryRows!;
+    expect(detailText(HOMEWALL_CLIMB, { board: { ...HOMEWALL, angle: 25 }, fits: true })).toBe(SENT);
+    expect(detailText(TENSION_CLIMB, { board: tension, fits: false })).toBe(
+      `${SENT} · board:tension · library.smart.climbLater.savedAt(30)`,
+    );
+    expect(uuids()).toEqual(before);
+  });
+
+  it('brings Remove sent climbs into the menu, and leaves with it', () => {
+    const { getByText, queryByText } = render(<SmartPlaylistDetail />);
+    expect(getByText('list-menu')).toBeTruthy();
+    send(HOMEWALL_CLIMB);
+    expect(getByText('list-menu with sent')).toBeTruthy();
+    act(() => climbLaterStore.dropClimbs([{ boardType: 'kilter', climbUuid: HOMEWALL_CLIMB.uuid }]));
+    expect(queryByText('list-menu with sent')).toBeNull();
     expect(getByText('list-menu')).toBeTruthy();
   });
 });
