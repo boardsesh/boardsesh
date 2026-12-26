@@ -36,9 +36,11 @@ export type {
 
 /**
  * Every field is sent, also one without a value: the same post again has to be the same input. The board is
- * no part of that, and goes along only when there is one.
+ * no part of that, and goes along only when there is one. The log is no part of it either, and isn't sent yet.
  */
-export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid'>> & { boardUuid?: string };
+export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
+  boardUuid?: string;
+};
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo>;
