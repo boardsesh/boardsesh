@@ -4,12 +4,13 @@ import { boardClimbs, boardClimbStats, hostedBetaVideos as videos, userProfiles,
 import type { ClimbVideo, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { openableClimbCondition } from '../../../services/hosted-beta/admission';
-import { videoLikeFields } from '../../../services/hosted-beta/likes';
+import { onVideo, threadsOf } from '../../../services/hosted-beta/log-thread';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { describeRemoval } from '../../../services/hosted-beta/take-down';
+import { NO_TOTALS, totalsOf, type ThreadTotals } from '../../../services/hosted-beta/thread-totals';
+import { placeKey } from '../shared/social-places';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
-import { countVideoComments } from './comments';
 
 type Page = { limit: number; offset?: number; hasPosters?: boolean };
 
@@ -36,7 +37,6 @@ export function selectVideos(isWatchable: SQL<boolean>, viewerId: string | null,
         layoutId: boardClimbs.layoutId,
         difficulty: consensusDifficultyExpr,
         climber: accountFields,
-        ...videoLikeFields(viewerId),
       })
       .from(videos)
       .innerJoin(users, eq(users.id, videos.userId))
@@ -69,10 +69,10 @@ export const describeClimber = ({ id, name, image, displayName, avatarUrl }: Nam
 
 /** Also says why a video is hidden. Only its climber and the admins' queue ever get to a row like that. */
 export function describeVideo(
-  { video, isWatchable, climbName, layoutId, difficulty, climber, likeCount, viewerLiked }: VideoRow,
+  { video, isWatchable, climbName, layoutId, difficulty, climber }: VideoRow,
   viewerId: string | null,
   onBoard: BoardOnVideo | undefined,
-  commentCount = 0,
+  { upvotes, viewerLiked, commentCount }: ThreadTotals = NO_TOTALS,
 ): ClimbVideo {
   return {
     id: video.id,
@@ -95,7 +95,7 @@ export function describeVideo(
     posterUrl: isWatchable ? signPlayback(video).smallPosterUrl : null,
     board: onBoard?.board ?? null,
     namesLostBoard: onBoard?.namesLostBoard ?? false,
-    likeCount,
+    likeCount: upvotes,
     viewerLiked,
     commentCount,
     ...describeRemoval(video),
@@ -103,8 +103,17 @@ export function describeVideo(
 }
 
 /**
+ * The likes and comments of these videos for this viewer, by `placeKey`, with those of the
+ * logs they are on. A video whose thread is closed isn't in it: a hidden one, for its own
+ * climber too.
+ */
+export async function videoTotals(videoIds: string[], viewerId: string | null) {
+  return totalsOf(await threadsOf(videoIds.map(onVideo), viewerId), viewerId);
+}
+
+/**
  * The videos in `scope` that this viewer may know about, without the Worker. One query,
- * and one more for the boards and one for the comments.
+ * one more for the boards, and a few for the likes and comments of all of them.
  */
 export async function listVideos(
   viewerId: string | null,
@@ -119,9 +128,9 @@ export async function listVideos(
     .orderBy(sql`${videos.status} = 'READY'`, desc(videos.postedAt), desc(videos.id))
     .limit(limit)
     .offset(offset);
-  const [boards, commentCounts] = await Promise.all([
-    boardsOnVideos(rows, viewerId),
-    countVideoComments(rows, viewerId),
-  ]);
-  return rows.map((row) => describeVideo(row, viewerId, boards.get(row.video.id), commentCounts.get(row.video.id)));
+  const watchable = rows.flatMap(({ video, isWatchable }) => (isWatchable ? [video.id] : []));
+  const [boards, totals] = await Promise.all([boardsOnVideos(rows, viewerId), videoTotals(watchable, viewerId)]);
+  return rows.map((row) =>
+    describeVideo(row, viewerId, boards.get(row.video.id), totals.get(placeKey(onVideo(row.video.id)))),
+  );
 }

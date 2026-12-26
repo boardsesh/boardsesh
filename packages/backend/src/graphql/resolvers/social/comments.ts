@@ -10,73 +10,34 @@ import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/h
 import {
   AddCommentInputSchema,
   UpdateCommentInputSchema,
-  CommentsInputSchema,
   GlobalCommentFeedInputSchema,
 } from '../../../validation/schemas';
 import { logger } from '../../../utils/logger';
 import { encodeOffsetCursor, decodeOffsetCursor } from '../../../utils/feed-cursor';
 import { sprayClimbVisibilityCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
-import { readableSocialEntityIds } from './entity-read-access';
 import { GraphQLError } from 'graphql';
 import { validateEntityExists } from './entity-validation';
+import { commentThread, mapCommentRow, type CommentRow } from './comment-thread';
 import { requireAllowedWords } from '../../../services/comment-filter';
 import { withoutQueryValues } from '../../../utils/query-errors';
 import { removeComment } from './comment-removal';
-import { holdCommentTarget, isThreadOpen, requireCommenting, requireRoomForReply } from './comment-target';
+import {
+  holdCommentTarget,
+  isThreadOpen,
+  placeForComment,
+  requireCommenting,
+  requireRoomForReply,
+} from './comment-target';
 import { publishSocialEvent } from '../../../events/index';
 import { pubsub } from '../../../pubsub/index';
 import crypto from 'crypto';
 import { canReadSocialEntity, socialEntityPrivacyCondition, commentPrivacyCondition } from '../shared/activity-privacy';
-
-type CommentRow = {
-  id: number;
-  uuid: string;
-  userId: string;
-  entityType: string;
-  entityId: string;
-  parentCommentId: number | null;
-  body: string;
-  createdAt: Date;
-  updatedAt: Date;
-  deletedAt: Date | null;
-  userName: string | null;
-  userImage: string | null;
-  displayName: string | null;
-  avatarUrl: string | null;
-  parentUuid: string | null;
-  replyCount: number;
-  upvotes: number;
-  downvotes: number;
-  userVote: number | null;
-};
 
 /** Author-only edits and removals, including receipt reauthorization, share this rule. */
 export function requireCommentAuthor(comment: { userId: string }, userId: string, action: 'edit' | 'delete'): void {
   if (comment.userId !== userId) {
     throw new GraphQLError(`You can only ${action} your own comments`, { extensions: { code: 'FORBIDDEN' } });
   }
-}
-
-function mapCommentRow(row: CommentRow) {
-  const isDeleted = row.deletedAt !== null;
-  return {
-    uuid: row.uuid,
-    userId: row.userId,
-    userDisplayName: row.displayName || row.userName || undefined,
-    userAvatarUrl: row.avatarUrl || row.userImage || undefined,
-    entityType: row.entityType,
-    entityId: row.entityId,
-    parentCommentUuid: row.parentUuid || null,
-    body: isDeleted ? null : row.body,
-    isDeleted,
-    replyCount: Number(row.replyCount || 0),
-    upvotes: Number(row.upvotes || 0),
-    downvotes: Number(row.downvotes || 0),
-    voteScore: Number(row.upvotes || 0) - Number(row.downvotes || 0),
-    userVote: Number(row.userVote || 0),
-    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
-    updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
-  };
 }
 
 /**
@@ -99,152 +60,7 @@ async function getCommentVoteCounts(commentUuid: string) {
 }
 
 export const socialCommentQueries = {
-  comments: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
-    const validated = validateInput(CommentsInputSchema, input, 'input');
-    const { entityType, entityId, parentCommentUuid, sortBy, limit, offset } = validated;
-
-    const authenticatedUserId = ctx.isAuthenticated ? ctx.userId : null;
-
-    if (!(await canReadSocialEntity(entityType, entityId, authenticatedUserId))) {
-      return { comments: [], totalCount: 0, hasMore: false };
-    }
-    // Holding a thread UUID does not grant access to the wall behind it.
-    if (!(await readableSocialEntityIds(entityType, [entityId], authenticatedUserId)).has(entityId)) {
-      return { comments: [], totalCount: 0, hasMore: false };
-    }
-
-    // Every statement below reads comments on this one item, so the reply-author
-    // walk starts from the viewer's comments on it alone.
-    const item = { entityType, entityId };
-    if (!(await isThreadOpen(ctx, item))) {
-      return { comments: [], totalCount: 0, hasMore: false };
-    }
-
-    // If parentCommentUuid is provided, resolve to internal ID for filtering replies
-    let parentCommentFilter: ReturnType<typeof sql>;
-    let resolvedParentId: number | null = null;
-    if (parentCommentUuid) {
-      const [parentComment] = await db
-        .select({ id: dbSchema.comments.id })
-        .from(dbSchema.comments)
-        .where(
-          and(
-            eq(dbSchema.comments.uuid, parentCommentUuid),
-            commentPrivacyCondition(ctx?.userId, dbSchema.comments, item),
-          ),
-        )
-        .limit(1);
-
-      if (!parentComment) {
-        return { comments: [], totalCount: 0, hasMore: false };
-      }
-
-      resolvedParentId = parentComment.id;
-      parentCommentFilter = sql`c."parent_comment_id" = ${resolvedParentId}`;
-    } else {
-      parentCommentFilter = sql`c."parent_comment_id" IS NULL`;
-    }
-
-    // Build ORDER BY based on sortBy — uses vote_counts columns instead of LATERAL subqueries
-    let orderByClause: ReturnType<typeof sql>;
-    switch (sortBy) {
-      case 'top':
-        orderByClause = sql`COALESCE(vc."score", 0) DESC, c."created_at" DESC`;
-        break;
-      case 'controversial':
-        orderByClause = sql`
-          CASE WHEN COALESCE(vc."upvotes", 0) + COALESCE(vc."downvotes", 0) = 0 THEN 0
-          ELSE POWER(COALESCE(vc."upvotes", 0) + COALESCE(vc."downvotes", 0),
-            LEAST(COALESCE(vc."upvotes", 0)::float, COALESCE(vc."downvotes", 0)::float) /
-            GREATEST(COALESCE(vc."upvotes", 0)::float, COALESCE(vc."downvotes", 0)::float, 1)
-          ) END DESC, c."created_at" DESC`;
-        break;
-      case 'hot':
-        orderByClause = sql`
-          SIGN(COALESCE(vc."score", 0)) *
-          LN(GREATEST(ABS(COALESCE(vc."score", 0)), 1)) +
-          EXTRACT(EPOCH FROM c."created_at") / 45000 DESC`;
-        break;
-      default: // 'new'
-        orderByClause = sql`c."created_at" DESC`;
-    }
-
-    // Total count query — reuse resolvedParentId to avoid duplicate lookup
-    const countResult = await db
-      .select({ count: count() })
-      .from(dbSchema.comments)
-      .where(
-        and(
-          eq(dbSchema.comments.entityType, entityType),
-          eq(dbSchema.comments.entityId, entityId),
-          commentPrivacyCondition(authenticatedUserId, dbSchema.comments, item),
-          resolvedParentId !== null
-            ? eq(dbSchema.comments.parentCommentId, resolvedParentId)
-            : isNull(dbSchema.comments.parentCommentId),
-        ),
-      );
-    const totalCount = Number(countResult[0]?.count || 0);
-
-    // Main query — LEFT JOIN vote_counts instead of LATERAL JOIN subqueries
-    const rawRows = await executeRows<CommentRow>(
-      db,
-      sql`
-      SELECT
-        c."id",
-        c."uuid",
-        c."user_id" as "userId",
-        c."entity_type" as "entityType",
-        c."entity_id" as "entityId",
-        c."parent_comment_id" as "parentCommentId",
-        c."body",
-        c."created_at" as "createdAt",
-        c."updated_at" as "updatedAt",
-        c."deleted_at" as "deletedAt",
-        u."name" as "userName",
-        u."image" as "userImage",
-        up."display_name" as "displayName",
-        up."avatar_url" as "avatarUrl",
-        parent_c."uuid" as "parentUuid",
-        COALESCE(reply_cnt.cnt, 0) as "replyCount",
-        COALESCE(vc."upvotes", 0) as "upvotes",
-        COALESCE(vc."downvotes", 0) as "downvotes",
-        ${authenticatedUserId ? sql`COALESCE(my_vote."value", 0)` : sql`0`} as "userVote"
-      FROM "comments" c
-      INNER JOIN "users" u ON c."user_id" = u."id"
-      LEFT JOIN "user_profiles" up ON c."user_id" = up."user_id"
-      LEFT JOIN "comments" parent_c ON c."parent_comment_id" = parent_c."id"
-      LEFT JOIN (
-        SELECT r."parent_comment_id", COUNT(*) as cnt
-        FROM "comments" r
-        WHERE r."parent_comment_id" IS NOT NULL AND r."deleted_at" IS NULL
-          AND ${commentPrivacyCondition(authenticatedUserId, { uuid: sql`r."uuid"`, userId: sql`r."user_id"`, parentCommentId: sql`r."parent_comment_id"`, entityType: sql`r."entity_type"`, entityId: sql`r."entity_id"` }, item)}
-          AND r."entity_type" = ${entityType} AND r."entity_id" = ${entityId}
-        GROUP BY r."parent_comment_id"
-      ) reply_cnt ON reply_cnt."parent_comment_id" = c."id"
-      LEFT JOIN "vote_counts" vc ON vc."entity_type" = 'comment' AND vc."entity_id" = c."uuid"
-      ${
-        authenticatedUserId
-          ? sql`LEFT JOIN "votes" my_vote ON my_vote."entity_type" = 'comment' AND my_vote."entity_id" = c."uuid" AND my_vote."user_id" = ${authenticatedUserId}`
-          : sql``
-      }
-      WHERE c."entity_type" = ${entityType}
-        AND c."entity_id" = ${entityId}
-        AND ${parentCommentFilter}
-        AND ${commentPrivacyCondition(authenticatedUserId, { uuid: sql`c."uuid"`, userId: sql`c."user_id"`, parentCommentId: sql`c."parent_comment_id"`, entityType: sql`c."entity_type"`, entityId: sql`c."entity_id"` }, item)}
-      ORDER BY ${orderByClause}
-      LIMIT ${limit}
-      OFFSET ${offset}
-    `,
-    );
-
-    const comments = rawRows.map(mapCommentRow);
-
-    return {
-      comments,
-      totalCount,
-      hasMore: offset + comments.length < totalCount,
-    };
-  },
+  comments: commentThread,
 
   /**
    * Global comment feed: recent comments across all entities.
@@ -552,9 +368,11 @@ export const socialCommentMutations = {
     await applyRateLimit(ctx, 10, 'addComment');
 
     const validated = validateInput(AddCommentInputSchema, input, 'input');
-    const { entityType, entityId, parentCommentUuid, body } = validated;
+    const { parentCommentUuid, body } = validated;
     requireAllowedWords(body);
     const userId = ctx.userId!;
+    const { target, sharesThread } = await placeForComment(validated, parentCommentUuid, userId);
+    const { entityType, entityId } = target;
     await requireCommenting(ctx, { entityType, entityId }, userId);
 
     await validateEntityExists(entityType, entityId, userId);
@@ -590,7 +408,7 @@ export const socialCommentMutations = {
       if (parent.entityType !== entityType || parent.entityId !== entityId) {
         throw new Error('Parent comment belongs to a different entity');
       }
-      requireRoomForReply(entityType, parent);
+      requireRoomForReply(sharesThread || entityType === 'climb_video', parent);
       parentCommentId = parent.id;
     }
 
