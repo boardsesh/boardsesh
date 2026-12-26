@@ -257,5 +257,5 @@ it('asks the same number of queries for one log and for many', async () => {
   }
   await expect(world.logExtras(uuids, 'stranger')).resolves.toHaveLength(21);
   expect([await calls('owner'), await calls('stranger')]).toEqual(forOne);
-  expect(Math.max(...forOne)).toBeLessThanOrEqual(12);
+  expect(Math.max(...forOne)).toBeLessThanOrEqual(14);
 });

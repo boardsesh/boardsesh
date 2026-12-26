@@ -90,6 +90,53 @@ it('leaves out a log that they can’t read, the same as one that never was', as
   await expect(seenBy('owner')).resolves.toEqual([followers, onlyMe, world.tickUuid]);
 });
 
+it('tells the climber who their log is for, and nobody else', async () => {
+  const [plain, open, followers, onlyMe] = await Promise.all([1, 2, 3, 4].map(() => world.addLog(world.on)));
+  const [staleChoice, reopened] = await Promise.all([1, 2].map(() => world.addLog(world.on)));
+  await world.setAudience(open, 'public');
+  await world.setAudience(followers, 'followers');
+  await world.setAudience(onlyMe, 'only_me');
+  // From before the account went private the last time, and from after.
+  await world.setAudience(staleChoice, 'public', 'tick', world.people.owner, 1);
+  await world.setAudience(reopened, 'public', 'tick', world.people.owner, 2);
+  const notTheirs = await world.addLog(world.on, { userId: world.people.setter });
+  const asked = [plain, open, followers, onlyMe, staleChoice, reopened, notTheirs];
+  const audiences = async (name: Name) =>
+    Object.fromEntries((await world.logExtras(asked, name)).map(({ tickUuid, audience }) => [tickUuid, audience]));
+
+  await expect(audiences('owner')).resolves.toEqual({
+    [plain]: 'public',
+    [open]: 'public',
+    [followers]: 'followers',
+    [onlyMe]: 'only_me',
+    [staleChoice]: 'public',
+    [reopened]: 'public',
+    [notTheirs]: null,
+  });
+  await expect(audiences('follower')).resolves.toEqual({
+    ...Object.fromEntries([plain, open, followers, staleChoice, reopened].map((uuid) => [uuid, null])),
+    [notTheirs]: null,
+  });
+  for (const name of ['stranger', 'signedOut'] as const) {
+    const told = await audiences(name);
+    expect(Object.keys(told).sort()).toEqual([plain, open, staleChoice, reopened, notTheirs].sort());
+    expect(Object.values(told)).toEqual([null, null, null, null, null]);
+  }
+
+  await db.insert(schema.userProfiles).values({ userId: world.people.owner, isPrivate: true, privacyRevision: 2 });
+  await expect(audiences('owner')).resolves.toEqual({
+    [plain]: 'followers',
+    [open]: 'followers',
+    [followers]: 'followers',
+    [onlyMe]: 'only_me',
+    [staleChoice]: 'followers',
+    [reopened]: 'public',
+    [notTheirs]: null,
+  });
+  // The words say what the rule does.
+  await expect(audiences('stranger')).resolves.toEqual({ [reopened]: null, [notTheirs]: null });
+});
+
 it('still counts the climber’s own videos when nobody can open the climb any more', async () => {
   const onWall = await world.addClimb(world.onWall);
   await world.letOnWall([world.people.owner]);

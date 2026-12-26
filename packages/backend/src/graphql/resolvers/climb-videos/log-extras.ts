@@ -4,6 +4,7 @@ import { boardseshTicks as logs, hostedBetaVideos as videos } from '@boardsesh/d
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideo, LogExtras } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
+import { audiencesOfOwnLogs } from '../../../services/content-audience';
 import { isReadableLog, onLog, threadsOf } from '../../../services/hosted-beta/log-thread';
 import { NO_TOTALS, totalsOf } from '../../../services/hosted-beta/thread-totals';
 import { applyRateLimit, validateInput } from '../shared/helpers';
@@ -74,9 +75,11 @@ export const logExtrasQueries = {
     }
     const open = found.flatMap(({ uuid, isOpen }) => (isOpen ? [onLog(uuid)] : []));
     const uuids = found.map(({ uuid }) => uuid);
-    const [threads, ownCounts, newest] = await Promise.all([
+    const own = found.flatMap((log) => (log.isMine ? [log.uuid] : []));
+    const [threads, ownCounts, audiences, newest] = await Promise.all([
       threadsOf(open, viewerId, { logsAreReadable: true }),
-      countOwnVideos(found.flatMap((log) => (log.isMine ? [log.uuid] : []))),
+      countOwnVideos(own),
+      audiencesOfOwnLogs(own, viewerId),
       canWatch(ctx).then((isWatching) => (isWatching ? findNewest(uuids, viewerId) : [])),
     ]);
     const totals = await totalsOf(threads, viewerId);
@@ -116,6 +119,7 @@ export const logExtrasQueries = {
         viewerLiked,
         commentCount,
         videoCount: (isTheirs ? ownCounts.get(tickUuid) : onIt?.total) ?? 0,
+        audience: audiences.get(tickUuid) ?? null,
         videos: onIt?.videos ?? [],
       };
     });

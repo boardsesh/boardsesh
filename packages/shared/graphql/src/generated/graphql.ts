@@ -7412,6 +7412,11 @@ export type LocationSyncEntityType = 'BOARD' | 'GYM';
 /** The likes, comments and videos of one log, for this viewer. */
 export type LogExtras = {
   __typename?: 'LogExtras';
+  /**
+   * Who can read the log and watch its videos, with the climber's default when the log has
+   * no audience of its own. Null for everybody but its own climber.
+   */
+  audience?: Maybe<PrivacyAudience>;
   /** Comments and replies on the log and its videos that this viewer can read. */
   commentCount: Scalars['Int']['output'];
   /** Climbers who liked the log or a video on it, each counted once. */
