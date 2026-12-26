@@ -176,6 +176,7 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 2. Try denied picker access, a full disk, cancellation, an interrupted share and Android’s “Don't keep activities”. Verify app cache usage, account changes and restart recovery.
 3. With VoiceOver and TalkBack, confirm the selected recording, choose a mirrored climb, undo a label and save a subset. Check large text and small screens.
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
+5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
 
 ## Platform and failure boundaries
 
