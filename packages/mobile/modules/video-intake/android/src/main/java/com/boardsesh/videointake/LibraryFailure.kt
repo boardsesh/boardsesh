@@ -3,8 +3,8 @@ package com.boardsesh.videointake
 import java.io.FileNotFoundException
 
 /**
- * The codes of `LibraryErrorCode` that Android can have. Not `cloud` or `offline`: a linked video is on the phone,
- * and one that only a cloud has is never linked.
+ * The codes of `LibraryErrorCode` that Android can have. Not `cloud` or `offline`: a video that only a cloud
+ * has is never linked, and one that is left only there later on, after "Free up space", counts as gone.
  */
 internal enum class LibraryFailure(val code: String) {
     FULL("full"),
@@ -24,9 +24,12 @@ internal enum class LibraryFailure(val code: String) {
             else -> UNREADABLE
         }
 
-        /** A file that is missing here is not a video that left the library. */
-        fun ofSave(failure: Throwable, errnoOf: (Throwable) -> Int?): LibraryFailure =
-            of(failure, errnoOf).takeIf { it != GONE } ?: UNREADABLE
+        /** What went wrong is the phone's doing, unless the film itself is missing. */
+        fun ofSave(failure: Throwable, isFilmThere: Boolean, errnoOf: (Throwable) -> Int?): LibraryFailure = when {
+            of(failure, errnoOf) == FULL -> FULL
+            isFilmThere -> UNAVAILABLE
+            else -> UNREADABLE
+        }
     }
 }
 

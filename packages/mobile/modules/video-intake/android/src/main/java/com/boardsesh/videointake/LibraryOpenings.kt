@@ -1,31 +1,38 @@
 package com.boardsesh.videointake
 
-/** What JS has opened, by the name it gave. A release can come before its opening has begun. */
+import android.os.CancellationSignal
+
+/** What JS has opened, by the name it gave. A release can come before its opening has begun, or while it goes on. */
 internal class LibraryOpenings {
     private companion object {
         /** A release that no opening follows is an old one, for something that never opened. */
         const val EARLY_ONES = 64
     }
 
-    private val open = HashSet<String>()
+    private val open = HashMap<String, CancellationSignal>()
     private val early = LinkedHashSet<String>()
 
-    /** False when it was released already. */
+    /** What a release cancels. null when it was released already. */
     @Synchronized
-    fun begin(handle: String): Boolean {
-        if (early.remove(handle)) return false
-        open += handle
-        return true
+    fun begin(handle: String): CancellationSignal? {
+        if (early.remove(handle)) return null
+        return CancellationSignal().also { open[handle] = it }
     }
 
     /** Whether somebody still wants it. */
     @Synchronized
     fun isWanted(handle: String): Boolean = handle in open
 
-    @Synchronized
     fun release(handle: String) {
-        if (open.remove(handle)) return
+        // Not while others wait: it calls the app that has the video.
+        take(handle)?.cancel()
+    }
+
+    @Synchronized
+    private fun take(handle: String): CancellationSignal? {
+        open.remove(handle)?.let { return it }
         early += handle
         while (early.size > EARLY_ONES) early.remove(early.first())
+        return null
     }
 }

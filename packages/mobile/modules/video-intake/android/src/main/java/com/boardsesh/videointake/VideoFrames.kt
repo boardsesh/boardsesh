@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -16,7 +17,7 @@ import kotlin.math.roundToInt
 internal data class MeasuredVideo(val measures: VideoMeasures, val takenMs: Long?)
 
 /** Reads the video itself, which takes a phone some 50 ms and more. Throws what the opening throws. */
-internal class VideoFrames(private val resolver: ContentResolver) {
+internal class VideoFrames(private val resolver: ContentResolver, private val signal: CancellationSignal? = null) {
     fun measure(uri: Uri): MeasuredVideo? = read(uri) { file ->
         fun number(key: Int) = file.extractMetadata(key)?.toLongOrNull()
         VideoMeasures.of(
@@ -48,7 +49,7 @@ internal class VideoFrames(private val resolver: ContentResolver) {
     private fun <Value> read(uri: Uri, work: (MediaMetadataRetriever) -> Value?): Value? {
         val file = MediaMetadataRetriever()
         try {
-            openPatiently { resolver.openAsFilmed(uri) }.use { opened ->
+            openPatiently { resolver.openAsFilmed(uri, signal) }.use { opened ->
                 if (opened.declaredLength < 0) {
                     file.setDataSource(opened.fileDescriptor)
                 } else {
@@ -60,6 +61,9 @@ internal class VideoFrames(private val resolver: ContentResolver) {
             throw denied
         } catch (_: RuntimeException) {
             // Not a video that this phone can read.
+            return null
+        } catch (_: OutOfMemoryError) {
+            // Before Android 8.1 a frame comes at its full size, which is 33 MB for one of 4K.
             return null
         } finally {
             // It throws a checked exception on some versions of Android.

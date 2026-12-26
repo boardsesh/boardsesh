@@ -3,6 +3,7 @@ package com.boardsesh.videointake
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.system.ErrnoException
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -23,8 +24,9 @@ class VideoLibraryModule : Module() {
     // None of this runs on the queue that calls it, which every module of the app shares.
     private val work = Executors.newCachedThreadPool()
 
-    // A list asks for all of its pictures at once, and each one takes a decoder.
-    private val pictures = Executors.newFixedThreadPool(3)
+    // A list asks for all of its pictures at once, and each one takes a decoder. Before Android 8.1 it also takes
+    // the memory of a whole frame.
+    private val pictures = Executors.newFixedThreadPool(if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) 1 else 3)
     private val openings = LibraryOpenings()
 
     override fun definition() = ModuleDefinition {
@@ -121,16 +123,25 @@ class VideoLibraryModule : Module() {
     }
 
     private fun open(context: Context, handle: String, uri: Uri): Map<String, Any> {
-        if (!openings.begin(handle)) throw LibraryException(LibraryFailure.CANCELLED)
-        try {
-            openPatiently { context.contentResolver.openAsFilmed(uri) }.close()
-            val video = VideoLibraryReader(context.contentResolver).here(uri)
-            if (!openings.isWanted(handle)) throw LibraryException(LibraryFailure.CANCELLED)
-            return mapOf("uri" to uri.toString(), "durationMs" to video.measures.durationMs, "isCopy" to false)
+        val signal = openings.begin(handle) ?: throw LibraryException(LibraryFailure.CANCELLED)
+        val durationMs = try {
+            durationOf(context, uri, signal)
         } catch (failure: Exception) {
+            // A release makes the phone fail in all kinds of ways.
+            if (!openings.isWanted(handle)) throw LibraryException(LibraryFailure.CANCELLED)
             openings.release(handle)
             throw failure
         }
+        if (!openings.isWanted(handle)) throw LibraryException(LibraryFailure.CANCELLED)
+        return mapOf("uri" to uri.toString(), "durationMs" to durationMs, "isCopy" to false)
+    }
+
+    /** Of a video that can really be opened. */
+    private fun durationOf(context: Context, uri: Uri, signal: CancellationSignal): Long {
+        // First, because opening one that is left only in the cloud would fetch it from there.
+        val video = VideoLibraryReader(context.contentResolver, signal).here(uri)
+        openPatiently { context.contentResolver.openAsFilmed(uri, signal) }.close()
+        return video.measures.durationMs
     }
 
     private fun save(context: Context, key: String, uri: String, takenMs: Long, holder: String): Map<String, Any?> {
@@ -139,7 +150,7 @@ class VideoLibraryModule : Module() {
         val saved = try {
             saverFor(context).save(key, source, takenMs)
         } catch (failure: Exception) {
-            throw LibraryException(LibraryFailure.ofSave(failure, ::errnoOf))
+            throw LibraryException(LibraryFailure.ofSave(failure, source.isFile, ::errnoOf))
         }
         links.remember(context, holder, Uri.parse(saved))
         // The start of the take, which the caller knows best. Android lists the date that the file has inside.

@@ -24,7 +24,7 @@ const video = (name: string): LinkedVideo => ({ link: `ph://${name}` as VideoLin
 
 describe('the timing page for links', () => {
   it('counts what became of the links, and marks an edit', () => {
-    const before = ['a', 'b', 'c', 'd'].map(video);
+    const before = ['a', 'b', 'c', 'd', 'e'].map(video);
     const edited = { ...video('b'), version: { ...version, edited: true } };
     expect(
       compareWithBefore(before, [
@@ -32,8 +32,9 @@ describe('the timing page for links', () => {
         { state: 'here', video: edited },
         { state: 'gone' },
         { state: 'access' },
+        { state: 'unreadable' },
       ]),
-    ).toBe('1 same, 1 changed, 1 gone, 1 access');
+    ).toBe('1 same, 1 changed, 1 gone, 1 access, 1 unreadable');
   });
 
   it('says times and codes only', async () => {

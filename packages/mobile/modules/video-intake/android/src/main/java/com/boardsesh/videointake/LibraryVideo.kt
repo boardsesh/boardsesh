@@ -42,9 +42,13 @@ internal sealed interface LibraryLook {
     data object Gone : LibraryLook
     data object NoAccess : LibraryLook
 
+    /** It is there, or may be, and nobody can say how long or how large it is. */
+    data object Unreadable : LibraryLook
+
     fun toMap(): Map<String, Any?> = when (this) {
         is Here -> mapOf("state" to "here", "video" to video.toMap())
         Gone -> mapOf("state" to "gone")
         NoAccess -> mapOf("state" to "access")
+        Unreadable -> mapOf("state" to "unreadable")
     }
 }

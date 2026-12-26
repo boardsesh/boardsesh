@@ -16,7 +16,15 @@ internal class VideoStills(private val resolver: ContentResolver, private val ca
 
     private val folder = File(cacheDir, "VideoStills")
 
-    fun make(uri: Uri, atMs: Double?, edge: Int): File {
+    fun make(uri: Uri, atMs: Double?, edge: Int): File = try {
+        still(uri, atMs, edge)
+    } catch (_: OutOfMemoryError) {
+        throw LibraryException(LibraryFailure.UNREADABLE)
+    }
+
+    private fun still(uri: Uri, atMs: Double?, edge: Int): File {
+        // One that is left only in the cloud would be fetched from there.
+        if (VideoLibraryReader(resolver).isGone(uri)) throw LibraryException(LibraryFailure.GONE)
         val most = edge.coerceAtLeast(1)
         val ready = if (atMs == null) thumbnail(uri, most) else null
         // The phone's own is often no larger than half its screen.

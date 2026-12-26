@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 private val NEW = LinkAnswer.Linked(isNew = true)
+private val FOLDER = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AClimbing")
 private val KNOWN = LinkAnswer.Linked(isNew = false)
 
 @RunWith(RobolectricTestRunner::class)
@@ -163,11 +164,82 @@ class LinkDeskTest {
     fun aPickNeverPushesOutALink() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         links.link(context, "me", videos(1..480))
-        desk.ask(activity, "me", 50) {}
+        assertEquals(5, PickDesk().fitting(context, 5))
+        desk.ask(activity, "me", desk.fitting(context, 50)) {}
         assertEquals(32, shadowOf(activity).nextStartedActivity.getIntExtra("limit", 0))
         pick(videos(1_001..1_050))
         assertEquals(512, readable().size)
         assertTrue(readable().containsAll(videos(1..480)))
+
+        val full = PickDesk()
+        val answers = mutableListOf<PickAnswer>()
+        // Two addresses that no clean-up takes back.
+        resolver.takePersistableUriPermission(FOLDER, READ)
+        LinkDesk(full).link(context, "me", videos(481..512))
+        repeat(32) { resolver.takePersistableUriPermission(Uri.parse("content://a.provider/$it"), READ) }
+        assertEquals(0, full.fitting(context, 50).coerceAtLeast(0))
+        assertNull(full.ask(activity, "me", full.fitting(context, 50), answers::add))
+        assertEquals(listOf<PickAnswer>(PickAnswer.Unavailable), answers)
+        assertNull(shadowOf(activity).nextStartedActivity)
+    }
+
+    @Test
+    fun theFirstLookGivesBackWhatNobodyKnowsOf() {
+        val linked = video(1)
+        links.link(context, "me", listOf(linked))
+        val picked = video(2)
+        pick(listOf(picked))
+        val forgotten = listOf(video(3), video(4, "com.google.android.apps.photos.cloudpicker"))
+        val foreign = Uri.parse("content://a.provider/document/1")
+        (forgotten + foreign + FOLDER).forEach { resolver.takePersistableUriPermission(it, READ) }
+        val written = Uri.parse("content://com.android.externalstorage.documents/document/primary%3Aa.mp4")
+        resolver.takePersistableUriPermission(written, READ or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+        links.room(context)
+        assertTrue("only at the start", readable().containsAll(forgotten))
+        restart()
+        links.room(context)
+        assertEquals(setOf(linked, picked, foreign, FOLDER, written), readable())
+        // One that begins now is known before its permission is there.
+        val job = OpenPicksForTest(desk, context).open(listOf(video(5)))
+        links.room(context)
+        assertTrue(video(5) in readable())
+        assertEquals(listOf(video(5)), desk.openPick(job))
+    }
+
+    @Test
+    fun nothingIsForgottenWhileAListCannotBeRead() {
+        links.link(context, "me", listOf(video(1)))
+        resolver.takePersistableUriPermission(video(2), READ)
+        val list = File(context.noBackupFilesDir, "video-links")
+        val whole = list.readText()
+        val picks = File(context.noBackupFilesDir, "video-intake")
+        for ((linksText, picksText) in listOf(
+            "video-links 2\n" to null, "" to null, whole + "link a\n" to null,
+            whole to "video-intake 2\n", whole to "video-intake 1\nsomething else\n", whole to "",
+        )) {
+            list.writeText(linksText)
+            if (picksText == null) picks.delete() else picks.writeText(picksText)
+            restart()
+            desk.takePending(context, "me")
+            assertEquals("$linksText$picksText", setOf(video(1), video(2)), readable())
+        }
+        list.writeText(whole)
+        restart()
+        desk.takePending(context, "me")
+        assertEquals(setOf(video(1)), readable())
+    }
+
+    @Test
+    fun aBadLineCostsNoOther() {
+        links.link(context, "me", listOf(video(1)))
+        val list = File(context.noBackupFilesDir, "video-links")
+        list.appendText("link a\nother a b\n")
+        restart()
+        assertEquals(listOf(video(1)), held())
+        links.link(context, "me", listOf(video(2)))
+        assertEquals(videos(1..2), held())
+        assertEquals("it may be a link", listOf("link a", "other a b"), list.readLines().takeLast(2))
     }
 
     @Test
@@ -200,9 +272,7 @@ class LinkDeskTest {
         assertFalse(list.readText().contains("someone"))
         val record = LinkRecord().adding("a", listOf("x", "y")).adding("b", listOf("y"))
         assertEquals(record, LinkRecord.decode(record.encode()))
-        for (broken in listOf("", "video-links 2\n", "video-links 1\nlink a\n", "video-links 1\nother a b\n")) {
-            assertNull(LinkRecord.decode(broken))
-        }
+        for (broken in listOf("", "video-links 2\n")) assertNull(LinkRecord.decode(broken))
     }
 }
 

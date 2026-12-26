@@ -37,21 +37,27 @@ internal open class PickDesk {
     private val open = HashMap<String, List<Uri>>()
 
     /**
-     * The returned one can be handed to [forget]. No more than Android can keep a permission for: one too many
-     * would cost the climber their oldest link. Main thread.
+     * No more than Android can keep a permission for: one too many would cost the climber their oldest link. Can
+     * wait for a link that is being written, so not on the main thread.
      */
+    fun fitting(context: Context, limit: Int): Int =
+        exclusively(context) { _, grants, _ -> limit.coerceAtMost(PhoneGrants.limit - grants.count) }
+
+    /** The returned one can be handed to [forget]. [limit] is what [fitting] said. Main thread. */
     fun ask(activity: Activity, owner: String, limit: Int, answer: (PickAnswer) -> Unit): Waiting? {
         settleAbandoned()
         if (waiting != null) {
             answer(PickAnswer.Busy)
             return null
         }
+        if (limit < 1) {
+            answer(PickAnswer.Unavailable)
+            return null
+        }
         val asked = Waiting(IntakeFiles.newId(), SystemClock.elapsedRealtime(), answer)
         waiting = asked
-        val spare = exclusively(activity) { _, grants, _ -> PhoneGrants.limit - grants.count }
         try {
-            val most = limit.coerceAtMost(spare).coerceAtLeast(1)
-            activity.startActivity(VideoPickActivity.intent(activity, asked.pick, owner, most))
+            activity.startActivity(VideoPickActivity.intent(activity, asked.pick, owner, limit))
         } catch (_: ActivityNotFoundException) {
             settle(PickAnswer.Unavailable)
         } catch (_: SecurityException) {
@@ -167,15 +173,32 @@ internal open class PickDesk {
         (uris - linked).forEach(grants::giveBack)
     }
 
+    /**
+     * Those that nobody has written down, for instance because the phone was full at the time. They would take
+     * their room for good. Only when both lists tell all there is: the one that can't be read may be a link.
+     */
+    private fun giveBackForgotten(context: Context, picks: PickRecord) {
+        val links = try {
+            linksOf(context).read()
+        } catch (_: IOException) {
+            return
+        }
+        if (links.unread.isNotEmpty()) return
+        val grants = PhoneGrants(context.contentResolver)
+        (grants.ofVideos() - links.uris - picks.grants.toSet()).forEach(grants::giveBack)
+    }
+
     private fun linksOf(context: Context) = LinkLedger(File(context.noBackupFilesDir, "video-links"))
 
     private fun <Outcome> update(context: Context, change: (PickRecord) -> Pair<PickRecord, Outcome>): Outcome =
         synchronized(this) {
             val current = ledger ?: PickLedger(File(context.noBackupFilesDir, "video-intake")).also { opened ->
                 ledger = opened
+                val isWhole = opened.isWhole()
                 val (record, leftOver) = opened.read().afterRestart(System.currentTimeMillis())
                 opened.write(record)
                 giveBack(context, leftOver)
+                if (isWhole) giveBackForgotten(context, record)
             }
             val before = current.read()
             val (after, outcome) = change(before)

@@ -39,8 +39,15 @@ export type NoLinkReason = 'access' | 'cloud' | 'room' | 'unsupported';
 
 export type PickedLink = { index: number; video: LinkedVideo } | { index: number; reason: NoLinkReason };
 
-/** `gone` can also mean that it left the limited selection, which the phone doesn't tell apart. */
-export type LinkLook = { state: 'here'; video: LinkedVideo } | { state: 'gone' } | { state: 'access' };
+/**
+ * - `gone` can also mean that it left the limited selection, which the phone doesn't tell apart.
+ * - `unreadable`: not known right now, so keep what is stored and don't offer Remove for it.
+ */
+export type LinkLook =
+  | { state: 'here'; video: LinkedVideo }
+  | { state: 'gone' }
+  | { state: 'access' }
+  | { state: 'unreadable' };
 
 /**
  * - `cloud`: only in iCloud, and `network` was not allowed.

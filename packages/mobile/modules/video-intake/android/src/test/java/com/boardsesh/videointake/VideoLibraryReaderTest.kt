@@ -4,12 +4,15 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.ProviderInfo
+import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import java.io.FileNotFoundException
+import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
@@ -29,6 +32,8 @@ class VideoLibraryReaderTest {
     class Phone : ContentProvider() {
         val rows = HashMap<String, () -> Map<String, Any?>?>()
         val strict = mutableSetOf<String>()
+        val opened = mutableListOf<Uri>()
+        var open: () -> AssetFileDescriptor? = { null }
 
         override fun query(
             uri: Uri, projection: Array<String>?, selection: String?, arguments: Array<String>?, order: String?,
@@ -38,6 +43,11 @@ class VideoLibraryReaderTest {
             val row = rows.getValue(id)() ?: return null
             val columns = projection ?: row.keys.toTypedArray()
             return MatrixCursor(columns).apply { if (row.isNotEmpty()) addRow(columns.map { row[it] }) }
+        }
+
+        override fun openTypedAssetFile(uri: Uri, mimeType: String, options: Bundle?): AssetFileDescriptor? {
+            opened += uri
+            return open()
         }
 
         override fun onCreate() = true
@@ -52,7 +62,7 @@ class VideoLibraryReaderTest {
     private lateinit var phone: Phone
     private val measured = mutableListOf<Uri>()
     private var measure: () -> MeasuredVideo? = { MeasuredVideo(VideoMeasures(9_000, 1080, 1920), 77) }
-    private val reader get() = VideoLibraryReader(context.contentResolver) { measured += it; measure() }
+    private val reader get() = VideoLibraryReader(context.contentResolver, null) { measured += it; measure() }
 
     private val full = mapOf(
         "_size" to 100L, "datetaken" to 5L, "duration" to 4_000L, "width" to 3840L, "height" to 2160L,
@@ -113,10 +123,45 @@ class VideoLibraryReaderTest {
         assertEquals(LibraryLook.Gone, look("silent"))
         measure = { throw SecurityException() }
         assertEquals(LibraryLook.NoAccess, look("silent"))
-        measure = { null }
-        val failure = assertThrows(LibraryException::class.java) { look("silent") }
-        assertEquals(LibraryFailure.UNREADABLE, failure.failure)
     }
+
+    @Test
+    fun oneThatCannotBeMeasuredSpoilsNoOther() {
+        phone.rows["broken"] = { mapOf("_size" to 100L) }
+        for (measuring in listOf({ null }, { throw IOException("$PICKED/broken") })) {
+            measure = measuring
+            assertEquals(mapOf("state" to "unreadable"), look("broken").toMap())
+            val failure = assertThrows(LibraryException::class.java) { reader.here(Uri.parse("$PICKED/broken")) }
+            assertEquals(LibraryFailure.UNREADABLE, failure.failure)
+        }
+    }
+
+    @Test
+    fun aVideoThatIsLeftOnlyInTheCloudIsGone() {
+        val folder = "/sdcard/.transforms/synthetic/picker/0"
+        phone.rows["1"] = { full + ("_data" to "$folder/com.google.android.apps.photos.cloudpicker/media/1.mp4") }
+        phone.rows["2"] = { full + ("_data" to "$folder/com.android.providers.media.photopicker/media/2.mp4") }
+        phone.rows["3"] = { full + ("_data" to null) }
+        assertEquals(LibraryLook.Gone, look("1"))
+        assertEquals(LibraryFailure.GONE, stillOf("1"))
+        for (onPhone in listOf("2", "3")) assertEquals("here", look(onPhone).toMap()["state"])
+        // A video that the app saved has its real path there.
+        phone.rows["4"] = { full + ("_data" to "/storage/emulated/0/Movies/Boardsesh/4.mp4") }
+        assertEquals("here", look("4", SAVED).toMap()["state"])
+        assertEquals("never read", emptyList<Uri>(), measured + phone.opened)
+    }
+
+    @Test
+    fun aPictureThatTakesTooMuchMemoryIsAnAnswer() {
+        phone.rows["1"] = { full }
+        phone.open = { throw OutOfMemoryError() }
+        assertNull(VideoFrames(context.contentResolver).frame(Uri.parse("$PICKED/1"), null, 100))
+        assertEquals(LibraryFailure.UNREADABLE, stillOf("1"))
+    }
+
+    private fun stillOf(id: String) = assertThrows(LibraryException::class.java) {
+        VideoStills(context.contentResolver, context.cacheDir).make(Uri.parse("$PICKED/$id"), 0.0, 100)
+    }.failure
 
     @Test
     fun aVideoOfTheAppIsGoneOnceItIsInTheBin() {

@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 
 /**
  * The permissions that Android keeps for the app across a restart, one for each address. An app that takes more
@@ -47,6 +48,15 @@ internal class PhoneGrants(private val resolver: ContentResolver) {
         }
         return uris.toSet() intersect readable()
     }
+
+    /**
+     * Those that only a pick or a link can have taken: to read one video. Not a folder, such as the one of the
+     * climber's personal storage, and nothing that the app may write to.
+     */
+    fun ofVideos(): Set<String> = resolver.persistedUriPermissions
+        .filter { it.isReadPermission && !it.isWritePermission && !DocumentsContract.isTreeUri(it.uri) }
+        .filter { VideoPlace.of(it.uri) != VideoPlace.UNKNOWN }
+        .mapTo(HashSet()) { it.uri.toString() }
 
     private fun readable(): Set<String> =
         resolver.persistedUriPermissions.filter { it.isReadPermission }.mapTo(HashSet()) { it.uri.toString() }

@@ -63,7 +63,7 @@ export function describeVersion({ durationMs, width, height, edited, editedAtMs,
 
 /** What became of videos that were linked earlier: before a restart, an update of the app, or an edit in Photos. */
 export function compareWithBefore(before: readonly LinkedVideo[], looks: readonly LinkLook[]): string {
-  const counts = { same: 0, changed: 0, gone: 0, access: 0 };
+  const counts = { same: 0, changed: 0, gone: 0, access: 0, unreadable: 0 };
   before.forEach(({ version }, index) => {
     const look = looks[index];
     if (look?.state === 'here') {

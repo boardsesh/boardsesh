@@ -9,6 +9,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -53,17 +54,21 @@ class LibraryPartsTest {
     fun aReleaseCanComeBeforeItsOpening() {
         val openings = LibraryOpenings()
         openings.release("early")
-        assertFalse(openings.begin("early"))
-        assertTrue("only once", openings.begin("early"))
+        assertNull(openings.begin("early"))
+        assertNotNull("only once", openings.begin("early"))
 
-        assertTrue(openings.begin("while opening"))
+        val other = openings.begin("another")!!
+        val signal = openings.begin("while opening")!!
         assertTrue(openings.isWanted("while opening"))
+        assertFalse(signal.isCanceled)
         openings.release("while opening")
         assertFalse(openings.isWanted("while opening"))
+        assertTrue(signal.isCanceled)
+        assertFalse(other.isCanceled)
 
         repeat(1_000) { openings.release("never opened $it") }
-        assertTrue("old ones are dropped", openings.begin("never opened 0"))
-        assertFalse(openings.begin("never opened 999"))
+        assertNotNull("old ones are dropped", openings.begin("never opened 0"))
+        assertNull(openings.begin("never opened 999"))
     }
 
     @Test
@@ -131,9 +136,13 @@ class LibraryPartsTest {
         assertEquals("cancelled", codeOf(LibraryException(LibraryFailure.CANCELLED)))
         assertEquals("a dead network", "unreadable", codeOf(UnknownHostException("a.example")))
 
-        val codeOfSave = { failure: Throwable -> LibraryFailure.ofSave(failure) { null }.code }
-        assertEquals("unreadable", codeOfSave(FileNotFoundException("/cache/take.mp4")))
-        assertEquals("access", codeOfSave(SecurityException()))
-        assertEquals("full", LibraryFailure.ofSave(FileNotFoundException()) { 28 }.code)
+        val codeOfSave = { failure: Throwable, isThere: Boolean ->
+            LibraryFailure.ofSave(failure, isThere) { null }.code
+        }
+        assertEquals("unreadable", codeOfSave(FileNotFoundException("/cache/take.mp4"), false))
+        for (refusal in listOf(IOException(), SecurityException(), FileNotFoundException(), IllegalStateException())) {
+            assertEquals("unavailable", codeOfSave(refusal, true))
+        }
+        assertEquals("full", LibraryFailure.ofSave(FileNotFoundException(), true) { 28 }.code)
     }
 }

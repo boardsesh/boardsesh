@@ -42,6 +42,13 @@ internal enum class VideoPlace {
             }
         }
 
+        /** Whether the phone's picker gave this address, and so answers for it. */
+        fun isInPicker(uri: Uri): Boolean = uri.scheme == "content" && uri.authority == MediaStore.AUTHORITY &&
+            uri.pathSegments.firstOrNull() in PICKER
+
+        /** The picker's own path of a video holds the name of whoever has it, as its address does. */
+        fun isPathOnPhone(path: String): Boolean = "/$PICKER_ON_PHONE/" in path
+
         /** content://media/<volume>/video/media/<id>, which is what a video saved from the app has. */
         fun isInMediaStore(uri: Uri): Boolean {
             val parts = uri.pathSegments

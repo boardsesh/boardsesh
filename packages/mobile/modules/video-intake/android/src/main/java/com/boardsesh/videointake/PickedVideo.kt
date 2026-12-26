@@ -82,11 +82,15 @@ private fun AssetFileDescriptor.closeQuietly() {
     }
 }
 
-internal fun Cursor.longOrNull(column: String): Long? {
+internal fun Cursor.longOrNull(column: String): Long? = readOrNull(column, Cursor::getLong)
+
+internal fun Cursor.textOrNull(column: String): String? = readOrNull(column, Cursor::getString)
+
+private fun <Value> Cursor.readOrNull(column: String, read: Cursor.(Int) -> Value): Value? {
     val position = getColumnIndex(column)
     if (position < 0 || isNull(position)) return null
     return try {
-        getLong(position)
+        read(position)
     } catch (_: RuntimeException) {
         null
     }
