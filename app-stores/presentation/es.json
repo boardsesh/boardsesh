@@ -25,11 +25,11 @@
   },
   "discover": {
     "headline": "Descubre nuevos bloques",
-    "description": "Explora listas recomendadas y guardadas para tu plafón."
+    "description": "Explora playlists recomendadas y guardadas para tu plafón."
   },
   "playlist": {
     "headline": "Reúne tus próximos bloques",
-    "description": "Abre una lista y escala sus bloques."
+    "description": "Abre una playlist y escala sus bloques."
   },
   "logbook": {
     "headline": "Recuerda cada encadene",
@@ -81,7 +81,7 @@
   },
   "storeProjects": {
     "headline": "Guarda tus proyectos",
-    "description": "Crea una lista de bloques para tu próxima sesión."
+    "description": "Crea una playlist de bloques para tu próxima sesión."
   },
   "storeWorkout": {
     "headline": "Crea un entrenamiento para tu sesión",
