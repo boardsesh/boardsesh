@@ -85,7 +85,7 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
           setBefore(new Set(here.map(({ id }) => id)));
         }
         // Android can hold the picker back until an earlier one is done. By then the climber may be elsewhere.
-        const pick = (wanted: () => boolean) => openIntake(() => wanted() && active());
+        const pick = (wanted: () => boolean) => openIntake(archive.key, () => wanted() && active());
         const outcome = await startImport(archive, pick, session?.id);
         if (outcome === 'dismissed' && opening && active()) {
           // Backing out of the picker returns to where it was opened, not to last week's videos.
