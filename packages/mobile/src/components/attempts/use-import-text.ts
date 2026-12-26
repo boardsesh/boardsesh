@@ -23,8 +23,9 @@ export function useImportText({ phase, slots, total, repeats }: ImportJob) {
   if (slots.some(({ problem }) => problem === 'full')) {
     return { text: t('bulk.arriving.full'), failed: true };
   }
-  if (slots.some(({ problem }) => problem === 'offline')) {
-    return { text: t('bulk.arriving.offline', { count }), failed: true };
+  const offline = slots.filter(({ problem }) => problem === 'offline').length;
+  if (offline) {
+    return { text: t('bulk.arriving.offline', { count: offline }), failed: true };
   }
   const isDamaged = slots.every(({ problem }) => problem === 'damaged');
   const text = isDamaged ? t('bulk.arriving.unreadable', { count }) : t('bulk.arriving.missed', { count });

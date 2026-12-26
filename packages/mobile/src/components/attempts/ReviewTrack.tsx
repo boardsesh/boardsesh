@@ -18,7 +18,7 @@ export function ReviewTrack({ review, suggestion, loading }: Props) {
   const { t, i18n } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const { t: common } = useTranslation('common');
-  const { clip, busy } = review;
+  const { clip, busy, canAdd } = review;
   const project = clip.project ?? suggestion?.project;
   const title = project ? project.climbName || session('detail.unknownClimb') : t('bulk.choose');
   const board =
@@ -87,7 +87,7 @@ export function ReviewTrack({ review, suggestion, loading }: Props) {
           anchorSize={48}
           accessibilityLabel={t('editor.more')}
           actions={[
-            { label: t('bulk.more'), systemIcon: 'plus', disabled: busy },
+            { label: t('bulk.more'), systemIcon: 'plus', disabled: !canAdd },
             { label: t('bulk.remove'), destructive: true, systemIcon: 'trash', disabled: busy, dividerBefore: true },
           ]}
           onSelectIndex={(index) => {

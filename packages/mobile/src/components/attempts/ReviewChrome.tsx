@@ -44,7 +44,7 @@ export function ReviewBackdrop({ archive, clip }: { archive: Archive; clip?: Rev
 export function ReviewHeader({ review, position }: { review: VideoReview; position: string }) {
   const { t, i18n } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { screen, busy, clip, count } = review;
+  const { screen, busy, clip, count, canAdd } = review;
   const choosing = screen === 'choose';
   const summary = screen === 'summary';
   const watching = screen === 'play' && clip;
@@ -104,7 +104,12 @@ export function ReviewHeader({ review, position }: { review: VideoReview; positi
         </PressableSurface>
       ) : null}
       {summary ? (
-        <PressableSurface style={styles.icon} accessibilityLabel={t('bulk.more')} disabled={busy} onPress={review.add}>
+        <PressableSurface
+          style={styles.icon}
+          accessibilityLabel={t('bulk.more')}
+          disabled={!canAdd}
+          onPress={review.add}
+        >
           <Icon name="plus" color={colors.label} size={23} weight="medium" />
         </PressableSurface>
       ) : null}

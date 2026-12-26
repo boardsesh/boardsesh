@@ -33,7 +33,7 @@ describe('what an import says', () => {
     const failed = (...problems: ImportSlot['problem'][]) =>
       say({ slots: problems.map((problem) => slot({ problem })) }).text;
     expect(failed('damaged', 'full')).toBe('bulk.arriving.full');
-    expect(failed('unreadable', 'offline')).toBe('bulk.arriving.offline 2');
+    expect(failed('unreadable', 'offline')).toBe('bulk.arriving.offline 1');
     expect(failed('unreadable', 'damaged')).toBe('bulk.arriving.missed 2');
     expect(failed('damaged')).toBe('bulk.arriving.unreadable 1');
     expect(say({ repeats: 3 })).toEqual({ text: 'bulk.arriving.repeats 3' });

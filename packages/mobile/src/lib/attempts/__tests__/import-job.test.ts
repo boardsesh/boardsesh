@@ -121,7 +121,7 @@ describe('bringing videos in', () => {
     expect(archive.importForReview).toHaveBeenCalledTimes(3);
   });
 
-  it('reports an unknown phone error and a video that cannot be opened, and only retries the first', async () => {
+  it('reports an unknown phone error and an empty video, and only retries the first', async () => {
     const { intake, load } = camera(2, 1);
     await startImport(library(), async () => intake);
     load(0).reject('NSCocoaErrorDomain');
@@ -150,6 +150,54 @@ describe('bringing videos in', () => {
     phone.space.availableDiskSpace = 10_000_000_000;
     retryImport();
     expect(asked(intake)).toEqual([0, 1]);
+  });
+
+  it('leaves out only the video that does not fit', async () => {
+    const archive = library();
+    const { intake, load } = camera(2, 1);
+    const items = [{ bytes: 4_000_000_000 }, { bytes: 100 }];
+    phone.space.availableDiskSpace = 2_000_000_000;
+    await startImport(archive, async () => ({ ...intake, items }));
+    expect(asked(intake)).toEqual([1]);
+    load(1).resolve();
+    await settle();
+    expect(importJob()).toMatchObject({ phase: 'done', landed: ['clip-0'], slots: [{ index: 0, problem: 'full' }] });
+  });
+
+  it('asks for no room for files that are on the phone already', async () => {
+    const { intake } = camera(1);
+    phone.space.availableDiskSpace = 1_000;
+    await startImport(library(), async () => ({ ...intake, isCopied: true }));
+    expect(asked(intake)).toEqual([0]);
+  });
+
+  it('keeps the copy when it could not be stored, so trying again needs no second download', async () => {
+    const archive = library();
+    archive.importForReview.mockRejectedValueOnce(new Error('disk'));
+    const { intake, load } = camera(1);
+    await startImport(archive, async () => intake);
+    load(0).resolve();
+    await settle();
+    expect(importJob()?.slots).toMatchObject([{ problem: 'unreadable' }]);
+    expect(intake.discard).not.toHaveBeenCalled();
+    retryImport();
+    await settle();
+    expect(asked(intake)).toEqual([0]);
+    expect(archive.importForReview).toHaveBeenCalledTimes(2);
+    expect(importJob()).toBeNull();
+  });
+
+  it('calls a video damaged only when it could not be opened twice', async () => {
+    const { intake, load } = camera(1);
+    phone.look.mockResolvedValue('unreadable');
+    await startImport(library(), async () => intake);
+    load(0).resolve();
+    await settle();
+    expect(importJob()?.slots).toMatchObject([{ problem: 'unreadable' }]);
+    retryImport();
+    await settle();
+    expect(importJob()?.slots).toMatchObject([{ problem: 'damaged' }]);
+    expect(intake.discard).toHaveBeenCalledWith('video-0');
   });
 
   it('skips a video that is already here and says so until the next import', async () => {
@@ -238,6 +286,68 @@ describe('stopping', () => {
     await expect(startImport(archive, () => Promise.reject(new Error('no picker')))).rejects.toThrow();
     expect(importJob()).toBeNull();
     expect(await startImport(archive, async () => null)).toBe('dismissed');
+  });
+
+  it('keeps what failed until new videos are chosen', async () => {
+    const archive = library();
+    const { intake, load } = camera(1);
+    await startImport(archive, async () => intake);
+    load(0).reject('offline');
+    await settle();
+    let answer: (chosen: Intake | null) => void = () => {};
+    const open = () => new Promise<Intake | null>((resolve) => (answer = resolve));
+    const dismissed = startImport(archive, open);
+    expect(importJob()).toMatchObject({ phase: 'choosing', slots: [] });
+    answer(null);
+    expect(await dismissed).toBe('dismissed');
+    expect(importJob()).toMatchObject({ phase: 'done', slots: [{ problem: 'offline' }] });
+    retryImport();
+    expect(asked(intake)).toEqual([0, 0]);
+    load(0).reject('offline');
+    await settle();
+    const next = camera(1);
+    const started = startImport(archive, open);
+    answer(next.intake);
+    expect(await started).toBe('started');
+    expect(intake.release).toHaveBeenCalledTimes(1);
+    expect(importJob()).toMatchObject({ phase: 'importing', total: 1 });
+    stopImport();
+    expect(importJob()).toBeNull();
+  });
+
+  it('drops what failed as well when the climber stops or signs out during the picker', async () => {
+    const archive = library();
+    const { intake, load } = camera(1);
+    await startImport(archive, async () => intake);
+    load(0).reject('offline');
+    await settle();
+    let answer: (chosen: null) => void = () => {};
+    const started = startImport(archive, () => new Promise((resolve) => (answer = resolve)));
+    archive.retire();
+    answer(null);
+    expect(await started).toBe('dismissed');
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries a good video again when the phone was put away while it was read', async () => {
+    const archive = library();
+    const { intake, load } = camera(1);
+    const goes = (state: string) => {
+      phone.app.currentState = state;
+      phone.app.listeners.forEach((listener) => listener(state));
+    };
+    phone.look.mockImplementationOnce(async () => {
+      goes('background');
+      goes('active');
+      return 'unreadable';
+    });
+    await startImport(archive, async () => intake);
+    load(0).resolve();
+    await settle();
+    expect(asked(intake)).toEqual([0]);
+    expect(archive.importForReview).toHaveBeenCalledTimes(1);
+    expect(importJob()).toBeNull();
   });
 
   it('brings back what the phone cut short in the background', async () => {

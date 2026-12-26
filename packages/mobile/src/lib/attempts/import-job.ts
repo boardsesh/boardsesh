@@ -10,7 +10,7 @@ import type { Archive } from './archive';
 export const intakeProblems = ['offline', 'full', 'unreadable', 'cancelled', 'lost'] as const;
 export type IntakeProblem = (typeof intakeProblems)[number];
 export type IntakeItem = { bytes?: number; takenMs?: number; durationMs?: number };
-/** `damaged`: the file arrived and no decoder reads it. */
+/** `damaged`: the file arrived, and it is empty or could not be opened twice. */
 export type ImportProblem = IntakeProblem | 'damaged';
 export type IntakeProgress = { index: number; fraction: number | null; bytes: number | null };
 /** Videos chosen in the phone's picker, handed over one file at a time. */
@@ -18,6 +18,8 @@ export type Intake = {
   items: readonly IntakeItem[];
   /** How many files the phone can prepare side by side once the first one is in. */
   parallel: number;
+  /** The files are on the phone already, so bringing them in takes no more room. */
+  isCopied?: boolean;
   load: (index: number) => Promise<{ uri: string }>;
   onProgress: (listener: (progress: IntakeProgress) => void) => () => void;
   discard: (uri: string) => void;
@@ -103,7 +105,11 @@ export async function startImport(
   if ((isImporting(job) && job?.archive.current()) || !archive.current()) {
     return false;
   }
-  stopImport();
+  // What still failed keeps its Try again until new videos were really chosen.
+  const held = job && job.archive === archive && job.slots.some(canRetry) ? { job, turn, stopRunning, runAgain } : null;
+  if (!held) {
+    stopImport();
+  }
   const mine = Symbol('import');
   turn = mine;
   let stopped = false;
@@ -117,7 +123,20 @@ export async function startImport(
       show(null);
     }
   };
-  stopRunning = stop;
+  const drop = () => {
+    held?.stopRunning?.();
+    stop();
+  };
+  const putBack = () => {
+    if (!held || !wanted()) {
+      return drop();
+    }
+    stopped = true;
+    ({ turn, stopRunning, runAgain } = held);
+    show(held.job);
+  };
+  stopRunning = drop;
+  runAgain = null;
   const chosen: ImportJob = { archive, phase: 'choosing', total: 0, landed: [], repeats: 0, slots: [] };
   show(chosen);
   let intake: Intake | null;
@@ -125,7 +144,7 @@ export async function startImport(
     intake = await open(wanted);
   } catch (error) {
     const isWanted = wanted();
-    stop();
+    putBack();
     if (isWanted) {
       throw error;
     }
@@ -133,14 +152,22 @@ export async function startImport(
   }
   if (!intake || !intake.items.length || !wanted()) {
     intake?.release();
-    stop();
+    putBack();
     return 'dismissed';
   }
-  bringIn(archive, intake, wanted, stop);
+  held?.stopRunning?.();
+  bringIn(archive, intake, { wanted, isShown: () => turn === mine, forget: stop });
   return 'started';
 }
 
-function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, forget: () => void) {
+type Turn = {
+  wanted: () => boolean;
+  /** False while the picker is open for more videos. */
+  isShown: () => boolean;
+  forget: () => void;
+};
+
+function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forget }: Turn) {
   let slots: ImportSlot[] = intake.items.map((item, index) => ({
     ...item,
     index,
@@ -156,7 +183,12 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
   // One decoder and one archive write at a time, however many files arrive side by side.
   let checking = Promise.resolve();
   const quiet = new Map<number, ReturnType<typeof setTimeout>>();
+  /** Files that arrived and did not land, so that trying again needs no second download. */
+  const kept = new Map<number, string>();
+  /** Could not be opened once. That can be the phone's fault. */
+  const doubtful = new Set<number>();
   const leftBehind = new Set<number>();
+  let timesAway = 0;
   const total = slots.length;
 
   const publish = () => {
@@ -198,6 +230,8 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
     stopWatching();
     foreground.remove();
     [...quiet.keys()].forEach(hush);
+    kept.forEach((uri) => intake.discard(uri));
+    kept.clear();
     intake.release();
   };
   const stop = () => {
@@ -206,10 +240,18 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
   };
   stopRunning = stop;
 
-  async function file(uri: string) {
+  async function file(index: number, uri: string): Promise<ImportProblem | null> {
+    const awayBefore = timesAway;
     const checked = await lookAtVideo(uri, nowMs());
     if (typeof checked === 'string') {
-      return 'damaged' as const;
+      if (checked === 'empty' || doubtful.has(index)) {
+        return 'damaged';
+      }
+      // A phone that was put away gives up on a good video as well.
+      if (timesAway === awayBefore) {
+        doubtful.add(index);
+      }
+      return 'unreadable';
     }
     if (!wanted()) {
       return null;
@@ -235,16 +277,17 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
 
   async function bring(slot: ImportSlot) {
     const { index } = slot;
-    let uri: string | undefined;
+    let uri = kept.get(index);
     let problem: ImportProblem | null = null;
+    const awayBefore = timesAway;
     try {
-      if (Paths.availableDiskSpace < reserve + (slot.bytes ?? 0)) {
+      if (!uri && !intake.isCopied && Paths.availableDiskSpace < reserve + (slot.bytes ?? 0)) {
         problem = 'full';
       } else {
-        ({ uri } = await intake.load(index));
+        uri ??= (await intake.load(index)).uri;
         hush(index);
         const path = uri;
-        const check = checking.then(() => (wanted() ? file(path) : null));
+        const check = checking.then(() => (wanted() ? file(index, path) : null));
         checking = check.then(
           () => {},
           () => {},
@@ -255,8 +298,11 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
       problem = problemOf(error);
     }
     hush(index);
-    if (uri) {
+    if (uri && wanted() && problem && problem !== 'damaged') {
+      kept.set(index, uri);
+    } else if (uri) {
       // Gone already when it landed: the archive moves the file instead of copying it.
+      kept.delete(index);
       intake.discard(uri);
     }
     running -= 1;
@@ -266,12 +312,12 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
     }
     if (problem) {
       change(index, { state: 'failed', problem, fraction: null, received: null, slow: false });
-      if (AppState.currentState !== 'active' && problem !== 'full' && canRetry({ state: 'failed', problem })) {
+      const wasAway = AppState.currentState !== 'active' || timesAway !== awayBefore;
+      if (wasAway && problem !== 'full' && canRetry({ state: 'failed', problem })) {
         leftBehind.add(index);
-      }
-      if (problem === 'full') {
-        // The next one would not fit either.
-        slots = slots.map((item) => (item.state === 'waiting' ? { ...item, state: 'failed', problem } : item));
+        if (AppState.currentState === 'active') {
+          return catchUp();
+        }
       }
     } else {
       slots = slots.filter((item) => item.index !== index);
@@ -312,11 +358,18 @@ function bringIn(archive: ImportArchive, intake: Intake, wanted: () => boolean, 
   };
   runAgain = () => again();
   // The phone can cut a download short once the app is out of sight.
-  const foreground = AppState.addEventListener('change', (state) => {
-    if (state === 'active' && leftBehind.size) {
+  const catchUp = () => {
+    if (leftBehind.size && isShown()) {
       const missed = new Set(leftBehind);
       leftBehind.clear();
       again(missed);
+    }
+  };
+  const foreground = AppState.addEventListener('change', (state) => {
+    if (state === 'active') {
+      catchUp();
+    } else if (state === 'background') {
+      timesAway += 1;
     }
   });
   // Another login never sees these videos, not even their number.

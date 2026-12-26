@@ -228,7 +228,7 @@ describe('private video review', () => {
   });
 
   it('shows an import that is already running instead of opening Photos again', async () => {
-    const { start, now, close } = phone([]);
+    const { database, start, now, close } = phone([]);
     show.job = job();
     const { result, rerender } = start();
     await waitFor(() => expect(result.current.job).not.toBeNull());
@@ -236,12 +236,47 @@ describe('private video review', () => {
     now([first], job({ landed: ['a'] }));
     rerender(true);
     await waitFor(() => expect(result.current.clip).toEqual(first));
+    database.reviewClips.mockResolvedValue([]);
     act(() => result.current.remove());
     await waitFor(() => expect(result.current.clip).toBeUndefined());
     expect(close).not.toHaveBeenCalled();
     act(() => result.current.stop());
     expect(stop).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows what an earlier import could not bring instead of opening Photos over it', async () => {
+    const { start } = phone([]);
+    show.job = job({ phase: 'done', slots: [{ index: 0, state: 'failed', problem: 'offline' }] as never });
+    const { result } = start('add');
+    await waitFor(() => expect(result.current.job).not.toBeNull());
+    expect(pick).not.toHaveBeenCalled();
+    expect(result.current.canAdd).toBe(true);
+  });
+
+  it('goes on with videos that landed in front of the one that was marked', async () => {
+    const { start, now } = phone([third]);
+    const { result, rerender } = start();
+    await waitFor(() => expect(result.current.clip).toEqual(third));
+    now([first, third, second]);
+    rerender(true);
+    await waitFor(() => expect(result.current.clips).toHaveLength(3));
+    act(() => result.current.watch(second.id));
+    act(() => result.current.mark('send', project));
+    await waitFor(() => expect(result.current.clip).toEqual(first));
+    expect(result.current.screen).toBe('play');
+  });
+
+  it('stays open when more videos landed while one was being removed', async () => {
+    const { database, start, close } = phone([first]);
+    const { result } = start();
+    await waitFor(() => expect(result.current.clip).toEqual(first));
+    database.discardReview.mockImplementationOnce(async () => {
+      database.reviewClips.mockResolvedValue([second]);
+    });
+    act(() => result.current.remove());
+    await waitFor(() => expect(result.current.clip).toEqual(second));
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('goes back when Photos is dismissed instead of opening videos from another day', async () => {

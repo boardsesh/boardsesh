@@ -27,12 +27,13 @@ export function ImportStatus({ job, onStop }: Props) {
   const { t: common } = useTranslation('common');
   const { text, detail, failed } = useImportText(job);
   const isDone = job.phase === 'done';
-  // Android reads the live region by itself. iOS has none.
+  // Android reads the live region by itself. iOS has none. The count moves too often to say it each time.
+  const news = detail ?? (isDone ? text : undefined);
   useEffect(() => {
-    if (Platform.OS === 'ios' && (isDone || detail)) {
-      AccessibilityInfo.announceForAccessibility(detail ?? text);
+    if (Platform.OS === 'ios' && news) {
+      AccessibilityInfo.announceForAccessibility(news);
     }
-  }, [detail, isDone, text]);
+  }, [news]);
   return (
     <View style={styles.row} testID="import-status">
       {isDone ? (

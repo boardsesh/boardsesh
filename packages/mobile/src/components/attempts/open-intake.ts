@@ -16,6 +16,7 @@ async function openBatch(wanted: () => boolean): Promise<Intake | null> {
   return {
     items: picked.map(({ fileSize }) => ({ bytes: fileSize })),
     parallel: 1,
+    isCopied: true,
     load: async (index) => ({ uri: picked[index].uri }),
     onProgress: () => () => {},
     discard,

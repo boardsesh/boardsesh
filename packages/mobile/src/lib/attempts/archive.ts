@@ -254,9 +254,7 @@ export class Archive {
   hasRecording({ uri, durationMs, recordedAt }: ImportSource) {
     return recordedAt == null
       ? Promise.resolve(false)
-      : this.run(() =>
-          hasRecording(this.catalog.db, new File(uri).size, Math.round(durationMs), Math.round(recordedAt)),
-        );
+      : this.run(() => hasRecording(this, new File(uri).size, Math.round(durationMs), Math.round(recordedAt)));
   }
 
   reviewClips() {

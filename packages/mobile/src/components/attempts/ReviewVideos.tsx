@@ -36,7 +36,7 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
   const suggestion = clip?.project ? undefined : match?.suggested;
   // A locked phone cuts the copies short.
   useKeepAwakeWhile(focused && isImporting(job), 'video-import');
-  const hasStatus = !!job && job.phase !== 'choosing' && (!!clip || screen === 'summary');
+  const hasStatus = !!job && (!!clip || screen === 'summary');
   const position = t('bulk.position', { index: index + 1, total: clips.length });
 
   useEffect(() => {
@@ -79,11 +79,13 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
         />
       );
     }
-    const available = height - top - bottom - (hasStatus ? 56 : 0);
+    // The layout must not depend on what an import adds, or the video being watched starts over:
+    // room for the status row is always kept, and the rail's place with it.
+    const available = height - top - bottom - 56;
     // Never nest a vertical list in a vertical scroll view. At accessibility
     // sizes leave room for controls to wrap, with the horizontal strip below.
     const fitsRail = available >= 650 && width >= 350 && fontScale <= 1.2 && !error && !clip.missing;
-    const vertical = fitsRail && clip.height > clip.width && clips.length > 1;
+    const vertical = fitsRail && clip.height > clip.width;
     const strip =
       clips.length > 1 ? (
         <ReviewStrip
@@ -102,7 +104,7 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
           archive={archive}
           clip={clip}
           active={focused && !busy}
-          vertical={vertical}
+          vertical={vertical && !!strip}
           rail={vertical ? strip : undefined}
           initialTime={review.initialTime}
           onTime={review.remember}

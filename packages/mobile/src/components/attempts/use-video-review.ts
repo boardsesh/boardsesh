@@ -33,6 +33,7 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
   const job = useImportJob(archive);
   const revision = useArchiveRevision();
   const times = useRef(new Map<string, number>());
+  const skipped = useRef(new Set<string>());
   const index = clips.findIndex((clip) => clip.id === current);
   const clip = clips[index];
   const complete = clips.filter(ready);
@@ -85,7 +86,8 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
         if (opening) {
           setAwaiting(new Set(before.map(({ id }) => id)));
         }
-        const outcome = await startImport(archive, openIntake);
+        // Android can hold the picker back until an earlier one is done. By then the climber may be elsewhere.
+        const outcome = await startImport(archive, (wanted) => openIntake(() => wanted() && active()));
         if (!active()) {
           return;
         }
@@ -126,17 +128,19 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
       return;
     }
     started.current = true;
-    if (mode === 'add') {
+    // Closed with videos on their way, or with some that failed: that comes before choosing more.
+    const isUnfinished = !!job && (isImporting(job) || job.slots.length > 0);
+    if (mode === 'add' && !isUnfinished) {
       void bringIn(true);
       return;
     }
     void run(async () => {
       const all = await load();
-      if (all && !all.length && !isImporting(importJob())) {
+      if (all && !all.length && !isUnfinished) {
         void bringIn(true);
       }
     }, t('attempts.importFailed'));
-  }, [bringIn, focused, load, mode, run, t]);
+  }, [bringIn, focused, job, load, mode, run, t]);
 
   // Videos land while others are being reviewed. The archive answers in order, so a reading
   // from before an edit never arrives after it.
@@ -172,8 +176,10 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
     setCurrent(id);
     setScreen('play');
   }, []);
+  /** Videos land in any order, so one that nobody has seen yet can also sit before this one. */
   const next = () => {
-    const following = clips.slice(index + 1).find((item) => !ready(item));
+    const earlier = clips.slice(0, index).filter(({ id }) => !skipped.current.has(id));
+    const following = [...clips.slice(index + 1), ...earlier].find((item) => !ready(item));
     if (following) {
       setCurrent(following.id);
     } else {
@@ -223,10 +229,13 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
       if (!active()) {
         return;
       }
-      const remaining = clips.filter((item) => item.id !== clip.id);
       times.current.delete(clip.id);
-      setClips((all) => all.filter((item) => item.id !== clip.id));
       setLast(undefined);
+      // Read again: more can have landed since the question was asked.
+      const remaining = await load();
+      if (!remaining) {
+        return;
+      }
       if (!remaining.length && !isImporting(importJob())) {
         return onClose();
       }
@@ -278,6 +287,8 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
     setManual,
     canUndo: !!last,
     count: complete.length,
+    /** One import at a time. */
+    canAdd: !busy && !isImporting(job),
     initialTime: clip ? (times.current.get(clip.id) ?? 0) : 0,
     remember: (seconds: number) => times.current.set(clip.id, seconds),
     add: () => {
@@ -303,6 +314,7 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
     },
     skip: () => {
       if (!lock.current) {
+        skipped.current.add(clip.id);
         next();
       }
     },
