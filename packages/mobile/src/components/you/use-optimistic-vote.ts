@@ -83,7 +83,14 @@ export function useOptimisticVote(
     // `useVote` which way the tap meant it, so a stale heart cannot turn a like
     // into an unlike.
     voteMutate(
-      { entityType, entityId, value: 1, wantVoted: nextVoted },
+      {
+        entityType,
+        entityId,
+        value: 1,
+        wantVoted: nextVoted,
+        // A log has the same likes as the videos on it, and those follow from this.
+        ...(entityType === 'tick' ? { from: { liked: voted, count } } : {}),
+      },
       {
         onSuccess: (summary) => {
           inFlightRef.current = false;

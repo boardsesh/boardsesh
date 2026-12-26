@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useHideOnScroll } from '../../hooks/use-hide-on-scroll';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
@@ -123,6 +124,9 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
 
   const commentSheetRef = useRef<BottomSheet | null>(null);
   const [commentTarget, setCommentTarget] = useState<CommentTarget | null>(null);
+  // A day without a session has the thread of one of its logs, and on their own they can take a comment off.
+  const { userId: viewerId } = useStoredUserId(true);
+  const isOwn = userId !== undefined && userId === viewerId;
 
   // `includeDailyHighlights` is what surfaces climbs logged WITHOUT an explicit
   // session — they come back as `daily:<userId>:<date>` groups. Sessions are
@@ -325,6 +329,7 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
         sheetRef={commentSheetRef}
         entityId={commentTarget?.entityId ?? null}
         entityType={commentTarget?.entityType ?? 'session'}
+        isOwnLog={isOwn && commentTarget?.entityType === 'tick'}
         onClose={() => setCommentTarget(null)}
       />
     </View>

@@ -276,7 +276,7 @@ vi.mock('../../report-problem/ReportSheet', async () => {
     },
   };
 });
-vi.mock('../../SheetTopBar', () => ({ SHEET_TOP_BAR_HEIGHT: 56 }));
+vi.mock('../../SheetTopBar', () => ({ SHEET_TOP_BAR_HEIGHT: 56, SheetTopBar: () => null }));
 vi.mock('../../Text', () => ({
   Text: ({ children, onPress, accessibilityActions = [], onAccessibilityAction }: TextProps) => (
     <span>

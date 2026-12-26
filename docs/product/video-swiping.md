@@ -178,7 +178,7 @@ that is the heart's job. Who may like what, and what the server does with it, is
 - **One request at a time.** What they tap meanwhile only changes what they want in the end, and that is sent when
   the first has its answer, if it still is something else. Like, unlike, like is one request. One that failed can have
   arrived with only its answer lost, so then the last wish is always sent, and the lists are asked for again.
-- **The same everywhere.** The climb's list, the climber's and the pages of the player each have a copy of the video.
+- **The same everywhere**, the log it is on included ([one conversation](video-comments.md#on-a-log)). The climb's list, the climber's and the pages of the player each have a copy of the video.
   `videoLikes` knows what was liked on this phone since the app started, and `useVideoLike` looks there first. A list
   that lands is heard only when it was asked for after the last answer about that video, so a refetch that was
   already on its way can't undo a like. The next account starts with nothing.

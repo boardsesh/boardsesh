@@ -198,8 +198,8 @@ export function logbookNoteSaved(
   };
 }
 
-/** Where a log's thread was opened: the Climbers card, the Everyone list, or the viewer's own Logbook card. */
-export type ClimbLogThreadSurface = 'card' | 'everyone' | 'own_log';
+/** Where a log's thread was opened: the Climbers card, the Everyone list, the viewer's own Logbook card, or a row of any logbook. */
+export type ClimbLogThreadSurface = 'card' | 'everyone' | 'own_log' | 'logbook';
 
 export type ClimbLogThreadOpenedInput = {
   surface: ClimbLogThreadSurface;
@@ -209,7 +209,7 @@ export type ClimbLogThreadOpenedInput = {
 
 export type ClimbLogThreadOpenedProps = ClimbLogThreadOpenedInput;
 
-/** A log's likes and replies opened from the player, once per tap. Asks whether being answered leads to more notes. */
+/** A log's likes and replies opened, once per tap. Asks whether being answered leads to more notes. */
 export function climbLogThreadOpened(
   input: ClimbLogThreadOpenedInput,
 ): LogbookEventPayload<typeof SHARED_EVENTS.ClimbLogThreadOpened, ClimbLogThreadOpenedProps> {

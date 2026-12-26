@@ -1323,6 +1323,7 @@
       "words": "Impossible de publier ce texte. Change les mots et réessaie.",
       "off": "Les commentaires sur les vidéos sont désactivés pour le moment.",
       "stopped": "Tu ne peux pas commenter les vidéos pour le moment.",
+      "stoppedLog": "Tu ne peux pas commenter cette entrée pour le moment.",
       "gone": "Tu ne peux plus commenter ici.",
       "parentGone": "Ce commentaire n’est plus là, tu ne peux donc pas y répondre."
     },
@@ -1344,6 +1345,7 @@
     },
     "remove": {
       "action": "Retirer de ta vidéo",
+      "actionLog": "Retirer de ton entrée",
       "title": "Retirer ce commentaire ?",
       "body": "Il disparaît pour tout le monde. {{name}} ne le saura pas.",
       "bodyWithReplies": "Il disparaît pour tout le monde. Les réponses restent. {{name}} ne le saura pas.",

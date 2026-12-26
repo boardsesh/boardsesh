@@ -27,10 +27,15 @@ export function refreshLogExtras(client: Pick<QueryClient, 'invalidateQueries'>)
   void client.invalidateQueries({ queryKey: [ON_LOGS] });
 }
 
-/** Asks again for the lists of hosted videos that are on screen, and marks the others as old. */
-export function refreshVideoLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
+/** Asks again for the lists of hosted videos that are on screen, and marks the others as old. Not for the logs. */
+export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
   void client.invalidateQueries({ queryKey: [ON_A_CLIMB] });
   void client.invalidateQueries({ queryKey: [OF_A_CLIMBER] });
   void client.invalidateQueries({ queryKey: [VIDEO_FEED_KEY] });
+}
+
+/** The same with the logs that are on screen, for when a video came, went or moved. */
+export function refreshVideoLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
+  refreshHostedLists(client);
   refreshLogExtras(client);
 }
