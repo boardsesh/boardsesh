@@ -24,6 +24,7 @@ it.skipIf(process.platform !== 'darwin')(
         'SendRanker',
         'EndingScanner',
         'tests/AttemptTrimTests',
+        'tests/IsolatedReplayTests',
         'tests/EndingScannerTests',
       ];
       await execute(
