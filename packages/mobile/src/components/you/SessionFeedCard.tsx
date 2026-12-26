@@ -1,10 +1,4 @@
-import type {
-  BetaLink,
-  BoardName,
-  SessionFeedItem,
-  SessionFeedTickHighlight,
-  SocialEntityType,
-} from '@boardsesh/shared-schema';
+import type { BetaLink, BoardName, SessionFeedItem, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
 import { isBetaVideoUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { Image } from 'expo-image';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -40,12 +34,13 @@ import { gradeBadgeColor } from './profile-chart-colors';
 import { SessionFeedCardView } from './SessionFeedCardView';
 import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from './SessionFeedHeroView';
 import { SessionGradeStrip } from './SessionGradeStrip';
+import type { OpenFeedThread } from './use-feed-thread';
 
 type SessionFeedCardProps = {
   session: SessionFeedItem;
   /** Per-viewer vote summary (count + userVote) for this session/tick, if loaded. */
   voteSummary?: { upvotes: number; userVote: number | null };
-  onOpenComments: (entityId: string, entityType: SocialEntityType) => void;
+  onOpenComments: OpenFeedThread;
   onPress: (session: SessionFeedItem) => void;
   onOpenClimb?: (tick: SessionFeedTickHighlight) => void;
   /** The workout the session was climbed to (#6903): one line under the header. */
@@ -248,7 +243,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
           upvotes={voteSummary?.upvotes ?? session.upvotes}
           userVote={voteSummary?.userVote ?? null}
           commentCount={session.commentCount}
-          onOpenComments={(entityId) => onOpenComments(entityId, session.socialEntityType)}
+          onOpenComments={(entityId) => onOpenComments(entityId, session.socialEntityType, session.ownerUserId)}
         />
       }
     />
