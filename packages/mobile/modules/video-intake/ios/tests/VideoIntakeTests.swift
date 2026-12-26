@@ -146,6 +146,28 @@ enum VideoIntakeTests {
         let wrapped = NSError(domain: "Wrapper", code: 1, userInfo: [NSUnderlyingErrorKey: network])
         precondition(classify("NSItemProviderErrorDomain", -1000, under: wrapped) == .offline)
         precondition(IntakeFailure.classify(IntakeFailure.full) == .full)
+        phoneState()
+    }
+
+    /// What the error doesn't tell, the phone does: first its room, then its network.
+    private static func phoneState() {
+        let unknown = NSError(domain: "SomethingNew", code: 3)
+        let download = NSError(domain: "CloudPhotoLibraryErrorDomain", code: 80)
+        let wrapped = NSError(domain: PHPhotosErrorDomain, code: -1, userInfo: [NSUnderlyingErrorKey: download])
+        let noRoom = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let noRoomForDownload = NSError(
+            domain: download.domain, code: download.code, userInfo: [NSUnderlyingErrorKey: noRoom])
+        precondition(IntakeFailure.classify(unknown, isFull: { true }, isOffline: { true }) == .full)
+        precondition(IntakeFailure.classify(unknown, isOffline: { true }) == .offline)
+        precondition(IntakeFailure.classify(nil, isOffline: { true }) == .offline)
+        precondition(IntakeFailure.classify(wrapped) == .offline)
+        precondition(IntakeFailure.classify(wrapped, isFull: { true }) == .full)
+        precondition(IntakeFailure.classify(noRoomForDownload) == .full)
+        precondition(IntakeFailure.classify(NSError(domain: download.domain, code: 81)) == .unreadable)
+        // An error that does tell is believed.
+        precondition(IntakeFailure.classify(noRoom, isOffline: { true }) == .full)
+        // The real reading, on whatever network this runs.
+        _ = PhoneNetwork.isOffline()
     }
 
     private static func paths(_ scratch: URL) throws {
@@ -243,7 +265,8 @@ enum VideoIntakeTests {
 
     private static func cancelling(_ scratch: URL) throws {
         let intake = IntakeFiles(caches: scratch, freeBytes: { _ in nil })
-        let loads = IntakeLoads(files: intake) { _, _, _ in }
+        // Online, so that the lost connection below has to come out of the error itself.
+        let loads = IntakeLoads(files: intake, isOffline: { false }) { _, _, _ in }
         let slow = SlowSource()
         let job = loads.open([slow.provider(), try provider("other", in: scratch)])
         let first = Answers()
@@ -272,8 +295,7 @@ enum VideoIntakeTests {
         loads.load(job: job, index: 0, settle: retry.add)
         slow.waitUntilAsked()
         slow.answer(nil, NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))
-        let failed = failure(retry.next())
-        precondition(failed == .offline || failed == .unreadable)
+        precondition(failure(retry.next()) == .offline)
         loads.load(job: job, index: 0, settle: retry.add)
         slow.waitUntilAsked()
         slow.answer(late)

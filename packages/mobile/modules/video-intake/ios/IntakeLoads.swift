@@ -26,14 +26,20 @@ final class IntakeLoads: @unchecked Sendable {
     }
 
     private let files: IntakeFiles
+    private let isOffline: () -> Bool
     private let report: (_ job: String, _ index: Int, _ fraction: Double) -> Void
     private let timer = DispatchQueue(label: "com.boardsesh.video-intake", qos: .utility)
     private let lock = NSLock()
     private var jobs: [String: [NSItemProvider]] = [:]
     private var running: [Key: Load] = [:]
 
-    init(files: IntakeFiles, report: @escaping (_ job: String, _ index: Int, _ fraction: Double) -> Void) {
+    init(
+        files: IntakeFiles,
+        isOffline: @escaping () -> Bool = PhoneNetwork.isOffline,
+        report: @escaping (_ job: String, _ index: Int, _ fraction: Double) -> Void
+    ) {
         self.files = files
+        self.isOffline = isOffline
         self.report = report
     }
 
@@ -60,7 +66,7 @@ final class IntakeLoads: @unchecked Sendable {
         do {
             try files.checkRoom()
         } catch {
-            finish(load, .failure(IntakeFailure.classify(error)))
+            finish(load, .failure(reason(for: error)))
             return
         }
         let progress = provider.loadFileRepresentation(forTypeIdentifier: Self.movieType(of: provider)) { url, error in
@@ -93,7 +99,7 @@ final class IntakeLoads: @unchecked Sendable {
     private func arrived(_ load: Load, url: URL?, error: Error?) {
         guard !lock.withLock({ load.isOver }) else { return }
         guard let url else {
-            finish(load, .failure(IntakeFailure.classify(error)))
+            finish(load, .failure(reason(for: error)))
             return
         }
         do {
@@ -103,8 +109,12 @@ final class IntakeLoads: @unchecked Sendable {
             try? FileManager.default.removeItem(at: video.url)
             if lock.withLock({ jobs[load.key.job] == nil }) { files.remove(job: load.key.job) }
         } catch {
-            finish(load, .failure(IntakeFailure.classify(error)))
+            finish(load, .failure(reason(for: error)))
         }
+    }
+
+    private func reason(for error: Error?) -> IntakeFailure {
+        IntakeFailure.classify(error, isFull: files.isFull, isOffline: isOffline)
     }
 
     /// False when it was over already. Whoever ends it first decides what its callers hear.

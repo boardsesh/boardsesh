@@ -24,10 +24,15 @@ struct IntakeFiles {
         return root.appendingPathComponent(job, isDirectory: true)
     }
 
-    func checkRoom() throws {
+    func isFull() -> Bool {
         // Unknown is not full. Writing says so itself when it is.
-        guard let free = freeBytes(root.deletingLastPathComponent()) else { return }
-        if free < Self.reserve { throw IntakeFailure.full }
+        guard let free = freeBytes(root.deletingLastPathComponent()) else { return false }
+        return free < Self.reserve
+    }
+
+    /// Before a load only: the system writes the file itself, and says no size beforehand.
+    func checkRoom() throws {
+        if isFull() { throw IntakeFailure.full }
     }
 
     /// The system deletes `arrived` as soon as its handler returns, so this has to finish inside it.

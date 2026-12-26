@@ -66,16 +66,19 @@ public final class VideoIntakeModule: Module {
             promise.reject("unavailable", "The picker could not be shown")
             return
         }
-        let opening = VideoPicker { [weak self] providers in
+        let opening = VideoPicker { [weak self] answer in
             guard let self else { return }
             self.picker = nil
-            guard !providers.isEmpty else {
+            switch answer {
+            case .chosen(let providers):
+                // An item provider knows no size, date or length before the file is there.
+                let items = providers.indices.map { ["index": $0] }
+                promise.resolve(["job": self.loads.open(providers), "items": items] as [String: Any])
+            case .dismissed:
                 promise.resolve(nil)
-                return
+            case .refused:
+                promise.reject("unavailable", "The picker could not be shown")
             }
-            // An item provider knows no size, date or length before the file is there.
-            let items = providers.indices.map { ["index": $0] }
-            promise.resolve(["job": self.loads.open(providers), "items": items] as [String: Any])
         }
         picker = opening
         opening.open(from: presenter, limit: limit)
