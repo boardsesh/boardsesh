@@ -8708,11 +8708,42 @@ extend type Mutation {
   "Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log."
   setClimbVideoLog(id: ID!, tickUuid: ID!): ClimbVideo!
   """
-  Take somebody's comment off your own video. Replies to it stay, under an empty place,
-  as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-  for a comment that isn't on a video of yours.
+  Take somebody's comment off your own video or your own log. Replies to it stay, under an
+  empty place, as when its writer deletes it. The writer isn't told. True again after that.
+  NOT_FOUND for a comment that is on neither.
   """
   removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
+}
+
+"The likes, comments and videos of one log, for this viewer."
+type LogExtras {
+  tickUuid: ID!
+  "Climbers who liked the log or a video on it, each counted once."
+  likeCount: Int!
+  "Whether this viewer liked either. False signed out."
+  viewerLiked: Boolean!
+  "Comments and replies on the log and its videos that this viewer can read."
+  commentCount: Int!
+  """
+  How many posted videos are on it. For its own climber: in any state, and also when
+  they can't watch, because deleting the log can take these down.
+  """
+  videoCount: Int!
+  """
+  Who can read the log and watch its videos, with the climber's default when the log has
+  no audience of its own. Null for everybody but its own climber.
+  """
+  audience: PrivacyAudience
+  "The newest first, at most 10. Empty for whoever can't watch."
+  videos: [ClimbVideo!]!
+}
+
+extend type Query {
+  """
+  One read for a page of logs, at most 100. One this viewer can't read is left out, and
+  never says why. Signed out it works for logs that everybody can read.
+  """
+  logExtras(tickUuids: [ID!]!): [LogExtras!]!
 }
 
 """

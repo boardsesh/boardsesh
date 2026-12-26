@@ -401,7 +401,9 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
 - **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
   is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
 - **Only up.** `value: -1` is refused.
-- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list, in the same query as the videos. The count is
+- **One with the log.** A like on the log or on another video there is the same like
+  ([one conversation](../product/video-comments.md#one-conversation-with-the-log)).
+- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list. The count is
   everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
   push. The inbox groups it per video, and it carries the climb and the board type. A tap opens the
@@ -412,10 +414,10 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
 
-When the row of a video goes, `forgetVideo` deletes its likes, its comments, their likes and the notices about them
-first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
+A climber who deletes a video leaves its likes and comments on its log. When the row of a video goes, `forgetVideo`
+deletes the likes and comments that are still on it, the likes on those and the notices about them first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
 A like holds the video's row until it is written, so none can land after that. The code is
-`packages/backend/src/services/hosted-beta/likes.ts`.
+`likes.ts` and `thread-likes.ts` in `packages/backend/src/services/hosted-beta`.
 
 ### What a climber watched
 

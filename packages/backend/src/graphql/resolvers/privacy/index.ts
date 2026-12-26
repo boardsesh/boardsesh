@@ -18,6 +18,7 @@ import {
   requirePrivacyControls,
   resourceAccess,
 } from '../../../services/privacy';
+import { audienceInForce } from '../../../services/content-audience';
 import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
 import { lockReachableAccount } from '../../../services/user-blocks';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../../../events/follow-request-notifications';
@@ -256,10 +257,8 @@ export const privacyQueries = {
       .where(and(eq(schema.contentPrivacy.entityType, entityType), eq(schema.contentPrivacy.entityId, entityId)))
       .limit(1);
     const settings = await getPrivacySettings(ownerId);
-    const stalePublic =
-      stored?.audience === 'public' && settings.isPrivate && stored.publicConsentRevision !== settings.privacyRevision;
     return {
-      audience: stalePublic ? 'followers' : (stored?.audience ?? (settings.isPrivate ? 'followers' : 'public')),
+      audience: audienceInForce(stored, settings),
       isExplicit: !!stored,
       canEdit: viewerId === ownerId,
     };

@@ -1,4 +1,5 @@
 import { canReadSocialEntity, socialEntityPrivacyCondition } from '../shared/activity-privacy';
+import { placeKey } from '../shared/social-places';
 import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { ConnectionContext, SocialEntityType } from '@boardsesh/shared-schema';
@@ -9,17 +10,33 @@ import { VoteInputSchema, BulkVoteSummaryInputSchema, SocialEntityTypeSchema } f
 import { validateEntityExists } from './entity-validation';
 import { lockReferencedClimb } from '../climbs/spray-climb-lock';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
-import { lockLikeableVideo } from '../../../services/hosted-beta/likes';
+import { isThreadPlace, threadsOf, type ThreadPlace } from '../../../services/hosted-beta/log-thread';
+import { toggleThreadLike } from '../../../services/hosted-beta/thread-likes';
+import { NO_TOTALS, totalsOf } from '../../../services/hosted-beta/thread-totals';
 import { canWatch } from '../climb-videos/access';
 import { readableSocialEntityIds } from './entity-read-access';
 import { publishSocialEvent } from '../../../events/index';
 import { logger } from '../../../utils/logger';
+
+/** Likes on a log or a video: those of the one conversation it is in. Nothing for one that is closed to them. */
+async function threadVoteSummaries(places: ThreadPlace[], viewerId: string | null) {
+  const totals = await totalsOf(await threadsOf(places, viewerId), viewerId, { comments: false });
+  return places.map((place) => {
+    const { upvotes, downvotes, viewerLiked } = totals.get(placeKey(place)) ?? NO_TOTALS;
+    return { ...place, upvotes, downvotes, voteScore: upvotes - downvotes, userVote: viewerLiked ? 1 : 0 };
+  });
+}
 
 async function getVoteSummary(
   entityType: SocialEntityType,
   entityId: string,
   authenticatedUserId: string | null | undefined,
 ) {
+  const place = { entityType, entityId };
+  if (isThreadPlace(place)) {
+    const [summary] = await threadVoteSummaries([place], authenticatedUserId ?? null);
+    return summary;
+  }
   if (!(await canReadSocialEntity(entityType, entityId, authenticatedUserId))) {
     return { entityType, entityId, upvotes: 0, downvotes: 0, voteScore: 0, userVote: 0 };
   }
@@ -85,6 +102,10 @@ export const socialVoteQueries = {
 
     if (entityIds.length === 0) {
       return [];
+    }
+    const threadPlaces = entityIds.map((entityId) => ({ entityType, entityId })).filter(isThreadPlace);
+    if (threadPlaces.length > 0) {
+      return threadVoteSummaries(threadPlaces, authenticatedUserId ?? null);
     }
     const readableIds = await readableSocialEntityIds(entityType, entityIds, authenticatedUserId);
     const visibleEntityIds = entityIds.filter((entityId) => readableIds.has(entityId));
@@ -173,8 +194,8 @@ export const socialVoteQueries = {
 /** The `db` singleton or a transaction's `tx`. */
 type VoteExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
-/** What can be deleted for good while a vote on it is on its way. */
-const HELD_WHILE_VOTING: ReadonlySet<SocialEntityType> = new Set(['climb', 'board', 'gym', 'climb_video']);
+/** What can be deleted for good while a vote on it is on its way. A log and a video too: `toggleThreadLike`. */
+const HELD_WHILE_VOTING: ReadonlySet<SocialEntityType> = new Set(['climb', 'board', 'gym']);
 
 export const socialVoteMutations = {
   vote: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
@@ -184,6 +205,7 @@ export const socialVoteMutations = {
     const validated = validateInput(VoteInputSchema, input, 'input');
     const { entityType, entityId, value } = validated;
     const userId = ctx.userId!;
+    const place = { entityType, entityId };
 
     // Liking a video goes with watching it, and follows the same switch.
     if (entityType === 'climb_video' && !(await canWatch(ctx))) {
@@ -234,48 +256,50 @@ export const socialVoteMutations = {
 
     // The existence check above runs outside any transaction, and a spray climb
     // can be hard-deleted by its setter (`deleteClimb`, #5960). Holding the climb
-    // until the vote commits stops a vote landing after the delete's sweep. The
-    // same goes for a video, whose row goes with its files (`forgetVideo`).
-    const isFirstVote = HELD_WHILE_VOTING.has(entityType)
-      ? await db.transaction(async (tx) => {
-          if (entityType === 'climb') {
-            await lockReferencedClimb(tx, entityId);
-          } else if (entityType === 'climb_video') {
-            await lockLikeableVideo(tx, entityId, userId);
-          } else if (entityType === 'board') {
-            if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
-              throw new Error('Content not available');
-            }
-          } else {
-            const [gym] = await tx
-              .select({ id: dbSchema.gyms.id })
-              .from(dbSchema.gyms)
-              .where(
-                and(
-                  eq(dbSchema.gyms.uuid, entityId),
-                  isNull(dbSchema.gyms.deletedAt),
-                  isNull(dbSchema.gyms.mergedIntoGymId),
-                ),
-              )
-              .for('share')
-              .limit(1);
-            if (!gym) {
-              throw new Error('Content not available');
-            }
+    // until the vote commits stops a vote landing after the delete's sweep.
+    const writeHeldVote = () =>
+      db.transaction(async (tx) => {
+        if (entityType === 'climb') {
+          await lockReferencedClimb(tx, entityId);
+        } else if (entityType === 'board') {
+          if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
+            throw new Error('Content not available');
           }
-          if (entityType === 'board' || entityType === 'gym') {
-            const [visibility] = await tx
-              .select({
-                allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
-              })
-              .from(sql`(SELECT 1) privacy_check`);
-            if (visibility?.allowed !== true) {
-              throw new Error('Content not available');
-            }
+        } else {
+          const [gym] = await tx
+            .select({ id: dbSchema.gyms.id })
+            .from(dbSchema.gyms)
+            .where(
+              and(
+                eq(dbSchema.gyms.uuid, entityId),
+                isNull(dbSchema.gyms.deletedAt),
+                isNull(dbSchema.gyms.mergedIntoGymId),
+              ),
+            )
+            .for('share')
+            .limit(1);
+          if (!gym) {
+            throw new Error('Content not available');
           }
-          return writeVote(tx);
-        })
-      : await writeVote(db);
+        }
+        if (entityType === 'board' || entityType === 'gym') {
+          const [visibility] = await tx
+            .select({
+              allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
+            })
+            .from(sql`(SELECT 1) privacy_check`);
+          if (visibility?.allowed !== true) {
+            throw new Error('Content not available');
+          }
+        }
+        return writeVote(tx);
+      });
+    let isFirstVote: boolean;
+    if (isThreadPlace(place)) {
+      isFirstVote = await toggleThreadLike(place, userId);
+    } else {
+      isFirstVote = await (HELD_WHILE_VOTING.has(entityType) ? writeHeldVote() : writeVote(db));
+    }
 
     // Recipients see a like, so downvotes, direction changes and toggles stay quiet.
     if (isFirstVote && value === 1) {
