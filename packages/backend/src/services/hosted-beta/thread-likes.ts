@@ -9,7 +9,6 @@ import { holdLog, threadOf, type ThreadPlace } from './log-thread';
 
 // One climber likes a log and its videos once, wherever they tap (docs/product/video-comments.md).
 
-const LIKER_LOCK = 0x4c494b45;
 const COUNTED_LOCK = 0x4c434e54;
 
 /**
@@ -50,10 +49,9 @@ export async function toggleThreadLike(place: ThreadPlace, userId: string): Prom
       throw new Error('Content not available');
     }
     const isLiked = (await ownLikes(tx, thread, userId)).length > 0;
-    // Their other tap can come in between, at this place or at the other end. Then that one
-    // counts, and it is the one that tells the climber.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${LIKER_LOCK}, hashtext(${userId}))`);
-    // The whole conversation: a like can move from a video to the log (`moveLikes`).
+    // The whole conversation. Their other tap can come in between, here or at the other end:
+    // then that one counts, and it is the one that tells the climber. And a like can move
+    // from a video to the log (`moveLikes`).
     await holdLikeCounts(tx, thread);
     const likes = await ownLikes(tx, thread, userId);
     if (likes.length > 0) {
