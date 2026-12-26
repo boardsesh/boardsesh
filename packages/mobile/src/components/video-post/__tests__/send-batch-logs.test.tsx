@@ -94,6 +94,43 @@ describe('who can watch', () => {
     expect(logLines()).toHaveLength(1);
   });
 
+  it('is asked once more when a video is cut, about its own log only', async () => {
+    phone.audiences = { 'log-a': 'only_me', 'log-b': 'followers' };
+    open();
+    select();
+    select(1);
+    const adding = Promise.withResolvers<void>();
+    phone.queue.mockReturnValueOnce(adding.promise);
+    await act(async () => tap('Post selected (2)'));
+    const [{ selected, isLogGood, isLogStillGood, onSkipped }] = phone.queue.mock.calls[0];
+    const about: (readonly string[])[] = [];
+    phone.asksAgain = async (uuids) => {
+      about.push(uuids);
+      return [{ audience: 'followers', isGone: false }];
+    };
+    // Only the server knows that the first one opened up. Its card says why at once.
+    expect([isLogGood(selected[0]), await isLogStillGood(selected[0])]).toEqual([true, false]);
+    act(() => onSkipped('a', 'other'));
+    expect(screen.getAllByText(/Its log or your privacy settings changed/)).toHaveLength(1);
+    expect(await isLogStillGood(selected[1])).toBe(true);
+    expect(about).toEqual([['log-a'], ['log-b']]);
+    await act(async () => adding.resolve());
+  });
+
+  it('goes by what the screen heard while the server was asked, when that is more', async () => {
+    const page = open();
+    select(0, { uuid: null });
+    const adding = Promise.withResolvers<void>();
+    phone.queue.mockReturnValueOnce(adding.promise);
+    await act(async () => tap('Post selected (1)'));
+    const [{ selected, isLogStillGood }] = phone.queue.mock.calls[0];
+    expect(await isLogStillGood(selected[0])).toBe(true);
+    phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
+    page.rerender(<Saved />);
+    expect(await isLogStillGood(selected[0])).toBe(false);
+    await act(async () => adding.resolve());
+  });
+
   it('is no question any more when they stop it while the server is asked', async () => {
     open();
     select();
@@ -223,6 +260,36 @@ describe('the log of an approved video', () => {
     expect(screen.getByText('Post selected (1)')).toBeTruthy();
     page.rerender(<Saved clips={[clip('a', { tickUuid: 'elsewhere' })]} />);
     expect(screen.getByText('Post selected (0)')).toBeTruthy();
+  });
+
+  it('is of the climb that the video is on now: one that moved there and back is approved again', async () => {
+    const [moved, back] = [clip('a', { climbUuid: 'b', climbName: 'Mountain b' }), clip('a')];
+    phone.audiences = { 'log-a': 'public', 'log-b': 'only_me' };
+    const page = open();
+    page.rerender(<Saved clips={[back]} />);
+    select();
+    page.rerender(<Saved clips={[moved]} />);
+    expect(screen.getByText('Post selected (0)')).toBeTruthy();
+    select();
+    expect(screen.getByText('Only you can watch')).toBeTruthy();
+    page.rerender(<Saved clips={[back]} />);
+    expect(screen.getByText('Post selected (0)')).toBeTruthy();
+    expect(screen.queryByText('Only you can watch')).toBeNull();
+    select();
+    await act(async () => tap('Post selected (1)'));
+    expect(phone.confirm.mock.lastCall?.[0].message).toMatch(/^Everyone can watch: Mountain a/);
+    expect(phone.queue.mock.calls[0][0].selected.map(({ log }) => log.uuid)).toEqual(['log-a']);
+  });
+
+  it('gives way to that of another video on the same climb, also when the first one comes back', async () => {
+    const other = clip('other', { climbUuid: 'a' });
+    const page = open();
+    select();
+    page.rerender(<Saved clips={[clip('a', { climbUuid: 'b' }), other]} />);
+    select(1);
+    page.rerender(<Saved clips={[clip('a'), other]} />);
+    await act(async () => tap('Post selected (1)'));
+    expect(phone.queue.mock.calls[0][0].selected.map(({ attempt }) => attempt.id)).toEqual(['other']);
   });
 
   it('is not made twice, also while the server doesn’t have it, and says on its own card why it was refused', async () => {

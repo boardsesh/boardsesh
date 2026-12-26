@@ -45,7 +45,7 @@ function logsOf(approved: readonly ApprovedSend[], account: Account, answers: An
 
 /**
  * Every approved video by its own log: one selection can hold videos for different people. The answers can be some
- * minutes old, so `askAgain` is for right before a question that names those people.
+ * minutes old, so `askAgain` is for right before a question that names those people, and right before posting one.
  */
 export function useBatchLogs(approved: readonly ApprovedSend[]) {
   const { data: account } = usePrivacySettings();
@@ -54,6 +54,7 @@ export function useBatchLogs(approved: readonly ApprovedSend[]) {
   const ask = useAskContentAudiences('tick');
   return {
     logs: useMemo(() => logsOf(approved, account, answers), [approved, account, answers]),
-    askAgain: async (signal: AbortSignal) => logsOf(approved, account, await ask(named, signal)),
+    askAgain: async (about: readonly ApprovedSend[], signal: AbortSignal) =>
+      logsOf(about, account, await ask(logsNamedBy(about), signal)),
   };
 }

@@ -144,8 +144,11 @@ export function SendBatch({ archive, clips, onClose }: Props) {
               if (!current() || flight.current) {
                 return;
               }
+              // One for a climb, and one for a video: it can have been on another climb, with a log for others.
               setApproved((before) => [
-                ...before.filter((item) => sendSlot(item.attempt) !== sendSlot(attempt)),
+                ...before.filter(
+                  (item) => item.attempt.id !== attempt.id && sendSlot(item.attempt) !== sendSlot(attempt),
+                ),
                 { attempt, edit, log },
               ]);
               setSkipped((before) => new Map([...before].filter(([id]) => id !== attempt.id)));
@@ -218,8 +221,8 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   );
 
   /** Nobody gets to watch whom the question didn't name. That video waits for the next one. */
-  const isLogGood = ({ attempt, log: { audience } }: ApprovedSend) => {
-    const now = latestLogs.current.get(attempt.id);
+  const isLogGood = ({ attempt, log: { audience } }: ApprovedSend, known = latestLogs.current) => {
+    const now = known.get(attempt.id);
     if (!now || now.needsReview) {
       return false;
     }
@@ -234,7 +237,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     setFailed(null);
     setRunning(true);
     try {
-      const latest = await askAgain(controller.signal);
+      const latest = await askAgain(ready, controller.signal);
       if (!current() || controller.signal.aborted) {
         return;
       }
@@ -268,13 +271,23 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         return;
       }
       setSkipped(new Map());
+      const refused = new Set<string>();
       await queueSends({
         archive,
         selected: asked,
         generation,
         signal: controller.signal,
         mayFetch,
-        isLogGood,
+        isLogGood: (item) => isLogGood(item),
+        isLogStillGood: async (item) => {
+          const answer = await askAgain([item], controller.signal);
+          // The screen can have heard more meanwhile, such as other privacy settings.
+          const isGood = isLogGood(item, answer) && isLogGood(item);
+          if (!isGood) {
+            refused.add(item.attempt.id);
+          }
+          return isGood;
+        },
         onLogSaved: (id, on) =>
           setApproved((before) =>
             before.map((item) =>
@@ -291,7 +304,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           setApproved((before) => before.filter((other) => other.attempt.id !== item.attempt.id));
         },
         onSkipped: (id, reason) => {
-          const isLogChanged = asked.some((item) => item.attempt.id === id && !isLogGood(item));
+          const isLogChanged = refused.has(id) || asked.some((item) => item.attempt.id === id && !isLogGood(item));
           const why = reason === 'other' && isLogChanged ? { words: t('sendBatch.logChanged') } : reason;
           setSkipped((before) => new Map(before).set(id, why));
         },
