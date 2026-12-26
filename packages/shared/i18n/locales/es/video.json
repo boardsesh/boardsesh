@@ -866,6 +866,7 @@
     "scanOne": "Analizar vídeo",
     "stopScan": "Detener · {{checked}}/{{total}}",
     "retryScan": "Volver a intentarlo",
+    "photosSkipped": "Vídeos sin analizar en Fotos ({{number}}). Si están en iCloud, ábrelos en este iPhone y vuelve a intentarlo.",
     "scanInterrupted": "La revisión se detuvo en {{checked}}/{{total}}. Puedes seguir revisando cada vídeo por tu cuenta.",
     "watchSends": "Revisar posibles encadenes ({{number}})",
     "scanNote": "Localiza posibles encadenes y vuelve a ver el último movimiento. Algunos vídeos también tienen un recorte sugerido.",

@@ -1,0 +1,59 @@
+import type { CatalogDb } from './catalog';
+import { readVersion } from './link-version';
+
+type Source = { libraryLink: string; version: string; revision: number };
+type Row = {
+  id: string;
+  libraryLink?: string | null;
+  link?: string | null;
+  copy?: string | null;
+  version?: string | null;
+};
+
+// Keep library addresses out of scan results, React keys and saved attempts.
+// Rebuild from the visible inbox so only current sources survive a refresh.
+const sources = new WeakMap<CatalogDb, Map<string, Source>>();
+let revision = 0;
+
+export function reviewSources(db: CatalogDb, rows: readonly Row[]) {
+  const previous = sources.get(db);
+  const current = new Map<string, Source>();
+  for (const { id, libraryLink, link, copy, version } of rows) {
+    if (!libraryLink || !version || link !== 'here' || copy !== null) {
+      continue;
+    }
+    const before = previous?.get(id);
+    if (before?.libraryLink === libraryLink && before.version === version) {
+      current.set(id, before);
+      continue;
+    }
+    // Before iOS 18 an edit to the same length can leave all the metadata unchanged.
+    const media = readVersion(version);
+    if (!media || (media.edited && media.editedAtMs === null)) {
+      continue;
+    }
+    current.set(id, { libraryLink, version, revision: ++revision });
+  }
+  sources.set(db, current);
+  return (id: string) => current.get(id)?.revision;
+}
+
+/** An archive file has no source row. A Photos trim needs the exact asset and edit we scanned. */
+export async function matchesTrimSource(db: CatalogDb, id: string, expected?: number) {
+  const row = await db.getFirstAsync<Row>(
+    'SELECT id,link AS libraryLink,state AS link,version,copy FROM sources WHERE id=?',
+    [id],
+  );
+  if (!row) {
+    return expected === undefined;
+  }
+  const source = sources.get(db)?.get(id);
+  return (
+    !!source &&
+    source.revision === expected &&
+    row.link === 'here' &&
+    row.copy === null &&
+    row.libraryLink === source.libraryLink &&
+    row.version === source.version
+  );
+}

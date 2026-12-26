@@ -41,12 +41,18 @@ final class EndingScanner: @unchecked Sendable {
     }
 
     func start(_ token: String, owner: String, id: String) -> Task<[String: Double], Error>? {
+        start(token) { try await AttemptEnding.review(AttemptFiles(owner: owner), id: id) }
+    }
+
+    func start(
+        _ token: String, operation: @escaping @Sendable () async throws -> [String: Double]
+    ) -> Task<[String: Double], Error>? {
         lock.lock()
         defer { lock.unlock() }
         guard current == token, task == nil else { return nil }
         let next = Task.detached(priority: .utility) {
             try Task.checkCancellation()
-            let result = try await AttemptEnding.review(AttemptFiles(owner: owner), id: id)
+            let result = try await operation()
             try Task.checkCancellation()
             return result
         }

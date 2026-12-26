@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import VideoIntakeModulePod
 
 public final class AttemptStorageModule: Module {
     private let scanner = EndingScanner()
@@ -12,6 +13,15 @@ public final class AttemptStorageModule: Module {
         Function("cancelEnding") { (token: String) in self.scanner.cancel(token) }
         AsyncFunction("reviewEnding") { (token: String, owner: String, id: String) async -> [String: Double] in
             guard let task = self.scanner.start(token, owner: owner, id: id) else { return ["unavailable": 1] }
+            defer { self.scanner.cancel(token) }
+            return await EndingScanner.result(for: task)
+        }
+        AsyncFunction("reviewOpenEnding") { (token: String, uri: String) async -> [String: Double] in
+            // Only a live Photos opening can authorize a read. Never open a path from JS.
+            guard let task = self.scanner.start(token, operation: {
+                guard let asset = OpenVideos.shared.asset(for: uri) else { throw AttemptFailure.permission }
+                return try await AttemptEnding.reviewOpened(asset)
+            }) else { return ["unavailable": 1] }
             defer { self.scanner.cancel(token) }
             return await EndingScanner.result(for: task)
         }

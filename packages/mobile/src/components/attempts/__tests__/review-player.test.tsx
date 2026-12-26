@@ -329,10 +329,12 @@ describe('a video that stays in their own photos', () => {
   const show = () => {
     const { asked, openVideo } = fakeOpenings();
     const from = { current, uri: () => null, key: 'mine', openVideo } as unknown as Archive;
-    const player = (shown: ReviewClip) => (
+    const player = (shown: ReviewClip, trimmed = false) => (
       <ReviewPlayer
         archive={from}
         clip={shown}
+        trimmed={trimmed}
+        endingLoop={trimmed ? [3, 19] : undefined}
         active
         initialTime={0}
         autoPlay={false}
@@ -341,8 +343,25 @@ describe('a video that stays in their own photos', () => {
       />
     );
     const view = render(player(linked));
-    return { asked, unmount: view.unmount, shows: (next: ReviewClip) => view.rerender(player(next)) };
+    return {
+      asked,
+      unmount: view.unmount,
+      shows: (next: ReviewClip, trimmed = false) => view.rerender(player(next, trimmed)),
+    };
   };
+
+  it('previews a trim and restores the original without opening Photos again', async () => {
+    const { asked, shows } = show();
+    await act(async () => asked[0].opens('file:///photos/one.mp4'));
+    shows(linked, true);
+    becomes('one.mp4', 'readyToPlay');
+    expect(newest('one.mp4').currentTime).toBe(3);
+    shows(linked);
+    becomes('one.mp4', 'readyToPlay');
+    expect(newest('one.mp4').currentTime).toBe(0);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].release).not.toHaveBeenCalled();
+  });
 
   it('asks before it goes to iCloud, says how far that is and can be stopped', async () => {
     const { asked } = show();

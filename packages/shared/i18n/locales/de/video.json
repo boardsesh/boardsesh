@@ -866,6 +866,7 @@
     "scanOne": "Video analysieren",
     "stopScan": "Prüfung stoppen · {{checked}}/{{total}}",
     "retryScan": "Erneut versuchen",
+    "photosSkipped": "Videos aus Fotos ohne Analyse ({{number}}). Falls sie in iCloud liegen, öffne sie auf diesem iPhone und versuch es erneut.",
     "scanInterrupted": "Prüfung bei {{checked}}/{{total}} gestoppt. Du kannst dir die Videos weiterhin selbst ansehen.",
     "watchSends": "Mögliche Durchstiege prüfen ({{number}})",
     "scanNote": "Finde mögliche Durchstiege und sieh dir den letzten Zug noch mal an. Für manche Videos bekommst du einen Schnittvorschlag.",

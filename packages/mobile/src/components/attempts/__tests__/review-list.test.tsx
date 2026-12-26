@@ -304,6 +304,7 @@ it('opens possible sends without flipping or saving a result', () => {
     start: vi.fn(),
     stop: vi.fn(),
     checked: 2,
+    skipped: 0,
     total: 2,
     trims: undefined,
     likely: [sent],
@@ -422,6 +423,14 @@ it('opens possible sends without flipping or saving a result', () => {
   expect(screen.getByText(/bulk.scanInterrupted/)).toBeTruthy();
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(scan.start).toHaveBeenCalledOnce();
+  rerender(
+    <ReviewList {...props} groups={groups} endings={{ ...scan, checked: 1, skipped: 1 }} onWatchEnding={open} />,
+  );
+  expect(screen.getByText('bulk.photosSkipped 1')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(open).toHaveBeenLastCalledWith(sent.id);
+  fireEvent.click(screen.getByText('bulk.retryScan'));
+  expect(scan.start).toHaveBeenCalledTimes(2);
   expect(actions.onFlip).not.toHaveBeenCalled();
   rerender(
     <ReviewList

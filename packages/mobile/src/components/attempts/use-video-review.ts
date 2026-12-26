@@ -49,7 +49,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const [asked, setPlace] = useState<Place>(list);
   const [manual, setManual] = useState<AttemptProject>();
   const [last, setLast] = useState<Undo>();
-  const times = useRef(new Map<string, number>());
+  const times = useRef(new Map<string, { seconds: number; sourceRevision?: number; version?: string }>());
   const skipped = useRef(new Set<string>());
   const settled = useRef(false);
   /** Sends logged from a saved screen. The logbook on hand can take a while to show them. */
@@ -86,6 +86,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
   const index = place.screen === 'play' ? ordered.findIndex(({ clip }) => clip.id === place.id) : -1;
   const reading: ReadClip | undefined = ordered[index];
+  const remembered = reading && times.current.get(reading.clip.id);
+  const sameVideo =
+    remembered &&
+    remembered.sourceRevision === reading?.clip.sourceRevision &&
+    remembered.version === reading?.clip.version;
   const selectedTrims = endings?.trims?.selected;
   const preview = reading && selectedTrims?.get(reading.clip.id);
   const ending = reading && endings?.hints.get(reading.clip.id);
@@ -358,10 +363,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       [go, place],
     ),
     endingLoop,
-    initialTime: reading && !restartLoop ? (times.current.get(reading.clip.id) ?? 0) : 0,
+    initialTime: sameVideo && !restartLoop ? remembered.seconds : 0,
     remember: (seconds: number) => {
       if (reading) {
-        times.current.set(reading.clip.id, seconds);
+        const { id, sourceRevision, version } = reading.clip;
+        times.current.set(id, { seconds, sourceRevision, version });
       }
     },
     isAlone,

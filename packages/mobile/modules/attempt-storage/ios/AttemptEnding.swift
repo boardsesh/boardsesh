@@ -113,7 +113,12 @@ nonisolated enum AttemptEnding {
 
   // Run on the scanner's detached task. Use the reader available on iOS 16.4.
   private static func read(_ url: URL) async throws -> [String: Double] {
-    let asset = AVURLAsset(url: url)
+    try await reviewOpened(AVURLAsset(url: url))
+  }
+
+  static func reviewOpened(_ asset: AVURLAsset) async throws -> [String: Double] {
+    guard asset.url.isFileURL else { throw AttemptFailure.permission }
+    try Task.checkCancellation()
     guard let track = try await asset.loadTracks(withMediaType: .video).first else {
       throw PoseError.unreadableVideo
     }
