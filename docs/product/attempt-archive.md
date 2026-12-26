@@ -107,4 +107,13 @@ A truncated local movie can be repaired from the verified provider copy. The app
 
 Disconnect pauses the queue and releases the access grant. In-flight provider operations may finish. Reconnect the same location to restore. Removal from personal storage requires a verified local original and excludes that item from future uploads here. Other devices keep their copies. A missing provider file, changed account or conflicting unsynced edit stops that item from replacing another copy. Reconnect the original account and export any conflicting local originals before resolving a disagreement manually. Unknown or incomplete manifests are never proof that a clip can be reclaimed. Older metadata revisions remain with the provider until explicit removal. The provider is trusted with readable private files, so do not choose a shared folder.
 
+## The list of linked videos in iCloud
+
+`attemptLinksCloud` in `modules/attempt-storage` is the native half of sharing the list between an iPhone and an iPad. No screen uses it yet. It holds no videos and has nothing to do with personal storage: its own folder (`<owner>/links`), its own mark (`.icloud-links-<owner>`), its own on and off. Android and the browser don't have it.
+
+- Each video has one record, `<uuid>.json` of at most 64 KB, that is written over. A removal is a record too. A still, `<uuid>.<digits>.jpg` of at most 200 KB, never changes.
+- Two devices can write the same record at the same time. iCloud then [keeps the losing version](https://developer.apple.com/library/archive/technotes/tn2336/_index.html) next to the winning one, because the folder is outside `Documents`. `readRecords` answers all versions or none, `writeRecord` refuses when the record is no longer one of the versions that was read, and `settleRecord` removes only the versions that were read. JavaScript picks the winner.
+- A write doesn't wait for the upload. A full iCloud shows in `trouble` of the next `list`.
+- A file that is missing from the list was not removed. The climber can empty the app's iCloud storage in Settings, and a new device sees files later.
+
 The optional hosted guard is described in [hosted beta](../operations/hosted-beta.md). Receipt of a submission ID means the post entered the existing queue. The hosted player is authoritative for live availability. A stopped upload, moderation decision or deleted public copy leaves the original in My attempts.

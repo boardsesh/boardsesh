@@ -20,3 +20,62 @@ export interface AttemptStorage {
 }
 
 export const attemptStorage = requireOptionalNativeModule<AttemptStorage>('BoardseshAttemptStorage');
+
+export interface AttemptLinksFile {
+  name: string;
+  /** Milliseconds. Only good for telling that a file is not the one read before. */
+  changed: number;
+  /** A record with other versions, or a newer one still in iCloud. Read it whatever `changed` says. */
+  unsettled: boolean;
+}
+
+export interface AttemptLinksVersion {
+  id: string;
+  /** Null when it is too big or not text. Its id still counts as seen. */
+  text: string | null;
+}
+
+export interface AttemptLinksRecord {
+  name: string;
+  /** Every version iCloud holds, the current one first. */
+  versions: AttemptLinksVersion[];
+}
+
+/**
+ * The list of linked videos in the climber's own iCloud, apart from attemptStorage and with its own
+ * on and off. A record is `<uuid>.json`, at most 64 KB, a still `<uuid>.<digits>.jpg`, at most 200 KB,
+ * ids in lower case. File URIs are under attemptStorage.directory(owner). Files stay on the device and
+ * iCloud uploads them when it can. Rejects with the codes of attemptStorage.
+ */
+export interface AttemptLinksCloud {
+  /** Explicit consent only. Every other call fails until this ran under the Apple Account in use now. */
+  connect(owner: string): Promise<void>;
+  /** Leaves the files where they are. */
+  disconnect(owner: string): Promise<void>;
+  /**
+   * Includes files that are only in iCloud. A file that isn't in the list was not removed: a removal is a
+   * record. `trouble` is why iCloud isn't uploading, for example ERR_NO_SPACE.
+   */
+  list(owner: string): Promise<{ files: AttemptLinksFile[]; trouble: string | null }>;
+  /** Waits up to `waitMs` (30 s at most) for all of them together. What did not come is in `pending`. */
+  readRecords(
+    owner: string,
+    names: string[],
+    waitMs: number,
+  ): Promise<{ records: AttemptLinksRecord[]; pending: string[] }>;
+  /**
+   * `seen` holds the ids of the versions this text was made from, empty for a new record. False means the
+   * record has changed since and nothing was written: read it again. Works offline.
+   */
+  writeRecord(owner: string, name: string, text: string, seen: string[]): Promise<boolean>;
+  /** After writeRecord answered true for a record with several versions. Removes only the others in `seen`. */
+  settleRecord(owner: string, name: string, seen: string[]): Promise<void>;
+  /** The first still under a name stays, also when this one looks different. */
+  putStill(owner: string, name: string, sourceUri: string): Promise<void>;
+  /** New destinations by name. Waits like readRecords and answers the names that did not come. */
+  getStills(owner: string, destinationUris: Record<string, string>, waitMs: number): Promise<string[]>;
+  removeStill(owner: string, name: string): Promise<void>;
+}
+
+/** iPhone and iPad only. Null on Android, in a browser and in an app from before this module. */
+export const attemptLinksCloud = requireOptionalNativeModule<AttemptLinksCloud>('BoardseshAttemptLinks');
