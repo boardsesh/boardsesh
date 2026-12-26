@@ -242,13 +242,13 @@ describe('app guide pages before hydration', () => {
   it('cites the US rating snapshot and renders English badges for a French request', async () => {
     const markup = await parsePage(await BoardPage(routeProps('kilter')));
     const ratingSource = markup.querySelector('p a[href="https://apps.apple.com/us/app/boardsesh/id6761350784"]');
-    expect(ratingSource?.textContent).toBe('4.7 out of 5 from 72 App Store ratings in 17 countries');
+    expect(ratingSource?.textContent).toBe('4.8 out of 5 from 88 App Store ratings in 18 countries');
     const line = ratingSource?.closest('p');
     const playLink = Array.from(line?.querySelectorAll('a') ?? []).find((link) =>
       link.getAttribute('href')?.startsWith('https://play.google.com/store/apps/details?id=com.boardsesh.app'),
     );
-    expect(playLink?.textContent).toBe('4.6 from 38 Google Play ratings');
-    expect(line?.textContent).toContain('Checked Nov 24, 2026');
+    expect(playLink?.textContent).toBe('4.6 from 43 Google Play ratings');
+    expect(line?.textContent).toContain('Checked Dec 24, 2026');
     // The closing band repeats the same line.
     expect(
       markup.querySelectorAll('a[href="https://apps.apple.com/us/app/boardsesh/id6761350784"]').length,
@@ -271,7 +271,7 @@ describe('app guide pages before hydration', () => {
     // Floored to the unit and marked "+": 3,249 climbers is "3,200+", 205,800 climbs "205,000+".
     expect(numbers?.textContent).toContain('3,200+');
     expect(numbers?.textContent).toContain('205,000+');
-    expect(numbers?.textContent).toContain('out of 5 from 38 Google Play ratings');
+    expect(numbers?.textContent).toContain('out of 5 from 43 Google Play ratings');
     cachedCommunityStats.mockResolvedValueOnce({ climbersLast30Days: 3249, litLast30Days: 205800 });
     const board = await parsePage(await BoardPage(routeProps('kilter')));
     expect(board.textContent).toMatch(/in the last 30 days, about 3,200 climbers used Boardsesh/i);

@@ -117,25 +117,25 @@ export type AppGuide = ComparisonGuide & { id: AppGuideSlug; boardType: CatalogB
 export const BOARDSESH_APP_STORE_RATING = {
   platform: 'Apple App Store',
   storefront: 'all',
-  rating: 4.722,
-  count: 72,
-  storefronts: 17,
+  rating: 4.761,
+  count: 88,
+  storefronts: 18,
   source: 'https://apps.apple.com/us/app/boardsesh/id6761350784',
   method: 'Sum of the public iTunes lookup over every storefront, count-weighted mean (vp run app-guides:rating)',
-  verifiedAt: '2026-11-24',
+  verifiedAt: '2026-12-24',
 } as const;
 
 /**
- * The public Google Play rating as the US listing shows it (4.6 from 38 on
- * 2026-11-24). The Play Console's default figure (4.816) is not what a reader
+ * The public Google Play rating as the US listing shows it (4.6 from 43 on
+ * 2026-12-24). The Play Console's default figure (4.816) is not what a reader
  * can check, so the page shows the public one.
  */
 export const BOARDSESH_PLAY_RATING = {
   platform: 'Google Play',
   rating: 4.6,
-  count: 38,
+  count: 43,
   source: 'https://play.google.com/store/apps/details?id=com.boardsesh.app&hl=en_US&gl=US',
-  verifiedAt: '2026-11-24',
+  verifiedAt: '2026-12-24',
 } as const;
 
 /** Verbatim store reviews chosen for a page, in quotes.json order. */

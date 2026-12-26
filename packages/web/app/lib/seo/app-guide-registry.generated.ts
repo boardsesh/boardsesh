@@ -1217,7 +1217,7 @@ export const APP_GUIDE_REGISTRY = {
       {
         id: 'woods-appstore',
         url: 'https://apps.apple.com/us/app/woods-board/id1619846872',
-        checkedAt: '2026-11-24',
+        checkedAt: '2026-12-24',
       },
       {
         id: 'woods-play',
@@ -1256,7 +1256,7 @@ export const APP_GUIDE_REGISTRY = {
       },
     ],
     claims: [],
-    updatedAt: '2026-11-24',
+    updatedAt: '2026-12-24',
   },
   'spray-wall-apps': {
     id: 'spray-wall-apps',
@@ -1488,7 +1488,7 @@ export const APP_GUIDE_REGISTRY = {
       {
         id: 'stokt-faq',
         url: 'https://www.getstokt.com/faqs',
-        checkedAt: '2026-11-24',
+        checkedAt: '2026-12-24',
       },
       {
         id: 'stokt-reset',
@@ -1497,8 +1497,8 @@ export const APP_GUIDE_REGISTRY = {
       },
       {
         id: 'stokt-pricing',
-        url: 'https://www.getstokt.com/pricing',
-        checkedAt: '2026-11-24',
+        url: 'https://www.getstokt.com/add-your-wall',
+        checkedAt: '2026-12-24',
       },
       {
         id: 'stokt-features',
@@ -1577,8 +1577,8 @@ export const APP_GUIDE_REGISTRY = {
       },
       {
         id: 'stokt-add-wall',
-        url: 'https://www.getstokt.com/add-wall',
-        checkedAt: '2026-11-24',
+        url: 'https://www.getstokt.com/add-your-wall',
+        checkedAt: '2026-12-24',
       },
       {
         id: 'wled',
@@ -1592,7 +1592,7 @@ export const APP_GUIDE_REGISTRY = {
       },
     ],
     claims: [],
-    updatedAt: '2026-11-24',
+    updatedAt: '2026-12-24',
   },
 } as const satisfies AppGuideRegistry;
 
