@@ -1,7 +1,19 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const phone = vi.hoisted(() => ({ account: 1 }));
+type Answers = readonly { tickUuid: string; likeCount: number; viewerLiked: boolean }[];
+const phone = vi.hoisted(() => ({
+  account: 1,
+  /** The logs that were asked about, one entry for each request. */
+  asked: [] as (readonly string[])[],
+  answer: async (): Promise<unknown> => null,
+}));
+vi.mock('../ask-log-extras', () => ({
+  askLogExtras: async (logUuids: readonly string[]) => {
+    phone.asked.push(logUuids);
+    return phone.answer();
+  },
+}));
 vi.mock('../../auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.account,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.account,
@@ -10,7 +22,7 @@ vi.mock('../../auth-store', () => ({
 import { climbLogsQueryKey } from '../../graphql/query-keys';
 import type { ClimbLogsPage } from '../../graphql/hooks/use-climb-logs';
 import { logExtras } from '../log-extras';
-import { countComments, placesOf, wishLike, type SocialPlace } from '../one-conversation';
+import { countComments, placesOf, refreshPlaces, wishLike, type SocialPlace } from '../one-conversation';
 import { videoCommentCounts } from '../video-comment-counts';
 import { videoLikes, type VideoLike } from '../video-likes';
 import { videoLogs } from '../video-logs';
@@ -22,14 +34,16 @@ const ALONE: SocialPlace = { entityType: 'climb_video', entityId: 'alone' };
 const LIST = climbLogsQueryKey('me', 'kilter', 'c1', { angle: undefined, withNotes: false, sendsOnly: false });
 const SESSION_CARD = ['bulkVoteSummaries', 'tick', ['log', 'other']];
 const LISTED: VideoLike = { liked: false, count: 2 };
+/** The lists of videos. */
+const HOSTED = ['climbVideos', 'userVideos', 'climbVideoFeed'];
 
 let client: QueryClient;
 const extrasOf = (tickUuid: string) =>
   ({ tickUuid, likeCount: 2, viewerLiked: false, commentCount: 1, videoCount: 2, videos: [], audience: null }) as const;
 const link = (id: string, logUuid: string | null) => {
-  for (const { videoId } of videoLogs.learn([{ id, state: 'READY', logUuid }])) {
-    videoLikes.join(videoId, 'log');
-    videoCommentCounts.join(videoId, 'log');
+  for (const { videoId, logUuid: log } of videoLogs.learn([{ id, state: 'READY', logUuid }])) {
+    videoLikes.join(videoId, log);
+    videoCommentCounts.join(videoId, log);
   }
 };
 
@@ -64,7 +78,7 @@ function slow() {
 }
 
 beforeEach(() => {
-  phone.account = 1;
+  Object.assign(phone, { account: 1, asked: [], answer: async () => null });
   client = new QueryClient();
   const row = { uuid: 'log', upvotes: 2, userVote: 0, commentCount: 1 };
   client.setQueryData(LIST, { pages: [{ items: [row, { ...row, uuid: 'other' }] }], pageParams: [null] });
@@ -98,7 +112,7 @@ describe('one heart', () => {
   it.each([
     ['the video', VIDEO],
     ['the log', LOG],
-  ])('goes back in every place when a tap on %s did not arrive, and the lists are asked again', async (_, place) => {
+  ])('goes back in every place when a tap on %s did not arrive, and only this log is asked about', async (_, place) => {
     const refresh = vi.spyOn(client, 'invalidateQueries');
     const ending = wishLike(client, place, true, LISTED, async () => {
       throw new Error('no signal');
@@ -106,7 +120,9 @@ describe('one heart', () => {
     expect(likes()).toEqual(everywhere(true, 3));
     await expect(ending).resolves.toEqual({ hasFailed: true, isLost: true });
     expect(likes()).toEqual(everywhere(false, 2));
-    expect(refresh.mock.calls.map(([what]) => what?.queryKey?.[0])).toContain('logExtras');
+    // Not `logExtras`, which would ask for every page of the logbook that is loaded.
+    expect(refresh.mock.calls.map(([what]) => what?.queryKey?.[0])).toEqual(HOSTED);
+    await vi.waitFor(() => expect(phone.asked).toEqual([['log']]));
   });
 
   it('is one request at a time over both ends, and the last tap wins', async () => {
@@ -131,16 +147,19 @@ describe('one heart', () => {
   it('says nothing to the next climber on this phone when the answer comes after they signed in', async () => {
     const { cast, ends } = slow();
     const ending = wishLike(client, VIDEO, true, LISTED, cast);
+    phone.account = 2;
     [videoLogs, videoLikes, logExtras].forEach((store) => store.clear());
     client.clear();
     // The next climber's own view of the same log.
     logExtras.hear(['log'], [extrasOf('log')], logExtras.now());
     ends[0].resolve({ liked: true, count: 9 });
     await ending;
-    expect([logExtras.get('log'), videoLikes.get('log'), videoLikes.get('video')]).toEqual([
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([logExtras.get('log'), videoLikes.get('log'), videoLikes.get('video'), phone.asked]).toEqual([
       extrasOf('log'),
       undefined,
       undefined,
+      [],
     ]);
   });
 
@@ -154,6 +173,106 @@ describe('one heart', () => {
     // The next tap on the log is sent.
     void wishLike(client, LOG, true, LISTED, cast);
     expect(cast).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a like on a video that changes logs while it is on its way', () => {
+  const arrives: VideoLike = { liked: true, count: 9 };
+  const move = async (from: string | null, to: string | null, answer: VideoLike | null) => {
+    link('video', from);
+    const refresh = vi.spyOn(client, 'invalidateQueries');
+    const { cast, ends } = slow();
+    const ending = wishLike(client, VIDEO, true, LISTED, cast);
+    link('video', to);
+    if (answer) {
+      ends[0].resolve(answer);
+    } else {
+      ends[0].reject(new Error('no signal'));
+    }
+    const result = await ending;
+    await vi.waitFor(() => expect(phone.asked).toHaveLength(1));
+    return { result, refreshed: refresh.mock.calls.map(([what]) => what?.queryKey?.[0]) };
+  };
+  const likesOf = (tickUuid: string) => {
+    const { viewerLiked, likeCount } = logExtras.get(tickUuid) ?? {};
+    return [viewerLiked, likeCount];
+  };
+
+  it.each([
+    ['another log', 'other', ['log', 'other']],
+    ['no log', null, ['log']],
+  ])('to %s, puts the old log back and asks how it all is', async (_where, to, asked) => {
+    const { result, refreshed } = await move('log', to, arrives);
+    // The 9 is about where the video is now.
+    expect(likes().slice(0, 3)).toEqual(everywhere(false, 2).slice(0, 3));
+    expect([likesOf('other'), videoLikes.get('log')]).toEqual([[false, 2], LISTED]);
+    expect([result.isLost, phone.asked, refreshed]).toEqual([false, [asked], HOSTED]);
+  });
+
+  it('is only lost when it did not arrive', async () => {
+    const { result } = await move('log', 'other', null);
+    expect(result).toEqual({ hasFailed: true, isLost: true });
+    expect(likesOf('log')).toEqual([false, 2]);
+  });
+
+  it('from none to a log, asks the log how it is before anything there changes', async () => {
+    const { refreshed } = await move(null, 'log', arrives);
+    expect([likesOf('log'), phone.asked, refreshed]).toEqual([[false, 2], [['log']], HOSTED]);
+    expect(videoLikes.get('video')).toEqual(arrives);
+  });
+});
+
+describe('asking how a log is', () => {
+  const says = (likeCount: number, viewerLiked: boolean): Answers => [{ ...extrasOf('log'), likeCount, viewerLiked }];
+  const answered = async () => {
+    await vi.waitFor(() => expect(phone.asked).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it('fills in every place that has it, and leaves the other logs alone', async () => {
+    phone.answer = async () => says(7, true);
+    await wishLike(client, VIDEO, true, LISTED, () => Promise.reject(new Error('no answer')));
+    await answered();
+    expect([likes(), logExtras.get('other')]).toEqual([everywhere(true, 7), extrasOf('other')]);
+  });
+
+  it('changes nothing about a like that was given since', async () => {
+    let end = (_answers: Answers) => {};
+    phone.answer = () => new Promise((resolve) => (end = resolve));
+    refreshPlaces(client, [LOG]);
+    await answered();
+    await wishLike(client, LOG, true, LISTED, async () => ({ liked: true, count: 3 }));
+    end(says(2, false));
+    await answered();
+    expect(likes()).toEqual(everywhere(true, 3));
+  });
+
+  it('says nothing to the next climber on this phone', async () => {
+    phone.answer = async () => {
+      phone.account = 2;
+      return says(7, true);
+    };
+    refreshPlaces(client, [LOG]);
+    await answered();
+    expect(likes()).toEqual(everywhere(false, 2));
+  });
+
+  it.each([
+    ['no answer', () => Promise.reject(new Error('no signal'))],
+    ['an older server', async () => null],
+  ])('leaves it as it is with %s', async (_why, answer) => {
+    phone.answer = answer;
+    refreshPlaces(client, [LOG]);
+    await answered();
+    expect(likes()).toEqual(everywhere(false, 2));
+  });
+
+  it('asks for no list of videos when there is no video, and for no log without one', () => {
+    const refresh = vi.spyOn(client, 'invalidateQueries');
+    refreshPlaces(client, [LOG]);
+    expect(refresh).not.toHaveBeenCalled();
+    refreshPlaces(client, [ALONE]);
+    expect(refresh.mock.calls.map(([what]) => what?.queryKey?.[0])).toEqual(HOSTED);
   });
 });
 

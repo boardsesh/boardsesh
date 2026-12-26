@@ -6,7 +6,7 @@ import { patchVoteOnRecord } from '../graphql/hooks/vote-summary-cache';
 import { logExtras } from './log-extras';
 import { videoCommentCounts } from './video-comment-counts';
 import { videoLikes, type VideoLike, type WishResult } from './video-likes';
-import { refreshVideoLists } from './video-lists';
+import { refreshHostedLists } from './video-lists';
 import { videoLogs } from './video-logs';
 
 // A log and the videos on it have one set of likes and one of comments. The server answers for both ends; this is
@@ -34,9 +34,10 @@ export function placesOf(place: SocialPlace): readonly SocialPlace[] {
       ];
 }
 
-function showLikeOnLog(client: QueryClient, logUuid: string | undefined): void {
+/** What `videoLikes` has about a log, in every list that has the log. Without any, `listed`. */
+function showLikeOnLog(client: QueryClient, logUuid: string | undefined, listed?: VideoLike): void {
   // Nothing once the account changed: then the likes are forgotten.
-  const like = logUuid === undefined ? undefined : videoLikes.get(logUuid);
+  const like = logUuid === undefined ? undefined : (videoLikes.get(logUuid) ?? listed);
   if (logUuid === undefined || !like) {
     return;
   }
@@ -45,6 +46,42 @@ function showLikeOnLog(client: QueryClient, logUuid: string | undefined): void {
   patchTickSocial(client, logUuid, onRecord);
   patchVoteOnRecord(client, logUuid, onRecord);
   logExtras.patch(logUuid, { likeCount: count, viewerLiked: liked });
+}
+
+/** Loaded when it is needed: every heart and every comment comes by here, and behind this is the whole client. */
+const ask = async (logUuids: readonly string[]) => (await import('./ask-log-extras')).askLogExtras(logUuids);
+
+/** Asks how these logs are now, and no others. Without an answer they stay as they are. */
+async function askAboutLogs(client: QueryClient, logUuids: readonly string[]): Promise<void> {
+  const account = captureAuthCredentialGeneration();
+  const extrasAskedAt = logExtras.now();
+  const likesAskedAt = videoLikes.now();
+  const answers = await ask(logUuids).catch(() => null);
+  if (!answers || !isAuthCredentialGenerationCurrent(account)) {
+    return;
+  }
+  logExtras.hear(logUuids, answers, extrasAskedAt);
+  videoLikes.hear(
+    answers.map(({ tickUuid: id, likeCount, viewerLiked }) => ({ id, likeCount, viewerLiked })),
+    likesAskedAt,
+  );
+  for (const { tickUuid, likeCount, viewerLiked } of answers) {
+    showLikeOnLog(client, tickUuid, { liked: viewerLiked, count: likeCount });
+  }
+}
+
+/**
+ * What this phone shows for these places may not be how it is. The lists of videos are asked for again when there
+ * is a video among them. Of the logs only the ones concerned, because a logbook has pages of others.
+ */
+export function refreshPlaces(client: QueryClient, places: readonly SocialPlace[]): void {
+  if (places.some(({ entityType }) => entityType === 'climb_video')) {
+    refreshHostedLists(client);
+  }
+  const logUuids = places.filter(({ entityType }) => entityType === 'tick').map(({ entityId }) => entityId);
+  if (logUuids.length > 0) {
+    void askAboutLogs(client, logUuids);
+  }
 }
 
 /** A like from any heart, on the log or on one of its videos. It shows everywhere at once, and goes back everywhere. */
@@ -58,15 +95,22 @@ export async function wishLike(
   if (place.entityType === 'tick') {
     videoLikes.correct(place.entityId, from);
   }
+  const account = captureAuthCredentialGeneration();
   const ending = videoLikes.wish(place.entityId, wish, from, cast);
-  const logUuid = logIn(place);
-  showLikeOnLog(client, logUuid);
+  const before = logIn(place);
+  showLikeOnLog(client, before);
   const result = await ending;
-  // The log it was shown on, also when the video is on none any more. Or the one that came in meanwhile.
-  showLikeOnLog(client, logUuid ?? logIn(place));
-  if (result.hasFailed) {
+  if (!isAuthCredentialGenerationCurrent(account)) {
+    return result;
+  }
+  showLikeOnLog(client, before);
+  if (logIn(place) !== before) {
+    // The video came to a log, or left one, so nobody here can say what the answer counted.
+    const left: SocialPlace[] = before === undefined ? [] : [{ entityType: 'tick', entityId: before }];
+    refreshPlaces(client, [...left, ...placesOf(place)]);
+  } else if (result.hasFailed) {
     // It may have arrived all the same, with only the answer lost.
-    refreshVideoLists(client);
+    refreshPlaces(client, placesOf(place));
   }
   return result;
 }

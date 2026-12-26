@@ -261,6 +261,9 @@ say which log a video is on (`logUuid`), and `videoLogs` keeps that for whoever 
   cards and the rows of a Logbook. A like is written into all of them at once, and goes back in all of them when it
   fails. A comment is counted there once the server has it. The open comments of both ends get it as well.
 - **One like at a time**, also when somebody taps the heart on the log while the one on the video is on its way.
+- **A like that failed** goes back, and then the app asks how that log is. Only that one, because a logbook can have
+  many pages loaded. The same when the video came to another log while the like was on its way: nobody on the phone can
+  say which log the answer counted, so the old one goes back and both are asked about (`refreshPlaces`).
 - **A video on no log** passes through with its own numbers. So does one that isn't up, and one whose log the viewer may not
   know: the server gives no `logUuid` for it, and the app forgets the one it had.
 - **An older server** doesn't know `logUuid`. The app then asks for the same lists without it, and each end has its own
@@ -270,7 +273,8 @@ say which log a video is on (`logUuid`), and `videoLogs` keeps that for whoever 
 ### When it doesn't send
 
 The text stays in the field, and a line above it says why: the words, comments that are off, an account that was
-stopped, too many at once, no signal, a video or a comment that is gone. For those last two the server has no code, so
+stopped, too many at once, no signal, a video or a comment that is gone. On a log the line about an account that was
+stopped is about the log. For those last two the server has no code, so
 `readCommentRefusal` goes by its words. **They have to stay the same** in `social/comments.ts`, `comment-target.ts` and
 `entity-validation.ts`, which has them for a log, a session, a playlist, a climb, a board and a gym. Tests in
 `climb-video-comments.test.ts` and `comment-refusal-words.test.ts` fail when they don't. For

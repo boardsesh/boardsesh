@@ -38,7 +38,7 @@ export function createVideoLikes(keyOf: (id: string) => string = (id) => id) {
       listener();
     }
   };
-  /** Not by its id: the log it is on can come or go while a like is on its way. */
+  /** Under any id: the log it is on can come or go while a like is on its way. */
   const isKept = (video: Known) => [...known.values()].includes(video);
   const answer = (video: Known, answered: VideoLike, shown: VideoLike) => {
     clock += 1;
@@ -102,7 +102,15 @@ export function createVideoLikes(keyOf: (id: string) => string = (id) => id) {
       while (isUnsure || video.shown.liked !== video.answered.liked) {
         const sent = video.shown.liked;
         const answered = await cast(sent).catch(() => null);
-        if (!isKept(video)) {
+        if (known.get(keyOf(id)) !== video) {
+          if (isKept(video)) {
+            // The video went to another log or to none. The answer is about where it is now, so for the log it left
+            // what showed before the tap comes back.
+            result.hasFailed = answered === null;
+            result.isLost = result.hasFailed && video.shown.liked !== video.answered.liked;
+            video.isSending = false;
+            answer(video, video.answered, video.answered);
+          }
           return result;
         }
         const { liked } = video.shown;

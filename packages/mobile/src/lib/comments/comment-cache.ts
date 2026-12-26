@@ -1,7 +1,6 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Comment } from '@boardsesh/shared-schema';
-import { placesOf } from '../climb-videos/one-conversation';
-import { refreshVideoLists } from '../climb-videos/video-lists';
+import { placesOf, refreshPlaces } from '../climb-videos/one-conversation';
 import type { CommentedOn } from './comment-requests';
 
 // A log and its videos have the same comments, and this phone can have read them at either end. So what is written
@@ -130,13 +129,13 @@ export function putIn(client: Client, on: CommentedOn, comment: Comment): void {
 }
 
 /** What this phone has of the thread may not be how it is, so it is asked for again. */
-export function refreshThread(client: Pick<QueryClient, 'invalidateQueries'>, on: CommentedOn): void {
+export function refreshThread(client: QueryClient, on: CommentedOn): void {
   const places = placesOf(on);
   for (const place of places) {
     void client.invalidateQueries({ queryKey: commentsKey(place) });
   }
   if (places.some(({ entityType }) => entityType === 'climb_video')) {
-    refreshVideoLists(client);
+    refreshPlaces(client, places);
   }
 }
 
