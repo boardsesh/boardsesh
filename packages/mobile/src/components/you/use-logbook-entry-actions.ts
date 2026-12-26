@@ -12,8 +12,9 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useLogbookDeleteActions, usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
 import { socialOf } from '../climb-videos/use-row-social';
+import { useVideosOnLogs } from '../climb-videos/use-videos-on-logs';
 import type { BottomSheet } from '../sheet-presentation';
-import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
+import { askToDeleteLogs } from './ask-to-delete-logs';
 import type { LogbookGroupUnit } from './logbook-list-rows';
 
 type EntryGestureMethod = 'swipe' | 'a11y';
@@ -98,6 +99,7 @@ export function useLogbookEntryActions({ viewerIsOwner, onOpenSocial }: UseLogbo
   // Several deletes can sit in their Undo windows at once: the owner keys them
   // by uuid and gives each its own timer.
   const confirmDialog = useConfirm();
+  const countVideos = useVideosOnLogs(viewerIsOwner);
   // Covers the CONFIRM window only (swipe-commit → dialog resolution): a second
   // swipe there would stack a second dialog. The modal itself blocks touches on
   // both platforms; this flag makes single-flight true by construction rather
@@ -111,7 +113,7 @@ export function useLogbookEntryActions({ viewerIsOwner, onOpenSocial }: UseLogbo
       const originScope = getDeleteScope();
       const targetUuids = entries.map((entry) => entry.uuid);
       const runGuardedDelete = async () => {
-        const confirmed = await confirmDialog(logbookDeleteConfirmation(t, entries));
+        const confirmed = await askToDeleteLogs(entries, countVideos, confirmDialog, t);
         deleteFlowActiveRef.current = false;
         if (!confirmed) {
           return;
@@ -119,6 +121,7 @@ export function useLogbookEntryActions({ viewerIsOwner, onOpenSocial }: UseLogbo
         scheduleDelete({
           originScope,
           uuids: targetUuids,
+          withVideos: confirmed.withVideos,
           method,
           viaChooser,
           onSuccess: (deletedUuid) => {
@@ -144,7 +147,7 @@ export function useLogbookEntryActions({ viewerIsOwner, onOpenSocial }: UseLogbo
         deleteFlowActiveRef.current = false;
       });
     },
-    [scheduleDelete, getDeleteScope, confirmDialog, t],
+    [scheduleDelete, getDeleteScope, countVideos, confirmDialog, t],
   );
 
   const handleDeleteRequest = useCallback(
@@ -254,7 +257,12 @@ export function useLogbookEntryActions({ viewerIsOwner, onOpenSocial }: UseLogbo
           setIds: config.setIds.join(','),
           angle: ascent.angle,
         },
-        viewerIsOwner ? { onEditEntry: () => handleEdit(ascent, 'a11y') } : undefined,
+        viewerIsOwner
+          ? {
+              onEditEntry: () => handleEdit(ascent, 'a11y'),
+              logUuids: ((ascent as LogbookGroupUnit).groupItems ?? [ascent]).map(({ uuid }) => uuid),
+            }
+          : undefined,
       );
     },
     [getClimbActions, viewerIsOwner, handleEdit],

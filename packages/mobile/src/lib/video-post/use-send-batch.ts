@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { isSameVideo } from '../attempts/link-version';
 import type { Attempt } from '../attempts/types';
 import { sendSlot } from './posted-sends';
-import { eligibleSend, isPostOf, sameSend, type ApprovedSend, type QueuedSend } from './send-batch';
+import { eligibleSend, isPostOf, isStillApproved, type ApprovedSend, type QueuedSend } from './send-batch';
 import { postViews, videoPosts } from './video-posts';
 
 /** The list shows queue membership, never progress. Follow a replacement ID by
@@ -56,6 +56,7 @@ export function useSendBatch(
     const posted = new Map<string, QueuedSend>();
     const rows = clips.filter((clip) => {
       const receipt = byAttempt.get(clip.id);
+      // Posting it can have filed it under another log, and then it is up at the angle of that one.
       if (receipt && isPostOf(receipt.attempt, clip)) {
         posted.set(clip.id, receipt);
       }
@@ -68,9 +69,9 @@ export function useSendBatch(
   }, [clips, receipts]);
   const selected = useMemo(
     () =>
-      approved.filter(({ attempt }) => {
-        const row = eligible.get(attempt.id);
-        return row && sameSend(attempt, row);
+      approved.filter((item) => {
+        const row = eligible.get(item.attempt.id);
+        return row && isStillApproved(item, row);
       }),
     [approved, eligible],
   );

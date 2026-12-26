@@ -6,9 +6,12 @@ import type { usePublicationAudience } from './use-publication-audience';
 export function PublicationAudiencePicker({
   privacy,
   disabled,
+  defaultExpanded,
 }: {
   privacy?: ReturnType<typeof usePublicationAudience>;
   disabled?: boolean;
+  /** For a host that shows it on demand, so the options are there at once. */
+  defaultExpanded?: boolean;
 }) {
   const { t } = useTranslation('settings');
   if (!privacy?.enabled) {
@@ -24,6 +27,7 @@ export function PublicationAudiencePicker({
         confirmPublic={privacy.isPrivate}
         reconfirmPublic={privacy.revisionChanged}
         disabled={disabled}
+        defaultExpanded={defaultExpanded}
       />
     </View>
   );

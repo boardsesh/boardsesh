@@ -27,6 +27,7 @@ const STILL_FOR_THE_COPY_MS = 600;
 type PostStepProps = {
   draft: VideoDraft;
   audience: Audience;
+  log: PostFormProps['log'];
   board: PostFormProps['board'];
   isPosting: boolean;
   making: MakingCopy | null;
@@ -39,17 +40,18 @@ type PostStepProps = {
 
 function useProblemWords(problem: PostProblem | null): string | null {
   const { t } = useTranslation('video');
-  return problem === null
-    ? null
-    : {
-        'signed-out': t('post.signedOut'),
-        'file-gone': t('sent.reason.fileGone'),
-        'too-large': t('sent.reason.tooLarge'),
-        'phone-full': t('sent.reason.phoneFull'),
-        'not-smaller': t('post.notSmaller'),
-        changed: t('post.changed'),
-        unknown: t('post.failed'),
-      }[problem];
+  if (problem === null || typeof problem === 'object') {
+    return problem?.words ?? null;
+  }
+  return {
+    'signed-out': t('post.signedOut'),
+    'file-gone': t('sent.reason.fileGone'),
+    'too-large': t('sent.reason.tooLarge'),
+    'phone-full': t('sent.reason.phoneFull'),
+    'not-smaller': t('post.notSmaller'),
+    changed: t('post.changed'),
+    unknown: t('post.failed'),
+  }[problem];
 }
 
 /**
@@ -82,6 +84,7 @@ function useWayOut(making: MakingCopy | null, onStop: () => void, onLeave: () =>
 export function PostStep({
   draft,
   audience,
+  log,
   board,
   isPosting,
   making,
@@ -131,7 +134,14 @@ export function PostStep({
   }, [forget]);
   const closeEditor = useCallback(() => setEditing(false), []);
 
-  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: isPosting, onClose });
+  const { isEdited } = editor;
+  const { pin } = log;
+  useEffect(() => {
+    if (isEdited) {
+      pin();
+    }
+  }, [isEdited, pin]);
+  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: isEdited, busy: isPosting, onClose });
   const cancel = useWayOut(making, onStop, requestClose);
   const isFocused = useIsFocused();
   useEffect(() => {
@@ -188,6 +198,7 @@ export function PostStep({
     <PostForm
       target={target}
       audience={audience}
+      log={log}
       board={board}
       clipMs={clipMs}
       editor={editor}

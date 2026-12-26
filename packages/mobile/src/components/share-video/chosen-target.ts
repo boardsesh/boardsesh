@@ -28,5 +28,5 @@ export function targetOf(item: ClimbItem): VideoPostTarget {
       ? videoPostTarget(climb, { ...config, setIds: config.setIds.join(','), angle }, isMirror)
       : targetWithoutClimb({ boardName: boardType, uuid: climbUuid, name: climbName, angle, isMirror }, difficultyName);
   // Then the video names the board of that log or none, and not the one they are at now.
-  return { ...target, isFromLog: true };
+  return { ...target, isFromLog: true, logUuids: [item.log.uuid] };
 }

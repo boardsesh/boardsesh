@@ -175,7 +175,7 @@
   "post": {
     "post": "Posten",
     "everyone": "Für alle",
-    "followers": "Nur Follower",
+    "followers": "Nur deine Follower können es sehen",
     "everyoneOn": "Alle können dieses Video bei {{climb}} sehen.",
     "followersOn": "Nur deine Follower können dieses Video bei {{climb}} sehen.",
     "wall": "Wer diese Spraywall sehen kann, kann auch dieses Video sehen.",
@@ -220,7 +220,12 @@
     "notSmaller": "Wir konnten dieses Video nicht klein genug zum Hochladen machen. Wähl einen kürzeren Teil aus und versuch es noch mal.",
     "failed": "Das Posten hat nicht geklappt. Versuch es noch mal.",
     "copyNote": "Gepostet wird eine Kopie. Was du später in deinen Fotos änderst, ändert sie nicht.",
-    "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück, sieh es dir an und poste es noch mal."
+    "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück, sieh es dir an und poste es noch mal.",
+    "onlyYou": "Nur du kannst es sehen",
+    "onlyYouOn": "Nur du kannst dieses Video bei {{climb}} sehen.",
+    "likeLog": "Wer deinen Eintrag sieht, kann dieses Video bei {{climb}} sehen.",
+    "sameAsLog": "Wie dein Eintrag.",
+    "changeWho": "Ändert, wer den Eintrag und das Video sieht"
   },
   "editor": {
     "title": "Bearbeiten",
@@ -350,7 +355,10 @@
     "captionNote": "Instagram startet ohne Bildunterschrift. Sobald dein Video dort offen ist, komm zurück, tipp auf „Bildunterschrift kopieren“ und füg sie in Instagram ein.",
     "captionNoteAndroid": "Instagram startet ohne Bildunterschrift. Wir kopieren diese hier beim Öffnen, dann kannst du sie dort einfügen.",
     "addLink": "Reel-Link hinzufügen",
-    "linkAdded": "Link hinzugefügt"
+    "linkAdded": "Link hinzugefügt",
+    "liveOnlyYou": "Es ist beim Boulder. Nur du kannst es sehen.",
+    "liveUntilLog": "Es ist beim Boulder, aber nur du kannst es sehen, bis es zu einem Eintrag gehört.",
+    "liveLogRefused": "Es ist beim Boulder, aber dein Eintrag wurde nicht gespeichert, deshalb kannst nur du es sehen. Für einen anderen Eintrag öffne das Video und wähle unter ⋯ {{change}}."
   },
   "link": {
     "title": "Reel-Link hinzufügen",
@@ -420,7 +428,10 @@
     "openClimb": "Boulder öffnen",
     "openGym": "{{gym}} öffnen",
     "like": "Liken",
-    "likeOffline": "Du bist offline. Zum Liken brauchst du Empfang."
+    "likeOffline": "Du bist offline. Zum Liken brauchst du Empfang.",
+    "untilLog": "Nur du, bis es zu einem Eintrag gehört",
+    "logRefused": "Nur du: Dein Eintrag wurde nicht gespeichert",
+    "stopBodyLog": "Es kommt nicht zu {{climb}}. Dein Eintrag und das Video in deinen Fotos bleiben."
   },
   "place": {
     "which": "Welches Board?",
@@ -829,7 +840,7 @@
     "add": "Zur Auswahl hinzufügen",
     "private": "Dein Schnitt bleibt privat, bis du den Post bestätigst. Sticker erscheinen nur auf Instagram.",
     "post": "Auswahl posten ({{number}})",
-    "confirm": "Diese Videos auf Boardsesh posten? Sie könnten für alle sichtbar sein. Frag alle im Video um Erlaubnis. Deine Halle wird nicht angegeben. Auf Instagram teilst du separat.",
+    "confirm": "Diese Videos auf Boardsesh posten? Frag alle im Video um Erlaubnis. Deine Halle wird nicht angegeben. Auf Instagram teilst du separat.",
     "take": "Aufnahme {{number}}",
     "skipped": "Übersprungen. Prüfe, ob es schon einen Post gibt, oder sieh dir das Video erneut an.",
     "occupied": "Ein anderes Video für diesen Boulder ist schon ausgewählt oder in der Warteschlange.",
@@ -837,7 +848,11 @@
     "remove": "Abwählen",
     "back": "Zurück zu gespeicherten Videos",
     "stop": "Hinzufügen stoppen",
-    "summary": "Eingereiht {{queued}} · Übersprungen {{skipped}}"
+    "summary": "Eingereiht {{queued}} · Übersprungen {{skipped}}",
+    "whoWall": "Für alle, die diese Spraywall sehen können",
+    "whoLog": "Für alle, die deinen Eintrag sehen können",
+    "whoClimbers": "Beim Boulder zu sehen",
+    "logChanged": "Der Eintrag oder deine Privatsphäre-Einstellungen haben sich geändert. Sieh dir das Video erneut an."
   },
   "archivePublish": {
     "review": "Begehung als Beta prüfen",
@@ -933,6 +948,36 @@
     "openSaved": "Öffnet die Videos zu diesem Boulder"
   },
   "log": {
+    "which": "Welcher Eintrag?",
+    "change": "Eintrag ändern",
+    "new": "Neuer Eintrag",
+    "newAt": "Neuer Eintrag · {{angle}}°",
+    "newLine": "Bei {{angle}}°",
+    "newSaves": "{{when}} · Kommt beim Posten in dein Routenbuch",
+    "yours": "Dein Routenbuch",
+    "fits": "Wir legen es zu dem Eintrag, der passt.",
+    "cameFrom": "Es kommt zu dem Eintrag, von dem du kommst.",
+    "inLogbook": "{{when}} · In deinem Routenbuch",
+    "beingSaved": "Wird noch gespeichert",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}}, {{time}}",
+    "howItWent": "Wie es lief",
+    "flash": "Flash",
+    "sent": "Getoppt",
+    "attempt": "Versuch",
+    "tries": "Versuche",
+    "older": "Ältere Einträge zeigen",
+    "loading": "Deine Einträge werden geladen",
+    "failed": "Deine Einträge wurden nicht geladen. Prüf deinen Empfang.",
+    "saving": "Eintrag wird gespeichert",
+    "none": "Du hast diesen Boulder noch nicht eingetragen. Trag ihn erst ein und wähl ihn dann hier.",
+    "notSaved": "Dein Eintrag wurde nicht gespeichert, deshalb ist dein Video nicht gepostet. Versuch es noch mal.",
+    "needsGrade": "Dieser Boulder hat noch keinen Grad. Trag deine Begehung erst mit einem Grad ein und poste dein Video dann zu diesem Eintrag.",
+    "cantGo": "Dieses Video kann nicht zu diesem Eintrag. Wähl einen anderen.",
+    "whoTitle": "Dürfen es mehr Leute sehen?",
+    "opensEveryone": "Alle können diesen Eintrag sehen, also können auch alle dieses Video sehen.",
+    "opensFollowers": "Deine Follower können diesen Eintrag sehen, also können sie auch dieses Video sehen.",
+    "opensUnknown": "Wir konnten nicht prüfen, wer diesen Eintrag sieht. Wer ihn sieht, kann dann auch dieses Video sehen.",
     "videos_one": "{{count}} Video",
     "videos_other": "{{count}} Videos",
     "privateVideos_one": "{{count}} privates Video",

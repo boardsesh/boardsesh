@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { act, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { approvedLog, archive, clip, phone, Saved, tap } from './send-batch-harness';
+import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
+import { pressBack } from './fake-native';
+
+describe('a send that stays in their own photos', () => {
+  const linked = clip('far', { bytes: 1, link: 'here', version: versionText() });
+  const setUp = () => {
+    const { asked, openVideo } = fakeOpenings();
+    Object.assign(archive, {
+      uri: () => null,
+      openVideo,
+      links: { latest: async () => ({ ...linked, version: undefined, endMs: 9000 }), isSame: async () => true },
+    });
+    const view = render(<Saved clips={[linked]} />);
+    tap('Choose sends to post');
+    tap('Review send for beta');
+    return Object.assign(asked, { view });
+  };
+
+  it('opens the editor once it is here, on the video the way it is now', async () => {
+    const [video] = setUp();
+    act(() => video.progress(0.3));
+    expect(screen.getByText('iCloud 0.3')).toBeTruthy();
+    expect(phone.editor).not.toHaveBeenCalled();
+    await act(async () => video.opens('file:///photos/far.mov'));
+    expect(screen.queryByText('iCloud 0.3')).toBeNull();
+    expect(phone.editor.mock.lastCall?.[0]).toMatchObject({
+      bytes: 48_000_000,
+      video: { uri: 'file:///photos/far.mov' },
+      archive: { batch: { kind: 'select' }, edit: { trim: { endMs: 9000 } } },
+    });
+    expect(video.release).not.toHaveBeenCalled();
+  });
+
+  it('stops with Back, and says when it can not be opened', async () => {
+    const asked = setUp();
+    act(() => asked[0].progress(0.3));
+    await act(async () => pressBack());
+    expect(asked[0].release).toHaveBeenCalled();
+    expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
+    tap('Review send for beta');
+    await act(async () => asked[1].fails('offline'));
+    expect(screen.getByText(/Connect to get it/)).toBeTruthy();
+    tap('Review send for beta');
+    await act(async () => asked[2].fails('unreadable'));
+    expect(screen.getByText(/Couldn’t open this send/)).toBeTruthy();
+    expect(phone.editor).not.toHaveBeenCalled();
+  });
+
+  const approve = async (asked: ReturnType<typeof setUp>) => {
+    Object.assign(archive.links, { latest: async () => linked });
+    await act(async () => asked[0].opens('file:///photos/far.mov'));
+    const { batch, edit } = phone.editor.mock.lastCall?.[0].archive ?? {};
+    act(() => {
+      if (batch?.kind === 'select' && edit) {
+        batch.add(edit, approvedLog('far'));
+      }
+    });
+  };
+
+  it('says why an approved one left the selection after an edit in their photos', async () => {
+    const asked = setUp();
+    await approve(asked);
+    expect(screen.getByText('Post selected (1)')).toBeTruthy();
+    asked.view.rerender(<Saved clips={[{ ...linked, endMs: 9000, version: versionText({ edited: true }) }]} />);
+    expect(screen.getByText('Post selected (0)')).toBeTruthy();
+    expect(screen.getByText(/changed in your photos/)).toBeTruthy();
+  });
+
+  it.each(['deleted', 'edited'])('still shows a post after its video was %s in their photos', async (what) => {
+    const asked = setUp();
+    await approve(asked);
+    phone.queue.mockImplementation(async ({ selected, onQueued }) =>
+      onQueued({ ...selected[0], on: await selected[0].log.settle(), postId: 'sent', queueUri: 'kept' }),
+    );
+    phone.posts = [{ id: 'sent', uri: 'kept' }];
+    await act(async () => tap('Post selected (1)'));
+    tap('View post and sharing options');
+    if (what === 'edited') {
+      Object.assign(archive.links, { latest: async () => ({ ...linked, version: versionText({ edited: true }) }) });
+      // The list hears about the edit as well.
+      asked.view.rerender(
+        <Saved clips={[{ ...linked, postId: 'sent', endMs: 9000, version: versionText({ edited: true }) }]} />,
+      );
+      expect(screen.getByText('View post and sharing options')).toBeTruthy();
+      await act(async () => asked[1].opens('file:///photos/before.mov'));
+      await act(async () => asked[2].opens('file:///photos/far.mov'));
+      expect(asked[2].release).toHaveBeenCalled();
+    } else {
+      await act(async () => asked[1].fails('gone'));
+    }
+    expect(phone.editor.mock.lastCall?.[0]).toMatchObject({
+      video: { uri: '' },
+      archive: { batch: { kind: 'queued', id: 'sent' }, edit: { trim: { endMs: 11000 } } },
+    });
+    expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
+  });
+});

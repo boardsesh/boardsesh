@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 vi.mock('../../climb-actions/ClimbActionsPressable', () => import('../../../../test/climb-menu-stub'));
+vi.mock('../../../lib/climb-later/climb-later-session', () => ({
+  isClimbLaterViewer: (userId: string) => userId === viewer.id,
+}));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 import { createElement, type ReactNode } from 'react';
 import { fireEvent, render } from '@testing-library/react';
@@ -146,6 +149,7 @@ vi.mock('../../../lib/session-tick-mapping', () => ({
       : null,
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticMedium: () => {} }));
+const viewer = vi.hoisted(() => ({ id: 'somebody' }));
 const getClimbActions = vi.hoisted(() => vi.fn((climb: Climb, boardConfig: BoardConfig) => ({ climb, boardConfig })));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ getClimbActions }) }));
 vi.mock('../../../lib/tick-to-climb', () => ({
@@ -187,6 +191,7 @@ function participant(displayName: string): SessionFeedParticipant {
 }
 
 beforeEach(() => {
+  viewer.id = 'somebody';
   getClimbActions.mockClear();
   climbMenuTestState.commands = [];
   climbMenuTestState.openedRows = null;
@@ -243,6 +248,14 @@ describe('SessionTickRow — primarySubtitleOverride', () => {
 });
 
 describe('SessionTickRow — native climb commands', () => {
+  it('hands over the log on a row of their own, for a video of it, and on nobody else’s', () => {
+    viewer.id = 'user-1';
+    render(createElement(SessionTickRow, { tick: tick(), isMultiUser: true, onPress: () => {} }));
+    render(createElement(SessionTickRow, { tick: tick({ userId: 'user-2' }), isMultiUser: true, onPress: () => {} }));
+    const extras = getClimbActions.mock.calls.map((asked: unknown[]) => asked[2]);
+    expect(extras).toEqual([{ logUuids: ['tick-1'] }, undefined]);
+  });
+
   it('pins the tick board and angle for native long press and direct screen-reader commands', () => {
     const onPress = vi.fn();
     const { container } = render(
@@ -254,7 +267,7 @@ describe('SessionTickRow — native climb commands', () => {
     );
     const row = container.querySelector('[data-climb-actions-body]')!;
     const boardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 1, setIds: '1', angle: 37 };
-    expect(getClimbActions).toHaveBeenCalledExactlyOnceWith({ uuid: 'climb-1' }, boardConfig);
+    expect(getClimbActions).toHaveBeenCalledExactlyOnceWith({ uuid: 'climb-1' }, boardConfig, undefined);
     expect(row.getAttribute('data-action-label')).toBe('Share');
     fireEvent.contextMenu(row);
     expect(climbMenuTestState.openedRows?.map((action) => action.id)).toEqual(['share']);

@@ -137,7 +137,7 @@ vi.mock('../../../PressableSurface', () => ({
     ),
 }));
 vi.mock('../../../SectionHeader', () => ({ SectionHeader: () => null }));
-vi.mock('../../../ClimbListItemContent', () => ({ ClimbListItemContent: () => null }));
+vi.mock('../SessionHistoryRow', () => ({ SessionHistoryRow: () => null }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),

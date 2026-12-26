@@ -1,7 +1,11 @@
 import { cleanEdit, parseVideoEdit, type VideoEdit } from '@boardsesh/video-edit';
+import type { ApprovedLog, LogOfPost } from '../../components/video-post/use-log-to-post';
 import { isSameVideo } from '../attempts/link-version';
+import { markPublished } from '../attempts/published-attempt';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
+import { LogNotSaved } from './log-not-saved';
+import { isBeingSaved } from './log-to-post';
 import { openLinkedSend } from './open-linked-send';
 import { makeSmallerCopyHere } from './phone-copy';
 import { postedSends, sendSlot } from './posted-sends';
@@ -9,8 +13,9 @@ import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
 import { shapeProblem } from './video-shape';
 
-export type ApprovedSend = { attempt: Attempt; edit: VideoEdit };
-export type QueuedSend = ApprovedSend & { postId: string; queueUri?: string };
+/** Each video has a log of its own. That also says who can watch it, so it is approved together with the edit. */
+export type ApprovedSend = { attempt: Attempt; edit: VideoEdit; log: ApprovedLog };
+export type QueuedSend = ApprovedSend & { on: LogOfPost; postId: string; queueUri?: string };
 
 export const eligibleSend = (attempt: Attempt) =>
   attempt.outcome === 'send' && attempt.local && !attempt.postId && !shapeProblem(attempt);
@@ -19,16 +24,14 @@ export const eligibleSend = (attempt: Attempt) =>
 const isSameFile = (before: Attempt, after: Attempt) =>
   before.link ? isSameVideo(before.version, after.version) : before.bytes === after.bytes;
 
-/** A new attachment to a tick is harmless. A different climb, edit or file needs fresh consent. */
-export function sameSend(before: Attempt, after: Attempt) {
+/** Another climb, edit or file is another video. */
+export function sameVideo(before: Attempt, after: Attempt) {
   return (
     before.id === after.id &&
     before.boardName === after.boardName &&
     before.climbUuid === after.climbUuid &&
     before.climbName === after.climbName &&
     before.layoutId === after.layoutId &&
-    before.angle === after.angle &&
-    before.isMirror === after.isMirror &&
     before.recordedAt === after.recordedAt &&
     isSameFile(before, after) &&
     before.durationMs === after.durationMs &&
@@ -42,16 +45,28 @@ export function sameSend(before: Attempt, after: Attempt) {
 
 /** The post is a file of its own, so it stays theirs to open after they edit the video in their photos. */
 export const isPostOf = (posted: Attempt, clip: Attempt) =>
-  sameSend(posted, clip) || (!!posted.link && !isSameFile(posted, clip) && sendSlot(posted) === sendSlot(clip));
+  sameVideo(posted, clip) || (!!posted.link && !isSameFile(posted, clip) && sendSlot(posted) === sendSlot(clip));
+
+/** Filed under another log since than the one they approved, other people could watch. That needs fresh consent. */
+export function isStillApproved({ attempt, log }: Pick<ApprovedSend, 'attempt' | 'log'>, now: Attempt) {
+  const isOnItsLog = attempt.tickUuid === now.tickUuid || (now.tickUuid !== null && now.tickUuid === log.uuid);
+  return isOnItsLog && attempt.angle === now.angle && attempt.isMirror === now.isMirror && sameVideo(attempt, now);
+}
+
+/** `changed`: they edited the video in their photos after they approved it. Words are about its log. */
+export type SkipReason = 'changed' | 'other' | { words: string };
 
 type Batch = {
   archive: Archive;
   selected: readonly ApprovedSend[];
   generation: number;
   signal: AbortSignal;
+  /** The log is still there, and still for the people it was approved for. */
+  isLogGood: (item: ApprovedSend) => boolean;
   onQueued: (item: QueuedSend) => void;
-  /** `changed`: they edited the video in their photos after they approved it. */
-  onSkipped: (id: string, reason?: 'changed') => void;
+  /** The log was new and is in the logbook now, whatever becomes of the video. */
+  onLogSaved: (id: string, on: LogOfPost) => void;
+  onSkipped: (id: string, reason: SkipReason) => void;
 };
 
 /** Our own file, or the climber's own video for as long as it takes to cut it. */
@@ -71,7 +86,8 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
 }
 
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
-export async function queueSends({ archive, selected, generation, signal, onQueued, onSkipped }: Batch) {
+export async function queueSends({ archive, selected, generation, signal, isLogGood, ...tell }: Batch) {
+  const { onQueued, onLogSaved, onSkipped } = tell;
   const current = () => !signal.aborted && archive.current();
   const projects = selected.map(({ attempt }) => attempt);
   if (
@@ -82,7 +98,8 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
   }
   const occupied = await postedSends(archive.owner, projects, current);
   /** `false` when it needs another look, and `changed` when that is because of an edit in their photos. */
-  async function isApproved(attempt: Attempt, isCut = false): Promise<boolean | 'changed'> {
+  async function isApproved(item: ApprovedSend, isCut = false): Promise<boolean | 'changed'> {
+    const { attempt } = item;
     if (!current() || occupied.has(sendSlot(attempt)) || !eligibleSend(attempt)) {
       return false;
     }
@@ -96,31 +113,26 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
       return 'changed';
     }
     // The cut is all that a post needs. What happens to the video in their photos after it changes nothing.
-    if (!eligibleSend(isCut && row.link ? { ...row, local: true } : row) || !sameSend(attempt, row)) {
+    if (!eligibleSend(isCut && row.link ? { ...row, local: true } : row) || !isStillApproved(item, row)) {
       return false;
     }
     return !postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed');
   }
-  const skip = (id: string, answer?: boolean | 'changed') => {
-    if (!current()) {
-      return;
-    }
-    if (answer === 'changed') {
-      onSkipped(id, answer);
-    } else {
-      onSkipped(id);
+  const skip = (id: string, why?: boolean | 'changed' | { words: string }) => {
+    if (current()) {
+      onSkipped(id, typeof why === 'object' || why === 'changed' ? why : 'other');
     }
   };
   for (const item of selected) {
     if (!current()) {
       return;
     }
-    const { attempt, edit } = item;
-    const { id, boardName, climbUuid, climbName, angle, isMirror, durationMs } = attempt;
+    const { attempt, edit, log } = item;
+    const { id, durationMs } = attempt;
     let source: Awaited<ReturnType<typeof openSource>> | null = null;
     try {
-      const before = await isApproved(attempt);
-      if (before !== true || !parseVideoEdit(edit, durationMs)) {
+      const before = await isApproved(item);
+      if (before !== true || !parseVideoEdit(edit, durationMs) || !isLogGood(item)) {
         skip(id, before);
         continue;
       }
@@ -140,16 +152,32 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
         continue;
       }
       try {
-        const after = await isApproved(attempt, true);
+        const after = await isApproved(item, true);
         const isOurFile = !attempt.link || attempt.isKept;
-        if (after !== true || !copy.isCut || copy.uri === uri || (isOurFile && archive.uri(id) !== uri) || !current()) {
+        const isCutWell = copy.isCut && copy.uri !== uri && !(isOurFile && archive.uri(id) !== uri);
+        if (after !== true || !isCutWell || !isLogGood(item) || !current()) {
           skip(id, after);
+          continue;
+        }
+        const on = await log.settle();
+        if (log.uuid === null && archive.current()) {
+          onLogSaved(id, on);
+        }
+        // Saving a log can take as long as the signal does.
+        if (!current()) {
+          return;
+        }
+        // The server would pick a log by itself, and nobody approved that one.
+        if (on.uuid === null || isBeingSaved(on.uuid)) {
+          skip(id);
           continue;
         }
         const postId = await videoPostActions.post({
           uri: copy.uri,
-          climb: { boardName, uuid: climbUuid, name: climbName, angle, isMirror },
+          climb: on.target.climb,
           boardUuid: null,
+          logUuid: on.uuid,
+          isBoundToLog: log.audience !== 'public',
           edit: copy.edit,
           clipMs: copy.clipMs,
           isCut: true,
@@ -157,16 +185,21 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
         });
         // A confirmed post can finish copying as the review closes. Preserve the receipt.
         if (archive.current()) {
-          onQueued({ ...item, postId, queueUri: postViews.byId(postId)?.uri });
-          await archive.update(id, { postId }).catch(() => {});
+          onQueued({ ...item, on, postId, queueUri: postViews.byId(postId)?.uri });
+          const { angle, isMirror } = on.target.climb;
+          await markPublished(archive, attempt, postId, { uuid: on.uuid, angle, isMirror }).catch(() => {});
         }
       } finally {
         if (copy.uri !== uri) {
           copy.release();
         }
       }
-    } catch {
-      const isEdited = attempt.link && current() && (await isApproved(attempt).catch(() => false));
+    } catch (error) {
+      if (error instanceof LogNotSaved) {
+        skip(id, { words: error.words });
+        continue;
+      }
+      const isEdited = attempt.link && current() && (await isApproved(item).catch(() => false));
       skip(id, isEdited);
     } finally {
       source?.release();

@@ -175,7 +175,7 @@
   "post": {
     "post": "Publicar",
     "everyone": "Todos lo ven",
-    "followers": "Solo seguidores",
+    "followers": "Solo lo ven tus seguidores",
     "everyoneOn": "Todo el mundo puede ver este vídeo en {{climb}}.",
     "followersOn": "Solo tus seguidores pueden ver este vídeo en {{climb}}.",
     "wall": "Quien pueda ver este Spraywall puede ver este vídeo.",
@@ -220,7 +220,12 @@
     "notSmaller": "No hemos podido reducir este vídeo lo suficiente para subirlo. Elige un trozo más corto e inténtalo de nuevo.",
     "failed": "No se ha publicado. Inténtalo de nuevo.",
     "copyNote": "Se publica una copia. Los cambios que hagas después en tus fotos no la afectan.",
-    "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás, revísalo y publícalo de nuevo."
+    "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás, revísalo y publícalo de nuevo.",
+    "onlyYou": "Solo lo ves tú",
+    "onlyYouOn": "Solo tú puedes ver este vídeo en {{climb}}.",
+    "likeLog": "Quien pueda ver tu registro podrá ver este vídeo en {{climb}}.",
+    "sameAsLog": "Igual que tu registro.",
+    "changeWho": "Cambia quién ve el registro y el vídeo"
   },
   "editor": {
     "title": "Editar",
@@ -350,7 +355,10 @@
     "captionNote": "Instagram empieza con la descripción vacía. Cuando tu vídeo se haya abierto allí, vuelve, toca «Copiar descripción» y pégala en Instagram.",
     "captionNoteAndroid": "Instagram empieza con la descripción vacía. Copiamos esta al abrirlo para que la pegues allí.",
     "addLink": "Añadir el enlace del reel",
-    "linkAdded": "Enlace añadido"
+    "linkAdded": "Enlace añadido",
+    "liveOnlyYou": "Ya está en el bloque. Solo lo puedes ver tú.",
+    "liveUntilLog": "Ya está en el bloque, pero solo lo puedes ver tú hasta que esté en un registro.",
+    "liveLogRefused": "Ya está en el bloque, pero tu registro no se ha guardado, así que solo lo puedes ver tú. Para ponerlo en otro registro, abre el vídeo y elige {{change}} en ⋯."
   },
   "link": {
     "title": "Añadir el enlace de un reel",
@@ -420,7 +428,10 @@
     "openClimb": "Abrir el bloque",
     "openGym": "Abrir {{gym}}",
     "like": "Me gusta",
-    "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal."
+    "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal.",
+    "untilLog": "Solo tú hasta que esté en un registro",
+    "logRefused": "Solo tú: tu registro no se ha guardado",
+    "stopBodyLog": "No saldrá en {{climb}}. Tu registro y el vídeo de tus fotos se quedan."
   },
   "place": {
     "which": "¿Qué plafón?",
@@ -823,13 +834,13 @@
     "clipFailed": "Revisa la sincronización en Ajustes → Vídeos e inténtalo de nuevo."
   },
   "sendBatch": {
-    "noLongerQueued": "Cette vidéo a quitté la file d’attente. Vérifie tes vidéos avant de la republier.",
+    "noLongerQueued": "Este vídeo ya no está en la cola. Revisa tus vídeos antes de volver a publicarlo.",
     "choose": "Elige los encadenes que vas a publicar",
     "note": "Revisa un vídeo vertical del móvil por bloque. Comprueba el recorte y el sonido. Después podrás compartir cada vídeo por separado en Instagram.",
     "add": "Añadir a la selección",
     "private": "El vídeo editado sigue siendo privado hasta que confirmes la publicación. Las pegatinas solo aparecen en Instagram.",
     "post": "Publicar selección ({{number}})",
-    "confirm": "¿Publicar estos vídeos editados en Boardsesh? Podrían ser visibles para todos. Pide permiso a las personas que aparecen. No se indicará el rocódromo. Compartir en Instagram es un paso aparte.",
+    "confirm": "¿Publicar estos vídeos editados en Boardsesh? Pide permiso a las personas que aparecen. No se indicará el rocódromo. Compartir en Instagram es un paso aparte.",
     "take": "Toma {{number}}",
     "skipped": "Vídeo omitido. Comprueba si ya está publicado o revísalo de nuevo.",
     "occupied": "Ya hay otro vídeo de este bloque seleccionado o en cola.",
@@ -837,7 +848,11 @@
     "remove": "Quitar de la selección",
     "back": "Volver a vídeos guardados",
     "stop": "Dejar de añadir vídeos",
-    "summary": "En cola {{queued}} · Omitidos {{skipped}}"
+    "summary": "En cola {{queued}} · Omitidos {{skipped}}",
+    "whoWall": "Lo ve quien pueda ver este Spraywall",
+    "whoLog": "Lo ve quien pueda ver tu registro",
+    "whoClimbers": "Se podrá ver en el bloque",
+    "logChanged": "Su registro o tus ajustes de privacidad han cambiado. Revisa este vídeo de nuevo."
   },
   "archivePublish": {
     "review": "Revisar el encadene para publicar la beta",
@@ -933,6 +948,36 @@
     "openSaved": "Abre los vídeos de este bloque"
   },
   "log": {
+    "which": "¿Qué registro?",
+    "change": "Cambiar de registro",
+    "new": "Nuevo registro",
+    "newAt": "Nuevo registro · {{angle}}°",
+    "newLine": "A {{angle}}°",
+    "newSaves": "{{when}} · Se guarda en tu registro al publicar",
+    "yours": "Tu registro",
+    "fits": "Lo pondremos en el registro que encaje.",
+    "cameFrom": "Va en el registro desde el que has venido.",
+    "inLogbook": "{{when}} · En tu registro",
+    "beingSaved": "Aún se está guardando",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}}, {{time}}",
+    "howItWent": "Cómo ha ido",
+    "flash": "Flash",
+    "sent": "Encadenado",
+    "attempt": "Intento",
+    "tries": "Intentos",
+    "older": "Ver registros anteriores",
+    "loading": "Cargando tus registros",
+    "failed": "Tus registros no se han cargado. Comprueba la cobertura.",
+    "saving": "Guardando el registro",
+    "none": "Aún no has registrado este bloque. Regístralo primero y luego elígelo aquí.",
+    "notSaved": "Tu registro no se ha guardado, así que tu vídeo no se ha publicado. Inténtalo de nuevo.",
+    "needsGrade": "Este bloque aún no tiene grado. Registra primero tu encadene con un grado y luego publica tu vídeo en ese registro.",
+    "cantGo": "Este vídeo no puede ir en ese registro. Elige otro.",
+    "whoTitle": "¿Dejar que lo vea más gente?",
+    "opensEveryone": "Todo el mundo puede ver ese registro, así que todo el mundo podrá ver este vídeo.",
+    "opensFollowers": "Tus seguidores pueden ver ese registro, así que podrán ver este vídeo.",
+    "opensUnknown": "No hemos podido comprobar quién ve ese registro. Quien pueda verlo podrá ver este vídeo.",
     "videos_one": "{{count}} vídeo",
     "videos_other": "{{count}} vídeos",
     "privateVideos_one": "{{count}} vídeo privado",

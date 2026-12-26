@@ -16,7 +16,8 @@ const toEach =
     return () => stops.forEach((stop) => stop());
   };
 const toThisPhone = toEach(goneVideos.subscribe, videoPosts.subscribe);
-const toAll = toEach(goneVideos.subscribe, videoPosts.subscribe, postFates.subscribe);
+/** News of this phone's posts, and of what became of them. */
+export const toPosts = toEach(goneVideos.subscribe, videoPosts.subscribe, postFates.subscribe);
 
 /** The server may not know this one yet, or not all of it. This phone does. */
 const isSending = (id: string) => {
@@ -60,5 +61,5 @@ export function isPostGone(id: string): boolean {
 /** Whether any of these saved attempts is on Boardsesh, as far as this phone knows. By the `postId` of each. */
 export function useIsPosted(postIds: readonly (string | null)[]): boolean {
   const read = () => postIds.some((id) => id !== null && !isPostGone(id));
-  return useSyncExternalStore(postIds.some((id) => id !== null) ? toAll : never, read, read);
+  return useSyncExternalStore(postIds.some((id) => id !== null) ? toPosts : never, read, read);
 }

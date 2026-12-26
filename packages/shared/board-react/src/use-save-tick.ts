@@ -119,6 +119,7 @@ export function useSaveTick(boardName: BoardName | null) {
 
       const variables: SaveTickMutationVariables = {
         input: {
+          ...(options.uuid ? { uuid: options.uuid } : {}),
           boardType: boardName,
           climbUuid: options.climbUuid,
           angle: options.angle,

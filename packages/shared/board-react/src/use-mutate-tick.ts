@@ -11,6 +11,7 @@ import {
   type GetUserAscentsFeedQueryResponse,
   type GetUserGroupedAscentsFeedQueryResponse,
 } from '@boardsesh/graphql/operations';
+import { DELETE_TICK_WITH_VIDEOS } from '@boardsesh/graphql/operations/climb-videos';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { invalidateTickPlaylists } from './invalidate-tick-playlists';
 import { useBoardAdapter, type BoardAdapter } from './adapter';
@@ -378,6 +379,11 @@ function stripTickFromAscentFeeds(queryClient: QueryClient, uuid: string) {
   );
 }
 
+/** `withVideos` also takes the climb videos on it down. Only after the climber was told, and never by itself. */
+export type TickToDelete = string | { uuid: string; withVideos: boolean };
+
+const uuidOf = (tick: TickToDelete) => (typeof tick === 'string' ? tick : tick.uuid);
+
 /** Delete a tick by uuid. */
 export function useDeleteTick() {
   const adapter = useBoardAdapter();
@@ -385,14 +391,17 @@ export function useDeleteTick() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (uuid: string) => {
+    mutationFn: async (tick: TickToDelete) => {
+      const uuid = uuidOf(tick);
+      // An older server doesn't know the argument, so only a delete that needs it says it.
+      const document = typeof tick !== 'string' && tick.withVideos ? DELETE_TICK_WITH_VIDEOS : DELETE_TICK;
       if (!isAuthenticated) {
         throw new Error('Not authenticated');
       }
       const generation = adapter.captureAuthEpoch?.() ?? 0;
       const mirror = await adapter.prepareTickMirror?.(uuid, generation, queryClient);
       assertTickOwner(adapter, generation);
-      const response = await executeHttp<DeleteTickMutationResponse, DeleteTickMutationVariables>(DELETE_TICK, {
+      const response = await executeHttp<DeleteTickMutationResponse, DeleteTickMutationVariables>(document, {
         uuid,
       });
       assertTickOwner(adapter, generation);
@@ -402,7 +411,8 @@ export function useDeleteTick() {
       }
       return response.deleteTick;
     },
-    onSuccess: async (_data, uuid) => {
+    onSuccess: async (_data, tick) => {
+      const uuid = uuidOf(tick);
       await reconcileTickInLogbooks(queryClient, uuid, () => null);
       stripTickFromAscentFeeds(queryClient, uuid);
       invalidateTickDependents(queryClient);

@@ -168,8 +168,8 @@ function ChooseClimb({ id, looked, bytes, purpose, isOffline, onLeave }: ChooseC
   const [text, setText] = useState('');
   const { debouncedSearchQuery: name } = useDebouncedSearchQuery(text);
   const list = useWhichClimb(looked.filmedMs, name, isOffline);
-  const { video } = looked;
-  const toPlace = useMemo(() => ({ id, video, bytes }), [id, video, bytes]);
+  const { video, filmedMs } = looked;
+  const toPlace = useMemo(() => ({ id, video, bytes, filmedMs }), [id, video, bytes, filmedMs]);
   const { choose, isBusy, sheet } = useChosenClimb(toPlace, purpose);
   const isFocused = useIsFocused();
   const hasStepBack = purpose !== 'post';
