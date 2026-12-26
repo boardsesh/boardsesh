@@ -90,13 +90,16 @@ it('asks who can see a new log again when the settings changed since', async () 
   phone.logbook = [];
   await review();
   await tap(/^Everyone can watch this/);
-  await tap('Followers');
+  await tap('Only me');
   const chosen = await approve();
   cleanup();
   phone.account = { ...OPEN, privacyRevision: 4 };
   await review(undefined, chosen);
-  expect(who()).toMatch(/^Everyone can watch this/);
-  expect(await approve()).toMatchObject({ audience: 'public', privacyRevision: 4 });
+  // Nothing says "everyone" for somebody who said nobody, and the choice is open at once.
+  expect([who(), button().disabled]).toEqual([expect.stringMatching(/^Only you can watch this/), true]);
+  await tap('Followers');
+  expect(button().disabled).toBe(false);
+  expect(await approve()).toMatchObject({ audience: 'followers', privacyRevision: 4 });
 });
 
 it.each([

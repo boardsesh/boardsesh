@@ -57,6 +57,81 @@ describe('who can watch', () => {
     expect(phone.queue.mock.calls[0][0].selected[0].log.audience).toBe('only_me');
   });
 
+  it('is asked of the server right before the question, which can know more than this phone', async () => {
+    phone.audiences = { 'log-a': 'only_me', 'log-b': 'only_me' };
+    open();
+    select();
+    select(1);
+    phone.asksAgain = async (uuids) => {
+      expect(uuids).toEqual(['log-a', 'log-b']);
+      Object.assign(phone, { audiences: { 'log-a': 'public' }, gone: ['log-b'] });
+    };
+    expect(await question(2)).toEqual(['Everyone can watch: Mountain a']);
+    expect(phone.confirm.mock.lastCall?.[0]).toMatchObject({ title: 'Post selected (1)' });
+    phone.asksAgain = async () => void (phone.gone = ['log-a', 'log-b']);
+    phone.confirm.mockClear();
+    await act(async () => tap('Post selected (1)'));
+    expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+  });
+
+  it('is no question any more when they stop it while the server is asked', async () => {
+    open();
+    select();
+    let stopped = false;
+    phone.asksAgain = (_uuids, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => {
+          stopped = true;
+          resolve();
+        });
+      });
+    await act(async () => tap('Post selected (1)'));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Deselect' }).disabled).toBe(true);
+    await act(async () => tap('Stop adding videos'));
+    expect([stopped, phone.confirm.mock.calls]).toEqual([true, []]);
+    expect(screen.getByText('Post selected (1)')).toBeTruthy();
+  });
+
+  it('is asked once more for a log that opened up after the question, and the others go on', async () => {
+    phone.audiences = { 'log-a': 'only_me', 'log-b': 'followers' };
+    const page = open();
+    select();
+    select(1);
+    let goesOn = () => {};
+    phone.queue.mockImplementationOnce(async ({ onSkipped }) => {
+      await new Promise<void>((resolve) => (goesOn = resolve));
+      onSkipped('a', null);
+    });
+    await act(async () => tap('Post selected (2)'));
+    const [{ selected, isLogGood }] = phone.queue.mock.calls[0];
+    expect(selected.map(isLogGood)).toEqual([true, true]);
+    // The other one goes the other way: whoever is left was in the question.
+    phone.audiences = { 'log-a': 'public', 'log-b': 'only_me' };
+    page.rerender(<Saved />);
+    expect(selected.map(isLogGood)).toEqual([false, true]);
+    await act(async () => goesOn());
+    expect(screen.getAllByText(/Its log or your privacy settings changed/)).toHaveLength(1);
+    expect(screen.queryByText(/^Skipped\. Check/)).toBeNull();
+    expect(await question(2)).toEqual(['Everyone can watch: Mountain a', 'Only you can watch: Mountain b']);
+  });
+
+  it.each([
+    ['public', undefined, true],
+    ['only_me', undefined, false],
+    ['followers', 'public', false],
+    [undefined, 'public', false],
+    [undefined, undefined, true],
+  ] as const)('after a yes to %s, a log for %s is still fine: %s', async (asked, now, isFine) => {
+    phone.audiences = { ...(asked && { 'log-a': asked }) };
+    const page = open();
+    select();
+    await act(async () => tap('Post selected (1)'));
+    phone.audiences = { ...(now && { 'log-a': now }) };
+    page.rerender(<Saved />);
+    const [{ selected, isLogGood }] = phone.queue.mock.calls[0];
+    expect(isLogGood(selected[0])).toBe(isFine);
+  });
+
   it('has to be chosen again for a new log when the settings changed, and the others go on', async () => {
     const page = open();
     select(0, { uuid: null, audience: 'public' });
@@ -77,10 +152,12 @@ describe('who can watch', () => {
     const page = open();
     select();
     await act(async () => tap('Post selected (1)'));
-    const [{ selected, isLogGood }] = phone.queue.mock.calls[0];
+    const [{ selected, isLogGood, onSkipped }] = phone.queue.mock.calls[0];
     phone.gone = ['log-a'];
     page.rerender(<Saved />);
     expect(isLogGood(selected[0])).toBe(false);
+    act(() => onSkipped('a', null));
+    expect(screen.getAllByText(/Its log or your privacy settings changed/)).toHaveLength(1);
     expect(screen.getByText('Post selected (0)')).toBeTruthy();
     // It opens on the log that fits now, with the trim they made.
     tap('Review send for beta');

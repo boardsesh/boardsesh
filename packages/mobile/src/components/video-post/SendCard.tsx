@@ -86,7 +86,7 @@ export const SendCard = memo(function SendCard({
               {t('sendBatch.logChanged')}
             </Text>
           ) : null}
-          {skipped ? (
+          {skipped && !needsReview ? (
             <Text variant="footnote" color={colors.error}>
               {logProblem ?? t('sendBatch.skipped')}
             </Text>

@@ -48,10 +48,11 @@ export function useContentAudience(
   });
 }
 
+type LastAnswer = { audience: PrivacyContentAudience['audience'] | undefined; isGone: boolean };
 type ContentAudienceResult = { data?: PrivacyContentAudience; error: unknown };
 
 /** Module scope, so the answer keeps its identity while nothing in it changes. */
-const combineContentAudiences = (results: ContentAudienceResult[]) =>
+const combineContentAudiences = (results: ContentAudienceResult[]): LastAnswer[] =>
   results.map(({ data, error }) => ({
     audience: data?.audience,
     isGone: hasGraphqlErrorCode(error, 'NOT_FOUND'),
@@ -65,6 +66,35 @@ export function useContentAudiences(entityType: PrivacyContentType, entityIds: r
     queries: entityIds.map((entityId) => contentAudienceQuery(profile?.id, settings, entityType, entityId)),
     combine: combineContentAudiences,
   });
+}
+
+/**
+ * Asks who can see each of these right now, however fresh the last answer is. In the same order. Where the server
+ * can't say, it is what this phone heard last.
+ */
+export function useAskContentAudiences(entityType: PrivacyContentType) {
+  const client = useQueryClient();
+  const { data: settings } = usePrivacySettings();
+  const { data: profile } = useProfile();
+  return (entityIds: readonly string[], signal: AbortSignal): Promise<LastAnswer[]> =>
+    Promise.all(
+      entityIds.map(async (entityId) => {
+        const { queryKey, enabled } = contentAudienceQuery(profile?.id, settings, entityType, entityId);
+        const isAsked = enabled && !getConnectivitySnapshot().effectiveOffline;
+        try {
+          if (isAsked) {
+            client.setQueryData(queryKey, await contentAudience(entityType, entityId, signal));
+          }
+        } catch (error) {
+          if (hasGraphqlErrorCode(error, 'NOT_FOUND')) {
+            // For whoever shows the last answer.
+            void client.invalidateQueries({ queryKey, exact: true });
+            return { audience: undefined, isGone: true };
+          }
+        }
+        return { audience: client.getQueryData<PrivacyContentAudience>(queryKey)?.audience, isGone: false };
+      }),
+    );
 }
 
 export function useResourcePrivacy(kind: 'board' | 'session', resourceId?: string) {

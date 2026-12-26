@@ -32,6 +32,8 @@ const { phone } = vi.hoisted(() => ({
     /** Who can see each log now. One that is not here has no answer yet. */
     audiences: {} as Record<string, PrivacyAudience>,
     gone: [] as string[],
+    /** What the server says when it is asked once more. The same, unless a test says otherwise. */
+    asksAgain: async (_uuids: readonly string[], _signal: AbortSignal): Promise<void> => {},
     answers: new Map<string, { audience?: PrivacyAudience; isGone: boolean }[]>(),
     list: vi.fn<(data: Attempt[], renderItem: List['renderItem']) => void>(),
   },
@@ -102,6 +104,10 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
     const key = JSON.stringify(found);
     phone.answers.set(key, phone.answers.get(key) ?? found);
     return phone.answers.get(key);
+  },
+  useAskContentAudiences: () => async (uuids: readonly string[], signal: AbortSignal) => {
+    await phone.asksAgain(uuids, signal);
+    return uuids.map((uuid) => ({ audience: phone.audiences[uuid], isGone: phone.gone.includes(uuid) }));
   },
 }));
 vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({
@@ -194,6 +200,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, flags: true, posts: [] });
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
+  phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);
   phone.queue.mockResolvedValue(undefined);
 });

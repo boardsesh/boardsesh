@@ -15,6 +15,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { Text } from '../Text';
+import { opensUpTo } from '../climb-videos/who-watches';
 import { SendCard } from './SendCard';
 import { storyColors as colors } from '../story-player/story-palette';
 import { openPostVideo } from './open-post-video';
@@ -42,7 +43,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const [skipped, setSkipped] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [running, setRunning] = useState(false);
   const { rows, selected, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
-  const logs = useBatchLogs(selected);
+  const { logs, askAgain } = useBatchLogs(selected);
   const latestLogs = useRef(logs);
   latestLogs.current = logs;
   const audiences = useShortAudience();
@@ -134,6 +135,14 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     [archive, canStart, current],
   );
 
+  /** Nobody gets to watch whom the question didn't name. That video waits for the next one. */
+  const isLogGood = ({ attempt, log: { audience } }: ApprovedSend) => {
+    const now = latestLogs.current.get(attempt.id);
+    if (!now || now.needsReview) {
+      return false;
+    }
+    return audience === 'public' || audience === now.audience || opensUpTo(audience, now.audience) === null;
+  };
   const post = async () => {
     if (!canStart() || !rulesAccepted || !ready.length) {
       return;
@@ -141,21 +150,29 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     const controller = new AbortController();
     flight.current = controller;
     setFailed(false);
-    // For the people that the question names, whatever happens to the logs meanwhile.
-    const names = new Map<string, string[]>();
-    const asked = ready.flatMap((item) => {
-      const { attempt, log } = item;
-      const now = logs.get(attempt.id);
-      if (!now) {
-        return [];
-      }
-      const who = audiences[now.who];
-      names.set(who, [...(names.get(who) ?? []), attempt.climbName]);
-      return [{ ...item, log: { ...log, audience: now.audience } }];
-    });
+    setRunning(true);
     try {
+      const latest = await askAgain(controller.signal);
+      if (!current() || controller.signal.aborted) {
+        return;
+      }
+      // For the people that the question names, whatever happens to the logs meanwhile.
+      const names = new Map<string, string[]>();
+      const asked = ready.flatMap((item) => {
+        const { attempt, log } = item;
+        const now = latest.get(attempt.id);
+        if (!now || now.needsReview) {
+          return [];
+        }
+        const who = audiences[now.who];
+        names.set(who, [...(names.get(who) ?? []), attempt.climbName]);
+        return [{ ...item, log: { ...log, audience: now.audience } }];
+      });
+      if (!asked.length) {
+        return;
+      }
       const yes = await confirm({
-        title: t('sendBatch.post', { number: ready.length }),
+        title: t('sendBatch.post', { number: asked.length }),
         message: [...[...names].map(([who, climbs]) => `${who}: ${climbs.join(', ')}`), t('sendBatch.confirm')].join(
           '\n\n',
         ),
@@ -165,14 +182,13 @@ export function SendBatch({ archive, clips, onClose }: Props) {
       if (!yes || !current() || controller.signal.aborted) {
         return;
       }
-      setRunning(true);
       setSkipped(new Map());
       await queueSends({
         archive,
         selected: asked,
         generation,
         signal: controller.signal,
-        isLogGood: ({ attempt }) => !latestLogs.current.get(attempt.id)?.needsReview,
+        isLogGood,
         onLogSaved: (id, on) =>
           setApproved((before) =>
             before.map((item) =>
@@ -188,7 +204,11 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           setReceipts((before) => [...before, item]);
           setApproved((before) => before.filter((other) => other.attempt.id !== item.attempt.id));
         },
-        onSkipped: (id, words) => setSkipped((before) => new Map(before).set(id, words)),
+        onSkipped: (id, words) => {
+          const isLogChanged = asked.some((item) => item.attempt.id === id && !isLogGood(item));
+          const why = words ?? (isLogChanged ? t('sendBatch.logChanged') : null);
+          setSkipped((before) => new Map(before).set(id, why));
+        },
       });
     } catch {
       if (current() && !controller.signal.aborted) {

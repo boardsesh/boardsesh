@@ -2,11 +2,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const phone = vi.hoisted(() => ({ settings: {}, asked: [] as string[] }));
+const phone = vi.hoisted(() => ({ settings: {}, asked: [] as string[], offline: false, audience: 'only_me' }));
 vi.mock('../../client', () => ({ getHttpClient: () => ({}) }));
-vi.mock('../../../connectivity/connectivity-store', () => ({ getConnectivitySnapshot: () => ({}) }));
+vi.mock('../../../connectivity/connectivity-store', () => ({
+  getConnectivitySnapshot: () => ({ effectiveOffline: phone.offline }),
+}));
 vi.mock('../../../privacy/privacy-cache', () => ({ refreshAfterOwnPrivacyChange: () => {} }));
 vi.mock('../index', () => ({ useProfile: () => ({ data: { id: 'alex' } }) }));
 vi.mock('../use-friends-boards', () => ({}));
@@ -18,11 +20,11 @@ vi.mock('../../content-audience', () => ({
       const code = id === 'gone' ? 'NOT_FOUND' : 'INTERNAL_SERVER_ERROR';
       throw Object.assign(new Error('no'), { response: { errors: [{ message: 'no', extensions: { code } }] } });
     }
-    return { audience: 'only_me', canEdit: true };
+    return { audience: phone.audience, canEdit: true };
   },
 }));
 
-import { useContentAudience, useContentAudiences } from '../use-resource-privacy';
+import { useAskContentAudiences, useContentAudience, useContentAudiences } from '../use-resource-privacy';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -30,7 +32,12 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 beforeEach(() => {
   client.clear();
-  Object.assign(phone, { settings: { enabled: true, privacyRevision: 3 }, asked: [] });
+  Object.assign(phone, {
+    settings: { enabled: true, privacyRevision: 3 },
+    asked: [],
+    offline: false,
+    audience: 'only_me',
+  });
 });
 
 it('answers for each in the same order, and only calls gone what the server says is gone', async () => {
@@ -59,4 +66,34 @@ it('asks nothing of a server where there is nothing to choose', () => {
   phone.settings = { enabled: false };
   renderHook(() => useContentAudiences('tick', ['mine']), { wrapper });
   expect(phone.asked).toEqual([]);
+});
+
+describe('asking once more', () => {
+  const signal = new AbortController().signal;
+  const both = () =>
+    renderHook(() => ({ seen: useContentAudiences('tick', ['mine']), ask: useAskContentAudiences('tick') }), {
+      wrapper,
+    }).result;
+
+  it('hears of a change however fresh the last answer is, and so does whoever shows it', async () => {
+    client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+    const result = both();
+    await waitFor(() => expect(result.current.seen[0].audience).toBe('only_me'));
+    phone.audience = 'public';
+    expect(await result.current.ask(['mine', 'gone'], signal)).toEqual([
+      { audience: 'public', isGone: false },
+      { audience: undefined, isGone: true },
+    ]);
+    await waitFor(() => expect(result.current.seen[0].audience).toBe('public'));
+  });
+
+  it('goes by the last answer when the server has none, and does not wait for a signal', async () => {
+    const result = both();
+    await waitFor(() => expect(result.current.seen[0].audience).toBe('only_me'));
+    phone.asked = [];
+    expect(await result.current.ask(['broken'], signal)).toEqual([{ audience: undefined, isGone: false }]);
+    phone.offline = true;
+    expect(await result.current.ask(['mine'], signal)).toEqual([{ audience: 'only_me', isGone: false }]);
+    expect(phone.asked).toEqual(['broken']);
+  });
 });
