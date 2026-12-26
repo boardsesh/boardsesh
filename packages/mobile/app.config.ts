@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+import { androidAppLinkFilters } from './plugins/android-app-links.js';
 import { cameraPlugins, PHOTO_LIBRARY_INFO_PLIST } from './plugins/camera-plugins.js';
 
 /**
@@ -19,55 +20,6 @@ export const APP_LOCALIZATIONS = ['en', 'de', 'es', 'fr', 'it', 'zh-Hans'] as co
 export function localeStringsPath(language: string): string {
   return `./locales/${language}.json`;
 }
-
-// One Android App Link prefix per board name, so a shared climb or list link
-// (https://www.boardsesh.com/{board}/{layout}/{size}/{sets}/{angle}/view/{climb})
-// opens the app. The trailing slash keeps a prefix to whole path segments:
-// '/spray/' must not claim '/spray-walls'. Never collapse these into a catch-all
-// '/': that pulled /api/auth/callback/google out of Chrome Custom Tabs and broke
-// Google sign-in (#1797).
-//
-// Hardcoded rather than imported from SUPPORTED_BOARDS: this file is evaluated
-// by Expo's config loader, EAS and the fingerprint tooling, which do not all
-// resolve TypeScript-source workspace packages. Runtime imports use Node builtins
-// and local JavaScript. scripts/mobile-ci-env-parity.test.ts fails when the
-// two lists differ, so a tenth board cannot ship without its prefix.
-export const ANDROID_BOARD_LINK_PREFIXES = [
-  '/kilter/',
-  '/tension/',
-  '/moonboard/',
-  '/decoy/',
-  '/touchstone/',
-  '/grasshopper/',
-  '/soill/',
-  '/woods/',
-  '/spray/',
-] as const;
-
-// The web app keeps a non-default locale in the path, so a climber on the
-// Spanish site copies https://www.boardsesh.com/es/kilter/.../view/{climb}.
-// app/+not-found.tsx already strips that segment and retries, which is how iOS
-// opens these links; Android has to claim each one by name. Board links only:
-// the retry drops the query string, and an unlisted wall's /b/ link needs its
-// ?wall= to open. Hardcoded for the same reason as the board list above, and
-// held to SUPPORTED_LOCALES minus the default by the same parity test.
-export const ANDROID_LINK_LOCALE_SEGMENTS = ['es', 'fr', 'de', 'it', 'zh-CN'] as const;
-
-export const ANDROID_LOCALISED_BOARD_LINK_PREFIXES: readonly string[] = ANDROID_LINK_LOCALE_SEGMENTS.flatMap((locale) =>
-  ANDROID_BOARD_LINK_PREFIXES.map((boardPrefix) => `/${locale}${boardPrefix}`),
-);
-
-// Shared playlist links, https://www.boardsesh.com/playlists/{uuid}, and the same
-// under each locale. Detail pages only: the app has no screen for the bare
-// /playlists directory, so the trailing slash keeps it in the browser. The
-// locale forms reach app/playlists/[playlist_uuid].tsx through the same
-// +not-found locale strip as board links. That retry drops the query string, so
-// the laptop QR's ?src=qr&medium=desktop is lost; the app never reads it, and
-// the playlist still opens (iOS already behaves this way).
-export const ANDROID_PLAYLIST_LINK_PREFIXES: readonly string[] = [
-  '/playlists/',
-  ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}/playlists/`),
-];
 
 type WebPlatformResolution = {
   platforms: NonNullable<ExpoConfig['platforms']>;
@@ -457,9 +409,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       appStoreUrl: IOS_APP_STORE_URL,
       // @bacons/apple-targets must sign the widget with the main target’s team.
       appleTeamId: '9L3HKPZBH3',
-      // Existing shares and /join/{sessionId} can use either Boardsesh host.
+      // Universal Links retain both long-link hosts for existing shares and
+      // /join/{sessionId}. Each host serves its own apple-app-site-association:
+      // packages/web for www, packages/backend for the short share routes.
       // Associated domains are entitlements and require a native rebuild.
-      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com'],
+      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com', 'applinks:bse.sh'],
       // Sign in with Apple. Expo injects the com.apple.developer.applesignin
       // entitlement; the capability must also be enabled on the com.boardsesh.app
       // App ID in the Apple Developer portal (manual, one-time). App Review
@@ -529,14 +483,6 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       package: androidPackage,
       ...(googleServicesFile ? { googleServicesFile } : {}),
       playStoreUrl: ANDROID_PLAY_STORE_URL,
-      // Each host must serve /.well-known/assetlinks.json directly before release.
-      // Android 11 and older fail verification for every host if one fails.
-      // Leave boardsesh.com out because it redirects to www. iOS retains that
-      // association since Apple's CDN follows the redirect.
-      // www keeps board and climb links (including /b/... with ?wall= for
-      // unlisted walls), join, workouts, playlists and legacy preview links.
-      // The preview ingress remains for old shared links; +native-intent maps it
-      // to What's New, where xprem's marker is the only branch picker.
       // Intent filters are baked into AndroidManifest.xml and require a rebuild.
       intentFilters: [
         // The Android Sharesheet delivers links in EXTRA_TEXT and one video in EXTRA_STREAM. Without
@@ -547,28 +493,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           category: ['DEFAULT'],
           data: { mimeType },
         })),
-        {
-          action: 'VIEW',
-          autoVerify: true,
-          data: [
-            { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/join' },
-            { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/w/' },
-            { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/preview' },
-            { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/b/' },
-            ...[
-              ...ANDROID_PLAYLIST_LINK_PREFIXES,
-              ...ANDROID_BOARD_LINK_PREFIXES,
-              ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES,
-            ].map((pathPrefix) => ({ scheme: 'https', host: 'www.boardsesh.com', pathPrefix })),
-          ],
-          category: ['BROWSABLE', 'DEFAULT'],
-        },
-        {
-          action: 'VIEW',
-          autoVerify: true,
-          data: [{ scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/auth/reset-password' }],
-          category: ['BROWSABLE', 'DEFAULT'],
-        },
+        ...androidAppLinkFilters(),
       ],
       // Keep the legacy predictive back gesture OFF. Enabling it
       // (android.predictiveBackGestureEnabled: true) currently breaks

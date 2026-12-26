@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
-import buildExpoConfig, {
+import buildExpoConfig from '../packages/mobile/app.config';
+import {
   ANDROID_BOARD_LINK_PREFIXES,
   ANDROID_LINK_LOCALE_SEGMENTS,
   ANDROID_LOCALISED_BOARD_LINK_PREFIXES,
   ANDROID_PLAYLIST_LINK_PREFIXES,
-} from '../packages/mobile/app.config';
+} from '../packages/mobile/plugins/android-app-links.js';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../packages/shared/i18n/src/config';
 import { SUPPORTED_BOARDS } from '../packages/shared-schema/src/types/board-config';
 
@@ -277,11 +278,6 @@ describe('mobile CI env parity (OTA fingerprint invariant)', () => {
     expect(appConfig).toMatch(/'expo-channel-name': 'production'/);
     expect(appConfig).toMatch(/'xprem-branch': ''/);
     expect(appConfig).not.toContain('EXPO_UPDATES_CHANNEL');
-  });
-
-  it('keeps retired Android preview links as a compatibility ingress', () => {
-    const appConfig = readFileSync(resolve(REPO_ROOT, 'packages/mobile/app.config.ts'), 'utf8');
-    expect(appConfig).toContain("host: 'www.boardsesh.com', pathPrefix: '/preview'");
   });
 
   it('preserves the legacy channel env when resolving frozen release anchors', () => {
@@ -1006,18 +1002,19 @@ describe('Android App Links (verified intent filters)', () => {
     }
   });
 
-  it('keeps the join, spray wall, preview and password-reset links', () => {
+  it('keeps the join, spray wall, invitation, preview and password-reset links', () => {
+    // /preview is retired, but old shared links still open the app.
     const prefixes = verifiedLinkData().map((entry) => entry.pathPrefix);
-    expect(prefixes).toEqual(expect.arrayContaining(['/join', '/b/', '/preview', '/auth/reset-password']));
+    expect(prefixes).toEqual(expect.arrayContaining(['/join', '/b/', '/r/', '/preview', '/auth/reset-password']));
   });
 
-  it('claims www only, because the apex cannot be verified', () => {
+  it('claims www and the short domain, because the boardsesh.com apex cannot be verified', () => {
     // https://boardsesh.com/.well-known/assetlinks.json is a 301 to www, which
     // Google's verifier rejects. On Android 11 and older one unverified host
     // fails verification for every host, so an apex entry here would stop the
     // www links opening the app on those phones.
     const hosts = new Set(verifiedLinkData().map((entry) => entry.host));
-    expect([...hosts]).toEqual(['www.boardsesh.com']);
+    expect(hosts).toEqual(new Set(['www.boardsesh.com', 'bse.sh']));
   });
 
   it('never claims a path that carries the OAuth callback', () => {
