@@ -757,7 +757,11 @@
     "save": "Enregistrer",
     "original": "Le découpage conserve ta vidéo originale.",
     "importPartial": "{{saved}} sur {{total}} enregistrés. Vérifie les autres vidéos et l’espace libre.",
-    "importFailed": "Impossible d’importer les vidéos. Vérifie l’espace libre et réessaie."
+    "importFailed": "Impossible d’importer les vidéos. Vérifie l’espace libre et réessaie.",
+    "move": "Changer de bloc",
+    "movePosted": "Une vidéo publiée reste sur son bloc.",
+    "moved_one": "{{count}} vidéo déplacée vers {{name}}",
+    "moved_other": "{{count}} vidéos déplacées vers {{name}}"
   },
   "archiveCompare": {
     "beta": "Comparer avec une beta",
@@ -775,7 +779,7 @@
     "keepSelected": "Garder les croix et les essais sélectionnés",
     "keepAll": "Tout garder",
     "remove": "Supprimer de la bibliothèque",
-    "removeBody": "Supprimer définitivement {{number}} vidéos locales ({{size}}) ? La pellicule, les vidéos synchronisées et les publications restent intactes.",
+    "removeBody": "Supprimer définitivement {{number}} vidéos ({{size}}) de ce téléphone ? Celles filmées dans Boardsesh n’existent nulle part ailleurs. Photos, les vidéos synchronisées et les publications restent intactes.",
     "removeFailed": "Aucune autre vidéo supprimée. Vérifie celles qui sont uniquement sur cet appareil.",
     "export": "Exporter l’original",
     "exportBody": "L’original inclut les parties coupées et le son enregistré. Choisis un emplacement privé.",
@@ -834,7 +838,6 @@
     "remove": "Retirer cette vidéo ?",
     "original": "La copie dans Boardsesh est supprimée. On ne touche pas à tes photos.",
     "suggested": "Suggéré",
-    "saved": "Ajout à Mes essais ({{number}}) effectué",
     "same": "Reprendre le bloc précédent",
     "recent": "Blocs récents",
     "title": "Vidéos",
@@ -879,6 +882,13 @@
       "more": "Importer d’autres vidéos",
       "saved_one": "{{count}} vidéo de cette session enregistrée",
       "saved_other": "{{count}} vidéos de cette session enregistrées"
-    }
+    },
+    "saved_one": "{{count}} vidéo enregistrée sur ce téléphone",
+    "saved_other": "{{count}} vidéos enregistrées sur ce téléphone",
+    "keepOriginals": "Garde les originaux dans Photos. La sauvegarde du téléphone n’inclut pas ces copies.",
+    "unlogged_one": "{{count}} croix n’est pas dans ton carnet",
+    "unlogged_other": "{{count}} croix ne sont pas dans ton carnet",
+    "logSend": "Enregistrer",
+    "openSaved": "Ouvre les vidéos de ce bloc"
   }
 }

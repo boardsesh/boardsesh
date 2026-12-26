@@ -1,55 +1,120 @@
-import { brandColorsDark } from '@boardsesh/velvet-tokens';
-import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getDatabaseHandle } from '../../db';
+import { attachmentSession } from '../../lib/attempts/attachment-session';
 import type { ReviewClip } from '../../lib/attempts/review';
-import type { Archive } from '../../lib/attempts/use-archive';
-import { borderRadius, spacing } from '../../theme/tokens';
-import { Icon } from '../Icon';
-import { Text } from '../Text';
-import { storyColors as colors } from '../story-player/story-palette';
-import { AttemptStill } from './AttemptStill';
+import { filmedDuring, type ReviewSession } from '../../lib/attempts/review-session';
+import type { LoggedSend } from '../../lib/attempts/match-clips';
+import { mayBeLogged, savedPiles, videoOnClimb, type SavedPile, type SendBook } from '../../lib/attempts/saved-piles';
+import type { Attempt } from '../../lib/attempts/types';
+import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import { LogSend } from './LogSend';
+import { openAttempts } from './open-attempts';
+import { ReviewSavedView } from './ReviewSavedView';
 
-type Props = { archive: Archive; count: number; covers: readonly ReviewClip[] };
+export type SavedReview = {
+  ids: readonly string[];
+  covers: readonly ReviewClip[];
+  /** Without a film date there is no day to log a send on. */
+  undated: ReadonlySet<string>;
+  book: SendBook;
+};
+type Props = { archive: Archive; saved: SavedReview; session?: ReviewSession; onLogged: (send: LoggedSend) => void };
+type Logging = { pile: SavedPile; at: number };
 
-export function ReviewSaved({ archive, count, covers }: Props) {
-  const { t } = useTranslation('video');
-  return (
-    <ScrollView contentContainerStyle={styles.content} alwaysBounceVertical={false} testID="review-saved">
-      <View style={styles.covers} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {covers
-          .slice()
-          .reverse()
-          .map((clip, index) => {
-            const place = index - (covers.length - 1) / 2;
-            return (
-              <View
-                key={clip.id}
-                style={[styles.paper, { transform: [{ translateX: place * 36 }, { rotate: place * 12 + 'deg' }] }]}
-              >
-                <AttemptStill
-                  archive={archive}
-                  attempt={{ ...clip, coverMs: Math.floor(clip.durationMs / 2), local: !clip.missing }}
-                  style={styles.poster}
-                />
-              </View>
-            );
-          })}
-      </View>
-      <View style={styles.message}>
-        <Icon name="tick.fill" size={28} color={brandColorsDark.success} />
-        <Text variant="title1" emphasized accessibilityRole="alert" color={colors.label} style={styles.center}>
-          {t('bulk.saved', { number: count })}
-        </Text>
-      </View>
-    </ScrollView>
-  );
+const backingUp: readonly (string | undefined)[] = ['active', 'current', 'pending'];
+
+/** Read back from the archive, so a climb or a log changed from here shows when the climber returns. */
+function useSavedClips(archive: Archive, ids: readonly string[]) {
+  const revision = useArchiveRevision();
+  const [clips, setClips] = useState<readonly Attempt[]>([]);
+  useEffect(() => {
+    let here = true;
+    void archive
+      .run(() => archive.catalog.byIds(ids))
+      .then((found) => {
+        if (here && archive.current()) {
+          setClips(found);
+        }
+      })
+      // The videos are saved. Without this list they are still in My attempts.
+      .catch(() => {});
+    return () => {
+      here = false;
+    };
+  }, [archive, ids, revision]);
+  return clips;
 }
 
-const styles = StyleSheet.create({
-  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[8], padding: spacing[5] },
-  covers: { width: 210, height: 190, alignItems: 'center', justifyContent: 'center' },
-  paper: { position: 'absolute', padding: 2, backgroundColor: colors.card, borderRadius: borderRadius.lg },
-  poster: { width: 124, height: 164, borderRadius: borderRadius.lg },
-  message: { alignItems: 'center', gap: spacing[2] },
-  center: { textAlign: 'center' },
-});
+/** What came of the save: every climb leads to its videos, and a send nobody logged can still be logged. */
+export function ReviewSaved({ archive, saved, session, onLogged }: Props) {
+  const { ids, covers, undated, book } = saved;
+  const clips = useSavedClips(archive, ids);
+  const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
+  /** Logged since the save. The other videos of that climb are not offered again either. */
+  const [sends, setSends] = useState<readonly LoggedSend[]>([]);
+  const [logging, setLogging] = useState<Logging>();
+  // A save goes on when its sheet is closed. Until it answers, the same send must not be saved again.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  // Read from the climb each video is on now, because Change climb can move it to one that has a log.
+  const piles = useMemo(() => {
+    const now = { ...book, sends: [...book.sends, ...sends] };
+    return savedPiles(clips, (clip) => undated.has(clip.id) || mayBeLogged(clip, clip.recordedAt, now));
+  }, [clips, undated, book, sends]);
+  const waiting = useMemo(() => (logging ? new Set([...saving, logging.pile.key]) : saving), [logging, saving]);
+  const { owner } = archive;
+  const open = useCallback(
+    ({ project }: SavedPile) => openAttempts({ ...project, tickUuid: null, sessionId: null }, owner),
+    [owner],
+  );
+  // One sheet at a time: a second one would tear the first down while it closes.
+  const log = useCallback((pile: SavedPile, at: number) => setLogging((now) => now ?? { pile, at }), []);
+  const setIsSaving = ({ key }: SavedPile, isSaving: boolean) =>
+    setSaving((before) => new Set(isSaving ? [...before, key] : [...before].filter((other) => other !== key)));
+
+  const link = async ({ pile, at }: Logging, tickUuid: string | null) => {
+    const { project, clips: filed } = pile;
+    const linked = filed.map(({ id }) => id);
+    // First, so the same send is never offered twice, whatever happens to the link.
+    setLogged((before) => new Set([...before, ...filed.map(videoOnClimb)]));
+    setSends((before) => [...before, { project, at }]);
+    setIsSaving(pile, false);
+    onLogged({ project, at });
+    if (!tickUuid || tickUuid.startsWith('temp-') || !archive.current()) {
+      return;
+    }
+    try {
+      const sessionId = await attachmentSession(getDatabaseHandle(), archive.owner, project, filed, tickUuid);
+      await archive.attach(linked, tickUuid, sessionId);
+    } catch {
+      // The log is in the logbook. My attempts can still attach the videos to it.
+    }
+  };
+
+  return (
+    <>
+      <ReviewSavedView
+        archive={archive}
+        count={ids.length}
+        covers={covers}
+        piles={piles}
+        logged={logged}
+        isBackedUp={backingUp.includes(archive.sync?.status)}
+        waiting={waiting}
+        onOpen={open}
+        onLog={log}
+      />
+      {logging ? (
+        <LogSend
+          key={logging.pile.key}
+          archive={archive}
+          project={logging.pile.project}
+          at={logging.at}
+          sessionId={session && filmedDuring(session, logging.at) ? session.id : null}
+          onSaving={(isSaving) => setIsSaving(logging.pile, isSaving)}
+          onLogged={(tickUuid) => void link(logging, tickUuid)}
+          onClosed={() => setLogging(undefined)}
+        />
+      ) : null}
+    </>
+  );
+}

@@ -50,11 +50,12 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const hasStatus = !!job && !isEmpty;
   const isListShown = place.screen === 'list';
   // A list runs on under the home indicator and keeps the room inside itself.
-  const isList = (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual);
+  const isList =
+    (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual) || place.screen === 'saved';
   const titles = {
     list: t('bulk.title'),
     choose: t('share.title'),
-    saved: place.screen === 'saved' ? t('bulk.saved', { number: place.count }) : '',
+    saved: place.screen === 'saved' ? t('bulk.saved', { count: place.saved.ids.length }) : '',
     // With its number, because two videos of one climb can have the same minute.
     play: reading
       ? [t('bulk.position', { index: review.index + 1, total: review.ordered.length }), whenOf(reading.clip)].join(', ')
@@ -78,7 +79,9 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
 
   const content = () => {
     if (place.screen === 'saved') {
-      return <ReviewSaved archive={archive} count={place.count} covers={place.covers} />;
+      return (
+        <ReviewSaved archive={archive} saved={place.saved} session={intent.session} onLogged={review.noteLogged} />
+      );
     }
     if (place.screen === 'choose') {
       const { clip } = chosen[0];
@@ -119,7 +122,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   return (
     <AlwaysDark>
       <PostHogMaskView style={styles.stage}>
-        <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.covers[0] : reading?.clip} />
+        <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
         <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
           <ReviewTopBar review={review} />
           {error ? (

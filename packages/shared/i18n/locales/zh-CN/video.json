@@ -757,7 +757,11 @@
     "save": "保存更改",
     "original": "剪辑会保留完整原视频。",
     "importPartial": "已保存 {{saved}} 个，共 {{total}} 个。请检查其他视频和可用空间。",
-    "importFailed": "无法导入视频。请检查可用空间后重试。"
+    "importFailed": "无法导入视频。请检查可用空间后重试。",
+    "move": "更改线路",
+    "movePosted": "已发布的视频会留在原来的线路上。",
+    "moved_one": "已将 {{count}} 个视频移至「{{name}}」",
+    "moved_other": "已将 {{count}} 个视频移至「{{name}}」"
   },
   "archiveCompare": {
     "beta": "与 Beta 对比",
@@ -775,7 +779,7 @@
     "keepSelected": "保留完攀和已选尝试",
     "keepAll": "全部保留",
     "remove": "从视频库删除",
-    "removeBody": "永久删除仅存于本机的 {{number}} 个视频（{{size}}）？相册、已同步和已发布的视频均不受影响。",
+    "removeBody": "从本机永久删除 {{number}} 个视频（{{size}}）？在 Boardsesh 中拍摄的视频没有其他副本。「照片」、已同步和已发布的视频不受影响。",
     "removeFailed": "无法继续删除。请检查哪些视频仅存于本机。",
     "export": "导出原视频",
     "exportBody": "原视频包含已裁剪的部分和录制的声音。请选择私密位置。",
@@ -834,7 +838,6 @@
     "remove": "移除这个视频？",
     "original": "只会删除 Boardsesh 里的副本，不会动你的相册。",
     "suggested": "推荐",
-    "saved": "已保存到「我的尝试」（{{number}}）",
     "same": "沿用上一条线路",
     "recent": "最近的线路",
     "title": "视频",
@@ -879,6 +882,13 @@
       "more": "导入更多视频",
       "saved_one": "本次攀爬活动已保存 {{count}} 个视频",
       "saved_other": "本次攀爬活动已保存 {{count}} 个视频"
-    }
+    },
+    "saved_one": "已在本机保存 {{count}} 个视频",
+    "saved_other": "已在本机保存 {{count}} 个视频",
+    "keepOriginals": "请保留「照片」中的原视频。手机备份不包含这些副本。",
+    "unlogged_one": "{{count}} 次完攀尚未记入攀爬记录",
+    "unlogged_other": "{{count}} 次完攀尚未记入攀爬记录",
+    "logSend": "记录",
+    "openSaved": "打开这条线路的视频"
   }
 }

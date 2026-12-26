@@ -144,6 +144,14 @@ export class Catalog {
     return (last?.ordinal ?? 0) + 1;
   }
 
+  async byIds(ids: readonly string[]) {
+    const rows = await this.db.getAllAsync<ClipRow>(
+      `SELECT ${fields} FROM clips WHERE id IN (SELECT value FROM json_each(?)) AND ${visible}`,
+      [JSON.stringify(ids)],
+    );
+    return rows.map(parseRow);
+  }
+
   find(id: string) {
     return this.db.getFirstAsync<ClipRow>(`SELECT ${fields} FROM clips WHERE id=?`, [id]);
   }

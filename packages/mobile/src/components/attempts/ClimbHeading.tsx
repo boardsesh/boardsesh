@@ -5,12 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import type { AttemptProject } from '../../lib/attempts/types';
-import { useClimb } from '../../lib/graphql/hooks';
-import { getBoardConfigForClimb, getBoardConfigForPlaylist } from '../../lib/playlists/board-details-for-playlist';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { useProjectClimb } from './use-project-climb';
 
 export type ClimbHeadingProps = {
   project: AttemptProject;
@@ -59,29 +58,11 @@ export function ClimbHeadingView({ name, grade, detail, note, picture: art }: Vi
   );
 }
 
-/** The climb with its holds and grade. The phone's own catalogue answers this offline. */
-function useProjectClimb({ boardName, layoutId, angle, climbUuid }: AttemptProject, known?: Climb): Climb | null {
-  const config = known ? null : getBoardConfigForPlaylist(boardName, layoutId);
-  const { data } = useClimb(
-    config && {
-      boardName: config.boardName,
-      layoutId: config.layoutId,
-      sizeId: config.sizeId,
-      setIds: config.setIds.join(','),
-      angle,
-      climbUuid,
-    },
-  );
-  return known ?? data ?? null;
-}
-
 export const ClimbHeading = memo(function ClimbHeading({ project, detail, note, climb: known }: ClimbHeadingProps) {
   const { t: session } = useTranslation('session');
-  const climb = useProjectClimb(project, known);
+  const { climb, config } = useProjectClimb(project, known);
   const { resolveGrade } = useDisplayGrade();
   const boardName = toBoardName(project.boardName);
-  // The size the climb was set on, because on some boards the same numbers are other holds on another size.
-  const config = climb && getBoardConfigForClimb(project.boardName, project.layoutId, climb.compatibleSizeIds);
   const grade = climb && boardName ? resolveGrade(climb, boardName) : null;
   return (
     <ClimbHeadingView

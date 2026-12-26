@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { tickTimeMs } from '@boardsesh/profile-stats';
 import { BoardPresenceClientContext, isBoardReadDenied } from '@boardsesh/board-presence-react';
 import { getDatabaseHandle } from '../../db';
 import { useOfflineSchemaReady } from '../../db/use-offline-schema-ready';
@@ -9,7 +10,13 @@ import { usePendingLogbookDeletes } from '../../providers/logbook-delete-provide
 import { useUserAscentsFeed } from '../graphql/hooks/use-you-data';
 import { useActiveBoard } from '../graphql/use-active-board';
 import type { Archive } from './archive';
-import { createReviewMatcher, type LoggedTick, type ReviewCandidate, type ReviewMatch } from './match-clips';
+import {
+  createReviewMatcher,
+  type LoggedSend,
+  type LoggedTick,
+  type ReviewCandidate,
+  type ReviewMatch,
+} from './match-clips';
 import { useArchiveRevision } from './use-archive';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from './match-wall';
 import type { ReviewClip } from './review';
@@ -72,6 +79,9 @@ export function useReviewMatches(
   matches: ReadonlyMap<string, ReviewMatch>;
   recent: readonly ReviewCandidate[];
   logs: ReadonlyMap<string, LoggedTick>;
+  /** Every logged send on hand, which is complete from `since` on. */
+  sends: readonly LoggedSend[];
+  since: number;
   outcomes: ReadonlyMap<string, OutcomeSuggestion>;
 } {
   const schemaReady = useOfflineSchemaReady();
@@ -117,6 +127,17 @@ export function useReviewMatches(
       withSessions: true,
     },
   );
+  const since = useMemo(() => {
+    if (local.data) {
+      return -Infinity;
+    }
+    const pages = feed.data?.pages;
+    if (!pages?.at(-1)?.userAscentsFeed.hasMore) {
+      return pages ? -Infinity : Infinity;
+    }
+    const times = pages.flatMap((page) => page.userAscentsFeed.items.map((row) => tickTimeMs(row.climbedAt)));
+    return Math.min(...times.filter(Number.isFinite));
+  }, [local.data, feed.data]);
   const match = useMemo(() => {
     const ticks = new Map<string, VideoTick>();
     for (const page of feed.data?.pages ?? []) {
@@ -152,7 +173,15 @@ export function useReviewMatches(
     return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs, filed.data) };
   }, [match, clips, filed.data]);
   if (!enabled) {
-    return { loading: false, matches: new Map(), recent: [], logs: new Map(), outcomes: new Map() };
+    return {
+      loading: false,
+      matches: new Map(),
+      recent: [],
+      logs: new Map(),
+      sends: [],
+      since: Infinity,
+      outcomes: new Map(),
+    };
   }
-  return { ...result, loading: local.isLoading || filed.isLoading || (!offline && feed.isLoading) };
+  return { ...result, since, loading: local.isLoading || filed.isLoading || (!offline && feed.isLoading) };
 }

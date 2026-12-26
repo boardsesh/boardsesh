@@ -60,9 +60,8 @@ export async function restoreManifest(catalog: Catalog, manifest: Manifest) {
     return;
   }
   if (
+    // The digest says it is the same recording. Its climb can change: the climber may have corrected it.
     row.digest !== digest ||
-    local.boardName !== clip.boardName ||
-    local.climbUuid !== clip.climbUuid ||
     local.bytes !== clip.bytes ||
     row.synced !== row.revision ||
     row.revision > revision

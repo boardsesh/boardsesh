@@ -2,18 +2,20 @@
 // story fixtures. For large text set the simulator's content size and shoot `list` again.
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule } from '../../dev/stories/types';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
-import type { AttemptProject } from '../../lib/attempts/types';
+import { savedPiles } from '../../lib/attempts/saved-piles';
+import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
 import { ReviewList } from './ReviewList';
-import { ReviewSaved } from './ReviewSaved';
+import { ReviewSavedView } from './ReviewSavedView';
 
 const noop = () => {};
 const archive = { uri: () => null, current: () => true } as unknown as Archive;
@@ -51,6 +53,35 @@ const clips: readonly ReviewClip[] = [
   film('six', 42),
   film('gone', 55, { missing: true }),
 ];
+
+const filed = (id: string, minutes: number, project: AttemptProject, outcome: Attempt['outcome']): Attempt => ({
+  ...project,
+  id,
+  outcome,
+  recordedAt: evening + minutes * 60_000,
+  attemptNumber: 1,
+  durationMs: 23_000,
+  width: 1080,
+  height: 1920,
+  bytes: 1,
+  startMs: 0,
+  endMs: 23_000,
+  coverMs: 0,
+  local: true,
+  cloud: false,
+  postId: null,
+});
+const unlogged = { ...climbAt(2, ''), tickUuid: null };
+const piles = savedPiles(
+  [
+    filed('one', 0, climbAt(0, 'a'), 'try'),
+    filed('two', 6, climbAt(0, 'a'), 'send'),
+    filed('three', 21, climbAt(1, 'b'), 'try'),
+    filed('four', 30, unlogged, 'try'),
+    filed('five', 34, unlogged, 'send'),
+  ],
+  () => false,
+);
 
 function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
   const climb = STORY_CLIMBS.find(({ uuid }) => uuid === project.climbUuid);
@@ -101,11 +132,14 @@ function List({ loading = false }: { loading?: boolean }) {
   );
 }
 
-const Stage = ({ children }: { children: React.ReactNode }) => (
-  <AlwaysDark>
-    <View style={styles.stage}>{children}</View>
-  </AlwaysDark>
-);
+function Stage({ children }: { children: React.ReactNode }) {
+  const { top } = useSafeAreaInsets();
+  return (
+    <AlwaysDark>
+      <View style={[styles.stage, { paddingTop: top }]}>{children}</View>
+    </AlwaysDark>
+  );
+}
 
 const styles = StyleSheet.create({ stage: { flex: 1, backgroundColor: storyColors.ground } });
 
@@ -135,7 +169,18 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       render: () => (
         <Stage>
-          <ReviewSaved archive={archive} count={11} covers={clips.slice(0, 3)} />
+          <ReviewSavedView
+            archive={archive}
+            count={5}
+            covers={clips.slice(0, 3)}
+            piles={piles}
+            logged={new Set()}
+            waiting={new Set()}
+            isBackedUp={false}
+            onOpen={noop}
+            onLog={noop}
+            Heading={StoryHeading}
+          />
         </Stage>
       ),
     },

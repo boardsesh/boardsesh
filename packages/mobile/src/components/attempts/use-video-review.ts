@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { acceptedReadings, groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
+import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
 import type { ReviewIntent } from './open-review';
+import type { SavedReview } from './ReviewSaved';
 import { useReviewClips } from './use-review-clips';
 
 type Watching = {
@@ -19,8 +21,7 @@ type Place =
   | { screen: 'list' }
   | Watching
   | { screen: 'choose'; ids: readonly string[]; from: { screen: 'list' } | Watching }
-  // Only descriptors for the covers. The files belong to the archive.
-  | { screen: 'saved'; count: number; covers: readonly ReviewClip[] };
+  | { screen: 'saved'; saved: SavedReview };
 type Edit = Pick<ReviewClip, 'id' | 'project' | 'outcome'>;
 /** How the videos were, and where the climber was looking at them. */
 type Undo = { edits: readonly Edit[]; from: { screen: 'list' } | Watching };
@@ -35,7 +36,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const { t } = useTranslation('video');
   const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
-  const { matches, outcomes, logs, loading, recent } = useReviewMatches(archive, clips, session);
+  const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
   const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);
   const groups = useMemo(
     () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
@@ -49,6 +50,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const times = useRef(new Map<string, number>());
   const skipped = useRef(new Set<string>());
   const settled = useRef(false);
+  /** Sends logged from a saved screen. The logbook on hand can take a while to show them. */
+  const loggedHere = useRef<LoggedSend[]>([]);
   const movedOn = useRef(-Infinity);
   const latest = useRef(new Map<string, symbol>());
   /** From the first answer on, the climber knows their way and no video opens by itself. */
@@ -232,7 +235,17 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       filed.forEach(({ id }) => times.current.delete(id));
       setClips((all) => all.filter(({ id }) => !accepted.has(id)));
       setLast(undefined);
-      setPlace({ screen: 'saved', count: filed.length, covers: filed.slice(0, 3) });
+      setPlace({
+        screen: 'saved',
+        saved: {
+          ids: filed.map(({ id }) => id),
+          // Only descriptors. The files belong to the archive.
+          covers: filed.slice(0, 3),
+          undated: new Set(filed.filter(({ filmedMs }) => filmedMs === null).map(({ id }) => id)),
+          // Half a logbook would ask for sends that are in the other half.
+          book: { sends: [...sends, ...loggedHere.current], since: loading ? Infinity : since },
+        },
+      });
       hapticSuccess();
     }, failed);
   };
@@ -268,6 +281,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     choose,
     remove,
     finish,
+    noteLogged: useCallback((send: LoggedSend) => void loggedHere.current.push(send), []),
     skip: () => {
       if (reading) {
         skipped.current.add(reading.clip.id);

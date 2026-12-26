@@ -1,0 +1,29 @@
+import type { Archive } from './archive';
+import { parseRow } from './catalog';
+import { readProject, type AttemptProject } from './types';
+
+/**
+ * Files saved videos under another climb. The files stay where they are. On a new climb they are numbered
+ * after the videos already there, in the order they were filmed.
+ */
+export function moveAttempts(archive: Archive, ids: readonly string[], target: AttemptProject) {
+  // Only the climb. Anything else on the object belongs to another video.
+  const project = readProject(target);
+  return archive.change(ids, async (id) => {
+    const { catalog } = archive;
+    const row = await catalog.find(id);
+    if (!row) {
+      throw new Error('Missing clip');
+    }
+    const { boardName, climbUuid, attemptNumber, postId } = parseRow(row);
+    // Its public copy is on the other climb.
+    if (postId) {
+      throw new Error('Already shared');
+    }
+    const isSameClimb = boardName === project.boardName && climbUuid === project.climbUuid;
+    await archive.edit(id, {
+      ...project,
+      attemptNumber: isSameClimb ? attemptNumber : await catalog.nextNumber(project),
+    });
+  });
+}

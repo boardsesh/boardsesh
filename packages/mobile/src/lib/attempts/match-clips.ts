@@ -22,6 +22,7 @@ export type ReviewMatch = {
 };
 /** What the logbook says about one tick, for working out which recording shows the send. */
 export type LoggedTick = { at: number; status: TickStatus };
+export type LoggedSend = { project: AttemptProject; at: number };
 export type WallDisplay = {
   wallUuid: string;
   wallAt: number;
@@ -254,9 +255,13 @@ export function createReviewMatcher(
   events.sort((left, right) => left.at - right.at);
   const sessions = groupSessions(events, opened);
   const logs = new Map<string, LoggedTick>();
+  const sends: LoggedSend[] = [];
   for (const { project, at, status } of events) {
     if (project.tickUuid && status) {
       logs.set(project.tickUuid, { at, status });
+      if (status !== 'attempt') {
+        sends.push({ project, at });
+      }
     }
   }
   const recent: ReviewCandidate[] = [];
@@ -287,6 +292,6 @@ export function createReviewMatcher(
       }
       matches.set(clip.id, match);
     }
-    return { matches, recent, logs };
+    return { matches, recent, logs, sends };
   };
 }

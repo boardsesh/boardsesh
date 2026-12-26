@@ -757,7 +757,11 @@
     "save": "Guardar cambios",
     "original": "El vídeo original se conserva aunque lo recortes.",
     "importPartial": "Guardados {{saved}} de {{total}}. Revisa los demás vídeos y el espacio libre.",
-    "importFailed": "No se han podido importar los vídeos. Comprueba el espacio libre e inténtalo de nuevo."
+    "importFailed": "No se han podido importar los vídeos. Comprueba el espacio libre e inténtalo de nuevo.",
+    "move": "Cambiar bloque",
+    "movePosted": "Un vídeo publicado se queda en su bloque.",
+    "moved_one": "{{count}} vídeo movido a {{name}}",
+    "moved_other": "{{count}} vídeos movidos a {{name}}"
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
@@ -775,7 +779,7 @@
     "keepSelected": "Conservar encadenes e intentos seleccionados",
     "keepAll": "Conservar todo",
     "remove": "Eliminar de la biblioteca",
-    "removeBody": "¿Eliminar para siempre {{number}} vídeos solo de este dispositivo ({{size}})? Se conservan la galería, los vídeos sincronizados y las publicaciones.",
+    "removeBody": "¿Eliminar para siempre {{number}} vídeos ({{size}}) de este teléfono? De los que grabaste en Boardsesh no hay otra copia. Se conservan Fotos, los vídeos sincronizados y las publicaciones.",
     "removeFailed": "No se pudieron eliminar más vídeos. Comprueba cuáles están solo en este dispositivo.",
     "export": "Exportar original",
     "exportBody": "El original incluye todo lo recortado y el sonido grabado. Elige un destino privado.",
@@ -834,7 +838,6 @@
     "remove": "¿Quitar este vídeo?",
     "original": "Se borra la copia de Boardsesh. Tus fotos no se tocan.",
     "suggested": "Sugerido",
-    "saved": "Guardados en Mis intentos ({{number}})",
     "same": "Usar el bloque anterior",
     "recent": "Bloques recientes",
     "title": "Vídeos",
@@ -879,6 +882,13 @@
       "more": "Importar más vídeos",
       "saved_one": "{{count}} vídeo guardado de esta sesión",
       "saved_other": "{{count}} vídeos guardados de esta sesión"
-    }
+    },
+    "saved_one": "{{count}} vídeo guardado en este teléfono",
+    "saved_other": "{{count}} vídeos guardados en este teléfono",
+    "keepOriginals": "Conserva los originales en Fotos. Estas copias no entran en la copia de seguridad del teléfono.",
+    "unlogged_one": "{{count}} encadene no está en tu logbook",
+    "unlogged_other": "{{count}} encadenes no están en tu logbook",
+    "logSend": "Registrar",
+    "openSaved": "Abre los vídeos de este bloque"
   }
 }

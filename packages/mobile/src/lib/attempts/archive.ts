@@ -310,10 +310,7 @@ export class Archive {
 
   /** Labels accepted by the save itself land in the same transaction as the filing. */
   finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewPatch>) {
-    return this.run(async () => {
-      await this.batch(ids, (id) => fileReview(this, id, accepted?.get(id)));
-      this.changed();
-    });
+    return this.change(ids, (id) => fileReview(this, id, accepted?.get(id)));
   }
 
   discardReview(id: string) {
@@ -324,13 +321,19 @@ export class Archive {
   }
 
   update(id: string, patch: AttemptEdit) {
+    return this.change([id], () => this.edit(id, patch));
+  }
+
+  /** All of them or none. */
+  change(ids: readonly string[], apply: (id: string) => Promise<void>) {
     return this.run(async () => {
-      await this.edit(id, patch);
+      await this.batch(ids, apply);
       this.changed();
     });
   }
 
-  private async edit(id: string, patch: AttemptEdit) {
+  /** Inside `change` only. */
+  async edit(id: string, patch: AttemptEdit & Partial<AttemptProject>) {
     const row = await this.catalog.find(id);
     if (!row || !['ready', 'missing', 'remote'].includes(row.state)) {
       throw new Error('Missing clip');
@@ -355,10 +358,7 @@ export class Archive {
   }
 
   attach(ids: string[], tickUuid: string | null, sessionId: string | null) {
-    return this.run(async () => {
-      await this.batch(ids, (id) => this.edit(id, { tickUuid, sessionId }));
-      this.changed();
-    });
+    return this.change(ids, (id) => this.edit(id, { tickUuid, sessionId }));
   }
 
   /** Called on the archive queue, after validating the replacement against the synced digest. */
