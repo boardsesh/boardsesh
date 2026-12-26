@@ -188,6 +188,22 @@ class IntakeLoadsTest {
         assertEquals(3, filesOf(job).size)
     }
 
+    /** The provider listed the original and sends a smaller version. A lost connection ends somewhere else each time. */
+    @Test
+    fun aPipeThatEndsAtTheSameByteTwiceIsWhole() {
+        val sizes = mutableListOf(300, 400, 400)
+        val lost = Clip(bytes = 1000, length = 1000, stream = { ByteArray(400).inputStream() })
+        val job = open(Clip(bytes = 1000, stream = { ByteArray(sizes.removeAt(0)).inputStream() }), lost, Clip(""))
+        assertEquals(IntakeFailure.UNREADABLE, start(job, 0).failure())
+        assertEquals(IntakeFailure.UNREADABLE, start(job, 0).failure())
+        assertEquals(400, start(job, 0).video().bytes)
+        // An exact length is not up for debate, and nothing is never a video.
+        repeat(2) {
+            assertEquals(IntakeFailure.UNREADABLE, start(job, 1).failure())
+            assertEquals(IntakeFailure.UNREADABLE, start(job, 2).failure())
+        }
+    }
+
     @Test
     fun whatNoExceptionTellsThePhoneDoes() {
         val job = open(Clip(stream = { throw IOException() }), Clip(length = 10, stream = { "short".byteInputStream() }))

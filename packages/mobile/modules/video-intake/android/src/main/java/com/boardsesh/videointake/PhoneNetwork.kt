@@ -11,9 +11,9 @@ internal object PhoneNetwork {
         return try {
             val network = manager.activeNetwork ?: return true
             val abilities = manager.getNetworkCapabilities(network) ?: return true
-            // Without the second one it is a network that asks to sign in first, or that leads nowhere.
+            // Not "validated": a network that only blocks Android's own check still brings videos.
             !abilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
-                !abilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                abilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
         } catch (_: SecurityException) {
             false
         }

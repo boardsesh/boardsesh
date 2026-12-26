@@ -163,7 +163,9 @@ enum VideoIntakeTests {
         precondition(IntakeFailure.classify(wrapped) == .offline)
         precondition(IntakeFailure.classify(wrapped, isFull: { true }) == .full)
         precondition(IntakeFailure.classify(noRoomForDownload) == .full)
-        precondition(IntakeFailure.classify(NSError(domain: download.domain, code: 81)) == .unreadable)
+        let cloud = { (code: Int) in IntakeFailure.classify(NSError(domain: download.domain, code: code)) }
+        precondition(cloud(81) == .offline && cloud(82) == .offline && cloud(1005) == .full)
+        precondition(cloud(1006) == .unreadable)
         // An error that does tell is believed.
         precondition(IntakeFailure.classify(noRoom, isOffline: { true }) == .full)
         // The real reading, on whatever network this runs.

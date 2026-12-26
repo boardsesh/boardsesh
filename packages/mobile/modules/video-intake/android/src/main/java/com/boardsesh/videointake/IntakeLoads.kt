@@ -50,6 +50,9 @@ internal class IntakeLoads(
     private val jobs = HashMap<String, List<VideoSource>>()
     private val running = HashMap<Key, Load>()
 
+    /** Where a stream without an exact length ended too early. */
+    private val shortEnds = HashMap<Key, Long>()
+
     fun open(job: String, sources: List<VideoSource>) = synchronized(lock) { jobs[job] = sources }
 
     fun load(job: String, index: Int, settle: (LoadResult) -> Unit) {
@@ -81,7 +84,10 @@ internal class IntakeLoads(
     }
 
     fun release(job: String) {
-        synchronized(lock) { jobs.remove(job) }
+        synchronized(lock) {
+            jobs.remove(job)
+            shortEnds.keys.removeAll { it.job == job }
+        }
         cancel(job)
         files.remove(job)
     }
@@ -153,8 +159,15 @@ internal class IntakeLoads(
         }
         // A provider that loses its connection can end the stream early without saying so.
         val least = video.length ?: size?.let { it - (it * LISTED_SIZE_TOLERANCE).toLong() } ?: 1
-        if (copied < maxOf(1, least)) throw IOException()
+        if (copied < maxOf(1, least) && !(video.length == null && endsThereAgain(load.key, copied))) throw IOException()
         return copied
+    }
+
+    /** A lost connection hardly cuts off at the same byte twice. Then the listed size was of another version. */
+    private fun endsThereAgain(key: Key, copied: Long): Boolean = synchronized(lock) {
+        val isSame = copied > 0 && shortEnds[key] == copied
+        if (key.job in jobs) shortEnds[key] = copied
+        isSame
     }
 
     private fun stopWith(load: Load, stop: () -> Unit) {
