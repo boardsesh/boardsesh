@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import type { VideoEdit } from '@boardsesh/video-edit';
-import type { PublishedOn } from '../../lib/attempts/published-attempt';
+import type { PublishedOn } from '../../lib/attempts/post-links';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { LinkedSend } from '../../lib/video-post/open-linked-send';

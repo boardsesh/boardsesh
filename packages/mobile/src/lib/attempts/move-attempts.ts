@@ -1,5 +1,6 @@
 import type { Archive } from './archive';
 import { parseRow } from './catalog';
+import { postLinks } from './post-links';
 import { readProject, type AttemptProject } from './types';
 
 /**
@@ -31,5 +32,7 @@ export function moveAttempts(
       postId: null,
       attemptNumber: isSameClimb ? attemptNumber : await catalog.nextNumber(project),
     });
+    // Its post is gone, also when this change is rolled back.
+    postLinks.settle(id);
   });
 }

@@ -1,4 +1,5 @@
 import { isSameVideo } from './link-version';
+import { postLinks } from './post-links';
 import {
   linkedBytes,
   readClip,
@@ -100,8 +101,15 @@ function linkFields({ link, copy, version, copyVersion }: ClipRow): Partial<Atte
   };
 }
 
+/** The post that it became counts before the row has it: the library may have been locked just then. */
+function readPayload({ payload }: ClipRow): Clip {
+  const clip = readClip(JSON.parse(payload));
+  const link = postLinks.get(clip.id);
+  return link ? { ...clip, postId: link.postId } : clip;
+}
+
 export const parseRow = (row: ClipRow): Attempt => ({
-  ...readClip(JSON.parse(row.payload)),
+  ...readPayload(row),
   local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
   ...linkFields(row),
   cloud: row.synced !== null,

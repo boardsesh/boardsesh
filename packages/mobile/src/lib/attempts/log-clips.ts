@@ -1,5 +1,6 @@
 import { fields, parseRow, type CatalogDb, type ClipRow } from './catalog';
 import { archiveRevision, subscribeArchive } from './changes';
+import { postLinks } from './post-links';
 import type { Attempt } from './types';
 import { currentArchive, type Archive } from './use-archive';
 
@@ -17,9 +18,10 @@ type Filed = FiledClips & { archive: Archive; revision: number };
 export async function filedClips(db: CatalogDb): Promise<FiledClips> {
   const rows = await db.getAllAsync<ClipRow>(
     `SELECT ${fields} FROM clips
-     WHERE state IN ('ready','remote','missing') AND (tick IS NOT NULL OR json_extract(payload,'$.postId') IS NOT NULL)
+     WHERE state IN ('ready','remote','missing') AND (tick IS NOT NULL OR json_extract(payload,'$.postId') IS NOT NULL
+      OR id IN (SELECT value FROM json_each(?)))
      ORDER BY filmed DESC,id DESC`,
-    [],
+    [JSON.stringify(postLinks.ids())],
   );
   const byLog = new Map<string, Attempt[]>();
   const postIds = new Set<string>();

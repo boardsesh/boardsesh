@@ -1,8 +1,8 @@
 import { createMMKV } from 'react-native-mmkv';
 
-// Small facts about posted videos, by the id of the video, that have to outlive the app and a sign-out. A saved
+// Small facts about posted videos, by the id of the video or of its saved attempt, that have to outlive the app and a sign-out. A saved
 // attempt stays on the phone too when its climber signs out, and it goes by the id of its post when they are back.
-// There is nothing in here but ids: nothing to watch, and nothing that says who or what is in a video.
+// There is nothing in here but ids and how the climb was up: nothing to watch, and nothing that says who or what is in a video.
 
 export type KeptStorage = Pick<ReturnType<typeof createMMKV>, 'getString' | 'set'>;
 
@@ -10,7 +10,7 @@ const STORAGE_ID = 'boardsesh-post-proofs-v1';
 let opened: KeptStorage | null = null;
 const phone = () => (opened ??= createMMKV({ id: STORAGE_ID }));
 
-type Options<Fact> = {
+export type KeptOptions<Fact> = {
   key: string;
   /** Undefined for what this version can't read. */
   parse: (stored: unknown) => Fact | undefined;
@@ -20,7 +20,7 @@ type Options<Fact> = {
 };
 
 /** Reads the phone once, at the first question. A phone that can't write still remembers until the app closes. */
-export function keptMap<Fact>({ key, parse, atMost, storage = phone }: Options<Fact>) {
+export function keptMap<Fact>({ key, parse, atMost, storage = phone }: KeptOptions<Fact>) {
   let facts: ReadonlyMap<string, Fact> | null = null;
   const read = (): ReadonlyMap<string, Fact> => {
     try {

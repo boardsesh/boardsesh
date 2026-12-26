@@ -114,6 +114,14 @@ describe('a saved attempt that was posted, while its post is not in the list of 
     expect(drawn(join({ rows, clips, posts: [live], fates: [there({ logUuid: 'log-2' })] }))).toEqual(['other']);
   });
 
+  it('is not private either when that post went up again, though its first id is gone', () => {
+    const fates = [there({ logUuid: 'log-2' })];
+    const again = { clips: [saved('clip', { postId: 'before' })], names: new Map([['before', 'send']]), fates };
+    const videos = join({ rows: [myRow({ id: 'other' })], gone: new Set(['before']), ...again });
+    expect(drawn(videos)).toEqual(['other']);
+    expect(videos).toMatchObject({ total: 1, privateCount: 0, hasUncounted: true });
+  });
+
   it('is the posted video when that is on this log after all, past the end of the list', () => {
     const rows = [myRow({ id: 'other' })];
     const videos = join({ rows, notSent: 1, clips, fates: [there({ logUuid: 'log-1' })] });

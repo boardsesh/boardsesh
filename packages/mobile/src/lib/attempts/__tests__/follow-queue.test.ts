@@ -165,7 +165,8 @@ it('a batch post gets its new id too when that comes before the old one is writt
   await pass(MINUTES);
   const [again] = phone.app.views.onClimb('kilter', 'climb-1');
   expect(again.id).not.toBe(first);
-  expect(await postId()).toBeNull();
+  // What the first try still has to write down is remembered, so the second one has done it by now.
+  expect(await postId()).toBe(again.id);
   write();
   await batch;
   await pass(1);
