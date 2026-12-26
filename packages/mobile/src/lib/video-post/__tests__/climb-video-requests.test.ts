@@ -14,6 +14,7 @@ import { typeDefs } from '@boardsesh/shared-schema';
 
 const { server } = vi.hoisted(() => ({
   server: {
+    account: 1,
     sent: [] as { document: string; variables: unknown }[],
     answer: {} as object,
     refuses: null as RegExp | null,
@@ -30,9 +31,15 @@ vi.mock('../../graphql/client', () => ({
     },
   }),
 }));
+vi.mock('../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => server.account,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === server.account,
+}));
 
 import { logUuidRefusal } from '../../climb-videos/server-refuses';
+import { videoCommentCounts } from '../../climb-videos/video-comment-counts';
 import { videoLikes } from '../../climb-videos/video-likes';
+import { videoLogs } from '../../climb-videos/video-logs';
 import * as links from '../../link-reports/beta-link-report-requests';
 import * as blocks from '../../user-blocks/user-block-requests';
 import * as comments from '../../comment-review/comment-review-requests';
@@ -96,6 +103,8 @@ beforeEach(() => {
   server.sent = [];
   server.refuses = null;
   logUuidRefusal.forget();
+  videoLogs.clear();
+  videoCommentCounts.clear();
 });
 
 describe('requests about climb videos, reports and blocks', () => {
@@ -203,6 +212,42 @@ describe('requests about climb videos, reports and blocks', () => {
     await expect(requests.climbVideos('kilter', 'def')).resolves.toEqual([]);
     expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, false, false]);
   });
+
+  const LISTS: [string, (video: object) => object, () => Promise<unknown>][] = [
+    ['a climb', (video) => ({ climbVideos: [video] }), () => requests.climbVideos('kilter', 'abc')],
+    ['a climber', (video) => ({ userVideos: [video] }), () => requests.userVideos('kim', 20, 0)],
+    ['one video', (video) => ({ climbVideo: video }), () => requests.climbVideo('one')],
+    [
+      'the feed',
+      (video) => ({ climbVideoFeed: { items: [{ reason: 'TRIED', video }] } }),
+      () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, null),
+    ],
+  ];
+  it.each(LISTS)(
+    'learns from %s which log a video is on, and has the same videos from an older server',
+    async (...of) => {
+      const [, listOf, ask] = of;
+      const video = { id: 'one', state: 'READY', logUuid: 'log', likeCount: 0, viewerLiked: false };
+      server.answer = listOf(video);
+      const answer = await ask();
+      expect(videoLogs.logOf('one')).toBe('log');
+      server.refuses = /logUuid/;
+      await expect(ask()).resolves.toEqual(answer);
+      expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, true, false]);
+    },
+  );
+
+  it.each(LISTS)(
+    'teaches the next climber on this phone nothing from %s that the last one asked for',
+    async (...of) => {
+      const [, listOf, ask] = of;
+      server.answer = listOf({ id: 'one', state: 'READY', logUuid: 'log', likeCount: 3, commentCount: 3 });
+      const asking = ask();
+      server.account += 1;
+      await asking;
+      expect([videoLogs.logOf('one'), videoCommentCounts.get('one')]).toEqual([undefined, undefined]);
+    },
+  );
 
   it('does not ask twice when a list fails for another reason', async () => {
     server.answer = Promise.reject(new Error('offline'));

@@ -16,6 +16,9 @@ import { clearAccountScopedCaches } from '../account-scoped-caches';
 import { myRow } from '../climb-videos/__tests__/fixture';
 import { logExtras } from '../climb-videos/log-extras';
 import { postFates } from '../climb-videos/post-fates';
+import { videoCommentCounts } from '../climb-videos/video-comment-counts';
+import { videoLikes } from '../climb-videos/video-likes';
+import { videoLogs } from '../climb-videos/video-logs';
 
 afterEach(clearAccountScopedCaches);
 
@@ -26,4 +29,14 @@ it('leaves nothing about the videos on logs for the next account on this phone',
   expect([logExtras.get('one')?.videoCount, postFates.get('send')?.kind]).toEqual([1, 'there']);
   clearAccountScopedCaches();
   expect([logExtras.get('one'), postFates.get('send')]).toEqual([undefined, undefined]);
+});
+
+it('forgets which log a video is on, with the likes and comments of both', async () => {
+  videoLogs.learn([{ id: 'send', state: 'READY', logUuid: 'one' }]);
+  await videoLikes.wish('send', true, { liked: false, count: 0 }, async () => ({ liked: true, count: 1 }));
+  videoCommentCounts.hear([{ id: 'send', commentCount: 2 }], videoCommentCounts.now());
+  const kept = () => [videoLogs.logOf('send'), videoLikes.get('one')?.count, videoCommentCounts.get('one')];
+  expect(kept()).toEqual(['one', 1, 2]);
+  clearAccountScopedCaches();
+  expect([...kept(), videoLikes.get('send'), videoCommentCounts.get('send')]).toEqual(Array(5).fill(undefined));
 });
