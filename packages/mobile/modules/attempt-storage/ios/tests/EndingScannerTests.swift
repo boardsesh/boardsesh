@@ -20,6 +20,8 @@ import Vision
                 return first
             }
             precondition(calls == [false])
+            if first == nil { precondition(result == ["reviewOnlyCrowded": 1]) }
+            if first != nil && first?.anchor == nil { precondition(result.isEmpty) }
             precondition(result["rank"] == first?.score && result["mirrorSupport"] == nil)
             precondition(result["anchorMs"] == first?.anchor.map { $0 * 1000 })
         }
@@ -32,7 +34,7 @@ import Vision
             }
             precondition(calls == [false, true])
             guard let second else {
-                precondition(result.isEmpty)
+                precondition(result == ["reviewOnlyCrowded": 1])
                 continue
             }
             precondition(result["rank"] == 0.5 && result["anchorMs"] == 7000)
