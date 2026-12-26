@@ -218,7 +218,9 @@
     "making": "正在制作更小的视频用于上传，{{percent}}%。请不要关闭 Boardsesh。",
     "makingSpoken": "正在制作更小的视频用于上传。请不要关闭 Boardsesh。",
     "notSmaller": "没能把视频压缩到可以上传的大小。请选更短的一段，再试一次。",
-    "failed": "没有发布成功，请重试。"
+    "failed": "没有发布成功，请重试。",
+    "copyNote": "发布的是一份副本。之后在相册中的改动不会影响它。",
+    "changed": "这个视频在你的相册中有改动。请返回检查后重新发布。"
   },
   "editor": {
     "title": "编辑",
@@ -762,7 +764,9 @@
     "movePosted": "已发布的视频会留在原来的线路上。",
     "moved_one": "已将 {{count}} 个视频移至「{{name}}」",
     "moved_other": "已将 {{count}} 个视频移至「{{name}}」",
-    "notHere": "已发布，不在这部手机上"
+    "notHere": "已发布，不在这部手机上",
+    "inPhotos": "在你的相册中",
+    "kept": "Boardsesh 中的副本"
   },
   "archiveCompare": {
     "beta": "与 Beta 对比",
@@ -784,7 +788,9 @@
     "removeFailed": "无法继续删除。请检查哪些视频仅存于本机。",
     "export": "导出原视频",
     "exportBody": "原视频包含已裁剪的部分和录制的声音。请选择私密位置。",
-    "account": "请先在设置 → 视频中导出私密视频。删除账号后将无法访问视频库，个人云端文件仍由服务商保留。"
+    "account": "请先在设置 → 视频中导出私密视频。删除账号后将无法访问视频库，个人云端文件仍由服务商保留。",
+    "removeLinked_one": "{{count}} 个关联的视频将从 Boardsesh 移除。相册中的内容不会被删除。",
+    "removeLinked_other": "{{count}} 个关联的视频将从 Boardsesh 移除。相册中的内容不会被删除。"
   },
   "personal": {
     "sync": "个人同步",
@@ -934,5 +940,23 @@
     "followers": "仅关注者可看",
     "play": "播放视频",
     "show": "查看视频"
+  },
+  "linked": {
+    "fetching": "正在从 iCloud 下载 · {{percent}}%",
+    "inCloud": "这个视频在 iCloud 中。",
+    "fetch": "立即下载",
+    "changed": "这个视频在你的相册中有改动。请返回并重新打开。"
+  },
+  "copy": {
+    "keep": "在 Boardsesh 中保留副本",
+    "update": "更新副本",
+    "remove": "移除副本",
+    "size": "将占用本机 {{size}} 空间。",
+    "inCloud_one": "{{count}} 个视频只存在 iCloud。需要先下载，会占用更多空间。",
+    "inCloud_other": "{{count}} 个视频只存在 iCloud。需要先下载，会占用更多空间。",
+    "stays": "即使你在相册中编辑或删除视频，副本也会保持现在的样子。",
+    "removeBody": "可释放 {{size}}。视频仍保留在你的相册中。",
+    "failed": "无法创建副本。请检查网络和可用空间，然后重试。",
+    "removeFailed": "无法移除副本。请确认视频仍在你的相册中。"
   }
 }

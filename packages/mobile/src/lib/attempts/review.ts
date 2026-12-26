@@ -21,6 +21,8 @@ export type ReviewClip = {
   missing?: boolean;
   /** Only for a video that stays in the phone's own library. */
   link?: LinkState;
+  /** Tells an edit of a linked video. Opaque. */
+  version?: string;
   durationMs: number;
   width: number;
   height: number;
@@ -30,10 +32,11 @@ export type ReviewClip = {
 };
 
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
-type ReviewRow = Omit<ReviewClip, 'project' | 'link'> & {
+type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version'> & {
   project: string | null;
   link?: LinkState | null;
   copy?: string | null;
+  version?: string | null;
 };
 const columns = 'id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project';
 export const visible = "state IN ('ready','missing')";
@@ -57,9 +60,16 @@ function checked(clip: ReviewClip): ReviewClip {
 }
 
 function decode(row: ReviewRow): ReviewClip {
-  const { link, copy, ...stored } = row;
+  const { link, copy, version, ...stored } = row;
   const clip = checked({ ...stored, project: row.project === null ? null : JSON.parse(row.project) });
-  return link ? { ...clip, link, ...(link === 'here' || copy === 'kept' ? {} : { missing: true }) } : clip;
+  return link
+    ? {
+        ...clip,
+        link,
+        ...(version ? { version } : {}),
+        ...(link === 'here' || copy === 'kept' ? {} : { missing: true }),
+      }
+    : clip;
 }
 
 export async function stageReview(db: CatalogDb, clip: ReviewClip) {

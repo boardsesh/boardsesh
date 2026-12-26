@@ -218,7 +218,9 @@
     "making": "Making a smaller copy to send, {{percent}}%. Keep Boardsesh open.",
     "makingSpoken": "Making a smaller copy to send. Keep Boardsesh open.",
     "notSmaller": "We couldn’t make this video small enough to send. Pick a shorter part and try again.",
-    "failed": "That didn’t post. Try again."
+    "failed": "That didn’t post. Try again.",
+    "copyNote": "This posts a copy. Later changes in your photos won’t change it.",
+    "changed": "This video changed in your photos. Go back, check it and post it again."
   },
   "editor": {
     "title": "Edit",
@@ -762,7 +764,9 @@
     "movePosted": "A posted video stays on its climb.",
     "moved_one": "{{count}} video moved to {{name}}",
     "moved_other": "{{count}} videos moved to {{name}}",
-    "notHere": "Posted, not on this phone"
+    "notHere": "Posted, not on this phone",
+    "inPhotos": "In your photos",
+    "kept": "Copy in Boardsesh"
   },
   "archiveCompare": {
     "beta": "Compare with beta",
@@ -784,7 +788,9 @@
     "removeFailed": "No more videos could be removed. Check which copies are on this device only.",
     "export": "Export original",
     "exportBody": "The original includes everything outside your trim and any recorded sound. Choose a private destination.",
-    "account": "Export private videos in Settings → Videos first. Deleting this account locks its library. Personal cloud files stay with your provider."
+    "account": "Export private videos in Settings → Videos first. Deleting this account locks its library. Personal cloud files stay with your provider.",
+    "removeLinked_one": "{{count}} linked video leaves Boardsesh. Nothing in your photos is deleted.",
+    "removeLinked_other": "{{count}} linked videos leave Boardsesh. Nothing in your photos is deleted."
   },
   "personal": {
     "sync": "Personal sync",
@@ -934,5 +940,23 @@
     "followers": "Followers",
     "play": "Play video",
     "show": "Show videos"
+  },
+  "linked": {
+    "fetching": "Getting it from iCloud · {{percent}}%",
+    "inCloud": "This video is in iCloud.",
+    "fetch": "Get it now",
+    "changed": "This video changed in your photos. Go back and open it again."
+  },
+  "copy": {
+    "keep": "Keep a copy in Boardsesh",
+    "update": "Update the copy",
+    "remove": "Remove the copy",
+    "size": "Takes {{size}} on this device.",
+    "inCloud_one": "{{count}} video is only in iCloud. It downloads first and takes extra space.",
+    "inCloud_other": "{{count}} videos are only in iCloud. They download first and take extra space.",
+    "stays": "The copy stays the way it is now, even if you edit or delete the video in your photos.",
+    "removeBody": "This frees up {{size}}. The video stays in your photos.",
+    "failed": "Couldn’t make the copy. Check your connection and free space, then try again.",
+    "removeFailed": "Couldn’t remove the copy. Check that the video is still in your photos."
   }
 }

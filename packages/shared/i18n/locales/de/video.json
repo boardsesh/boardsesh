@@ -218,7 +218,9 @@
     "making": "Eine kleinere Kopie zum Hochladen wird erstellt, {{percent}} %. Lass Boardsesh offen.",
     "makingSpoken": "Eine kleinere Kopie zum Hochladen wird erstellt. Lass Boardsesh offen.",
     "notSmaller": "Wir konnten dieses Video nicht klein genug zum Hochladen machen. Wähl einen kürzeren Teil aus und versuch es noch mal.",
-    "failed": "Das Posten hat nicht geklappt. Versuch es noch mal."
+    "failed": "Das Posten hat nicht geklappt. Versuch es noch mal.",
+    "copyNote": "Gepostet wird eine Kopie. Was du später in deinen Fotos änderst, ändert sie nicht.",
+    "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück, sieh es dir an und poste es noch mal."
   },
   "editor": {
     "title": "Bearbeiten",
@@ -762,7 +764,9 @@
     "movePosted": "Ein gepostetes Video bleibt bei seinem Boulder.",
     "moved_one": "{{count}} Video zu {{name}} verschoben",
     "moved_other": "{{count}} Videos zu {{name}} verschoben",
-    "notHere": "Gepostet, nicht auf diesem Handy"
+    "notHere": "Gepostet, nicht auf diesem Handy",
+    "inPhotos": "In deinen Fotos",
+    "kept": "Kopie in Boardsesh"
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
@@ -784,7 +788,9 @@
     "removeFailed": "Keine weiteren Videos gelöscht. Prüfe, welche nur auf diesem Gerät sind.",
     "export": "Original exportieren",
     "exportBody": "Das Original enthält auch weggeschnittene Teile und den aufgenommenen Ton. Wähle ein privates Ziel.",
-    "account": "Exportiere deine privaten Videos unter Einstellungen → Videos. Nach dem Löschen ist die Mediathek gesperrt. Cloud-Dateien bleiben bei deinem Anbieter."
+    "account": "Exportiere deine privaten Videos unter Einstellungen → Videos. Nach dem Löschen ist die Mediathek gesperrt. Cloud-Dateien bleiben bei deinem Anbieter.",
+    "removeLinked_one": "{{count}} verknüpftes Video verschwindet aus Boardsesh. In deinen Fotos wird nichts gelöscht.",
+    "removeLinked_other": "{{count}} verknüpfte Videos verschwinden aus Boardsesh. In deinen Fotos wird nichts gelöscht."
   },
   "personal": {
     "sync": "Persönliche Synchronisierung",
@@ -934,5 +940,23 @@
     "followers": "Nur Follower",
     "play": "Video abspielen",
     "show": "Videos anzeigen"
+  },
+  "linked": {
+    "fetching": "Wird aus iCloud geladen · {{percent}} %",
+    "inCloud": "Dieses Video ist in iCloud.",
+    "fetch": "Jetzt laden",
+    "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück und öffne es noch mal."
+  },
+  "copy": {
+    "keep": "Kopie in Boardsesh behalten",
+    "update": "Kopie aktualisieren",
+    "remove": "Kopie entfernen",
+    "size": "Braucht {{size}} auf diesem Gerät.",
+    "inCloud_one": "{{count}} Video ist nur in iCloud. Es wird erst geladen und braucht zusätzlichen Platz.",
+    "inCloud_other": "{{count}} Videos sind nur in iCloud. Sie werden erst geladen und brauchen zusätzlichen Platz.",
+    "stays": "Die Kopie bleibt so, wie sie jetzt ist, auch wenn du das Video in deinen Fotos bearbeitest oder löschst.",
+    "removeBody": "Das macht {{size}} frei. Das Video bleibt in deinen Fotos.",
+    "failed": "Die Kopie hat nicht geklappt. Prüfe deine Verbindung und den freien Speicher und versuch es noch mal.",
+    "removeFailed": "Die Kopie lässt sich nicht entfernen. Prüfe, ob das Video noch in deinen Fotos ist."
   }
 }

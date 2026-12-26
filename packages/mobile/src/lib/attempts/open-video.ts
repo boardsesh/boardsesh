@@ -19,12 +19,15 @@ const find = ({ catalog }: Archive, id: string) =>
     [id],
   );
 
+/** `original`: the video in the climber's library, also when there is a copy of it in Boardsesh. */
+export type OpenOptions = { network: boolean; original?: boolean };
+
 /**
  * The one way to the video of an attempt or of a video in review: the file in Boardsesh, the climber's own video
  * in their library, or the copy in their personal storage. The last two only come over the network when `network`
  * allows it, and say `cloud` otherwise. The `uri` is good until `release`.
  */
-export function openVideo(archive: Archive, id: string, { network }: { network: boolean }): VideoOpening {
+export function openVideo(archive: Archive, id: string, { network, original = false }: OpenOptions): VideoOpening {
   const listeners = new Set<(fraction: number) => void>();
   let inLibrary: VideoOpening | null = null;
   let isReleased = false;
@@ -39,7 +42,7 @@ export function openVideo(archive: Archive, id: string, { network }: { network: 
       throw new VideoLibraryError('gone');
     }
     const { durationMs, link, isStored } = found;
-    const file = archive.uri(id);
+    const file = original ? null : archive.uri(id);
     if (file) {
       return { uri: file, durationMs, isCopy: false };
     }

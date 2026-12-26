@@ -21,7 +21,9 @@ import {
   type LinkRow,
   type SavedLink,
 } from './link-rows';
+import { isSameVideo } from './link-version';
 import { Stills } from './stills';
+import type { Attempt } from './types';
 
 /** So that one question to the phone never takes long. */
 const atOnce = 100;
@@ -163,6 +165,29 @@ export class Links {
       await archive.run(() => archive.transaction(() => applyNews(archive.catalog, fresh)));
       notifyArchive();
     }
+  }
+
+  /** The attempt the way it is now, after asking the phone about its video. One it can't tell about stays the same. */
+  async latest(id: string): Promise<Attempt | undefined> {
+    const { archive } = this;
+    await this.look([id]).catch(() => {});
+    const [now] = await archive.run(() => archive.catalog.byIds([id]));
+    return now;
+  }
+
+  /** Whether this is still the video that the climber saw. One that was deleted since did not change. */
+  async isSame({ id, link, version }: Pick<Attempt, 'id' | 'link' | 'version'>): Promise<boolean> {
+    if (!link) {
+      return true;
+    }
+    const now = await this.latest(id);
+    return now !== undefined && isSameVideo(version, now.version);
+  }
+
+  /** Which of these are within reach, without asking the phone. */
+  async within(ids: readonly string[]): Promise<ReadonlySet<string>> {
+    const rows = await this.archive.run(() => linkRows(this.archive.catalog.db, ids));
+    return new Set(rows.flatMap(({ id, state }) => (state === 'here' ? [id] : [])));
   }
 
   /** One that was filmed a moment ago has no shared id yet, so this asks again later. */

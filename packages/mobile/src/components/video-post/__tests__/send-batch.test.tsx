@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Fragment, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { queueSends } from '../../../lib/video-post/send-batch';
@@ -60,6 +61,12 @@ vi.mock('../../attempts/AttemptStill', () => ({
     );
   },
 }));
+vi.mock('../../attempts/FromCloud', () => ({
+  FromCloud: ({ fraction, stop }: { fraction: number; stop: () => void }) => (
+    <button onClick={stop}>iCloud {fraction}</button>
+  ),
+}));
+vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
@@ -315,5 +322,48 @@ describe('sharing saved videos', () => {
     appGoes('background');
     expect(signal.aborted).toBe(true);
     await act(async () => waiting.resolve());
+  });
+});
+
+describe('a send that stays in their own photos', () => {
+  const linked = clip('far', { bytes: 1, link: 'here', version: 'first' });
+  const setUp = () => {
+    const { asked, openVideo } = fakeOpenings();
+    Object.assign(archive, {
+      uri: () => null,
+      openVideo,
+      links: { latest: async () => ({ ...linked, version: undefined, endMs: 9000 }), isSame: async () => true },
+    });
+    render(<Saved clips={[linked]} />);
+    tap('Choose sends to post');
+    tap('Review send for beta');
+    return asked;
+  };
+
+  it('opens the editor once it is here, on the video the way it is now', async () => {
+    const [video] = setUp();
+    act(() => video.progress(0.3));
+    expect(screen.getByText('iCloud 0.3')).toBeTruthy();
+    expect(phone.editor).not.toHaveBeenCalled();
+    await act(async () => video.opens('file:///photos/far.mov'));
+    expect(screen.queryByText('iCloud 0.3')).toBeNull();
+    expect(phone.editor.mock.lastCall?.[0]).toMatchObject({
+      bytes: 48_000_000,
+      video: { uri: 'file:///photos/far.mov' },
+      archive: { batch: { kind: 'select' }, edit: { trim: { endMs: 9000 } } },
+    });
+    expect(video.release).not.toHaveBeenCalled();
+  });
+
+  it('stops with Back, and says when it can not be opened', async () => {
+    const asked = setUp();
+    act(() => asked[0].progress(0.3));
+    await act(async () => pressBack());
+    expect(asked[0].release).toHaveBeenCalled();
+    expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
+    tap('Review send for beta');
+    await act(async () => asked[1].fails('offline'));
+    expect(screen.getByText(/Couldn’t open this send/)).toBeTruthy();
+    expect(phone.editor).not.toHaveBeenCalled();
   });
 });

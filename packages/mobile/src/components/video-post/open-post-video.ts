@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
+import type { LinkedSend } from '../../lib/video-post/open-linked-send';
 import type { VideoPostTarget } from './video-post-target';
 
 /** A picked video and where it goes. An archive draft only borrows the original. */
@@ -16,6 +17,8 @@ export type VideoDraft = {
     edit: VideoEdit;
     current: () => boolean;
     onQueued: (postId: string) => void;
+    /** The video is in the climber's own photos, and open until `release`. */
+    linked?: Pick<LinkedSend, 'isSame' | 'release'>;
     /** An in-memory batch opens either a local editor or an already queued copy. */
     batch?: { kind: 'select'; revisiting: boolean; add: (edit: VideoEdit) => void } | { kind: 'queued'; id: string };
   };

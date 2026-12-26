@@ -28,7 +28,7 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
   const { t: session } = useTranslation('session');
   const [tool, setTool] = useState<'trim' | 'cover'>('trim');
   const [outcome, setOutcome] = useState(attempt.outcome);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const [saving, setSaving] = useState(false);
   const names = useControlNames();
   const focused = useIsFocused();
@@ -77,8 +77,13 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
     }
     pause();
     setSaving(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
+      // The trim and the cover were picked on this video. After an edit in their photos they say nothing.
+      if (attempt.link && !(await archive.links.isSame(attempt))) {
+        setFailed(t('linked.changed'));
+        return;
+      }
       const edit = editor.read();
       const patch = { ...edit.trim, outcome, coverMs: coverTime(edit) };
       await archive.update(attempt.id, patch);
@@ -86,7 +91,7 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
         onSaved({ ...attempt, ...patch });
       }
     } catch {
-      setFailed(true);
+      setFailed(t('attempts.changeFailed'));
     } finally {
       setSaving(false);
     }
@@ -109,7 +114,7 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
         <ScrollView style={styles.actions} contentContainerStyle={styles.controls} alwaysBounceVertical={false}>
           {failed ? (
             <Text variant="body" accessibilityRole="alert">
-              {t('attempts.changeFailed')}
+              {failed}
             </Text>
           ) : null}
           <View style={styles.row}>

@@ -9,6 +9,7 @@ import { usePersonalStorage } from '../use-personal-storage';
 const confirm = vi.hoisted(() => vi.fn());
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('../../../../lib/attempts/copies', () => ({}));
 vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => confirm }));
 vi.mock('../../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
@@ -120,6 +121,7 @@ describe('Personal sync consent', () => {
         archive={archive}
         clear={clear}
         run={run}
+        tell={vi.fn()}
       />
     );
     const view = render(renderClip(false, false));
@@ -152,7 +154,14 @@ it('offers cleanup only with a visible local send and unselected device-only att
   const sent = { id: 'send', outcome: 'send', local: true } as Attempt;
   const attempt = { id: 'try', outcome: 'try', local: true } as Attempt;
   const show = (displayed: Attempt[]) => (
-    <ManageAttempts displayed={displayed} selected={[sent]} archive={archive} run={vi.fn()} clear={vi.fn()} />
+    <ManageAttempts
+      displayed={displayed}
+      selected={[sent]}
+      archive={archive}
+      run={vi.fn()}
+      tell={vi.fn()}
+      clear={vi.fn()}
+    />
   );
   const view = render(show([sent, attempt]));
   expect(screen.getByText('storage.keepSelected')).toBeTruthy();

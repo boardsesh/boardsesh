@@ -38,6 +38,10 @@ export type Attempt = AttemptProject & {
   link?: LinkState;
   /** A linked video that also has a copy in Boardsesh. */
   isKept?: true;
+  /** That copy was made before the climber changed the video in their photos. */
+  isCopyOld?: true;
+  /** Tells an edit of a linked video: opaque, and of the copy when there is one, because that is what plays. */
+  version?: string;
   canEvict?: boolean;
   transferPending?: boolean;
   cloud: boolean;
@@ -69,7 +73,10 @@ export type ProjectUsage = ProjectKey & {
   sends: number;
   reclaimable: number;
 };
-export type Clip = Omit<Attempt, 'local' | 'link' | 'isKept' | 'cloud' | 'canEvict' | 'transferPending'>;
+export type Clip = Omit<
+  Attempt,
+  'local' | 'link' | 'isKept' | 'isCopyOld' | 'version' | 'cloud' | 'canEvict' | 'transferPending'
+>;
 
 const bounded = (input: unknown): input is string =>
   typeof input === 'string' && input.length > 0 && input.length <= 1024;

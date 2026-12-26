@@ -6,7 +6,8 @@ import { isLinked } from './link-rows';
 import type { Attempt } from './types';
 
 type Recording = { id: string; revision: number; bytes: number };
-type Removal = Recording & { retainedSend?: Recording };
+/** `isElsewhere`: removing it here deletes nothing of the climber's, because the video is in their photos. */
+type Removal = Recording & { retainedSend?: Recording; isElsewhere: boolean };
 
 /** The row stands for a video that is there. One in the phone's library is not ours to check, or to delete. */
 async function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
@@ -77,7 +78,14 @@ export function planRemoval(
           (!keepSelected || (clip.outcome === 'try' && !ids.has(clip.id)))
         );
       })
-      .map(({ id, revision, bytes }) => ({ id, revision, bytes, retainedSend }));
+      .map(({ id, revision, bytes, link, isKept }) => ({
+        id,
+        revision,
+        bytes,
+        retainedSend,
+        // Once the video left their photos, our copy is the last one.
+        isElsewhere: !!link && (link === 'here' || !isKept),
+      }));
   });
 }
 

@@ -1,6 +1,8 @@
 import { cleanEdit, parseVideoEdit, type VideoEdit } from '@boardsesh/video-edit';
+import { isSameVideo } from '../attempts/link-version';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
+import { openLinkedSend } from './open-linked-send';
 import { makeSmallerCopyHere } from './phone-copy';
 import { postedSends, sendSlot } from './posted-sends';
 import { videoPostActions } from './use-video-posts';
@@ -13,6 +15,10 @@ export type QueuedSend = ApprovedSend & { postId: string; queueUri?: string };
 export const eligibleSend = (attempt: Attempt) =>
   attempt.outcome === 'send' && attempt.local && !attempt.postId && !shapeProblem(attempt);
 
+/** A linked video has no size of its own here. Its version says when it became another one. */
+const isSameFile = (before: Attempt, after: Attempt) =>
+  before.link ? isSameVideo(before.version, after.version) : before.bytes === after.bytes;
+
 /** A new attachment to a tick is harmless. A different climb, edit or file needs fresh consent. */
 export function sameSend(before: Attempt, after: Attempt) {
   return (
@@ -24,7 +30,7 @@ export function sameSend(before: Attempt, after: Attempt) {
     before.angle === after.angle &&
     before.isMirror === after.isMirror &&
     before.recordedAt === after.recordedAt &&
-    before.bytes === after.bytes &&
+    isSameFile(before, after) &&
     before.durationMs === after.durationMs &&
     before.startMs === after.startMs &&
     before.endMs === after.endMs &&
@@ -40,8 +46,25 @@ type Batch = {
   generation: number;
   signal: AbortSignal;
   onQueued: (item: QueuedSend) => void;
-  onSkipped: (id: string) => void;
+  /** `changed`: they edited the video in their photos after they approved it. */
+  onSkipped: (id: string, reason?: 'changed') => void;
 };
+
+/** Our own file, or the climber's own video for as long as it takes to cut it. */
+async function openSource(archive: Archive, attempt: Attempt, signal: AbortSignal) {
+  const file = archive.uri(attempt.id);
+  if (file || !attempt.link) {
+    return { uri: file, bytes: attempt.bytes, release: () => {} };
+  }
+  const { opened, release } = openLinkedSend(archive, attempt, () => {});
+  signal.addEventListener('abort', release);
+  try {
+    const { uri, bytes } = await opened;
+    return { uri, bytes, release };
+  } finally {
+    signal.removeEventListener('abort', release);
+  }
+}
 
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
 export async function queueSends({ archive, selected, generation, signal, onQueued, onSkipped }: Batch) {
@@ -54,32 +77,53 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
     throw new Error('Duplicate selection');
   }
   const occupied = await postedSends(archive.owner, projects, current);
-  async function source(attempt: Attempt) {
+  /** `false` when it needs another look, and `changed` when that is because of an edit in their photos. */
+  async function isApproved(attempt: Attempt, isCut = false): Promise<boolean | 'changed'> {
     if (!current() || occupied.has(sendSlot(attempt)) || !eligibleSend(attempt)) {
-      return null;
+      return false;
     }
-    const [row] = await archive.run(() => archive.catalog.byIds([attempt.id]));
-    if (!row || !current() || !eligibleSend(row) || !sameSend(attempt, row)) {
-      return null;
+    const row = attempt.link
+      ? await archive.links.latest(attempt.id)
+      : (await archive.run(() => archive.catalog.byIds([attempt.id])))[0];
+    if (!row || !current()) {
+      return false;
     }
-    if (postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed')) {
-      return null;
+    if (attempt.link && !isSameFile(attempt, row)) {
+      return 'changed';
     }
-    return archive.uri(row.id);
+    // The cut is all that a post needs. What happens to the video in their photos after it changes nothing.
+    if (!eligibleSend(isCut && row.link ? { ...row, local: true } : row) || !sameSend(attempt, row)) {
+      return false;
+    }
+    return !postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed');
   }
+  const skip = (id: string, answer?: boolean | 'changed') => {
+    if (!current()) {
+      return;
+    }
+    if (answer === 'changed') {
+      onSkipped(id, answer);
+    } else {
+      onSkipped(id);
+    }
+  };
   for (const item of selected) {
     if (!current()) {
       return;
     }
     const { attempt, edit } = item;
-    const { id, boardName, climbUuid, climbName, angle, isMirror, durationMs, bytes } = attempt;
+    const { id, boardName, climbUuid, climbName, angle, isMirror, durationMs } = attempt;
+    let source: Awaited<ReturnType<typeof openSource>> | null = null;
     try {
-      const uri = await source(attempt);
-      if (!current()) {
-        return;
+      const before = await isApproved(attempt);
+      if (before !== true || !parseVideoEdit(edit, durationMs)) {
+        skip(id, before);
+        continue;
       }
-      if (!uri || !parseVideoEdit(edit, durationMs)) {
-        onSkipped(id);
+      source = await openSource(archive, attempt, signal);
+      const { uri, bytes } = source;
+      if (!uri || !current()) {
+        skip(id);
         continue;
       }
       const copy = await makeSmallerCopyHere(
@@ -88,16 +132,14 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
         { signal, onProgress: () => {} },
       );
       if (!copy) {
-        if (current()) {
-          onSkipped(id);
-        }
+        skip(id);
         continue;
       }
       try {
-        if (!copy.isCut || copy.uri === uri || (await source(attempt)) !== uri || !current()) {
-          if (current()) {
-            onSkipped(id);
-          }
+        const after = await isApproved(attempt, true);
+        const isOurFile = !attempt.link || attempt.isKept;
+        if (after !== true || !copy.isCut || copy.uri === uri || (isOurFile && archive.uri(id) !== uri) || !current()) {
+          skip(id, after);
           continue;
         }
         const postId = await videoPostActions.post({
@@ -120,9 +162,10 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
         }
       }
     } catch {
-      if (current()) {
-        onSkipped(id);
-      }
+      const isEdited = attempt.link && current() && (await isApproved(attempt).catch(() => false));
+      skip(id, isEdited);
+    } finally {
+      source?.release();
     }
   }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import { cleanEdit, coverTime, type VideoEdit } from '@boardsesh/video-edit';
+import { VideoChanged } from '../../lib/attempts/link-version';
 import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { isCopiedSmaller } from '../../lib/video-post/phone-copy';
@@ -14,7 +15,7 @@ import { useSmallerCopy } from './use-smaller-copy';
 const COVER_WITHIN_MS = 1_500;
 const STILL_PIXELS = 800;
 
-export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'unknown';
+export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'changed' | 'unknown';
 /** `edit` is everything the climber did, also what is only for Instagram. */
 export type SentVideo = { id: string; edit: VideoEdit; still: VideoThumbnail | null };
 
@@ -49,6 +50,7 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
   /** Android's Instagram can still be reading the picked file. */
   const handedOver = useRef(false);
   const isOurs = useRef(!lender && !archive);
+  const linked = useRef(archive?.linked);
 
   useEffect(
     () => () => {
@@ -57,6 +59,7 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
         if (isOurs.current) {
           releaseClip(uri, generation, handedOver.current);
         }
+        linked.current?.release();
       });
     },
     [draftId, uri, generation],
@@ -93,8 +96,21 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
         });
       };
       const sendSmaller = async () => {
-        const copy = await make(picked);
+        // What goes up is what they saw. An edit in their photos takes a new look at the trim.
+        const check = async () => {
+          if (archive?.linked && !(await archive.linked.isSame())) {
+            throw new VideoChanged();
+          }
+        };
+        await check();
+        const copy = await make(picked).catch(async (error: unknown) => {
+          await check();
+          throw error;
+        });
         try {
+          if (copy) {
+            await check();
+          }
           return copy && (await send(copy));
         } finally {
           copy?.release();
@@ -119,6 +135,8 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
           letGo();
           if (error instanceof PostNotQueued || error instanceof NoSmallerCopy) {
             setProblem(error.reason);
+          } else if (error instanceof VideoChanged) {
+            setProblem('changed');
           } else {
             if (!archive) {
               reportHandledError(error, { tags: { source: 'video-post', op: 'post' } });

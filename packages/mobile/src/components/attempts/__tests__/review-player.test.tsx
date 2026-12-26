@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Fragment, type ReactNode, useImperativeHandle, type Ref } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import { readClips, type ReadClip } from '../../../lib/attempts/review-groups';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -55,6 +56,9 @@ vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Wrapper) => <span>{children}</span> }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../LargeContentViewer', () => ({ LargeContentViewer: ({ children }: Wrapper) => children }));
+vi.mock('../../Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+}));
 vi.mock('../AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
@@ -276,6 +280,45 @@ describe('review playback', () => {
     expect(name('bulk.position 3 3, attempts.missing, Crown')).toBeTruthy();
     fireEvent.click(name('bulk.position 1 3, bulk.unreviewed'));
     expect(onChoose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a video that stays in their own photos', () => {
+  const linked: ReviewClip = { ...clip, bytes: 1, link: 'here', version: 'first' };
+  const show = () => {
+    const { asked, openVideo } = fakeOpenings();
+    const from = { current, uri: () => null, key: 'mine', openVideo } as unknown as Archive;
+    const player = (shown: ReviewClip) => (
+      <ReviewPlayer archive={from} clip={shown} active initialTime={0} autoPlay={false} onTime={onTime} />
+    );
+    const view = render(player(linked));
+    return { asked, unmount: view.unmount, shows: (next: ReviewClip) => view.rerender(player(next)) };
+  };
+
+  it('asks before it goes to iCloud, says how far that is and can be stopped', async () => {
+    const { asked } = show();
+    expect(asked[0].network).toBe(false);
+    await act(async () => asked[0].fails('cloud'));
+    fireEvent.click(screen.getByText('linked.fetch'));
+    expect(asked[1].network).toBe(true);
+    act(() => asked[1].progress(0.5));
+    expect(screen.getByText('linked.fetching 50')).toBeTruthy();
+    fireEvent.click(screen.getByText('actions.cancel'));
+    expect(asked[1].release).toHaveBeenCalled();
+    await act(async () => asked[2].fails('cloud'));
+    expect(screen.getByText('linked.inCloud')).toBeTruthy();
+  });
+
+  it('plays it from where it is, opens it anew after an edit and lets go of each', async () => {
+    const { asked, shows, unmount } = show();
+    await act(async () => asked[0].opens('file:///photos/one.mp4'));
+    expect(newest('one.mp4')).toBeTruthy();
+    shows({ ...linked, version: 'second' });
+    expect(asked[0].release).toHaveBeenCalled();
+    await act(async () => asked[1].fails('gone'));
+    expect(screen.getByText('compare.failed')).toBeTruthy();
+    unmount();
+    expect(asked[1].release).toHaveBeenCalled();
   });
 });
 

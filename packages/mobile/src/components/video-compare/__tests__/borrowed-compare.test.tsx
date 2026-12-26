@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
+import type { Comparison } from '../../../lib/video-compare/comparison';
+import type { OpenedComparison } from '../SavedCompare';
+
+const phone = vi.hoisted(() => ({
+  archive: {} as Record<string, unknown>,
+  shown: vi.fn<(opened: OpenedComparison) => void>(),
+  update: vi.fn<(saved: Comparison) => Promise<void>>(),
+}));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, fields?: object) => [key, ...Object.values(fields ?? {})].join(' ') }),
+}));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => phone.archive }));
+vi.mock('../../../lib/video-compare/comparison-store', () => ({
+  updateComparison: phone.update,
+  videoUri: ({ file }: { file: string }) => file,
+}));
+vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => true }));
+vi.mock('../SavedCompare', () => ({
+  SavedCompare: ({ comparison: saved, sources }: OpenedComparison) => {
+    phone.shown({ comparison: saved, sources });
+    return <p>{sources ? 'both play' : 'missing'}</p>;
+  },
+}));
+vi.mock('../ComparePage', () => ({
+  ComparePage: () => null,
+  ComparePageText: () => null,
+  CompareGetting: ({ words, onCancel }: { words: string; onCancel?: () => void }) => (
+    <button onClick={onCancel}>{words}</button>
+  ),
+}));
+
+import BorrowedCompare from '../BorrowedCompare';
+
+const version = (edited: boolean) =>
+  JSON.stringify({ durationMs: 20_000, width: 1080, height: 1920, edited, editedAtMs: null, bytes: null });
+function saved() {
+  const { videos, ...rest } = comparison();
+  return {
+    ...rest,
+    videos: {
+      a: { ...videos.a, file: '', attempt: { id: 'mine', startMs: 0, version: version(false) } },
+      b: { ...videos.b, file: '', attempt: { id: 'other', startMs: 0 } },
+    },
+  };
+}
+const onClose = vi.fn();
+const latest = vi.fn();
+let openings: ReturnType<typeof fakeOpenings>;
+const settled = () => act(async () => {});
+const open = (opened: Comparison = saved()) =>
+  render(<BorrowedCompare comparison={opened} startLiningUp={false} onClose={onClose} onPicked={() => {}} />);
+beforeEach(() => {
+  vi.resetAllMocks();
+  phone.update.mockResolvedValue(undefined);
+  openings = fakeOpenings();
+  latest.mockResolvedValue({ id: 'mine', version: version(false) });
+  phone.archive = { owner: 'me', current: () => true, openVideo: openings.openVideo, links: { latest } };
+});
+afterEach(cleanup);
+
+it('gets both one after the other, says how far iCloud is and holds them until it closes', async () => {
+  const opened = saved();
+  const { unmount } = open(opened);
+  expect(screen.getByText('offer.getting')).toBeTruthy();
+  expect(openings.asked.map(({ id, network }) => [id, network])).toEqual([['mine', true]]);
+  act(() => openings.asked[0].progress(0.426));
+  fireEvent.click(screen.getByText('linked.fetching 42'));
+  expect(onClose).toHaveBeenCalledOnce();
+  act(() => openings.asked[0].opens('mine.mov'));
+  await settled();
+  act(() => openings.asked[1].opens('other.mov'));
+  await settled();
+  expect(phone.shown).toHaveBeenLastCalledWith({ comparison: opened, sources: { a: 'mine.mov', b: 'other.mov' } });
+  expect(latest.mock.calls).toEqual([['mine']]);
+  expect(phone.update).not.toHaveBeenCalled();
+  expect(openings.asked[0].release).not.toHaveBeenCalled();
+  unmount();
+  expect(openings.asked.every(({ release }) => release.mock.calls.length === 1)).toBe(true);
+});
+
+it('starts the moves again when one was edited in their photos, and saves that', async () => {
+  latest.mockResolvedValue({
+    id: 'mine',
+    version: version(true),
+    startMs: 0,
+    endMs: 9_000,
+    width: 1080,
+    height: 1920,
+    bytes: 1,
+  });
+  open();
+  act(() => openings.asked[0].opens('mine.mov'));
+  await settled();
+  act(() => openings.asked[1].opens('other.mov'));
+  await settled();
+  const [[{ comparison: shown }]] = phone.shown.mock.calls;
+  expect(shown).toMatchObject({ moves: [], videos: { a: { seconds: 9, attempt: { version: version(true) } } } });
+  expect(phone.update).toHaveBeenCalledWith(shown);
+});
+
+it('says so when one is out of reach, and lets go of the other', async () => {
+  const { unmount } = open();
+  act(() => openings.asked[0].opens('mine.mov'));
+  await settled();
+  act(() => openings.asked[1].fails('gone'));
+  await settled();
+  expect(screen.getByText('missing')).toBeTruthy();
+  unmount();
+  expect(openings.asked[0].release).toHaveBeenCalled();
+});

@@ -15,6 +15,7 @@ const phone = vi.hoisted(() => ({
 vi.mock('../phone-copy', () => ({ makeSmallerCopyHere: phone.make }));
 vi.mock('../climb-video-requests', () => ({ userVideos: phone.posts }));
 vi.mock('../video-posts', () => ({ postViews: { onClimb: phone.local, byId: () => ({ uri: 'queue-copy' }) } }));
+vi.mock('../kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../use-video-posts', () => ({ videoPostActions: { post: phone.queue } }));
 
 function video(id: string): Attempt {
@@ -196,5 +197,95 @@ describe('posting approved edits', () => {
     await queueSends(batch);
     expect(update).toHaveBeenCalledWith('a', { postId: 'sent' });
     expect(phone.make).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('posting sends that stay in their own photos', () => {
+  const version = (edited = false) =>
+    JSON.stringify({ durationMs: 16000, width: 720, height: 1280, edited, editedAtMs: null, bytes: null });
+  const linked = (changes: Partial<Attempt> = {}): Attempt => ({
+    ...video('a'),
+    bytes: 1,
+    link: 'here',
+    version: version(),
+    ...changes,
+  });
+  function setupLinked() {
+    const { batch, controller, rows } = setup();
+    rows.set('a', linked());
+    const release = vi.fn();
+    const openVideo = vi.fn(() => ({
+      opened: Promise.resolve({ uri: 'file:///photos/a.mov' }),
+      onProgress: () => {},
+      release,
+    }));
+    const links = { latest: async (id: string) => rows.get(id) };
+    const archive = Object.assign(batch.archive, { uri: () => null, openVideo, links });
+    const selected = [{ ...choice('a'), attempt: linked() }];
+    return { batch: { ...batch, archive, selected }, controller, rows, release, openVideo };
+  }
+
+  it('cuts straight from the video, knows how large it is and closes it afterwards', async () => {
+    const { batch, release, openVideo } = setupLinked();
+    phone.make.mockImplementationOnce(async (clip) => {
+      expect(release).not.toHaveBeenCalled();
+      return exported(clip);
+    });
+    await queueSends(batch);
+    expect(openVideo).toHaveBeenCalledWith('a', { network: true });
+    expect(phone.make.mock.calls[0][0]).toMatchObject({ uri: 'file:///photos/a.mov', bytes: 48_000_000 });
+    expect(phone.queue).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalled();
+  });
+
+  it.each(['while it waited', 'during the cut', 'and the cut failed'])(
+    'stops with the reason when they edited it %s',
+    async (when) => {
+      const { batch, rows } = setupLinked();
+      const edit = () => rows.set('a', linked({ version: version(true) }));
+      if (when === 'while it waited') {
+        edit();
+      } else {
+        phone.make.mockImplementationOnce(async (clip) => {
+          edit();
+          if (when === 'and the cut failed') {
+            throw new Error('gone');
+          }
+          return exported(clip);
+        });
+      }
+      await queueSends(batch);
+      expect(phone.queue).not.toHaveBeenCalled();
+      expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
+      expect(phone.make).toHaveBeenCalledTimes(when === 'while it waited' ? 0 : 1);
+    },
+  );
+
+  it('still posts the cut when the video was deleted from their photos after it', async () => {
+    const { batch, rows } = setupLinked();
+    phone.make.mockImplementationOnce(async (clip) => {
+      rows.set('a', linked({ link: 'gone', local: false }));
+      return exported(clip);
+    });
+    await queueSends(batch);
+    expect(phone.queue).toHaveBeenCalledOnce();
+    expect(batch.onSkipped).not.toHaveBeenCalled();
+  });
+
+  it('skips one that does not open, and lets go of it when they stop', async () => {
+    const { batch, openVideo, controller, release } = setupLinked();
+    openVideo.mockReturnValueOnce({ opened: Promise.reject(new Error('offline')), onProgress: () => {}, release });
+    await queueSends(batch);
+    expect(batch.onSkipped.mock.calls).toEqual([['a']]);
+    release.mockClear();
+    const opened = Promise.withResolvers<{ uri: string }>();
+    openVideo.mockReturnValueOnce({ opened: opened.promise, onProgress: () => {}, release });
+    const flight = queueSends(batch);
+    await vi.waitFor(() => expect(openVideo).toHaveBeenCalledTimes(2));
+    controller.abort();
+    expect(release).toHaveBeenCalled();
+    opened.reject(new Error('cancelled'));
+    await flight;
+    expect(phone.make).not.toHaveBeenCalled();
   });
 });

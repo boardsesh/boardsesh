@@ -32,6 +32,9 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 - **Opening.** `archive.openVideo(id, { network })` is the one way to a video, whether it is a file here, a link, or a copy in personal storage. Only finding the row waits in the archive's queue. `archive.uri` knows files and nothing else, and a link is its own type, so code that moves or deletes files can't get one.
 - **Out of reach.** `gone` and `access` are only shown. They never remove a link or an attempt, because both can pass. The app looks again at the start, when it comes back to the front, and after a video was opened. It saves and refreshes only when something changed.
 - **An edit in Photos** gives the row the new length and size and takes back our trim and cover. A copy in Boardsesh stays as it was made.
+- **On screen.** A list only shows the stored still. The review player and My attempts open the video for as long as it is on screen. Review asks before it fetches one from iCloud, because swiping through a review is not a tap on that video. Everywhere else the tap on the video is the question. Each shows how far iCloud is, with Cancel.
+- **While they are busy with it.** `links.latest(id)` gives the attempt as it is once the video is open, and `links.isSame(attempt)` tells whether it still is the video the climber saw. Saving a trim, posting and the batch ask that before they write or upload anything.
+- **A copy in Boardsesh** (`copies.ts`) is only made when the climber asks, with its size said first. It plays instead of the video in their photos and stays as it was made. **Update the copy** makes it anew after an edit. **Remove the copy** first checks that the video itself still opens. `sources.copy` is the journal, so an app that ends halfway repairs it at the next start. When the video left their photos the copy is the last one, and removing the attempt warns about that.
 - **Stills** are in `attempt-index/<account>` (`stills.ts`), made right after the save, so a video that is gone still shows.
 - **Clearing up.** Removing an attempt drops the source, the still and the link that Android holds for us, never the video. The rest is swept at the start and when the app comes back. One change to Android's list at a time, so a sweep can't give back a link that is on its way in.
 - **Personal storage** never gets a linked video. Each one has the `exclude:` mark that also stops an app from before links.
@@ -64,6 +67,8 @@ Choose up to 50 recordings at once. The picker of `modules/video-intake` answers
 
 ### Reviewing likely sends on iPhone
 
+The check reads files of ours. Linked videos are left out of it and of its count.
+
 On a build with on-device ending detection, tap **Check endings on this phone** after importing a batch. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
 
 **Possible send** means the hand movement before a drop resembles a send. **Check finish** flags uncertain finishes and logbook results that need a closer look. **Watch ending** offers a replay for other releases. Review starts with possible sends, then uncertain finishes, then the remaining unanswered videos. When a release is visible, the player loops up to five seconds with 3.5 seconds before it where available. Otherwise it opens the full recording. Drag the playhead or turn off repeat to see the original.
@@ -79,6 +84,8 @@ If Vision cannot run, the review screen receives a fixed availability flag. Chec
 When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local portrait sends without a linked post are eligible. Review the trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit. Leaving the batch discards unposted selections.
 
 **Post selected** asks for the video rules if needed and then a separate confirmation. The app checks for existing posts and exports each approved cut in sequence, leaving out the gym. Stopping, leaving the screen or backgrounding cancels the remaining work. Copies already accepted by the upload queue stay there. Check a skipped climb before trying again.
+
+A send that stays in the climber's own photos is cut straight from there (`open-linked-send.ts`), so nothing is copied in full first. The cut is the post. After an edit in Photos that post stops and says why, before the cut and after it. Deleting the video once the cut is there changes nothing. The post form says that it posts a copy.
 
 **View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. Stickers only appear in the Instagram edit. The private original stays in the archive.
 

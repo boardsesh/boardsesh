@@ -5,6 +5,7 @@ import {
   type VideoVersion,
 } from '../../../modules/video-intake/src/library-contract';
 import { parseRow, type Catalog, type CatalogDb } from './catalog';
+import { ordered, readVersion } from './link-version';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
 
 /** What the phone said about a link. What it could not say changes nothing, so that has no place here. */
@@ -25,26 +26,6 @@ export type SavedLink = {
 const columns = 'id,link,state,version,copy';
 const inLibrary = 'SELECT id FROM clips UNION ALL SELECT id FROM review';
 const exclusion = "'exclude:'||";
-
-/** A new version of the app may have written something this one can't read. Then the next look fills it in. */
-const readVersion = (stored: string | null) =>
-  stored === null ? null : ordered(JSON.parse(stored) as Partial<VideoVersion>);
-
-/** An iPhone gives the fields in another order every time, and what is stored has to compare as text. */
-function ordered(version: Partial<VideoVersion>): VideoVersion | null {
-  return typeof version.durationMs === 'number' &&
-    typeof version.width === 'number' &&
-    typeof version.height === 'number'
-    ? {
-        durationMs: version.durationMs,
-        width: version.width,
-        height: version.height,
-        edited: version.edited === true,
-        editedAtMs: version.editedAtMs ?? null,
-        bytes: version.bytes ?? null,
-      }
-    : null;
-}
 
 const mediaOf = ({ durationMs, width, height }: VideoVersion) =>
   readMedia({ durationMs: Math.round(durationMs), width, height, bytes: linkedBytes });
@@ -195,19 +176,23 @@ export async function applyNews(catalog: Catalog, news: readonly LinkNews[]) {
     const before = readVersion(row.version);
     const { version } = now;
     if (before && !isSameVersion(before, version)) {
-      // A copy in Boardsesh stays as it was made.
-      if (row.copy === null && !(await followEdit(catalog, now.id, version))) {
-        continue;
+      // A copy in Boardsesh stays as it was made, and so do its trim and its picture.
+      if (row.copy === null) {
+        if (!(await followEdit(catalog, now.id, version))) {
+          continue;
+        }
+        await renewStill(db, now.id);
       }
-      // The old picture stays until there is a new one.
-      await db.runAsync("UPDATE sources SET stillOf='' WHERE id=?", [now.id]);
     }
     await db.runAsync('UPDATE sources SET version=? WHERE id=?', [JSON.stringify(ordered(version)), now.id]);
   }
 }
 
+/** The old picture stays until there is a new one. */
+export const renewStill = (db: CatalogDb, id: string) => db.runAsync("UPDATE sources SET stillOf='' WHERE id=?", [id]);
+
 /** Another length or another picture, so where our cut began and ended says nothing about this one. */
-async function followEdit(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
+export async function followEdit(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
   if (!canStore(version)) {
     return false;
   }
@@ -234,11 +219,14 @@ async function followEdit(catalog: Catalog, id: string, version: VideoVersion): 
   return true;
 }
 
-/** What an app from before links did to them: it looked for a file and called them missing. */
+/**
+ * What an app from before links did to them: it looked for a file and called them missing. Whether one of them
+ * can be opened is up to its link, also when its copy got lost.
+ */
 export async function healLinks(db: CatalogDb) {
   for (const table of ['clips', 'review']) {
     await db.runAsync(
-      `UPDATE ${table} SET state='ready' WHERE state='missing' AND id IN (SELECT id FROM sources WHERE copy IS NULL)`,
+      `UPDATE ${table} SET state='ready' WHERE state='missing' AND id IN (SELECT id FROM sources WHERE link IS NOT NULL)`,
       [],
     );
   }

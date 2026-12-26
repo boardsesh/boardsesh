@@ -12,6 +12,9 @@ import { AttemptStill } from '../attempts/AttemptStill';
 import { storyColors as colors } from '../story-player/story-palette';
 import { formatMoment } from '../video-compare/format-clock';
 
+/** `changed`: they edited it in their photos after they approved it. */
+export type SkipReason = 'changed' | 'other';
+
 // Each archive write reads back fresh rows. Pass the scalar fields separately
 // so React.memo can skip all recordings whose contents stayed the same.
 type Props = Attempt & {
@@ -21,7 +24,7 @@ type Props = Attempt & {
   chosen?: ApprovedSend;
   occupied: boolean;
   running: boolean;
-  skipped: boolean;
+  skipped?: SkipReason;
   review: (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => void;
   remove: (id: string) => void;
 };
@@ -66,7 +69,7 @@ export const SendCard = memo(function SendCard({
           ) : null}
           {skipped ? (
             <Text variant="footnote" color={colors.error}>
-              {t('sendBatch.skipped')}
+              {skipped === 'changed' ? t('post.changed') : t('sendBatch.skipped')}
             </Text>
           ) : null}
         </View>

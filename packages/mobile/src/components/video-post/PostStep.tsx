@@ -47,6 +47,7 @@ function useProblemWords(problem: PostProblem | null): string | null {
         'too-large': t('sent.reason.tooLarge'),
         'phone-full': t('sent.reason.phoneFull'),
         'not-smaller': t('post.notSmaller'),
+        changed: t('post.changed'),
         unknown: t('post.failed'),
       }[problem];
 }
@@ -203,6 +204,7 @@ export function PostStep({
       problem={problemWords}
       onCancel={cancel}
       onEdit={tabs.length > 0 ? openEditor : null}
+      isLinked={draft.archive?.linked !== undefined}
       selecting={draft.archive?.batch?.kind === 'select'}
       onPost={post}
     />

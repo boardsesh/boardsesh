@@ -7,18 +7,20 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { queueSends, type ApprovedSend, type QueuedSend } from '../../lib/video-post/send-batch';
+import { openLinkedSend, wasCancelled } from '../../lib/video-post/open-linked-send';
+import { queueSends, sameSend, type ApprovedSend, type QueuedSend } from '../../lib/video-post/send-batch';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { useSendBatch } from '../../lib/video-post/use-send-batch';
 import { useConfirm } from '../../providers/dialog-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
 import { Text } from '../Text';
-import { SendCard } from './SendCard';
+import { SendCard, type SkipReason } from './SendCard';
 import { storyColors as colors } from '../story-player/story-palette';
-import { openPostVideo } from './open-post-video';
-import { sendDraft } from './send-draft';
+import { openPostVideo, type VideoDraft } from './open-post-video';
+import { linkedDraft, sendDraft } from './send-draft';
 import { useVideoRules } from './use-video-rules';
 
 type Props = { archive: Archive; clips: readonly Attempt[]; onClose: () => void };
@@ -36,7 +38,10 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const { rulesAccepted, ask, sheet } = useVideoRules();
   const [approved, setApproved] = useState<ApprovedSend[]>([]);
   const [receipts, setReceipts] = useState<QueuedSend[]>([]);
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [skipped, setSkipped] = useState<ReadonlyMap<string, SkipReason>>(new Map());
+  const [cloud, setCloud] = useState<CloudProgress | null>(null);
+  /** A video that is on its way out of the climber's photos. */
+  const getting = useRef<{ release: () => void } | null>(null);
   const [running, setRunning] = useState(false);
   const { rows, selected, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
   const [failed, setFailed] = useState(false);
@@ -60,13 +65,14 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     return () => {
       visible.current = false;
       flight.current?.abort();
+      getting.current?.release();
       sub.remove();
     };
   }, [focused, generation, archive, rulesAccepted]);
 
   const current = useCallback(() => mounted.current && archive.current(), [archive]);
   const canStart = useCallback(
-    () => current() && visible.current && AppState.currentState === 'active' && !flight.current,
+    () => current() && visible.current && AppState.currentState === 'active' && !flight.current && !getting.current,
     [current],
   );
   const { requestClose } = useUnsavedSheetGuard({
@@ -80,25 +86,22 @@ export function SendBatch({ archive, clips, onClose }: Props) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!flight.current) {
+      if (getting.current) {
+        getting.current.release();
+      } else if (!flight.current) {
         void requestClose();
       }
       return true;
     });
     return () => back.remove();
   }, [focused, requestClose]);
-  const review = useCallback(
-    (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => {
-      if (!canStart()) {
-        return;
-      }
-      const uri = archive.uri(attempt.id);
-      if (!uri) {
-        setFailed(true);
-        return;
-      }
-      setFailed(false);
-      const draft = sendDraft(archive, attempt, uri);
+  const edit = useCallback(
+    (
+      draft: VideoDraft & { archive: NonNullable<VideoDraft['archive']> },
+      attempt: Attempt,
+      chosen?: ApprovedSend,
+      queued?: QueuedSend,
+    ) => {
       const source = draft.archive;
       source.current = current;
       source.edit = queued?.edit ?? chosen?.edit ?? source.edit;
@@ -115,12 +118,54 @@ export function SendBatch({ archive, clips, onClose }: Props) {
                 ...before.filter((item) => sendSlot(item.attempt) !== sendSlot(attempt)),
                 { attempt, edit },
               ]);
-              setSkipped((before) => new Set([...before].filter((id) => id !== attempt.id)));
+              setSkipped((before) => new Map([...before].filter(([id]) => id !== attempt.id)));
             },
           };
       openPostVideo(draft);
     },
-    [archive, canStart, current],
+    [current],
+  );
+  const review = useCallback(
+    (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => {
+      if (!canStart()) {
+        return;
+      }
+      setFailed(false);
+      const uri = archive.uri(attempt.id);
+      if (uri) {
+        edit(sendDraft(archive, attempt, uri), attempt, chosen, queued);
+        return;
+      }
+      if (!attempt.link) {
+        setFailed(true);
+        return;
+      }
+      const send = openLinkedSend(archive, attempt, (fraction) =>
+        setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+      );
+      getting.current = send;
+      const done = () => {
+        getting.current = null;
+        setCloud(null);
+      };
+      void send.opened.then(
+        (opened) => {
+          done();
+          if (!current() || !visible.current) {
+            send.release();
+            return;
+          }
+          // What they picked before belongs to the video the way it was then.
+          const earlier = chosen && sameSend(chosen.attempt, opened.attempt) ? chosen : undefined;
+          edit(linkedDraft(archive, opened), opened.attempt, earlier, queued);
+        },
+        (failure: unknown) => {
+          done();
+          setFailed(!wasCancelled(failure));
+        },
+      );
+    },
+    [archive, canStart, current, edit],
   );
 
   const post = async () => {
@@ -141,7 +186,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         return;
       }
       setRunning(true);
-      setSkipped(new Set());
+      setSkipped(new Map());
       await queueSends({
         archive,
         selected,
@@ -154,7 +199,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           setReceipts((before) => [...before, item]);
           setApproved((before) => before.filter((other) => other.attempt.id !== item.attempt.id));
         },
-        onSkipped: (id) => setSkipped((before) => new Set([...before, id])),
+        onSkipped: (id, reason) => setSkipped((before) => new Map([...before, [id, reason ?? 'other']])),
       });
     } catch {
       if (current() && !controller.signal.aborted) {
@@ -189,7 +234,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           receipt={receipt}
           queued={receipt && live.get(item.id)}
           occupied={occupied(item)}
-          skipped={skipped.has(item.id)}
+          skipped={skipped.get(item.id)}
           running={running}
           review={review}
           remove={remove}
@@ -235,6 +280,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
             {t('archivePublish.failed')}
           </Text>
         ) : null}
+        {cloud ? <FromCloud {...cloud} color={colors.label} /> : null}
         {running ? (
           <Button
             title={t('sendBatch.stop')}
