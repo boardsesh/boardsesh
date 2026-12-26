@@ -73,30 +73,39 @@ function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; on
     // The server draws no sticker of a draft or a hidden climb, and a log didn't say that it is one.
     return { ...picked, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } };
   }, [picked, isHidden]);
-  const { boardUuid, row, sheet } = useBoardToPost(draft.target);
+  const { boardUuid, row, sheet } = useBoardToPost(draft.target, !draft.archive?.batch);
   const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(id, draft, boardUuid, generation);
-  if (!sent) {
+  const batch = draft.archive?.batch;
+  const receipt =
+    batch?.kind === 'queued' && draft.archive ? { id: batch.id, edit: draft.archive.edit, still: null } : sent;
+  const select = (edit: Parameters<typeof post>[0]) => {
+    if (batch?.kind === 'select' && draft.archive?.current()) {
+      batch.add(edit);
+      onClose();
+    }
+  };
+  if (!receipt) {
     return (
       <>
         <PostStep
           draft={draft}
           audience={audience}
-          board={row}
+          board={batch ? null : row}
           isPosting={isPosting}
           making={making}
           problem={problem}
-          onPost={post}
+          onPost={batch ? select : post}
           onStop={stop}
           onClose={onClose}
         />
-        {sheet}
+        {batch ? null : sheet}
       </>
     );
   }
   return (
     <SentStep
       draft={draft}
-      sent={sent}
+      sent={receipt}
       audience={audience}
       generation={generation}
       onHandedOver={markHandedOver}
