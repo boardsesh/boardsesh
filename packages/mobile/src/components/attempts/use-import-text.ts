@@ -27,6 +27,9 @@ export function useImportText({ phase, slots, total, repeats }: ImportJob) {
   if (offline) {
     return { text: t('bulk.arriving.offline', { count: offline }), failed: true };
   }
+  if (slots.every(({ problem }) => problem === 'lost')) {
+    return { text: t('bulk.arriving.lost', { count }), failed: true };
+  }
   const isDamaged = slots.every(({ problem }) => problem === 'damaged');
   const text = isDamaged ? t('bulk.arriving.unreadable', { count }) : t('bulk.arriving.missed', { count });
   return { text, failed: true };
