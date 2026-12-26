@@ -85,6 +85,39 @@ describe('saving a climb', () => {
     expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 40, created_at: T1 }]);
   });
 
+  it('goes back to the angle and time the server still has, when its remove was never sent', async () => {
+    await pulled('one', { angle: 20 });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await addFavoriteLocal(db, climb('one', 45), { userId, savedAt: T2 });
+    expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 20, created_at: T1 }]);
+    // Off and on again: still the server's row, not the phone's idea of it.
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await addFavoriteLocal(db, climb('one', 50), { userId, savedAt: T2 });
+    expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 20, created_at: T1 }]);
+  });
+
+  it('is a new save when the remove of its duplicate still goes to the server, whatever was off before', async () => {
+    await pulled('one', { angle: 20 });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await addFavoriteLocal(db, climb('one'), { userId });
+    await pulled('one-old', { angle: 30, canonical: 'one' });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await addFavoriteLocal(db, climb('one', 45), { userId, savedAt: T2 });
+    expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 45, created_at: T2 }]);
+    expect(await operations()).toEqual([
+      ['delete', 'one-old'],
+      ['create', 'one'],
+    ]);
+  });
+
+  it('is a new save, at the angle of the tap, once the server has the remove', async () => {
+    await pulled('one', { angle: 20 });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await db.runAsync('DELETE FROM pending_mutations');
+    await addFavoriteLocal(db, climb('one', 45), { userId, savedAt: T2 });
+    expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 45, created_at: T2 }]);
+  });
+
   it('leaves neither row nor queue entry when the phone cannot write', async () => {
     const failing = withFailingTransactions(db, 1, DISK_MESSAGE);
     await expect(addFavoriteLocal(failing, climb('one'), { userId })).rejects.toThrow(DISK_MESSAGE);
@@ -180,6 +213,16 @@ describe('dropping what the server cleared', () => {
     await dropFavoritesLocal(db, userId, [{ boardType: 'tension', climbUuid: 'kept' }]);
     expect(await remains()).toEqual(['again', 'kept']);
     expect(await queued()).toEqual(before);
+  });
+
+  it('drops a row by its own uuid when the link it was pulled with is out of date', async () => {
+    await pulled('one-old', { canonical: 'moved-away' });
+    await dropFavoritesLocal(
+      db,
+      userId,
+      ['one', 'one-old'].map((climbUuid) => ({ boardType: 'kilter', climbUuid })),
+    );
+    expect(await remains()).toEqual([]);
   });
 
   it('waits its turn behind a tap that is being written', async () => {

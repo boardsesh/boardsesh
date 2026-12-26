@@ -30,11 +30,12 @@ import { useClearClimbLater } from '../use-clear-climb-later';
 const CLEAR = 'library.smart.climbLater.clear';
 const REMOVE_SENT = 'library.smart.climbLater.removeSent';
 /** As the server counted them when the confirm opened. */
-const planOf = (climbCount: number, sentCount: number) => ({
+const planOf = (climbCount: number, sentCount: number, leftBehind = { ALL: 0, SENT: 0 }) => ({
   climbCount,
   sentCount,
   savedBefore: '2026-12-01T10:00:00.000Z',
   session: {},
+  leftBehind,
 });
 
 async function choose(scope: ClimbLaterClearScope) {
@@ -82,6 +83,26 @@ describe('the confirm', () => {
         destructive: true,
       }),
     );
+  });
+});
+
+describe('a climb that never reached the server', () => {
+  const leftBehind = { ALL: 2, SENT: 1 };
+
+  it.each([
+    ['ALL', `${CLEAR}.messageWithSent(4) ${CLEAR}.leftBehind(2)`],
+    ['SENT', `${CLEAR}.message ${CLEAR}.leftBehind(1)`],
+  ] as const)('is said to stay, before they decide (%s)', async (scope, message) => {
+    mocks.plan.mockResolvedValue(planOf(30, 4, leftBehind));
+    await choose(scope);
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message }));
+  });
+
+  it('is what they hear about when there is nothing else', async () => {
+    mocks.plan.mockResolvedValue(planOf(0, 0, leftBehind));
+    await choose('ALL');
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.leftBehind(2)`, 'info');
   });
 });
 

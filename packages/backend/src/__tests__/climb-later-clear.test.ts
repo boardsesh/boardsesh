@@ -76,6 +76,18 @@ describe('Remove sent climbs', () => {
 });
 
 describe('Clear list', () => {
+  it('names every uuid a climb was saved under, for a phone that does not know its duplicates', async () => {
+    await heart({ climbUuid: 'cl-a-old', angle: 40, at: MONDAY });
+    const { savedBefore } = await preview();
+    const input = { scope: 'ALL' as const, savedBefore: savedBefore! };
+    const { removed } = await climbLaterMutations.clearClimbLaterList(undefined, { input }, ctxFor(OWNER));
+    expect(removed.find(({ climbUuid }) => climbUuid === 'cl-a')).toEqual({
+      boardType: 'kilter',
+      climbUuid: 'cl-a',
+      savedUuids: ['cl-a', 'cl-a-old'],
+    });
+  });
+
   it('takes off every climb counted, on every board, and nothing the second time', async () => {
     const { savedBefore } = await preview();
     expect(await clearList('ALL', savedBefore!)).toEqual(['cl-a', 'cl-b', 'cl-t']);

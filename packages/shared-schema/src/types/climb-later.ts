@@ -47,7 +47,8 @@ export type ClearClimbLaterListInput = {
 };
 
 export type ClearClimbLaterListResult = {
-  removed: Array<{ boardType: string; climbUuid: string }>;
+  /** Each by its canonical climb, with the uuids it was saved under. */
+  removed: Array<{ boardType: string; climbUuid: string; savedUuids: string[] }>;
   /** More would go than `confirmedCount`, so nothing did. */
   confirmAgain: boolean;
 };

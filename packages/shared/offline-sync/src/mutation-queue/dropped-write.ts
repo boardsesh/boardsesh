@@ -20,7 +20,7 @@ export function isDroppedWrite({ table_name, operation }: PendingMutation, error
 export async function settleDroppedWrite(db: SqlExecutor, mutation: PendingMutation): Promise<void> {
   if (mutation.table_name === 'user_favorites' && mutation.operation === 'create') {
     await db.runAsync(
-      `DELETE FROM user_favorites WHERE is_own_write = 1 AND climb_uuid IN (
+      `DELETE FROM user_favorites WHERE is_own_write IS NOT NULL AND climb_uuid IN (
          SELECT json_extract(payload, '$.climbUuid') FROM pending_mutations WHERE id = ?)`,
       [mutation.id],
     );

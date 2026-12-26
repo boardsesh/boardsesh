@@ -7,7 +7,12 @@ export function localClimbLaterQueryKey(userId: string) {
   return ['localTicks', 'climbLater', userId] as const;
 }
 
-/** Never invalidated by a tick: a send must not cost a request for the whole list. */
+/**
+ * Not invalidated by a new tick: a send must not cost a request for the whole list,
+ * and the store is told (`noteTick`). An edit or a delete can take the mark off
+ * again, so those do (`invalidateTickDependents`). Nobody reads this key while
+ * SQLite answers.
+ */
 export function myClimbLaterQueryKey(userId: string) {
   return ['myClimbLater', userId] as const;
 }

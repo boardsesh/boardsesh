@@ -229,6 +229,8 @@
           "needsConnection": "Il faut une connexion pour retirer plusieurs blocs d'un coup.",
           "failed": "Les blocs n'ont pas été retirés. Réessaie.",
           "changed": "Ta liste a changé entre-temps.",
+          "leftBehind_one": "1 bloc reste, car ce téléphone n'a pas pu l'enregistrer sur ton compte. Retire-le dans la liste si tu n'en veux plus.",
+          "leftBehind_other": "{{count}} blocs restent, car ce téléphone n'a pas pu les enregistrer sur ton compte. Retire-les dans la liste si tu n'en veux plus.",
           "counting": "On compte tes blocs…",
           "running": "On retire les blocs…",
           "syncing": "Certains de tes blocs sont encore en cours de synchronisation. Réessaie dans un instant."

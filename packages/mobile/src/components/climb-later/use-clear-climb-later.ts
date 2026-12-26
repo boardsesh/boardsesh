@@ -11,7 +11,8 @@ import { useToast } from '../../providers/toast-provider';
  * Clear list and Remove sent climbs, each behind a confirm that says how many
  * climbs go. The server counts them when the confirm opens, which the list shows
  * while it lasts (`climb-later-clear-state.ts`). When more would go by the time they
- * confirm, none do and they are asked again. What went is in the toast.
+ * confirm, none do and they are asked again. What went is in the toast. The confirm
+ * also says which climbs will stay because this phone never got them to the server.
  */
 export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
   const { t } = useTranslation('playlists');
@@ -43,8 +44,15 @@ export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
         }
         const { climbCount, sentCount } = plan;
         const count = scope === 'SENT' ? sentCount : climbCount;
+        const leftBehindCount = plan.leftBehind[scope];
+        const leftBehind =
+          leftBehindCount > 0 && t('library.smart.climbLater.clear.leftBehind', { count: leftBehindCount });
         if (count === 0) {
-          sayHowMany(0);
+          if (leftBehind) {
+            showToast(leftBehind, 'info');
+          } else {
+            sayHowMany(0);
+          }
           return;
         }
         const isSentOnly = scope === 'SENT';
@@ -56,7 +64,9 @@ export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
           title: isSentOnly
             ? t('library.smart.climbLater.removeSent.title', { count })
             : t('library.smart.climbLater.clear.title', { count }),
-          message: isAskedAgain ? `${t('library.smart.climbLater.clear.changed')} ${message}` : message,
+          message: [isAskedAgain && t('library.smart.climbLater.clear.changed'), message, leftBehind]
+            .filter(Boolean)
+            .join(' '),
           confirmLabel: isSentOnly
             ? t('library.smart.climbLater.removeSent.action')
             : t('library.smart.climbLater.clear.action'),

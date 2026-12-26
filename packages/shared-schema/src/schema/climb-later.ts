@@ -103,6 +103,11 @@ export const climbLaterTypeDefs = /* GraphQL */ `
     boardType: String!
     "Climb UUID"
     climbUuid: String!
+    """
+    The climbs that were saved to put it on the list: itself, a duplicate of it, or
+    several. A phone that saved a duplicate may not know which climb it stands for.
+    """
+    savedUuids: [String!]!
   }
 
   """

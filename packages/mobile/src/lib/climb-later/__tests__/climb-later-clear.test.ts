@@ -58,6 +58,8 @@ let writeMs: number;
 /** The favourites the server holds, with its own time for each, and the climbs sent there. */
 let onServer: Map<string, number>;
 let sentOnServer: Set<string>;
+/** What only the server knows: the climb each duplicate stands for. */
+const canonicalOf: Record<string, string | undefined> = { duplicate: 'the-climb' };
 let queryClient: QueryClient;
 let end: () => void;
 
@@ -77,6 +79,13 @@ const inSqlite = async () =>
   );
 const waiting = () =>
   db.getAllAsync<{ table_name: string }>("SELECT table_name FROM pending_mutations WHERE status = 'pending'");
+const page = (uuids: string[], total: number, hasMore: boolean) =>
+  ({
+    meta: { type: 'CLIMB_LATER', userId: 'viewer', userName: 'Climber', climbCount: total },
+    climbs: uuids.map((uuid) => ({ uuid })),
+    totalCount: total,
+    hasMore,
+  }) as unknown as SmartPlaylistResult;
 const listed = () =>
   queryClient
     .getQueryData<InfiniteData<SmartPlaylistResult>>(LIST_KEY)
@@ -160,7 +169,8 @@ beforeEach(async () => {
       return { clearClimbLaterList: { removed: [], confirmAgain: true } };
     }
     gone.forEach((uuid) => onServer.delete(uuid));
-    return { clearClimbLaterList: { removed: gone.map(refOf), confirmAgain: false } };
+    const removed = gone.map((uuid) => ({ ...refOf(canonicalOf[uuid] ?? uuid), savedUuids: [uuid] }));
+    return { clearClimbLaterList: { removed, confirmAgain: false } };
   });
   __resetDrainerStateForTests();
   onlineManager.setOnline(true);
@@ -200,6 +210,17 @@ describe('what goes', () => {
     await pass(1_000);
     await expect(cleared).resolves.toBe(2);
     expect([onServer.size, await inSqlite(), inStore()]).toEqual([0, [], []]);
+  });
+
+  it('takes off a duplicate saved here, which this phone does not know to be one', async () => {
+    await save('duplicate');
+    await pass(1_000);
+    // The server's page shows it under the climb it stands for.
+    queryClient.setQueryData(LIST_KEY, { pages: [page(['the-climb', 'old'], 2, false)], pageParams: [0] });
+    const cleared = clear('ALL');
+    await pass(1_000);
+    await expect(cleared).resolves.toBe(3);
+    expect([await inSqlite(), inStore(), listed()]).toEqual([[], [], []]);
   });
 
   it('leaves a climb saved on another phone while the confirm was open', async () => {
@@ -304,7 +325,26 @@ describe('writes that wait on this phone', () => {
     await pass(200);
     await expect(cleared).resolves.toBe(2);
     // The server never had it, so it cannot have taken it off.
-    expect(inStore()).toEqual(['refused']);
+    expect(await inSqlite()).toEqual(['refused']);
+  });
+
+  it('nor when one waits for a climb that was refused, and the plan says that it stays', async () => {
+    await enqueue(db, 'board_climbs', 'create', { uuid: 'mine' }, 'my-climb', { entityKey: 'climb:spray:mine' });
+    await db.runAsync("UPDATE pending_mutations SET status = 'dead_letter'");
+    onlineManager.setOnline(false);
+    await toggleClimbLater({ boardType: 'spray', climbUuid: 'mine', angle: 40 }, 'list')?.saved;
+    onlineManager.setOnline(true);
+    await expect(openConfirm()).resolves.toMatchObject({ climbCount: 2, leftBehind: { ALL: 1, SENT: 0 } });
+    climbLaterStore.noteTick({ boardType: 'spray', climbUuid: 'mine' }, { status: 'send' });
+    const plan = await openConfirm();
+    expect(plan.leftBehind).toEqual({ ALL: 1, SENT: 1 });
+    const cleared = clearClimbLater(plan, 'ALL');
+    await pass(200);
+    await expect(cleared).resolves.toBe(2);
+    expect(await inSqlite()).toEqual(['mine']);
+    // By itself it does come off.
+    await takeOffClimbLater({ boardType: 'spray', climbUuid: 'mine' }, 'list')?.tap.saved;
+    expect(await inSqlite()).toEqual([]);
   });
 
   it('lets a tap without an outbox reach the server before it counts', async () => {
@@ -394,14 +434,6 @@ describe('Undo', () => {
 });
 
 describe('the pages on screen', () => {
-  const page = (uuids: string[], total: number, hasMore: boolean) =>
-    ({
-      meta: { type: 'CLIMB_LATER', userId: 'viewer', userName: 'Climber', climbCount: total },
-      climbs: uuids.map((uuid) => ({ uuid })),
-      totalCount: total,
-      hasMore,
-    }) as unknown as SmartPlaylistResult;
-
   /** The list is open, and reading it again takes two seconds. */
   function openList(): () => void {
     queryClient.setQueryData(LIST_KEY, { pages: [page(['old', 'old-sent'], 3, true)], pageParams: [0] });

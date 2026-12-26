@@ -276,13 +276,18 @@ export function toggleClimbLater(
   return session && writeSaveTap(session, newSave(target), source, onFailure);
 }
 
-const newSave = ({ boardType, climbUuid, angle = null }: ClimbLaterTarget): ClimbLaterSave => ({
-  boardType,
-  climbUuid,
-  angle,
-  isMirror: false,
-  savedAt: new Date().toISOString(),
-});
+/** With the link of a duplicate, which only the server can tell, when an earlier save of it had one. */
+function newSave({ boardType, climbUuid, angle = null }: ClimbLaterTarget): ClimbLaterSave {
+  const canonicalUuid = climbLaterStore.getCanonicalUuid({ boardType, climbUuid });
+  return {
+    boardType,
+    climbUuid,
+    angle,
+    isMirror: false,
+    savedAt: new Date().toISOString(),
+    ...(canonicalUuid ? { canonicalUuid } : null),
+  };
+}
 
 function writeSaveTap(
   session: ClimbLaterSession,

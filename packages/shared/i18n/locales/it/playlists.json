@@ -229,6 +229,8 @@
           "needsConnection": "Per togliere più blocchi insieme serve la connessione.",
           "failed": "I blocchi non sono stati tolti. Riprova.",
           "changed": "Nel frattempo la tua lista è cambiata.",
+          "leftBehind_one": "1 blocco resta, perché questo telefono non è riuscito a salvarlo nel tuo account. Toglilo dalla lista se non lo vuoi.",
+          "leftBehind_other": "{{count}} blocchi restano, perché questo telefono non è riuscito a salvarli nel tuo account. Toglili dalla lista se non li vuoi.",
           "counting": "Conto i tuoi blocchi…",
           "running": "Tolgo i blocchi…",
           "syncing": "Alcuni dei tuoi blocchi si stanno ancora sincronizzando. Riprova tra un momento."

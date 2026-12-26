@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueryInvalidator } from '../../database';
 import { LATEST_SCHEMA_VERSION, readSchemaCompatibility, runMigrations } from '../../db/migrations';
-import { __resetDrainerStateForTests, drainMutationQueue } from '../../mutation-queue/drainer';
+import { __resetDrainerStateForTests, drainMutationQueue, setBackgrounded } from '../../mutation-queue/drainer';
 import type { GraphQLFetch } from '../../mutation-queue/handlers';
 import { enqueue, markDeadLetter, peekPending } from '../../mutation-queue/queue';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
@@ -97,20 +97,24 @@ afterEach(() => {
   __resetDrainerStateForTests();
 });
 
-describe('the columns beside a favourite', () => {
-  /** The table as the previous stable bundle has it, with a favourite in it. */
-  const asBefore = async () => {
-    await db.execAsync(`
-      ALTER TABLE user_favorites DROP COLUMN canonical_climb_uuid;
-      ALTER TABLE user_favorites DROP COLUMN is_own_write;
-      INSERT INTO user_favorites (board_name, climb_uuid, angle, user_id, updated_at)
-        VALUES ('kilter', 'climb-1', 40, 'viewer', '${T1}');`);
-    await setCheckpoint(db, getCheckpointKey('user_favorites'), { updatedAt: T1, syncSeq: '1' });
-    await markUserDataComplete(db);
-  };
+/** The table as the previous stable bundle has it, with these favourites in it, all pulled long ago. */
+async function asBefore(climbUuids: string[], at = T1): Promise<void> {
+  await db.execAsync(`
+    ALTER TABLE user_favorites DROP COLUMN canonical_climb_uuid;
+    ALTER TABLE user_favorites DROP COLUMN is_own_write;`);
+  for (const climbUuid of climbUuids) {
+    await db.runAsync(
+      "INSERT INTO user_favorites (board_name, climb_uuid, angle, user_id, updated_at) VALUES ('kilter', ?, 40, 'viewer', ?)",
+      [climbUuid, at],
+    );
+  }
+  await setCheckpoint(db, getCheckpointKey('user_favorites'), { updatedAt: T1, syncSeq: '1' });
+  await markUserDataComplete(db);
+}
 
+describe('the columns beside a favourite', () => {
   it('reach a database already on the latest schema, without raising its version or losing a row', async () => {
-    await asBefore();
+    await asBefore(['climb-1']);
     await runMigrations(db);
 
     expect(await saved()).toEqual(['climb-1@40']);
@@ -142,6 +146,139 @@ describe('the columns beside a favourite', () => {
       { climb_uuid: 'two', canonical_climb_uuid: null },
     ]);
   });
+});
+
+describe('a favourite from before the columns', () => {
+  const update = async (climbUuids: string[], at?: string) => {
+    await asBefore(climbUuids, at);
+    await runMigrations(db);
+  };
+
+  it('goes when the server kept another angle, now or once that one is taken off', async () => {
+    await update(['climb-1']);
+    await pull([document('climb-1', { angle: 25 })]);
+    expect(await saved()).toEqual(['climb-1@25']);
+    await pull([], [tombstone('climb-1', T3, 25)]);
+    expect(await saved()).toEqual([]);
+  });
+
+  it('goes when the server does not have it, and what shows it is told', async () => {
+    await update(['climb-1', 'gone']);
+    await pull([document('climb-1')]);
+    expect(await saved()).toEqual(['climb-1@40']);
+    invalidateQueries.mockClear();
+    await db.runAsync("UPDATE user_favorites SET is_own_write = 2 WHERE climb_uuid = 'climb-1'");
+    await pull([]);
+    expect(await saved()).toEqual([]);
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['localTicks', 'climbLater'] });
+  });
+
+  /** A server that answers the favourites page by page, and drops the connection before the last. */
+  const pages = (favorites: Record<string, unknown>[], failAt?: number) => {
+    let page = 0;
+    return (async (query: string) => {
+      const queryName = /\b(sync[A-Z]\w*)\(/.exec(query.slice(query.indexOf('{')))?.[1] ?? '';
+      if (queryName !== 'syncFavorites') {
+        return server([]).graphqlFetch(query);
+      }
+      if (page === failAt) {
+        throw new Error('Network request failed');
+      }
+      page += 1;
+      pulls += 1;
+      const cursor = { updatedAt: '2026-12-02T00:00:00.000Z', syncSeq: String(pulls) };
+      return { syncFavorites: { documents: [favorites[page - 1]], cursor, hasMore: page < favorites.length } };
+    }) as unknown as GraphQLFetch;
+  };
+
+  it('stays while the pull stopped halfway, and goes when the next one ends it', async () => {
+    await update(['climb-1', 'climb-2', 'gone']);
+    await pullSync(db, queryClient, pages([document('climb-1'), document('climb-2')], 1)).catch(() => undefined);
+    expect(await saved()).toEqual(['climb-1@40', 'climb-2@40', 'gone@40']);
+    await pullSync(db, queryClient, pages([document('climb-2')]));
+    expect(await saved()).toEqual(['climb-1@40', 'climb-2@40']);
+  });
+
+  it('stays when the app was put away before the pull ended', async () => {
+    await update(['gone']);
+    const answer = server([]).graphqlFetch;
+    const putAway = (async (query: string, variables: Record<string, unknown>) => {
+      setBackgrounded(query.includes('syncFavorites'));
+      return answer(query, variables);
+    }) as unknown as GraphQLFetch;
+    await pullSync(db, queryClient, putAway);
+    expect(await saved()).toEqual(['gone@40']);
+    setBackgrounded(false);
+    await pull([]);
+    expect(await saved()).toEqual([]);
+  });
+
+  it.each(['pending', 'dead_letter'])('stays when its save was never sent (%s)', async (status) => {
+    await asBefore(['waits']);
+    await enqueue(db, 'user_favorites', 'create', { boardName: 'kilter', climbUuid: 'waits', angle: 40 }, 'add');
+    await db.runAsync('UPDATE pending_mutations SET status = ?', [status]);
+    await runMigrations(db);
+    await pull([]);
+    expect(await saved()).toEqual(['waits@40']);
+    // Sent at last: the server holds a new row back from the pull for half a minute.
+    await db.runAsync('DELETE FROM pending_mutations');
+    await pull([]);
+    expect(await saved()).toEqual(['waits@40']);
+  });
+
+  it('stays when it is so new that the server may still be holding it back', async () => {
+    await update(['new'], new Date().toISOString());
+    await pull([]);
+    expect(await saved()).toEqual(['new@40']);
+  });
+
+  it('stays when it was saved again since, and that waits', async () => {
+    await update(['again']);
+    await enqueue(db, 'user_favorites', 'create', { boardName: 'kilter', climbUuid: 'again', angle: 40 }, 'add');
+    await pull([]);
+    expect(await saved()).toEqual(['again@40']);
+  });
+
+  it('goes at once, however new, when the server names the climb at another angle', async () => {
+    await update(['kept-other', 'taken-off'], new Date().toISOString());
+    const later = new Date(Date.now() + 1000).toISOString();
+    await pull([document('kept-other', { angle: 25 })], [tombstone('taken-off', later, 25)]);
+    expect(await saved()).toEqual(['kept-other@25']);
+  });
+
+  it('is told apart from a tap made since, which no pull drops', async () => {
+    await update([]);
+    await saveHere('tapped', { isSent: true });
+    await pull([]);
+    expect(await saved()).toEqual(['tapped@40']);
+  });
+});
+
+it('finds each climb a page of removals names by its key, however long the list is', async () => {
+  const plans: string[] = [];
+  const spied = new Proxy(db, {
+    get: (target, name) =>
+      name === 'runAsync'
+        ? async (statement: string, values: never[]) => {
+            if (statement.includes('DELETE FROM user_favorites')) {
+              const plan = await target.getAllAsync<{ detail: string }>(`EXPLAIN QUERY PLAN ${statement}`, values);
+              plans.push(...plan.map(({ detail }) => detail).filter((detail) => detail.includes('user_favorites')));
+            }
+            return target.runAsync(statement, values);
+          }
+        : Reflect.get(target, name),
+  });
+  const { applyCompositeTombstone } = await import('../composite-tombstone');
+  await applyCompositeTombstone(spied, tombstone('climb-1', T2), {
+    keyParts: ['kilter', 'climb-1', '40'],
+    keyColumns: ['board_name', 'climb_uuid', 'angle'],
+    guardClause: '',
+    guardParams: [],
+  });
+  expect(plans).toHaveLength(2);
+  for (const plan of plans) {
+    expect(plan).toMatch(/^SEARCH .*board_name=\? AND climb_uuid=\?/);
+  }
 });
 
 it('pulls favourites and no longer the store before them', async () => {

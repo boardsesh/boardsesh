@@ -27,6 +27,16 @@ export function favoriteRemoveKey(input: FavoriteInput): string {
 
 const favoriteTarget = ({ boardName, climbUuid }: FavoriteInput) => `${boardName}:${climbUuid}`;
 
+type TakenOffRow = { angle: number; created_at: string | null };
+
+/** The rows removes took since the app started, for a climb that is saved again before its remove was sent. */
+const takenOff = new Map<string, TakenOffRow>();
+const takenOffKey = (ownerUserId: string | null, input: FavoriteInput) => `${ownerUserId}:${favoriteTarget(input)}`;
+
+/** The climbs with a save in the outbox. Refused ones too: those are the climber's to send again. */
+const UNSENT_FAVORITE_UUIDS = `SELECT json_extract(payload, '$.climbUuid') FROM pending_mutations
+  WHERE table_name IN ('user_favorites', 'user_climb_later') AND operation = 'create'`;
+
 /** The database is somebody else's after a sign-out whose wipe failed: a tap must not land in it. */
 async function assertOwnDatabase(txn: SqlExecutor, userId: string | undefined): Promise<string | null> {
   const ownerUserId = await getLocalUserId(txn);
@@ -52,10 +62,10 @@ async function cancelQueuedWrites(
   txn: SqlExecutor,
   operation: 'add' | 'del',
   target: Pick<FavoriteInput, 'boardName' | 'climbUuid'>,
-): Promise<void> {
+): Promise<number> {
   const climb = `${target.boardName}:${target.climbUuid}`;
   const prefix = `${operation}:${TABLE}:${climb}:`;
-  await cancelMeasuredMutations(
+  return cancelMeasuredMutations(
     txn,
     `DELETE FROM pending_mutations
      WHERE (substr(idempotency_key, 1, ?) = ? OR idempotency_key = ?) AND status IN ('pending', 'dead_letter')`,
@@ -68,6 +78,10 @@ async function cancelQueuedWrites(
  * climb that has a row already, at any angle, keeps it and its place on the list,
  * as on the server. `savedAt` is for Undo: the climb goes back to its old place.
  * It stays on this phone. The server dates a favourite itself.
+ *
+ * After a remove that was never sent the server still has the climb, at the angle
+ * and time it had, and ignores this save. So the row goes back to those: no pull
+ * would ever correct it.
  */
 export async function addFavoriteLocal(
   db: OfflineDatabase,
@@ -79,6 +93,8 @@ export async function addFavoriteLocal(
   const enqueueOutcome = newEnqueueOutcome();
   await runOrderedToggle(db, TABLE, favoriteTarget(input), 'create', async (txn) => {
     const ownerUserId = await assertOwnDatabase(txn, userId);
+    const cancelledRemoves = await cancelQueuedWrites(txn, 'del', input);
+    const keptByServer = cancelledRemoves > 0 ? takenOff.get(takenOffKey(ownerUserId, input)) : undefined;
     await txn.runAsync(
       `INSERT INTO user_favorites
          (board_name, climb_uuid, angle, user_id, created_at, updated_at, canonical_climb_uuid, is_own_write)
@@ -87,9 +103,9 @@ export async function addFavoriteLocal(
       [
         boardName,
         climbUuid,
-        angle,
+        keptByServer?.angle ?? angle,
         ownerUserId,
-        savedAt ?? now,
+        keptByServer?.created_at ?? savedAt ?? now,
         now,
         canonicalUuid ?? null,
         // Only the row to insert; the rest names the climb it must not have yet.
@@ -97,7 +113,6 @@ export async function addFavoriteLocal(
         climbUuid,
       ],
     );
-    await cancelQueuedWrites(txn, 'del', input);
     // A retry re-runs this and reassigns the holder: last attempt wins. Re-running
     // `enqueue` against a row a previous attempt committed reports `pending`, which
     // neither the revived nor the suppressed report fires on.
@@ -152,9 +167,22 @@ export async function removeFavoriteLocal(
   let enqueueOutcomes: EnqueueOutcome[] = [];
   await runOrderedToggle(db, TABLE, favoriteTarget(input), 'delete', async (txn) => {
     enqueueOutcomes = [];
-    await assertOwnDatabase(txn, userId);
-    for (const removedUuid of await uuidsOfClimb(txn, boardName, [climbUuid, ...duplicateUuids])) {
+    const ownerUserId = await assertOwnDatabase(txn, userId);
+    const removedUuids = await uuidsOfClimb(txn, boardName, [climbUuid, ...duplicateUuids]);
+    for (const removedUuid of removedUuids) {
       const removal = { boardName, climbUuid: removedUuid, angle };
+      const row = await txn.getFirstAsync<TakenOffRow>(
+        `SELECT angle, created_at FROM user_favorites WHERE board_name = ? AND climb_uuid = ?
+         ORDER BY created_at DESC, angle DESC LIMIT 1`,
+        [boardName, removedUuid],
+      );
+      // Of a climb with duplicates one remove is still sent when another row of it is
+      // saved again, and takes them all off the server: then the save is a new one.
+      if (row && removedUuids.length === 1) {
+        takenOff.set(takenOffKey(ownerUserId, removal), row);
+      } else {
+        takenOff.delete(takenOffKey(ownerUserId, removal));
+      }
       await txn.runAsync('DELETE FROM user_favorites WHERE board_name = ? AND climb_uuid = ?', [
         boardName,
         removedUuid,
@@ -190,11 +218,20 @@ export async function dropFavoritesLocal(
       `WITH gone AS (
          SELECT json_extract(value, '$[0]') AS board, json_extract(value, '$[1]') AS uuid FROM json_each(?))
        DELETE FROM user_favorites
-       WHERE (board_name, COALESCE(canonical_climb_uuid, climb_uuid)) IN (SELECT board, uuid FROM gone)
-         AND climb_uuid NOT IN (
-           SELECT json_extract(payload, '$.climbUuid') FROM pending_mutations
-           WHERE table_name IN ('user_favorites', 'user_climb_later') AND operation = 'create')`,
+       WHERE ((board_name, climb_uuid) IN (SELECT board, uuid FROM gone)
+           OR (board_name, canonical_climb_uuid) IN (SELECT board, uuid FROM gone))
+         AND climb_uuid NOT IN (${UNSENT_FAVORITE_UUIDS})`,
       [JSON.stringify(climbs.map(({ boardType, climbUuid }) => [boardType, climbUuid]))],
     );
   });
+}
+
+/** The climbs saved on this phone whose save is still in the outbox, waiting or refused. */
+export async function readUnsentFavorites(
+  db: OfflineDatabase,
+): Promise<readonly { boardType: string; climbUuid: string }[]> {
+  return db.getAllAsync<{ boardType: string; climbUuid: string }>(
+    `SELECT DISTINCT board_name AS boardType, climb_uuid AS climbUuid FROM user_favorites
+     WHERE climb_uuid IN (${UNSENT_FAVORITE_UUIDS})`,
+  );
 }

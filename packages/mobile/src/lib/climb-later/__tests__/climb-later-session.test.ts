@@ -112,6 +112,19 @@ describe('a tap with the local database', () => {
     expect(isSaved()).toBe(false);
   });
 
+  it('still knows which climb a duplicate stands for when it is saved again', async () => {
+    const duplicate = { ...CLIMB, climbUuid: 'old', canonicalUuid: 'one', savedAt: '2026-12-01T11:00:00.000Z' };
+    climbLaterStore.replaceAll([duplicate], climbLaterStore.getWriteStamp());
+    await toggleClimbLater({ ...CLIMB, climbUuid: 'old' }, 'list')?.saved;
+    await toggleClimbLater({ ...CLIMB, climbUuid: 'old' }, 'list')?.saved;
+    expect(mocks.addLocal).toHaveBeenCalledWith(
+      mocks.database,
+      { ...FAVORITE, climbUuid: 'old' },
+      expect.objectContaining({ canonicalUuid: 'one' }),
+    );
+    expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining({ climbUuid: 'old', canonicalUuid: 'one' })]);
+  });
+
   it('reads a new save back once it is written, to learn whether the climb was sent before', async () => {
     const reads = () => invalidateQueries.mock.calls.map(([filters]) => filters?.queryKey);
     mocks.addLocal.mockImplementation(async () =>

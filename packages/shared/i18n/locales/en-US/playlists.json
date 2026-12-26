@@ -229,6 +229,8 @@
           "needsConnection": "Taking climbs off all at once needs a connection.",
           "failed": "Those climbs didn't come off. Try again.",
           "changed": "Your list has changed in the meantime.",
+          "leftBehind_one": "1 climb stays, because this phone couldn't save it to your account. Take it off in the list if you don't want it.",
+          "leftBehind_other": "{{count}} climbs stay, because this phone couldn't save them to your account. Take them off in the list if you don't want them.",
           "counting": "Counting your climbs…",
           "running": "Taking climbs off…",
           "syncing": "Some of your climbs are still syncing. Try again in a moment."

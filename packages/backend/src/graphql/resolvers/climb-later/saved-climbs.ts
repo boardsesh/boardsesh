@@ -179,7 +179,7 @@ export function clearSavedClimbsSql(
   // expected only a few: 6 seconds for 2,600 climbs.
   return sql`
     WITH going AS MATERIALIZED (
-      SELECT entries.board_type, entries.climb_uuid, entries.stored_ids
+      SELECT entries.board_type, entries.climb_uuid, entries.stored_uuids, entries.stored_ids
       FROM (${climbLaterListSql(userId)}) entries
       WHERE entries.saved_at <= ${savedBefore}::timestamp ${sentOnly}
     ),
@@ -200,7 +200,7 @@ export function clearSavedClimbsSql(
         ))
         ${isWithinCount}
     )
-    SELECT board_type, climb_uuid FROM going`;
+    SELECT board_type, climb_uuid, stored_uuids FROM going`;
 }
 
 /**

@@ -150,6 +150,14 @@ export class ClimbLaterStore {
       .sort(byNewest);
   }
 
+  /**
+   * The climb the server shows for this one, when a save has told that it is a
+   * duplicate. Still known once that save is taken off.
+   */
+  getCanonicalUuid(climb: ClimbLaterRef): string | undefined {
+    return this.canonicalKeys.get(climbKey(climb))?.slice(climb.boardType.length + 1);
+  }
+
   /** The keys of every row of one climb. Just its own for nearly every climb. */
   private keysOfClimb(key: string): string[] {
     const canonicalKey = this.canonicalKeys.get(key) ?? key;

@@ -94,7 +94,7 @@ export const climbLaterMutations = {
     const { scope, savedBefore, confirmedCount } = validateWrite(ClearClimbLaterListInputSchema, input, 'input');
     const removed = await withSerialPlan(db, async (tx) => {
       await lockSavedClimbs(tx, ctx.userId!);
-      return executeRows<{ board_type: string; climb_uuid: string }>(
+      return executeRows<{ board_type: string; climb_uuid: string; stored_uuids: string[] }>(
         tx,
         clearSavedClimbsSql(ctx.userId!, { savedBefore, onlySent: scope === 'SENT', atMost: confirmedCount }),
       );
@@ -106,7 +106,11 @@ export const climbLaterMutations = {
     }
     return {
       confirmAgain: false,
-      removed: removed.map((row) => ({ boardType: row.board_type, climbUuid: row.climb_uuid })),
+      removed: removed.map((row) => ({
+        boardType: row.board_type,
+        climbUuid: row.climb_uuid,
+        savedUuids: [...new Set(row.stored_uuids)].sort(),
+      })),
     };
   },
 };

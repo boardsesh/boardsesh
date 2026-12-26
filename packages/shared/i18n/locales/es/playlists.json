@@ -229,6 +229,8 @@
           "needsConnection": "Para quitar varios bloques a la vez necesitas conexión.",
           "failed": "Los bloques no se quitaron. Inténtalo de nuevo.",
           "changed": "Tu lista ha cambiado mientras tanto.",
+          "leftBehind_one": "1 bloque se queda, porque este móvil no pudo guardarlo en tu cuenta. Quítalo en la lista si no lo quieres.",
+          "leftBehind_other": "{{count}} bloques se quedan, porque este móvil no pudo guardarlos en tu cuenta. Quítalos en la lista si no los quieres.",
           "counting": "Contando tus bloques…",
           "running": "Quitando bloques…",
           "syncing": "Algunos de tus bloques aún se están sincronizando. Inténtalo de nuevo en un momento."

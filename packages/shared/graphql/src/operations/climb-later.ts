@@ -55,6 +55,7 @@ export const CLEAR_CLIMB_LATER_LIST = gql`
       removed {
         boardType
         climbUuid
+        savedUuids
       }
       confirmAgain
     }

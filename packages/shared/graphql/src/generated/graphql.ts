@@ -1895,6 +1895,11 @@ export type ClearedClimbLaterClimb = {
   boardType: Scalars['String']['output'];
   /** Climb UUID */
   climbUuid: Scalars['String']['output'];
+  /**
+   * The climbs that were saved to put it on the list: itself, a duplicate of it, or
+   * several. A phone that saved a duplicate may not know which climb it stands for.
+   */
+  savedUuids: Array<Scalars['String']['output']>;
 };
 
 /**
@@ -20730,7 +20735,12 @@ export type ClearClimbLaterListMutation = {
   clearClimbLaterList: {
     __typename?: 'ClearClimbLaterListResult';
     confirmAgain: boolean;
-    removed: Array<{ __typename?: 'ClearedClimbLaterClimb'; boardType: string; climbUuid: string }>;
+    removed: Array<{
+      __typename?: 'ClearedClimbLaterClimb';
+      boardType: string;
+      climbUuid: string;
+      savedUuids: Array<string>;
+    }>;
   };
 };
 
@@ -29628,6 +29638,7 @@ export const ClearClimbLaterListDocument = {
                     selections: [
                       { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'savedUuids' } },
                     ],
                   },
                 },

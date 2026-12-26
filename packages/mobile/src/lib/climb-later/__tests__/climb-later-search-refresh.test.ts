@@ -126,7 +126,11 @@ it.each([
   mocks.request.mockImplementation(async (query: unknown) =>
     String(query).includes('climbLaterClearPreview')
       ? { climbLaterClearPreview: { climbCount: 2, sentCount: 1, savedBefore: '2026-12-01T10:00:00.000000Z' } }
-      : { clearClimbLaterList: { removed: gone.map((climbUuid) => ({ boardType: 'kilter', climbUuid })) } },
+      : {
+          clearClimbLaterList: {
+            removed: gone.map((climbUuid) => ({ boardType: 'kilter', climbUuid, savedUuids: [climbUuid] })),
+          },
+        },
   );
   const plan = await planClimbLaterClear();
   if (!plan || plan === 'syncing') {

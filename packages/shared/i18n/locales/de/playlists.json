@@ -229,6 +229,8 @@
           "needsConnection": "Um mehrere Boulder auf einmal zu entfernen, brauchst du Netz.",
           "failed": "Die Boulder wurden nicht entfernt. Versuch es noch einmal.",
           "changed": "Deine Liste hat sich inzwischen geändert.",
+          "leftBehind_one": "1 Boulder bleibt, weil dieses Handy ihn nicht in deinem Konto speichern konnte. Entferne ihn in der Liste, wenn du ihn nicht willst.",
+          "leftBehind_other": "{{count}} Boulder bleiben, weil dieses Handy sie nicht in deinem Konto speichern konnte. Entferne sie in der Liste, wenn du sie nicht willst.",
           "counting": "Deine Boulder werden gezählt…",
           "running": "Boulder werden entfernt…",
           "syncing": "Einige deiner Boulder werden noch synchronisiert. Versuch es gleich noch einmal."

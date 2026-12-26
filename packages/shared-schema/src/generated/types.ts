@@ -1898,6 +1898,11 @@ export type ClearedClimbLaterClimb = {
   boardType: Scalars['String']['output'];
   /** Climb UUID */
   climbUuid: Scalars['String']['output'];
+  /**
+   * The climbs that were saved to put it on the list: itself, a duplicate of it, or
+   * several. A phone that saved a duplicate may not know which climb it stands for.
+   */
+  savedUuids: Array<Scalars['String']['output']>;
 };
 
 /**
@@ -22699,6 +22704,7 @@ export type ClearedClimbLaterClimbResolvers<
 > = ResolversObject<{
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  savedUuids?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

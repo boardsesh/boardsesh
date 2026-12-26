@@ -1968,6 +1968,6 @@ Raising the schema version locks the previous stable bundle out of its logbook a
 | --- | --- | --- |
 | `boardsesh_ticks` | `mutation_group_uuid` | The edit a server-confirmed group belongs to |
 | `user_favorites` | `canonical_climb_uuid` | The climb the server shows for a duplicate |
-| `user_favorites` | `is_own_write` | 1 on a row this phone wrote and has not pulled since |
+| `user_favorites` | `is_own_write` | 1 on a row this phone wrote and has not pulled since, 2 on one that was there before the column. The first pull that reads every favorite drops the 2s it did not bring |
 
 Why favorites need the last two is in [Climb later](../product/climb-later.md#on-the-phone).

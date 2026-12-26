@@ -1,5 +1,5 @@
 import type { SqlExecutor, SqlValue } from '../database';
-import { dropOverruledFavorites, FAVORITE_HAS_QUEUED_ADD } from './favorite-rows';
+import { dropFavoriteRemovedElsewhere, FAVORITE_HAS_QUEUED_ADD } from './favorite-rows';
 
 type CompositeKey = {
   /** The row's key, in the order of the table's `primaryKeyColumns`. */
@@ -28,7 +28,6 @@ export async function applyCompositeTombstone(
   if (!isFavorite) {
     return deletedRows;
   }
-  return (
-    deletedRows + (await dropOverruledFavorites(transaction, [keyParts[keyColumns.indexOf('climb_uuid')]], deletedAt))
-  );
+  const [boardName, climbUuid] = ['board_name', 'climb_uuid'].map((column) => keyParts[keyColumns.indexOf(column)]);
+  return deletedRows + (await dropFavoriteRemovedElsewhere(transaction, { boardName, climbUuid, deletedAt }));
 }

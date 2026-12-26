@@ -7,8 +7,9 @@ import {
   type GetClimbLaterClearPreviewQueryResponse,
 } from '@boardsesh/graphql/operations';
 import type { ClimbLaterClearPreview, ClimbLaterClearScope } from '@boardsesh/shared-schema';
+import { hasSendableWrites } from '@boardsesh/offline-sync';
 import { smartListKeyPrefix, removeClimbsFromSmartList } from '@boardsesh/playlists-react';
-import { dropFavoritesLocal } from '../../hooks/favorite-offline-writes';
+import { dropFavoritesLocal, readUnsentFavorites } from '../../hooks/favorite-offline-writes';
 import { scheduleDrain } from '../../hooks/use-offline-mutations';
 import { offlineWriteFetch } from '../../offline/offline-write-transport';
 import { reportHandledError } from '../error-reporting';
@@ -29,13 +30,22 @@ const CLEAR_POLL_MS = 100;
 
 const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
-/** Writes of this phone are not on the server yet, so it cannot count them. Dead letters never get there. */
+/** Writes of this phone that are on their way to the server, which cannot count them yet. */
 async function hasWritesWaiting(session: ClimbLaterSession): Promise<boolean> {
-  const waiting = await outboxOf(session)?.getFirstAsync(
-    `SELECT 1 FROM pending_mutations WHERE status = 'pending'
-       AND table_name IN ('user_favorites', 'user_climb_later', 'boardsesh_ticks') LIMIT 1`,
-  );
-  return waiting != null;
+  const db = outboxOf(session);
+  return db !== null && hasSendableWrites(db, ['user_favorites', 'user_climb_later', 'boardsesh_ticks']);
+}
+
+/**
+ * How many climbs a clear leaves on this phone's list, though the climber may expect
+ * them to go: their save was refused, or waits for a climb that was. The server has
+ * never heard of them, so it cannot count them or take them off, and they are the
+ * climber's to send again or to take off one by one. The confirm says so.
+ */
+async function countLeftBehind(session: ClimbLaterSession): Promise<ClimbLaterLeftBehind> {
+  const db = outboxOf(session);
+  const unsent = db ? await readUnsentFavorites(db) : [];
+  return { ALL: unsent.length, SENT: unsent.filter((climb) => climbLaterStore.getSave(climb)?.isSent).length };
 }
 
 /** Sends what this phone still has waiting. False when that did not work out in time. */
@@ -61,7 +71,13 @@ async function sendWaitingWrites(session: ClimbLaterSession): Promise<boolean> {
 }
 
 /** What the confirm says and the clear is sent with, for the account it was counted for. */
-export type ClimbLaterClearPlan = ClimbLaterClearPreview & { session: ClimbLaterSession };
+export type ClimbLaterClearPlan = ClimbLaterClearPreview & {
+  session: ClimbLaterSession;
+  leftBehind: ClimbLaterLeftBehind;
+};
+
+/** For each kind of clear, the climbs it cannot take off because they never reached the server. */
+export type ClimbLaterLeftBehind = Record<ClimbLaterClearScope, number>;
 
 /**
  * Counts what a clear would take off, on the server. `syncing` when saves or sends
@@ -81,7 +97,8 @@ export async function planClimbLaterClear(): Promise<ClimbLaterClearPlan | 'sync
     }
     const { climbLaterClearPreview } =
       await getHttpClient().request<GetClimbLaterClearPreviewQueryResponse>(GET_CLIMB_LATER_CLEAR_PREVIEW);
-    return usableSession() === session ? { ...climbLaterClearPreview, session } : null;
+    const leftBehind = await countLeftBehind(session);
+    return usableSession() === session ? { ...climbLaterClearPreview, session, leftBehind } : null;
   } finally {
     if (usableSession() === session) {
       setClimbLaterCounting(false);
@@ -93,11 +110,11 @@ export async function planClimbLaterClear(): Promise<ClimbLaterClearPlan | 'sync
  * Takes the counted climbs off: all of them, or those sent. Answers with how many
  * went, or null when the account changed meanwhile. `changed` when more would go by
  * now than the climber was told: then none did, and they have to be asked again.
- * Rejects when the server did not
- * do it, and then the phone is as it was.
+ * Rejects when the server did not do it, and then the phone is as it was.
  *
- * The phone drops exactly the climbs the server names. One that was tapped again
- * since the confirm opened stays, there and here.
+ * The phone drops exactly the climbs the server names, under each uuid they were
+ * saved with: it may not know that a climb saved here is a duplicate. One that was
+ * tapped again since the confirm opened stays, there and here.
  */
 export async function clearClimbLater(
   { session, savedBefore, climbCount, sentCount }: ClimbLaterClearPlan,
@@ -127,10 +144,13 @@ export async function clearClimbLater(
       isChanged = true;
       return 'changed';
     }
+    const removedRows = removed.flatMap(({ boardType, climbUuid, savedUuids }) =>
+      [...new Set([climbUuid, ...savedUuids])].map((uuid) => ({ boardType, climbUuid: uuid })),
+    );
     const db = outboxOf(session);
     if (db) {
       // The next pull brings the same removals, so a phone that cannot write now catches up.
-      await dropFavoritesLocal(db, userId, removed).catch((error: unknown) =>
+      await dropFavoritesLocal(db, userId, removedRows).catch((error: unknown) =>
         reportHandledError(error, { tags: { source: 'climb-later', kind: 'clear-local' } }),
       );
     }
@@ -138,8 +158,8 @@ export async function clearClimbLater(
       return null;
     }
     // Not from the store's own news: the pages can hold climbs the store has not heard of.
-    removeClimbsFromSmartList(queryClient, 'CLIMB_LATER', new Set(removed.map(({ climbUuid }) => climbUuid)));
-    climbLaterStore.dropClimbs(removed);
+    removeClimbsFromSmartList(queryClient, 'CLIMB_LATER', new Set(removedRows.map(({ climbUuid }) => climbUuid)));
+    climbLaterStore.dropClimbs(removedRows);
     return removed.length;
   } finally {
     // After a failure too: the server can have cleared before its answer was lost.

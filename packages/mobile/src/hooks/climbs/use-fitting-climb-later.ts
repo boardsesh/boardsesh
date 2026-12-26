@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/queue';
 import type { UserBoard } from '@boardsesh/shared-schema';
@@ -15,7 +15,14 @@ import { asSavedClimb, saveOfListedClimb } from '../../lib/climb-later/saved-cli
  */
 export const FITTING_CLIMB_LATER_VIEW: PlaylistClimbsView = { onlyActiveBoard: true, hideCompleted: true };
 
-/** The first page of the saved climbs that fit one board, at one angle, and are not sent. */
+/**
+ * How many pages are read for a first climb to show. A page can hold nothing but
+ * climbs sent at other angles, which only the phone leaves out. Past this many the
+ * shelf stays away, rather than reading a list of years to its end.
+ */
+export const FITTING_CLIMB_LATER_PAGE_LIMIT = 5;
+
+/** The first pages of the saved climbs that fit one board, at one angle, and are not sent. */
 export type FittingClimbLater = {
   /** The board as the request named it, so the player pages the same list. */
   boardInput: SmartPlaylistActiveBoardInput;
@@ -23,7 +30,7 @@ export type FittingClimbLater = {
   /** Newest first, each the way it was saved. */
   climbs: Climb[];
   /**
-   * Every one of them, past this page too. Past it, a climb sent only at another
+   * Every one of them, past these pages too. Past them, a climb sent only at another
    * angle still counts: the server's filter looks at one.
    */
   totalCount: number;
@@ -84,16 +91,30 @@ export function useFittingClimbLater({
     climbLaterStore.getSentCount,
     climbLaterStore.getSentCount,
   );
-  const firstPage = enabled && !query.isPlaceholderData ? query.data?.pages[0] : undefined;
-  const fitting = useMemo<FittingClimbLater | null>(() => {
-    if (!firstPage || !board || !boardInput) {
+  const pages = enabled && !query.isPlaceholderData ? query.data?.pages : undefined;
+  const found = useMemo<FittingClimbLater | null>(() => {
+    if (!pages?.[0] || !board || !boardInput) {
       return null;
     }
-    const listed = firstPage.climbs as Climb[];
+    const listed = pages.flatMap((page) => page.climbs as Climb[]);
     const climbs = unsentAsSaved(listed, board);
-    const totalCount = firstPage.totalCount - (listed.length - climbs.length);
+    const totalCount = pages[0].totalCount - (listed.length - climbs.length);
     return { boardInput, angle: board.angle, climbs, totalCount };
     // `sentCount`: which climbs are sent is read from the store.
-  }, [firstPage, board, boardInput, sentCount]);
+  }, [pages, board, boardInput, sentCount]);
+  // Nothing to show so far, and there is more to read: no answer yet.
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query;
+  const looksFurther =
+    found?.climbs.length === 0 &&
+    hasNextPage &&
+    !isFetchNextPageError &&
+    (pages?.length ?? 0) < FITTING_CLIMB_LATER_PAGE_LIMIT;
+  useEffect(() => {
+    if (looksFurther && !isFetching) {
+      void fetchNextPage();
+    }
+    // `pages`: one that arrives at once is never seen being fetched.
+  }, [looksFurther, isFetching, fetchNextPage, pages]);
+  const fitting = looksFurther ? null : found;
   return { fitting, failed: fitting === null && query.isError };
 }

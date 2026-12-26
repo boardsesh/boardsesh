@@ -63,6 +63,8 @@ export function invalidateTickDependents(queryClient: QueryClient) {
   // Everyone's logs on the climb hold the viewer's own row too: its note, its
   // grade, and a place in the climber count.
   void queryClient.invalidateQueries({ queryKey: ['climbLogs'] });
+  // Whether each saved climb is sent, where the server is asked for it: the browser app (#6002).
+  void queryClient.invalidateQueries({ queryKey: ['myClimbLater'] });
 }
 
 function isLogbookRowsQuery({ queryKey }: { queryKey: readonly unknown[] }): boolean {

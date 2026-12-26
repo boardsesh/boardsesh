@@ -213,7 +213,7 @@ the legacy tick fields and leave other sync tables running.
   that is another one, the uuid `syncTicks` sends for a tick on the same climb. Otherwise it is null. A duplicate linked
   after the pull does not move `updated_at`, so the phone keeps the old value until it pulls the table afresh
   ([climb-later.md](../product/climb-later.md#duplicates-of-a-climb)).
-- `is_own_write` is a column only phones have. It marks a row this phone wrote and has not pulled since.
+- `is_own_write` is a column only phones have. It marks a row no pull has confirmed: 1 for one this phone wrote, 2 for one that was there before the column.
 - Offline hook: insert `(board_name, climb_uuid, angle, created_at, updated_at)` — **remove the synthetic `id` column**
   (B8). `user_id` may be NULL offline (filled on next sync).
 
