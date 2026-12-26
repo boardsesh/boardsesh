@@ -52,6 +52,7 @@ COMMIT;`;
  * Where the video of a row is when it is not a file of ours. Additive to v1 as well: an app from before links
  * reads the rows and only finds no file. `version` tells an edit in Photos. `copy` is a file that the climber
  * asked for, at the usual path, made from `copyVersion`. `still` is a file name, `stillOf` what it shows.
+ * `album` holds the links that we put in the climber's album.
  */
 const SOURCES = `CREATE TABLE IF NOT EXISTS sources (
   id TEXT PRIMARY KEY NOT NULL,
@@ -63,7 +64,8 @@ const SOURCES = `CREATE TABLE IF NOT EXISTS sources (
   copyVersion TEXT,
   still TEXT,
   stillOf TEXT
-);`;
+);
+CREATE TABLE IF NOT EXISTS album (link TEXT PRIMARY KEY NOT NULL);`;
 
 export type RecordState = 'importing' | 'ready' | 'missing' | 'remote' | 'removing' | 'evicting';
 export type ClipRow = {

@@ -77,12 +77,14 @@ export async function restoreManifest(catalog: Catalog, manifest: Manifest) {
   ]);
 }
 
-export function pendingUploads(catalog: Catalog) {
+/** All of them, or whether this one is. A video on its way to the climber's photos waits for that (`films.ts`). */
+export function pendingUploads(catalog: Catalog, id?: string) {
   return catalog.db.getAllAsync<ClipRow>(
     `SELECT payload,revision,state,digest,synced FROM clips
      WHERE state IN ('ready','remote') AND (synced IS NULL OR synced<>revision)
      AND NOT EXISTS (SELECT 1 FROM preferences WHERE key='exclude:'||clips.id)
-     ORDER BY revision`,
-    [],
+     AND NOT EXISTS (SELECT 1 FROM preferences WHERE key='film:'||clips.id AND setting IN ('waiting','again'))
+     ${id === undefined ? '' : 'AND id=?'} ORDER BY revision`,
+    id === undefined ? [] : [id],
   );
 }

@@ -58,6 +58,7 @@ function saved() {
   };
 }
 const onClose = vi.fn();
+const now = new Map<string, object>();
 const latest = vi.fn();
 let openings: ReturnType<typeof fakeOpenings>;
 const settled = () => act(async () => {});
@@ -68,8 +69,19 @@ beforeEach(() => {
   phone.update.mockResolvedValue(undefined);
   phone.mayFetch.mockResolvedValue(true);
   openings = fakeOpenings();
-  latest.mockResolvedValue({ id: 'mine', version: version(false) });
-  phone.archive = { owner: 'me', current: () => true, openVideo: openings.openVideo, links: { latest } };
+  now.clear();
+  now.set('mine', { id: 'mine', link: 'here', version: version(false) });
+  // A file in Boardsesh.
+  now.set('other', { id: 'other' });
+  latest.mockImplementation(async (id: string) => now.get(id));
+  phone.archive = {
+    owner: 'me',
+    current: () => true,
+    openVideo: openings.openVideo,
+    links: { latest },
+    run: (work: () => unknown) => work(),
+    catalog: { byIds: async ([id]: string[]) => [now.get(id)] },
+  };
 });
 afterEach(cleanup);
 
@@ -86,7 +98,6 @@ it('gets both one after the other, says how far iCloud is and holds them until i
   act(() => openings.asked[1].opens('other.mov'));
   await settled();
   expect(phone.shown).toHaveBeenLastCalledWith({ comparison: opened, sources: { a: 'mine.mov', b: 'other.mov' } });
-  expect(latest.mock.calls).toEqual([['mine']]);
   expect(phone.update).not.toHaveBeenCalled();
   expect(openings.asked[0].release).not.toHaveBeenCalled();
   unmount();
@@ -94,8 +105,9 @@ it('gets both one after the other, says how far iCloud is and holds them until i
 });
 
 it('starts the moves again when one was edited in their photos, and saves that', async () => {
-  latest.mockResolvedValue({
+  now.set('mine', {
     id: 'mine',
+    link: 'here',
     version: version(true),
     startMs: 0,
     endMs: 9_000,
@@ -140,9 +152,8 @@ it('shows which one is out of reach, and opens both again once that is solved', 
 });
 
 it('asks once about mobile data when both are in iCloud', async () => {
-  const { videos, ...rest } = saved();
-  const other = { ...videos.b, attempt: { id: 'other', startMs: 0, version: version(false) } };
-  open({ ...rest, videos: { ...videos, b: other } });
+  now.set('other', { id: 'other', link: 'here', version: version(false) });
+  open();
   await act(async () => openings.asked[0].fails('cloud'));
   act(() => openings.asked[1].opens('mine.mov'));
   await settled();
@@ -158,9 +169,34 @@ it('asks once about mobile data when both are in iCloud', async () => {
 
 it('does not fetch over mobile data without a yes, and offers it again', async () => {
   phone.mayFetch.mockResolvedValue(false);
-  latest.mockResolvedValue({ id: 'mine', link: 'here' });
   open();
   await act(async () => openings.asked[0].fails('cloud'));
   expect(openings.asked).toHaveLength(1);
   expect(screen.getByText('mine cloud')).toBeTruthy();
+});
+
+it('gets a file from personal storage without a question', async () => {
+  open();
+  act(() => openings.asked[0].opens('mine.mov'));
+  await settled();
+  await act(async () => openings.asked[1].fails('cloud'));
+  act(() => openings.asked[2].opens('other.mov'));
+  await settled();
+  expect(phone.mayFetch).not.toHaveBeenCalled();
+  expect(phone.update).not.toHaveBeenCalled();
+  expect(screen.getByText('both play')).toBeTruthy();
+});
+
+it('remembers the version of one that went to their photos after they compared it, and keeps the moves', async () => {
+  now.set('other', { id: 'other', link: 'here', version: version(false) });
+  const opened = saved();
+  open(opened);
+  act(() => openings.asked[0].opens('mine.mov'));
+  await settled();
+  act(() => openings.asked[1].opens('other.mov'));
+  await settled();
+  const [[{ comparison: shown }]] = phone.shown.mock.calls;
+  expect(shown.moves).toEqual(opened.moves);
+  expect(shown.videos.b.attempt).toEqual({ id: 'other', startMs: 0, version: version(false) });
+  expect(phone.update).toHaveBeenCalledExactlyOnceWith(shown);
 });

@@ -44,7 +44,7 @@ export function useWatching(archive: Archive, tell: (progress: CloudProgress | n
       try {
         const { uri, now: linked } = await opening.opened;
         // They can have changed it in their photos since the list was read.
-        const now = attempt.link ? linked : attempt;
+        const now = linked ?? (attempt.link ? undefined : attempt);
         if (open.current !== opening) {
           return;
         }

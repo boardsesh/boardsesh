@@ -105,6 +105,8 @@ beforeEach(() => {
     uri: () => null,
     openVideo: openings.openVideo,
     links: { latest, stills: { get: still } },
+    run: (work: () => unknown) => work(),
+    catalog: { byIds: async (ids: string[]) => Promise.all(ids.map(latest)) },
   } as unknown as Archive;
 });
 afterEach(cleanup);
@@ -186,6 +188,31 @@ describe('watching a linked video', () => {
     openings.asked[1].fails('offline');
     await failing;
     expect(result.current).toMatchObject({ watching: null, stuck: null });
+  });
+
+  it('gets a file of theirs from personal storage without a question', async () => {
+    phone.network = { type: 'cellular', details: null };
+    const file = film({ link: undefined, version: undefined, local: false, cloud: true });
+    latest.mockResolvedValue(file);
+    const { result } = start();
+    const watching = act(async () => result.current.watch(file));
+    openings.asked[0].fails('cloud');
+    await vi.waitFor(() => expect(openings.asked).toHaveLength(2));
+    openings.asked[1].opens('file:///private/one.mp4');
+    await watching;
+    expect(phone.confirm).not.toHaveBeenCalled();
+    expect(result.current.watching).toMatchObject({ uri: 'file:///private/one.mp4', attempt: { cloud: true } });
+  });
+
+  it('asks for one that went to their photos while it was in the list', async () => {
+    phone.network = { type: 'cellular', details: null };
+    phone.confirm.mockResolvedValue(false);
+    const { result } = start();
+    const watching = act(async () => result.current.watch(film({ link: undefined, version: undefined })));
+    openings.asked[0].fails('cloud');
+    await watching;
+    expect(phone.confirm.mock.calls[0][0].title).toBe('linked.dataTitle');
+    expect(openings.asked).toHaveLength(1);
   });
 
   it('asks before it uses mobile data, and only for a video that is not on the phone', async () => {

@@ -17,6 +17,7 @@ let closing = Promise.resolve();
 /** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
   const personal = useFeatureFlag('attempt-personal-storage') === true;
+  const linking = useFeatureFlag('video-links');
   const archive = useArchive();
   const { isAuthenticated, isLoading } = useAuth();
   const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
@@ -66,21 +67,44 @@ export function ArchiveRuntime() {
     if (!archive) {
       return;
     }
-    void archive.links.wake();
-    const { links } = archive;
+    const { links, album } = archive;
+    const wake = () => void links.wake().then(() => album.sync());
+    wake();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void links.wake();
+        wake();
       } else if (state === 'background') {
         void links.list.save();
       }
     });
     const stopListing = subscribeArchive(links.list.changed);
+    const stopGrouping = subscribeArchive(album.changed);
     return () => {
+      stopGrouping();
       stopListing();
       subscription.remove();
     };
   }, [archive]);
+
+  // What was filmed and didn't make it into their photos yet. Without their access it waits, and nobody is asked here.
+  useEffect(() => {
+    if (!archive || linking === undefined) {
+      return;
+    }
+    if (linking !== true) {
+      // Turned off. They are files of ours like before, and go when it is on again.
+      void archive.films.keepHere({ quietly: true }).catch(() => {});
+      return;
+    }
+    const send = () => void archive.films.send().catch(() => {});
+    send();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        send();
+      }
+    });
+    return () => subscription.remove();
+  }, [archive, linking]);
 
   // A flag update can arrive during a recording. Only an account change should
   // retire the local archive and dismiss its screens.

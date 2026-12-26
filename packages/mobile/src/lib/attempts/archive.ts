@@ -7,6 +7,8 @@ import { PersonalSync } from './personal-sync';
 import { Catalog, parseRow } from './catalog';
 import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
+import { Album } from './album';
+import { Films, markFilm } from './films';
 import { Links } from './links';
 import { openVideo, type OpenOptions } from './open-video';
 import { withoutLostCopy } from './copies';
@@ -64,6 +66,8 @@ export class Archive {
   private tail = Promise.resolve();
   private retired = false;
   readonly links = new Links(this);
+  readonly films = new Films(this);
+  readonly album = new Album(this);
   sync: PersonalSync | null = null;
   enablePersonalStorage() {
     if (attemptStorage) {
@@ -97,6 +101,7 @@ export class Archive {
     this.retired = true;
     this.sync?.stop();
     this.links.close();
+    this.album.close();
     return this.tail.then(this.closeConnection);
   }
 
@@ -149,12 +154,16 @@ export class Archive {
     return openVideo(this, id, options);
   }
 
-  markDamaged(id: string) {
+  /** False for one that isn't: a video that became a link has no file any more. */
+  markDamaged(id: string): Promise<boolean> {
     return this.run(async () => {
-      if ((await this.catalog.find(id))?.state === 'ready') {
+      const row = await this.catalog.find(id);
+      const isDamaged = row?.state === 'ready' && !row.link;
+      if (isDamaged) {
         this.damaged.add(id);
         await this.catalog.setState(id, 'missing');
       }
+      return isDamaged;
     });
   }
 
@@ -199,7 +208,8 @@ export class Archive {
     return this.run(() => this.catalog.usage());
   }
 
-  importVideo(project: AttemptProject, source: ImportSource): Promise<Attempt> {
+  /** `isFilm`: filmed here just now, and on its way to the climber's photos. */
+  importVideo(project: AttemptProject, source: ImportSource, { isFilm = false } = {}): Promise<Attempt> {
     return this.run(async () => {
       const file = new File(source.uri);
       const bytes = file.size;
@@ -219,7 +229,12 @@ export class Archive {
         coverMs: 0,
         postId: null,
       });
-      await this.storeMovie(clip.id, file, bytes, () => this.catalog.stage(clip));
+      await this.storeMovie(clip.id, file, bytes, async () => {
+        await this.catalog.stage(clip);
+        if (isFilm) {
+          await markFilm(this.catalog, clip.id);
+        }
+      });
       await this.catalog.setState(clip.id, 'ready');
       this.changed();
       return { ...clip, local: true, cloud: false };

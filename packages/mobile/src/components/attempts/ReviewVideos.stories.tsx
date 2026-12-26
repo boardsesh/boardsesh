@@ -14,6 +14,7 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
+import { FilmGateView } from './FilmGate';
 import { ImportGateView } from './ImportGate';
 import { ReviewList } from './ReviewList';
 import { ReviewSavedView } from './ReviewSavedView';
@@ -220,6 +221,11 @@ const stories: StoryModule = {
       name: 'Before the first import, with Photos off',
       layout: 'fullscreen',
       render: () => <Gate screen="intro" access="denied" />,
+    },
+    'film-intro': {
+      name: 'After the first video filmed here',
+      layout: 'fullscreen',
+      render: () => <FilmGateView busy={false} onContinue={noop} onClose={noop} />,
     },
     'import-limited': {
       name: 'Import with access to some photos',

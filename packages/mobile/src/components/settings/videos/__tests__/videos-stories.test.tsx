@@ -31,6 +31,8 @@ afterEach(cleanup);
 describe('the Settings › Videos stories', () => {
   it('has every state of what they watched', () => {
     expect(registry.map(({ id }) => id)).toEqual([
+      'videos-settings--album',
+      'videos-settings--album-paused',
       'videos-settings--clearing',
       'videos-settings--failed',
       'videos-settings--loading',

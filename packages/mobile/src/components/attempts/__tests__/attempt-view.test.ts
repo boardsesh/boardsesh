@@ -1,7 +1,7 @@
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
-import { attachableLogs, filterProject, selectionAfterMark, toggleSelection } from '../attempt-view';
+import { attachableLogs, filterProject, selectionAfterMark, toggleSelection, withNewLinks } from '../attempt-view';
 
 const routing = vi.hoisted(() => ({ generation: 1, push: vi.fn() }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'single-use' }));
@@ -66,6 +66,17 @@ describe('Private attempt visits', () => {
     expect(selectionAfterMark([send], send.id, 'try', { onlySends: true })).toEqual([]);
     expect(selectionAfterMark([], send.id, 'try', {})).toEqual([]);
     expect(selectionAfterMark([send], send.id, 'try', {})).toEqual([{ ...send, outcome: 'try' }]);
+  });
+
+  it('follows a filmed video that became a link while it was ticked', () => {
+    const ticked = [clip(1), clip(2)];
+    const link = { ...clip(1), link: 'here' as const, bytes: 1 };
+    expect(withNewLinks(ticked, [link, clip(2)])).toEqual([link, clip(2)]);
+    // The same list while nothing changed, so the screen doesn't draw again.
+    expect(withNewLinks(ticked, [clip(1), clip(2)])).toBe(ticked);
+    expect(withNewLinks([link], [link])).toHaveLength(1);
+    // A filter can leave it out of what is listed.
+    expect(withNewLinks(ticked, [])).toBe(ticked);
   });
 
   it('accepts a real queued UUID for ten tries, removes duplicates and rejects other projects, angles and mirrors', () => {

@@ -52,7 +52,7 @@ vi.mock('../../../lib/attempts/use-archive', () => {
     onProgress: () => {},
     release: () => {},
   });
-  const archive = { owner: 'me', current: () => true, openVideo };
+  const archive = { owner: 'me', current: () => true, openVideo, links: { latest: async () => undefined } };
   return { useArchive: () => archive };
 });
 vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => async () => true }));

@@ -111,7 +111,7 @@ describe('on a new phone', () => {
     library.videos.clear();
     const { archive } = await phone();
     await archive.links.wake();
-    library.access = false;
+    library.allows = 'denied';
     await archive.links.look(ids);
     expect(await archive.links.countUnmatched()).toBe(3);
   });
