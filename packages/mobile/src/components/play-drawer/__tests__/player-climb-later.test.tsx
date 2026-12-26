@@ -191,6 +191,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a tap before the phone knows whose list it is', () => {
+  it('says that it did not save, and saves once the account is there', async () => {
+    end();
+    render(<Player />);
+    tap();
+    expect(line()).toBe('climbLater.errors.failed');
+    expect(mocks.hapticError).toHaveBeenCalledOnce();
+    expect(mocks.announce).toHaveBeenCalledExactlyOnceWith('climbLater.errors.failed');
+    expect(bookmark().getAttribute('aria-pressed')).toBe('false');
+
+    end = startClimbLaterSession({ userId: 'viewer', queryClient: new QueryClient(), offlineEnabled: () => false });
+    tap();
+    expect(line()).toBe(SAVED_LINE);
+    expect(bookmark().getAttribute('aria-pressed')).toBe('true');
+    await settle();
+    expect(mocks.request).toHaveBeenCalledOnce();
+  });
+});
+
 describe('a tap on the bookmark', () => {
   it('saves the climb as the player shows it, and says so for a moment', async () => {
     render(<Player isMirrored captions={{ browseCaption: 'Only you see this' }} />);

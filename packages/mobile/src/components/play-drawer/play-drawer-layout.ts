@@ -102,7 +102,7 @@ export function resolvePlayerArrangement({
  * sections after that. The usual first screen (`computeDrawerFirstScreenHeight`)
  * ends a section peek above the viewport's bottom instead.
  *
- * - The landscape iPad player hangs its favourite / share row below the fold
+ * - The landscape iPad player hangs its Climb later / Share row below the fold
  *   (`ACTION_BAR_SECONDARY_ROW_HEIGHT`), which draws the board larger.
  * - The phone split's pane (iPhone Duo open in landscape) passes its bottom
  *   inset, which clears the MiniPlayer capsule (`PhoneSplitPane`), and pads the

@@ -191,7 +191,7 @@ export type PlayDrawerProps = {
   /** Size the board from the viewport's height, with the sections below the
    *  fold. The phone split's pane keeps every control row above its bottom
    *  inset (the MiniPlayer capsule); the landscape iPad player hangs its
-   *  favourite / share row below the fold. Everywhere else keeps the usual
+   *  Climb later / Share row below the fold. Everywhere else keeps the usual
    *  first screen. */
   fitBoardToHeight?: boolean;
   /**

@@ -327,8 +327,8 @@ type MiniPlayerLeadingButtonsProps = {
  * The MiniPlayer's buttons before Board light and Log (#6940). Each sits in a
  * slot keyed by its id, so a change of buttons swaps slots inside the live row
  * and the row itself never remounts (UIKit snapshots the platter). Each button
- * reads only what it draws, so a heart's query never mounts for a climber who
- * keeps the heart off.
+ * reads only what it draws, so the bookmark's read never mounts for a climber who
+ * keeps Climb later off.
  */
 export const MiniPlayerLeadingButtons = memo(function MiniPlayerLeadingButtons({
   buttonIds,

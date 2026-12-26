@@ -28,7 +28,8 @@ export type ClimbLaterTaps = {
    * a tap over the player or a sheet, where iOS draws a toast behind: a tick in
    * the hand and a spoken line instead. The Wall display and the summary after a
    * session are known here, so the pages opened from them do not have to say
-   * so. `climbName` is for a loss that is told later.
+   * so. `climbName` is for a loss that is told later. A tap that came before the
+   * phone knows whose list it is, is a loss told at once.
    */
   toggle: (
     target: ClimbLaterTarget,
@@ -108,6 +109,8 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
         const tap = toggleClimbLater(target, source, onFailure);
         if (tap) {
           saySoftly(tap.action);
+        } else {
+          onFailure('failed');
         }
         return;
       }
@@ -115,6 +118,8 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
         takeOff(target, source, climbName);
       } else if (toggleClimbLater(target, source, onFailure)) {
         showSaved(target, source);
+      } else {
+        onFailure('failed');
       }
     };
 
