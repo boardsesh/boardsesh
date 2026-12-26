@@ -141,6 +141,8 @@ The page says climbs are being taken off until the list has been read again. Whe
 
 **Keeping up.** `keepClimbLaterListInStep` edits the cached pages whenever the store changes: a remove, an Undo, or another phone's removals. No request is needed. A send changes no page, since a row reads its mark from the store. A climb the pages never held makes them read again. A save or a remove also makes pages that came from the phone read again once it is written, with no signal or after a request that failed. Pages from the server wait until the outbox has sent it, because the server would answer without it.
 
+The Climbs list with Collection set to Climb later is a search, so it is read again after every save, remove, Undo and clear, rows and count both. Other searches are left alone on a tap (`climb-later-search-refresh.ts`).
+
 **Whose list it is** comes from the profile, or from the id stored on the phone until the profile answers, which with no signal is never (`useStoredUserId`). The screen keeps loading while neither is known.
 
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.

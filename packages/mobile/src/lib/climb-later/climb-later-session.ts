@@ -21,6 +21,7 @@ import { getHttpClient } from '../graphql/client';
 import { setClimbLaterClearing } from './climb-later-clear-state';
 import { keepClimbLaterListInStep } from './climb-later-list-sync';
 import { localClimbLaterQueryKey, myClimbLaterQueryKey } from './climb-later-query-keys';
+import { refreshClimbLaterSearches } from './climb-later-search-refresh';
 
 /**
  * Whose list the store holds, and how to write to it. `useClimbLaterLoader`
@@ -189,8 +190,12 @@ function readSaveBack(session: ClimbLaterSession): void {
  *
  * Not when the server answered: it has not heard of the tap, so an Undo would
  * lose its row again until it was sent. The drainer refreshes the list then.
+ *
+ * The searches that show only Climb later change nothing by themselves on a tap,
+ * and read a downloaded board from SQLite with a signal too, so they always go.
  */
 function refreshListFromPhone({ queryClient }: ClimbLaterSession): void {
+  refreshClimbLaterSearches(queryClient);
   const isFromPhone = queryClient
     .getQueriesData<InfiniteData<LocalClimbLaterListResponse['smartPlaylist']>>({
       queryKey: smartListKeyPrefix('CLIMB_LATER'),

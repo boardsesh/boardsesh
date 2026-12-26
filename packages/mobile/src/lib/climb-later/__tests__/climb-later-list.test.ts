@@ -168,7 +168,7 @@ describe('an Undo that comes too late', () => {
 
 describe('reading the list again after a tap', () => {
   const listReads = (spy: { mock: { calls: unknown[][] } }) =>
-    spy.mock.calls.filter(([filters]) => (filters as { queryKey: string[] }).queryKey[1] === 'CLIMB_LATER').length;
+    spy.mock.calls.filter(([filters]) => (filters as { queryKey?: string[] }).queryKey?.[1] === 'CLIMB_LATER').length;
 
   it('happens with no signal once the tap is in SQLite, so the next page skips no climb', async () => {
     onlineManager.setOnline(false);
