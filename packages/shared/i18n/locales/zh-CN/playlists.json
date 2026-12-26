@@ -204,28 +204,32 @@
         "description": "你保存下来、以后再来爬的线路。",
         "empty": {
           "title": "还没有留待稍后的线路",
-          "supporting": "从 Beta 视频或别人的完攀记录中保存线路。它会留在这里，直到你完攀。",
-          "sentTitle": "你保存的线路都已完攀",
-          "sentSupporting": "删除完攀记录后，对应线路会回到这里。",
-          "notOnPhoneTitle": "你保存的线路不在这部手机上",
-          "unfinishedTitle": "清单可能还没有清空"
+          "supporting": "从 Beta 视频或别人的完攀记录中保存线路。它会留在这里，直到你将它移除。",
+          "notOnPhoneTitle": "你保存的线路不在这部手机上"
         },
         "notOnPhone_one": "有 1 条已保存的线路不在这部手机上。下载对应的训练板，无信号也能查看。",
         "notOnPhone_other": "有 {{count}} 条已保存的线路不在这部手机上。下载对应的训练板，无信号也能查看。",
         "savedAt": "保存角度 {{angle}}°",
+        "sent": "已完攀",
+        "removeSent": {
+          "action": "移除已完攀的线路",
+          "title_one": "要从“稍后攀爬”移除你已完攀的 1 条线路吗？",
+          "title_other": "要从“稍后攀爬”移除你已完攀的 {{count}} 条线路吗？"
+        },
         "clear": {
           "action": "清空清单",
           "title_one": "要从“稍后攀爬”移除这 1 条线路吗？",
           "title_other": "要从“稍后攀爬”移除全部 {{count}} 条线路吗？",
-          "titleUnknown": "要从“稍后攀爬”移除所有线路吗？",
-          "message": "你的点赞和攀爬记录不受影响。",
-          "messageWithSent_one": "其中 1 条你已完攀。你的点赞和攀爬记录不受影响。",
-          "messageWithSent_other": "其中 {{count}} 条你已完攀。你的点赞和攀爬记录不受影响。",
-          "done": "“稍后攀爬”已清空",
-          "needsConnection": "清空清单需要联网。",
-          "failed": "清单未能清空。",
-          "running": "正在清空清单…",
-          "unfinished": "仍在同步的线路可能会重新出现。再次清空清单即可移除。"
+          "message": "此操作无法撤销。你的攀爬记录不受影响。",
+          "messageWithSent_one": "其中 1 条你已完攀。此操作无法撤销。你的攀爬记录不受影响。",
+          "messageWithSent_other": "其中 {{count}} 条你已完攀。此操作无法撤销。你的攀爬记录不受影响。",
+          "done_one": "已从“稍后攀爬”移除 1 条线路",
+          "done_other": "已从“稍后攀爬”移除 {{count}} 条线路",
+          "nothing": "没有可移除的线路。",
+          "needsConnection": "一次移除多条线路需要联网。",
+          "failed": "线路未能移除，请重试。",
+          "running": "正在移除线路…",
+          "syncing": "你的部分线路仍在同步，请稍后再试。"
         }
       },
       "crowdFavorites": {

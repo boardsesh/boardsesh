@@ -41,22 +41,17 @@ export function useIsSavedForLater(climb: ClimbLaterRef | null): boolean | null 
   return isReady ? save !== undefined : null;
 }
 
-/**
- * How many saves the climber holds, the climbs they have sent since included.
- * Those are off the list, yet count towards the server's limit, and Clear list
- * removes them: a list that looks empty can still have something to clear. Null
- * when this phone cannot say, as on Expo web. That is not zero.
- */
-export function useClimbLaterHeldCount(): number | null {
-  return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getHeldCount, climbLaterStore.getHeldCount);
-}
-
-/** How many climbs the list shows. Zero while it loads, signed out, and on a server without Climb later. */
+/** How many climbs the list shows, the sent ones included. Zero while it loads, signed out, and on a server without Climb later. */
 export function useClimbLaterCount(): number {
   return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getCount, climbLaterStore.getCount);
 }
 
-/** The open saves, newest first. The same array until one changes. */
+/** How many of them the climber has sent. */
+export function useClimbLaterSentCount(): number {
+  return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getSentCount, climbLaterStore.getSentCount);
+}
+
+/** The whole list, newest first, sent climbs included (`isSent`). The same array until one changes. */
 export function useClimbLaterSaves(): readonly ClimbLaterSave[] {
   return useSyncExternalStore(climbLaterStore.subscribe, climbLaterStore.getSaves, climbLaterStore.getSaves);
 }

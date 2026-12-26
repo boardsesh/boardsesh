@@ -84,21 +84,17 @@ describe('the Climb later shelf over the real list', () => {
     climbLaterStore.reset();
   });
 
-  it('loses each climb as it is sent, and goes with the last', async () => {
+  it('loses each climb as it is sent, and goes with the last, though the list keeps them', async () => {
     const view = await openWith(['first', 'second'], async () => answer(['first', 'second']));
     const send = (climbUuid: string) =>
-      act(async () =>
-        climbLaterStore.noteTick(
-          { boardType: 'kilter', climbUuid },
-          { status: 'send', climbedAt: new Date().toISOString(), createdAt: null },
-        ),
-      );
+      act(async () => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid }, { status: 'send' }));
     await send('first');
     // The list's pages tell their readers a tick later.
     await waitFor(() => expect(view.result.current.fitting?.totalCount).toBe(1));
     expect(view.result.current).toMatchObject({ visible: true, fitting: { climbs: [{ uuid: 'second' }] } });
     await send('second');
     expect(view.result.current).toMatchObject({ visible: false, pending: false, fitting: null });
+    expect(climbLaterStore.getCount()).toBe(2);
   });
 
   it('goes when the whole list is cleared', async () => {

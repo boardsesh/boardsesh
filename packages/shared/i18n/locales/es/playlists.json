@@ -204,28 +204,32 @@
         "description": "Bloques que guardaste para volver a ellos.",
         "empty": {
           "title": "Nada guardado para más tarde",
-          "supporting": "Guarda un bloque de un vídeo de beta o del encadene de alguien. Se queda aquí hasta que lo encadenes tú.",
-          "sentTitle": "Has encadenado todos los bloques que guardaste",
-          "sentSupporting": "Si borras un encadene, su bloque vuelve aquí.",
-          "notOnPhoneTitle": "Tus bloques guardados no están en este móvil",
-          "unfinishedTitle": "Puede que tu lista aún no esté vacía"
+          "supporting": "Guarda un bloque de un vídeo de beta o del encadene de alguien. Se queda aquí hasta que lo quites.",
+          "notOnPhoneTitle": "Tus bloques guardados no están en este móvil"
         },
         "notOnPhone_one": "1 bloque guardado no está en este móvil. Descarga su plafón para verlo sin conexión.",
         "notOnPhone_other": "{{count}} bloques guardados no están en este móvil. Descarga sus plafones para verlos sin conexión.",
         "savedAt": "Guardado a {{angle}}°",
+        "sent": "Encadenado",
+        "removeSent": {
+          "action": "Quitar los encadenados",
+          "title_one": "¿Quitar de «Escalar más tarde» el bloque que ya encadenaste?",
+          "title_other": "¿Quitar de «Escalar más tarde» los {{count}} bloques que ya encadenaste?"
+        },
         "clear": {
           "action": "Vaciar lista",
           "title_one": "¿Quitar tu bloque de «Escalar más tarde»?",
           "title_other": "¿Quitar los {{count}} bloques de «Escalar más tarde»?",
-          "titleUnknown": "¿Quitar todos los bloques de «Escalar más tarde»?",
-          "message": "Tus favoritos y tu logbook se quedan.",
-          "messageWithSent_one": "Incluye 1 que ya encadenaste. Tus favoritos y tu logbook se quedan.",
-          "messageWithSent_other": "Incluye {{count}} que ya encadenaste. Tus favoritos y tu logbook se quedan.",
-          "done": "«Escalar más tarde» vuelve a estar vacía",
-          "needsConnection": "Para vaciar la lista necesitas conexión.",
-          "failed": "La lista no se vació.",
-          "running": "Vaciando la lista…",
-          "unfinished": "Puede que vuelvan bloques que aún se estaban sincronizando. Vacía la lista otra vez para quitarlos."
+          "message": "No se puede deshacer. Tu logbook se queda.",
+          "messageWithSent_one": "Incluye 1 que ya encadenaste. No se puede deshacer. Tu logbook se queda.",
+          "messageWithSent_other": "Incluye {{count}} que ya encadenaste. No se puede deshacer. Tu logbook se queda.",
+          "done_one": "1 bloque quitado de «Escalar más tarde»",
+          "done_other": "{{count}} bloques quitados de «Escalar más tarde»",
+          "nothing": "No había nada que quitar.",
+          "needsConnection": "Para quitar varios bloques a la vez necesitas conexión.",
+          "failed": "Los bloques no se quitaron. Inténtalo de nuevo.",
+          "running": "Quitando bloques…",
+          "syncing": "Algunos de tus bloques aún se están sincronizando. Inténtalo de nuevo en un momento."
         }
       },
       "crowdFavorites": {

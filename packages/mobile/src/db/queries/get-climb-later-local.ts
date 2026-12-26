@@ -1,180 +1,163 @@
-import {
-  assertLocalUserDataOwner,
-  canServeLocalUserData,
-  isTableCovered,
-  type SqlExecutor,
-} from '@boardsesh/offline-sync';
-import { isClimbLaterSentBy, nameSavesAsTapped, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import { assertLocalUserDataOwner, canServeLocalUserData, type SqlExecutor } from '@boardsesh/offline-sync';
+import { withdrawnClimbTombstoneSql } from '@boardsesh/offline-sync/withdrawn-climb';
+import type { ClimbLaterSave } from '@boardsesh/climb-actions';
+import type { GetMyClimbLaterQueryResponse } from '@boardsesh/graphql/operations';
 
-type SavedRow = {
-  board_type: string;
+type FavoriteRow = {
+  board_name: string;
   climb_uuid: string;
   angle: number | null;
-  is_mirror: number | null;
-  saved_at: string;
+  created_at: string | null;
   canonical_climb_uuid: string | null;
 };
 
-type SendRow = {
-  board_type: string;
-  climb_uuid: string;
-  status: string;
-  climbed_at: string;
-  created_at: string | null;
-};
+type QueuedWrite = { operation: string; boardName: string; climbUuid: string; angle?: number };
 
-type QueuedWrite = Pick<ClimbLaterSave, 'boardType' | 'climbUuid'> &
-  Partial<Pick<ClimbLaterSave, 'angle' | 'isMirror' | 'savedAt'>> & { operation: string };
-
-/** Shown for a waiting save without a time (`sendableSavedAt`): last on the list, until the server's own. */
+/** A row without a time goes last, until the server's own has been pulled. */
 const NO_TIME = '1970-01-01T00:00:00.000Z';
-
-export type LocalClimbLater = {
-  /** The list: what was saved and not sent since. */
-  saves: ClimbLaterSave[];
-  /** Saves of climbs sent since. The server holds them and its limit counts them. */
-  sent: ClimbLaterSave[];
-};
 
 const climbKey = (boardType: string, climbUuid: string) => `${boardType}:${climbUuid}`;
 
-async function readSavedRows(db: SqlExecutor, viewerId: string): Promise<ClimbLaterSave[]> {
-  const rows = await db.getAllAsync<SavedRow>(
-    `SELECT board_type, climb_uuid, angle, is_mirror, saved_at, canonical_climb_uuid FROM user_climb_later
-     WHERE user_id = ? OR user_id IS NULL`,
-    [viewerId],
-  );
-  return rows.map((row) => ({
-    boardType: row.board_type,
-    climbUuid: row.climb_uuid,
-    angle: row.angle,
-    isMirror: row.is_mirror === 1,
-    savedAt: row.saved_at,
-    ...(row.canonical_climb_uuid && row.canonical_climb_uuid !== row.climb_uuid
-      ? { canonicalUuid: row.canonical_climb_uuid }
-      : null),
-  }));
-}
-
-/** Oldest tap first. Dead letters too: those taps are the climber's to retry in Sync issues. */
-async function readQueuedWrites(db: SqlExecutor): Promise<QueuedWrite[]> {
-  const queued = await db.getAllAsync<{ operation: string; payload: string }>(
-    `SELECT operation, payload FROM pending_mutations
-     WHERE table_name = 'user_climb_later' AND status IN ('pending', 'dead_letter')
-     ORDER BY created_at ASC, id ASC`,
-  );
-  return queued.map(({ operation, payload }) => ({ ...(JSON.parse(payload) as ClimbLaterSave), operation }));
+/**
+ * As `toISOString` writes a time, so text order is time order. Postgres gives up
+ * to six decimals and leaves trailing zeros out, and the rest is cut off, not
+ * rounded, as `climbLaterOrder` does on the server.
+ */
+function toMillisecondText(storedTime: string | null): string {
+  const parts = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?/.exec(storedTime ?? '');
+  return parts ? `${parts[1]}T${parts[2]}.${(parts[3] ?? '').padEnd(3, '0').slice(0, 3)}Z` : NO_TIME;
 }
 
 /**
- * Lay the taps still waiting over a list of saves. As on the server, the later
- * save wins and a remove takes only the save it named. Every time here is
- * `toISOString` text, the phone's or the server's, so text order is time order.
- * A write without a time counts as it does on the server: it is the latest tap.
+ * The favourites as saves, one per climb uuid. A climb hearted at several angles,
+ * from before a favourite belonged to its climb, counts once: the newest row, and
+ * of two as new the larger angle, as on the server. An angle of 0 is what a
+ * favourite stores when nobody knew the angle, so it reads as none.
+ *
+ * A climb that was taken out of the catalogue is left out, as on the server.
  */
-function withQueuedWrites(saves: readonly ClimbLaterSave[], queued: readonly QueuedWrite[]): ClimbLaterSave[] {
-  const saveByClimb = new Map(saves.map((save) => [climbKey(save.boardType, save.climbUuid), save]));
-  for (const { operation, boardType, climbUuid, savedAt, angle, isMirror } of queued) {
-    const key = climbKey(boardType, climbUuid);
-    const current = saveByClimb.get(key);
-    if (operation === 'create') {
-      if (!current || savedAt === undefined || current.savedAt < savedAt) {
-        saveByClimb.set(key, {
-          ...current,
-          boardType,
-          climbUuid,
-          angle: angle ?? null,
-          isMirror: isMirror ?? false,
-          savedAt: savedAt ?? current?.savedAt ?? NO_TIME,
-        });
-      }
-    } else if (current && (savedAt === undefined || current.savedAt <= savedAt)) {
-      saveByClimb.delete(key);
+async function readFavorites(db: SqlExecutor, viewerId: string): Promise<ClimbLaterSave[]> {
+  const rows = await db.getAllAsync<FavoriteRow>(
+    `SELECT f.board_name, f.climb_uuid, f.angle, f.created_at, f.canonical_climb_uuid
+     FROM user_favorites f
+     LEFT JOIN board_climbs c ON c.board_type = f.board_name AND c.uuid = COALESCE(f.canonical_climb_uuid, f.climb_uuid)
+     WHERE (f.user_id = ? OR f.user_id IS NULL) AND (${withdrawnClimbTombstoneSql('c.')}) IS NOT TRUE`,
+    [viewerId],
+  );
+  const saves = new Map<string, ClimbLaterSave>();
+  for (const row of rows) {
+    const { board_name: boardType, climb_uuid: climbUuid, canonical_climb_uuid: canonicalUuid } = row;
+    const save: ClimbLaterSave = {
+      boardType,
+      climbUuid,
+      angle: row.angle || null,
+      isMirror: false,
+      savedAt: toMillisecondText(row.created_at),
+      ...(canonicalUuid && canonicalUuid !== climbUuid ? { canonicalUuid } : null),
+    };
+    const other = saves.get(climbKey(boardType, climbUuid));
+    const isNewer =
+      !other ||
+      other.savedAt < save.savedAt ||
+      (other.savedAt === save.savedAt && (other.angle ?? 0) < (save.angle ?? 0));
+    if (isNewer) {
+      saves.set(climbKey(boardType, climbUuid), save);
     }
   }
-  return [...saveByClimb.values()];
+  return [...saves.values()];
 }
 
 /**
- * The server's list as this phone knows it: under the uuids that were tapped
- * here, with the taps still in the outbox laid over it. A database that belongs
- * to another account, on a phone whose sign-out wipe failed, changes nothing.
- */
-export async function withPhoneClimbLaterWrites(
-  db: SqlExecutor,
-  viewerId: string,
-  entries: readonly ClimbLaterSave[],
-): Promise<ClimbLaterSave[]> {
-  if ((await assertLocalUserDataOwner(db, viewerId)) === 'mismatch') {
-    return [...entries];
-  }
-  const queued = await readQueuedWrites(db);
-  return withQueuedWrites(nameSavesAsTapped(entries, [...(await readSavedRows(db, viewerId)), ...queued]), queued);
-}
-
-/**
- * The climber's open Climb later list from this phone: what they saved, minus
- * what they have sent since (`isClimbLaterSentBy`). Null when the phone cannot
- * answer, because the first pull of the table has not finished, the server does
- * not serve it, or the rows are not this climber's. That is never an empty list.
+ * The server's list as this phone knows it, with the taps still in the outbox laid
+ * over it. One save for each uuid the server stored, so the row the climber tapped
+ * reads as saved when it is a duplicate of the climb the server shows.
  *
- * Three statements and one pass, whatever the length of the list, besides the
- * checks that the phone may answer. No ticks are read when nothing is held, as
- * for most climbers.
+ * As on the server, saving a climb that is on the list changes nothing. Dead
+ * letters count too: those taps are the climber's to retry in Sync issues. A
+ * database that belongs to another account, on a phone whose sign-out wipe
+ * failed, changes nothing.
  */
-export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Promise<LocalClimbLater | null> {
-  const canServe = async () =>
-    (await canServeLocalUserData(db, viewerId)) && (await isTableCovered(db, 'user_climb_later'));
-  if (!(await canServe())) {
+export async function withPhoneFavoriteWrites(
+  db: SqlExecutor | null,
+  viewerId: string,
+  entries: GetMyClimbLaterQueryResponse['myClimbLater'],
+): Promise<ClimbLaterSave[]> {
+  const listed = entries.flatMap(({ savedUuids, ...entry }) =>
+    savedUuids.map((climbUuid): ClimbLaterSave => ({
+      ...entry,
+      climbUuid,
+      isMirror: false,
+      ...(climbUuid === entry.climbUuid ? null : { canonicalUuid: entry.climbUuid }),
+    })),
+  );
+  if (!db || (await assertLocalUserDataOwner(db, viewerId)) === 'mismatch') {
+    return listed;
+  }
+  // Oldest tap first.
+  const queued = await db.getAllAsync<{ operation: string; payload: string }>(
+    `SELECT operation, payload FROM pending_mutations
+     WHERE table_name = 'user_favorites' AND status IN ('pending', 'dead_letter') ORDER BY created_at ASC, id ASC`,
+  );
+  if (queued.length === 0) {
+    return listed;
+  }
+  const saves = new Map(listed.map((save) => [climbKey(save.boardType, save.climbUuid), save]));
+  const onPhone = new Map(
+    (await readFavorites(db, viewerId)).map((save) => [climbKey(save.boardType, save.climbUuid), save]),
+  );
+  for (const { operation, payload } of queued) {
+    const { boardName: boardType, climbUuid, angle } = JSON.parse(payload) as QueuedWrite;
+    const key = climbKey(boardType, climbUuid);
+    if (operation === 'delete') {
+      saves.delete(key);
+    } else if (!saves.has(key)) {
+      const waiting = { boardType, climbUuid, angle: angle || null, isMirror: false, savedAt: NO_TIME };
+      saves.set(key, onPhone.get(key) ?? waiting);
+    }
+  }
+  return [...saves.values()];
+}
+
+/**
+ * The climber's Climb later list from this phone: every climb they saved, with
+ * `isSent` where their logbook has a flash or send of it, at any angle and from
+ * any time (the server's `isSentCondition`). A tap is in the table before it is in
+ * the outbox, so there is nothing to lay over it. Null when the phone cannot
+ * answer, because the first pull has not finished or the rows are not this
+ * climber's. That is never an empty list.
+ *
+ * Two statements and one pass, whatever the length of the list, besides the
+ * checks that the phone may answer. No ticks are read when nothing is saved.
+ */
+export async function readClimbLaterLocal(db: SqlExecutor, viewerId: string): Promise<ClimbLaterSave[] | null> {
+  if (!(await canServeLocalUserData(db, viewerId))) {
     return null;
   }
-  const held = withQueuedWrites(await readSavedRows(db, viewerId), await readQueuedWrites(db));
-  if (held.length === 0) {
-    return (await canServe()) ? { saves: [], sent: [] } : null;
+  const saves = await readFavorites(db, viewerId);
+  if (saves.length === 0) {
+    return (await canServeLocalUserData(db, viewerId)) ? [] : null;
   }
-  // Read last, so a send logged during the reads above is seen.
-  const sends = await db.getAllAsync<SendRow>(
-    `SELECT board_type, climb_uuid, status, climbed_at, created_at FROM boardsesh_ticks
-     WHERE status IN ('flash', 'send') AND climbed_at IS NOT NULL AND (user_id = ? OR user_id IS NULL)
-       AND climb_uuid IN (
-         SELECT climb_uuid FROM user_climb_later
-         UNION SELECT canonical_climb_uuid FROM user_climb_later WHERE canonical_climb_uuid IS NOT NULL
-         UNION SELECT json_extract(payload, '$.climbUuid') FROM pending_mutations
-           WHERE table_name = 'user_climb_later' AND operation = 'create')`,
+  // Read last, so a send logged during the read above is seen.
+  const sent = await db.getAllAsync<{ board_type: string; climb_uuid: string }>(
+    `SELECT DISTINCT board_type, climb_uuid FROM boardsesh_ticks
+     WHERE status IN ('flash', 'send') AND (user_id = ? OR user_id IS NULL) AND climb_uuid IN (
+       SELECT climb_uuid FROM user_favorites
+       UNION SELECT canonical_climb_uuid FROM user_favorites WHERE canonical_climb_uuid IS NOT NULL)`,
     [viewerId],
   );
-  if (!(await canServe())) {
+  if (!(await canServeLocalUserData(db, viewerId))) {
     return null;
   }
   // Pulled ticks name the climb the server shows, local ones the row that was tapped.
   const shownKeys = new Map(
-    held.flatMap(({ boardType, climbUuid, canonicalUuid }) =>
-      canonicalUuid ? [[climbKey(boardType, climbUuid), climbKey(boardType, canonicalUuid)]] : [],
+    saves.flatMap(({ boardType, climbUuid, canonicalUuid }) =>
+      canonicalUuid ? [[climbKey(boardType, climbUuid), climbKey(boardType, canonicalUuid)] as const] : [],
     ),
   );
   const shownKey = (boardType: string, climbUuid: string) => {
     const key = climbKey(boardType, climbUuid);
     return shownKeys.get(key) ?? key;
   };
-  const sendsByClimb = new Map<string, SendRow[]>();
-  for (const send of sends) {
-    const key = shownKey(send.board_type, send.climb_uuid);
-    const climbSends = sendsByClimb.get(key);
-    if (climbSends) {
-      climbSends.push(send);
-    } else {
-      sendsByClimb.set(key, [send]);
-    }
-  }
-  const isSent = (save: ClimbLaterSave) =>
-    sendsByClimb
-      .get(shownKey(save.boardType, save.climbUuid))
-      ?.some((send) =>
-        isClimbLaterSentBy(save, { status: send.status, climbedAt: send.climbed_at, createdAt: send.created_at }),
-      );
-  const read: LocalClimbLater = { saves: [], sent: [] };
-  for (const save of held) {
-    (isSent(save) ? read.sent : read.saves).push(save);
-  }
-  return read;
+  const sentClimbs = new Set(sent.map((tick) => shownKey(tick.board_type, tick.climb_uuid)));
+  return saves.map((save) => ({ ...save, isSent: sentClimbs.has(shownKey(save.boardType, save.climbUuid)) }));
 }

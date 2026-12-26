@@ -27,7 +27,6 @@ export type ClimbLaterShelfClimb = {
   uuid: string;
   name: string;
   frames: string;
-  mirrored: boolean;
   gradeLabel: string | null;
   gradeColor?: string;
   /** The angle it was saved at, when the wall is at another one now. */
@@ -77,7 +76,7 @@ const ClimbLaterCard = memo(function ClimbLaterCard({
       layoutId={board.layoutId}
       sizeId={board.sizeId}
       setIds={board.setIds}
-      mirrored={climb.mirrored}
+      mirrored={false}
       gradeLabel={climb.gradeLabel}
       gradeColor={climb.gradeColor}
       detail={savedAt ?? undefined}
@@ -142,11 +141,11 @@ const SeeAllCard = memo(function SeeAllCard({ count, onPress }: { count: number;
 });
 
 export type ClimbLaterShelfViewProps = {
-  /** The cards, newest save first. */
+  /** The cards, newest save first. No sent climbs. */
   climbs: readonly ClimbLaterShelfClimb[];
-  /** Every saved climb that fits the board. */
+  /** Every saved climb that fits the board and is not sent. */
   fitCount: number;
-  /** Every saved climb on any board. Past the cards shown, the last tile leads to them. */
+  /** The whole list, sent climbs and other boards' included. Past the cards shown, the last tile leads to them. */
   savedCount: number;
   board: ClimbLaterShelfBoard;
   onOpen: (position: number) => void;
@@ -155,7 +154,7 @@ export type ClimbLaterShelfViewProps = {
   Thumbnail: ClimbArtThumbnail;
 };
 
-/** "Climb later" above the Climbs list: the climber's own saves that fit the board in front of them. */
+/** "Climb later" above the Climbs list: the climber's own unsent saves that fit the board in front of them. */
 export const ClimbLaterShelfView = memo(function ClimbLaterShelfView({
   climbs,
   fitCount,

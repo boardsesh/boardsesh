@@ -1,21 +1,15 @@
 import { useSyncExternalStore } from 'react';
 
-/**
- * Where Clear list stands, for the account signed in.
- *
- * - `running`: from the confirm to the last answer. Undo does nothing meanwhile.
- * - `unfinished`: it ran and could not make sure that nothing comes back. The
- *   list keeps its ⋯, also with nothing on it, so it can be cleared again.
- */
-export type ClimbLaterClearState = 'idle' | 'running' | 'unfinished';
+// Whether climbs are being taken off the list all at once, by Clear list or Remove
+// sent climbs: from the confirm until the list has been read again.
 
-let clearState: ClimbLaterClearState = 'idle';
+let isClearing = false;
 const listeners = new Set<() => void>();
 
-export const getClimbLaterClearState = (): ClimbLaterClearState => clearState;
+const isClimbLaterClearing = (): boolean => isClearing;
 
-export function setClimbLaterClearState(next: ClimbLaterClearState): void {
-  clearState = next;
+export function setClimbLaterClearing(next: boolean): void {
+  isClearing = next;
   listeners.forEach((listener) => listener());
 }
 
@@ -24,6 +18,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function useClimbLaterClearState(): ClimbLaterClearState {
-  return useSyncExternalStore(subscribe, getClimbLaterClearState, getClimbLaterClearState);
+export function useIsClimbLaterClearing(): boolean {
+  return useSyncExternalStore(subscribe, isClimbLaterClearing, isClimbLaterClearing);
 }

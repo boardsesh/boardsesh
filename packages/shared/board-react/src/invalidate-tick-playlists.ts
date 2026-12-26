@@ -7,7 +7,7 @@ const tickPlaylists: readonly SmartPlaylistType[] = [
   'RECOMMENDED_HIDDEN_GEMS',
   'RECOMMENDED_FRESH',
   'PROJECTS',
-  // A send takes a climb off, and deleting that send puts it back (#6002).
+  // Its climbs stay when sent, but it can be filtered and sorted by the logbook (#6002).
   'CLIMB_LATER',
 ];
 

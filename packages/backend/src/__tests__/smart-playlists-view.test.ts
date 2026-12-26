@@ -457,7 +457,7 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
       expect(result.climbs.map((climb) => climb.uuid)).toEqual(NATURAL[type]);
       expect(result.totalCount).toBe(NATURAL[type].length);
       expect(result.meta.climbCount).toBe(NATURAL[type].length);
-      expect(result).not.toHaveProperty('unfilteredCount');
+      expect(result.unfilteredCount ?? null).toBeNull();
     });
 
     it('recommendations discover unlogged climbs while attempts remain in Projects', async () => {
@@ -513,13 +513,13 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
         expect(paged.collected, type).toEqual(['k-4', 'k-2', 'k-5', 'k-6']);
         expect(paged.totalCount).toBe(4);
       }
-      // Tied attempt totals, five-star dates and like dates: Kilter before
-      // Tension, then the climb, so z-tie comes before t-1.
+      // Tied totals and dates: Kilter before Tension, then the climb, so z-tie comes before t-1.
+      const tieOwner = makeCtx({ isAuthenticated: true, userId: BOARD_TIE_OWNER });
       for (const type of SMART_TYPES) {
-        const acrossBoards = await pageThrough({ type, userId: BOARD_TIE_OWNER }, 1);
+        const acrossBoards = await pageThrough({ type, userId: BOARD_TIE_OWNER }, 1, tieOwner);
         expect(acrossBoards.collected, type).toEqual(['k-2', 'z-tie', 't-1']);
         expect(acrossBoards.totalCount, type).toBe(3);
-        const viewed = await pageThrough({ type, userId: BOARD_TIE_OWNER, view: { sortBy: 'position' } }, 1);
+        const viewed = await pageThrough({ type, userId: BOARD_TIE_OWNER, view: { sortBy: 'position' } }, 1, tieOwner);
         expect(viewed.collected, type).toEqual(acrossBoards.collected);
       }
     });

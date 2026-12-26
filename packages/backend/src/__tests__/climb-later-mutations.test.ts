@@ -133,7 +133,8 @@ describe('the writes a test build queued', () => {
     const [row] = (await db.execute(sql`
       SELECT min(extract(epoch FROM created_at) * 1000) AS saved FROM user_favorites WHERE user_id = ${OWNER}
     `)) as unknown as Array<{ saved: string }>;
-    expect(Number(row?.saved)).toBeGreaterThanOrEqual(before - 1);
+    // A minute, because the database has a clock of its own.
+    expect(Number(row?.saved)).toBeGreaterThan(before - 60_000);
   });
 
   it('take a climb off whenever it was saved', async () => {

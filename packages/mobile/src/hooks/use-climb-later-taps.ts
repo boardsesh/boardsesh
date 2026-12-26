@@ -62,9 +62,8 @@ function isSavedToastUp({ boardType, climbUuid }: ClimbLaterTarget): boolean {
 
 /**
  * Climb later taps that say what happened in a toast: "See list" after a save,
- * Undo after a removal, and the reason when one is lost. A full list is known
- * once the save is sent, which can be hours later: that reason is a toast where
- * one can be seen by then, and a dialog where it cannot. The same object until
+ * Undo after a removal, and the reason when one is lost: a toast where one can be
+ * seen by then, and a dialog where it cannot. The same object until
  * the language changes. It reads no save, so its owner never renders for one.
  */
 export function useClimbLaterTaps(): ClimbLaterTaps {
@@ -132,7 +131,6 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       const toast = takeBookmarkToast();
       const onFailure = sayWhy('save', climbName);
       const tap = toggleClimbLater(target, source, (reason) => {
-        // Also hours later, when a full list refuses a save that was queued.
         toast?.giveBack();
         onFailure(reason);
       });

@@ -108,6 +108,7 @@ import {
 import { classifySqliteLockError } from '../db/lock-errors';
 import { runGuardedPullWrite, runPullWrite } from './pull-write';
 import { writePullDocuments } from './document-writer';
+import { applyCompositeTombstone } from './composite-tombstone';
 export { toSqliteValue } from './document-writer';
 import {
   ensureHoldIndex,
@@ -1464,12 +1465,8 @@ async function processDeletions(
                 );
                 continue;
               }
-              const whereClause = pkColumns.map((col) => `${col} = ?`).join(' AND ');
-              const deleteResult = await transaction.runAsync(
-                `DELETE FROM ${deletion.tableName} WHERE ${whereClause}${guardClause}`,
-                [...recordIdParts, ...guardParams],
-              );
-              rowsDeleted = deleteResult?.changes ?? 0;
+              const key = { keyParts: recordIdParts, keyColumns: pkColumns, guardClause, guardParams };
+              rowsDeleted = await applyCompositeTombstone(transaction, deletion, key);
               // A stats or grade row hangs off a climb, and the server deletes them
               // ahead of it, so the climb is normally still here to say which board
               // this was. Without it a deleted wall climb with one ascent would

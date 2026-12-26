@@ -83,12 +83,13 @@ export type ClimbsListPosition = {
   isAtTop: () => boolean;
 };
 
-const readHasSaves = () => climbLaterStore.getSaves().length > 0;
+/** Whether any saved climb is still to be sent: the shelf shows only those. */
+const readHasUnsent = () => climbLaterStore.getCount() > climbLaterStore.getSentCount();
 
 /** The phone knows there is nothing to put on the shelf. */
 function hasNothingToShow(): boolean {
   const status = climbLaterStore.getStatus();
-  return status === 'unsupported' || (status === 'ready' && !readHasSaves());
+  return status === 'unsupported' || (status === 'ready' && !readHasUnsent());
 }
 
 /** One climber on one board, whatever its angle. */
@@ -135,7 +136,7 @@ export function useClimbsClimbLater(
     climbLaterStore.getStatus,
   );
   // Only whether there are any, so a save does not render the Climbs screen again.
-  const hasSaves = useSyncExternalStore(climbLaterStore.subscribe, readHasSaves, readHasSaves);
+  const hasUnsent = useSyncExternalStore(climbLaterStore.subscribe, readHasUnsent, readHasUnsent);
   const boardKey = userId && board ? boardKeyOf(userId, board) : null;
   // Another angle is another list, with other grades, and its cards open there.
   const scope = boardKey && board ? `${boardKey}|${board.angle}` : null;
@@ -147,7 +148,7 @@ export function useClimbsClimbLater(
     userId,
     // Once it is due, even when it comes too late for this visit: the next one
     // has the answer at hand.
-    enabled: !hidden && storeStatus === 'ready' && hasSaves && current !== null && current.turn !== null,
+    enabled: !hidden && storeStatus === 'ready' && hasUnsent && current !== null && current.turn !== null,
   });
   const totalCount = fitting?.totalCount ?? 0;
 
@@ -225,7 +226,7 @@ export function useClimbsClimbLater(
   );
 
   const isWaiting = current?.status === 'waiting';
-  const nothingToShow = failed || storeStatus === 'unsupported' || (storeStatus === 'ready' && !hasSaves);
+  const nothingToShow = failed || storeStatus === 'unsupported' || (storeStatus === 'ready' && !hasUnsent);
   // Before paint again: with the climbs already cached, the shelf is there from
   // the first frame.
   useLayoutEffect(() => {
@@ -277,11 +278,11 @@ export function useClimbsClimbLater(
   const visible = isUp && name === '' && fitting !== null && fitting.climbs.length > 0;
 
   const isViewerKnown = isGymViewerResolved(authLoading, isAuthenticated, userId ?? undefined);
-  const mayHaveSaves = storeStatus === 'loading' || (storeStatus === 'ready' && hasSaves);
+  const mayHaveUnsent = storeStatus === 'loading' || (storeStatus === 'ready' && hasUnsent);
   const isHeld = boardKey !== null && !released.current.has(boardKey);
   // `current` is null for the moment before the first judgement: the first-connect
   // card must not mount, and spend a launch, in that moment.
-  const mayTurnUp = isHeld && !hidden && mayHaveSaves && (current === null || isWaiting);
+  const mayTurnUp = isHeld && !hidden && mayHaveUnsent && (current === null || isWaiting);
   const pending = !visible && (mayTurnUp || isUp || (!!board && !isViewerKnown && !isOffline));
 
   const onSeen = useCallback(() => {

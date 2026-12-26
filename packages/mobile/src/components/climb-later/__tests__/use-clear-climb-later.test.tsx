@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
+//
+// What Clear list and Remove sent climbs ask and say. What they do to the server
+// and the phone: `lib/climb-later/__tests__/climb-later-clear.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
-import { climbLaterStore, type ClimbLaterSave } from '@boardsesh/climb-actions';
+import type { ClimbLaterClearScope } from '@boardsesh/shared-schema';
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   showToast: vi.fn(),
+  plan: vi.fn(),
   clear: vi.fn(),
 }));
 vi.mock('react-i18next', () => ({
@@ -16,109 +20,161 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => mocks.confirm }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
-vi.mock('../../../lib/climb-later/climb-later-session', () => ({ clearClimbLater: mocks.clear }));
+vi.mock('../../../lib/climb-later/climb-later-clear', () => ({
+  planClimbLaterClear: mocks.plan,
+  clearClimbLater: mocks.clear,
+}));
 
 import { useClearClimbLater } from '../use-clear-climb-later';
 
-const WORDS = 'library.smart.climbLater.clear';
-
-const save = (climbUuid: string, canonicalUuid?: string): ClimbLaterSave => ({
-  boardType: 'kilter',
-  climbUuid,
-  angle: 40,
-  isMirror: false,
-  savedAt: '2026-12-01T10:00:00.000Z',
-  canonicalUuid,
+const CLEAR = 'library.smart.climbLater.clear';
+const REMOVE_SENT = 'library.smart.climbLater.removeSent';
+/** As the server counted them when the confirm opened. */
+const planOf = (climbCount: number, sentCount: number) => ({
+  climbCount,
+  sentCount,
+  savedBefore: '2026-12-01T10:00:00.000Z',
+  session: {},
 });
 
-const OPEN = [save('one'), save('two'), save('three')];
-
-/** `sent` is null when this phone cannot say. */
-async function pressClear(open: ClimbLaterSave[], sent: ClimbLaterSave[] | null) {
-  climbLaterStore.replaceAll(open, climbLaterStore.getWriteStamp(), sent ?? undefined);
+async function choose(scope: ClimbLaterClearScope) {
   const { result } = renderHook(() => useClearClimbLater());
-  await act(async () => result.current());
+  await act(async () => result.current(scope));
 }
 
 beforeEach(() => {
   mocks.confirm.mockReset().mockResolvedValue(true);
   mocks.showToast.mockReset();
-  mocks.clear.mockReset().mockResolvedValue('cleared');
+  mocks.plan.mockReset().mockResolvedValue(planOf(30, 4));
+  mocks.clear.mockReset().mockResolvedValue(30);
   onlineManager.setOnline(true);
 });
-afterEach(() => {
-  climbLaterStore.reset();
-  onlineManager.setOnline(true);
+afterEach(() => onlineManager.setOnline(true));
+
+describe('the confirm', () => {
+  it('of Clear list says how many climbs go, and how many of them are sent', async () => {
+    await choose('ALL');
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: `${CLEAR}.title(30)`,
+        message: `${CLEAR}.messageWithSent(4)`,
+        confirmLabel: `${CLEAR}.action`,
+        destructive: true,
+      }),
+    );
+  });
+
+  it('of Clear list names no sent climbs when there are none', async () => {
+    mocks.plan.mockResolvedValue(planOf(3, 0));
+    await choose('ALL');
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: `${CLEAR}.title(3)`, message: `${CLEAR}.message` }),
+    );
+  });
+
+  it('of Remove sent climbs counts only those', async () => {
+    await choose('SENT');
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: `${REMOVE_SENT}.title(4)`,
+        message: `${CLEAR}.message`,
+        confirmLabel: `${REMOVE_SENT}.action`,
+        destructive: true,
+      }),
+    );
+  });
 });
 
-describe('Clear list', () => {
-  it('asks with the number of climbs, then clears and says so', async () => {
-    await pressClear(OPEN, []);
-    expect(mocks.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: `${WORDS}.title(3)`, message: `${WORDS}.message`, destructive: true }),
-    );
-    expect(mocks.clear).toHaveBeenCalledOnce();
-    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${WORDS}.done`, 'success');
+describe('a confirmed clear', () => {
+  it.each(['ALL', 'SENT'] as const)('takes off what was counted (%s), and says how many really went', async (scope) => {
+    // One was taken off on another phone while the confirm was open.
+    mocks.clear.mockResolvedValue(3);
+    const plan = planOf(30, 4);
+    mocks.plan.mockResolvedValue(plan);
+    await choose(scope);
+    expect(mocks.clear).toHaveBeenCalledExactlyOnceWith(plan, scope);
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.done(3)`, 'success');
   });
 
-  it('names the climbs sent since, so its number adds up on a list that looks empty', async () => {
-    await pressClear([], [save('one'), save('two'), save('three'), save('four')]);
-    expect(mocks.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: `${WORDS}.title(4)`, message: `${WORDS}.messageWithSent(4)` }),
-    );
+  it('says there was nothing left when another phone was first', async () => {
+    mocks.clear.mockResolvedValue(0);
+    await choose('ALL');
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.nothing`, 'info');
   });
 
-  it('counts a climb once when it is saved under two ids, and calls none of them sent', async () => {
-    await pressClear([save('one'), save('one-old', 'one')], []);
-    expect(mocks.confirm).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: `${WORDS}.title(1)`, message: `${WORDS}.message` }),
-    );
-    await pressClear([save('two')], [save('one'), save('one-old', 'one')]);
-    expect(mocks.confirm).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: `${WORDS}.title(2)`, message: `${WORDS}.messageWithSent(1)` }),
-    );
-  });
-
-  it('counts what the list shows when the phone cannot say, and names no number at none', async () => {
-    await pressClear([save('one'), save('two')], null);
-    expect(mocks.confirm).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: `${WORDS}.title(2)`, message: `${WORDS}.message` }),
-    );
-    await pressClear([], null);
-    expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: `${WORDS}.titleUnknown` }));
-  });
-
-  it('never says the list is empty when a save may come back, and says nothing to another account', async () => {
-    mocks.clear.mockResolvedValue('unfinished');
-    await pressClear(OPEN, []);
-    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${WORDS}.unfinished`, 'error');
-    mocks.showToast.mockReset();
-    mocks.clear.mockResolvedValue('abandoned');
-    await pressClear(OPEN, []);
+  it('says nothing to another account', async () => {
+    mocks.clear.mockResolvedValue(null);
+    await choose('ALL');
     expect(mocks.showToast).not.toHaveBeenCalled();
   });
+});
 
-  it('does nothing when the climber backs out', async () => {
+describe('nothing is taken off', () => {
+  afterEach(() => expect(mocks.clear).not.toHaveBeenCalled());
+
+  it('when the climber backs out', async () => {
     mocks.confirm.mockResolvedValue(false);
-    await pressClear(OPEN, []);
-    expect(mocks.clear).not.toHaveBeenCalled();
+    await choose('ALL');
     expect(mocks.showToast).not.toHaveBeenCalled();
   });
 
-  it('says it needs a connection before asking, with no signal', async () => {
-    onlineManager.setOnline(false);
-    await pressClear(OPEN, []);
+  it('and nothing is asked when the server counts none', async () => {
+    mocks.plan.mockResolvedValue(planOf(3, 0));
+    await choose('SENT');
     expect(mocks.confirm).not.toHaveBeenCalled();
-    expect(mocks.clear).not.toHaveBeenCalled();
-    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${WORDS}.needsConnection`, 'error');
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.nothing`, 'info');
   });
 
-  it('says the same when the signal goes while clearing, and something else when the server says no', async () => {
-    mocks.clear.mockRejectedValue(new TypeError('Network request failed'));
-    await pressClear(OPEN, []);
-    expect(mocks.showToast).toHaveBeenLastCalledWith(`${WORDS}.needsConnection`, 'error');
-    mocks.clear.mockRejectedValue(new Error('Internal server error'));
-    await pressClear(OPEN, []);
-    expect(mocks.showToast).toHaveBeenLastCalledWith(`${WORDS}.failed`, 'error');
+  it('and nothing is asked while saves of this phone are still on their way', async () => {
+    mocks.plan.mockResolvedValue('syncing');
+    await choose('ALL');
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.syncing`, 'error');
   });
+
+  it('and nothing is asked when the account changed while counting', async () => {
+    mocks.plan.mockResolvedValue(null);
+    await choose('ALL');
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+
+  it('with no signal, which it says before counting', async () => {
+    onlineManager.setOnline(false);
+    await choose('ALL');
+    expect(mocks.plan).not.toHaveBeenCalled();
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.needsConnection`, 'error');
+  });
+
+  it('when the server cannot count them', async () => {
+    mocks.plan.mockRejectedValue(new Error('Cannot query field "climbLaterClearPreview" on type "Query".'));
+    await choose('SENT');
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.failed`, 'error');
+  });
+});
+
+it('says it needs a connection when the signal goes while clearing, and something else when the server says no', async () => {
+  mocks.clear.mockRejectedValue(new TypeError('Network request failed'));
+  await choose('ALL');
+  expect(mocks.showToast).toHaveBeenLastCalledWith(`${CLEAR}.needsConnection`, 'error');
+  mocks.clear.mockRejectedValue(new Error('Internal server error'));
+  await choose('ALL');
+  expect(mocks.showToast).toHaveBeenLastCalledWith(`${CLEAR}.failed`, 'error');
+});
+
+it('opens one confirm for two taps, and another once the first is done', async () => {
+  let count: (plan: unknown) => void = () => undefined;
+  mocks.plan.mockReturnValueOnce(new Promise((resolve) => (count = resolve)));
+  mocks.confirm.mockResolvedValue(false);
+  const { result } = renderHook(() => useClearClimbLater());
+  act(() => {
+    result.current('ALL');
+    result.current('SENT');
+  });
+  await act(async () => count(planOf(30, 4)));
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+  await act(async () => result.current('SENT'));
+  expect(mocks.confirm).toHaveBeenCalledTimes(2);
 });

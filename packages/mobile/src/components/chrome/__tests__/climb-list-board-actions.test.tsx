@@ -452,7 +452,7 @@ describe('the Climb later row', () => {
   it('is hidden until the list is known, and counts nothing while it is empty', () => {
     const { queryByText, getByRole } = render(<ClimbListBoardActions onOpenHistory={vi.fn()} />);
     expect(queryByText(/climbLater/)).toBeNull();
-    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp(), [save('sent-since')]));
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
     expect(getByRole('button', { name: 'common:climbLater.title' })).toBeTruthy();
   });
 

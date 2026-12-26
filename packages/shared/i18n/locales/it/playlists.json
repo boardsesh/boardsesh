@@ -204,28 +204,32 @@
         "description": "I blocchi che hai salvato per tornarci.",
         "empty": {
           "title": "Niente salvato per dopo",
-          "supporting": "Salva un blocco da un video della beta o dalla ripetizione di qualcuno. Resta qui finché non lo chiudi tu.",
-          "sentTitle": "Hai chiuso tutti i blocchi che avevi salvato",
-          "sentSupporting": "Se elimini una ripetizione, il suo blocco torna qui.",
-          "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono",
-          "unfinishedTitle": "La tua lista potrebbe non essere ancora vuota"
+          "supporting": "Salva un blocco da un video della beta o dalla ripetizione di qualcuno. Resta qui finché non lo togli.",
+          "notOnPhoneTitle": "I blocchi salvati non sono su questo telefono"
         },
         "notOnPhone_one": "1 blocco salvato non è su questo telefono. Scarica il suo pannello per vederlo offline.",
         "notOnPhone_other": "{{count}} blocchi salvati non sono su questo telefono. Scarica i loro pannelli per vederli offline.",
         "savedAt": "Salvato a {{angle}}°",
+        "sent": "Chiuso",
+        "removeSent": {
+          "action": "Togli i blocchi chiusi",
+          "title_one": "Togliere da “Scala più tardi” il blocco che hai chiuso?",
+          "title_other": "Togliere da “Scala più tardi” i {{count}} blocchi che hai chiuso?"
+        },
         "clear": {
           "action": "Svuota lista",
           "title_one": "Togliere il tuo blocco da “Scala più tardi”?",
           "title_other": "Togliere tutti i {{count}} blocchi da “Scala più tardi”?",
-          "titleUnknown": "Togliere tutti i blocchi da “Scala più tardi”?",
-          "message": "I tuoi mi piace e il tuo diario restano.",
-          "messageWithSent_one": "Ce n’è 1 che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
-          "messageWithSent_other": "Ce ne sono {{count}} che hai già chiuso. I tuoi mi piace e il tuo diario restano.",
-          "done": "“Scala più tardi” è di nuovo vuota",
-          "needsConnection": "Per svuotare la lista serve la connessione.",
-          "failed": "La lista non è stata svuotata.",
-          "running": "Svuoto la lista…",
-          "unfinished": "Potrebbero tornare blocchi che erano ancora in fase di sincronizzazione. Svuota di nuovo la lista per toglierli."
+          "message": "Non si può annullare. Il tuo diario resta.",
+          "messageWithSent_one": "Ce n’è 1 che hai già chiuso. Non si può annullare. Il tuo diario resta.",
+          "messageWithSent_other": "Ce ne sono {{count}} che hai già chiuso. Non si può annullare. Il tuo diario resta.",
+          "done_one": "1 blocco tolto da “Scala più tardi”",
+          "done_other": "{{count}} blocchi tolti da “Scala più tardi”",
+          "nothing": "Non c’era niente da togliere.",
+          "needsConnection": "Per togliere più blocchi insieme serve la connessione.",
+          "failed": "I blocchi non sono stati tolti. Riprova.",
+          "running": "Tolgo i blocchi…",
+          "syncing": "Alcuni dei tuoi blocchi si stanno ancora sincronizzando. Riprova tra un momento."
         }
       },
       "crowdFavorites": {

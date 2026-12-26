@@ -157,7 +157,7 @@ vi.mock('../../../src/components/climb-actions/use-delete-climb-action', () => (
 }));
 
 // Where a tap goes, and what it can say.
-vi.mock('../../../src/hooks/climb-later-offline-writes', () => ({}));
+vi.mock('../../../src/hooks/favorite-offline-writes', () => ({}));
 vi.mock('../../../src/hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 vi.mock('../../../src/offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
 vi.mock('../../../src/lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));

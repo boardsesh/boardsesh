@@ -64,7 +64,7 @@ export {
   smartPlaylistGeometryKey,
 } from './use-smart-playlist';
 export {
-  emptySmartList,
+  removeClimbsFromSmartList,
   removeClimbFromSmartList,
   restoreClimbToSmartList,
   smartListKeyPrefix,

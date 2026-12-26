@@ -131,7 +131,6 @@ describe('clearUserData', () => {
       'climb-1',
       40,
     ]);
-    await db.runAsync(`INSERT INTO user_climb_later (board_type, climb_uuid, saved_at) VALUES ('kilter', 'x', 'now')`);
     await db.runAsync(`INSERT INTO user_follows (following_id) VALUES (?)`, ['user-2']);
     await db.runAsync(`INSERT INTO setter_follows (setter_username) VALUES (?)`, ['setter-x']);
     await db.runAsync(`INSERT INTO playlist_follows (playlist_uuid) VALUES (?)`, ['pl-9']);
@@ -178,7 +177,6 @@ describe('clearUserData', () => {
     expect(await countRows('playlists')).toBe(0);
     expect(await countRows('playlist_climbs')).toBe(0);
     expect(await countRows('user_favorites')).toBe(0);
-    expect(await countRows('user_climb_later')).toBe(0);
     expect(await countRows('user_follows')).toBe(0);
     expect(await countRows('setter_follows')).toBe(0);
     expect(await countRows('playlist_follows')).toBe(0);

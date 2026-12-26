@@ -204,28 +204,32 @@
         "description": "Les blocs que tu as gardés pour y revenir.",
         "empty": {
           "title": "Rien de gardé pour plus tard",
-          "supporting": "Garde un bloc depuis une vidéo de beta ou la croix de quelqu'un. Il reste ici jusqu'à ce que tu l'enchaînes.",
-          "sentTitle": "Tu as enchaîné tous les blocs que tu avais gardés",
-          "sentSupporting": "Supprime une croix et son bloc revient ici.",
-          "notOnPhoneTitle": "Tes blocs gardés ne sont pas sur ce téléphone",
-          "unfinishedTitle": "Ta liste n'est peut-être pas encore vide"
+          "supporting": "Garde un bloc depuis une vidéo de beta ou la croix de quelqu'un. Il reste ici jusqu'à ce que tu le retires.",
+          "notOnPhoneTitle": "Tes blocs gardés ne sont pas sur ce téléphone"
         },
         "notOnPhone_one": "1 bloc gardé n'est pas sur ce téléphone. Télécharge sa board pour le voir hors ligne.",
         "notOnPhone_other": "{{count}} blocs gardés ne sont pas sur ce téléphone. Télécharge leurs boards pour les voir hors ligne.",
         "savedAt": "Gardé à {{angle}}°",
+        "sent": "Enchaîné",
+        "removeSent": {
+          "action": "Retirer les blocs enchaînés",
+          "title_one": "Retirer de « À grimper plus tard » le bloc que tu as enchaîné ?",
+          "title_other": "Retirer de « À grimper plus tard » les {{count}} blocs que tu as enchaînés ?"
+        },
         "clear": {
           "action": "Vider la liste",
           "title_one": "Retirer ton bloc de « À grimper plus tard » ?",
           "title_other": "Retirer les {{count}} blocs de « À grimper plus tard » ?",
-          "titleUnknown": "Retirer tous les blocs de « À grimper plus tard » ?",
-          "message": "Tes j'aime et ton carnet restent.",
-          "messageWithSent_one": "Dont 1 que tu as enchaîné depuis. Tes j'aime et ton carnet restent.",
-          "messageWithSent_other": "Dont {{count}} que tu as enchaînés depuis. Tes j'aime et ton carnet restent.",
-          "done": "« À grimper plus tard » est de nouveau vide",
-          "needsConnection": "Il faut une connexion pour vider la liste.",
-          "failed": "La liste n'a pas été vidée.",
-          "running": "On vide ta liste…",
-          "unfinished": "Des blocs encore en cours de synchronisation peuvent revenir. Vide à nouveau la liste pour les retirer."
+          "message": "C'est définitif. Ton carnet reste.",
+          "messageWithSent_one": "Dont 1 que tu as enchaîné. C'est définitif. Ton carnet reste.",
+          "messageWithSent_other": "Dont {{count}} que tu as enchaînés. C'est définitif. Ton carnet reste.",
+          "done_one": "1 bloc retiré de « À grimper plus tard »",
+          "done_other": "{{count}} blocs retirés de « À grimper plus tard »",
+          "nothing": "Il n'y avait rien à retirer.",
+          "needsConnection": "Il faut une connexion pour retirer plusieurs blocs d'un coup.",
+          "failed": "Les blocs n'ont pas été retirés. Réessaie.",
+          "running": "On retire les blocs…",
+          "syncing": "Certains de tes blocs sont encore en cours de synchronisation. Réessaie dans un instant."
         }
       },
       "crowdFavorites": {

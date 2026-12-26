@@ -15,7 +15,7 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbsClimbLater } from '../../hooks/climbs/use-climbs-climb-later';
 import {
   FITTING_CLIMB_LATER_VIEW,
-  asSavedOnBoard,
+  unsentAsSaved,
   type FittingClimbLater,
 } from '../../hooks/climbs/use-fitting-climb-later';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
@@ -81,7 +81,6 @@ export const ClimbsClimbLaterShelf = memo(function ClimbsClimbLaterShelf({
           uuid: climb.uuid,
           name: climb.name,
           frames: climb.frames,
-          mirrored: climb.mirrored ?? false,
           gradeLabel: grade.label || null,
           gradeColor: grade.color,
           savedAngle: savedAngle === angle ? null : savedAngle,
@@ -114,7 +113,7 @@ export const ClimbsClimbLaterShelf = memo(function ClimbsClimbLaterShelf({
         { signal },
       );
       return {
-        climbs: asSavedOnBoard(toQueueClimbs(smartPlaylist.climbs), board),
+        climbs: unsentAsSaved(toQueueClimbs(smartPlaylist.climbs), board),
         hasMore: smartPlaylist.hasMore,
         totalCount: smartPlaylist.totalCount,
       };

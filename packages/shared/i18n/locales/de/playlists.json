@@ -204,28 +204,32 @@
         "description": "Boulder, zu denen du zurückkommen willst.",
         "empty": {
           "title": "Nichts für später gespeichert",
-          "supporting": "Speichere einen Boulder aus einem Beta-Video oder einer fremden Begehung. Er bleibt hier, bis du ihn toppst.",
-          "sentTitle": "Du hast alle gespeicherten Boulder getoppt",
-          "sentSupporting": "Löschst du eine Begehung, kommt ihr Boulder zurück.",
-          "notOnPhoneTitle": "Deine gespeicherten Boulder sind nicht auf diesem Handy",
-          "unfinishedTitle": "Deine Liste ist vielleicht noch nicht leer"
+          "supporting": "Speichere einen Boulder aus einem Beta-Video oder einer fremden Begehung. Er bleibt hier, bis du ihn entfernst.",
+          "notOnPhoneTitle": "Deine gespeicherten Boulder sind nicht auf diesem Handy"
         },
         "notOnPhone_one": "1 gespeicherter Boulder ist nicht auf diesem Handy. Lade sein Board herunter, dann siehst du ihn auch ohne Netz.",
         "notOnPhone_other": "{{count}} gespeicherte Boulder sind nicht auf diesem Handy. Lade ihre Boards herunter, dann siehst du sie auch ohne Netz.",
         "savedAt": "Gespeichert bei {{angle}}°",
+        "sent": "Getoppt",
+        "removeSent": {
+          "action": "Getoppte Boulder entfernen",
+          "title_one": "Den Boulder, den du getoppt hast, aus „Später klettern“ entfernen?",
+          "title_other": "Die {{count}} Boulder, die du getoppt hast, aus „Später klettern“ entfernen?"
+        },
         "clear": {
           "action": "Liste leeren",
           "title_one": "Deinen Boulder aus „Später klettern“ entfernen?",
           "title_other": "Alle {{count}} Boulder aus „Später klettern“ entfernen?",
-          "titleUnknown": "Alle Boulder aus „Später klettern“ entfernen?",
-          "message": "Deine Likes und dein Routenbuch bleiben.",
-          "messageWithSent_one": "Dabei ist 1, den du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
-          "messageWithSent_other": "Dabei sind {{count}}, die du schon getoppt hast. Deine Likes und dein Routenbuch bleiben.",
-          "done": "„Später klettern“ ist wieder leer",
-          "needsConnection": "Zum Leeren der Liste brauchst du Netz.",
-          "failed": "Die Liste wurde nicht geleert.",
-          "running": "Liste wird geleert…",
-          "unfinished": "Boulder, die noch synchronisiert wurden, können zurückkommen. Leere die Liste noch einmal, um sie zu entfernen."
+          "message": "Das lässt sich nicht rückgängig machen. Dein Routenbuch bleibt.",
+          "messageWithSent_one": "Dabei ist 1, den du schon getoppt hast. Das lässt sich nicht rückgängig machen. Dein Routenbuch bleibt.",
+          "messageWithSent_other": "Dabei sind {{count}}, die du schon getoppt hast. Das lässt sich nicht rückgängig machen. Dein Routenbuch bleibt.",
+          "done_one": "1 Boulder aus „Später klettern“ entfernt",
+          "done_other": "{{count}} Boulder aus „Später klettern“ entfernt",
+          "nothing": "Es gab nichts zu entfernen.",
+          "needsConnection": "Um mehrere Boulder auf einmal zu entfernen, brauchst du Netz.",
+          "failed": "Die Boulder wurden nicht entfernt. Versuch es noch einmal.",
+          "running": "Boulder werden entfernt…",
+          "syncing": "Einige deiner Boulder werden noch synchronisiert. Versuch es gleich noch einmal."
         }
       },
       "crowdFavorites": {

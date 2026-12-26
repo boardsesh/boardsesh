@@ -98,7 +98,7 @@ function makeMutation(overrides: Partial<PendingMutation> = {}): PendingMutation
   };
 }
 
-const mockDb = {} as OfflineDatabase;
+const mockDb = { runAsync: async () => ({ changes: 0 }) } as unknown as OfflineDatabase;
 
 function createMockQueryClient() {
   return {
@@ -208,7 +208,6 @@ describe('drainMutationQueue', () => {
       tableName: 'board_climbs',
       operation: 'create',
       idempotencyKey: 'climb:update:operation',
-      mutationId: expect.any(Number),
       entityKey: 'climb:spray:climb-uuid',
       status,
     });
@@ -597,16 +596,19 @@ describe('drainMutationQueue', () => {
       return { invalidateQueries: vi.fn<QueryInvalidator['invalidateQueries']>() };
     }
 
+    const favoriteKeys = [
+      ['searchClimbs'],
+      ['infiniteSearchClimbs'],
+      ['searchClimbsCount'],
+      ['favoriteStatus'],
+      ['localTicks', 'climbLater'],
+      ['smartPlaylist', 'CLIMB_LATER'],
+      ['smartPlaylist', 'LIKED_CLIMBS'],
+      ['mySmartPlaylistCounts'],
+    ];
     function expectFavoriteBatch(queryClient: ReturnType<typeof recordingQueryClient>, staleOnly = false) {
       expect(queryClient.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual(
-        [
-          ['searchClimbs'],
-          ['infiniteSearchClimbs'],
-          ['searchClimbsCount'],
-          ['favoriteStatus'],
-          ['smartPlaylist', 'LIKED_CLIMBS'],
-          ['mySmartPlaylistCounts'],
-        ].map((queryKey) => (staleOnly ? { queryKey, refetchType: 'none' } : { queryKey })),
+        favoriteKeys.map((queryKey) => (staleOnly ? { queryKey, refetchType: 'none' } : { queryKey })),
       );
     }
 
@@ -653,7 +655,7 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(filters).toHaveLength(23);
+      expect(filters).toHaveLength(24);
       expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
       expect(heads).toContain('favoriteStatus');
@@ -695,11 +697,11 @@ describe('drainMutationQueue', () => {
 
         const heads = queryClient.invalidateQueries.mock.calls.map(([filters]) => filters.queryKey[0]);
         // The first favorite cannot supply tick-only keys: removing invalidation
-        // from any outcome branch must lose localTicks and fail this guard.
-        expect(heads).toContain('localTicks');
+        // from any outcome branch must lose the logbook and fail this guard.
+        expect(heads).toContain('logbook');
         expect(heads).toContain('favoriteStatus');
         const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
-        expect(keys).toHaveLength(20);
+        expect(keys).toHaveLength(21);
         expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);
@@ -746,7 +748,7 @@ describe('drainMutationQueue', () => {
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'favoriteStatus')).toHaveLength(1);
         // A retry recorded before the throwing sleep also reaches the UI.
-        expect(heads.includes('localTicks')).toBe(failureLocation === 'sleep');
+        expect(heads.includes('logbook')).toBe(failureLocation === 'sleep');
         expect(mockMarkCompleted).toHaveBeenCalledTimes(1);
         expect(isDraining()).toBe(false);
       },
@@ -789,13 +791,10 @@ describe('drainMutationQueue', () => {
 
       await drainMutationQueue(mockDb, queryClient, mockGraphqlFetch, ONLINE);
 
+      const [first, ...others] = favoriteKeys;
       expect(queryClient.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
-        { queryKey: ['searchClimbs'] },
-        { queryKey: ['infiniteSearchClimbs'], refetchType: 'none' },
-        { queryKey: ['searchClimbsCount'], refetchType: 'none' },
-        { queryKey: ['favoriteStatus'], refetchType: 'none' },
-        { queryKey: ['smartPlaylist', 'LIKED_CLIMBS'], refetchType: 'none' },
-        { queryKey: ['mySmartPlaylistCounts'], refetchType: 'none' },
+        { queryKey: first },
+        ...others.map((queryKey) => ({ queryKey, refetchType: 'none' })),
       ]);
     });
 
@@ -819,7 +818,7 @@ describe('drainMutationQueue', () => {
       await expect(drainMutationQueue(mockDb, queryClient, mockGraphqlFetch, ONLINE)).rejects.toThrow(failure);
       await Promise.all(nestedDrains);
 
-      expect(drainingSnapshots).toEqual(Array.from({ length: 6 }, () => true));
+      expect(drainingSnapshots).toEqual(favoriteKeys.map(() => true));
       expectFavoriteBatch(queryClient);
       expect(mockPeekPending).toHaveBeenCalledTimes(2);
       expect(mockMarkCompleted).toHaveBeenCalledTimes(1);

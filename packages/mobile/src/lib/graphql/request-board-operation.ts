@@ -18,9 +18,8 @@ function rejectsSelection(error: unknown, selection: string): boolean {
  * for the whole list after every tick.
  */
 function noteSavedTick({ input }: SaveTickMutationVariables): void {
-  const now = new Date().toISOString();
   try {
-    climbLaterStore.noteTick(input, { status: input.status, climbedAt: input.climbedAt ?? now, createdAt: now });
+    climbLaterStore.noteTick(input, input);
   } catch (error) {
     // The server has the tick. Failing here would tell the climber it was lost.
     reportHandledError(error, { tags: { source: 'climb-later', kind: 'note-tick' } });

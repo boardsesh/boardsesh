@@ -123,7 +123,7 @@ beforeEach(() => {
     };
   });
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } });
-  climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp(), []);
+  climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
 });
 afterEach(() => climbLaterStore.reset());
 

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { spacing } from '../../theme/tokens';
-import type { ClimbLaterClearState } from '../../lib/climb-later/climb-later-clear-state';
 import type { PlaylistDetailEmptyState } from '../playlist/playlist-detail-types';
 import { Text } from '../Text';
 
@@ -22,48 +21,33 @@ export function ClimbLaterNotOnPhoneNote({ count }: { count: number }) {
   return <Note>{t('library.smart.climbLater.notOnPhone', { count })}</Note>;
 }
 
-/** Above the rows that Clear list is about to take off. */
+/** Above the rows while Clear list or Remove sent climbs takes some off. */
 export function ClimbLaterClearingNote() {
   const { t } = useTranslation('playlists');
   return <Note>{t('library.smart.climbLater.clear.running')}</Note>;
 }
 
 /**
- * What the list says with no climbs in it: it is being cleared, a clear did not
- * finish, the phone has no copy of them, every one was sent, or nothing is saved,
- * which says where a climb to save comes from.
+ * What the list says with no climbs in it: they are being taken off, the phone has
+ * no copy of them, or nothing is saved, which says where a climb to save comes from.
  */
 export function useClimbLaterEmptyState({
   notOnPhoneCount,
-  holdsSentClimbs,
-  clearState = 'idle',
+  isClearing = false,
 }: {
   notOnPhoneCount: number;
-  holdsSentClimbs: boolean;
-  clearState?: ClimbLaterClearState;
+  isClearing?: boolean;
 }): PlaylistDetailEmptyState {
   const { t } = useTranslation('playlists');
   return useMemo(() => {
     const words = () => {
-      if (clearState === 'running') {
+      if (isClearing) {
         return { title: t('library.smart.climbLater.clear.running') };
       }
-      if (clearState === 'unfinished') {
-        return {
-          title: t('library.smart.climbLater.empty.unfinishedTitle'),
-          supporting: t('library.smart.climbLater.clear.unfinished'),
-        };
-      }
-      if (notOnPhoneCount > 0) {
-        return {
-          title: t('library.smart.climbLater.empty.notOnPhoneTitle'),
-          supporting: t('library.smart.climbLater.notOnPhone', { count: notOnPhoneCount }),
-        };
-      }
-      return holdsSentClimbs
+      return notOnPhoneCount > 0
         ? {
-            title: t('library.smart.climbLater.empty.sentTitle'),
-            supporting: t('library.smart.climbLater.empty.sentSupporting'),
+            title: t('library.smart.climbLater.empty.notOnPhoneTitle'),
+            supporting: t('library.smart.climbLater.notOnPhone', { count: notOnPhoneCount }),
           }
         : {
             title: t('library.smart.climbLater.empty.title'),
@@ -71,7 +55,7 @@ export function useClimbLaterEmptyState({
           };
     };
     return { icon: 'save', ...words(), supportingOnGlass: true };
-  }, [notOnPhoneCount, holdsSentClimbs, clearState, t]);
+  }, [notOnPhoneCount, isClearing, t]);
 }
 
 const styles = StyleSheet.create({
