@@ -5,6 +5,7 @@ import { onlineManager } from '@tanstack/react-query';
 import type { LogbookImportOffer } from '@boardsesh/graphql/operations';
 import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
+import { wasLaunchPromptShown } from '../../lib/launch-prompts';
 import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { hasSeenOnboarding } from '../../lib/onboarding/onboarding-storage';
 import { wasFirstBoardPickerShownThisLaunch } from '../../lib/onboarding/first-board-picker-session';
@@ -123,7 +124,7 @@ function LogbookImportOfferDecider() {
       offline: !onlineManager.isOnline(),
       offerReadSnoozed: isLogbookOfferSnoozedFor(userId),
       onTabs: onTabsRef.current,
-      otherScreenThisLaunch: otherScreenSeen,
+      otherScreenThisLaunch: otherScreenSeen || wasLaunchPromptShown('climbLaterIntro'),
     });
 
     const settle = (settled: 'shown' | 'none') => {

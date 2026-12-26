@@ -75,6 +75,7 @@ import { ImportInviteGates } from '../../integrations/ImportInviteGates';
 import { resetMoonBoardImportInviteSessionForTests } from '../../integrations/MoonBoardImportInviteGate';
 import { resetLogbookImportOfferGateForTests } from '../LogbookImportOfferGate';
 import { resetLogbookOfferSessionForTests } from '../../../lib/logbook-import/logbook-offer-session';
+import { noteLaunchPrompt, resetLaunchPromptsForTests } from '../../../lib/launch-prompts';
 import { resetFirstBoardPickerSessionForTests } from '../../../lib/onboarding/first-board-picker-session';
 
 const OFFER_PAGE = { pathname: '/onboarding', params: { step: 'logbook' } };
@@ -105,6 +106,7 @@ beforeEach(() => {
   resetLogbookOfferSessionForTests();
   resetMoonBoardImportInviteSessionForTests();
   resetFirstBoardPickerSessionForTests();
+  resetLaunchPromptsForTests();
   mockStorage.clear();
   resetAllSettings();
   pushMock.mockClear();
@@ -173,6 +175,14 @@ describe('LogbookImportOfferGate', () => {
       </QueryClientProvider>,
     );
     await settle();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('waits a launch when the Climb later introduction came first', async () => {
+    noteLaunchPrompt('climbLaterIntro');
+    renderGates();
+    await settle();
+    expect(requestMock).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
   });
 

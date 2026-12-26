@@ -1505,6 +1505,19 @@
       "show": "显示“稍后攀爬”",
       "showDescription": "每天一次，当你保存的线路适合你的训练板时显示。"
     },
+    "intro": {
+      "title": "收藏现已改为“稍后攀爬”",
+      "titleNoFavorites": "爱心现在变成了书签",
+      "bookmark": "爱心现在变成了书签，位置和用法都不变。",
+      "bookmarkNoFavorites": "点按书签，即可将线路保存到“稍后攀爬”。",
+      "allThere": "你收藏过的线路都在清单里。",
+      "allThereCount_one": "你收藏的那条线路已在清单里。",
+      "allThereCount_other": "你收藏的 {{count}} 条线路都在清单里。",
+      "sentStay": "已完攀的线路会留在清单里并标为“已完攀”，直到你将其移除。",
+      "likedClimbs": "“喜欢的线路”现在显示你给了五星的线路。",
+      "onlyYou": "只有你能看到自己的清单。",
+      "seeList": "查看清单"
+    },
     "errors": {
       "failed": "保存失败，请重试。",
       "notRemoved": "移除失败，线路仍在清单中。请重试。"

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLIMB_LATER_EVENTS,
+  climbLaterIntroResolved,
+  climbLaterIntroShown,
   climbLaterShelfShown,
   climbLaterShelfTapped,
   climbLaterToggled,
@@ -31,6 +33,23 @@ describe('the Climb later shelf', () => {
     expect(climbLaterShelfTapped({ target: 'hide', position: null }).properties).toEqual({
       target: 'hide',
       position: null,
+    });
+  });
+});
+
+describe('the introduction to Climb later', () => {
+  it('says what number it gave, and what came of it', () => {
+    expect(climbLaterIntroShown({ favorites: 'counted', climbs: 23 })).toEqual({
+      name: 'Climb Later Intro Shown',
+      properties: { favorites: 'counted', climbs: 23 },
+    });
+    expect(climbLaterIntroShown({ favorites: 'unknown', climbs: null }).properties).toEqual({
+      favorites: 'unknown',
+      climbs: null,
+    });
+    expect(climbLaterIntroResolved('see_list')).toEqual({
+      name: 'Climb Later Intro Resolved',
+      properties: { choice: 'see_list' },
     });
   });
 });

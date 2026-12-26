@@ -1533,6 +1533,19 @@
       "show": "„Später klettern“ anzeigen",
       "showDescription": "Einmal am Tag, wenn ein gespeicherter Boulder auf dein Board passt."
     },
+    "intro": {
+      "title": "Deine Favoriten sind jetzt „Später klettern“",
+      "titleNoFavorites": "Das Herz ist jetzt ein Lesezeichen",
+      "bookmark": "Das Herz ist jetzt ein Lesezeichen. Gleicher Platz, gleiche Bedienung.",
+      "bookmarkNoFavorites": "Tipp darauf, um einen Boulder in „Später klettern“ zu speichern.",
+      "allThere": "Alle deine Favoriten sind in deiner Liste.",
+      "allThereCount_one": "Dein Favorit ist in deiner Liste.",
+      "allThereCount_other": "Deine {{count}} Favoriten sind in deiner Liste.",
+      "sentStay": "Getoppte Boulder bleiben, mit „Getoppt“ markiert, bis du sie rausnimmst.",
+      "likedClimbs": "„Gelikte Boulder“ zeigt jetzt die Boulder, denen du fünf Sterne gegeben hast.",
+      "onlyYou": "Nur du siehst deine Liste.",
+      "seeList": "Liste ansehen"
+    },
     "errors": {
       "failed": "Nicht gespeichert. Versuch es noch mal.",
       "notRemoved": "Noch gespeichert. Versuch es noch mal."

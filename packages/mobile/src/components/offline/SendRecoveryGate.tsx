@@ -1,6 +1,7 @@
 import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { useEffect, useRef } from 'react';
+import { wasLaunchPromptShown } from '../../lib/launch-prompts';
 import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { router, useSegments } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -143,7 +144,8 @@ export function SendRecoveryGate() {
           onboardingSeen,
           recoveredCount,
         });
-        if (decision !== 'show') {
+        // On top of the Climb later introduction it would be lost: the note stays for the next launch.
+        if (decision !== 'show' || wasLaunchPromptShown('climbLaterIntro')) {
           return;
         }
 

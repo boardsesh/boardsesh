@@ -358,3 +358,46 @@ The day is used up when half the shelf has been on screen with Climbs in front, 
 **The climbs** come from `smartPlaylist(type: CLIMB_LATER)` with `onlyActiveBoard` and `hideCompleted`, through the query, cache and offline read of the list itself. That filter looks at sends at the wall's angle only, so the shelf leaves out climbs sent at any other by itself (`unsentAsSaved`). When a page holds nothing else it reads the next one, up to five (`FITTING_CLIMB_LATER_PAGE_LIMIT`). Past those the shelf stays away. They open at the wall's angle; "saved at 40°" shows when that angle is another one. That line wraps at large text and is never cut. Every card keeps room for the longest one, worked out before anything is drawn (`saved-line-height.ts`). With nothing saved, or once hidden, nothing is read. The last tile, **See all**, counts the saves on every board, sent ones included, and shows when there are more than the cards.
 
 **With the other prompts.** The gym's "New here?" shelf can show with it, underneath ([gym picks](gym-picks.md#on-climbs)). The first-connect card and the tips wait for both, and for the moment in which either may still turn up: up to 600 ms with rows on screen, 2 seconds without, with or without a signal. That happens once per board. After they were let through, a later look for the shelf can bring it up, but does not take them away first.
+
+## The introduction
+
+Favorites became Climb later, and the heart became a bookmark. Climbers who had favorites under that name are told once, on a sheet with "See your list" as its way forward.
+
+| Part | Where |
+| --- | --- |
+| Who is told, when the sheet may open and what it can say, pure | `packages/mobile/src/lib/climb-later/climb-later-intro-rule.ts` |
+| Which accounts are done with it on this phone | `packages/mobile/src/lib/climb-later/climb-later-intro-state.ts` |
+| Whether this account is told, and waiting for a quiet moment | `use-climb-later-intro-owed.ts` and `use-climb-later-intro-turn.ts` in `packages/mobile/src/hooks` |
+| Whether the number can be given | `packages/mobile/src/lib/climb-later/climb-later-count-settled.ts` |
+| What this launch has already shown | `packages/mobile/src/lib/launch-prompts.ts` |
+| The sheet | `ClimbLaterIntroGate.tsx`, `ClimbLaterIntroPrompt.tsx`, `ClimbLaterIntroSheet.tsx` and `ClimbLaterIntroView.tsx` in `packages/mobile/src/components/climb-later` |
+| How high it opens, and the heading's line break | `use-climb-later-intro-size.ts` in the same folder |
+
+**Who.** An account made before `CLIMB_LATER_INTRO_ACCOUNTS_BEFORE` is told, once on each phone. A later one never is. Both dates are the server's, so the phone's clock does not matter. The account's date comes with the profile. Without it, on a launch with no signal, the sheet waits. The date has to be the day the change reaches the stores: [release day moves it](../operations/mobile-store-release.md#climb-later-introduction-date).
+
+| Climber | Sees it |
+| --- | --- |
+| Older account | Yes, once on each phone |
+| Older account that signs in later, or on a new phone | Yes, once there |
+| Older account after deleting the app and installing it again | Once more, unless the phone restored the app's data |
+| Newer account | No |
+| Browser app, screenshot mode, integration smoke | No |
+
+The phone keeps one entry per account: seen, or the date it was found too new by. When release day moves that date, a "too new" account is looked at again. An account that is done costs a launch one read of the phone's storage.
+
+**When.** It waits for the launch, the flags, the privacy question, the last queue and the "bring your logbook" verdict. Then a tab's first page has to stay still for 2.5 seconds with no sheet, dialog, keyboard, live session or open player. The Record tab does not count as quiet. It leaves the launch alone when a link or a notification opened the app or arrived since, or when another prompt came first. After it, most other prompts wait for the next launch. The testers' PR prompt comes up at every launch, so it waits for the introduction. It stays away in the launch that showed it, and comes up in one where the introduction gave up. A new launch prompt has to join `launch-prompts.ts`.
+
+**What it says.** The number of climbs is the list's own (`climbLaterStore.getCount`): sent climbs count, and a climb with duplicates or saved at several angles counts once. It is only given when it will not change by itself. On the first launch after the update the phone still has hearts the server never had, and counts a duplicate twice, until the favorites have been pulled again ([on the phone](#on-the-phone)). So a list from SQLite has to wait for a pull of this launch, and a list from the server does not. If the number is not certain after three quiet moments, or there is no signal, the sheet says "Every climb you favorited is on your list" without one. It never says zero. A climber whose list is empty for certain gets "The heart is now a bookmark", because the heart is gone for them too. One line says that Liked Climbs now shows the climbs they gave five stars. Its name in each language has to match the list's (`climb-later-intro-words.test.ts`). The line on who can see the list is only in the version without favorites, to keep the other one short.
+
+**An empty list that is not certain** gets no sheet in that launch. The climber's favorites can all be from another phone, and the version for somebody without any does not say where favorites went. After those three quiet moments the introduction gives up until the next launch, and is still owed. A climber who never has a signal is asked nothing more in between.
+
+**How high.** The sheet opens as high as its text, on a phone, an iPad's card and an open iPhone Duo alike. Longer text, from a larger text size, opens at the large height (90%) and scrolls. It then stays there until the window or the text changes size. On iOS the text is measured and the height set from it. Expo's own fitting would give the sheet a size before iOS has put it up, and one that iOS refused would then count as seen. Android does the fitting itself. The top bar has no visible title, only a spoken one, because the heading says the same. The catalogs join the list's name in the heading with no-break spaces, which are taken out again when the name is wider than the sheet.
+
+**Seen** is written when the sheet is on screen, or when one of its buttons is tapped. If the app closes before that, it comes back at the next launch. A sheet that has not come up after 4 seconds is taken down and does not count. It is tried once more, and after that at the next launch.
+
+Known limits:
+
+- The number can be higher than the list by climbs the server hides, such as those on a spray wall that turned private, just as the tile's can.
+- React Native does not say when an `Alert.alert` is open. `useConfirm` and `useChoose` are counted (`lib/open-dialogs.ts`), direct alerts are not. On iOS an alert has a window of its own above the app (`RCTAlertController.mm`), so the introduction most likely opens underneath, counts as seen, and is there when the alert closes. On Android it can open over the alert. This is read from the source, not seen on a device.
+- The Chinese translation dialog does not check whether the introduction came first. A climber who switches to Chinese right after it gets both in one launch.
+- The invitation sheet is only offered in an account's first 24 hours. An account made on the last day before the date can lose one launch of that to the introduction.

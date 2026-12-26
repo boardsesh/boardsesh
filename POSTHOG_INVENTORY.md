@@ -757,7 +757,7 @@ before) filters the climb list to it on the active board. `LIKED_CLIMBS` in olde
 
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
-| `Smart Playlist Opened` | `type` (`CLIMB_LATER`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
+| `Smart Playlist Opened` | `type` (`CLIMB_LATER`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video` / `intro`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
 
 Reading it:
 
@@ -778,6 +778,8 @@ A climb a climber saves to come back to. Mobile only, in
 | `Climb Later Toggled` | `action` (`added` / `removed`), `source` (`player` / `climb_menu` / `video` / `session` / `logbook` / `feed` / `list` / `shelf` / `home`: the screen the button was on) | `src/lib/climb-later/climb-later-session.ts`, the one function every save button calls | Once per tap |
 | `Climb Later Shelf Shown` | `climbs` (how many saved climbs fit the board, on the shelf or past it) | `src/hooks/climbs/use-climbs-climb-later.ts` | Once per showing, when half the shelf is on screen: at most once a day per account and phone |
 | `Climb Later Shelf Tapped` | `target` (`climb` / `hide`), `position` (the card's 0-based place; null for `hide`) | `src/components/climbs/ClimbsClimbLaterShelf.tsx` (`climb`), `use-climbs-climb-later.ts` (`hide`) | Once per tap |
+| `Climb Later Intro Shown` | `favorites` (`counted` / `unknown` / `none`: what the sheet could say of the climber's list; `unknown` when it had not loaded or this launch had not pulled the favorites yet), `climbs` (the number on the sheet; null unless `counted`) | `src/components/climb-later/ClimbLaterIntroPrompt.tsx` | Once per account and phone, to accounts made before favorites became Climb later |
+| `Climb Later Intro Resolved` | `choice` (`see_list` / `closed` / `replaced`: another sheet or a sign-out took it down) | Same | Once per Shown. None when the app was closed with the sheet up |
 
 - Sent when the button flips, not when the server has the save. An offline tap counts, and so does a
   write that fails later.

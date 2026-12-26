@@ -37,6 +37,8 @@ const IDLE_STATUS: SyncStatus = {
 };
 
 let currentStatus: SyncStatus = IDLE_STATUS;
+/** Not in the status: nothing on screen follows it, and it changes once. */
+let isUserDataPulled = false;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -68,6 +70,10 @@ export function setSyncProgress(progress: SyncProgress): void {
   noteDownloadActivity(progress);
   const reachedIdle = progress.phase === 'idle';
   const completed = reachedIdle && !progress.failed && !progress.interrupted;
+  // Board data starts, or the cycle ends well, only once every user table is in.
+  if (currentStatus.progress?.phase === 'user_data' && (progress.phase === 'board_data' || completed)) {
+    isUserDataPulled = true;
+  }
   currentStatus = {
     progress,
     isSyncing: !reachedIdle,
@@ -76,6 +82,14 @@ export function setSyncProgress(progress: SyncProgress): void {
     scopeCompletionRevision: currentStatus.scopeCompletionRevision,
   };
   emit();
+}
+
+/**
+ * Whether this app run has pulled the climber's own tables (logbook, favorites,
+ * playlists) to the end. True before the boards that come after them are done.
+ */
+export function wasUserDataPulled(): boolean {
+  return isUserDataPulled;
 }
 
 /** Refresh persisted bootstrap facts after one scope reaches a coherent outcome. */
@@ -108,6 +122,7 @@ export function notifyScopeDownloadComplete(info: ScopeDownloadCompleteInfo): vo
  */
 export function resetSyncStatus(): void {
   resetDownloadActivity();
+  isUserDataPulled = false;
   currentStatus = IDLE_STATUS;
   emit();
 }

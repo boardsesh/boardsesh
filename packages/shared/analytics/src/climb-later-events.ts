@@ -1,6 +1,7 @@
 // Climb later, the list a climber keeps of climbs to come back to (#6002). Mobile only, fired by the one
-// function every save button runs through (packages/mobile/src/lib/climb-later/climb-later-session.ts) and
-// by the shelf on Climbs (packages/mobile/src/hooks/climbs/use-climbs-climb-later.ts).
+// function every save button runs through (packages/mobile/src/lib/climb-later/climb-later-session.ts), by
+// the shelf on Climbs (packages/mobile/src/hooks/climbs/use-climbs-climb-later.ts) and by the one-time
+// introduction (packages/mobile/src/components/climb-later/ClimbLaterIntroPrompt.tsx).
 //
 // Kept out of SHARED_EVENTS: www has no save button. `source` says which screen earned the save. Nothing
 // here names a climb, a board or a climber.
@@ -14,6 +15,10 @@ export const CLIMB_LATER_EVENTS = {
   // A climb on the shelf was opened, or the shelf was hidden for good. Its See all is `Smart Playlist Opened`
   // with `source: 'climbs_shelf'`.
   ShelfTapped: 'Climb Later Shelf Tapped',
+  // The one-time "Favorites are now Climb later" sheet is on screen. Once per account and phone.
+  IntroShown: 'Climb Later Intro Shown',
+  // What came of it. Exactly once for each Shown, unless the app is closed with the sheet still up.
+  IntroResolved: 'Climb Later Intro Resolved',
 } as const;
 
 export type ClimbLaterEventName = (typeof CLIMB_LATER_EVENTS)[keyof typeof CLIMB_LATER_EVENTS];
@@ -61,4 +66,26 @@ export function climbLaterShelfTapped({ target, position }: ClimbLaterShelfTappe
   properties: { target: 'climb' | 'hide'; position: number | null };
 } {
   return { name: CLIMB_LATER_EVENTS.ShelfTapped, properties: { target, position } };
+}
+
+/** `climbs`: the number on the sheet. Null when it gave none, and `favorites` says why. */
+export type ClimbLaterIntroShownProps =
+  | { favorites: 'counted'; climbs: number }
+  | { favorites: 'unknown' | 'none'; climbs: null };
+
+export function climbLaterIntroShown({ favorites, climbs }: ClimbLaterIntroShownProps): {
+  name: typeof CLIMB_LATER_EVENTS.IntroShown;
+  properties: { favorites: ClimbLaterIntroShownProps['favorites']; climbs: number | null };
+} {
+  return { name: CLIMB_LATER_EVENTS.IntroShown, properties: { favorites, climbs } };
+}
+
+/** `replaced`: something else took the screen, or the climber signed out, before they answered. */
+export type ClimbLaterIntroChoice = 'see_list' | 'closed' | 'replaced';
+
+export function climbLaterIntroResolved(choice: ClimbLaterIntroChoice): {
+  name: typeof CLIMB_LATER_EVENTS.IntroResolved;
+  properties: { choice: ClimbLaterIntroChoice };
+} {
+  return { name: CLIMB_LATER_EVENTS.IntroResolved, properties: { choice } };
 }

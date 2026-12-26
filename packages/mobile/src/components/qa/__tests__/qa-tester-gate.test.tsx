@@ -9,7 +9,7 @@ vi.mock('../../../lib/schedule-idle-task', () => ({
 
 vi.mock('../../../lib/consent-hooks', () => ({ useConsentSettled: () => true }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 
 const pushMock = vi.hoisted(() => vi.fn());
 const segmentsCtrl = vi.hoisted(() => ({ segments: ['(tabs)', 'climbs'] as string[] }));
@@ -26,7 +26,11 @@ const trackMock = vi.hoisted(() => vi.fn());
 const reportHandledErrorMock = vi.hoisted(() => vi.fn());
 const settingsStore = vi.hoisted(() => ({ values: {} as Record<string, boolean | string | null> }));
 const setSettingMock = vi.hoisted(() => vi.fn());
-const profileCtrl = vi.hoisted(() => ({ id: 'user-a' as string | undefined, isTester: true as boolean | undefined }));
+const profileCtrl = vi.hoisted(() => ({
+  id: 'user-a' as string | undefined,
+  isTester: true as boolean | undefined,
+  createdAt: undefined as string | undefined,
+}));
 const surfingCtrl = vi.hoisted(() => ({ surfingBuild: true, ready: true }));
 const updatesCtrl = vi.hoisted(() => ({ updateId: 'bundle-a' as string | null }));
 const launchCtrl = vi.hoisted(() => ({ ready: true }));
@@ -46,7 +50,7 @@ vi.mock('expo-updates', () => ({
 // timer dance; the idle scheduler postpones it past the first frame.
 vi.mock('../../../lib/onboarding/onboarding-storage', () => ({ hasSeenOnboarding: hasSeenOnboardingMock }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useProfile: () => ({ data: profileCtrl.id ? { id: profileCtrl.id, isTester: profileCtrl.isTester } : undefined }),
+  useProfile: () => ({ data: profileCtrl.id ? { ...profileCtrl } : undefined }),
 }));
 vi.mock('../../../lib/ota-branch-surfing-state', () => ({
   useOtaBranchSurfingState: () => surfingCtrl,
@@ -76,6 +80,12 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlagsResolved: () => flagsCtrl.resolved,
 }));
 
+import {
+  giveUpClimbLaterIntroForLaunch,
+  markClimbLaterIntroSeen,
+  resetClimbLaterIntroStateForTests,
+} from '../../../lib/climb-later/climb-later-intro-state';
+import { noteLaunchPrompt, resetLaunchPromptsForTests } from '../../../lib/launch-prompts';
 import { QaTesterGate, resetQaGateSessionForTests } from '../QaTesterGate';
 
 function branchList(...prNumbers: number[]) {
@@ -88,6 +98,9 @@ function branchList(...prNumbers: number[]) {
 
 beforeEach(() => {
   resetQaGateSessionForTests();
+  resetLaunchPromptsForTests();
+  resetClimbLaterIntroStateForTests({ getString: () => undefined, set: () => {} });
+  profileCtrl.createdAt = undefined;
   pushMock.mockClear();
   trackMock.mockClear();
   setSettingMock.mockClear();
@@ -129,6 +142,43 @@ describe('QaTesterGate on production', () => {
       }),
     );
     expect(trackMock).toHaveBeenCalledWith('QA Preview Prompted', { count: 2 });
+  });
+
+  it('lets the Climb later introduction go first, once', async () => {
+    profileCtrl.createdAt = '2025-01-01T00:00:00.000Z';
+    render(<QaTesterGate />);
+    await act(async () => {});
+    markClimbLaterIntroSeen('user-a');
+    noteLaunchPrompt('climbLaterIntro');
+    resetQaGateSessionForTests();
+    render(<QaTesterGate />);
+    await act(async () => {});
+    expect(pushMock).not.toHaveBeenCalled();
+    resetQaGateSessionForTests();
+    resetLaunchPromptsForTests();
+    render(<QaTesterGate />);
+    await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
+  });
+
+  it('is on in the same launch when the introduction gives up, and only once', async () => {
+    profileCtrl.createdAt = '2025-01-01T00:00:00.000Z';
+    render(<QaTesterGate />);
+    await act(async () => {});
+    expect(pushMock).not.toHaveBeenCalled();
+    await act(async () => giveUpClimbLaterIntroForLaunch('user-a'));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
+    await act(async () => giveUpClimbLaterIntroForLaunch('user-a'));
+    expect(pushMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet for the launch once the introduction has been seen', async () => {
+    profileCtrl.createdAt = '2025-01-01T00:00:00.000Z';
+    render(<QaTesterGate />);
+    await act(async () => {
+      noteLaunchPrompt('climbLaterIntro');
+      markClimbLaterIntroSeen('user-a');
+    });
+    expect(listPrBranchesMock).not.toHaveBeenCalled();
   });
 
   it('stays quiet when nothing is published', async () => {
