@@ -870,6 +870,14 @@
       "unreadable_other": "{{count}} 个视频无法读取。",
       "repeats_one": "{{count}} 个视频之前已导入。",
       "repeats_other": "{{count}} 个视频之前已导入。"
+    },
+    "entry": {
+      "match": "按你记录的线路自动匹配",
+      "pick": "为每个视频选择线路",
+      "offline": "不在这台手机上的视频需要联网",
+      "waiting": "标记为尝试或完攀",
+      "more": "导入更多视频",
+      "saved_other": "本次攀爬活动已保存 {{count}} 个视频"
     }
   }
 }

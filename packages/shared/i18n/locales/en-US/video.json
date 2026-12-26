@@ -870,6 +870,15 @@
       "unreadable_other": "{{count}} videos can’t be read.",
       "repeats_one": "{{count}} video was already here.",
       "repeats_other": "{{count}} videos were already here."
+    },
+    "entry": {
+      "match": "Match them to the climbs you logged",
+      "pick": "Pick the climb for each one",
+      "offline": "Videos that aren’t on this phone need a connection",
+      "waiting": "Label them as attempts or sends",
+      "more": "Import more videos",
+      "saved_one": "{{count}} video saved from this session",
+      "saved_other": "{{count}} videos saved from this session"
     }
   }
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importJob, retryImport, startImport, stopImport, type Intake, type IntakeProgress } from '../import-job';
+import { retryImport, startImport, stopImport } from '../import-job';
+import { importJob, type Intake, type IntakeProgress } from '../import-job-state';
 
 const phone = vi.hoisted(() => ({
   look: vi.fn(),

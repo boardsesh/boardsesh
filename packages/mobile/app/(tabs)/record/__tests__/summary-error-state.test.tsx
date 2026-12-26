@@ -52,11 +52,18 @@ vi.mock('expo-router', () => ({
   useRouter: () => router,
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-vi.mock('../../../../src/lib/graphql/hooks', () => ({ useSessionSummary: () => hook.result }));
+vi.mock('../../../../src/lib/graphql/hooks', () => ({
+  useSessionSummary: () => hook.result,
+  useProfile: () => ({ data: null }),
+}));
 vi.mock('../../../../src/lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
 // Has its own render suite (src/components/offline/__tests__).
 vi.mock('../../../../src/components/offline/PostSessionOfflineNudge', () => ({
   PostSessionOfflineNudge: () => null,
+}));
+// Has its own suite (src/components/attempts/__tests__). Here only its tap matters.
+vi.mock('../../../../src/components/attempts/SessionVideos', () => ({
+  SessionVideos: ({ onOpen }: { onOpen?: () => void }) => createElement('button', { onClick: onOpen }, 'videos'),
 }));
 // Stub the integration summary actions so the real integrations lib (which
 // pulls in the native health-workouts/reanimated modules) isn't loaded in the
@@ -290,6 +297,23 @@ describe('SessionSummaryScreen settled error/empty state', () => {
 
     expect(storeReview.maybeRequestSessionStoreReview).toHaveBeenCalledOnce();
     expect(storeReview.maybeRequestSessionStoreReview).toHaveBeenCalledWith(refetchedSummary);
+  });
+
+  it('never asks for a store review over the videos the climber just opened', async () => {
+    vi.useFakeTimers();
+    routeParams.current = { sessionId: 'session-1', reviewCandidate: '1' };
+    setSummary({
+      data: { sessionId: 'session-1', totalSends: 3, totalAttempts: 0, gradeDistribution: [], participants: [] },
+    });
+
+    const { getByText } = render(<SessionSummaryScreen />);
+    await act(async () => {});
+    fireEvent.click(getByText('videos'));
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(storeReview.maybeRequestSessionStoreReview).not.toHaveBeenCalled();
   });
 
   it('does not request store review without the post-end route flag', async () => {

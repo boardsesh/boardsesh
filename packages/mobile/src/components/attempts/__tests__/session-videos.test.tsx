@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ImportJob } from '../../../lib/attempts/import-job-state';
+import { SessionVideos } from '../SessionVideos';
+
+const { phone, open } = vi.hoisted(() => ({
+  open: vi.fn(),
+  phone: {
+    archive: null as { current: () => boolean; sessionVideos: () => Promise<unknown> } | null,
+    job: null as ImportJob | null,
+    offline: false,
+  },
+}));
+vi.mock('react-i18next', () => {
+  const words = { t: (key: string, args?: object) => [key, ...Object.values(args ?? {})].join(' ') };
+  return { useTranslation: () => words };
+});
+vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => phone.offline }));
+vi.mock('../../../lib/clock', () => ({ nowMs: () => 5000 }));
+vi.mock('../../../lib/attempts/use-archive', () => ({
+  useArchive: () => phone.archive,
+  useArchiveRevision: () => 0,
+}));
+vi.mock('../../../lib/attempts/import-job-state', () => ({
+  useImportJob: () => phone.job,
+  isImporting: (job: ImportJob | null) => !!job && job.phase !== 'done',
+}));
+vi.mock('../open-review', () => ({ openReview: open }));
+vi.mock('../use-import-text', () => ({ useImportText: () => ({ text: 'Importing 4 of 12' }) }));
+vi.mock('../SessionVideosView', () => ({
+  SessionVideosView: ({ title, detail, onPress }: { title: ReactNode; detail?: ReactNode; onPress: () => void }) => (
+    <button onClick={onPress}>
+      {title} | {detail}
+    </button>
+  ),
+}));
+
+const session = { id: 's1', startedAt: Date.UTC(2026, 11, 20, 18), endedAt: Date.UTC(2026, 11, 20, 20) };
+const props = { sessionId: 's1', startedAt: '2026-12-20T18:00:00Z', endedAt: '2026-12-20T20:00:00Z', hasLogs: true };
+const has = (waiting: number, saved: number) => {
+  phone.archive = { current: () => true, sessionVideos: vi.fn(async () => ({ waiting, saved })) };
+};
+const row = async () => (await screen.findByRole('button')).textContent;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(phone, { job: null, offline: false });
+  has(0, 0);
+});
+afterEach(cleanup);
+
+it('offers the import with this session, after telling the screen it is on', async () => {
+  const onOpen = vi.fn(() => expect(open).not.toHaveBeenCalled());
+  render(<SessionVideos {...props} onOpen={onOpen} />);
+  expect(await row()).toBe('attempts.import | bulk.entry.match');
+  fireEvent.click(screen.getByRole('button'));
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith(phone.archive, 'add', session);
+});
+
+it('says what an import can do here', async () => {
+  const { rerender } = render(<SessionVideos {...props} hasLogs={false} />);
+  expect(await row()).toContain('bulk.entry.pick');
+  phone.offline = true;
+  rerender(<SessionVideos {...props} hasLogs />);
+  expect(await row()).toContain('bulk.entry.offline');
+});
+
+it('comes back to videos that wait before it offers more, and still offers more once some are saved', async () => {
+  has(8, 3);
+  render(<SessionVideos {...props} />);
+  expect(await row()).toBe('bulk.resume 8 | bulk.entry.waiting');
+  fireEvent.click(screen.getByRole('button'));
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
+  cleanup();
+  has(0, 12);
+  render(<SessionVideos {...props} />);
+  expect(await row()).toBe('bulk.entry.more | bulk.entry.saved 12');
+  fireEvent.click(screen.getByRole('button'));
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'add', session);
+});
+
+it('shows a running import instead, and nothing at all without private videos', async () => {
+  phone.job = { phase: 'importing' } as ImportJob;
+  render(<SessionVideos {...props} />);
+  expect(await row()).toContain('Importing 4 of 12');
+  fireEvent.click(screen.getByRole('button'));
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
+  cleanup();
+  phone.archive = null;
+  render(<SessionVideos {...props} />);
+  await waitFor(() => expect(screen.queryByRole('button')).toBeNull());
+});
+
+it('runs a session without an end up to now', async () => {
+  render(<SessionVideos {...props} startedAt={null} endedAt={null} />);
+  await row();
+  expect(phone.archive?.sessionVideos).toHaveBeenCalledWith({ id: 's1', startedAt: null, endedAt: 5000 });
+});

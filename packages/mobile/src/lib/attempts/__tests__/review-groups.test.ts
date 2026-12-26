@@ -118,4 +118,18 @@ describe('piles in the list', () => {
       'x',
     ]);
   });
+
+  it('starts with the session the climber came from, also when later videos wait', () => {
+    const matches = new Map([['m', match(noon, { sessionId: 'session' })]]);
+    const readings = readClips([film('m', -300), film('a', 0), film('b', 200), film('x', null)], matches, new Map());
+    const order = (startedAt: number | null, endedAt: number | null) =>
+      groupReadings(readings, matches, () => noon, { id: 'session', startedAt, endedAt }).map(({ key, clips }) => {
+        expect(key).toBeTruthy();
+        return clips[0].clip.id;
+      });
+    // Its own log counts whatever the clock says, and so does warming up before the start.
+    expect(order(noon + 30 * minute, noon + 60 * minute)).toEqual(['m', 'a', 'b', 'x']);
+    expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'a', 'x']);
+    expect(order(null, null)).toEqual(['m', 'a', 'b', 'x']);
+  });
 });

@@ -14,7 +14,7 @@ const formatStoryGrade = (grade: string | null | undefined, board?: string | nul
   formatGrade(grade, 'v-grade', board);
 type SummaryStoryProps = Pick<
   ComponentProps<typeof SessionSummaryView>,
-  'summary' | 'workout' | 'pendingTicks' | 'offline' | 'initiallyExpandedStageId' | 'offlineNudge'
+  'summary' | 'workout' | 'pendingTicks' | 'offline' | 'initiallyExpandedStageId' | 'offlineNudge' | 'videos'
 > &
   Partial<StoryRenderControls>;
 export function SessionSummaryStory({ summary, onReady, onError = ignoreError, ...props }: SummaryStoryProps) {

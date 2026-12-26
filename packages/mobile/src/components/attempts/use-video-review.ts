@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { importJob, isImporting } from '../../lib/attempts/import-job';
+import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { acceptedReadings, groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
@@ -37,8 +37,8 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
   const { matches, outcomes, logs, loading, recent } = useReviewMatches(archive, clips, session);
   const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);
   const groups = useMemo(
-    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at),
-    [readings, matches, logs],
+    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
+    [readings, matches, logs, session],
   );
   /** As the list shows them, so the player and its strip go the same way. */
   const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);

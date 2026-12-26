@@ -316,7 +316,7 @@ describe('QueueProvider JOIN_SESSION SESSION_ENDED guard (#3087)', () => {
     const { sessionIds } = renderProvider();
 
     await waitFor(() => {
-      expect(toast.showToast).toHaveBeenCalledWith('mobile.toast.sessionEnded', 'success');
+      expect(toast.showToast.mock.calls.flat()).toContain('mobile.toast.sessionEnded');
     });
 
     // The session is cleared locally — the probe's sessionId settles to null.
@@ -348,6 +348,6 @@ describe('QueueProvider JOIN_SESSION SESSION_ENDED guard (#3087)', () => {
       );
     });
     expect(toast.showToast).toHaveBeenCalledWith('mobile.queue.syncError', 'error');
-    expect(toast.showToast).not.toHaveBeenCalledWith('mobile.toast.sessionEnded', 'success');
+    expect(toast.showToast.mock.calls.flat()).not.toContain('mobile.toast.sessionEnded');
   });
 });

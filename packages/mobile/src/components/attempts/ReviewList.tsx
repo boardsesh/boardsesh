@@ -72,7 +72,7 @@ export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onC
     let shown: string | null | undefined;
     for (const group of groups) {
       if (isDated && group.day !== shown) {
-        rows.push({ type: 'day', key: 'day ' + group.day, day: day(group.clips[0].clip.filmedMs) });
+        rows.push({ type: 'day', key: 'day ' + group.key, day: day(group.clips[0].clip.filmedMs) });
         shown = group.day;
       }
       rows.push({ type: 'group', key: 'group ' + group.key, group });

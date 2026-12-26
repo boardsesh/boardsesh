@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ImportJob, ImportSlot } from '../../../lib/attempts/import-job';
+import type { ImportJob, ImportSlot } from '../../../lib/attempts/import-job-state';
 import { useImportText } from '../use-import-text';
 
 vi.mock('react-i18next', () => ({

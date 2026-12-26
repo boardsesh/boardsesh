@@ -78,6 +78,16 @@ export function useArchiveSections(): MoreSection[] {
   if (projects.length > listed) {
     rows.push({ kind: 'button', key: 'more', label: t('settings.showMore'), onPress: () => setListed(listed + 20) });
   }
+  const waiting: MoreRow[] = inbox.count
+    ? [
+        {
+          kind: 'nav',
+          key: 'review',
+          label: t('bulk.resume', { number: inbox.count }),
+          onPress: () => openReview(archive, 'resume'),
+        },
+      ]
+    : [];
   const sections: MoreSection[] = [
     {
       key: 'archive',
@@ -87,9 +97,10 @@ export function useArchiveSections(): MoreSection[] {
         {
           kind: 'nav',
           key: 'import',
-          label: inbox.count ? t('bulk.resume', { number: inbox.count }) : t('attempts.import'),
-          onPress: () => openReview(archive, inbox.count ? 'resume' : 'add'),
+          label: t('attempts.import'),
+          onPress: () => openReview(archive, 'add'),
         },
+        ...waiting,
         { kind: 'value', key: 'count', label: t('storage.count'), value: String(total('count') + inbox.count) },
         {
           kind: 'value',

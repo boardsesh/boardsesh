@@ -870,6 +870,16 @@
       "unreadable_other": "{{count}} vidéos sont illisibles.",
       "repeats_one": "{{count}} vidéo était déjà là.",
       "repeats_other": "{{count}} vidéos étaient déjà là."
+    },
+    "entry": {
+      "match": "On les associe aux blocs que tu as notés",
+      "pick": "Choisis le bloc de chaque vidéo",
+      "offline": "Les vidéos absentes de ce téléphone ont besoin d’une connexion",
+      "waiting": "Indique essai ou enchaîné pour chacune",
+      "more": "Importer d’autres vidéos",
+      "saved_one": "{{count}} vidéo de cette session enregistrée",
+      "saved_many": "{{count}} vidéos de cette session enregistrées",
+      "saved_other": "{{count}} vidéos de cette session enregistrées"
     }
   }
 }

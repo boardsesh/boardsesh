@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import type { ReviewSession } from '../../lib/attempts/match-clips';
+import type { ReviewSession } from '../../lib/attempts/review-session';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 
 // In-memory launch intent. Neither deep links nor restored routes should open Photos.

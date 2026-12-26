@@ -95,9 +95,9 @@ vi.mock('@shopify/flash-list', () => ({
   },
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-uuid' }));
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('expo-router', () => ({ router: {}, useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries() {}, getQueryData() {} }) }));
 vi.mock('@boardsesh/play-view', () => ({ formatGrade: (grade: string) => grade, getGradeTextColor: () => '#fff' }));
 vi.mock('@boardsesh/analytics', () => ({ SHARED_EVENTS: { SessionLeft: 'Session Left' } }));
 
@@ -486,7 +486,7 @@ describe('InSessionView session exit (#3502)', () => {
       });
       expect(router.push).not.toHaveBeenCalled();
       expect(integrations.runSessionEndExports).not.toHaveBeenCalled();
-      expect(toast.showToast).toHaveBeenCalledWith('mobile.toast.leftSession', 'success');
+      expect(toast.showToast.mock.lastCall).toContain('mobile.toast.leftSession');
     });
 
     // Without a toast here the climber taps Leave, the spinner vanishes, and
@@ -499,7 +499,7 @@ describe('InSessionView session exit (#3502)', () => {
         sheet.onLeave?.();
       });
       expect(toast.showToast).toHaveBeenCalledWith('mobile.queue.actionFailed', 'error');
-      expect(toast.showToast).not.toHaveBeenCalledWith('mobile.toast.leftSession', 'success');
+      expect(toast.showToast.mock.calls.flat()).not.toContain('mobile.toast.leftSession');
     });
 
     it('tracks the leave with the provenance split', async () => {

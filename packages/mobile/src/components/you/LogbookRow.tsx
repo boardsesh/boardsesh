@@ -1,4 +1,5 @@
 import { LogEntry } from '../attempts/AttemptEntry';
+import { useLogMenu } from '../attempts/use-log-menu';
 import { memo, useMemo } from 'react';
 import { useBoardseshGradesActive } from '../../hooks/use-display-grade';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -20,7 +21,7 @@ export const LogbookRow = memo(function LogbookRow({ canSaveForLater = false, cl
   const boardseshActive = useBoardseshGradesActive();
   const { ascent, onOpenActions } = props;
   const target = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
-  const menu = useClimbMenu(target);
+  const menu = useLogMenu(useClimbMenu(target), ascent, !!props.onEdit);
   const saveTarget = useMemo(() => climbLaterTargetOfTick(ascent), [ascent]);
   const bookmark = useRowBookmark({
     target: saveTarget,
@@ -40,7 +41,7 @@ export const LogbookRow = memo(function LogbookRow({ canSaveForLater = false, cl
         formatGrade={formatGrade}
         formatGradeByDifficultyId={formatGradeByDifficultyId}
       />
-      {props.onEdit ? <LogEntry ascent={ascent} /> : null}
+      {props.onEdit ? <LogEntry ascent={ascent} hasMenu={menu.rows.length > 0} /> : null}
     </>
   );
 });

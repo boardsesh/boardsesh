@@ -870,6 +870,15 @@
       "unreadable_other": "{{count}} Videos lassen sich nicht lesen.",
       "repeats_one": "{{count}} Video war schon hier.",
       "repeats_other": "{{count}} Videos waren schon hier."
+    },
+    "entry": {
+      "match": "Wir ordnen sie deinen eingetragenen Bouldern zu",
+      "pick": "Wähle für jedes Video den Boulder",
+      "offline": "Videos, die nicht auf diesem Handy liegen, brauchen eine Verbindung",
+      "waiting": "Markiere sie als Versuch oder getoppt",
+      "more": "Weitere Videos importieren",
+      "saved_one": "{{count}} Video aus dieser Session gespeichert",
+      "saved_other": "{{count}} Videos aus dieser Session gespeichert"
     }
   }
 }

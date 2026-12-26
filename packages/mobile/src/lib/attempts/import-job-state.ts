@@ -1,0 +1,71 @@
+import { useSyncExternalStore } from 'react';
+import type { Archive } from './archive';
+
+/** Why one video did not come through. The phone's own message can name the file, so it never gets here. */
+export const intakeProblems = ['offline', 'full', 'unreadable', 'cancelled', 'lost'] as const;
+export type IntakeProblem = (typeof intakeProblems)[number];
+export type IntakeItem = { bytes?: number; takenMs?: number; durationMs?: number };
+/** `damaged`: the file arrived, and it is empty or could not be opened twice. */
+export type ImportProblem = IntakeProblem | 'damaged';
+export type IntakeProgress = { index: number; fraction: number | null; bytes: number | null };
+/** Videos chosen in the phone's picker, handed over one file at a time. */
+export type Intake = {
+  items: readonly IntakeItem[];
+  /** How many files the phone can prepare side by side once the first one is in. */
+  parallel: number;
+  /** The files are on the phone already, so bringing them in takes no more room. */
+  isCopied?: boolean;
+  load: (index: number) => Promise<{ uri: string }>;
+  onProgress: (listener: (progress: IntakeProgress) => void) => () => void;
+  discard: (uri: string) => void;
+  release: () => void;
+};
+
+export type ImportSlot = IntakeItem & {
+  index: number;
+  state: 'waiting' | 'loading' | 'failed';
+  /** Null while the phone does not say. Never estimated. */
+  fraction: number | null;
+  received: number | null;
+  /** Nothing moved for a while. */
+  slow: boolean;
+  problem?: ImportProblem;
+};
+export type ImportJob = {
+  archive: ImportArchive;
+  /** `choosing`: the picker is open. `done`: nothing is running, and there is something left to say. */
+  phase: 'choosing' | 'importing' | 'done';
+  total: number;
+  /** Videos in the review list, in the order they landed. */
+  landed: readonly string[];
+  /** Videos this archive already had. */
+  repeats: number;
+  /** What has not landed yet. */
+  slots: readonly ImportSlot[];
+};
+export type ImportArchive = Pick<Archive, 'current' | 'importForReview' | 'hasRecording'>;
+
+const listeners = new Set<() => void>();
+let job: ImportJob | null = null;
+
+export function showImport(next: ImportJob | null) {
+  job = next;
+  listeners.forEach((listener) => listener());
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+export const importJob = () => job;
+/** The import that belongs to this library, on any screen. */
+export function useImportJob(archive: ImportArchive | null) {
+  const current = useSyncExternalStore(subscribe, importJob, () => null);
+  return current && current.archive === archive ? current : null;
+}
+export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';
+
+/** A damaged file stays that way, and a lost one only comes back through the picker. */
+export const canRetry = ({ state, problem }: Pick<ImportSlot, 'state' | 'problem'>) =>
+  state === 'failed' && problem !== 'damaged' && problem !== 'lost';

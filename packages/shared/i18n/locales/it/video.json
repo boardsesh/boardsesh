@@ -870,6 +870,16 @@
       "unreadable_other": "{{count}} video non si possono leggere.",
       "repeats_one": "{{count}} video era già qui.",
       "repeats_other": "{{count}} video erano già qui."
+    },
+    "entry": {
+      "match": "Li abbiniamo ai blocchi che hai registrato",
+      "pick": "Scegli il blocco di ogni video",
+      "offline": "I video che non sono su questo telefono richiedono una connessione",
+      "waiting": "Segnali come tentativo o chiuso",
+      "more": "Importa altri video",
+      "saved_one": "{{count}} video salvato di questa session",
+      "saved_many": "{{count}} video salvati di questa session",
+      "saved_other": "{{count}} video salvati di questa session"
     }
   }
 }

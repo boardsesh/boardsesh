@@ -19,7 +19,7 @@ export type ReviewClip = {
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
 type ReviewRow = Omit<ReviewClip, 'project'> & { project: string | null };
 const columns = 'id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project';
-const visible = "state IN ('ready','missing')";
+export const visible = "state IN ('ready','missing')";
 
 function checked(clip: ReviewClip): ReviewClip {
   const { id, filmedMs, addedAt, project, outcome } = clip;

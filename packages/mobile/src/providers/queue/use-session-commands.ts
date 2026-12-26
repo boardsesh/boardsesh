@@ -36,7 +36,7 @@ import { reportError, reportHandledError } from '../../lib/error-reporting';
 import { extractGraphqlMessage, isGraphqlRateLimitedError } from '../../lib/graphql/extract-error-message';
 import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
 import { toClimbQueueItem } from '../../lib/queue-conversion';
-import type { ToastVariant } from '../../components/Toast';
+import { showSessionOver, type ShowToast } from '../../lib/session-over-toast';
 import type { EndSessionOptions, StartSessionConfig } from './queue-contexts';
 
 type JoinSessionOptions = {
@@ -54,7 +54,7 @@ export type ConfirmedSessionJoin = {
 };
 
 type UseSessionCommandsParams = {
-  showToast: (message: string, variant?: ToastVariant, duration?: number) => void;
+  showToast: ShowToast;
   t: (key: string) => string;
   stateRef: React.RefObject<QueueState>;
   ensureJoined: (sessionIdToJoin: string) => Promise<unknown>;
@@ -588,7 +588,7 @@ export function useSessionCommands({
           return null;
         }
         if (remoteEndAlreadyApplied) {
-          showToast(t('mobile.toast.sessionEnded'), 'success');
+          showSessionOver(showToast, t, currentSessionId, 'ended', queryClient);
         } else {
           // Production masks GraphQL errors to "Unexpected error", so we
           // genuinely cannot tell an authorization refusal from a dropped

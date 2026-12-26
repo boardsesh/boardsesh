@@ -97,6 +97,7 @@ vi.mock('../../../session/SessionHistoryRowView', () => ({
   }) => createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null)),
 }));
 
+vi.mock('../../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
 vi.mock('../../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
 import { LogbookSessionTickRow } from '../LogbookSessionTickRow';
 

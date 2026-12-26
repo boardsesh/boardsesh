@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ImportJob } from '../../../lib/attempts/import-job';
+import type { ImportJob } from '../../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { ReviewCandidate, ReviewMatch } from '../../../lib/attempts/match-clips';
@@ -26,6 +26,8 @@ vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 
 vi.mock('../../../lib/attempts/import-job', () => ({
   startImport: pick,
   stopImport: stop,
+}));
+vi.mock('../../../lib/attempts/import-job-state', () => ({
   importJob: () => show.job,
   useImportJob: () => show.job,
   isImporting: (job: ImportJob | null) => !!job && job.phase !== 'done',

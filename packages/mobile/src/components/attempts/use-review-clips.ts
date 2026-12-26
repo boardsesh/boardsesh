@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isImporting, startImport, stopImport, useImportJob } from '../../lib/attempts/import-job';
+import { startImport, stopImport } from '../../lib/attempts/import-job';
+import { isImporting, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { openIntake } from './open-intake';

@@ -1,90 +1,33 @@
-import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { Paths } from 'expo-file-system';
 import { nowMs } from '../clock';
 import { lookAtVideo } from '../share-video/look-at-video';
 import { subscribeArchive } from './changes';
-import type { Archive } from './archive';
-
-/** Why one video did not come through. The phone's own message can name the file, so it never gets here. */
-export const intakeProblems = ['offline', 'full', 'unreadable', 'cancelled', 'lost'] as const;
-export type IntakeProblem = (typeof intakeProblems)[number];
-export type IntakeItem = { bytes?: number; takenMs?: number; durationMs?: number };
-/** `damaged`: the file arrived, and it is empty or could not be opened twice. */
-export type ImportProblem = IntakeProblem | 'damaged';
-export type IntakeProgress = { index: number; fraction: number | null; bytes: number | null };
-/** Videos chosen in the phone's picker, handed over one file at a time. */
-export type Intake = {
-  items: readonly IntakeItem[];
-  /** How many files the phone can prepare side by side once the first one is in. */
-  parallel: number;
-  /** The files are on the phone already, so bringing them in takes no more room. */
-  isCopied?: boolean;
-  load: (index: number) => Promise<{ uri: string }>;
-  onProgress: (listener: (progress: IntakeProgress) => void) => () => void;
-  discard: (uri: string) => void;
-  release: () => void;
-};
-
-export type ImportSlot = IntakeItem & {
-  index: number;
-  state: 'waiting' | 'loading' | 'failed';
-  /** Null while the phone does not say. Never estimated. */
-  fraction: number | null;
-  received: number | null;
-  /** Nothing moved for a while. */
-  slow: boolean;
-  problem?: ImportProblem;
-};
-export type ImportJob = {
-  archive: ImportArchive;
-  /** `choosing`: the picker is open. `done`: nothing is running, and there is something left to say. */
-  phase: 'choosing' | 'importing' | 'done';
-  total: number;
-  /** Videos in the review list, in the order they landed. */
-  landed: readonly string[];
-  /** Videos this archive already had. */
-  repeats: number;
-  /** What has not landed yet. */
-  slots: readonly ImportSlot[];
-};
-export type ImportArchive = Pick<Archive, 'current' | 'importForReview' | 'hasRecording'>;
+import {
+  canRetry,
+  importJob,
+  intakeProblems,
+  isImporting,
+  showImport,
+  type ImportArchive,
+  type ImportJob,
+  type ImportProblem,
+  type ImportSlot,
+  type Intake,
+  type IntakeProblem,
+} from './import-job-state';
 
 const quietMs = 5_000;
 const reserve = 500 * 1024 * 1024;
-const listeners = new Set<() => void>();
-let job: ImportJob | null = null;
 /** Which start the shown job belongs to. */
 let turn: symbol | null = null;
 let stopRunning: (() => void) | null = null;
 let runAgain: (() => void) | null = null;
 
-function show(next: ImportJob | null) {
-  job = next;
-  listeners.forEach((listener) => listener());
-}
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
-export const importJob = () => job;
-/** The import that belongs to this library, on any screen. */
-export function useImportJob(archive: ImportArchive | null) {
-  const current = useSyncExternalStore(subscribe, importJob, () => null);
-  return current && current.archive === archive ? current : null;
-}
-export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';
-
 const problemOf = (error: unknown): IntakeProblem => {
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
   return intakeProblems.find((known) => known === code) ?? 'unreadable';
 };
-
-/** A damaged file stays that way, and a lost one only comes back through the picker. */
-export const canRetry = ({ state, problem }: Pick<ImportSlot, 'state' | 'problem'>) =>
-  state === 'failed' && problem !== 'damaged' && problem !== 'lost';
 
 /** Keeps what has landed and drops the rest. */
 export function stopImport() {
@@ -102,6 +45,7 @@ export async function startImport(
   archive: ImportArchive,
   open: (wanted: () => boolean) => Promise<Intake | null>,
 ): Promise<'dismissed' | 'started' | false> {
+  const job = importJob();
   if ((isImporting(job) && job?.archive.current()) || !archive.current()) {
     return false;
   }
@@ -120,7 +64,7 @@ export async function startImport(
       turn = null;
       stopRunning = null;
       runAgain = null;
-      show(null);
+      showImport(null);
     }
   };
   const drop = () => {
@@ -133,12 +77,12 @@ export async function startImport(
     }
     stopped = true;
     ({ turn, stopRunning, runAgain } = held);
-    show(held.job);
+    showImport(held.job);
   };
   stopRunning = drop;
   runAgain = null;
   const chosen: ImportJob = { archive, phase: 'choosing', total: 0, landed: [], repeats: 0, slots: [] };
-  show(chosen);
+  showImport(chosen);
   let intake: Intake | null;
   try {
     intake = await open(wanted);
@@ -193,7 +137,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
 
   const publish = () => {
     const isRunning = running > 0 || slots.some(({ state }) => state === 'waiting');
-    show({ archive, total, repeats, landed: [...landed], slots, phase: isRunning ? 'importing' : 'done' });
+    showImport({ archive, total, repeats, landed: [...landed], slots, phase: isRunning ? 'importing' : 'done' });
   };
   const change = (index: number, patch: Partial<ImportSlot>) => {
     slots = slots.map((slot) => (slot.index === index ? { ...slot, ...patch } : slot));

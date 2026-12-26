@@ -20,8 +20,9 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { success: '#0a7' }, chartColors: {} }),
 }));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
+vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
 vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => <div data-testid="private-attempts" /> }));
-vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({
     ascent,
