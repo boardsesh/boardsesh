@@ -154,7 +154,8 @@ Global admins only, the same people as for [Spraywall reports](spray-walls.md). 
 count.
 
 1. `climbVideoReports` has the video that waits longest first, with the reports on it, at most 50 of them. The
-   playback links in it work for a hidden video too.
+   playback links in it work for a hidden video too. Its likes and comments are those of the whole
+   [conversation](video-comments.md#one-conversation-with-the-log), also while it is hidden, and whoever may read them.
 2. `resolveClimbVideoReports` answers everything that waits for one video at once.
 3. `setClimbVideoPosting` stops a climber posting videos and [commenting on them](video-comments.md), also on a log with
    a video that is up, or allows both

@@ -4,7 +4,7 @@ import { db } from '../../db/client';
 import { commentPrivacyCondition } from '../../graphql/resolvers/shared/activity-privacy';
 import { countCommentsAt, hasPlaceInThread } from '../../graphql/resolvers/shared/comment-counts';
 import { isAtPlace, placeKey } from '../../graphql/resolvers/shared/social-places';
-import { onLog, threadsOf, type ThreadPlace } from './log-thread';
+import { onLog, threadsForAdmins, threadsOf, type ThreadPlace } from './log-thread';
 
 export type ThreadTotals = {
   /** Climbers who like it, each once. Also who this viewer blocked, like everywhere. */
@@ -97,6 +97,13 @@ export async function totalsOf(
     }),
   );
 }
+
+/**
+ * For the admins' queue: the likes and comments of the conversation each video is in, also
+ * while it is hidden, and every comment that isn't deleted, whoever may read it.
+ */
+export const totalsForAdmins = async (videoIds: readonly string[], adminId: string | null) =>
+  totalsOf(await threadsForAdmins(videoIds), adminId, { readable: sql`true` });
 
 /**
  * The likes and comments of a list of logs that the caller read with their own rule, with
