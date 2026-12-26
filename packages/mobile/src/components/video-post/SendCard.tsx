@@ -6,7 +6,7 @@ import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ApprovedSend, QueuedSend } from '../../lib/video-post/send-batch';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Text } from '../Text';
 import { AttemptStill } from '../attempts/AttemptStill';
 import { storyColors as colors } from '../story-player/story-palette';
@@ -81,24 +81,26 @@ export const SendCard = memo(function SendCard({
           {t('sendBatch.occupied')}
         </Text>
       ) : (
-        <>
-          <Button
-            disabled={running || (!!receipt && !queued)}
-            variant="tonal"
-            title={queued ? t('sendBatch.queued') : t('archivePublish.review')}
-            onPress={() => review(item, chosen, queued)}
-            ignoreContainerSafeArea
-          />
-          {chosen ? (
-            <Button
-              disabled={running}
-              title={t('sendBatch.remove')}
-              variant="text"
-              onPress={() => remove(item.id)}
-              ignoreContainerSafeArea
-            />
-          ) : null}
-        </>
+        <CardActionRow
+          primary={{
+            disabled: running || (!!receipt && !queued),
+            variant: 'tonal',
+            title: queued ? t('sendBatch.queued') : t('archivePublish.review'),
+            onPress: () => review(item, chosen, queued),
+            ignoreContainerSafeArea: true,
+          }}
+          secondary={
+            chosen
+              ? {
+                  disabled: running,
+                  title: t('sendBatch.remove'),
+                  variant: 'text',
+                  onPress: () => remove(item.id),
+                  ignoreContainerSafeArea: true,
+                }
+              : undefined
+          }
+        />
       )}
     </View>
   );
