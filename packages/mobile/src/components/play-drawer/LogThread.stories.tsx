@@ -10,7 +10,10 @@ import {
   StoryLogSocial,
   storyLog,
 } from '../../dev/stories/climber-log-fixtures';
+import { LOG_VIDEOS } from '../../dev/fixtures/log-videos';
+import { StoryLogVideos } from '../../dev/stories/StoryLogVideos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { Avatar } from '../Avatar';
 import { SheetTopBar } from '../SheetTopBar';
 import { CommentSheetView, type CommentSheetComment } from '../you/CommentSheetView';
@@ -70,9 +73,10 @@ type ThreadProps = StoryRenderControls & {
   replies?: readonly CommentSheetComment[];
   own?: boolean;
   subtitle?: string;
+  videos?: LogVideos;
 };
 
-function Thread({ onReady, log, replies = NO_REPLIES, own = false, subtitle = STORY_SUBTITLE }: ThreadProps) {
+function Thread({ onReady, log, replies = NO_REPLIES, own = false, subtitle = STORY_SUBTITLE, videos }: ThreadProps) {
   const { t } = useTranslation('session');
   const [visible, setVisible] = useState(true);
   const [draft, setDraft] = useState('');
@@ -93,6 +97,7 @@ function Thread({ onReady, log, replies = NO_REPLIES, own = false, subtitle = ST
           log={log}
           words={words}
           onOpenProfile={own ? undefined : noop}
+          videos={videos ? <StoryLogVideos videos={videos} /> : null}
           social={<StoryLogSocial log={log} inThread />}
         />
       }
@@ -125,6 +130,18 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => <Thread {...controls} log={NOTED} replies={REPLIES} />,
+    },
+    video: {
+      name: 'A log with a note and a video',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <Thread {...controls} log={NOTED} replies={REPLIES} videos={LOG_VIDEOS.one} />,
+    },
+    ownVideos: {
+      name: 'Your own log, with a posted video and saved attempts',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <Thread {...controls} log={OWN_LOG} replies={OWN_REPLIES} own videos={LOG_VIDEOS.mixed} />,
     },
     noNote: {
       name: 'A log with nothing written, no replies yet',

@@ -7,7 +7,7 @@ import { logOnClimb } from '../../attempts/log-project';
 import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
 import { useVideosByLog } from '../../climb-videos/use-log-videos';
 
-const UNDER_THE_NOTE = { alignSelf: 'flex-start', marginTop: spacing[2] } as const;
+export const UNDER_THE_NOTE = { alignSelf: 'flex-start', marginTop: spacing[2] } as const;
 
 /** Draws the videos on each of the climber's own logs of one climb, for the full logbook. */
 export function useOwnLogVideos({

@@ -9,6 +9,8 @@ import {
   STORY_CONTEXT,
   STORY_GRADE_ID,
   STORY_SUBTITLE,
+  hasStoryVideos,
+  renderStoryVideos,
   StoryLogSocial,
 } from '../../dev/stories/climber-log-fixtures';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
@@ -40,9 +42,18 @@ type ListProps = StoryRenderControls & {
   others?: readonly ClimberLog[];
   empty?: boolean;
   count?: number;
+  withVideos?: boolean;
 };
 
-function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = false, count = 16 }: ListProps) {
+function List({
+  onReady,
+  filters,
+  noted = NOTED_LOGS,
+  others = NOBODY,
+  empty = false,
+  count = 16,
+  withVideos = false,
+}: ListProps) {
   const { t } = useTranslation('session');
   const [visible, setVisible] = useState(true);
   const [chosen, setChosen] = useState<EveryoneFilters>({ ...NO_FILTERS, ...filters });
@@ -59,7 +70,14 @@ function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = f
       visible={visible}
       count={count}
       subtitle={STORY_SUBTITLE}
-      items={buildEveryoneItems({ noted, others, viewerId: undefined, columns, context: STORY_CONTEXT })}
+      items={buildEveryoneItems({
+        noted,
+        others,
+        viewerId: undefined,
+        columns,
+        hasVideo: withVideos ? hasStoryVideos : undefined,
+        context: STORY_CONTEXT,
+      })}
       filters={chosen}
       angle={STORY_ANGLE}
       columns={columns}
@@ -71,6 +89,7 @@ function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = f
       onToggleFilter={toggle}
       onPressEntry={noop}
       renderSocial={renderSocial}
+      renderVideos={withVideos ? renderStoryVideos : undefined}
       renderFollow={renderFollow}
       onEndReached={noop}
       onLoadMore={noop}
@@ -89,6 +108,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => <List {...controls} others={[...LIKE_YOU_LOGS, ...PLAIN_LOGS]} />,
+    },
+    videos: {
+      name: 'Logs with a video, with and without a note',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <List {...controls} others={[...LIKE_YOU_LOGS, ...PLAIN_LOGS]} withVideos />,
     },
     likeYou: {
       name: 'Like you',

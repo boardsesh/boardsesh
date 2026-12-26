@@ -2,7 +2,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { deriveClimbLedger, deriveClimbTimeline } from '@boardsesh/profile-stats';
+import { LOG_VIDEOS } from '../../dev/fixtures/log-videos';
+import { StoryLogVideos } from '../../dev/stories/StoryLogVideos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { LogbookFullSheetView } from './logbook/LogbookFullSheetView';
 import { LogbookNoteSheetView } from './logbook/LogbookNoteSheetView';
@@ -15,6 +18,7 @@ import {
   formatNoteQuestion,
   formatNoteStarters,
 } from './logbook/log-lines';
+import { UNDER_THE_NOTE } from './logbook/use-own-log-videos';
 import { isNoteMissing, logStatus, newestLog, noteText } from './logbook/logbook-note';
 
 const noop = () => {};
@@ -76,6 +80,11 @@ const TWO_ANGLES = [
   log('2026-11-18', 6, { angle: 50 }),
   send('2026-11-22', 1),
 ];
+const VIDEOS_BY_LOG = new Map([
+  [TWO_ANGLES[4].uuid, LOG_VIDEOS.one],
+  [TWO_ANGLES[2].uuid, LOG_VIDEOS.mixed],
+  [TWO_ANGLES[1].uuid, LOG_VIDEOS.privatePile],
+]);
 const TWO_FLASHES = [
   send('2024-12-09', 1, { status: 'flash', quality: 5, difficulty: 20, climbed_at: '2024-12-09T02:11:00' }),
   send('2025-08-02', 1, { status: 'flash', quality: 5, difficulty: 18, angle: 25, climbed_at: '2025-08-02T08:08:00' }),
@@ -107,10 +116,11 @@ type ProjectProps = StoryRenderControls & {
   history?: ProjectHistory;
   /** Opens the composer over the list as soon as the list is up. */
   writing?: boolean;
+  videosByLog?: ReadonlyMap<string, LogVideos>;
 };
 
 /** The sheet with the container's own rules, minus the account behind it. */
-function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = false }: ProjectProps) {
+function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = false, videosByLog }: ProjectProps) {
   const { t } = useTranslation('session');
   const sheetRef = useRef<ManagedSheetHandle>(null);
   const [visible, setVisible] = useState(true);
@@ -133,6 +143,13 @@ function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = 
     setText(entry.comment);
     setComposing(entry);
   }, []);
+  const renderVideos = useCallback(
+    ({ uuid }: LogbookEntry) => {
+      const videos = videosByLog?.get(uuid);
+      return videos ? <StoryLogVideos videos={videos} style={UNDER_THE_NOTE} /> : null;
+    },
+    [videosByLog],
+  );
   const closeNote = useCallback(() => setComposing(null), []);
   return (
     <LogbookFullSheetView
@@ -151,6 +168,7 @@ function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = 
       onOpenDays={openDays}
       onWriteNote={write}
       onNotePromptSeen={noop}
+      renderVideos={renderVideos}
       onClose={() => setVisible(false)}
       onPresented={() => {
         if (writing && newest) {
@@ -206,6 +224,7 @@ const stories: StoryModule = {
   stories: {
     longSent: projectStory('A long project, sent', { logs: LONG_SENT }),
     longNotSent: projectStory('A long project, not sent', { logs: THIRTEEN_DAYS }),
+    videos: projectStory('Logs with videos', { logs: TWO_ANGLES, videosByLog: VIDEOS_BY_LOG }),
     oneDay: projectStory('One day, two logs', { logs: ONE_DAY }),
     flash: projectStory('A flash', { logs: FLASH }),
     twoAngles: projectStory('Sent at one angle, tried at another', { logs: TWO_ANGLES }),
