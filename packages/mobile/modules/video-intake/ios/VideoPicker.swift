@@ -44,8 +44,6 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
         objc_setAssociatedObject(picker, &Self.goneKey, gone, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         controller = picker
         presenter.present(picker, animated: true) { [weak self] in self?.isShown = true }
-        // Set at once when UIKit accepts it, so that a dismissal halfway the animation is still a dismissal.
-        if picker.presentingViewController != nil { isShown = true }
     }
 
     /// Nobody waits any more.
@@ -60,6 +58,15 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
         chosen = results.map(\.itemProvider)
         // Whoever gets the answer may want to show something of its own, which needs the picker gone.
         picker.dismiss(animated: true) { self.settle() }
+    }
+
+    /// A moment after `present`, which itself says nothing. From here on, going away is a dismissal.
+    func presentationController(
+        _ presentationController: UIPresentationController,
+        willPresentWithAdaptiveStyle style: UIModalPresentationStyle,
+        transitionCoordinator: UIViewControllerTransitionCoordinator?
+    ) {
+        isShown = true
     }
 
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
