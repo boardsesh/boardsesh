@@ -168,5 +168,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
-  number: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  number: { lineHeight: 14, fontWeight: '600' },
 });
