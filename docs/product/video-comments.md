@@ -48,7 +48,8 @@ are changed by one at a time (`holdLikeCounts`), or `vote_counts` misses one.
 
 `logExtras(tickUuids)` answers the likes, the comments and the videos of up to 100 logs, in as many queries as
 for one. A log that the viewer can't read is left out. `videoCount` is for its climber every video they posted there, whatever became of
-it and also with watching off, and for others the ones they can watch. `audience` is who can read the log and
+it and also with watching off, and for others the ones they can watch. For its climber it counts what `deleteTick` would
+take: when Aurora gave us one send twice, also the videos on the log that the logbook hides. `audience` is who can read the log and
 watch its videos, with the climber's default worked in, and null for everybody but its climber.
 
 ## The switch

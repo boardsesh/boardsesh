@@ -1,9 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
+import { tickMutations } from '../graphql/resolvers/ticks/mutations';
+import { twin } from './helpers/climb-video-log-world';
 import { logThreadWorld, type LogThreadWorld } from './helpers/log-thread-world';
 import { keepVoteCounts } from './helpers/video-likes';
+
+vi.mock('../graphql/resolvers/ticks/debounced-climb-stats-publisher', () => ({
+  queueClimbStatsRecompute: vi.fn(),
+  recomputeClimbStatsNow: vi.fn(),
+}));
 
 const { hostedBetaVideos: videos } = schema;
 let world: LogThreadWorld;
@@ -74,6 +82,43 @@ it('tells the climber about every video there, and others only about the ones th
   vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');
   await expect(videosOn([tickUuid], 'owner')).resolves.toEqual({ [tickUuid]: [5, []] });
   await expect(videosOn([tickUuid], 'stranger')).resolves.toEqual({ [tickUuid]: [0, []] });
+});
+
+it('counts for the climber what deleting the log takes, also behind it', async () => {
+  const [at, key] = [new Date().toISOString(), randomUUID()];
+  const shown = await world.addLog(world.on, twin('a', at, key));
+  const hidden = await world.addLog(world.on, twin('b', at, key));
+  // Behind it too, and not deleted when somebody deletes the second.
+  const third = await world.addLog(world.on, twin('c', at, key));
+  // Looks like both of the logs behind it, and those are two sends.
+  const bridgeKey = randomUUID();
+  const bridge = await world.addLog(world.on, { ...twin('a', at, bridgeKey), angle: 25 });
+  const behind = [];
+  for (const kilterId of [randomUUID(), randomUUID()]) {
+    behind.push(await world.addLog(world.on, { ...twin('b', at, kilterId), angle: 25, kilterId }));
+  }
+  const [onShown, onHidden] = [
+    await world.addVideo({ tickUuid: shown }),
+    await world.addVideo({ tickUuid: hidden, hiddenAt: new Date() }),
+  ];
+  await world.addVideo({ tickUuid: hidden, postedAt: null });
+  const onThird = await world.addVideo({ tickUuid: third });
+  const onBehind = await world.addVideo({ tickUuid: behind[0] });
+  const asked = [shown, hidden, bridge, world.tickUuid];
+  const counts = async (name: Name, uuids = asked) =>
+    Object.fromEntries((await world.logExtras(uuids, name)).map((row) => [row.tickUuid, row.videoCount]));
+  await expect(counts('owner')).resolves.toEqual({ [shown]: 3, [hidden]: 1, [bridge]: 0, [world.tickUuid]: 1 });
+  await expect(counts('owner', [shown])).resolves.toEqual({ [shown]: 3 });
+  await expect(counts('stranger')).resolves.toEqual({ [shown]: 1, [hidden]: 0, [bridge]: 0, [world.tickUuid]: 1 });
+  // And that is what goes.
+  for (const uuid of [shown, bridge]) {
+    await tickMutations.deleteTick(null, { uuid, withVideos: true }, world.as('owner'));
+  }
+  const left = await db.select({ id: videos.id }).from(videos).where(eq(videos.userId, world.people.owner));
+  expect(left.map(({ id }) => id)).toEqual(expect.arrayContaining([onBehind, world.videoId]));
+  for (const id of [onShown, onHidden, onThird]) {
+    expect(left.map((video) => video.id)).not.toContain(id);
+  }
 });
 
 it('leaves out a log that they can’t read, the same as one that never was', async () => {
