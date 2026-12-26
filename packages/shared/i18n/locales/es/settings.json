@@ -437,7 +437,7 @@
           "queued": "Esperando su turno",
           "copying": "Copiando ahora",
           "retrying": "Hubo un problema, lo intentamos de nuevo",
-          "body": "La importación puede tardar, pero puedes cerrar esta pantalla. Tu logbook, «Escalar más tarde» y tus playlists se completan cuando termina."
+          "body": "La importación puede tardar, pero puedes cerrar esta pantalla. Tu logbook, «Escalar más tarde» y tus playlists se completarán cuando termine."
         },
         "done": {
           "title": "Tus bloques de MoonBoard ya están aquí",
