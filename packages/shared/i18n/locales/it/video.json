@@ -1121,5 +1121,36 @@
     "failed": "Impossibile creare la copia. Controlla la connessione e lo spazio libero, poi riprova.",
     "changed": "Questo video è cambiato nelle tue foto durante la copia. Riprova.",
     "removeFailed": "Impossibile togliere la copia. Controlla che il video sia ancora nelle tue foto."
+  },
+  "yours": {
+    "title": "I tuoi video",
+    "toSort": "Da ordinare · {{number}}",
+    "all": "Tutti",
+    "sends": "Chiusi",
+    "attempts": "Tentativi",
+    "select": "Seleziona",
+    "film": "Filma",
+    "notLogged": "Non è nel tuo diario",
+    "post": "Pubblica {{number}}",
+    "staysPrivate_one": "{{count}} tentativo resta privato",
+    "staysPrivate_other": "{{count}} tentativi restano privati",
+    "share": "Condividi",
+    "shareInstagram": "Condividi su Instagram",
+    "trimCrop": "Taglia e ritaglia",
+    "change": "Cambia blocco o registrazione",
+    "markSend": "Segna come chiuso",
+    "markAttempt": "Segna come tentativo",
+    "options": "Opzioni per {{name}}",
+    "step": "{{index}} di {{total}}",
+    "next": "Avanti",
+    "leaveOut": "Lascia fuori questo",
+    "empty": "Ancora nessun video",
+    "emptyBody": "Filma un tentativo o importane qualcuno. Li vedi solo tu finché non ne pubblichi uno."
+  },
+  "crop": {
+    "title": "Ritaglia",
+    "hint": "Trascina per spostare, pizzica per ingrandire",
+    "closer": "Ingrandisci",
+    "wider": "Riduci"
   }
 }

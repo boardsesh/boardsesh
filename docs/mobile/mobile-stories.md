@@ -57,6 +57,15 @@ Use ordinary props and local state for interactions. A view can read theme, tran
 
 The tab shell receives `paneBottomClearance` as a prop. The application container reads the live bottom-chrome metrics; isolated stories pass zero because they have no queue controls. Keep service-dependent geometry hooks out of `TabLayoutView`, or tab stories fail before capture.
 
+## Mock-ups of screens that aren't built yet
+
+A mock-up is a story of a view that nothing opens yet. Put the view where the real screen will live, give it props only, and wire it up later. No route or menu may import it before that. Two layouts to pick from are two stories, `a` and `b`; delete the one that isn't picked.
+
+- `StoryFootage` and `storyStills` (`src/dev/stories/StoryFootage.tsx`) stand in for a video and its filmstrip, with the spray wall photos from `useStoryPhotos`.
+- `NarrowPhone` (`src/dev/stories/NarrowPhone.tsx`) frames a view at 375 by 812 points inside a wider phone. A view that reads the window's size, such as the video player, doesn't fit in it.
+
+The video screens for 3.0 are such mock-ups: `your-videos`, `private-player`, `post-send`, `crop`, `instagram-editor` and `videos-home`.
+
 ## Capture readiness
 
 The harness waits for native layout and two animation frames before reporting readiness. Stories with board artwork, images, opening sheets or asynchronously prepared view state must set `readiness: 'explicit'` and call the supplied `onReady` only after that content is ready. Pass `onError` to required asset loading so a missing image fails the capture.

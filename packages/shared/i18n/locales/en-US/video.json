@@ -1121,5 +1121,36 @@
     "failed": "Couldn’t make the copy. Check your connection and free space, then try again.",
     "changed": "This video changed in your photos while it was being copied. Try again.",
     "removeFailed": "Couldn’t remove the copy. Check that the video is still in your photos."
+  },
+  "yours": {
+    "title": "Your videos",
+    "toSort": "To sort · {{number}}",
+    "all": "All",
+    "sends": "Sends",
+    "attempts": "Attempts",
+    "select": "Select",
+    "film": "Film",
+    "notLogged": "Not in your logbook",
+    "post": "Post {{number}}",
+    "staysPrivate_one": "{{count}} attempt stays private",
+    "staysPrivate_other": "{{count}} attempts stay private",
+    "share": "Share",
+    "shareInstagram": "Share to Instagram",
+    "trimCrop": "Trim and crop",
+    "change": "Change climb or log",
+    "markSend": "Mark as send",
+    "markAttempt": "Mark as attempt",
+    "options": "Options for {{name}}",
+    "step": "{{index}} of {{total}}",
+    "next": "Next",
+    "leaveOut": "Leave this one out",
+    "empty": "No videos yet",
+    "emptyBody": "Film a try or import a few. Only you see them until you post one."
+  },
+  "crop": {
+    "title": "Crop",
+    "hint": "Drag to move, pinch to zoom",
+    "closer": "Zoom in",
+    "wider": "Zoom out"
   }
 }

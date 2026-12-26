@@ -1121,5 +1121,36 @@
     "failed": "No se ha podido hacer la copia. Comprueba la conexión y el espacio libre, e inténtalo de nuevo.",
     "changed": "Este vídeo ha cambiado en tus fotos mientras se copiaba. Inténtalo de nuevo.",
     "removeFailed": "No se ha podido quitar la copia. Comprueba que el vídeo siga en tus fotos."
+  },
+  "yours": {
+    "title": "Tus vídeos",
+    "toSort": "Por ordenar · {{number}}",
+    "all": "Todos",
+    "sends": "Encadenes",
+    "attempts": "Intentos",
+    "select": "Seleccionar",
+    "film": "Grabar",
+    "notLogged": "No está en tu logbook",
+    "post": "Publicar {{number}}",
+    "staysPrivate_one": "{{count}} intento sigue siendo privado",
+    "staysPrivate_other": "{{count}} intentos siguen siendo privados",
+    "share": "Compartir",
+    "shareInstagram": "Compartir en Instagram",
+    "trimCrop": "Recortar y encuadrar",
+    "change": "Cambiar bloque o registro",
+    "markSend": "Marcar como encadenado",
+    "markAttempt": "Marcar como intento",
+    "options": "Opciones de {{name}}",
+    "step": "{{index}} de {{total}}",
+    "next": "Siguiente",
+    "leaveOut": "Dejar este fuera",
+    "empty": "Aún no hay vídeos",
+    "emptyBody": "Graba un intento o importa algunos. Solo los ves tú hasta que publiques uno."
+  },
+  "crop": {
+    "title": "Encuadrar",
+    "hint": "Arrastra para mover, pellizca para ampliar",
+    "closer": "Ampliar",
+    "wider": "Reducir"
   }
 }

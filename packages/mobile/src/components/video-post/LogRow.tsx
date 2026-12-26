@@ -33,12 +33,14 @@ export type LogOnPost =
 export type LogRowProps = {
   on: LogOnPost;
   disabled?: boolean;
+  /** Who will see the video because of it, on the same line. */
+  audience?: string;
   /** Null when there is nothing else to pick. */
   onPress: (() => void) | null;
 };
 
 /** The first row on the Post screen's card: the log that the video goes on. */
-export function LogRow({ on, disabled = false, onPress }: LogRowProps) {
+export function LogRow({ on, disabled = false, audience, onPress }: LogRowProps) {
   const { t } = useTranslation('video');
   const { t: sessionT } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
@@ -46,7 +48,8 @@ export function LogRow({ on, disabled = false, onPress }: LogRowProps) {
     switch (on.kind) {
       case 'log': {
         const { title, when } = logWords(on.log, nowMs(), t, sessionT);
-        return { title, line: isBeingSaved(on.log.uuid) ? t('log.beingSaved') : t('log.inLogbook', { when }) };
+        const saved = audience ? when : t('log.inLogbook', { when });
+        return { title, line: isBeingSaved(on.log.uuid) ? t('log.beingSaved') : saved };
       }
       case 'new':
         return {
@@ -61,7 +64,8 @@ export function LogRow({ on, disabled = false, onPress }: LogRowProps) {
         return { title: t('log.yours'), line: on.hasFailed ? t('log.failed') : t('log.loading') };
     }
   };
-  const { title, line } = words();
+  const { title, line: about } = words();
+  const line = [about, audience].filter(Boolean).join(' · ');
   const status = on.kind === 'log' ? logStatus(on.log) : null;
   const isSend = status !== null && status !== 'attempt';
   const content = (

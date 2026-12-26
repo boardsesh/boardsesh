@@ -1121,5 +1121,36 @@
     "failed": "Impossible de faire la copie. Vérifie ta connexion et l’espace libre, puis réessaie.",
     "changed": "Cette vidéo a changé dans tes photos pendant la copie. Réessaie.",
     "removeFailed": "Impossible de retirer la copie. Vérifie que la vidéo est toujours dans tes photos."
+  },
+  "yours": {
+    "title": "Tes vidéos",
+    "toSort": "À trier · {{number}}",
+    "all": "Toutes",
+    "sends": "Croix",
+    "attempts": "Essais",
+    "select": "Sélectionner",
+    "film": "Filmer",
+    "notLogged": "Pas dans ton carnet",
+    "post": "Publier {{number}}",
+    "staysPrivate_one": "{{count}} essai reste privé",
+    "staysPrivate_other": "{{count}} essais restent privés",
+    "share": "Partager",
+    "shareInstagram": "Partager sur Instagram",
+    "trimCrop": "Couper et recadrer",
+    "change": "Changer de bloc ou d’entrée",
+    "markSend": "Marquer comme enchaîné",
+    "markAttempt": "Marquer comme essai",
+    "options": "Options pour {{name}}",
+    "step": "{{index}} sur {{total}}",
+    "next": "Suivant",
+    "leaveOut": "Laisser celle-ci de côté",
+    "empty": "Pas encore de vidéos",
+    "emptyBody": "Filme un essai ou importe des vidéos. Toi seul·e les vois tant que tu n’en publies pas."
+  },
+  "crop": {
+    "title": "Recadrer",
+    "hint": "Glisse pour déplacer, pince pour zoomer",
+    "closer": "Zoomer",
+    "wider": "Dézoomer"
   }
 }
