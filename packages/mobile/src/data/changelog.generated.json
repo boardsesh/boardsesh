@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-26T10:13:21.396Z",
+  "generatedAt": "2026-12-26T11:35:03.414Z",
   "entries": [
+    {
+      "prNumber": 9296,
+      "category": "new",
+      "title": "Your video now goes on a log. Pick which one when you post, or log the climb right there",
+      "mergedAt": "2026-12-26T11:23:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9296",
+      "body": "Whoever can see your log can watch its video. Change both in one place\nPosting several videos at once? Each one goes on its own log\nPosted it on the wrong day? Move your video to another log"
+    },
+    {
+      "prNumber": 9312,
+      "category": "fixed",
+      "title": "Remove a comment from your own log right from Home",
+      "mergedAt": "2026-12-26T10:42:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9312"
+    },
     {
       "prNumber": 9303,
       "category": "new",
