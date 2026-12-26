@@ -2,8 +2,8 @@ import { deleteCacheDirEntries, listCacheFolders, walkCacheDir } from './cache-d
 import { measureFreedBytes, planStaleArtifactSweep, type CacheDirEntry } from './cache-sweep-plan';
 import { hasPickedVideos } from './picked-videos';
 
-/** Where `modules/video-cut` writes its videos, and its pictures of stickers. */
-const CLIP_FOLDERS = ['video-cut', 'view-snapshot'] as const;
+/** Where `modules/video-cut` writes its videos and its pictures of stickers, and `video-intake` its stills. */
+const CLIP_FOLDERS = ['video-cut', 'view-snapshot', 'VideoStills'] as const;
 /** Where `modules/video-intake` puts picked videos, in a folder per import. */
 const INTAKE_FOLDER = 'VideoIntake';
 /** Where the phone's picker puts its copies. Photos for other screens lie there too, and stay. */

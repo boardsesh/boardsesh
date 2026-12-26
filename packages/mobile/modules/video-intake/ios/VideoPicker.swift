@@ -5,15 +5,21 @@ import UIKit
 /// Shows the system's picker once and answers once, however it goes away.
 @MainActor
 final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
+    struct Picked {
+        let provider: NSItemProvider
+        /// Only with access to the library. It then still needs a look whether we may read this one.
+        let id: String?
+    }
+
     enum Answer {
-        case chosen([NSItemProvider])
+        case chosen([Picked])
         case dismissed
         /// UIKit never showed it, for instance over a screen that is just going away.
         case refused
     }
 
     private var answer: ((Answer) -> Void)?
-    private var chosen: [NSItemProvider] = []
+    private var chosen: [Picked] = []
     private var isChosen = false
     private var isShown = false
     private weak var controller: PHPickerViewController?
@@ -24,8 +30,9 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
     }
 
     func open(from presenter: UIViewController, limit: Int) {
-        // Without a photo library the picker runs in its own process and needs no permission.
-        var configuration = PHPickerConfiguration()
+        // The picker runs in its own process and needs no permission. With one, it also says which videos of the
+        // library were picked, so they can be linked and don't have to be copied.
+        var configuration = LibraryAccess.now.canRead ? PHPickerConfiguration(photoLibrary: .shared()) : PHPickerConfiguration()
         configuration.filter = .videos
         configuration.preferredAssetRepresentationMode = .current
         configuration.selection = .ordered
@@ -55,7 +62,7 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         guard !isChosen else { return }
         isChosen = true
-        chosen = results.map(\.itemProvider)
+        chosen = results.map { Picked(provider: $0.itemProvider, id: $0.assetIdentifier) }
         // Whoever gets the answer may want to show something of its own, which needs the picker gone.
         picker.dismiss(animated: true) { self.settle() }
     }

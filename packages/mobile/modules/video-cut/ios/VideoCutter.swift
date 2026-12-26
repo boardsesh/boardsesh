@@ -59,6 +59,8 @@ enum VideoCutError: Error {
 
 struct VideoCutRequest {
     let sourceUri: String
+    /// A video of the phone's library that is open right now. nil for a file of the app itself.
+    var opened: AVURLAsset?
     let start: Double
     let end: Double
     let muted: Bool
@@ -128,7 +130,7 @@ final class VideoCutJob: @unchecked Sendable {
 
     func run(_ request: VideoCutRequest, onProgress: @escaping (Double) -> Void) async throws -> VideoCutResult {
         do {
-            let source = try Self.localFile(request.sourceUri, inside: request.sourceRoots)
+            let source = try request.opened ?? AVURLAsset(url: Self.localFile(request.sourceUri, inside: request.sourceRoots))
             let edit = try await VideoCutEdit(source: source, request: request)
             try FileManager.default.createDirectory(at: request.outputFolder, withIntermediateDirectories: true)
             let output = request.outputFolder.appendingPathComponent("\(UUID().uuidString).mp4")
@@ -251,8 +253,7 @@ struct VideoCutEdit {
     let composition = AVMutableComposition()
     let videoComposition = AVMutableVideoComposition()
 
-    init(source: URL, request: VideoCutRequest) async throws {
-        let asset = AVURLAsset(url: source)
+    init(source asset: AVURLAsset, request: VideoCutRequest) async throws {
         let clip: (track: AVAssetTrack, seconds: Double)
         do {
             guard let track = try await asset.loadTracks(withMediaType: .video).first else {

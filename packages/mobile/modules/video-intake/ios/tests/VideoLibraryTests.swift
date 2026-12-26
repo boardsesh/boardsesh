@@ -1,0 +1,177 @@
+import AVFoundation
+import Foundation
+import Photos
+
+// What can be known without a photo library: real files and compositions, on a Mac. A phone does the rest.
+
+private func check(_ holds: Bool, _ message: @autoclosure () -> String = "", line: Int = #line) {
+    precondition(holds, "line \(line): \(message())")
+}
+
+private func code(_ body: () async throws -> Void) async -> LibraryFailure? {
+    do { try await body() } catch { return error as? LibraryFailure }
+    return nil
+}
+
+private func makeClip(in folder: URL, seconds: Int) async throws -> URL {
+    let url = folder.appendingPathComponent("\(UUID().uuidString).mov")
+    let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+    let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 160, AVVideoHeightKey: 120,
+        // Passthrough can only cut at one of these.
+        AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1],
+    ])
+    let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: picture, sourcePixelBufferAttributes: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: 160, kCVPixelBufferHeightKey as String: 120,
+    ])
+    writer.add(picture)
+    check(writer.startWriting(), "\(String(describing: writer.error))")
+    writer.startSession(atSourceTime: .zero)
+    for frame in 0..<(seconds * 30) {
+        while !picture.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
+        check(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: 30)))
+    }
+    picture.markAsFinished()
+    writer.endSession(atSourceTime: CMTime(value: Int64(seconds), timescale: 1))
+    await writer.finishWriting()
+    check(writer.status == .completed, "\(String(describing: writer.error))")
+    return url
+}
+
+/// Like the slow motion of Photos: normal at the ends, and the middle stretched.
+private func slowMotion(of clip: URL, from start: Double, to end: Double) async throws -> AVComposition {
+    let asset = AVURLAsset(url: clip)
+    let track = try await asset.loadTracks(withMediaType: .video)[0]
+    let whole = AVMutableComposition()
+    let video = whole.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+    let time = { (seconds: Double) in CMTime(seconds: seconds, preferredTimescale: 600) }
+    // A track is no use without its asset, and doesn't hold on to it.
+    try withExtendedLifetime(asset) {
+        try video.insertTimeRange(CMTimeRange(start: time(start), end: time(end)), of: track, at: .zero)
+    }
+    video.scaleTimeRange(CMTimeRange(start: time(1), duration: time(1)), toDuration: time(4))
+    return whole
+}
+
+@main
+enum VideoLibraryTests {
+    private static let files = FileManager.default
+
+    private static func links() {
+        let id = "9F983DBA-EC35-42B8-8773-B597CF782EDD/L0/001"
+        check(LibraryVideos.id(of: LibraryVideos.link(id)) == id)
+        for other in ["", "ph://", id, "file:///a.mov", "content://media/1"] { check(LibraryVideos.id(of: other) == nil, other) }
+        check([.notDetermined, .authorized, .limited, .restricted, .denied].map { LibraryAccess($0) }
+            == [.unasked, .all, .limited, .blocked, .denied])
+        check([LibraryAccess.unasked, .all, .limited, .denied, .blocked].map(\.canRead) == [false, true, true, false, false])
+    }
+
+    private static func failures() {
+        let online = { false }
+        check(LibraryFailure.classify(LibraryFailure.cloud) == .cloud)
+        check(LibraryFailure.classify(URLError(.notConnectedToInternet), isOffline: online) == .offline)
+        check(LibraryFailure.classify(CocoaError(.fileWriteOutOfSpace), isOffline: online) == .full)
+        check(LibraryFailure.classify(IntakeFailure.lost, isOffline: online) == .unreadable)
+        check(LibraryFailure.classify(nil, isOffline: { true }) == .offline)
+    }
+
+    private static func speed(_ scratch: URL) async throws {
+        let clip = try await makeClip(in: scratch, seconds: 6)
+        let copy = scratch.appendingPathComponent("copy.mov")
+        let never = { () throws -> URL in preconditionFailure("made a copy") }
+
+        let plain = try await RealSpeed.video(of: AVURLAsset(url: clip), makeFile: never)
+        check(plain.asset.url == clip && !plain.isCopy)
+
+        // Stretched to 9 seconds, and we want the 6 that were filmed.
+        let slow = try await slowMotion(of: clip, from: 0, to: 6)
+        check(abs(slow.duration.seconds - 9) < 0.05, "\(slow.duration.seconds)")
+        let real = try await RealSpeed.video(of: slow, makeFile: never)
+        check(real.asset.url == clip && !real.isCopy)
+
+        let trimmed = try await RealSpeed.video(of: slowMotion(of: clip, from: 1, to: 5)) { copy }
+        let length = try await trimmed.asset.load(.duration).seconds
+        check(trimmed.isCopy && trimmed.asset.url == copy && abs(length - 4) < 0.1, "\(length)")
+
+        let two = AVMutableComposition()
+        let video = two.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+        for source in [clip, try await makeClip(in: scratch, seconds: 1)] {
+            let asset = AVURLAsset(url: source)
+            let track = try await asset.loadTracks(withMediaType: .video)[0]
+            try withExtendedLifetime(asset) {
+                let second = CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 1))
+                try video.insertTimeRange(second, of: track, at: two.duration)
+            }
+        }
+        let several = await code { _ = try await RealSpeed.video(of: two, makeFile: never) }
+        check(several == .unreadable, "\(String(describing: several))")
+    }
+
+    /// Nothing here may reach a library, or make macOS ask for one.
+    private static func withoutAccess(_ scratch: URL) async throws {
+        guard !LibraryAccess.now.canRead else { return print("Skipped: this Mac lets the tests read its library") }
+        let saves = LibrarySaves(support: scratch)
+        let clip = try await makeClip(in: scratch, seconds: 1)
+        let save = await code { _ = try saves.save(key: UUID().uuidString, uri: clip.absoluteString, takenMs: 0) }
+        let album = await code { _ = try saves.makeAlbum("Boardsesh") }
+        let fill = await code { _ = try saves.fillAlbum("id", add: [], remove: []) }
+        let open = await code { _ = try await OpenVideos.shared.open("one", link: "ph://1", network: false) { _ in } }
+        check([save, album, fill, open] == [.access, .access, .access, .access], "\([save, album, fill, open])")
+        check(!files.fileExists(atPath: saves.journal.path), "a note without a save")
+        check(LibraryVideos.look(["ph://1"]).first?["state"] as? String == "access")
+        check(LibraryVideos.chosenInThePrompt().isEmpty && LibraryVideos.find(["1"]).isEmpty)
+
+        // A release that overtakes its opening still counts.
+        OpenVideos.shared.release("two")
+        let late = await code { _ = try await OpenVideos.shared.open("two", link: "ph://1", network: false) { _ in } }
+        check(late == .cancelled, "\(String(describing: late))")
+    }
+
+    private static func notes(_ scratch: URL) throws {
+        let saves = LibrarySaves(support: scratch)
+        let key = UUID().uuidString
+        try files.createDirectory(at: saves.journal, withIntermediateDirectories: true)
+        let note = saves.journal.appendingPathComponent(key.lowercased())
+        try Data("id".utf8).write(to: note)
+        for bad in ["", "..", "../../x", "a/b"] {
+            do {
+                try saves.saved(key: bad)
+                preconditionFailure("took \(bad)")
+            } catch { check(error as? LibraryFailure == .unavailable) }
+        }
+        check(files.fileExists(atPath: note.path))
+        try saves.saved(key: key)
+        check(!files.fileExists(atPath: note.path))
+        try saves.saved(key: key)
+    }
+
+    private static func ownFiles(_ scratch: URL) throws {
+        let mine = scratch.appendingPathComponent("mine.mov")
+        try Data([1]).write(to: mine)
+        let away = scratch.appendingPathComponent("away.mov")
+        try files.createSymbolicLink(at: away, withDestinationURL: URL(fileURLWithPath: "/bin/ls"))
+        let home = scratch.resolvingSymlinksInPath()
+        check(try LibrarySaves.ownFile(mine.absoluteString, home: home).lastPathComponent == "mine.mov")
+        for bad in ["", "ph://1", "https://boardsesh.com/a.mov", "file:///bin/ls", away.absoluteString, scratch.absoluteString,
+                    scratch.appendingPathComponent("none.mov").absoluteString] {
+            let took = try? LibrarySaves.ownFile(bad, home: home)
+            check(took == nil, "took \(bad)")
+        }
+    }
+
+    static func main() async throws {
+        let scratch = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: scratch) }
+        links()
+        failures()
+        try await speed(scratch)
+        try await withoutAccess(scratch)
+        try notes(scratch)
+        try ownFiles(scratch)
+        print("Video library links, failures, real speed, access, notes and files passed")
+    }
+}

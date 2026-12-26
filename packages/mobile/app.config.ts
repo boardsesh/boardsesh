@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
-import { cameraPlugins } from './plugins/camera-plugins.js';
+import { cameraPlugins, PHOTO_LIBRARY_INFO_PLIST } from './plugins/camera-plugins.js';
 
 /**
  * Languages the binary ships, as iOS language codes. Single source for two things
@@ -489,7 +489,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         CFBundleLocalizations: [...APP_LOCALIZATIONS],
         FacebookAppID: instagramAppId,
         LSApplicationQueriesSchemes: ['instagram-stories', 'instagram-reels'],
-        NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards and stickers you choose to your photo library.',
+        ...PHOTO_LIBRARY_INFO_PLIST,
         // Ordinary iPhone screens stay portrait through the navigation stack;
         // fullscreen T-nut calibration can rotate. iPad remains freely rotatable.
         UISupportedInterfaceOrientations: [

@@ -41,6 +41,7 @@ public final class VideoIntakeModule: Module {
         }
 
         AsyncFunction("release") { (job: String) in
+            PickedIds.shared.forget(job: job)
             self.loads.release(job: job)
         }
 
@@ -70,10 +71,12 @@ public final class VideoIntakeModule: Module {
             guard let self else { return }
             self.picker = nil
             switch answer {
-            case .chosen(let providers):
+            case .chosen(let picked):
                 // An item provider knows no size, date or length before the file is there.
-                let items = providers.indices.map { ["index": $0] }
-                promise.resolve(["job": self.loads.open(providers), "items": items] as [String: Any])
+                let items = picked.indices.map { ["index": $0] }
+                let job = self.loads.open(picked.map(\.provider))
+                PickedIds.shared.keep(picked.map(\.id), job: job)
+                promise.resolve(["job": job, "items": items] as [String: Any])
             case .dismissed:
                 promise.resolve(nil)
             case .refused:
