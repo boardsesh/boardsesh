@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultEdit } from '@boardsesh/video-edit';
 import type { VideoDraft } from '../open-post-video';
 
 const phone = vi.hoisted(() => ({
@@ -13,6 +14,7 @@ const phone = vi.hoisted(() => ({
   review: vi.fn<(draft: VideoDraft) => void>(),
   player: vi.fn(),
   confirm: vi.fn(),
+  queued: [] as unknown[],
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../Button', () => ({
@@ -37,7 +39,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: ()
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
 vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({ userVideos: phone.userVideos }));
-vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => [] }));
+vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => phone.queued }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ rulesAccepted: true }) }));
 vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.canPost, canWatch: true }),
@@ -78,7 +80,7 @@ const press = () =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(phone, { enabled: true, canPost: true, current: true });
+  Object.assign(phone, { enabled: true, canPost: true, current: true, queued: [] });
   phone.userVideos.mockResolvedValue([]);
   phone.download.mockResolvedValue('private.mp4');
   phone.update.mockResolvedValue(undefined);
@@ -152,6 +154,16 @@ describe('sharing a library send', () => {
     expect(phone.player).toHaveBeenCalledWith({ video: expect.objectContaining({ id: 'old' }) });
     expect(phone.download).not.toHaveBeenCalled();
     expect(phone.review).not.toHaveBeenCalled();
+  });
+
+  it.each(['queued', 'uploading', 'almost-live'])('never posts what a batch sent up already: %s', async (kind) => {
+    const climb = { boardName: 'kilter', uuid: 'climb', name: 'The ridge', angle: 40, isMirror: false };
+    phone.queued = [{ id: 'from-batch', climb, edit: defaultEdit(30_000), clipMs: 30_000, status: { kind } }];
+    phone.confirm.mockResolvedValue(false);
+    render(<AttemptPublish attempt={attempt} />);
+    await press();
+    expect(phone.confirm).toHaveBeenCalledOnce();
+    expect([phone.download, phone.review].map(({ mock }) => mock.calls)).toEqual([[], []]);
   });
 
   it('ignores a personal-cloud response after sign-out', async () => {

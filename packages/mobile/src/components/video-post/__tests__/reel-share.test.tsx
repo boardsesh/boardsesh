@@ -104,12 +104,25 @@ const target = {
 } as unknown as VideoPostTarget;
 
 const opens = vi.fn();
-type Source = { edit?: VideoEdit; keptEdit?: VideoEdit; from?: VideoPostTarget };
-async function open({ edit = WHOLE, keptEdit = edit, from = target }: Source = {}) {
-  const kept = { uri: 'kept/one.mov', edit: keptEdit, isCut: false };
+type Source = {
+  privateSource?: boolean;
+  cutQueued?: boolean;
+  edit?: VideoEdit;
+  keptEdit?: VideoEdit;
+  from?: VideoPostTarget;
+};
+async function open({
+  privateSource = false,
+  cutQueued = false,
+  edit = WHOLE,
+  keptEdit = edit,
+  from = target,
+}: Source = {}) {
+  const kept = { uri: 'kept/one.mov', edit: keptEdit, isCut: cutQueued };
   const view = renderHook(() =>
     useReelShare({
       target: from,
+      privateSource,
       pickedUri: 'picked.mov',
       kept,
       edit,
@@ -180,6 +193,39 @@ describe('what can go to Instagram', () => {
 });
 
 describe('Share to Reels', () => {
+  it('waits for Share and hands over a separate copy of the approved archive export', async () => {
+    const edit = { ...TRIMMED, muted: true };
+    const { share } = await open({
+      privateSource: true,
+      cutQueued: true,
+      edit,
+      keptEdit: editOfCut(edit, 16000),
+      from: { ...target, sticker: null },
+    });
+    expect(phone.opened).toEqual([]);
+    expect(phone.copies).toEqual([]);
+    await share();
+    expect(phone.copies).toEqual(['kept/one.mov']);
+    expect(phone.opened).toMatchObject([{ videoUri: 'cache/copy.mov' }]);
+    expect(phone.cuts).toEqual([]);
+  });
+  it('never lends the private original even if the whole video was selected', async () => {
+    const { share } = await open({ privateSource: true, from: { ...target, sticker: null } });
+    await share();
+    expect(phone.cuts).toMatchObject([
+      [{ sourceUri: 'picked.mov', startSeconds: 0, endSeconds: 19 }, expect.anything()],
+    ]);
+    expect(phone.opened).toMatchObject([{ videoUri: 'cache/cut.mp4' }]);
+  });
+
+  it.each(['picked.mov', 'kept/one.mov'])('rejects an exporter returning the original %s', async (uri) => {
+    phone.cutting = async () => ({ uri });
+    const { share } = await open({ privateSource: true, from: { ...target, sticker: null } });
+    await share();
+    expect(phone.opened).toEqual([]);
+    expect(phone.released).toEqual([]);
+  });
+
   it('opens Instagram with the picked file, the sticker and the caption', async () => {
     const { result, share } = await open();
     expect(result.current.stickerImage).toBe('beta.png');

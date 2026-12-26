@@ -190,9 +190,11 @@ rules as any other viewer.
 Every video on a climb belongs in the logbook of its climber (`hosted_beta_videos.tick_uuid`, #9295). The code is
 `packages/backend/src/services/hosted-beta/logs.ts`.
 
-**A video is on a log** when the log it names is there, is of the same climber and is on the same type of board
+**A video is on a log** when the log it names is there and is of the same climber
 (`climbVideoOnLogCondition` in `packages/db/src/queries/climb-video-logs.ts`). There is no foreign key, because a
-video can be here before its log.
+video can be here before its log. That the log is also of the same climb is checked when a video goes on a log that is
+here. A log that comes later can turn out to be of another climb or board. Then the video is as closed as that log, and
+the cleanup job puts it on a fitting one, or on none with the audience of that log.
 
 | When | What happens |
 |---|---|
@@ -200,13 +202,13 @@ video can be here before its log.
 | The log it names is no log of theirs on this climb | The log that fits best, and otherwise none. It is never refused for this |
 | `setClimbVideoLog(videoId, tickUuid)` | The climber puts it on another log of theirs on this climb. Anything else is `CLIMB_VIDEO_LOG` |
 | `deleteTick(uuid)` | Its videos stay up, on no log |
-| `deleteTick(uuid, withVideos: true)` | Its videos are deleted with it, the way `deleteClimbVideo` does. When the Worker is out of reach, the cleanup job goes on |
+| `deleteTick(uuid, withVideos: true)` | Its videos are deleted with it, the way `deleteClimbVideo` does. When the Worker is out of reach, the cleanup job goes on. For a log that never got here the answer is `TICK_NOT_FOUND`, as always, and the climber's videos that name it go all the same |
 | Every minute, in the cleanup job | A video of the past 30 days on no log gets one that fits. A video whose log went another way than through `deleteTick` gets another one, or none |
 
 - **What fits:** a log of the same climber on the same climb, also under the uuid of a climb it was
   merged with (`board_climb_aliases`). First those at the same angle and the same way round, then sends, then the
   newest. When Aurora gave us one send twice, only [the one the logbook shows](../data/ascents-and-attempts.md).
-- **A video whose log is there is never moved by the server**, so it can't go back and forth.
+- **A video whose log is there, for the same climb, is never moved by the server**, so it can't go back and forth.
 - **It is not a part of which video this is.** The same input with another log, or with none, still resumes the
   upload and keeps the log of the first request.
 - **`ClimbVideo.logUuid`** says which log it is on, to whoever may watch the video. It is null when it is on none, and
@@ -228,7 +230,8 @@ every time somebody asks for the video, so a log that goes to "Only me" takes it
 | Is on no log | What `content_privacy` says for the type `beta` and the id of the video, and without a row what the account says |
 
 - **To change it**, change the log. `setContentAudience` and `contentAudience` with a video's id (`beta`) write and
-  read the setting of its log. For a video whose log isn't here the first is `CLIMB_VIDEO_LOG`, and the second says
+  read the setting of its log. When Aurora gave us one send twice, `setContentAudience` changes both logs, as
+  `updateTick` does, because the video can be on the one that the logbook hides. For a video whose log isn't here the first is `CLIMB_VIDEO_LOG`, and the second says
   "Only me" and that it can't be changed. Put it on another log first.
 - **The server never opens a video up.** When its log goes, the video keeps the audience that the log had, in a `beta`
   row, before it lets go. A log that is found for it later is no more open than that. Without one it stays on none.
@@ -412,7 +415,9 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
 - **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
   is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
 - **Only up.** `value: -1` is refused.
-- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list, in the same query as the videos. The count is
+- **One with the log.** A like on the log or on another video there is the same like
+  ([one conversation](../product/video-comments.md#one-conversation-with-the-log)).
+- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list. The count is
   everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
   push. The inbox groups it per video, and it carries the climb and the board type. A tap opens the
@@ -423,10 +428,10 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
 
-When the row of a video goes, `forgetVideo` deletes its likes, its comments, their likes and the notices about them
-first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
+A climber who deletes a video leaves its likes and comments on its log. When the row of a video goes, `forgetVideo`
+deletes the likes and comments that are still on it, the likes on those and the notices about them first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
 A like holds the video's row until it is written, so none can land after that. The code is
-`packages/backend/src/services/hosted-beta/likes.ts`.
+`likes.ts` and `thread-likes.ts` in `packages/backend/src/services/hosted-beta`.
 
 ### What a climber watched
 
@@ -1317,6 +1322,13 @@ the admins' queue in apps that already ask for it (`board`, `layoutId` and `like
 the app update back first and the backend after it. Below the version that added a type of notice, as
 `comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
 `parentCommentUuid`, so below the version that has those it breaks for everybody.
+
+**Never roll the backend back below `e4f5d47e7271`** (#9298, 26 December 2026), whatever is wrong. Fix it forward.
+A video on a log has no audience of its own: its row is deleted when it goes on the log. The older backend looks
+for that row only, so it **shows videos for "Only me" and for followers to everybody**, in the lists, the feed and by
+their links. If there is no other way, set `HOSTED_BETA_ENABLED` to `false` first and leave it off until the newer
+backend is back. During a deploy over that version the same goes for the seconds in which the old instance finishes its
+requests, and the links it gives out in them last up to two hours.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder

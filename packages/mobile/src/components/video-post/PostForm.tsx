@@ -49,6 +49,7 @@ export type PostFormProps = {
   onCancel: () => void;
   /** Null when there is nothing more to change than what is here. */
   onEdit: (() => void) | null;
+  selecting?: boolean;
   onPost: () => void;
 };
 
@@ -69,6 +70,7 @@ export function PostForm({
   problem,
   onCancel,
   onEdit,
+  selecting,
   onPost,
 }: PostFormProps) {
   const { t } = useTranslation('video');
@@ -106,7 +108,7 @@ export function PostForm({
         leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting && !making?.canStop },
         trailing: {
           kind: 'send',
-          label: t('post.post'),
+          label: selecting ? t('sendBatch.add') : t('post.post'),
           prominent: true,
           loading: isPosting,
           disabled: log.isWaiting || log.needsGrade || mustChoose,
@@ -138,9 +140,9 @@ export function PostForm({
         {board ? <BoardRow {...board} disabled={isPosting} /> : null}
       </AudienceRow>
       {isOpen && canChoose ? <AudienceChoice picker={picker} disabled={isPosting} /> : null}
-      {next ? (
+      {next || selecting ? (
         <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
-          {next}
+          {selecting ? t('sendBatch.private') : next}
         </Text>
       ) : null}
     </PostPage>

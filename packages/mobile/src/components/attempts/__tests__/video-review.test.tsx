@@ -24,8 +24,9 @@ const { maps, pick, push, stop, show, success } = vi.hoisted(() => {
     },
   };
 });
+vi.mock('../../../lib/attempts/use-ending-scan', () => ({ useEndingScan: () => undefined }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../open-intake', () => ({ openIntake: () => {} }));
+vi.mock('../open-intake', () => ({ openIntake: () => {}, hadNoPicker: () => false }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => show.revision }));
 vi.mock('../../../lib/attempts/import-job', () => ({
   startImport: pick,
@@ -111,8 +112,7 @@ afterEach(cleanup);
 
 /** Lets the double tap window pass. */
 const later = () => {
-  const now = performance.now();
-  vi.spyOn(performance, 'now').mockReturnValue(now + 1000);
+  vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
 };
 describe('private video review', () => {
   const at = ({ current }: { current: ReturnType<typeof useVideoReview> }) => ({

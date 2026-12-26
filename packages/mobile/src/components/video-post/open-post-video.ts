@@ -4,6 +4,7 @@ import type { VideoEdit } from '@boardsesh/video-edit';
 import type { PublishedOn } from '../../lib/attempts/published-attempt';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
+import type { ApprovedLog, LogOfPost } from './use-log-to-post';
 import type { VideoPostTarget } from './video-post-target';
 
 /** A picked video and where it goes. An archive draft only borrows the original. */
@@ -20,6 +21,16 @@ export type VideoDraft = {
     current: () => boolean;
     /** With the log the video went on, when the phone knows which. */
     onQueued: (postId: string, log: PublishedOn | null) => void;
+    /** An in-memory batch opens either a local editor or an already queued copy. */
+    batch?:
+      | {
+          kind: 'select';
+          /** What they picked last time. Null for a video that isn't in the selection, or has to be looked at again. */
+          chosen: ApprovedLog | null;
+          revisiting: boolean;
+          add: (edit: VideoEdit, log: ApprovedLog) => void;
+        }
+      | { kind: 'queued'; id: string; log: LogOfPost };
   };
   /** Whose file it still is until it is posted. Without one it is the Post screen's from the start. */
   lender?: { onPosted: () => void };

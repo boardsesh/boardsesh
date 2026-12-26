@@ -72,16 +72,20 @@ async function howOpen(tx: DbTransaction, entityType: 'tick' | 'beta', entityId:
 type Clip = Pick<HostedBetaRow, 'boardName' | 'climbUuid' | 'angle' | 'isMirror'>;
 type Wanted = { atMost: number; uuid?: string; skipLocked?: true };
 
+/** The logs of the climb in the video, which can have been merged with another one. */
+async function climbCondition(tx: DbTransaction, { boardName, climbUuid }: Clip) {
+  // Without an answer the climb was merged in a circle, which is no reason to refuse a video.
+  const kept = (boardName === 'spray' ? null : await findCanonicalClimbUuid(tx, boardName, climbUuid)) ?? climbUuid;
+  return and(eq(ticks.boardType, boardName), climbUuidCondition(ticks, boardName, kept))!;
+}
+
 /**
  * The log of this climber that a video fits best, held until the transaction ends. The
- * same climb, which can have been merged with another one, and no more open than `atMost`.
+ * same climb, and no more open than `atMost`.
  * First those at the same angle and the same way round, then sends, then the newest.
  */
 async function findFittingLog(tx: DbTransaction, clip: Clip, userId: string, { atMost, uuid, skipLocked }: Wanted) {
-  const { boardName, angle, isMirror } = clip;
-  // Without an answer the climb was merged in a circle, which is no reason to refuse a video.
-  const climbUuid =
-    (boardName === 'spray' ? null : await findCanonicalClimbUuid(tx, boardName, clip.climbUuid)) ?? clip.climbUuid;
+  const { angle, isMirror } = clip;
   const isFilmed = and(eq(ticks.angle, angle), eq(sql`COALESCE(${ticks.isMirror}, false)`, isMirror))!;
   const [log] = await tx
     .select({ uuid: ticks.uuid })
@@ -89,8 +93,7 @@ async function findFittingLog(tx: DbTransaction, clip: Clip, userId: string, { a
     .where(
       and(
         eq(ticks.userId, userId),
-        eq(ticks.boardType, boardName),
-        climbUuidCondition(ticks, boardName, climbUuid),
+        await climbCondition(tx, clip),
         uuid === undefined ? undefined : eq(ticks.uuid, uuid),
         // The logbook shows one of the two, so a video on the other would be nowhere.
         notAuroraTwinDuplicate(),
@@ -100,7 +103,12 @@ async function findFittingLog(tx: DbTransaction, clip: Clip, userId: string, { a
     .orderBy(desc(isFilmed), desc(ne(ticks.status, 'attempt')), desc(ticks.climbedAt), desc(ticks.id))
     .limit(1)
     .for('key share', skipLocked ? { skipLocked } : undefined);
-  return log?.uuid ?? null;
+  // Whoever changes who a log is for holds it, and doesn't change the row itself. So only
+  // now is it sure. Then the video goes without, and the sweep looks again.
+  if (!log || (atMost < OPENNESS.everyone && (await howOpen(tx, 'tick', log.uuid, userId)) > atMost)) {
+    return null;
+  }
+  return log.uuid;
 }
 
 const ownAudienceOf = (videoId: string) =>
@@ -224,6 +232,19 @@ export async function detachVideos(tx: DbTransaction, tickUuids: string[], isWit
   return [];
 }
 
+/**
+ * Takes the videos that name this log from their climber, who deleted a log that never got
+ * here, and them with it. Gives back their ids, as `detachVideos` does.
+ */
+export async function detachVideosNaming(tickUuid: string, userId: string): Promise<string[]> {
+  const detached = await db
+    .update(videos)
+    .set({ userId: null, tickUuid: null })
+    .where(and(eq(videos.tickUuid, tickUuid), eq(videos.userId, userId)))
+    .returning({ id: videos.id });
+  return detached.map(({ id }) => id);
+}
+
 const itsLog = queryBuilder.select({ uuid: ticks.uuid }).from(ticks).where(climbVideoOnLogCondition());
 const goneLog = queryBuilder
   .select({ recordId: syncDeletions.recordId })
@@ -253,6 +274,19 @@ const climbNames = sql`ARRAY(SELECT ${videos.climbUuid}
     WHERE other.board_type = ${videos.boardName} AND other.canonical_uuid = COALESCE((
       SELECT merged.canonical_uuid FROM board_climb_aliases merged
       WHERE merged.board_type = ${videos.boardName} AND merged.alias_uuid = ${videos.climbUuid}), ${videos.climbUuid}))`;
+/** The log came after the video, and is of another climb. */
+const strayLog = queryBuilder
+  .select({ uuid: ticks.uuid })
+  .from(ticks)
+  .where(
+    and(
+      climbVideoOnLogCondition(),
+      or(
+        ne(ticks.boardType, videos.boardName),
+        and(ne(ticks.climbUuid, videos.climbUuid), sql`${ticks.climbUuid} <> ALL(${climbNames})`),
+      ),
+    ),
+  );
 /** Good enough to leave out the many videos that have no log to go on. `findFittingLog` decides. */
 const hasSomeLog = sql`EXISTS (SELECT 1 FROM boardsesh_ticks some_log
   WHERE some_log.user_id = ${videos.userId} AND some_log.board_type = ${videos.boardName}
@@ -283,6 +317,7 @@ function findVideosToRefit(from: string, now: Date) {
         or(
           and(isNull(videos.tickUuid), gt(videos.postedAt, new Date(now.getTime() - REFIT_FOR_MS)), hasSomeLog),
           and(isNotNull(videos.tickUuid), notExists(itsLog), or(exists(goneLog), exists(choiceForGoneLog))),
+          exists(strayLog),
         ),
       ),
     )
@@ -290,21 +325,29 @@ function findVideosToRefit(from: string, now: Date) {
     .limit(MOST_REFITS);
 }
 
-/** Another log for a video whose log is gone, or the first one for a video without. */
+/** Another log for a video whose log is gone or of another climb, or the first one for a video without. */
 async function refitVideo({ id, userId, tickUuid, ...clip }: HostedBetaRow) {
   if (!userId) {
     return;
   }
   const audienceNow = (tx: DbTransaction) => howOpen(tx, tickUuid ? 'tick' : 'beta', tickUuid ?? id, userId);
   await db.transaction(async (tx) => {
-    const atMost = await audienceNow(tx);
     // Never wait here. A log that somebody is changing can do without until the next minute.
+    const [stray] = await tx
+      .select({ isOfItsClimb: sql<boolean>`${await climbCondition(tx, clip)}` })
+      .from(ticks)
+      .where(tickUuid ? and(eq(ticks.uuid, tickUuid), eq(ticks.userId, userId)) : sql`false`)
+      .for('key share', { skipLocked: true });
+    if (stray?.isOfItsClimb) {
+      return;
+    }
+    const atMost = await audienceNow(tx);
     const log = await findFittingLog(tx, clip, userId, { atMost, skipLocked: true });
     const isUnchanged = and(
       eq(videos.id, id),
       eq(videos.userId, userId),
       tickUuid ? eq(videos.tickUuid, tickUuid) : isNull(videos.tickUuid),
-      notExists(itsLog),
+      stray ? undefined : notExists(itsLog),
     );
     const [held] = await tx.select({ id: videos.id }).from(videos).where(isUnchanged).for('update');
     // The climber can have chosen while this looked for a log.
@@ -323,11 +366,18 @@ async function refitVideo({ id, userId, tickUuid, ...clip }: HostedBetaRow) {
 /**
  * For videos that were posted before their log was here, or without naming one, and for
  * those whose log went another way than through `deleteTick`, as when a sync takes it
- * back. A video whose log is there is never touched, so it can't go back and forth.
+ * back. And for those whose log came later and is of another climb. A video whose log is
+ * right is never touched, so it can't go back and forth.
+ *
+ * It never throws: the rest of the cleanup job has take-downs and deletions to do.
  */
 export async function refitVideos(now = new Date(), from: string = randomUUID()) {
-  const failures = await workThrough(await findVideosToRefit(from, now), refitVideo);
-  if (failures > 0) {
-    logger.warn('[HostedBeta] Could not find a log for every video', { failures });
+  try {
+    const failures = await workThrough(await findVideosToRefit(from, now), refitVideo);
+    if (failures > 0) {
+      logger.warn('[HostedBeta] Could not find a log for every video', { failures });
+    }
+  } catch (error) {
+    logger.error('[HostedBeta] Could not look for videos without a log:', error);
   }
 }

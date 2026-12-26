@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, or, isNull, inArray } from 'drizzle-orm';
+import { eq, and, desc, sql, isNull, inArray } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -10,6 +10,8 @@ import {
 import { withSerialPlan } from '@boardsesh/db/queries';
 import { requireAuthenticated, validateInput, resolveClimbNoMatch } from '../shared/helpers';
 import { ActivityFeedInputSchema } from '../../../validation/schemas';
+import { countComments } from '../shared/comment-counts';
+import { logTotals } from '../../../services/hosted-beta/thread-totals';
 import { climbNotHiddenCondition, commentNotDeletedCondition } from './activity-feed-conditions';
 import { encodeCursor, decodeCursor } from '../../../utils/feed-cursor';
 import { anonymousOnBoardUserIds, canAccessResource, visibleBoardIdentityUuids } from '../../../services/privacy';
@@ -72,32 +74,15 @@ async function getCommentCountMap(
   rows: (typeof dbSchema.feedItems.$inferSelect)[],
   viewerId: string,
 ): Promise<Map<string, number>> {
-  const countableRows = rows.filter((row) => row.entityType === 'tick' || row.entityType === 'climb');
-  if (countableRows.length === 0) {
-    return new Map();
-  }
-
-  const commentRows = await db
-    .select({
-      entityType: dbSchema.comments.entityType,
-      entityId: dbSchema.comments.entityId,
-      commentCount: sql<number>`COUNT(*)::int`,
-    })
-    .from(dbSchema.comments)
-    .where(
-      and(
-        isNull(dbSchema.comments.deletedAt),
-        commentPrivacyCondition(viewerId),
-        or(
-          ...countableRows.map((row) =>
-            and(eq(dbSchema.comments.entityType, row.entityType), eq(dbSchema.comments.entityId, row.entityId)),
-          ),
-        ),
-      ),
-    )
-    .groupBy(dbSchema.comments.entityType, dbSchema.comments.entityId);
-
-  return new Map(commentRows.map((row) => [`${row.entityType}:${row.entityId}`, Number(row.commentCount)]));
+  const idsOf = (type: string) => rows.flatMap((row) => (row.entityType === type ? [row.entityId] : []));
+  const [logs, onClimbs] = await Promise.all([
+    logTotals(idsOf('tick'), viewerId, { likes: false, ownLike: false }),
+    countComments('climb', idsOf('climb'), commentPrivacyCondition(viewerId)),
+  ]);
+  return new Map([
+    ...[...logs].map(([uuid, { commentCount }]) => [`tick:${uuid}`, commentCount] as const),
+    ...[...onClimbs].map(([uuid, total]) => [`climb:${uuid}`, total] as const),
+  ]);
 }
 
 /**

@@ -135,6 +135,9 @@ vi.mock('../use-board-to-post', () => ({
     return { boardUuid: 'board-1', row: null, sheet: null };
   },
 }));
+vi.mock('../ArchiveDraft', () => ({
+  default: ({ source, children }: { source: object; children: (source: object) => unknown }) => children(source),
+}));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-pick-video-to-post', () => ({ usePickVideoToPost: () => 'hidden' }));
 vi.mock('../GettingVideo', () => ({ GettingVideo: () => null }));
@@ -195,6 +198,7 @@ vi.mock('../PostStep', async () => {
         problem={typeof problem === 'object' ? (problem?.words ?? null) : problem}
         onCancel={nothing}
         onEdit={null}
+        selecting={draft.archive?.batch?.kind === 'select'}
         onPost={() => onPost(defaultEdit(19_000), player)}
       />
     ),
@@ -231,7 +235,11 @@ function Page() {
   );
 }
 /** The Post screen, for a video that was filmed so many hours ago, or whenever. */
-export async function open(filmedHoursAgo: number | null, target: Partial<VideoDraft['target']> = {}) {
+export async function open(
+  filmedHoursAgo: number | null,
+  target: Partial<VideoDraft['target']> = {},
+  archive?: VideoDraft['archive'],
+) {
   openPostVideo({
     target: {
       climb: { boardName: 'kilter', uuid: 'abc', name: 'The Slab', angle: 40, isMirror: false },
@@ -245,6 +253,7 @@ export async function open(filmedHoursAgo: number | null, target: Partial<VideoD
     video: { uri: 'try.mov', seconds: 19, width: 1080, height: 1920, bytes: 1 },
     bytes: 1,
     filmedMs: filmedHoursAgo === null ? null : phone.now - filmedHoursAgo * HOUR,
+    archive,
   });
   const view = render(<Page />);
   await settled();

@@ -52,13 +52,14 @@ export type BoardToPost = {
 };
 
 /** The board that a new video names: a good guess until the climber says otherwise. */
-export function useBoardToPost(target: VideoPostTarget, onPicked?: () => void): BoardToPost {
+export function useBoardToPost(target: VideoPostTarget, onPicked?: () => void, enabled = true): BoardToPost {
   const { climb, isFromLog = false } = target;
   const { boardName } = climb;
   const atHand = useBoardsAtHand(target);
   const { choices, hasFailed, askAgain } = useVideoBoards(
     climb,
     useMemo(() => atHand.map(({ uuid }) => uuid), [atHand]),
+    enabled,
   );
   /** Undefined until they picked. Null is "Don't show a board". */
   const [picked, setPicked] = useState<string | null>();

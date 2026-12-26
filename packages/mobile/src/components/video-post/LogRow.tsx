@@ -26,7 +26,9 @@ export type LogOnPost =
   /** One they came from, before the logbook has it. */
   | { kind: 'unseen' }
   | { kind: 'new'; angle: number; climbedAt: string }
-  | { kind: 'waiting' };
+  | { kind: 'waiting' }
+  /** The same where the server can't pick, so they wait for the logbook, or make a new log. */
+  | { kind: 'getting'; hasFailed: boolean };
 
 export type LogRowProps = {
   on: LogOnPost;
@@ -55,6 +57,8 @@ export function LogRow({ on, disabled = false, onPress }: LogRowProps) {
         return { title: t('log.yours'), line: t('log.cameFrom') };
       case 'waiting':
         return { title: t('log.yours'), line: t('log.fits') };
+      case 'getting':
+        return { title: t('log.yours'), line: on.hasFailed ? t('log.failed') : t('log.loading') };
     }
   };
   const { title, line } = words();

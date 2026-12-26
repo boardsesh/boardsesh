@@ -131,6 +131,10 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
         return { uri, release: (handedOver: boolean) => releaseClip(uri, generation, handedOver) };
       };
       const copy = await make();
+      // A broken exporter must never hand off or release the archive or queue's own file.
+      if (copy.uri === pickedUri || copy.uri === kept?.uri) {
+        throw new Error('Expected a separate copy for sharing');
+      }
       if (signal.aborted) {
         copy.release(false);
         throw new Error('The screen is gone');

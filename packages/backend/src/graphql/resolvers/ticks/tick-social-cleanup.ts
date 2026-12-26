@@ -3,7 +3,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../../db/after-commit';
 import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue';
 import { purgeDetachedVideo } from '../../../services/hosted-beta/lifecycle';
-import { detachVideos } from '../../../services/hosted-beta/logs';
+import { detachVideos, detachVideosNaming } from '../../../services/hosted-beta/logs';
 import { workThrough } from '../../../services/hosted-beta/work-through';
 import { logger } from '../../../utils/logger';
 import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
@@ -40,7 +40,7 @@ export async function deleteTickSocialRows(
   // Comment notifications first: their commentId FK is SET NULL, so they would outlive the comments.
   // The comments are held before that, and in this order, as in `removeComment`.
   const tickComments = await tx
-    .select({ id: dbSchema.comments.id })
+    .select({ id: dbSchema.comments.id, uuid: dbSchema.comments.uuid })
     .from(dbSchema.comments)
     .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)))
     .orderBy(dbSchema.comments.id)
@@ -48,6 +48,12 @@ export async function deleteTickSocialRows(
   const commentIds = tickComments.map((comment) => comment.id);
   if (commentIds.length > 0) {
     await tx.delete(dbSchema.notifications).where(inArray(dbSchema.notifications.commentId, commentIds));
+    // What hangs off the comments themselves: the likes on them, and the notices about those.
+    // Reports on them stay, with the words, until an admin answers (docs/product/comment-reports.md).
+    const commentUuids = tickComments.map((comment) => comment.uuid);
+    for (const table of [dbSchema.notifications, dbSchema.feedItems, dbSchema.votes, dbSchema.voteCounts] as const) {
+      await tx.delete(table).where(and(eq(table.entityType, 'comment'), inArray(table.entityId, commentUuids)));
+    }
   }
 
   await tx
@@ -89,4 +95,9 @@ export function finishTickRemoval({ detachedBetaLinks, removedVideoIds }: Remove
     });
   }
   void workThrough(removedVideoIds, purgeDetachedVideo);
+}
+
+/** For `deleteTick` with its videos, when the server never got the log: the videos that wait for it. */
+export async function deleteVideosOfMissingLog(tickUuid: string, userId: string) {
+  finishTickRemoval({ detachedBetaLinks: false, removedVideoIds: await detachVideosNaming(tickUuid, userId) });
 }

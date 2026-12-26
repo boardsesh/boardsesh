@@ -97,7 +97,7 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
               kind: 'forward',
               prominent: true,
               onPress: review.finish,
-              disabled: busy || !count,
+              disabled: busy || !!review.endings?.running || !count,
               accessibilityHint: count ? t('bulk.saveHint') : t('bulk.saveNoneHint'),
               testID: 'save-reviewed-videos',
             }

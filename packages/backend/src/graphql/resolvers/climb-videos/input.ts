@@ -31,6 +31,12 @@ export const PlaybackIdsSchema = z
   .max(10, 'At most 10 videos at once')
   .transform((ids) => [...new Set(ids)].filter((id) => ClimbVideoIdSchema.safeParse(id).success));
 
+/** Each log once, in the order they were asked for. Most logs have a uuid that no uuid check takes. */
+export const LogUuidsSchema = z
+  .array(z.string().min(1).max(100))
+  .max(100, 'At most 100 logs at once')
+  .transform((uuids) => [...new Set(uuids)]);
+
 export const CommentUuidSchema = z.uuid('Invalid comment id');
 
 /** Only what was given and isn't null. The rest stays as it is. */

@@ -154,15 +154,18 @@ Global admins only, the same people as for [Spraywall reports](spray-walls.md). 
 count.
 
 1. `climbVideoReports` has the video that waits longest first, with the reports on it, at most 50 of them. The
-   playback links in it work for a hidden video too.
+   playback links in it work for a hidden video too. Its likes and comments are those of the whole
+   [conversation](video-comments.md#one-conversation-with-the-log), also while it is hidden, and whoever may read them.
 2. `resolveClimbVideoReports` answers everything that waits for one video at once.
-3. `setClimbVideoPosting` stops a climber posting videos and [commenting on them](video-comments.md), or allows both
+3. `setClimbVideoPosting` stops a climber posting videos and [commenting on them](video-comments.md), also on a log with
+   a video that is up, or allows both
    again. `climbVideoPostingStops` lists who is stopped. Their videos and comments stay up. Both answer `CLIMB_VIDEO_POSTING_STOPPED`. An upload whose links are out
    [still lands](../operations/hosted-beta.md#recovery-and-rollback), so look at their latest videos too.
 
 An admin's own videos are in the queue as well, with who reported them. There are too few admins to keep them out.
 
-A climber can delete their video while it waits. Then it leaves the queue, and the reports go with it. The log keeps
+A climber can delete their video while it waits. Then it leaves the queue, and the reports go with it. If it was hidden, so
+do its likes and comments. Otherwise those [move to its log](video-comments.md#one-conversation-with-the-log). The log keeps
 `Video reported` with the video, who posted it and the reason, but never who reported it.
 
 Reports and take-downs are [counted](../operations/hosted-beta.md#what-to-watch) by reason, without the video, the climb

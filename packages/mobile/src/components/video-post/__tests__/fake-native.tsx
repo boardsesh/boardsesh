@@ -272,6 +272,7 @@ export const controls = {
           pins.count += 1;
         },
         begin: () => async () => log,
+        approve: () => null,
         letGo: () => {},
         sheet: null,
       };

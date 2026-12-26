@@ -71,7 +71,8 @@ function PickVideo({ id, target, onPicked, onClose }: PickVideoProps) {
 function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; onClose: () => void }) {
   // The account that picked it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
-  const log = useLogToPost(picked.target, picked.filmedMs);
+  const batch = picked.archive?.batch;
+  const log = useLogToPost(picked.target, picked.filmedMs, batch?.kind === 'select' ? batch : null);
   const { target } = log;
   // The same at any angle, so the one it opened with is what is looked up.
   const isHidden = useIsHidden(picked.target);
@@ -81,37 +82,48 @@ function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; on
     [picked, target, isHidden],
   );
   const audience = usePostAudience(draft.target, log.audience);
-  const { boardUuid, row, sheet } = useBoardToPost(picked.target, log.pin);
+  const { boardUuid, row, sheet } = useBoardToPost(picked.target, log.pin, !batch);
   const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(
     id,
     draft,
     { boardUuid, begin: log.begin, letGo: log.letGo },
     generation,
   );
-  if (!sent) {
+  const receipt =
+    batch?.kind === 'queued' && draft.archive
+      ? { id: batch.id, edit: draft.archive.edit, still: null, log: batch.log }
+      : sent;
+  const select = (edit: Parameters<typeof post>[0]) => {
+    const approved = batch?.kind === 'select' && draft.archive?.current() ? log.approve() : null;
+    if (batch?.kind === 'select' && approved) {
+      batch.add(edit, { ...approved, target: draft.target });
+      onClose();
+    }
+  };
+  if (!receipt) {
     return (
       <>
         <PostStep
           draft={draft}
           audience={audience}
           log={log}
-          board={row}
+          board={batch ? null : row}
           isPosting={isPosting}
           making={making}
           problem={problem}
-          onPost={post}
+          onPost={batch ? select : post}
           onStop={stop}
           onClose={onClose}
         />
         {log.sheet}
-        {sheet}
+        {batch ? null : sheet}
       </>
     );
   }
   return (
     <Sent
       draft={draft}
-      sent={sent}
+      sent={receipt}
       isHidden={isHidden}
       generation={generation}
       onHandedOver={markHandedOver}

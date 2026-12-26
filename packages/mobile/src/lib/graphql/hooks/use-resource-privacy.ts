@@ -11,8 +11,10 @@ import {
   UPDATE_RESOURCE_PRIVACY,
   type PrivacyContentAudience,
   type PrivacyContentType,
+  type PrivacySettings,
   type ResourcePrivacySettings,
 } from '@boardsesh/graphql/operations/privacy';
+import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { getHttpClient } from '../client';
 import { contentAudience } from '../content-audience';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
@@ -20,6 +22,17 @@ import { BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY, useProfile } from './index';
 import { usePrivacySettings } from './use-privacy';
 import { refreshAfterOwnPrivacyChange } from '../../privacy/privacy-cache';
 import { getConnectivitySnapshot } from '../../connectivity/connectivity-store';
+
+const contentAudienceQuery = (
+  userId: string | undefined,
+  settings: PrivacySettings | undefined,
+  entityType: PrivacyContentType,
+  entityId?: string,
+) => ({
+  queryKey: ['contentAudience', userId, settings?.privacyRevision, entityType, entityId],
+  queryFn: ({ signal }: { signal: AbortSignal }) => contentAudience(entityType, entityId ?? '', signal),
+  enabled: settings?.enabled === true && !!entityId,
+});
 
 export function useContentAudience(
   entityType: PrivacyContentType,
@@ -30,10 +43,27 @@ export function useContentAudience(
   const { data: settings } = usePrivacySettings();
   const { data: profile } = useProfile();
   return useQuery({
-    queryKey: ['contentAudience', profile?.id, settings?.privacyRevision, entityType, entityId],
-    queryFn: ({ signal }) => contentAudience(entityType, entityId ?? '', signal),
-    enabled: settings?.enabled === true && !!entityId,
+    ...contentAudienceQuery(profile?.id, settings, entityType, entityId),
     refetchInterval: ({ state }) => askAgain?.(state.data) ?? false,
+  });
+}
+
+type ContentAudienceResult = { data?: PrivacyContentAudience; error: unknown };
+
+/** Module scope, so the answer keeps its identity while nothing in it changes. */
+const combineContentAudiences = (results: ContentAudienceResult[]) =>
+  results.map(({ data, error }) => ({
+    audience: data?.audience,
+    isGone: hasGraphqlErrorCode(error, 'NOT_FOUND'),
+  }));
+
+/** `useContentAudience` for a list, in the same order. */
+export function useContentAudiences(entityType: PrivacyContentType, entityIds: readonly string[]) {
+  const { data: settings } = usePrivacySettings();
+  const { data: profile } = useProfile();
+  return useQueries({
+    queries: entityIds.map((entityId) => contentAudienceQuery(profile?.id, settings, entityType, entityId)),
+    combine: combineContentAudiences,
   });
 }
 

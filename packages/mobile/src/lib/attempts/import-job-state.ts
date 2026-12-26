@@ -15,6 +15,8 @@ export type Intake = {
   parallel: number;
   /** The files are on the phone already, so bringing them in takes no more room. */
   isCopied?: boolean;
+  /** Chosen before the app was ended, and not necessarily for what is open now. */
+  isRecovered?: boolean;
   load: (index: number) => Promise<{ uri: string }>;
   onProgress: (listener: (progress: IntakeProgress) => void) => () => void;
   discard: (uri: string) => void;

@@ -22,6 +22,23 @@ const SENT_FIRST_GO: NewLog = { status: 'send', tries: 1 };
 /** What goes along with the video. Without a uuid the server finds the log that fits. */
 export type LogOfPost = { uuid: string | null; audience: LogAudience; target: VideoPostTarget };
 
+/** What they chose for a video of a selection. Nothing is saved and nothing goes up until all of it is posted. */
+export type ApprovedLog = {
+  /** Null for a new log. */
+  uuid: string | null;
+  /** The name a new one gets, and what goes in it. */
+  newUuid: string;
+  form: NewLog;
+  audience: LogAudience;
+  /** The settings that a new log's audience was chosen under. When they change it has to be chosen again. */
+  privacyRevision: number | null;
+  /** This phone saved it a moment ago, so the server may not have it yet. */
+  isSavedHere: boolean;
+  target: VideoPostTarget;
+  /** Saves it when it is a new one. Rejects with `LogNotSaved`. */
+  settle: () => Promise<LogOfPost>;
+};
+
 /** Saves the log when it is a new one, once. Rejects with `LogNotSaved`, and then nothing may be posted. */
 type Settle = (boardUuid: string | null) => Promise<LogOfPost>;
 
@@ -43,24 +60,37 @@ export type LogToPost = {
   pin: () => void;
   /** They tapped Post. What the screen says now is what is posted, however long the copy of the video takes. */
   begin: () => Settle;
+  /** For a selection: what the screen says now, for later. Null while the log has no name yet. */
+  approve: () => ApprovedLog | null;
   /** It wasn't posted after all. */
   letGo: () => void;
   sheet: ReactNode;
 };
 
-/** The log that a new video goes on: a good guess until the climber says otherwise. */
-export function useLogToPost(target: VideoPostTarget, filmedMs: number | null): LogToPost {
+/**
+ * The log that a new video goes on: a good guess until the climber says otherwise. One of a `selection` is
+ * posted later, together with others, so there every video says which log it goes on: nothing is left to the
+ * server. It opens with what they chose before.
+ */
+export function useLogToPost(
+  target: VideoPostTarget,
+  filmedMs: number | null,
+  selection: { chosen: ApprovedLog | null } | null = null,
+): LogToPost {
   const { climb, logUuids } = target;
   const { logs, list, askAgain } = useClimbLogs(climb);
   const [openedMs] = useState(nowMs);
   // One name for the log this screen can make, so that a second try is the same log to the server.
-  const [newUuid] = useState(() => randomUUID());
-  const [form, setForm] = useState(SENT_FIRST_GO);
+  const [before] = useState(selection?.chosen ?? null);
+  const [newUuid] = useState(() => before?.newUuid ?? randomUUID());
+  const [form, setForm] = useState(before?.form ?? SENT_FIRST_GO);
   /** Null until they chose something. In it null is a new log, and undefined leaves it to the server. */
-  const [pinned, setPinned] = useState<{ uuid: string | null | undefined } | null>(null);
+  const [pinned, setPinned] = useState<{ uuid: string | null | undefined } | null>(before && { uuid: before.uuid });
   /** They chose something, so the log is pinned as soon as there is one to pin. */
   const [isHeld, setHeld] = useState(false);
-  const [saved, setSaved] = useState<JustSaved | null>(null);
+  const [saved, setSaved] = useState<JustSaved | null>(
+    before?.isSavedHere && before.uuid ? { uuid: before.uuid, audience: before.audience } : null,
+  );
 
   const isMissing = list === 'ready' && !logs.some(({ uuid }) => logUuids?.includes(uuid));
   const isGone = useIsLogGone((isMissing && logUuids?.find((uuid) => !isBeingSaved(uuid))) || null);
@@ -121,14 +151,42 @@ export function useLogToPost(target: VideoPostTarget, filmedMs: number | null): 
     pinTo(chosen);
     return settle;
   };
-  const latest = useRef({ pinTo, begin });
-  latest.current = { pinTo, begin };
+  const isNameless = chosen === undefined || (chosen !== null && isBeingSaved(chosen));
+  const approve = (): ApprovedLog | null => {
+    if (isNameless) {
+      return null;
+    }
+    pinTo(chosen);
+    return {
+      uuid: chosen,
+      newUuid,
+      form,
+      audience,
+      privacyRevision: privacy.publication?.privacyRevision ?? null,
+      isSavedHere: saved !== null && saved.uuid === chosen,
+      target: asLogged,
+      // A selection leaves the gym out, also of a log that it makes.
+      settle: () => settle(null),
+    };
+  };
+  const reopen = () => {
+    // Otherwise the settings changed, and then who can see it has to be chosen again.
+    if (before?.uuid === null && before.privacyRevision === privacy.publication?.privacyRevision) {
+      const { audience: chosenBefore } = before;
+      if (chosenBefore !== 'unknown') {
+        privacy.chooseAudience(chosenBefore);
+      }
+    }
+  };
+  const latest = useRef({ pinTo, begin, approve, reopen });
+  latest.current = { pinTo, begin, approve, reopen };
+  useEffect(() => latest.current.reopen(), []);
   useEffect(() => {
     // One that is still being saved gets another name in a moment.
-    if (isHeld && !pinned && chosen !== undefined && !(chosen && isBeingSaved(chosen))) {
+    if (isHeld && !pinned && !isNameless) {
       latest.current.pinTo(chosen);
     }
-  }, [isHeld, pinned, chosen]);
+  }, [isHeld, pinned, isNameless, chosen]);
 
   const { data: isMounted, visible, open, close, clearIfClosed } = useDeferredSheetData<true>();
   const pick = useCallback(
@@ -148,7 +206,7 @@ export function useLogToPost(target: VideoPostTarget, filmedMs: number | null): 
       return { kind: 'new', angle: climb.angle, climbedAt: climbedAtOf(filmedMs, openedMs) };
     }
     if (chosen === undefined) {
-      return { kind: 'waiting' };
+      return selection ? { kind: 'getting', hasFailed: list === 'failed' } : { kind: 'waiting' };
     }
     return log ? { kind: 'log', log } : { kind: 'unseen' };
   };
@@ -175,10 +233,11 @@ export function useLogToPost(target: VideoPostTarget, filmedMs: number | null): 
     picker: picker(),
     row: { on: on(), onPress: canPick ? () => open(true) : null },
     form: chosen === null ? { form, onChange: change } : null,
-    isWaiting: chosen != null && isBeingSaved(chosen),
+    isWaiting: isNameless && (chosen !== undefined || selection !== null),
     needsGrade: isNewSend && requiresGrade,
     pin: useCallback(() => setHeld(true), []),
     begin: useCallback(() => latest.current.begin(), []),
+    approve: useCallback(() => latest.current.approve(), []),
     // What is left to the server is a guess again. The rest was chosen.
     letGo: useCallback(() => setPinned((last) => (last?.uuid === undefined ? null : last)), []),
     sheet: isMounted ? (
