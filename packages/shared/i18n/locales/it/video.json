@@ -826,6 +826,7 @@
     "scanNote": "Individua le possibili chiusure e rivedi l’ultimo movimento. Scegli tu il risultato.",
     "endingsFound": "Finale rilevato in {{number}} video su {{total}}. Tocca un video per rivedere il finale.",
     "noEndings": "Nessun finale chiaro. Puoi comunque guardare ogni video.",
+    "checkFinish": "Controlla il finale",
     "possibleSend": "Possibile chiusura",
     "watchEnding": "Guarda il finale",
     "position": "Video {{index}} di {{total}}",

@@ -145,11 +145,14 @@ it('wraps from a likely send to unanswered videos without reopening skipped ones
     new Map(),
   );
   const hints = new Map([
-    ['c', { possibleSend: true }],
-    ['d', { possibleSend: true }],
+    ['c', { priority: 'possible' as const }],
+    ['d', { priority: 'possible' as const }],
   ]);
   expect(nextReviewClip(rows, 'a', new Set(), hints)).toBe(rows[2]);
   expect(nextReviewClip(rows, 'c', new Set(['c']), hints)).toBe(rows[0]);
   expect(nextReviewClip(rows, 'a', new Set(['a', 'c']), hints)).toBe(rows[1]);
   expect(nextReviewClip(rows, 'b', new Set(['a', 'b', 'c']), hints)).toBeUndefined();
+  const mixed = new Map<string, { priority: 'check' | 'possible' }>([...hints, ['b', { priority: 'check' }]]);
+  expect(nextReviewClip(rows, 'a', new Set(), mixed)).toBe(rows[2]);
+  expect(nextReviewClip(rows, 'c', new Set(['c']), mixed)).toBe(rows[1]);
 });

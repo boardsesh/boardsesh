@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import type { ReviewClip } from './review';
+import type { EndingPriority } from './review-groups';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Archive } from './use-archive';
 
-export type Ending = { loop: readonly [number, number]; possibleSend: boolean };
+export type Ending = { loop: readonly [number, number]; priority: EndingPriority };
 
 type Reading = { anchorMs?: number; rank?: number };
 
@@ -21,9 +22,11 @@ export function reviewEnding({ anchorMs, rank }: Reading, durationMs: number): E
     return null;
   }
   const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
+  const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
+  const fallback = score >= 0.5 ? 'check' : 'replay';
   return {
     loop: [start / 1000, Math.min(durationMs, start + 5000) / 1000],
-    possibleSend: rank !== undefined && Number.isFinite(rank) && rank >= 0.8 && rank <= 1,
+    priority: score >= 0.8 ? 'possible' : fallback,
   };
 }
 
@@ -86,12 +89,14 @@ export function useEndingScan(
       const hint = checked.hints.get(id);
       if (hint) {
         // Keep the replay on a conflicting logbook default without suggesting two outcomes.
-        visible.set(id, outcomes?.get(id)?.outcome === 'try' ? { ...hint, possibleSend: false } : hint);
+        const conflict = outcomes?.get(id)?.outcome === 'try' && hint.priority === 'possible';
+        visible.set(id, conflict ? { ...hint, priority: 'check' } : hint);
       }
     }
     return visible;
   }, [pending, checked, outcomes]);
-  const likely = pending.filter(({ id }) => hints.get(id)?.possibleSend);
+  const likely = pending.filter(({ id }) => hints.get(id)?.priority === 'possible');
+  const uncertain = pending.find(({ id }) => hints.get(id)?.priority === 'check');
   const remaining = pending.filter(({ id }) => !checked?.visited.has(id));
   const start = async () => {
     if (
@@ -160,6 +165,7 @@ export function useEndingScan(
     enabled,
     hints,
     likely,
+    uncertain,
     checked: pending.length - remaining.length,
     total: pending.length,
   };

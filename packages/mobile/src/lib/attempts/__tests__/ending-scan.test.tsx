@@ -50,10 +50,12 @@ afterEach(cleanup);
 
 describe('private ending scans', () => {
   it('clamps the preview and never infers a send from missing or invalid evidence', () => {
-    expect(reviewEnding({ anchorMs: 500, rank: 0.84 }, 2200)).toEqual({ loop: [0, 2.2], possibleSend: true });
-    expect(reviewEnding({ anchorMs: 19999, rank: 0.79 }, 20000)).toEqual({ loop: [15, 20], possibleSend: false });
-    expect(reviewEnding({ anchorMs: 11000 }, 20000)).toEqual({ loop: [7.5, 12.5], possibleSend: false });
-    expect(reviewEnding({ anchorMs: 5000, rank: 2 }, 20000)?.possibleSend).toBe(false);
+    expect(reviewEnding({ anchorMs: 500, rank: 0.84 }, 2200)).toEqual({ loop: [0, 2.2], priority: 'possible' });
+    expect(reviewEnding({ anchorMs: 19999, rank: 0.79 }, 20000)).toEqual({ loop: [15, 20], priority: 'check' });
+    expect(reviewEnding({ anchorMs: 11000 }, 20000)).toEqual({ loop: [7.5, 12.5], priority: 'replay' });
+    expect(reviewEnding({ anchorMs: 5000, rank: 2 }, 20000)?.priority).toBe('replay');
+    expect(reviewEnding({ anchorMs: 1000, rank: 0.5 }, 12000)?.priority).toBe('check');
+    expect(reviewEnding({ anchorMs: 1000, rank: 0.49 }, 12000)?.priority).toBe('replay');
     expect(reviewEnding({ anchorMs: -1, rank: 1 }, 20000)).toBeNull();
     expect(reviewEnding({ anchorMs: 20000, rank: 1 }, 20000)).toBeNull();
     expect(reviewEnding({}, 20000)).toBeNull();
@@ -102,7 +104,8 @@ describe('private ending scans', () => {
     expect(result.current?.likely).toEqual(list);
     rerender(true);
     expect(result.current?.likely).toEqual([]);
-    expect(result.current?.hints.get('a')).toEqual({ loop: [3.5, 8.5], possibleSend: false });
+    expect(result.current?.uncertain).toEqual(list[0]);
+    expect(result.current?.hints.get('a')).toEqual({ loop: [3.5, 8.5], priority: 'check' });
   });
 
   it('skips clips answered during scanning and cancels when nothing is left', async () => {

@@ -8,6 +8,7 @@ import { groupReadings, readClips } from '../../../lib/attempts/review-groups';
 import type { OutcomeSuggestion } from '../../../lib/attempts/suggest-outcome';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import type { Ending } from '../../../lib/attempts/use-ending-scan';
 import { ReviewList } from '../ReviewList';
 import { ReviewTopBar } from '../ReviewTopBar';
 import type { VideoReview } from '../use-video-review';
@@ -280,21 +281,25 @@ it('opens possible sends without flipping or saving a result', () => {
     checked: 2,
     total: 2,
     likely: [sent],
-    hints: new Map([
-      [sent.id, { loop: [1, 6] as const, possibleSend: true }],
-      [tried.id, { loop: [1, 6] as const, possibleSend: false }],
+    uncertain: tried,
+    hints: new Map<string, Ending>([
+      [sent.id, { loop: [1, 6], priority: 'possible' }],
+      [tried.id, { loop: [1, 6], priority: 'check' }],
     ]),
   };
   const groups = group([tried, sent]);
   const { rerender } = render(<ReviewList {...props} groups={groups} endings={scan} onWatchEnding={open} />);
   expect(screen.getByText('bulk.possibleSend')).toBeTruthy();
-  expect(screen.getByText('bulk.watchEnding')).toBeTruthy();
+  expect(screen.getByText('bulk.checkFinish')).toBeTruthy();
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(open).toHaveBeenCalledWith(sent.id);
   fireEvent.click(screen.getAllByTestId('review-row')[1]);
   expect(open).toHaveBeenCalledTimes(2);
   expect(open).toHaveBeenLastCalledWith(sent.id);
   expect(actions.onFlip).not.toHaveBeenCalled();
+  rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, likely: [] }} onWatchEnding={open} />);
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(open).toHaveBeenLastCalledWith(tried.id);
   rerender(
     <ReviewList
       {...props}

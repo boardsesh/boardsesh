@@ -8,15 +8,17 @@ import { storyColors as colors } from '../story-player/story-palette';
 
 export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: string) => void }) {
   const { t } = useTranslation('video');
-  const { running, enabled, checked, total, likely, hints } = scan;
+  const { running, enabled, checked, total, likely, uncertain, hints } = scan;
   const done = checked === total;
   const first = likely[0];
-  const next = first?.id ?? hints.keys().next().value;
+  const next = first?.id ?? uncertain?.id ?? hints.keys().next().value;
   let label = t('bulk.scan');
   if (running) {
     label = t('bulk.stopScan', { checked, total });
+  } else if (done && first) {
+    label = t('bulk.watchSends', { number: likely.length });
   } else if (done) {
-    label = first ? t('bulk.watchSends', { number: likely.length }) : t('bulk.watchEnding');
+    label = uncertain ? t('bulk.checkFinish') : t('bulk.watchEnding');
   }
   let note = t('bulk.scanNote');
   if (done && !running) {

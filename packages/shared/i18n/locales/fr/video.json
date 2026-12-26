@@ -826,6 +826,7 @@
     "scanNote": "Repère les croix possibles et revois le dernier mouvement. Tu choisis le résultat.",
     "endingsFound": "Fin repérée dans {{number}} vidéos sur {{total}}. Touche une vidéo pour revoir la fin.",
     "noEndings": "Aucune fin claire repérée. Tu peux toujours regarder chaque vidéo.",
+    "checkFinish": "Vérifier la fin",
     "possibleSend": "Croix possible",
     "watchEnding": "Revoir la fin",
     "position": "Vidéo {{index}} sur {{total}}",

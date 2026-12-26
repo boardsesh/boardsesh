@@ -11,9 +11,9 @@ nonisolated struct SendPreview: Encodable, Sendable {
 
 nonisolated struct SendRanker: Codable, Sendable {
   static let columns = [
-    "highHand", "overhead", "levelGap", "handSeparation", "fallDistance", "rise",
-    "pairedAtTop", "gapAtRelease", "steadyAtRelease", "closeAtRelease",
-    "settledAtRelease", "levelAtRelease", "overheadAtRelease", "handDrift",
+    "highHand", "overhead", "fall", "rise", "hipRange", "handRange",
+    "pairedAtTop", "handLevel", "separation", "pairedLate", "gapLate",
+    "extension", "hipMotion", "bothHigh", "closeLate",
   ]
 
   let version: Int
@@ -22,7 +22,7 @@ nonisolated struct SendRanker: Codable, Sendable {
   let bias: Double
 
   func rank(_ values: [Double]) throws -> Double {
-    guard version == 2, names == Self.columns, weights.count == names.count,
+    guard version == 3, names == Self.columns, weights.count == names.count,
       values.count == names.count, bias.isFinite,
       weights.allSatisfy(\.isFinite), values.allSatisfy(\.isFinite)
     else { throw PoseError.invalidInput }
@@ -84,9 +84,9 @@ private nonisolated func quantile(_ numbers: [Double], _ fraction: Double) -> Do
 
 // Largest short downward hip movement followed by another low sample.
 // Score late releases slightly higher on comparable displacements.
-private nonisolated func descent(_ track: [Observation]) -> (time: Double, drop: Double)? {
+private nonisolated func descent(_ track: [Observation]) -> Double? {
   var best = 0.0
-  var selected: (Double, Double)?
+  var selected: Double?
   for i in track.indices {
     guard let start = track[i].hip, start.y <= 0.8, i + 4 < track.count else { continue }
     for j in (i + 3)..<min(i + 7, track.count - 1) {
@@ -102,7 +102,7 @@ private nonisolated func descent(_ track: [Observation]) -> (time: Double, drop:
         / pow(elapsed, 0.35)
       if merit > best {
         best = merit
-        selected = (track[i].time, distance)
+        selected = track[i].time
       }
     }
   }
@@ -110,51 +110,56 @@ private nonisolated func descent(_ track: [Observation]) -> (time: Double, drop:
 }
 
 private nonisolated func describe(
-  _ track: [Observation], release: Double, drop: Double
+  _ track: [Observation], release: Double
 ) -> [Double]? {
-  let window = track.filter { $0.time >= release - 2.75 && $0.time <= release + 0.25 }
+  // Matching a hold can hide one wrist. Keep unpaired samples for the height
+  // and motion summaries, but never borrow a second hand from another frame.
+  let window = track.filter { $0.time >= release - 2.5 && $0.time <= release + 0.125 }
   let hips = window.compactMap { $0.hip?.y }
   let hands = window.flatMap { [$0.left?.y, $0.right?.y].compactMap { $0 } }
   let reaches = window.compactMap(Reach.init)
-  guard reaches.count >= 4, hips.count >= 6,
-    let last = reaches.last, last.time >= release - 0.85,
-    reaches.contains(where: { $0.extensionHeight > 0.09 })
+  let recent = reaches.filter { $0.time >= release - 1.4 - 1e-6 }
+  guard hips.count >= 8, hands.count >= 8, reaches.count >= 3, !recent.isEmpty,
+    let first = reaches.first, let last = reaches.last, last.time - first.time >= 0.2,
+    quantile(reaches.map(\.extensionHeight), 0.9) >= 0.06
   else { return nil }
-  let upper = reaches.filter { $0.extensionHeight > 0.09 }
-  let earlier = track.filter { $0.time < release - 2.75 }.compactMap { $0.hip?.y }
-  let peakHip = quantile(hips, 0.1)
-  // Compare the last paired samples with the highest reach of either palm.
-  // Distances within a clip reduce reliance on the camera height.
-  let final = reaches.filter { $0.time >= last.time - 0.875 }
-  guard final.count >= 3, let first = final.first, last.time - first.time >= 0.2 else { return nil }
-  let aligned = final.filter { $0.extensionHeight >= 0.08 && $0.gap <= 0.065 }
-  let close = aligned.filter { $0.separation <= 0.13 }
-  var steady = 0
-  let high = quantile(hands, 0.08)
-  let drift = final.map { max($0.left.distance(last.left), $0.right.distance(last.right)) }
-  for (first, second) in zip(aligned, aligned.dropFirst()) {
-    let interval = second.time - first.time
-    if interval <= 0.20, first.left.distance(second.left) <= 0.045,
-      first.right.distance(second.right) <= 0.045
-    {
-      steady += 1
-    }
+
+  let earlier = track.filter { $0.time < release - 2.5 }.compactMap { $0.hip?.y }
+  let landing = track.filter { $0.time >= release + 0.25 && $0.time < release + 1.5 }
+    .compactMap { $0.hip?.y }
+  let motion = zip(window, window.dropFirst()).compactMap { start, end -> Double? in
+    guard end.time - start.time <= 0.20, let a = start.hip, let b = end.hip else { return nil }
+    return a.distance(b)
   }
+  guard motion.count >= 3, landing.count >= 2 else { return nil }
+  let overhead = window.flatMap { sample -> [Double] in
+    guard let hip = sample.hip else { return [] }
+    return [sample.left, sample.right].compactMap { hand in hand.map { hip.y - $0.y } }
+  }
+  let high = quantile(hands, 0.08)
+  let peakHip = quantile(hips, 0.1)
+  let bothHigh = reaches.filter { $0.low - high <= 0.055 && $0.extensionHeight > 0.09 }
+  let close = recent.filter { $0.separation <= 0.12 && $0.extensionHeight > 0.09 }
   return [
     1 - high,
-    quantile(upper.map(\.extensionHeight), 0.85),
-    quantile(upper.map(\.gap), 0.25),
-    quantile(upper.map(\.separation), 0.20),
-    drop,
+    quantile(overhead, 0.8),
+    max(0, quantile(landing, 0.8) - peakHip),
     earlier.isEmpty ? 0 : max(0, quantile(earlier, 0.85) - peakHip),
-    quantile(final.map(\.low), 0.25) - high,
-    quantile(final.map(\.gap), 0.5),
-    Double(steady) / 8,
-    Double(close.count) / Double(final.count),
-    quantile(final.map(\.separation), 0.5),
-    Double(aligned.count) / Double(final.count),
-    quantile(final.map(\.extensionHeight), 0.5),
-    quantile(drift, 0.6),
+    quantile(hips, 0.85) - peakHip,
+    quantile(hands, 0.65) - high,
+    quantile(
+      window.compactMap { sample -> Double? in
+        guard let left = sample.left, let right = sample.right else { return nil }
+        return max(left.y, right.y)
+      }, 0.15) - high,
+    quantile(reaches.map(\.gap), 0.3),
+    quantile(reaches.map(\.separation), 0.25),
+    quantile(recent.map(\.low), 0.35) - high,
+    quantile(recent.map(\.gap), 0.5),
+    quantile(reaches.map(\.extensionHeight), 0.8),
+    quantile(motion, 0.65),
+    Double(bothHigh.count) / Double(reaches.count),
+    Double(close.count) / Double(recent.count),
   ]
 }
 
@@ -190,10 +195,10 @@ nonisolated func sendPreview(
   else {
     return SendPreview(anchor: nil, reason: "incomplete", features: nil, score: nil)
   }
-  guard let (time, drop) = descent(track) else {
+  guard let time = descent(track) else {
     return SendPreview(anchor: nil, reason: "no_release", features: nil, score: nil)
   }
-  guard let values = describe(track, release: time, drop: drop) else {
+  guard let values = describe(track, release: time) else {
     return SendPreview(anchor: time, reason: "sparse", features: nil, score: nil)
   }
   return SendPreview(

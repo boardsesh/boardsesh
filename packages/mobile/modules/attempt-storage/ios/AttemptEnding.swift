@@ -1,7 +1,7 @@
 import AVFoundation
 import Vision
 
-// Source and model version 2 from boardsesh-science a2b7017.
+// Source and model version 3 from boardsesh-science, native/send-ranker.json.
 // Never bridge images, poses, file paths or account details to the UI.
 nonisolated enum PoseError: Error {
   case invalidInput, unsupportedTransform, unreadableVideo
@@ -79,18 +79,18 @@ private nonisolated func observe(
 
 nonisolated enum AttemptEnding {
   private static let model = SendRanker(
-    version: 2,
+    version: 3,
     names: [
-      "highHand", "overhead", "levelGap", "handSeparation", "fallDistance", "rise", "pairedAtTop",
-      "gapAtRelease", "steadyAtRelease", "closeAtRelease", "settledAtRelease", "levelAtRelease",
-      "overheadAtRelease", "handDrift",
+      "highHand", "overhead", "fall", "rise", "hipRange", "handRange", "pairedAtTop", "handLevel",
+      "separation", "pairedLate", "gapLate", "extension", "hipMotion", "bothHigh", "closeLate",
     ],
     weights: [
-      6.770749405090298, 2.5721316836488266, -4.964287069117574, -9.79470470018344,
-      2.571088637069171, 5.5751389440073185, -10.419829908740436, -4.568205512816879,
-      0.6006484635793857, 0.5610279008018291, -7.1238457124856245, 0.1865948153697394,
-      4.453557010339, 0.7583217822616017,
-    ], bias: -7.030169256833546)
+      7.569338786171495, 7.156609965827812, 2.314605114757047, 7.053950968476771,
+      -14.583268483600866, -10.385451920961758, -4.45385191308399, 5.949310138325357,
+      -6.602381853726008, -4.38443467574293, -0.6313077325443787, 2.372058343448074,
+      -36.33922935349647, 1.115730612758977, 0.37037969949671556,
+    ],
+    bias: -7.899332491446504)
 
   static func review(_ files: AttemptFiles, id: String) async throws -> [String: Double] {
     guard UUID(uuidString: id) != nil else { throw AttemptFailure.permission }

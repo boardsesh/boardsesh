@@ -826,6 +826,7 @@
     "scanNote": "Localiza posibles encadenes y repite el último movimiento. Tú eliges el resultado.",
     "endingsFound": "Se detectó el final en {{number}} de {{total}} vídeos. Toca un vídeo para ver el final.",
     "noEndings": "No se detectó ningún final claro. Puedes ver cada vídeo.",
+    "checkFinish": "Revisar el final",
     "possibleSend": "Posible encadene",
     "watchEnding": "Ver el final",
     "position": "Vídeo {{index}} de {{total}}",

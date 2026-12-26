@@ -826,6 +826,7 @@
     "scanNote": "Look for sends and replay the last move. You choose each result.",
     "endingsFound": "Found endings in {{number}} of {{total}} videos. Tap a video to replay its finish.",
     "noEndings": "No clear endings found. You can still watch each video.",
+    "checkFinish": "Check finish",
     "possibleSend": "Possible send",
     "watchEnding": "Watch ending",
     "position": "Video {{index}} of {{total}}",

@@ -40,8 +40,8 @@ export const ReviewRow = memo(function ReviewRow({
   const { clip, outcome } = reading;
   const { id, durationMs, missing } = clip;
   const time = timeOf(clip);
-  const message = ending?.possibleSend ? t('bulk.possibleSend') : t('bulk.watchEnding');
-  const hint = !missing && !clip.outcome && ending ? message : null;
+  const labels = { possible: t('bulk.possibleSend'), check: t('bulk.checkFinish'), replay: t('bulk.watchEnding') };
+  const hint = !missing && !clip.outcome && ending ? labels[ending.priority] : null;
   const length = formatClock(durationMs / 1000);
   const still = useMemo(
     () => ({ id, durationMs, coverMs: Math.floor(durationMs / 2), local: !missing }),
@@ -69,7 +69,11 @@ export const ReviewRow = memo(function ReviewRow({
             {length}
           </Text>
           {hint ? (
-            <Text variant="footnote" emphasized color={ending?.possibleSend ? colors.accent : colors.secondaryLabel}>
+            <Text
+              variant="footnote"
+              emphasized
+              color={ending?.priority === 'possible' ? colors.accent : colors.secondaryLabel}
+            >
               {hint}
             </Text>
           ) : null}
