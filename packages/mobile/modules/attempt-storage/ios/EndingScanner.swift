@@ -1,5 +1,4 @@
 import Foundation
-import Vision
 
 /// Reserve before the async bridge call so a dismissal can cancel even a queued request.
 /// A new reservation supersedes any remaining work for the previous review.
@@ -35,12 +34,7 @@ final class EndingScanner: @unchecked Sendable {
         } catch is CancellationError {
             return ["unavailable": 1]
         } catch {
-            let failure = error as NSError
-            guard failure.domain == VNErrorDomain else { return [:] }
-            switch VNErrorCode(rawValue: failure.code) {
-            case .invalidImage, .invalidFormat: return [:]
-            default: return ["unavailable": 1]
-            }
+            return AttemptEnding.visionInterrupted(error) ? ["unavailable": 1] : [:]
         }
     }
 
