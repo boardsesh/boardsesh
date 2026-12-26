@@ -45,13 +45,13 @@ describe('Saving recordings and imports', () => {
       await saveTake(archive, project, 'camera-' + attempt, { started: attempt * 100_000 });
     }
     expect(archive.importVideo).toHaveBeenCalledTimes(10);
-    expect(archive.importVideo).toHaveBeenLastCalledWith(project, {
-      width: 720,
-      height: 1280,
-      durationMs: 11_250,
-      recordedAt: 1_000_000,
-      uri: 'camera-10',
-    });
+    expect(archive.importVideo).toHaveBeenLastCalledWith(
+      project,
+      { width: 720, height: 1280, durationMs: 11_250, recordedAt: 1_000_000, uri: 'camera-10' },
+      { isFilm: undefined },
+    );
+    await saveTake(archive, project, 'camera-11', { started: 1, isFilm: true });
+    expect(archive.importVideo).toHaveBeenLastCalledWith(project, expect.anything(), { isFilm: true });
     expect(picker.pick).not.toHaveBeenCalled();
   });
 
@@ -73,6 +73,7 @@ describe('Saving recordings and imports', () => {
     expect(archive.importVideo).toHaveBeenLastCalledWith(
       log,
       expect.objectContaining({ uri: 'three', recordedAt: 1000 }),
+      { isFilm: undefined },
     );
   });
 

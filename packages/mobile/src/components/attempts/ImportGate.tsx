@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LibraryAccess } from '../../../modules/video-intake/src/library-contract';
-import { announceQueued } from '../../lib/announce-queued';
 import { openAppSettings } from '../../lib/open-app-settings';
-import { AlwaysDark } from '../../providers/theme-provider';
-import { spacing } from '../../theme/tokens';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
-import { ReadableColumn } from '../ReadableColumn';
-import { SheetTopBar } from '../SheetTopBar';
-import { Text } from '../Text';
-import { storyColors as colors } from '../story-player/story-palette';
+import { PhotosIntro } from './PhotosIntro';
 import type { ImportGateState } from './use-import-gate';
 import { usePhotoAccess } from './use-photo-access';
 
@@ -32,7 +24,6 @@ type ViewProps = {
 export function ImportGateView(props: ViewProps) {
   const { screen, access, busy, notice, onContinue, onChoose, onPick, onSettings, onClose } = props;
   const { t } = useTranslation('video');
-  const { top, bottom } = useSafeAreaInsets();
   const isIntro = screen === 'intro';
   const isOff = access === 'denied' || access === 'blocked';
   const words = () => {
@@ -46,76 +37,35 @@ export function ImportGateView(props: ViewProps) {
     return [t('linking.introTitle'), t('linking.introLinks'), t('linking.introPrivate'), ...asks];
   };
   const [title, ...lines] = words();
-  // Only an iPhone gets here, and that reads no live region.
-  useEffect(() => AccessibilityInfo.announceForAccessibility(title), [title]);
-  useEffect(() => {
-    if (notice) {
-      announceQueued(notice);
-    }
-  }, [notice]);
   return (
-    <AlwaysDark>
-      <View style={[styles.stage, { paddingTop: top }]}>
-        <ReadableColumn style={styles.fill}>
-          <SheetTopBar
-            title={t('attempts.import')}
-            leading={{ kind: 'close', onPress: onClose, disabled: busy }}
-            trailing={
-              isIntro
-                ? {
-                    label: t('linked.continue'),
-                    kind: 'forward',
-                    prominent: true,
-                    onPress: onContinue,
-                    disabled: busy,
-                    testID: 'import-continue',
-                  }
-                : undefined
-            }
+    <PhotosIntro
+      doing={t('attempts.import')}
+      title={title}
+      lines={lines}
+      busy={busy}
+      notice={notice}
+      onContinue={isIntro ? onContinue : undefined}
+      onClose={onClose}
+      testID="import-continue"
+    >
+      {isIntro ? null : (
+        <InsetGroupedList separatorInset="gutter">
+          <InsetGroupedActionRow
+            label={t('linking.chooseNew')}
+            onPress={onChoose}
+            loading={busy}
+            testID="import-choose-new"
           />
-          <ScrollView
-            contentContainerStyle={[styles.content, { paddingBottom: bottom + spacing[4] }]}
-            alwaysBounceVertical={false}
-          >
-            <Text variant="title1" emphasized accessibilityRole="header" color={colors.label}>
-              {title}
-            </Text>
-            {lines.map((line) => (
-              <Text key={line} variant="body" color={colors.secondaryLabel}>
-                {line}
-              </Text>
-            ))}
-            {notice ? (
-              <Text variant="body" color={colors.label} accessibilityRole="alert">
-                {notice}
-              </Text>
-            ) : null}
-            {isIntro ? null : (
-              <InsetGroupedList separatorInset="gutter">
-                <InsetGroupedActionRow
-                  label={t('linking.chooseNew')}
-                  onPress={onChoose}
-                  loading={busy}
-                  testID="import-choose-new"
-                />
-                <InsetGroupedActionRow
-                  label={t('linking.pick')}
-                  onPress={onPick}
-                  disabled={busy}
-                  testID="import-pick"
-                />
-                <InsetGroupedActionRow label={t('linking.giveAll')} onPress={onSettings} disabled={busy} />
-              </InsetGroupedList>
-            )}
-            {isIntro && access === 'denied' ? (
-              <InsetGroupedList separatorInset="gutter">
-                <InsetGroupedActionRow label={t('linked.openSettings')} onPress={onSettings} disabled={busy} />
-              </InsetGroupedList>
-            ) : null}
-          </ScrollView>
-        </ReadableColumn>
-      </View>
-    </AlwaysDark>
+          <InsetGroupedActionRow label={t('linking.pick')} onPress={onPick} disabled={busy} testID="import-pick" />
+          <InsetGroupedActionRow label={t('linking.giveAll')} onPress={onSettings} disabled={busy} />
+        </InsetGroupedList>
+      )}
+      {isIntro && access === 'denied' ? (
+        <InsetGroupedList separatorInset="gutter">
+          <InsetGroupedActionRow label={t('linked.openSettings')} onPress={onSettings} disabled={busy} />
+        </InsetGroupedList>
+      ) : null}
+    </PhotosIntro>
   );
 }
 
@@ -161,9 +111,3 @@ export function ImportGate({ gate, step }: { gate: ImportGateState; step: NonNul
     />
   );
 }
-
-const styles = StyleSheet.create({
-  stage: { flex: 1, backgroundColor: colors.ground },
-  fill: { flex: 1 },
-  content: { flexGrow: 1, gap: spacing[4], padding: spacing[4], paddingTop: spacing[6] },
-});

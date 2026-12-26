@@ -68,3 +68,10 @@ export function selectionAfterMark(
   }
   return selected.map((clip) => (clip.id === id ? { ...clip, outcome } : clip));
 }
+
+/** A video that was filmed here becomes a link while it is ticked, and its file is gone then. */
+export function withNewLinks(ticked: Attempt[], listed: readonly Attempt[]) {
+  const links = new Map(listed.flatMap((clip) => (clip.link ? [[clip.id, clip] as const] : [])));
+  const isAnyNew = ticked.some((clip) => !clip.link && links.has(clip.id));
+  return isAnyNew ? ticked.map((clip) => (clip.link ? clip : (links.get(clip.id) ?? clip))) : ticked;
+}

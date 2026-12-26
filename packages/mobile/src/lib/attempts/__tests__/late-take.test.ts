@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { project, testCatalog } from './fixtures';
+import { fakeLibrary } from './linked-phone';
 
 const storage = vi.hoisted(() => ({
   files: new Map<string, string>(),
@@ -65,7 +66,13 @@ vi.mock('expo-file-system', () => {
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
-vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
+const phoneLibrary = vi.hoisted(() => ({ now: null as object | null }));
+vi.mock('../../../../modules/video-intake/src/library', async () => ({
+  ...(await import('../../../../modules/video-intake/src/library-contract')),
+  get videoLibrary() {
+    return phoneLibrary.now;
+  },
+}));
 vi.mock('../../share-video/look-at-video', () => ({ lookAtVideo: storage.look }));
 import { Archive } from '../archive';
 import { recoverLateTakes, reserveLateTake } from '../late-take';
@@ -125,6 +132,40 @@ describe('recordings finalized after an account change', () => {
     expect(await pendingUploads(returned.catalog)).toEqual([]);
     expect(storage.files.size).toBe(2);
     await returned.close();
+  });
+
+  it('still goes to their photos once they are back and put it on a climb', async () => {
+    const original = await phone();
+    reserveLateTake(original, project, when, { isFilm: true })(camera);
+    reserveLateTake(original, project, when)(another);
+    await recoverLateTakes(original);
+    const clips = await original.reviewClips();
+    const film = clips.find(({ id }) => storage.files.get(original.movie(id).uri) === 'first take');
+    expect(clips).toHaveLength(2);
+    // It has no climb yet, so it isn't among the ones that are told about.
+    expect(await original.films.countWaiting()).toBe(0);
+    await original.finishReview(
+      clips.map(({ id }) => id),
+      new Map(clips.map(({ id }) => [id, { project, outcome: 'try' as const }])),
+    );
+    expect(await original.films.countWaiting()).toBe(1);
+    expect((await pendingUploads(original.catalog)).map(({ payload }) => JSON.parse(payload).id)).not.toContain(
+      film?.id,
+    );
+    const library = fakeLibrary();
+    library.open.mockImplementation(() => ({
+      opened: Promise.resolve({ uri: 'x', durationMs: 12_500, isCopy: false }),
+      onProgress: () => {},
+      release: () => {},
+    }));
+    phoneLibrary.now = library;
+    await original.films.send();
+    phoneLibrary.now = null;
+    expect(library.save.mock.calls.map(([{ key, takenMs }]) => [key, takenMs])).toEqual([[film?.id, when]]);
+    const filed = await original.list(project);
+    expect(filed.filter(({ link }) => link === 'here').map(({ id }) => id)).toEqual([film?.id]);
+    expect(filed).toHaveLength(2);
+    await original.close();
   });
 
   it('ignores non-camera assets, invalid names and unexpected paths', async () => {

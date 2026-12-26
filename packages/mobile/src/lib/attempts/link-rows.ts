@@ -317,7 +317,7 @@ async function takeOther(catalog: Catalog, id: string, { link, version }: Linked
  * The same video, a frame longer or shorter than another phone measured it, so our cut stays. False when so little
  * would be left of it that it has to start over.
  */
-async function measureAgain(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
+export async function measureAgain(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
   if (!canStore(version)) {
     return false;
   }

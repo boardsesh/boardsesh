@@ -91,7 +91,17 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
 }
 
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
-export async function queueSends({ archive, selected, generation, signal, mayFetch, ...tell }: Batch) {
+export async function queueSends(batch: Batch) {
+  // What was filmed here is cut from its file, and stays one for as long as that takes.
+  const letGo = batch.archive.films.hold();
+  try {
+    await queueEach(batch);
+  } finally {
+    letGo();
+  }
+}
+
+async function queueEach({ archive, selected, generation, signal, mayFetch, ...tell }: Batch) {
   const { isLogGood, isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
   let answer: Promise<boolean> | undefined;
   // One question about mobile data for all of them.

@@ -792,6 +792,7 @@
     "projects": "按项目",
     "amount": "{{number}} 个 · 本机 {{local}} · 个人存储 {{cloud}}",
     "local": "设备备份不包含私密视频。卸载前请先导出。",
+    "localLinked": "关联的视频会留在你的相册中。设备备份不包含其他视频，卸载前请先导出。",
     "review": "打开项目并选择完攀视频，决定保留哪些尝试。",
     "keepSelected": "保留完攀和已选尝试",
     "keepAll": "全部保留",
@@ -1032,6 +1033,27 @@
     "findFailed": "操作未成功。请重试。",
     "dataTitle": "使用移动数据？",
     "dataBody": "从 iCloud 下载视频会消耗你的移动数据。"
+  },
+  "filmed": {
+    "introTitle": "你拍摄的视频会存入“照片”",
+    "intro": "无论登录的是谁，视频都会保存到这台设备的“照片”中。Boardsesh 只保留每个视频的链接和一张小图。",
+    "introPrivate": "我们只打开你拍摄或选择的视频，不会扫描或分析其他内容。",
+    "camera": "关闭相机后，视频会保存到你的相册。",
+    "cameraOff": "“照片”访问权限已关闭，视频会留在 Boardsesh 中。",
+    "taken": "已拍摄 · {{number}}",
+    "keptOff_one": "{{count}} 个视频仅保存在 Boardsesh 中，因为“照片”访问权限已关闭。选中后即可导出。",
+    "keptOff_other": "{{count}} 个视频仅保存在 Boardsesh 中，因为“照片”访问权限已关闭。请逐个选中并导出。",
+    "kept_one": "{{count}} 个视频未能保存到你的相册。它仍在 Boardsesh 中，我们稍后会重试。",
+    "kept_other": "{{count}} 个视频未能保存到你的相册。它们仍在 Boardsesh 中，我们稍后会重试。"
+  },
+  "album": {
+    "title": "“照片”中的 Boardsesh 相簿",
+    "note": "将你关联的视频集中到一个相簿中，不占用额外空间。换新设备后会新建相簿，你可以在“照片”中删除旧相簿。",
+    "paused": "已暂停：需要访问所有照片的权限",
+    "needsAll": "需要访问所有照片的权限",
+    "failed": "未能更改相簿。请重试。",
+    "accessTitle": "允许访问所有照片？",
+    "accessBody": "只有能查看所有照片时，Apple 才允许 App 向相簿添加内容。我们仍然只打开你拍摄或选择的视频。"
   },
   "linking": {
     "accessTitle_one": "Boardsesh 无法打开其中 {{count}} 个视频",
