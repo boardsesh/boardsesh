@@ -75,6 +75,7 @@ import Vision
     static func main() async throws {
         try orientations()
         try reviewPasses()
+        try WideFinishTests.run()
         try AttemptTrimTests.run()
         try LongRecordingTests.run()
         try IsolatedReplayTests.run()
