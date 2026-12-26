@@ -98,6 +98,16 @@ describe('piles in the list', () => {
     expect(pile([film('x', null), film('y', null)])).toEqual(['x', 'y']);
   });
 
+  it('keeps a session that ran past midnight together', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(noon)],
+    ]);
+    const midnight = 12 * 60;
+    expect(pile([film('a', midnight - 2), film('b', midnight + 1)], matches)).toEqual(['ab']);
+    expect(pile([film('a', midnight - 2), film('b', midnight + 1)])).toEqual(['ab']);
+  });
+
   it('starts with the latest day, so last week never hides today', () => {
     const week = -7 * 24 * 60;
     expect(pile([film('a', week), film('b', week + 60), film('c', 0), film('d', 60), film('x', null)])).toEqual([

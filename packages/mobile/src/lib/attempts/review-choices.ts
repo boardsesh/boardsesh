@@ -48,7 +48,7 @@ export function reviewChoices({
       kind,
       wallAt: evidence?.wallAt ?? null,
       tickAt: evidence?.tickAt ?? null,
-      needsAngle: kind === 'recent',
+      needsAngle: kind === 'recent' || !!evidence?.isGuess,
     });
   };
   const evidenceFor = (project: AttemptProject) =>

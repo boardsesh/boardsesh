@@ -102,6 +102,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Lets the double tap window pass. */
+const later = () => {
+  const now = performance.now();
+  vi.spyOn(performance, 'now').mockReturnValue(now + 1000);
+};
 describe('private video review', () => {
   const at = ({ current }: { current: ReturnType<typeof useVideoReview> }) => ({
     screen: current.place.screen,
@@ -151,6 +156,91 @@ describe('private video review', () => {
     expect(at(result).screen).toBe('list');
   });
 
+  it('takes quick taps on several rows, and shows what is stored when one fails', async () => {
+    suggest([first, 'log', 'try'], [second, 'log', 'try'], [third, 'log', 'try']);
+    const { database, start } = phone([first, second, third]);
+    const { result } = start();
+    await waitFor(() => expect(result.current.count).toBe(3));
+    const outcomes = () => result.current.clips.map(({ outcome }) => outcome);
+    const tap = (id: string) => result.current.flip(result.current.ordered.find(({ clip }) => clip.id === id)!);
+    database.updateReview.mockReturnValue(new Promise(() => {}));
+    act(() => ['a', 'b', 'c'].forEach(tap));
+    expect(outcomes()).toEqual(['send', 'send', 'send']);
+    expect(result.current.busy).toBe(false);
+    act(() => tap('b'));
+    expect(outcomes()).toEqual(['send', 'try', 'send']);
+    database.updateReview.mockRejectedValueOnce(new Error('private/path'));
+    act(() => tap('c'));
+    await waitFor(() => expect(result.current.error).toBe('attempts.changeFailed'));
+    expect(outcomes()).toEqual([null, null, null]);
+  });
+
+  it('opens no video by itself after the climber answered or saved something', async () => {
+    suggest([first, 'log', 'try']);
+    const { start, now } = phone([first]);
+    show.job = job();
+    const { result, rerender } = start();
+    await waitFor(() => expect(result.current.count).toBe(1));
+    act(() => result.current.finish());
+    await waitFor(() => expect(at(result).screen).toBe('saved'));
+    now([third]);
+    rerender(true);
+    await waitFor(() => expect(result.current.clips).toEqual([third]));
+    expect(at(result).screen).toBe('saved');
+  });
+
+  it('has a list to go back to once more videos join the only one', async () => {
+    const { start, now, close } = phone([first]);
+    const { result, rerender } = start();
+    await waitFor(() => expect(result.current.isAlone).toBe(true));
+    now([first, third]);
+    rerender(true);
+    await waitFor(() => expect(result.current.ordered).toHaveLength(2));
+    expect(result.current.isAlone).toBe(false);
+    act(() => result.current.back());
+    expect(at(result).screen).toBe('list');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('takes back a climb given to a pile, and a result together with the climb it asked for', async () => {
+    const mine = { ...project, climbName: 'Other' };
+    const answered = { ...second, project: mine, outcome: 'try' as const };
+    const { start } = phone([first, answered]);
+    const { result } = start();
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    act(() => result.current.chooseFor(['a', 'b']));
+    act(() => result.current.choose(project));
+    await waitFor(() => expect(result.current.canUndo).toBe(true));
+    expect(at(result).screen).toBe('list');
+    act(() => result.current.undo());
+    await waitFor(() => expect(result.current.canUndo).toBe(false));
+    expect(result.current.clips).toEqual([first, answered]);
+
+    act(() => result.current.watch('a'));
+    act(() => result.current.mark('send'));
+    await waitFor(() => expect(at(result).screen).toBe('choose'));
+    act(() => result.current.choose(project));
+    await waitFor(() => expect(at(result).screen).toBe('list'));
+    act(() => result.current.undo());
+    await waitFor(() => expect(at(result)).toEqual({ screen: 'play', id: 'a' }));
+    expect(result.current.clips[0]).toEqual(first);
+  });
+
+  it('does not label the next video with the second tap of a double tap', async () => {
+    suggest([first, 'log', 'try'], [third, 'lit', 'try']);
+    const { database, start } = phone([first, third]);
+    const { result } = start();
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    act(() => result.current.watch('a'));
+    act(() => result.current.mark('send'));
+    await waitFor(() => expect(at(result).id).toBe('c'));
+    act(() => result.current.mark('send'));
+    expect(database.updateReview).toHaveBeenCalledTimes(1);
+    later();
+    act(() => result.current.mark('send'));
+    await waitFor(() => expect(database.updateReview).toHaveBeenCalledTimes(2));
+  });
+
   it('gives a whole pile one climb and comes back to where it was asked', async () => {
     const { database, start } = phone([first, second]);
     const { result } = start();
@@ -164,7 +254,7 @@ describe('private video review', () => {
     act(() => result.current.choose(project));
     await waitFor(() => expect(at(result).screen).toBe('list'));
     expect(database.updateReview.mock.calls).toEqual([[['a', 'b'], { project }]]);
-    expect(result.current.groups).toHaveLength(2);
+    expect(result.current.groups).toHaveLength(1);
   });
 
   it('labels in the player with the climb on screen, moves on, and undoes on the same frame', async () => {

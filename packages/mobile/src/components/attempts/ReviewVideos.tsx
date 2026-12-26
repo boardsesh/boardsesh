@@ -17,7 +17,7 @@ import type { ReviewIntent } from './open-review';
 import { ReviewAngle } from './ReviewAngle';
 import { ReviewBackdrop } from './ReviewBackdrop';
 import { ReviewChoice } from './ReviewChoice';
-import { ReviewList } from './ReviewList';
+import { ReviewList, type ListPlace } from './ReviewList';
 import { ReviewSaved } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
 import { ReviewWatch } from './ReviewWatch';
@@ -27,25 +27,26 @@ import { useVideoReview } from './use-video-review';
 export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () => void };
 
 /** A screen reader stays on a button that is gone when the content swaps. Say what is there now. */
-function useSpokenPlace(text: string) {
+function useSpokenPlace(text: string, focused: boolean) {
   const spoken = useRef(text);
   useEffect(() => {
-    if (spoken.current !== text) {
+    if (focused && spoken.current !== text) {
       spoken.current = text;
       AccessibilityInfo.announceForAccessibility(text);
     }
-  }, [text]);
+  }, [focused, text]);
 }
 
 export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps) {
   const { archive } = intent;
   const { t } = useTranslation('video');
-  const { timeOf } = useReviewText();
+  const { whenOf } = useReviewText();
   const { top, bottom } = useSafeAreaInsets();
   const review = useVideoReview(intent, focused, onClose);
   const { clips, reading, chosen, place, manual, busy, job, error, back } = review;
   // A locked phone cuts the copies short.
   useKeepAwakeWhile(focused && isImporting(job), 'video-import');
+  const scrolled = useRef<ListPlace>({ offset: 0, rows: 0 });
   const isEmpty = !clips.length && place.screen === 'list';
   const hasStatus = !!job && !isEmpty;
   // A list runs on under the home indicator and keeps the room inside itself.
@@ -53,11 +54,15 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const titles = {
     list: t('bulk.title'),
     choose: t('share.title'),
-    saved: '',
-    play: reading ? timeOf(reading.clip) : '',
+    saved: place.screen === 'saved' ? t('bulk.saved', { number: place.count }) : '',
+    // With its number, because two videos of one climb can have the same minute.
+    play: reading
+      ? [t('bulk.position', { index: review.index + 1, total: review.ordered.length }), whenOf(reading.clip)].join(', ')
+      : '',
   };
   useSpokenPlace(
     [titles[place.screen], place.screen === 'play' && reading?.project?.climbName].filter(Boolean).join(', '),
+    focused,
   );
 
   useEffect(() => {
@@ -82,14 +87,13 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
           <ReviewAngle archive={archive} clip={clip} project={manual} onChange={review.setManual} disabled={busy} />
         );
       }
-      const before = clips[clips.findIndex(({ id }) => id === clip.id) - 1];
       return (
         <ReviewChoice
           archive={archive}
           chosen={chosen}
           match={review.matches.get(clip.id)}
           recent={review.recent}
-          previous={before?.project}
+          previous={review.climbBefore(clip.id)}
           disabled={busy}
           onChoose={review.choose}
           onAskAngle={review.setManual}
@@ -109,6 +113,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
           onOpen={review.watch}
           onFlip={review.flip}
           onChange={review.chooseFor}
+          scrolled={scrolled}
         />
       );
     }

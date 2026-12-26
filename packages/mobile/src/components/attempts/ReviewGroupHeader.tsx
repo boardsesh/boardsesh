@@ -26,19 +26,18 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
   Heading = ClimbHeading,
 }: Props) {
   const { t } = useTranslation('video');
-  const { t: session } = useTranslation('session');
   const { join, angleOf, evidence, span } = useReviewText();
-  const { project, clips } = group;
+  const { project, clips, evidence: evidenceKind } = group;
   const videos = t('bulk.videos', { count: clips.length });
   const when = project ? evidence(group) : span(clips.map(({ clip }) => clip));
   const detail = project ? join(angleOf(project), when) : join(videos, when);
-  const title = project ? project.climbName || session('detail.unknownClimb') : t('share.title');
   return (
     <PressableSurface
       style={styles.header}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={[title, detail, project && videos].filter(Boolean).join(', ')}
+      // No label of its own: the heading inside has the name and the grade.
+      accessibilityValue={project ? { text: videos } : undefined}
       accessibilityHint={project ? t('bulk.changeClimb') : t('bulk.choose')}
       disabled={disabled}
       onPress={() => onChange(clips.map(({ clip }) => clip.id))}
@@ -53,7 +52,7 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
           </View>
           <View style={styles.words}>
             <Text variant="headline" emphasized color={colors.label}>
-              {title}
+              {t('share.title')}
             </Text>
             <Text variant="footnote" color={colors.secondaryLabel}>
               {detail}
@@ -63,7 +62,7 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
       )}
       {project ? (
         <Text variant="subheadline" color={colors.secondaryLabel}>
-          {t('bulk.change')}
+          {evidenceKind === 'lit' ? t('bulk.confirm') : t('bulk.change')}
         </Text>
       ) : (
         <Icon name="chevron.right" size={16} weight="semibold" color={colors.secondaryLabel} />

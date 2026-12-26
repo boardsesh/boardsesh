@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import { spacing } from '../../theme/tokens';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { SheetTopBar } from '../SheetTopBar';
 import { useReviewText } from './review-text';
@@ -8,8 +10,8 @@ import type { VideoReview } from './use-video-review';
 export function ReviewTopBar({ review }: { review: VideoReview }) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { timeOf } = useReviewText();
-  const { place, busy, count, clips, reading, index, ordered, manual } = review;
+  const { whenOf } = useReviewText();
+  const { place, busy, count, clips, reading, index, ordered, manual, isAlone } = review;
   const close = { kind: 'close', onPress: review.back, disabled: busy } as const;
   const back = { kind: 'back', onPress: review.back, disabled: busy } as const;
 
@@ -32,13 +34,12 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
     );
   }
   if (place.screen === 'play' && reading) {
-    const isAlone = place.isAlone;
     return (
       <SheetTopBar
         title={
-          ordered.length > 1 ? t('bulk.position', { index: index + 1, total: ordered.length }) : timeOf(reading.clip)
+          ordered.length > 1 ? t('bulk.position', { index: index + 1, total: ordered.length }) : whenOf(reading.clip)
         }
-        subtitle={ordered.length > 1 ? timeOf(reading.clip) : undefined}
+        subtitle={ordered.length > 1 ? whenOf(reading.clip) : undefined}
         leading={isAlone ? close : back}
       />
     );
@@ -66,14 +67,26 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
       leading={close}
       trailingAccessory={
         clips.length ? (
-          <ChromeIconButton
-            icon="plus"
-            role="action"
-            onPress={review.add}
-            disabled={!review.canAdd}
-            accessibilityLabel={t('bulk.more')}
-            testID="review-add"
-          />
+          <View style={styles.actions}>
+            {review.canUndo ? (
+              <ChromeIconButton
+                icon="undo"
+                role="action"
+                onPress={review.undo}
+                disabled={busy}
+                accessibilityLabel={t('bulk.undo')}
+                testID="review-undo"
+              />
+            ) : null}
+            <ChromeIconButton
+              icon="plus"
+              role="action"
+              onPress={review.add}
+              disabled={!review.canAdd}
+              accessibilityLabel={t('bulk.more')}
+              testID="review-add"
+            />
+          </View>
         ) : undefined
       }
       trailing={
@@ -93,3 +106,5 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
     />
   );
 }
+
+const styles = StyleSheet.create({ actions: { flexDirection: 'row', gap: spacing[2] } });

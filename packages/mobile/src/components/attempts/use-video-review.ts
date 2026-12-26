@@ -22,13 +22,18 @@ type Place =
   // Only descriptors for the covers. The files belong to the archive.
   | { screen: 'saved'; count: number; covers: readonly ReviewClip[] };
 type Edit = Pick<ReviewClip, 'id' | 'project' | 'outcome'>;
+/** How the videos were, and where the climber was looking at them. */
+type Undo = { edits: readonly Edit[]; from: { screen: 'list' } | Watching };
 const list = { screen: 'list' } as const;
 const choice = { screen: 'choose' } as const;
+/** A second tap of a double tap was never meant for the next video. */
+const doubleTapMs = 400;
+const before = ({ id, project, outcome }: ReviewClip): Edit => ({ id, project, outcome });
 
 export function useVideoReview({ archive, mode, session }: ReviewIntent, focused: boolean, onClose: () => void) {
   const { t } = useTranslation('video');
   const inbox = useReviewClips(archive, mode, focused, onClose);
-  const { clips, setClips, loaded, before, job, run, active, isLocked, clearError } = inbox;
+  const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, loading, recent } = useReviewMatches(archive, clips, session);
   const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);
   const groups = useMemo(
@@ -39,10 +44,20 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
   const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
   const [asked, setPlace] = useState<Place>(list);
   const [manual, setManual] = useState<AttemptProject>();
-  const [last, setLast] = useState<Edit>();
+  const [last, setLast] = useState<Undo>();
   const times = useRef(new Map<string, number>());
   const skipped = useRef(new Set<string>());
   const settled = useRef(false);
+  const movedOn = useRef(-Infinity);
+  const latest = useRef(new Map<string, symbol>());
+  /** From the first answer on, the climber knows their way and no video opens by itself. */
+  const run = useCallback(
+    (operation: () => Promise<void>, failure: string) => {
+      settled.current = true;
+      return write(operation, failure);
+    },
+    [write],
+  );
 
   const isGone =
     (asked.screen === 'play' && !ordered.some(({ clip }) => clip.id === asked.id)) ||
@@ -51,6 +66,8 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
   const index = place.screen === 'play' ? ordered.findIndex(({ clip }) => clip.id === place.id) : -1;
   const reading: ReadClip | undefined = ordered[index];
   const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
+  // More videos can land while the only one is open. Then there is a list to go back to.
+  const isAlone = place.screen === 'play' && !!place.isAlone && ordered.length === 1;
   const count = readings.filter(({ isReady }) => isReady).length;
 
   // A list of one is a detour, so a single video opens at once. Never more than once, and never
@@ -60,14 +77,14 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
     if (settled.current || !loaded || !clips.length || isImporting(job)) {
       return;
     }
-    if (only && before.has(only.id) && !job) {
+    if (only && known.has(only.id) && !job) {
       return;
     }
     settled.current = true;
     if (only && !only.missing && !job) {
       setPlace({ screen: 'play', id: only.id, isAlone: true });
     }
-  }, [before, clips.length, job, loaded, only]);
+  }, [known, clips.length, job, loaded, only]);
 
   const go = useCallback(
     (to: Place) => {
@@ -102,46 +119,59 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
   const failed = t('attempts.changeFailed');
 
   const mark = (outcome: Attempt['outcome']) => {
-    if (!reading) {
+    if (!reading || place.screen !== 'play' || performance.now() - movedOn.current < doubleTapMs) {
       return;
     }
     const { clip, project } = reading;
     void run(async () => {
       // The climb on screen is part of the answer, also when it was only suggested.
       if (await edit([clip.id], { outcome, project })) {
-        setLast(clip);
-        setPlace(project || place.screen !== 'play' ? following(clip.id) : { ...choice, ids: [clip.id], from: place });
+        setLast({ edits: [before(clip)], from: place });
+        movedOn.current = performance.now();
+        setPlace(project ? following(clip.id) : { ...choice, ids: [clip.id], from: place });
       }
     }, failed);
   };
+  /** Shown at once and written behind it, so a row of quick taps down the list never has to wait. */
   const flip = useCallback(
     ({ clip, project, outcome }: ReadClip) => {
-      if (clip.missing) {
+      if (clip.missing || isLocked()) {
         return;
       }
+      const { id } = clip;
       const next = { project, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
-      hapticSelection();
-      void run(async () => {
-        await archive.updateReview([clip.id], next);
-        if (active()) {
-          setClips((all) => all.map((item) => (item.id === clip.id ? { ...item, ...next } : item)));
-          setLast(undefined);
+      const mine = Symbol(id);
+      const show = () => {
+        // A tap that came later, or a list read before this one was written, has to end up right.
+        if (active() && latest.current.get(id) === mine) {
+          setClips((all) => all.map((item) => (item.id === id ? { ...item, ...next } : item)));
         }
-      }, failed);
+      };
+      settled.current = true;
+      latest.current.set(id, mine);
+      hapticSelection();
+      clearError();
+      setLast(undefined);
+      show();
+      void archive.updateReview([id], next).then(show, () => recover(failed));
     },
-    [active, archive, failed, run, setClips],
+    [active, archive, clearError, failed, isLocked, recover, setClips],
   );
   const choose = (project: AttemptProject) => {
     if (place.screen !== 'choose') {
       return;
     }
     const { ids, from } = place;
+    // The answer that led to this question is taken back together with the climb.
+    const marked =
+      from.screen === 'play' && last?.from.screen === 'play' && last.from.id === from.id ? last : undefined;
+    const undone = marked ?? { edits: chosen.map(({ clip }) => before(clip)), from };
     void run(async () => {
       if (!(await edit(ids, { project }))) {
         return;
       }
       setManual(undefined);
-      setLast(undefined);
+      setLast(undone);
       const isAnswered = chosen.every(({ clip }) => clip.outcome !== null);
       setPlace(from.screen === 'play' && isAnswered ? following(from.id) : from);
     }, failed);
@@ -150,12 +180,14 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
     if (!last) {
       return;
     }
-    const { id, project, outcome } = last;
     void run(async () => {
-      if (await edit([id], { project, outcome })) {
-        setPlace({ screen: 'play', id });
-        setLast(undefined);
+      for (const { id, project, outcome } of last.edits) {
+        if (!(await edit([id], { project, outcome }))) {
+          return;
+        }
       }
+      setPlace(last.from);
+      setLast(undefined);
     }, failed);
   };
   const remove = () => {
@@ -251,6 +283,9 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
         times.current.set(reading.clip.id, seconds);
       }
     },
+    isAlone,
+    /** What the video filmed before this one shows, as the list has it. */
+    climbBefore: (id: string) => readings[readings.findIndex(({ clip }) => clip.id === id) - 1]?.project,
     back: () => {
       if (isLocked()) {
         return;
@@ -259,7 +294,7 @@ export function useVideoReview({ archive, mode, session }: ReviewIntent, focused
         setManual(undefined);
       } else if (place.screen === 'choose') {
         go(place.from);
-      } else if (place.screen === 'play' && !place.isAlone) {
+      } else if (place.screen === 'play' && !isAlone) {
         go(list);
       } else {
         onClose();

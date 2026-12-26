@@ -1,6 +1,13 @@
-import { useCallback, useMemo, type ComponentType } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+import {
+  FlatList,
+  StyleSheet,
+  View,
+  type ListRenderItemInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReadClip, ReviewGroup } from '../../lib/attempts/review-groups';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -23,7 +30,10 @@ type Props = {
   onFlip: (reading: ReadClip) => void;
   onChange: (ids: readonly string[]) => void;
   Heading?: ComponentType<ClimbHeadingProps>;
+  /** Kept outside, so the list is where it was after watching a video. */
+  scrolled?: RefObject<ListPlace>;
 };
+export type ListPlace = { offset: number; rows: number };
 type Item =
   | { type: 'day'; key: string; day: string }
   | { type: 'group'; key: string; group: ReviewGroup }
@@ -50,16 +60,18 @@ function Intro({ matched, total, loading }: { matched: number; total: number; lo
 }
 
 /** Every video on one screen, piled per climb, so a whole session can be checked at a glance. */
-export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onChange, Heading }: Props) {
-  const { day } = useReviewText();
+export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onChange, Heading, scrolled }: Props) {
+  const { day, isToday } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(() => ({ paddingHorizontal: spacing[4], paddingBottom: bottom + spacing[4] }), [bottom]);
   const { items, total, matched } = useMemo(() => {
     const rows: Item[] = [];
-    const isLong = new Set(groups.map((group) => group.day)).size > 1;
+    const times = groups.map(({ clips }) => clips[0].clip.filmedMs);
+    // Today's session needs no date. Anything older does, or a climb is hard to remember.
+    const isDated = times.some((at) => at !== null && !isToday(at));
     let shown: string | null | undefined;
     for (const group of groups) {
-      if (isLong && group.day !== shown) {
+      if (isDated && group.day !== shown) {
         rows.push({ type: 'day', key: 'day ' + group.day, day: day(group.clips[0].clip.filmedMs) });
         shown = group.day;
       }
@@ -70,7 +82,17 @@ export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onC
     }
     const readings = groups.flatMap(({ clips }) => clips);
     return { items: rows, total: readings.length, matched: readings.filter(({ project }) => project?.tickUuid).length };
-  }, [day, groups]);
+  }, [day, groups, isToday]);
+  const [start] = useState(() => scrolled?.current ?? { offset: 0, rows: 0 });
+  const lastRow = useRef(start.rows);
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
+    lastRow.current = viewableItems.at(-1)?.index ?? lastRow.current;
+  }, []);
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (scrolled) {
+      scrolled.current = { offset: nativeEvent.contentOffset.y, rows: lastRow.current };
+    }
+  };
 
   const render = useCallback(
     ({ item }: ListRenderItemInfo<Item>) => {
@@ -103,7 +125,12 @@ export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onC
       renderItem={render}
       keyExtractor={keyOf}
       contentContainerStyle={inset}
-      initialNumToRender={14}
+      // Everything down to where the list was has to be there before it can go back to it.
+      initialNumToRender={Math.max(14, start.rows + 4)}
+      contentOffset={{ x: 0, y: start.offset }}
+      onScroll={onScroll}
+      scrollEventThrottle={100}
+      onViewableItemsChanged={onViewable}
       maxToRenderPerBatch={8}
       windowSize={5}
       ListHeaderComponent={<Intro matched={matched} total={total} loading={loading} />}

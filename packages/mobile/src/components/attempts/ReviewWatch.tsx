@@ -33,7 +33,6 @@ function Track({ review, reading }: TrackProps) {
   const reason = group && evidence(group);
   const isSuggested = reading.evidence === 'log' || reading.evidence === 'lit';
   const note = [isSuggested && t('bulk.suggested'), reason].filter(Boolean).join(' · ');
-  const label = project ? [project.climbName, boardOf(project), note] : [t('bulk.choose')];
 
   const remove = () =>
     Alert.alert(t('bulk.remove'), t('bulk.original'), [
@@ -46,7 +45,7 @@ function Track({ review, reading }: TrackProps) {
         style={styles.climb}
         feedback="opacity"
         accessibilityRole="button"
-        accessibilityLabel={label.filter(Boolean).join(', ')}
+        // No label of its own: the heading inside has the name and the grade.
         accessibilityHint={t('bulk.changeClimb')}
         disabled={busy}
         testID="review-choose-climb"

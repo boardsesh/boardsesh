@@ -39,6 +39,19 @@ describe('which climbs to offer for a video', () => {
     ]);
   });
 
+  it('asks for the angle of a climb the wall lit without saying it, and not when it did', () => {
+    const match: ReviewMatch = {
+      suggested: null,
+      candidates: [{ ...at('app', null, null), isGuess: true }, at('slab', null, null)],
+    };
+    const choices = reviewChoices({ current: null, match, recent: [at('crimp', null)] });
+    expect(choices.map(({ project, needsAngle }) => [project.climbUuid, needsAngle])).toEqual([
+      ['app', true],
+      ['slab', false],
+      ['crimp', true],
+    ]);
+  });
+
   it('puts the next log of the session on its own, before the rest of it', () => {
     const match: ReviewMatch = {
       suggested: null,

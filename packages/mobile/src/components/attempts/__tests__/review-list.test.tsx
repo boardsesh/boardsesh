@@ -19,7 +19,13 @@ type List = {
   keyExtractor: (item: unknown) => string;
   ListHeaderComponent: ReactNode;
 };
-type Pressable = Container & { accessibilityLabel: string; onPress: () => void; disabled: boolean; testID: string };
+type Pressable = Container & {
+  accessibilityValue?: { text: string };
+  accessibilityLabel: string;
+  onPress: () => void;
+  disabled: boolean;
+  testID: string;
+};
 type Action = { label: string; onPress: () => void; disabled?: boolean; accessibilityHint?: string };
 type Bar = {
   title: string;
@@ -52,6 +58,7 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => words };
 });
+vi.mock('../../../lib/clock', () => ({ nowMs: () => new Date(2026, 11, 21, 23, 0).getTime() }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{children}</span> }));
 vi.mock('../AttemptStill', () => ({
@@ -61,11 +68,19 @@ vi.mock('../AttemptStill', () => ({
   },
 }));
 vi.mock('../ClimbHeading', () => ({
-  ClimbHeading: ({ project }: { project: AttemptProject }) => <span>{project.climbName}</span>,
+  ClimbHeading: ({ project, detail }: { project: AttemptProject; detail: string }) => (
+    <span>{[project.climbName, 'V5', detail].join(', ')}</span>
+  ),
 }));
 vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({ children, accessibilityLabel, onPress, disabled, testID }: Pressable) => (
-    <button data-testid={testID} aria-label={accessibilityLabel} onClick={onPress} disabled={disabled}>
+  PressableSurface: ({ children, accessibilityLabel, accessibilityValue, onPress, disabled, testID }: Pressable) => (
+    <button
+      data-testid={testID}
+      aria-label={accessibilityLabel}
+      value={accessibilityValue?.text}
+      onClick={onPress}
+      disabled={disabled}
+    >
       {children}
     </button>
   ),
@@ -140,10 +155,12 @@ describe('the list of imported videos', () => {
   it('piles videos per climb, flips a result in place and opens a video on a tap', () => {
     render(<ReviewList {...props} groups={group([tried, sent, ...unknown])} />);
     expect(screen.getByText('bulk.matched 2 4')).toBeTruthy();
-    expect(names('review-group')).toEqual([
-      expect.stringMatching(/^Night Shift, .*bulk.logged.*bulk.videos 2$/),
-      expect.stringMatching(/^share.title, bulk.videos 2/),
-    ]);
+    const [logged, open] = screen.getAllByTestId<HTMLButtonElement>('review-group');
+    // The whole heading is read out, grade included, and the size of the pile after it.
+    expect(logged.getAttribute('aria-label')).toBeNull();
+    expect(logged.textContent).toMatch(/^Night Shift, V5, .*bulk.logged.*bulk.change$/);
+    expect(logged.value).toBe('bulk.videos 2');
+    expect(open.textContent).toMatch(/^share.title.*bulk.videos 2/);
     expect(names('review-outcome').map((name) => name?.split(',')[0])).toEqual([
       'bulk.attempt',
       'bulk.ascent',
@@ -158,7 +175,7 @@ describe('the list of imported videos', () => {
     expect(actions.onChange).toHaveBeenCalledWith(['u1', 'u2']);
   });
 
-  it('names the days only when there is more than one', () => {
+  it('names the day unless every video is from today, with its year when that is not this one', () => {
     const { rerender } = render(<ReviewList {...props} groups={group([tried, sent])} />);
     expect(screen.queryByText(/December/)).toBeNull();
     rerender(<ReviewList {...props} groups={group([film('old', -24 * 60), tried, film('undated', null)])} />);
@@ -166,6 +183,8 @@ describe('the list of imported videos', () => {
     expect(days[0]).toContain('21');
     expect(days[1]).toContain('20');
     expect(days[2]).toBe('bulk.unknown');
+    rerender(<ReviewList {...props} groups={group([film('ancient', -400 * 24 * 60)])} />);
+    expect(screen.getByText(/2025/)).toBeTruthy();
   });
 
   it('says a file is gone instead of asking what it shows, and claims no match while still looking', () => {
@@ -210,6 +229,15 @@ describe('the bar above the review', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
+  it('offers Undo on the list only while there is something to take back', () => {
+    const undo = vi.fn();
+    const { rerender } = render(<ReviewTopBar review={say({ canUndo: true, undo })} />);
+    fireEvent.click(button('bulk.undo'));
+    expect(undo).toHaveBeenCalledTimes(1);
+    rerender(<ReviewTopBar review={say({ canUndo: false })} />);
+    expect(screen.queryByRole('button', { name: 'bulk.undo' })).toBeNull();
+  });
+
   it('files the angle only on Done', () => {
     const { rerender } = render(<ReviewTopBar review={say({ place: { screen: 'choose' } })} />);
     expect(screen.queryByText('actions.done')).toBeNull();
@@ -232,7 +260,7 @@ describe('the bar above the review', () => {
     const reading = { clip: tried };
     const { rerender } = render(
       <ReviewTopBar
-        review={say({ place: { screen: 'play', isAlone: true }, reading, index: 0, ordered: [reading] })}
+        review={say({ place: { screen: 'play' }, isAlone: true, reading, index: 0, ordered: [reading] })}
       />,
     );
     expect(button('close')).toBeTruthy();

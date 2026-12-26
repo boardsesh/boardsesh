@@ -60,6 +60,17 @@ export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], foc
     return all;
   }, [active, archive]);
 
+  /** Something was shown that could not be written: show what is there, and say so. */
+  const recover = useCallback(
+    async (failure: string) => {
+      await load().catch(() => null);
+      if (active()) {
+        setError(failure);
+      }
+    },
+    [active, load],
+  );
+
   // Never inside the lock: the files can take minutes, and nobody should be held here for them.
   const bringIn = useCallback(
     async (opening: boolean) => {
@@ -139,6 +150,7 @@ export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], foc
     isLocked,
     run,
     load,
+    recover,
     clearError: useCallback(() => setError(undefined), []),
     /** One import at a time. */
     canAdd: !busy && !isImporting(job),

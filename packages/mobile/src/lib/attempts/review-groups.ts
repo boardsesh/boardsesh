@@ -82,7 +82,8 @@ export function groupReadings(
     const day = dayOf(clip);
     if (project) {
       open = null;
-      const key = day + projectKey(project);
+      // One log is one pile, also when the session ran past midnight.
+      const key = (project.tickUuid ? '' : day) + projectKey(project);
       const known = byClimb.get(key);
       if (known) {
         known.clips.push(reading);
@@ -103,7 +104,7 @@ export function groupReadings(
       continue;
     }
     const until = clip.filmedMs === null ? null : clip.filmedMs + clip.durationMs;
-    if (open && until !== null && open.group.day === day && clip.filmedMs! - open.until <= sameMoment) {
+    if (open && until !== null && clip.filmedMs! - open.until <= sameMoment) {
       open.group.clips.push(reading);
       open.until = Math.max(open.until, until);
       continue;

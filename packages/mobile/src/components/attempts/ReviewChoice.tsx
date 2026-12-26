@@ -44,7 +44,7 @@ type Row = { key: string; heading?: string } & (
 
 function Recording({ archive, chosen }: Pick<Props, 'archive' | 'chosen'>) {
   const { t } = useTranslation('video');
-  const { join, span } = useReviewText();
+  const { join, span, dateOf } = useReviewText();
   const { clip } = chosen[0];
   const isOne = chosen.length === 1;
   return (
@@ -56,6 +56,7 @@ function Recording({ archive, chosen }: Pick<Props, 'archive' | 'chosen'>) {
       />
       <Text variant="headline" numeric color={colors.label} style={styles.words}>
         {join(
+          dateOf(clip),
           span(chosen.map((reading) => reading.clip)),
           isOne ? formatClock(clip.durationMs / 1000) : t('bulk.videos', { count: chosen.length }),
         )}
@@ -78,7 +79,6 @@ export function ReviewChoice({
 }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { t: session } = useTranslation('session');
   const { boardOf, evidence, clock } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(
@@ -217,7 +217,6 @@ export function ReviewChoice({
         const log = choice.project.tickUuid && !choice.tickAt ? t('attempts.linked') : undefined;
         const when = evidence({ loggedAt: choice.tickAt, litAt: choice.wallAt }) ?? log;
         const note = [choice.kind === 'suggested' && t('bulk.suggested'), when].filter(Boolean).join(' · ');
-        const title = choice.project.climbName || climb?.name || session('detail.unknownClimb');
         return (
           <>
             {heading}
@@ -228,7 +227,6 @@ export function ReviewChoice({
               onPress={() => (choice.needsAngle ? onAskAngle(choice.project) : onChoose(choice.project))}
               accessibilityRole="button"
               accessibilityState={{ selected: isCurrent }}
-              accessibilityLabel={[title, board, note].filter(Boolean).join(', ')}
               testID="review-choice"
             >
               <Heading project={choice.project} detail={board} note={note || undefined} climb={climb} />
