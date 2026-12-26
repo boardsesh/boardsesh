@@ -61,8 +61,22 @@ import { LogVideoThumb } from '../LogVideoThumb';
 import { RowTapContext, type RowTap } from '../row-tap';
 import { useLogVideoWords } from '../use-log-video-words';
 
-const joined = (rows: ClimbVideo[], clips: Attempt[] = [], posts: PostView[] = []): LogVideos => {
-  const videos = joinLogVideos({ rows, clips, posts, isAnswered: true, gone: new Set(), isOwn: true });
+const joined = (
+  rows: ClimbVideo[],
+  clips: Attempt[] = [],
+  posts: PostView[] = [],
+  audience: LogVideos['audience'] = null,
+): LogVideos => {
+  const videos = joinLogVideos({
+    rows,
+    clips,
+    posts,
+    logs: ['log-1'],
+    audience,
+    isAnswered: true,
+    gone: new Set(),
+    isOwn: true,
+  });
   if (!videos) {
     throw new Error('Nothing to draw');
   }
@@ -167,5 +181,21 @@ describe('what a screen reader says', () => {
     expect(said(joined([], [saved('a'), saved('b')]))).toBe('Show videos, 2 private videos');
     expect(said(joined([myRow()], [saved('a'), saved('b')]))).toBe('Show videos, 3 videos, 2 private');
     expect(said(joined([], [], [post({ percent: 43 })]))).toBe('Play video, 1 video, Posting yours.');
+  });
+
+  it('is also who can watch it, when that is not everyone', () => {
+    expect(said(joined([myRow()], [], [], 'only_me'))).toBe('Play video, 1 video, Only you');
+    expect(said(joined([myRow()], [], [], 'followers'))).toBe('Play video, 1 video, Followers');
+    expect(said(joined([myRow()], [], [], 'public'))).toBe('Play video, 1 video');
+    // It is posted, so it keeps the play mark: the lock is for what only this climber has.
+    show(joined([myRow()], [], [], 'only_me'));
+    expect(icons()).toEqual(['play.fill']);
+  });
+
+  it('does not promise to play one when My attempts opens', () => {
+    const videos = joined([myRow()], [saved('a', { postId: 'elsewhere' })]);
+    expect(said(videos)).toBe('Show videos, 1 video');
+    show(videos);
+    expect(icons()).toEqual(['play.fill']);
   });
 });

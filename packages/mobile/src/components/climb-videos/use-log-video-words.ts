@@ -1,10 +1,14 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LogVideos } from '../../lib/climb-videos/log-videos';
+import { whatOpens, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { audienceWord } from './audience-word';
 import { useVideoWords } from './use-video-words';
 
 export type LogVideoWords = {
-  /** Said with the row: how many, how many of those are private, and where a single one of their own is. */
+  /**
+   * Said with the row: how many, how many of those are private, who can watch the climber's own when not everyone
+   * can, and how a single one of theirs is doing.
+   */
   label: string;
   /** What the tap does. */
   action: string;
@@ -17,7 +21,8 @@ export function useLogVideoWords(): (videos: LogVideos) => LogVideoWords {
   const { t } = useTranslation('video');
   const words = useVideoWords();
   return useCallback(
-    ({ front, total, privateCount }) => {
+    (videos) => {
+      const { front, total, privateCount } = videos;
       const count = () => {
         const all = t('log.videos', { count: total });
         if (privateCount === 0) {
@@ -28,8 +33,8 @@ export function useLogVideoWords(): (videos: LogVideos) => LogVideoWords {
           : t('log.somePrivate', { count: privateCount, videos: all });
       };
       const progress = total === 1 && front.kind === 'posted' ? words(front.video)?.spoken : null;
-      const label = [count(), progress].filter(Boolean).join(', ');
-      const action = total === 1 ? t('log.play') : t('log.show');
+      const label = [count(), audienceWord(videos.audience, t), progress].filter(Boolean).join(', ');
+      const action = total === 1 && whatOpens(videos) !== 'attempts' ? t('log.play') : t('log.show');
       return { label, action, button: [action, label].join(', ') };
     },
     [t, words],

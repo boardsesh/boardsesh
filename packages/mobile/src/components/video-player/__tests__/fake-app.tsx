@@ -70,6 +70,8 @@ const untouched = () => ({
   shared: [] as unknown[],
   dismissed: 'dismissed',
   still: null as string | null,
+  /** "Only you" or "Followers", by the id of the climber's own video. */
+  audiences: new Map<string, string>(),
   me: { username: 'Robin', avatarUrl: 'robin.jpg' },
   isOffline: false,
   reduceMotion: false,

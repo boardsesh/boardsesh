@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
 import { useStoreList } from '../../hooks/use-store-list';
 import { logClips } from '../../lib/attempts/log-clips';
-import { goneVideos } from '../../lib/climb-videos/gone-videos';
-import { logExtras } from '../../lib/climb-videos/log-extras';
-import { joinLogVideos, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { goneVideos, isHidden } from '../../lib/climb-videos/gone-videos';
+import { logExtras, type LogExtras } from '../../lib/climb-videos/log-extras';
+import { isBy, joinLogVideos, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { shownRow } from '../../lib/climb-videos/shown-video';
 import { logUuidRefusal } from '../../lib/climb-videos/server-refuses';
 import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
@@ -12,6 +14,8 @@ import { repeatsOf } from '../attempts/log-project';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { useHostedOnClimb } from './use-hosted-on-climb';
+import { useLogExtras } from './use-log-extras';
+import { usePostFates } from './use-post-fates';
 
 /**
  * Which pictures the rows of a logbook have. `saved`: only the climber's own attempts, for one who can't watch
@@ -39,30 +43,48 @@ const NO_LOGS: readonly string[] = [];
 const NO_ROWS: readonly ClimbVideo[] = [];
 const never = () => () => {};
 
-type FromServer = { rows: readonly ClimbVideo[]; notSent?: number; isAnswered: boolean };
+type FromServer = {
+  rows: readonly ClimbVideo[];
+  notSent?: number;
+  isAnswered: boolean;
+  /** Of the logs with a posted video on them. */
+  audience: PrivacyAudience | null;
+};
 
 /** What the server says, with what this phone knows: saved attempts, videos on their way, and what was deleted. */
 function useJoined(
   logs: readonly string[],
-  { rows, notSent, isAnswered }: FromServer,
+  { rows, notSent, isAnswered, audience }: FromServer,
   { isOwn, isOn }: { isOwn: boolean; isOn: boolean },
 ): LogVideos | null {
   const isMine = isOwn && isOn;
   const clips = useStoreList(isMine ? logClips.subscribe : never, () =>
     isMine ? logs.flatMap((uuid) => logClips.of(uuid)) : [],
   );
-  const ids = useMemo(
-    () => [...new Set([...rows.map(({ id }) => id), ...clips.flatMap(({ postId }) => postId ?? [])])],
-    [rows, clips],
-  );
+  const { ids, notInRows } = useMemo(() => {
+    const inRows = new Set(rows.map(({ id }) => id));
+    const missing = new Set(clips.flatMap(({ postId }) => (postId === null || inRows.has(postId) ? [] : [postId])));
+    return { ids: [...inRows, ...missing], notInRows: [...missing] };
+  }, [rows, clips]);
   const posts = useStoreList(isMine ? videoPosts.subscribe : never, () =>
     isMine ? ids.flatMap((id) => postViews.byId(id) ?? []) : [],
   );
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
+  const missing = useMemo(() => {
+    const isSending = (id: string) => posts.some((post) => post.id === id && post.status.kind !== 'live');
+    return notInRows.filter((id) => !gone.has(id) && !isSending(id));
+  }, [notInRows, posts, gone]);
+  const fates = usePostFates(missing, isMine && isAnswered);
   return useMemo(
-    () => joinLogVideos({ rows, notSent, isAnswered, clips, posts, gone, isOwn }),
-    [rows, notSent, isAnswered, clips, posts, gone, isOwn],
+    () => joinLogVideos({ rows, notSent, logs, isAnswered, clips, posts, fates, gone, isOwn, audience }),
+    [rows, notSent, logs, isAnswered, clips, posts, fates, gone, isOwn, audience],
   );
+}
+
+/** One word for all of them, or none: two logs behind one row can each have their own. */
+function sharedAudience(extras: readonly (LogExtras | undefined)[]): PrivacyAudience | null {
+  const audiences = new Set(extras.map((each) => each?.audience ?? null));
+  return audiences.size === 1 ? [...audiences][0] : null;
 }
 
 /**
@@ -84,6 +106,7 @@ export function useLogbookRowVideos(
       rows: extras.flatMap(({ videos }) => videos),
       notSent: extras.reduce((sum, { videoCount, videos }) => sum + Math.max(0, videoCount - videos.length), 0),
       isAnswered: isAsked && extras.length === logs.length,
+      audience: sharedAudience(extras.filter(({ videos }) => videos.length > 0)),
     }),
     [extras, isAsked, logs],
   );
@@ -93,19 +116,30 @@ export function useLogbookRowVideos(
 /** The posted videos of a climb by the log they are on. */
 export type VideosByLog = { byLog: ReadonlyMap<string, readonly ClimbVideo[]>; isAnswered: boolean };
 
-/** No request of its own: it is the climb's list of videos, which the player asks for anyway. */
+/**
+ * It is the climb's list of videos, which the player asks for anyway. Only a climber with a video of their own on
+ * the climb asks for more: who can watch it, for all of their logs here at once.
+ */
 export function useVideosByLog(boardName: string, climbUuid: string, enabled: boolean): VideosByLog {
   const { rows, canWatch, isKnown } = useHostedOnClimb(boardName, climbUuid, enabled);
+  const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
+  const ownLogs = useMemo(
+    () => [...new Set(rows.flatMap(({ isMine, logUuid }) => (isMine && logUuid ? [logUuid] : [])))],
+    [rows],
+  );
+  useLogExtras(ownLogs, enabled && canWatch && ownLogs.length > 0);
   return useMemo(() => {
     const byLog = new Map<string, readonly ClimbVideo[]>();
     for (const row of rows) {
-      if (row.logUuid) {
+      if (row.logUuid && !isHidden(gone, shownRow(row))) {
         byLog.set(row.logUuid, [...(byLog.get(row.logUuid) ?? []), row]);
       }
     }
-    // A server that can't name the log leaves them all without one, and that says nothing.
-    return { byLog, isAnswered: canWatch && isKnown && !logUuidRefusal.isRefused() };
-  }, [rows, canWatch, isKnown]);
+    // An answer without the names of the logs can still be on screen after that server was replaced. It says
+    // nothing about which video is on which log.
+    const isNamed = !logUuidRefusal.wasRefused() && rows.every(({ logUuid }) => logUuid !== undefined);
+    return { byLog, isAnswered: canWatch && isKnown && isNamed };
+  }, [rows, canWatch, isKnown, gone]);
 }
 
 /** The videos of one log in the climb's own player. */
@@ -117,11 +151,11 @@ export function useClimbLogVideos(
   const { uuid, userId } = log;
   const logs = useMemo(() => [uuid], [uuid]);
   const found = byLog.get(uuid) ?? NO_ROWS;
+  const subscribe = useCallback((listener: () => void) => logExtras.subscribe(logs, listener), [logs]);
+  const readAudience = () => (isOwn ? (logExtras.get(uuid)?.audience ?? null) : null);
+  const audience = useSyncExternalStore(subscribe, readAudience, readAudience);
   // The server doesn't name the log of a climber who goes unnamed on this wall. This is the second lock on
   // that door: a video next to somebody's log is always by the climber of that log.
-  const rows = useMemo(
-    () => (isOwn ? found : found.filter(({ climber }) => climber.id === userId)),
-    [found, isOwn, userId],
-  );
-  return useJoined(logs, { rows, isAnswered }, { isOwn, isOn: true });
+  const rows = useMemo(() => (isOwn ? found : found.filter((row) => isBy(row, userId))), [found, isOwn, userId]);
+  return useJoined(logs, { rows, isAnswered, audience }, { isOwn, isOn: true });
 }

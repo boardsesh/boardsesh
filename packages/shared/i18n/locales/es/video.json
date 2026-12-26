@@ -899,6 +899,8 @@
     "privateVideos_other": "{{count}} vídeos privados",
     "somePrivate_one": "{{videos}}, {{count}} privado",
     "somePrivate_other": "{{videos}}, {{count}} privados",
+    "onlyYou": "Solo tú",
+    "followers": "Solo seguidores",
     "play": "Reproducir vídeo",
     "show": "Ver vídeos"
   }

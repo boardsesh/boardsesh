@@ -89,12 +89,12 @@ function Entry({
   );
 }
 
-export function storageLabel(clip: Attempt, t: TFunction<'video'>) {
+export function storageLabel(clip: Attempt, isPosted: boolean, t: TFunction<'video'>) {
   const stored = clip.cloud ? t('attempts.both') : t('attempts.device');
   const local = clip.transferPending ? t('personal.pending') : stored;
   const remote = clip.cloud ? t('attempts.cloud') : t('attempts.missing');
   const where = clip.local ? local : remote;
-  return clip.postId ? [where, t('attempts.shared')].join(' · ') : where;
+  return isPosted ? [where, t('attempts.shared')].join(' · ') : where;
 }
 
 const styles = StyleSheet.create({

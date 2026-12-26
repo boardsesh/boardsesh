@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { joinLogVideos, whatOpens, type LogVideos } from '../log-videos';
+import type { PostFate } from '../post-fates';
 import { myRow, post, row } from './fixture';
 import { saved } from './saved';
 
 type Input = Parameters<typeof joinLogVideos>[0];
 const join = (input: Partial<Input>) =>
-  joinLogVideos({ rows: [], isAnswered: true, gone: new Set(), isOwn: true, ...input });
+  joinLogVideos({ rows: [], logs: ['log-1'], isAnswered: true, gone: new Set(), isOwn: true, ...input });
 const idOf = (video: LogVideos['front']) => (video.kind === 'posted' ? video.video.id : video.attempt.id);
 const drawn = (videos: LogVideos | null) => videos && [videos.front, ...videos.behind].map(idOf);
 const TAKEN_DOWN = { state: 'READY', removedReason: 'CHECKING' } as const;
@@ -55,11 +56,11 @@ describe('the videos of one log', () => {
     ]);
   });
 
-  it('never call a posted attempt private while the server has not answered', () => {
-    const clips = [saved('clip', { postId: 'send' })];
-    expect(join({ clips, isAnswered: false })).toMatchObject({ total: 1, privateCount: 0 });
-    // It was deleted from Boardsesh since: only this phone has it.
-    expect(join({ clips, isAnswered: true })).toMatchObject({ total: 1, privateCount: 1 });
+  it('say who can watch the posted ones, and only to their own climber', () => {
+    const rows = [myRow({ id: 'send' })];
+    expect(join({ rows, audience: 'followers' })?.audience).toBe('followers');
+    expect(join({ clips: [saved('try')], audience: 'followers' })?.audience).toBeNull();
+    expect(join({ rows: [row()], isOwn: false, audience: 'followers' })?.audience).toBeNull();
   });
 
   it('leave out what was deleted, here or on another phone', () => {
@@ -71,6 +72,66 @@ describe('the videos of one log', () => {
     for (const changes of [{ state: 'PROCESSING' }, { state: 'FAILED', failure: 'TOO_LONG' }, TAKEN_DOWN] as const) {
       expect(join({ rows: [myRow({ id: 'send', ...changes })] })?.total).toBe(1);
     }
+  });
+});
+
+describe('a saved attempt that was posted, while its post is not in the list of this log', () => {
+  const clips = [saved('clip', { postId: 'send' })];
+  const there = (changes: Parameters<typeof myRow>[0]): PostFate => ({
+    id: 'send',
+    kind: 'there',
+    row: myRow({ id: 'send', ...changes }),
+  });
+
+  it('stands for its post until the server has answered, and nobody says that it is private', () => {
+    const videos = join({ clips, isAnswered: false });
+    expect(videos).toMatchObject({ total: 1, privateCount: 0, hasUncounted: false, front: { isPrivate: false } });
+  });
+
+  it('is not counted, and not called private, while nobody knows where its post is', () => {
+    expect(join({ clips })).toBeNull();
+    const videos = join({ clips: [...clips, saved('try')] });
+    expect(drawn(videos)).toEqual(['try']);
+    expect(videos).toMatchObject({ total: 1, privateCount: 1, hasUncounted: true });
+  });
+
+  it('is private once its post is gone, whoever says so', () => {
+    const alone = { total: 1, privateCount: 1, hasUncounted: false, front: { kind: 'saved', isPrivate: true } };
+    expect(join({ clips, fates: [{ id: 'send', kind: 'gone' }] })).toMatchObject(alone);
+    expect(join({ clips, gone: new Set(['send']) })).toMatchObject(alone);
+    expect(join({ clips, rows: [myRow({ id: 'send', state: 'REMOVED' })] })).toMatchObject(alone);
+    // Offline too: what the phone knows, it knows.
+    expect(join({ clips, gone: new Set(['send']), isAnswered: false })).toMatchObject(alone);
+  });
+
+  it('is not on this row when its post is on another log', () => {
+    const rows = [myRow({ id: 'other' })];
+    const videos = join({ rows, clips, fates: [there({ logUuid: 'log-2' })] });
+    expect(drawn(videos)).toEqual(['other']);
+    expect(videos).toMatchObject({ total: 1, privateCount: 0, hasUncounted: true });
+    // The queue of this phone has it too, and does not put it here either.
+    const live = post({ id: 'send', status: { kind: 'live' } });
+    expect(drawn(join({ rows, clips, posts: [live], fates: [there({ logUuid: 'log-2' })] }))).toEqual(['other']);
+  });
+
+  it('is the posted video when that is on this log after all, past the end of the list', () => {
+    const rows = [myRow({ id: 'other' })];
+    const videos = join({ rows, notSent: 1, clips, fates: [there({ logUuid: 'log-1' })] });
+    expect(videos).toMatchObject({ total: 2, privateCount: 0, hasUncounted: false });
+    expect(videos?.posted.map(({ id }) => id)).toContain('send');
+  });
+
+  it('is the posted video when that is on no log, so it still stands with its attempt', () => {
+    expect(join({ clips, fates: [there({ logUuid: null })] })).toMatchObject({
+      total: 1,
+      privateCount: 0,
+      front: { kind: 'posted' },
+    });
+  });
+
+  it('is what this phone is sending again, whatever was said about it before', () => {
+    const videos = join({ clips, posts: [post({ id: 'send' })], fates: [{ id: 'send', kind: 'gone' }] });
+    expect(videos).toMatchObject({ total: 1, privateCount: 0, front: { kind: 'posted' } });
   });
 });
 
@@ -99,5 +160,10 @@ describe('a tap on the picture', () => {
   });
   it('plays a single private one at once', () => {
     expect(opens({ clips: [saved('try')] })).toBe('attempt');
+  });
+  it('opens My attempts when it has one that is not counted on the row', () => {
+    const clips = [saved('clip', { postId: 'elsewhere' })];
+    expect(opens({ rows: [myRow({ id: 'one' })], clips })).toBe('attempts');
+    expect(opens({ clips: [...clips, saved('try')] })).toBe('attempts');
   });
 });

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
+import { postFates } from '../../../lib/climb-videos/post-fates';
 import { MyAttempts } from '../MyAttempts';
 
 type Container = { children: ReactNode };
@@ -19,6 +21,11 @@ const { phone, move, chooser, back } = vi.hoisted(() => ({
   move: vi.fn(async () => {}),
   chooser: vi.fn(),
   back: new Set<() => boolean>(),
+}));
+vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost: vi.fn() }));
+vi.mock('../../../lib/video-post/video-posts', () => ({
+  videoPosts: { subscribe: () => () => {} },
+  postViews: { byId: () => null },
 }));
 vi.mock('../PostedRows', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
@@ -145,7 +152,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  postFates.clear();
+});
 
 it('moves the chosen videos in the order they were filmed and says where they went', async () => {
   open('late', 'early');
@@ -155,7 +165,7 @@ it('moves the chosen videos in the order they were filmed and says where they we
   expect(choice().chosen[0].project).toEqual(project);
   act(() => choice().onChoose(other));
   await waitFor(() => expect(screen.getByText('attempts.moved 2 Next door')).toBeTruthy());
-  expect(move).toHaveBeenCalledWith(archive, ['early', 'late'], other);
+  expect(move).toHaveBeenCalledWith(archive, ['early', 'late'], other, expect.any(Function));
   expect(screen.queryByText('attempts.move')).toBeNull();
 });
 
@@ -170,7 +180,9 @@ it('asks the angle first when no log says it', async () => {
   expect(screen.getByText('chooser')).toBeTruthy();
   act(() => choice().onAskAngle({ ...other, angle: 45 }));
   press('actions.done');
-  await waitFor(() => expect(move).toHaveBeenCalledWith(archive, ['early'], { ...other, angle: 45 }));
+  await waitFor(() =>
+    expect(move).toHaveBeenCalledWith(archive, ['early'], { ...other, angle: 45 }, expect.any(Function)),
+  );
 });
 
 it('writes nothing for the climb it is under already, and keeps the selection', () => {
@@ -193,6 +205,12 @@ it('says so when nothing moved', async () => {
 it('leaves a video with a public copy on its climb', () => {
   open('early', 'posted');
   expect(screen.queryByText('attempts.move')).toBeNull();
+});
+
+it('lets it go once that copy is deleted, on this phone or another one', () => {
+  open('early', 'posted');
+  act(() => postFates.hear([myRow({ id: 'post', state: 'REMOVED' })]));
+  expect(screen.queryByText('attempts.move')).not.toBeNull();
 });
 
 it('starts with the video that was tapped on its log, and goes back to the list', async () => {

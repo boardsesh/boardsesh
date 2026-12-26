@@ -1,5 +1,6 @@
 // Invented climbers for the Climbers stories. Nobody here is a real account.
 import { useState } from 'react';
+import { NOTE_ROW_PICTURE } from '../../components/play-drawer/climbers/ClimberNoteRow';
 import type { ClimberEntry, ClimberLog, EntryContext } from '../../components/play-drawer/climbers/climber-log-model';
 import { formatClimbSubtitle } from '../../components/play-drawer/logbook/log-lines';
 import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
@@ -123,5 +124,5 @@ const VIDEOS_BY_CLIMBER: Partial<Record<string, LogVideos>> = {
 export const hasStoryVideos = ({ userId }: ClimberLog) => VIDEOS_BY_CLIMBER[userId] !== undefined;
 export const renderStoryVideos = ({ log: { userId } }: ClimberEntry) => {
   const videos = VIDEOS_BY_CLIMBER[userId];
-  return videos ? <StoryLogVideos videos={videos} /> : null;
+  return videos ? <StoryLogVideos videos={videos} style={NOTE_ROW_PICTURE} /> : null;
 };

@@ -23,6 +23,7 @@ import {
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
 import { GET_CLIMB_VIDEOS_WITH_LOGS } from '@boardsesh/graphql/operations/log-extras';
+import { postFates } from '../climb-videos/post-fates';
 import { logUuidRefusal } from '../climb-videos/server-refuses';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
@@ -82,13 +83,14 @@ export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbV
   return answer.postClimbVideo;
 }
 
-/** Tells the counts that are on screen what a list says about them. */
+/** Tells what is on screen what a list says about it: the counts, and what became of the climber's own videos. */
 export function listening() {
   const likesAskedAt = videoLikes.now();
   const commentsAskedAt = videoCommentCounts.now();
   return (rows: readonly ClimbVideo[]) => {
     videoLikes.hear(rows, likesAskedAt);
     videoCommentCounts.hear(rows, commentsAskedAt);
+    postFates.hear(rows);
     return rows;
   };
 }
@@ -110,7 +112,9 @@ export async function climbVideos(boardName: string, climbUuid: string): Promise
     return hear(await ask(GET_CLIMB_VIDEOS));
   }
   try {
-    return hear(await ask(GET_CLIMB_VIDEOS_WITH_LOGS));
+    const rows = await ask(GET_CLIMB_VIDEOS_WITH_LOGS);
+    logUuidRefusal.forget();
+    return hear(rows);
   } catch (error) {
     if (!logUuidRefusal.learn(error)) {
       throw error;
