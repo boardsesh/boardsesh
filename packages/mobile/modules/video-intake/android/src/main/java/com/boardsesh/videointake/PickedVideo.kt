@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.MediaStore
 import java.io.FileNotFoundException
+import java.io.IOException
 
 private const val OPEN_AGAIN_AFTER_MS = 150L
 
@@ -41,8 +42,18 @@ internal class PickedVideo(private val resolver: ContentResolver, private val ur
         val descriptor = openPatiently {
             resolver.openTypedAssetFileDescriptor(uri, "*/*", options, signal) ?: throw FileNotFoundException()
         }
-        val length = descriptor.length.takeIf { it != AssetFileDescriptor.UNKNOWN_LENGTH && it > 0 }
-        return OpenVideo(descriptor.createInputStream(), length, IntakeFiles.extensionFor(resolver.getType(uri)))
+        // The signal only ends the opening. A read that waits for another app ends when its file is closed.
+        onStop {
+            signal.cancel()
+            descriptor.closeQuietly()
+        }
+        try {
+            val length = descriptor.length.takeIf { it != AssetFileDescriptor.UNKNOWN_LENGTH && it > 0 }
+            return OpenVideo(descriptor.createInputStream(), length, IntakeFiles.extensionFor(resolver.getType(uri)))
+        } catch (failure: Exception) {
+            descriptor.closeQuietly()
+            throw failure
+        }
     }
 
     private fun readDetails(): VideoDetails {
@@ -57,6 +68,14 @@ internal class PickedVideo(private val resolver: ContentResolver, private val ur
             }
         }
         return VideoDetails()
+    }
+}
+
+private fun AssetFileDescriptor.closeQuietly() {
+    try {
+        close()
+    } catch (_: IOException) {
+        // Closed already.
     }
 }
 

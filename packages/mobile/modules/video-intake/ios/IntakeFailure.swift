@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Photos
 
 /// The only things a load says when it fails. A system error can hold a file name or an asset id.
@@ -6,21 +7,28 @@ enum IntakeFailure: String, Error {
     case offline, full, unreadable, cancelled, lost
 
     /// `cancelled` is never read out of a system error: only our own cancel is one, and a clip that the
-    /// system gave up on has to stay visible as a failure.
-    static func classify(_ error: Error?) -> IntakeFailure {
+    /// system gave up on has to stay visible as a failure. An error that doesn't tell leaves the state of the
+    /// phone as the likely reason.
+    static func classify(
+        _ error: Error?, isFull: () -> Bool = { false }, isOffline: () -> Bool = { false }
+    ) -> IntakeFailure {
         if let failure = error as? IntakeFailure { return failure }
-        guard let error else { return .unreadable }
-        return classify(error as NSError, depth: 0) ?? .unreadable
+        let causes = error.map { Self.causes(of: $0 as NSError) } ?? []
+        if let known = causes.lazy.compactMap(known).first { return known }
+        if isFull() { return .full }
+        if isOffline() { return .offline }
+        return causes.contains(where: isFailedDownload) ? .offline : .unreadable
     }
 
-    private static func classify(_ error: NSError, depth: Int) -> IntakeFailure? {
-        if let known = known(error) { return known }
-        guard depth < 6 else { return nil }
-        // Photos and the item provider both wrap the reason, sometimes more than once.
-        for cause in error.underlyingErrors {
-            if let known = classify(cause as NSError, depth: depth + 1) { return known }
-        }
-        return nil
+    /// Photos and the item provider both wrap the reason, sometimes more than once. The outermost comes first.
+    private static func causes(of error: NSError, depth: Int = 0) -> [NSError] {
+        guard depth < 6 else { return [error] }
+        return [error] + error.underlyingErrors.flatMap { causes(of: $0 as NSError, depth: depth + 1) }
+    }
+
+    /// iCloud Photos could not fetch the video. It says so for a full phone too, so this is asked last.
+    private static func isFailedDownload(_ error: NSError) -> Bool {
+        error.domain == "CloudPhotoLibraryErrorDomain" && error.code == 80
     }
 
     private static func known(_ error: NSError) -> IntakeFailure? {
@@ -61,4 +69,17 @@ enum IntakeFailure: String, Error {
         NSURLErrorInternationalRoamingOff, NSURLErrorCallIsActive, NSURLErrorDataNotAllowed,
         NSURLErrorSecureConnectionFailed, NSURLErrorCannotLoadFromNetwork,
     ]
+}
+
+enum PhoneNetwork {
+    /// Only when the phone says so. Waits for its first answer, so not for the main thread.
+    static func isOffline() -> Bool {
+        let monitor = NWPathMonitor()
+        let answered = DispatchSemaphore(value: 0)
+        monitor.pathUpdateHandler = { _ in answered.signal() }
+        monitor.start(queue: DispatchQueue(label: "com.boardsesh.video-intake.network"))
+        defer { monitor.cancel() }
+        guard answered.wait(timeout: .now() + 1) == .success else { return false }
+        return monitor.currentPath.status == .unsatisfied
+    }
 }

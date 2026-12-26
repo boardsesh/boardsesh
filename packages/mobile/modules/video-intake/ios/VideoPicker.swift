@@ -2,16 +2,24 @@ import ObjectiveC
 import PhotosUI
 import UIKit
 
-/// Shows the system's picker once and answers once, however it goes away. An empty answer is a dismissal.
+/// Shows the system's picker once and answers once, however it goes away.
 @MainActor
 final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
-    private var answer: (([NSItemProvider]) -> Void)?
+    enum Answer {
+        case chosen([NSItemProvider])
+        case dismissed
+        /// UIKit never showed it, for instance over a screen that is just going away.
+        case refused
+    }
+
+    private var answer: ((Answer) -> Void)?
     private var chosen: [NSItemProvider] = []
     private var isChosen = false
+    private var isShown = false
     private weak var controller: PHPickerViewController?
     private static var goneKey: UInt8 = 0
 
-    init(answer: @escaping ([NSItemProvider]) -> Void) {
+    init(answer: @escaping (Answer) -> Void) {
         self.answer = answer
     }
 
@@ -35,7 +43,7 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
         }
         objc_setAssociatedObject(picker, &Self.goneKey, gone, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         controller = picker
-        presenter.present(picker, animated: true)
+        presenter.present(picker, animated: true) { [weak self] in self?.isShown = true }
     }
 
     /// Nobody waits any more.
@@ -52,6 +60,15 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
         picker.dismiss(animated: true) { self.settle() }
     }
 
+    /// A moment after `present`, which itself says nothing. From here on, going away is a dismissal.
+    func presentationController(
+        _ presentationController: UIPresentationController,
+        willPresentWithAdaptiveStyle style: UIModalPresentationStyle,
+        transitionCoordinator: UIViewControllerTransitionCoordinator?
+    ) {
+        isShown = true
+    }
+
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
         settle()
     }
@@ -59,7 +76,7 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
     private func settle() {
         let settled = answer
         answer = nil
-        settled?(chosen)
+        if chosen.isEmpty { settled?(isShown ? .dismissed : .refused) } else { settled?(.chosen(chosen)) }
     }
 }
 
