@@ -7409,6 +7409,25 @@ export type LiveSessionUser = {
 
 export type LocationSyncEntityType = 'BOARD' | 'GYM';
 
+/** The likes, comments and videos of one log, for this viewer. */
+export type LogExtras = {
+  __typename?: 'LogExtras';
+  /** Comments and replies on the log and its videos that this viewer can read. */
+  commentCount: Scalars['Int']['output'];
+  /** Climbers who liked the log or a video on it, each counted once. */
+  likeCount: Scalars['Int']['output'];
+  tickUuid: Scalars['ID']['output'];
+  /**
+   * How many posted videos are on it. For its own climber: in any state, and also when
+   * they can't watch, because deleting the log can take these down.
+   */
+  videoCount: Scalars['Int']['output'];
+  /** The newest first, at most 10. Empty for whoever can't watch. */
+  videos: Array<ClimbVideo>;
+  /** Whether this viewer liked either. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
+};
+
 /**
  * The imported part of one brand's logbook, for the arrival replay. Every number
  * counts imported ticks only (not ticks logged in Boardsesh).
@@ -13004,6 +13023,11 @@ export type Query = {
    * Requires authentication.
    */
   isFollowing: Scalars['Boolean']['output'];
+  /**
+   * One read for a page of logs, at most 100. One this viewer can't read is left out, and
+   * never says why. Signed out it works for logs that everybody can read.
+   */
+  logExtras: Array<LogExtras>;
   /** The imported part of one brand's logbook. Null when signed out or nothing was imported for it. */
   logbookArrival?: Maybe<LogbookArrival>;
   /**
@@ -14334,6 +14358,11 @@ export type QueryIntegrationSessionPreviewArgs = {
 /** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogExtrasArgs = {
+  tickUuids: Array<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
