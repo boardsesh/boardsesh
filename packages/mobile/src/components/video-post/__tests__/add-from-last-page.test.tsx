@@ -104,6 +104,10 @@ vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateCl
 vi.mock('../../launch-update/hold-until-launch-ready', () => ({ holdUntilLaunchReady: (route: unknown) => route }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
+vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
+vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-posting', () => ({ usePosting: () => ({ sent: null }) }));
 vi.mock('../SentStep', () => ({ SentStep: () => null }));
 vi.mock('../PostStep', () => ({
@@ -113,6 +117,7 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
+vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 

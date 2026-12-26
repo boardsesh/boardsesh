@@ -57,28 +57,49 @@ describe('audienceOf', () => {
     ...changes,
   });
   const open = { enabled: true, isPrivate: false };
+  const isPrivate = { enabled: true, isPrivate: true };
+  type Asked = Parameters<typeof audienceOf>;
+  const who = (on: Asked[0], account: Asked[1], log: Asked[2] = 'public') => audienceOf(on, account, log);
 
   it('never says everyone before the account has answered', () => {
-    expect(audienceOf(target(), undefined)).toBe('unknown');
-    expect(audienceOf(target(), open)).toBe('everyone');
+    expect(who(target(), undefined)).toBe('like-log');
+    expect(who(target(), open)).toBe('everyone');
   });
 
   it('never says everyone about a climb that could still be a draft', () => {
-    expect(audienceOf(target({ isHidden: null }), open)).toBe('unknown');
+    expect(who(target({ isHidden: null }), open)).toBe('unknown');
     // These two are true of it either way: a draft is seen by fewer people, never by more.
-    expect(audienceOf(target({ isHidden: null }), { enabled: true, isPrivate: true })).toBe('followers');
-    expect(audienceOf(target({ isHidden: null }, 'spray'), open)).toBe('wall');
+    expect(who(target({ isHidden: null }), open, 'followers')).toBe('followers');
+    expect(who(target({ isHidden: null }, 'spray'), open)).toBe('wall');
   });
 
   it('goes by the smallest circle', () => {
-    expect(audienceOf(target(), { enabled: true, isPrivate: true })).toBe('followers');
-    expect(audienceOf(target({}, 'spray'), open)).toBe('wall');
-    expect(audienceOf(target({}, 'spray'), { enabled: true, isPrivate: true })).toBe('followers');
-    expect(audienceOf(target({ isHidden: true }), open)).toBe('owner');
+    expect(who(target(), open, 'followers')).toBe('followers');
+    expect(who(target({}, 'spray'), open)).toBe('wall');
+    expect(who(target({}, 'spray'), open, 'followers')).toBe('followers');
+    expect(who(target({ isHidden: true }), open)).toBe('owner');
   });
 
-  it('takes an account for public where private accounts do not exist yet', () => {
-    expect(audienceOf(target(), { enabled: false, isPrivate: true })).toBe('everyone');
+  it('says everyone for a log that is open to everyone, also on a private account', () => {
+    expect(who(target(), isPrivate)).toBe('everyone');
+    expect(who(target({}, 'spray'), isPrivate)).toBe('wall');
+  });
+
+  it.each([
+    ['only_me', 'only-you'],
+    ['followers', 'followers'],
+    ['unknown', 'like-log'],
+  ] as const)('never says more people than can see a log for %s', (log, words) => {
+    for (const account of [open, isPrivate, undefined]) {
+      for (const on of [target(), target({ isHidden: null }), target({}, 'spray')]) {
+        const said = who(on, account, log);
+        expect(['everyone', 'wall', 'unknown']).not.toContain(said);
+        expect([words, 'like-log']).toContain(said);
+      }
+    }
+    expect(who(target(), open, log)).toBe(words);
+    // A draft is for its setter alone, whoever could see the log.
+    expect(who(target({ isHidden: true }), open, log)).toBe('owner');
   });
 });
 

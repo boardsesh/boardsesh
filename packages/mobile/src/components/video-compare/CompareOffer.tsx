@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useLogbook } from '@boardsesh/board-react';
+import { useLogbook, type LogbookEntry } from '@boardsesh/board-react';
 import { parseTickTime } from '@boardsesh/profile-stats';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
@@ -94,14 +94,10 @@ function Offer({
     openCompare(last.id, false);
   }, [last, pick]);
 
-  const add = useCallback(
-    () =>
-      posting?.pick({
-        ...videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored),
-        isFromLog: true,
-      }),
-    [posting, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored],
-  );
+  const add = useCallback(() => {
+    const target = videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored);
+    posting?.pick({ ...target, isFromLog: true, ...(lately && { logUuids: [lately.uuid] }) });
+  }, [posting, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored, lately]);
 
   if (!comparisons || !(last || lately || picking)) {
     return null;
@@ -134,7 +130,7 @@ function Offer({
         }
       : null;
   // A send is for showing. A try is for working out the next one.
-  const [first, second] = lately === 'send' ? [addAction, compareAction] : [compareAction, addAction];
+  const [first, second] = lately?.is_ascent ? [addAction, compareAction] : [compareAction, addAction];
   const primary = first ?? second;
   const secondary = first && second;
   if (!primary) {
@@ -158,20 +154,20 @@ function Offer({
 }
 
 /**
- * What the climber's newest log of the past week here was, or null without one.
+ * The climber's newest log of the past week here, or null without one.
  * The same rows, and the same request, as the Logbook card this sits in.
  */
-function useLoggedLately(boardName: BoardName, climbUuid: string): 'send' | 'try' | null {
+function useLoggedLately(boardName: BoardName, climbUuid: string): LogbookEntry | null {
   const climbs = useMemo(() => [climbUuid], [climbUuid]);
   const { logbook } = useLogbook(boardName, climbs);
   return useMemo(() => {
     let newest = nowMs() - OFFERED_FOR_DAYS * DAY_MS;
-    let latest: 'send' | 'try' | null = null;
-    for (const { climb_uuid: logged, climbed_at: at, is_ascent: isSend } of logbook) {
-      const loggedAt = logged === climbUuid ? parseTickTime(at).valueOf() : NaN;
+    let latest: LogbookEntry | null = null;
+    for (const log of logbook) {
+      const loggedAt = log.climb_uuid === climbUuid ? parseTickTime(log.climbed_at).valueOf() : NaN;
       if (loggedAt >= newest) {
         newest = loggedAt;
-        latest = isSend ? 'send' : 'try';
+        latest = log;
       }
     }
     return latest;

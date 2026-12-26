@@ -7,10 +7,13 @@ const state = vi.hoisted(() => ({
   mutation: vi.fn(),
   toast: vi.fn(),
   track: vi.fn(),
+  refreshed: vi.fn(),
   snackbar: null as Record<string, unknown> | null,
 }));
 vi.mock('../queue-provider', () => ({ useQueueSessionId: () => ({ undoScope: state.scope }) }));
 vi.mock('@boardsesh/board-react', () => ({ useDeleteTick: () => ({ mutateAsync: state.mutation }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => 'the client' }));
+vi.mock('../../lib/climb-videos/video-lists', () => ({ refreshVideoLists: state.refreshed }));
 vi.mock('../toast-provider', () => ({ useToast: () => ({ showToast: state.toast }) }));
 vi.mock('../../hooks/use-floating-message-bottom', () => ({ useFloatingMessageBottom: () => 18 }));
 vi.mock('../../lib/analytics', () => ({ track: state.track }));
@@ -57,6 +60,7 @@ beforeEach(() => {
   state.mutation.mockReset().mockResolvedValue(true);
   state.toast.mockReset();
   state.track.mockReset();
+  state.refreshed.mockReset();
   state.snackbar = null;
   workoutLog.forgetRun.mockReset();
   workoutLog.forgetRecap.mockReset();
@@ -87,6 +91,26 @@ describe('persistent logbook delete Undo', () => {
     await act(() => vi.advanceTimersByTimeAsync(LOGBOOK_DELETE_UNDO_MS));
     expect(workoutLog.forgetRun).not.toHaveBeenCalled();
     expect(workoutLog.forgetRecap).not.toHaveBeenCalled();
+  });
+
+  it('takes the videos along only for the logs they were told about, and then the lists are old', async () => {
+    render(
+      <LogbookDeleteProvider>
+        <Route />
+      </LogbookDeleteProvider>,
+    );
+    act(() => {
+      actions.scheduleDelete({
+        originScope: 'account:board',
+        uuids: ['filmed', 'plain'],
+        withVideos: new Set(['filmed']),
+        method: 'swipe',
+      });
+    });
+    expect(state.refreshed).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(LOGBOOK_DELETE_UNDO_MS));
+    expect(state.mutation.mock.calls).toEqual([[{ uuid: 'filmed', withVideos: true }], ['plain']]);
+    expect(state.refreshed).toHaveBeenCalledWith('the client');
   });
 
   it('lets go of the videos on a log once the delete lands, and only then', async () => {

@@ -52,7 +52,7 @@ export type BoardToPost = {
 };
 
 /** The board that a new video names: a good guess until the climber says otherwise. */
-export function useBoardToPost(target: VideoPostTarget, enabled = true): BoardToPost {
+export function useBoardToPost(target: VideoPostTarget, onPicked?: () => void, enabled = true): BoardToPost {
   const { climb, isFromLog = false } = target;
   const { boardName } = climb;
   const atHand = useBoardsAtHand(target);
@@ -75,9 +75,10 @@ export function useBoardToPost(target: VideoPostTarget, enabled = true): BoardTo
   const pick = useCallback(
     (uuid: string | null) => {
       setPicked(uuid);
+      onPicked?.();
       close();
     },
-    [close],
+    [close, onPicked],
   );
   const onPress = useCallback(() => open(true), [open]);
   const list = () => {

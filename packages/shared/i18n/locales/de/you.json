@@ -299,7 +299,11 @@
         "social": "Likes und Kommentare",
         "socialHint": "Wie viele jeder Boulder hat. Halte einen Boulder gedrückt, um sie zu lesen.",
         "restoreDefaults": "Standard wiederherstellen"
-      }
+      },
+      "deleteVideos_one": "Das Video dazu ist dann bei {{climb}} für alle weg. Wenn du es behalten willst, ändere erst seinen Eintrag.",
+      "deleteVideos_other": "Die {{count}} Videos dazu sind dann bei {{climb}} für alle weg. Wenn du sie behalten willst, ändere erst ihren Eintrag.",
+      "deleteAllVideos_one": "Das Video dazu ist dann bei {{climb}} für alle weg. Wenn du es behalten willst, ändere erst seinen Eintrag.",
+      "deleteAllVideos_other": "Die {{count}} Videos dazu sind dann bei {{climb}} für alle weg. Wenn du sie behalten willst, ändere erst ihren Eintrag."
     },
     "boardLink": {
       "title": "Fehlen deine {{boardName}}-Begehungen?",

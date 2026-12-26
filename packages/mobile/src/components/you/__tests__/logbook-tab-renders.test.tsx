@@ -5,6 +5,7 @@
 // filter change, and no render at all per keystroke, are what keep the visible
 // rows still while the climber types or taps a capsule.
 const tickList = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => tickList.open }));
 const deletes = vi.hoisted(() => ({
   pending: new Set<string>(),

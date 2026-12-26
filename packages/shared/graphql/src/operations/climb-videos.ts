@@ -13,6 +13,7 @@ export type {
   ClimbVideoPlaybackItem,
   ClimbVideoState,
   ClimbVideoUpload,
+  LogExtras,
   PostClimbVideoInput,
 } from '../generated/graphql';
 
@@ -38,6 +39,7 @@ export const CLIMB_VIDEO_FIELDS = gql`
     boardName
     climbUuid
     climbName
+    logUuid
     layoutId
     difficulty
     angle
@@ -203,4 +205,31 @@ export const SET_CLIMB_VIDEO_BOARD = gql`
     }
   }
   ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Puts a video on another log of the same climber and climb. From then on it is for whoever can read that log. */
+export const SET_CLIMB_VIDEO_LOG = gql`
+  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {
+    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** How many videos would go with these logs. For the climber's own logs, 100 at most. */
+export const GET_LOG_VIDEO_COUNTS = gql`
+  query LogVideoCounts($tickUuids: [ID!]!) {
+    logExtras(tickUuids: $tickUuids) {
+      tickUuid
+      videoCount
+    }
+  }
+`;
+
+/** Deletes a log and the videos on it. Only for a climber who was told so. */
+export const DELETE_TICK_WITH_VIDEOS = gql`
+  mutation DeleteTickWithVideos($uuid: ID!) {
+    deleteTick(uuid: $uuid, withVideos: true)
+  }
 `;

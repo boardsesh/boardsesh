@@ -19,60 +19,7 @@ export const GET_LOG_EXTRAS = gql`
       audience
       videos {
         ...ClimbVideoFields
-        logUuid
       }
-    }
-  }
-  ${CLIMB_VIDEO_FIELDS}
-`;
-
-/** `GET_CLIMB_VIDEOS`, and the log that each video is on. */
-export const GET_CLIMB_VIDEOS_WITH_LOGS = gql`
-  query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {
-    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {
-      ...ClimbVideoFields
-      logUuid
-    }
-  }
-  ${CLIMB_VIDEO_FIELDS}
-`;
-
-/** `GET_USER_VIDEOS`, and the log that each video is on. */
-export const GET_USER_VIDEOS_WITH_LOGS = gql`
-  query UserVideosWithLogs($userId: ID!, $limit: Int, $offset: Int) {
-    userVideos(userId: $userId, limit: $limit, offset: $offset) {
-      ...ClimbVideoFields
-      logUuid
-    }
-  }
-  ${CLIMB_VIDEO_FIELDS}
-`;
-
-/** `GET_CLIMB_VIDEO`, and the log it is on. */
-export const GET_CLIMB_VIDEO_WITH_LOG = gql`
-  query ClimbVideoWithLog($id: ID!) {
-    climbVideo(id: $id) {
-      ...ClimbVideoFields
-      logUuid
-    }
-  }
-  ${CLIMB_VIDEO_FIELDS}
-`;
-
-/** `GET_CLIMB_VIDEO_FEED`, and the log that each video is on. */
-export const GET_CLIMB_VIDEO_FEED_WITH_LOGS = gql`
-  query ClimbVideoFeedWithLogs($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {
-    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {
-      items {
-        reason
-        video {
-          ...ClimbVideoFields
-          logUuid
-        }
-      }
-      endCursor
-      hasMore
-      openForHome
     }
   }
   ${CLIMB_VIDEO_FIELDS}
@@ -92,7 +39,6 @@ export const GET_OWN_CLIMB_VIDEO = gql`
     }
     climbVideo(id: $id) {
       ...ClimbVideoFields
-      logUuid
     }
   }
   ${CLIMB_VIDEO_FIELDS}

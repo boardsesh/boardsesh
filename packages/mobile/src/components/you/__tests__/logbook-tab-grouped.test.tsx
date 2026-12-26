@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The list-play hook has its own suite; here the logbook only has to hand it
-// its rows, in order, and wire its tap onto every row.
+// The list-play hook has its own suite; here it gets the rows in order, and every row its tap.
+vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({
   useTickListActivation: (options: TickListOptions) => {
     tickList.options = options;
