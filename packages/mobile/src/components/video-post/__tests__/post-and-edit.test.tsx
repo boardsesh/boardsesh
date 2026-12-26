@@ -288,13 +288,13 @@ describe('what Instagram gets', () => {
   it('is the picked video with their edit, or the queue’s copy with the queue’s own', async () => {
     // Of a large video the queue has only the part that was kept.
     const edit = { ...PLAIN, trim: { startMs: 0, endMs: 8_000 }, coverAtMs: 5_000 } as VideoEdit;
-    phone.post = { uri: 'kept.mp4', edit, isCut: true, status: { kind: 'queued' } };
+    phone.post = { uri: 'kept.mp4', edit, clipMs: 8_032, isCut: true, status: { kind: 'queued' } };
     await open();
     await tap('Post');
     expect(phone.source).toMatchObject({
       pickedUri: 'try.mov',
       edit: { trim: { startMs: 0, endMs: 19_000 }, coverAtMs: null },
-      kept: { uri: 'kept.mp4', edit, isCut: true },
+      kept: { uri: 'kept.mp4', edit, clipMs: 8_032, isCut: true },
     });
   });
 

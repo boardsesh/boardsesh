@@ -192,7 +192,7 @@ export const PagedVideo = memo(function PagedVideo({
     isHandedOver.current = false;
     if (post && !isLive) {
       const { uri, edit, clipMs, bytes, isCut } = post;
-      setReel({ pickedUri: '', kept: { uri, edit, isCut }, edit, clipMs, bytes, release: () => {} });
+      setReel({ pickedUri: '', kept: { uri, edit, isCut, clipMs }, edit, clipMs, bytes, release: () => {} });
       return;
     }
     const clipMs = (seconds ?? 0) * 1000;

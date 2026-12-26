@@ -28,11 +28,14 @@ vi.mock('../../../../modules/video-cut/src', () => ({
     phone.onPicture(phone.pictures.length);
     return { uri, width, height: width };
   },
-  cutVideo: async (request: unknown, options: Partial<(typeof phone.cuts)[number]>) => {
+  cutVideo: async (
+    request: { startSeconds: number; endSeconds: number; opening?: { seconds: number } },
+    options: Partial<(typeof phone.cuts)[number]>,
+  ) => {
     phone.cuts.push({ request, ...options });
     await phone.cut?.();
     phone.files.add('copy.mp4');
-    return { uri: 'copy.mp4' };
+    return { uri: 'copy.mp4', seconds: request.endSeconds - request.startSeconds + (request.opening?.seconds ?? 0) };
   },
 }));
 vi.mock('../../auth-store', () => ({
@@ -79,7 +82,7 @@ beforeEach(() => {
 describe('the copy for Instagram', () => {
   it('has every sticker in it, on top of what is kept of the video', async () => {
     const onProgress = vi.fn();
-    expect(await make({ onProgress })).toBe('copy.mp4');
+    expect(await make({ onProgress })).toMatchObject({ uri: 'copy.mp4', seconds: 10 });
     // As large as they are in a frame of 1080 wide: twice the design frame.
     expect(phone.pictures).toEqual([540, 336]);
     expect(phone.cuts[0].request).toEqual({
@@ -123,7 +126,7 @@ describe('the copy for Instagram', () => {
   it('starts with the board when that goes before the video, as wide as the frame', async () => {
     const edit = changeSticker(EDIT, 'board', { show: 'before', beforeMs: 3_000 });
     const card = { ...STANDING, board: stands(540, 960) };
-    await make({ edit, waitForStickers: async () => card });
+    expect(await make({ edit, waitForStickers: async () => card })).toMatchObject({ seconds: 13 });
     expect(phone.pictures).toEqual([540, 1080]);
     expect(phone.cuts[0].request).toMatchObject({
       startSeconds: 5,

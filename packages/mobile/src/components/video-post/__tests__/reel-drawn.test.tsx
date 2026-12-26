@@ -48,9 +48,9 @@ vi.mock('../../../../modules/video-cut/src', () => ({
     }
   },
   isVideoCutAvailable: () => true,
-  cutVideo: async () => {
+  cutVideo: async ({ startSeconds, endSeconds }: { startSeconds: number; endSeconds: number }) => {
     phone.cuts += 1;
-    return { uri: 'cut.mp4' };
+    return { uri: 'cut.mp4', seconds: endSeconds - startSeconds };
   },
 }));
 
@@ -59,6 +59,7 @@ import {
   changeSticker,
   cleanEdit,
   defaultEdit,
+  drawnLength,
   editOfCut,
   newSticker,
   type VideoEdit,
@@ -78,12 +79,12 @@ let making: {
   edit: VideoEdit;
   signal: AbortSignal;
   progress: (done: number) => void;
-  done: () => void;
+  done: (seconds?: number) => void;
   fail: (why: Error) => void;
 }[];
 const draw: DrawClip = (from, edit, { signal, onProgress }) =>
   new Promise((resolve, reject) => {
-    const done = () => resolve(`drawn-${making.length}.mp4`);
+    const done = (seconds = drawnLength(edit) / 1000) => resolve({ uri: `drawn-${making.length}.mp4`, seconds });
     making.push({ from, edit, signal, progress: onProgress, done, fail: reject });
   });
 
@@ -115,6 +116,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('a video with everything drawn into it', () => {
+  it('counts the board intro and releases an incomplete export before retrying', async () => {
+    const board = addSticker(TRIMMED, newSticker('board', { kind: 'board' }));
+    const { share, now } = await open(changeSticker(board, 'board', { show: 'before', beforeMs: 3_000 }));
+    await share();
+    await act(async () => making[0].done(16));
+    expect([now().failure, phone.opened, phone.released]).toEqual(['drawing', [], [['drawn-1.mp4', false]]]);
+    await share();
+    await act(async () => making[1].done(19));
+    expect(phone.opened).toMatchObject([{ videoUri: 'drawn-2.mp4' }]);
+  });
+
   it('goes without a sticker of Instagram’s own, because it has one already', async () => {
     const { now, share } = await open();
     expect(now()).toMatchObject({ choices: ['none'], choice: 'none', making: null, drawn: {} });
@@ -159,7 +171,7 @@ describe('a video with everything drawn into it', () => {
   it('is drawn on the queue’s copy with the trim of that copy, when the phone cleared the picked one', async () => {
     const sticker = newSticker('1', { kind: 'flash' });
     const edit = { ...addSticker(TRIMMED, sticker), muted: true, coverAtMs: 5_000 };
-    const kept = { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), 16_000), isCut: true };
+    const kept = { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), 16_000), isCut: true, clipMs: 16_000 };
     const { share } = await open(edit, kept);
     await share();
     expect(making[0]).toMatchObject({ from: 'picked.mov', edit });

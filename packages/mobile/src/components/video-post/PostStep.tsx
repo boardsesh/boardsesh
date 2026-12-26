@@ -49,6 +49,7 @@ function useProblemWords(problem: PostProblem | null): string | null {
     'too-large': t('sent.reason.tooLarge'),
     'phone-full': t('sent.reason.phoneFull'),
     'not-smaller': t('post.notSmaller'),
+    'wrong-length': t('post.failed'),
     changed: t('post.changed'),
     unknown: t('post.failed'),
   }[problem];

@@ -130,6 +130,8 @@ If the library is locked when a send is queued, the phone keeps a fingerprint of
 
 **View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. If the original has been replaced, sharing uses the approved cut while it remains available. Without that cut, the replacement needs fresh approval. Stickers only appear in the Instagram edit. The private original stays in the archive.
 
+The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. While the posting screen still has the approved edit, it can replace a mismatched queued cut for Instagram by making a fresh copy from the same original. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
+
 ### How matching works
 
 The matcher runs on the phone. One account-checked SQLite read covers older ticks and queued offline logs. When online the ordinary recent log page can fill in names. Wall events come from the current login’s in-memory board feed, bounded to 200 displays and the existing seven-day history window. Opening review online can request up to 100 recent entries for the active wall. These requests never include recording times, filenames, media or clip IDs. A cold start offline relies on local ticks and downloaded board search. Board access denial removes that wall’s cached choices.
