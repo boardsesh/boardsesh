@@ -124,6 +124,16 @@ jobs:
             packages/mobile/modules/attempt-storage/ios/tests/AttemptFilesTests.swift \
             -o "$RUNNER_TEMP/attempt-storage-tests"
           vp exec "$RUNNER_TEMP/attempt-storage-tests"
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/attempt-storage/ios/AttemptFiles.swift \
+            packages/mobile/modules/attempt-storage/ios/AttemptCloud.swift \
+            packages/mobile/modules/attempt-storage/ios/AttemptLinksHost.swift \
+            packages/mobile/modules/attempt-storage/ios/AttemptLinks.swift \
+            packages/mobile/modules/attempt-storage/ios/tests/AttemptLinksTestHost.swift \
+            packages/mobile/modules/attempt-storage/ios/tests/AttemptLinksTests.swift \
+            -o "$RUNNER_TEMP/attempt-links-tests"
+          vp exec "$RUNNER_TEMP/attempt-links-tests"
 
       - name: Test the video picker's loads
         run: |
