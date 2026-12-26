@@ -225,6 +225,39 @@ describe('the log they came from is not in their logbook', () => {
     expect(phone.posts).toMatchObject([{ logUuid: 'today' }]);
   });
 
+  it.each([
+    ['looked who can watch', async () => tap(/^Everyone can watch this/)],
+    ['picked another board', async () => act(async () => phone.pickBoard())],
+  ])('also when the server says so after they %s', async (_what, choose) => {
+    // What this phone knew of it from before.
+    phone.audiences.deleted = 'public';
+    const page = await open(2.5, { logUuids: ['deleted'] });
+    await choose();
+    phone.gone = ['deleted'];
+    page.again();
+    await settled();
+    expect(row()).toContain('Sent in 4 · 40°');
+    // And that is what it stays on from here.
+    phone.audiences = { today: 'public', nearer: 'public' };
+    await comesIn(page, log('today', 2), log('nearer', 2.4));
+    await tap('Post');
+    expect(phone.posts).toMatchObject([{ logUuid: 'today' }]);
+  });
+
+  it('stays what the page says while that is being posted, and is another one after it failed', async () => {
+    let fails = () => {};
+    phone.copy = () => new Promise<void>((_resolve, reject) => (fails = () => reject(new Error('full'))));
+    const page = await open(2.5, { logUuids: ['deleted'] });
+    await tap('Post');
+    phone.gone = ['deleted'];
+    page.again();
+    await settled();
+    expect(row()).toContain('Your logbook');
+    fails();
+    await settled();
+    expect(row()).toContain('Sent in 4 · 40°');
+  });
+
   it('goes on it when only this phone does not have it yet', async () => {
     phone.audiences = { today: 'public', fresh: 'only_me' };
     await open(2.5, { logUuids: ['fresh'] });

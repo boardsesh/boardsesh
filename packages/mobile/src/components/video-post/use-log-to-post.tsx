@@ -85,7 +85,9 @@ export function useLogToPost(
   const [newUuid] = useState(() => before?.newUuid ?? randomUUID());
   const [form, setForm] = useState(before?.form ?? SENT_FIRST_GO);
   /** Null until they chose something. In it null is a new log, and undefined leaves it to the server. */
-  const [pinned, setPinned] = useState<{ uuid: string | null | undefined } | null>(before && { uuid: before.uuid });
+  const [pinned, setPinned] = useState<{ uuid: string | null | undefined; isPosting: boolean } | null>(
+    before && { uuid: before.uuid, isPosting: false },
+  );
   /** They chose something, so the log is pinned as soon as there is one to pin. */
   const [isHeld, setHeld] = useState(false);
   const [saved, setSaved] = useState<JustSaved | null>(
@@ -93,9 +95,12 @@ export function useLogToPost(
   );
 
   const isMissing = list === 'ready' && !logs.some(({ uuid }) => logUuids?.includes(uuid));
-  const isGone = useIsLogGone((isMissing && logUuids?.find((uuid) => !isBeingSaved(uuid))) || null);
+  const missing = (isMissing && logUuids?.find((uuid) => !isBeingSaved(uuid))) || null;
+  const isGone = useIsLogGone(missing);
+  // They can choose something before the server has said so. A log that isn't there is nobody's choice.
+  const isPinnedToGone = isGone && pinned?.uuid === missing && !pinned?.isPosting;
   const chosen = useMemo((): string | null | undefined => {
-    if (pinned) {
+    if (pinned && !isPinnedToGone) {
       return pinned.uuid;
     }
     const cameFrom = isGone ? [] : (logUuids ?? []);
@@ -111,7 +116,7 @@ export function useLogToPost(
       filmedMs !== null &&
       Math.abs(tickTimeMs(answer.log.climbed_at) - filmedMs) <= SAME_DAY_MS;
     return isOfThatDay ? answer.uuid : undefined;
-  }, [pinned, isGone, logUuids, climb, logs, list, filmedMs, openedMs]);
+  }, [pinned, isPinnedToGone, isGone, logUuids, climb, logs, list, filmedMs, openedMs]);
 
   const log = chosen ? (logs.find(({ uuid }) => uuid === chosen) ?? null) : null;
   const angle = log?.angle ?? climb.angle;
@@ -130,8 +135,8 @@ export function useLogToPost(
   const audience = chosen === null ? ofNewLog() : ofLog.audience;
 
   const save = useSaveNewLog(target, filmedMs);
-  const pinTo = (uuid: string | null | undefined) => {
-    setPinned({ uuid });
+  const pinTo = (uuid: string | null | undefined, isPosting = false) => {
+    setPinned({ uuid, isPosting });
     // Bound to the settings as they are now. When those change it has to be chosen again.
     if (uuid === null && privacy.enabled && !privacy.revisionChanged) {
       privacy.chooseAudience(privacy.audience);
@@ -144,11 +149,11 @@ export function useLogToPost(
     await save({ ...form, uuid: newUuid, boardUuid, privacy: privacy.publication });
     // From here on it is a log like any other. Posting again finds it, and doesn't make another.
     setSaved({ uuid: newUuid, audience });
-    setPinned({ uuid: newUuid });
+    setPinned({ uuid: newUuid, isPosting: true });
     return { uuid: newUuid, audience, target };
   };
   const begin = () => {
-    pinTo(chosen);
+    pinTo(chosen, true);
     return settle;
   };
   const isNameless = chosen === undefined || (chosen !== null && isBeingSaved(chosen));
@@ -183,10 +188,10 @@ export function useLogToPost(
   useEffect(() => latest.current.reopen(), []);
   useEffect(() => {
     // One that is still being saved gets another name in a moment.
-    if (isHeld && !pinned && !isNameless) {
+    if (isHeld && (!pinned || isPinnedToGone) && !isNameless) {
       latest.current.pinTo(chosen);
     }
-  }, [isHeld, pinned, isNameless, chosen]);
+  }, [isHeld, pinned, isPinnedToGone, isNameless, chosen]);
 
   const { data: isMounted, visible, open, close, clearIfClosed } = useDeferredSheetData<true>();
   const pick = useCallback(
@@ -239,7 +244,10 @@ export function useLogToPost(
     begin: useCallback(() => latest.current.begin(), []),
     approve: useCallback(() => latest.current.approve(), []),
     // What is left to the server is a guess again. The rest was chosen.
-    letGo: useCallback(() => setPinned((last) => (last?.uuid === undefined ? null : last)), []),
+    letGo: useCallback(
+      () => setPinned((last) => (last?.uuid === undefined ? null : { ...last, isPosting: false })),
+      [],
+    ),
     sheet: isMounted ? (
       <Suspense fallback={null}>
         <VideoLogSheet
