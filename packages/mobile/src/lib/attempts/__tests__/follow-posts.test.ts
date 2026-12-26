@@ -18,6 +18,7 @@ vi.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
 
 import { postFates } from '../../climb-videos/post-fates';
 import { Archive } from '../archive';
@@ -30,6 +31,8 @@ const post = (id: string, changes: Partial<VideoPost> = {}): VideoPost => ({
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb', name: 'The ridge', angle: 40, isMirror: false },
   boardUuid: null,
+  logUuid: null,
+  isBoundToLog: false,
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: `${id}.mp4`,
@@ -140,6 +143,27 @@ describe('a post that goes up again under another id', () => {
     await archive.update(clips[0].id, { postId: 'a' });
     await settled();
     expect(await kept()).toEqual(['b']);
+  });
+
+  it('is over once the post has left the queue, without any other news', async () => {
+    const { archive, kept } = await library('a');
+    queue.posts = [post('b', { earlierIds: ['a'] })];
+    follow(archive);
+    await settled();
+    expect([await kept(), postFates.newNames('alex').size]).toEqual([['b'], 1]);
+    tell({ type: 'forgotten', id: 'b' });
+    await settled();
+    expect(postFates.newNames('alex').size).toBe(0);
+  });
+
+  it('does not touch a library whose account just left', async () => {
+    const { archive } = await library('a');
+    const run = vi.spyOn(archive, 'run');
+    vi.spyOn(archive, 'current').mockReturnValue(false);
+    queue.posts = [post('b', { earlierIds: ['a'] })];
+    follow(archive);
+    await settled();
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('leaves an attempt alone that has moved to another climb since', async () => {

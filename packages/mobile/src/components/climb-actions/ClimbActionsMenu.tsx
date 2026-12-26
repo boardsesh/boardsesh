@@ -288,7 +288,7 @@ function ClimbActionRunner({
       return () => openPresentedClimbAction(presenters, 'beta', target);
     }
     return pickVideo
-      ? () => openAfterSourceSheet(target, () => pickVideo(target.climb, target.boardConfig))
+      ? () => openAfterSourceSheet(target, () => pickVideo(target.climb, target.boardConfig, target.logUuids))
       : undefined;
   };
   const items = useClimbActions({

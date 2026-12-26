@@ -18,6 +18,8 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
 }));
 vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+const rowText = vi.hoisted(() => ({ social: null as string | null, fallback: null as unknown }));
+vi.mock('../../../climb-videos/use-row-social', () => ({ useRowSocial: () => rowText.social }));
 const rowVideos = vi.hoisted(() => ({ asked: null as unknown }));
 vi.mock('../../../climb-videos/use-row-videos', () => ({
   useRowVideos: (_ascent: unknown, whose: unknown) => {
@@ -57,8 +59,10 @@ vi.mock('../../../ClimbListItemContent', async () => {
       climb,
       leaves,
       subtitleDetailParts,
+      subtitleWhole,
     }: {
       subtitleDetailParts: string[];
+      subtitleWhole?: string | null;
       climb: { uuid: string };
       leaves?: { Grade?: Leaf; Subtitle?: Leaf };
     }) => {
@@ -68,6 +72,7 @@ vi.mock('../../../ClimbListItemContent', async () => {
         'div',
         null,
         createElement('span', { 'data-testid': 'details' }, subtitleDetailParts.join(' · ')),
+        createElement('span', { 'data-testid': 'whole' }, subtitleWhole),
         createElement(Grade, { climb, climbUuid: climb.uuid, setAtAngle: null, reserveSetAngleLine: false }),
         createElement(Subtitle, { climbUuid: climb.uuid, place: 'detailLine', showCommunityGrade: true }),
       );
@@ -104,11 +109,16 @@ vi.mock('../../LogbookSwipeShell', () => ({
 vi.mock('../../../session/SessionHistoryRowView', () => ({
   SessionHistoryRowView: ({
     climbContent,
+    fallback,
     wrap,
   }: {
     climbContent?: ReactNode;
+    fallback: { subtitle: string; social?: string | null };
     wrap: (children: ReactNode, style: unknown) => ReactNode;
-  }) => createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null)),
+  }) => {
+    rowText.fallback = fallback;
+    return createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null));
+  },
 }));
 
 vi.mock('../../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
@@ -183,6 +193,19 @@ describe('LogbookSessionTickRow grade', () => {
     );
     expect(screen.getByTestId('grade').textContent).toBe('project');
   });
+});
+
+it('keeps likes and comments off the line that a long note is cut on', () => {
+  rowText.social = '2 likes · 1 comment';
+  renderRow(ascent({ comment: 'A note that goes on for longer than any phone is wide' }));
+  expect(screen.getByTestId('whole').textContent).toBe('2 likes · 1 comment');
+  expect(screen.getByTestId('details').textContent).toMatch(/any phone is wide$/);
+  expect(screen.getByTestId('details').textContent).not.toContain('likes');
+  expect(rowText.fallback).toMatchObject({
+    subtitle: expect.not.stringContaining('likes'),
+    social: '2 likes · 1 comment',
+  });
+  rowText.social = null;
 });
 
 it('counts the attempts on this phone only for a row that is the climber’s own to edit', () => {

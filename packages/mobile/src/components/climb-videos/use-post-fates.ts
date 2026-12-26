@@ -16,7 +16,8 @@ const toEach =
     return () => stops.forEach((stop) => stop());
   };
 const toThisPhone = toEach(goneVideos.subscribe, videoPosts.subscribe);
-const toAll = toEach(goneVideos.subscribe, videoPosts.subscribe, postFates.subscribe);
+/** News of this phone's posts, and of what became of them. */
+export const toPosts = toEach(goneVideos.subscribe, videoPosts.subscribe, postFates.subscribe);
 
 /** The server may not know this one yet, or not all of it. This phone does. */
 const isSending = (id: string) => {
@@ -48,8 +49,12 @@ export function usePostFates(missingIds: readonly string[], isOn: boolean): read
   return useStoreList(ids.length > 0 ? postFates.subscribe : never, () => ids.flatMap((id) => postFates.get(id) ?? []));
 }
 
+/** What a post is called now, by each old id that a saved attempt may still go by. */
+export const usePostNames = () => useSyncExternalStore(postFates.subscribe, postFates.names, postFates.names);
+
 /** Whether this phone knows that what was posted is not on Boardsesh any more: then only the attempt is left. */
-export function isPostGone(id: string): boolean {
+export function isPostGone(postId: string): boolean {
+  const id = postFates.names().get(postId) ?? postId;
   const queued = postViews.byId(id)?.status;
   if (goneVideos.get().has(id) || (queued?.kind === 'failed' && queued.reason === 'removed')) {
     return true;
@@ -60,5 +65,5 @@ export function isPostGone(id: string): boolean {
 /** Whether any of these saved attempts is on Boardsesh, as far as this phone knows. By the `postId` of each. */
 export function useIsPosted(postIds: readonly (string | null)[]): boolean {
   const read = () => postIds.some((id) => id !== null && !isPostGone(id));
-  return useSyncExternalStore(postIds.some((id) => id !== null) ? toAll : never, read, read);
+  return useSyncExternalStore(postIds.some((id) => id !== null) ? toPosts : never, read, read);
 }

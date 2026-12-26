@@ -399,8 +399,6 @@
       "sharedSends_other": "{{count}} encadenes en común",
       "likeCount_one": "{{count}} me gusta",
       "likeCount_other": "{{count}} me gusta",
-      "replyCount_one": "{{count}} respuesta",
-      "replyCount_other": "{{count}} respuestas",
       "quiet": "Nadie ha contado todavía cómo se escala.",
       "likeYouHeading": "Escalan como tú",
       "likeYouEmpty": "Aquí nadie ha encadenado todavía los mismos bloques que tú.",
@@ -416,7 +414,7 @@
       "filterEmpty": "Ningún registro coincide con estos filtros.",
       "followRequested": "Solicitado",
       "rowA11y": "{{name}}, {{result}}. Abre su perfil.",
-      "openLogA11y": "{{name}}, {{result}}. Abre el registro y sus respuestas.",
+      "openLogA11y": "{{name}}, {{result}}. Abre el registro y sus comentarios.",
       "unknownClimber": "Escalador",
       "everyone": {
         "title": "Los demás",
@@ -427,12 +425,12 @@
         "loadMoreError": "No se han podido cargar más registros."
       },
       "thread": {
-        "title": "Respuestas",
-        "empty": "Aún no hay respuestas. Pregunta por su beta.",
-        "emptyOwn": "Aún no hay respuestas.",
-        "placeholder": "Escribe una respuesta…",
-        "signIn": "Inicia sesión para dar me gusta y responder.",
-        "openOwnA11y": "{{summary}}. Abre tu registro y sus respuestas."
+        "title": "Comentarios",
+        "empty": "Aún no hay comentarios. Pregunta por su beta.",
+        "emptyOwn": "Aún no hay comentarios.",
+        "placeholder": "Escribe un comentario…",
+        "signIn": "Inicia sesión para dar me gusta y comentar.",
+        "openOwnA11y": "{{summary}}. Abre tu registro y sus comentarios."
       }
     },
     "anonymous": {

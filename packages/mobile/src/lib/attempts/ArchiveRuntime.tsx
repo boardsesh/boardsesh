@@ -61,6 +61,20 @@ export function ArchiveRuntime() {
   useEffect(() => rememberPosts(), []);
   useEffect(() => (archive ? followPosts(archive) : undefined), [archive]);
 
+  // Between two visits the climber can delete, edit or bring back a video in their photos.
+  useEffect(() => {
+    if (!archive) {
+      return;
+    }
+    void archive.links.wake();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void archive.links.wake();
+      }
+    });
+    return () => subscription.remove();
+  }, [archive]);
+
   // A flag update can arrive during a recording. Only an account change should
   // retire the local archive and dismiss its screens.
   useEffect(() => {

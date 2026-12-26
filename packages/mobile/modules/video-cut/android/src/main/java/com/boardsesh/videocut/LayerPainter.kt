@@ -28,8 +28,8 @@ internal class LayerPainter(
     private val decoded = object : LruCache<Int, Bitmap>(memoryLimit()) {
         override fun sizeOf(key: Int, value: Bitmap) = value.allocationByteCount
     }
-    private val files = layers.map { layer ->
-        runCatching { localFile(layer.imageUri, roots) }.getOrNull()?.takeIf(::isWholePng) ?: throw layerError(layer.imageUri)
+    private val files = layers.mapIndexed { index, layer ->
+        runCatching { localFile(layer.imageUri, roots) }.getOrNull()?.takeIf(::isWholePng) ?: throw layerError(index)
     }
     private var isClosed = false
 
@@ -87,7 +87,7 @@ internal class LayerPainter(
     fun picture(index: Int): Bitmap {
         decoded.get(index)?.let { return it }
         val layer = layers[index]
-        return (decode(files[index], drawnWidth(layer)) ?: throw layerError(layer.imageUri)).also { decoded.put(index, it) }
+        return (decode(files[index], drawnWidth(layer)) ?: throw layerError(index)).also { decoded.put(index, it) }
     }
 
     private companion object {

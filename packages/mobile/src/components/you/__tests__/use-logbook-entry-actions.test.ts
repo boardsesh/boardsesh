@@ -13,6 +13,20 @@ const owner = vi.hoisted(() => ({
 }));
 const board = vi.hoisted(() => ({ tickToClimb: vi.fn(), renderBoardToPlaylistConfig: vi.fn() }));
 
+const videos = vi.hoisted(() => ({
+  counts: {} as Record<string, number>,
+  asked: [] as (readonly string[])[],
+  isOwner: null as boolean | null,
+}));
+vi.mock('../../climb-videos/use-videos-on-logs', () => ({
+  useVideosOnLogs: (isOwner: boolean) => {
+    videos.isOwner = isOwner;
+    return async (uuids: readonly string[]) => {
+      videos.asked.push(uuids);
+      return new Map(Object.entries(videos.counts).filter(([uuid]) => uuids.includes(uuid)));
+    };
+  },
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => drawer }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => dialog.confirm }));
@@ -25,6 +39,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
   renderBoardToPlaylistConfig: board.renderBoardToPlaylistConfig,
 }));
 
+import { logExtras } from '../../../lib/climb-videos/log-extras';
 import type { LogbookGroupUnit } from '../logbook-list-rows';
 import { useLogbookEntryActions } from '../use-logbook-entry-actions';
 
@@ -37,10 +52,15 @@ const MORNING = tick('morning');
 const EVENING = tick('evening');
 const GROUP: LogbookGroupUnit = { ...EVENING, groupItems: [EVENING, MORNING], groupTries: 4 };
 
+const openSocial = vi.fn();
+
 function renderActions(viewerIsOwner = true) {
-  const rendered = renderHook((props: { viewerIsOwner: boolean }) => useLogbookEntryActions(props), {
-    initialProps: { viewerIsOwner },
-  });
+  const rendered = renderHook(
+    (props: { viewerIsOwner: boolean }) => useLogbookEntryActions({ ...props, onOpenSocial: openSocial }),
+    {
+      initialProps: { viewerIsOwner },
+    },
+  );
   const sheet = { snapToIndex: vi.fn() };
   rendered.result.current.editSheetRef.current = sheet as unknown as BottomSheet;
   return { ...rendered, sheet };
@@ -55,9 +75,11 @@ async function settle(action: () => void) {
 }
 
 beforeEach(() => {
+  openSocial.mockClear();
   translation.t.mockClear();
   drawer.getClimbActions.mockReset().mockReturnValue({ kind: 'actions' });
   dialog.confirm.mockReset().mockResolvedValue(true);
+  Object.assign(videos, { counts: {}, asked: [] });
   owner.pending = new Set();
   owner.actions.scheduleDelete.mockClear();
   board.tickToClimb.mockReset().mockReturnValue({ uuid: 'climb-1' });
@@ -167,6 +189,69 @@ describe('useLogbookEntryActions', () => {
     );
   });
 
+  describe('a log with a video on it', () => {
+    const VIDEOS = 'common:ascents.deleteConfirmBoardApp mobile.logbook.deleteVideos';
+    const scheduled = () =>
+      owner.actions.scheduleDelete.mock.calls.map(([request]) => {
+        const { uuids, withVideos } = request as { uuids: string[]; withVideos: ReadonlySet<string> };
+        return { uuids, withVideos: [...withVideos] };
+      });
+    const asked = () => dialog.confirm.mock.calls.map(([question]) => (question as { message: string }).message);
+
+    it('says that its video goes too, and then takes it along', async () => {
+      videos.counts = { solo: 2 };
+      const { result } = renderActions();
+      await settle(() => result.current.handleDeleteRequest({ ...SOLO, climbName: 'The Slab' }, 'swipe'));
+      expect(asked()).toEqual([VIDEOS]);
+      expect(translation.t).toHaveBeenCalledWith('mobile.logbook.deleteVideos', { count: 2, climb: 'The Slab' });
+      expect(scheduled()).toEqual([{ uuids: ['solo'], withVideos: ['solo'] }]);
+    });
+
+    it('looks for videos in their own logbook only', () => {
+      renderActions(false);
+      expect(videos.isOwner).toBe(false);
+      renderActions();
+      expect(videos.isOwner).toBe(true);
+    });
+
+    it('takes nothing along when the question said nothing, as without a signal', async () => {
+      const { result } = renderActions();
+      await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+      expect(asked()).toEqual(['common:ascents.deleteConfirmBoardApp']);
+      expect(scheduled()).toEqual([{ uuids: ['solo'], withVideos: [] }]);
+    });
+
+    it('does the same for a pick from the chooser', async () => {
+      videos.counts = { morning: 1, evening: 1 };
+      const { result } = renderActions();
+      act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+      await settle(() => result.current.handleChooserPick(MORNING));
+      expect([videos.asked, asked()]).toEqual([[['morning']], [VIDEOS]]);
+      expect(scheduled()).toEqual([{ uuids: ['morning'], withVideos: ['morning'] }]);
+    });
+
+    it('counts them all for Delete all, and leaves alone what it knows nothing about', async () => {
+      videos.counts = { evening: 3 };
+      const { result } = renderActions();
+      act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+      await settle(() => result.current.handleChooserDeleteAll());
+      expect(asked()).toEqual(['mobile.logbook.deleteAllConfirmBoardApp mobile.logbook.deleteAllVideos']);
+      expect(translation.t).toHaveBeenCalledWith(
+        'mobile.logbook.deleteAllVideos',
+        expect.objectContaining({ count: 3 }),
+      );
+      expect(scheduled()).toEqual([{ uuids: ['evening', 'morning'], withVideos: ['evening'] }]);
+    });
+
+    it('deletes nothing, and no video either, when they say no', async () => {
+      videos.counts = { solo: 1 };
+      dialog.confirm.mockResolvedValueOnce(false);
+      const { result } = renderActions();
+      await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+      expect(scheduled()).toEqual([]);
+    });
+  });
+
   it('closes the chooser once every entry waits out its Undo', () => {
     const { result, rerender } = renderActions();
     act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
@@ -198,5 +283,40 @@ describe('useLogbookEntryActions', () => {
     board.renderBoardToPlaylistConfig.mockReturnValueOnce(null);
     expect(result.current.handleOpenActions(SOLO)).toBeUndefined();
     expect(drawer.getClimbActions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Likes and comments in the menu of a row', () => {
+  const extras = { viewerLiked: false, videoCount: 0, videos: [], audience: null, likeCount: 0 } as const;
+  const comments = (counts: Record<string, number>) => {
+    const answers = Object.entries(counts).map(([tickUuid, commentCount]) => ({ ...extras, tickUuid, commentCount }));
+    logExtras.hear(Object.keys(counts), answers, logExtras.now());
+  };
+  beforeEach(() => logExtras.clear());
+
+  it('opens at once for a row with one log', () => {
+    const { result } = renderActions(false);
+    act(() => result.current.handleOpenSocial(SOLO));
+    expect([openSocial.mock.calls, result.current.chooser]).toEqual([[[SOLO]], null]);
+  });
+
+  it('opens the only one of several that has any', () => {
+    comments({ morning: 2, evening: 0 });
+    const { result } = renderActions();
+    act(() => result.current.handleOpenSocial(GROUP));
+    expect([openSocial.mock.calls, result.current.chooser]).toEqual([[[MORNING]], null]);
+  });
+
+  it.each([
+    ['none of them has any', {}],
+    ['more than one has', { morning: 1, evening: 1 }],
+  ])('asks which log when %s, and opens the pick', (_when, counts) => {
+    comments(counts);
+    const { result, sheet } = renderActions(false);
+    act(() => result.current.handleOpenSocial(GROUP));
+    expect(result.current.chooser).toMatchObject({ intent: 'social', entries: [EVENING, MORNING] });
+    act(() => result.current.handleChooserPick(MORNING));
+    expect([openSocial.mock.calls, result.current.chooser]).toEqual([[[MORNING]], null]);
+    expect([sheet.snapToIndex.mock.calls, owner.actions.scheduleDelete.mock.calls]).toEqual([[], []]);
   });
 });

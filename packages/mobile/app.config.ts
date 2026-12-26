@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 import { androidAppLinkFilters } from './plugins/android-app-links.js';
-import { cameraPlugins } from './plugins/camera-plugins.js';
+import { cameraPlugins, PHOTO_LIBRARY_INFO_PLIST } from './plugins/camera-plugins.js';
 
 /**
  * Languages the binary ships, as iOS language codes. Single source for two things
@@ -443,7 +443,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         CFBundleLocalizations: [...APP_LOCALIZATIONS],
         FacebookAppID: instagramAppId,
         LSApplicationQueriesSchemes: ['instagram-stories', 'instagram-reels'],
-        NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards and stickers you choose to your photo library.',
+        ...PHOTO_LIBRARY_INFO_PLIST,
         // Ordinary iPhone screens stay portrait through the navigation stack;
         // fullscreen T-nut calibration can rotate. iPad remains freely rotatable.
         UISupportedInterfaceOrientations: [
@@ -584,7 +584,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // relies on below.
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
-      'expo-secure-store',
+      './plugins/with-secure-store-and-attempt-transfer',
       ...(process.env.BOARDSESH_ATTEMPT_ICLOUD === '1' ? ['expo-document-picker'] : []),
       // Register core glyphs in the binary so they are ready on offline cold
       // starts. Expo fingerprints this font's bytes as a native config input.

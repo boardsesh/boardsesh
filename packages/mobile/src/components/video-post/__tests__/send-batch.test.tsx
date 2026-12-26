@@ -1,158 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Fragment, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Archive } from '../../../lib/attempts/use-archive';
-import type { Attempt } from '../../../lib/attempts/types';
-import type { queueSends } from '../../../lib/video-post/send-batch';
-import type { VideoDraft } from '../open-post-video';
-import { appGoes, pressBack, resetNative } from './fake-native';
-import { useSavedPosts } from '../use-saved-posts';
-
-type List = { data: Attempt[]; ListHeaderComponent: ReactNode; renderItem: (props: { item: Attempt }) => ReactNode };
-const phone = vi.hoisted(() => ({
-  focused: true,
-  current: true,
-  canPost: true,
-  accepted: true,
-  flags: true,
-  editor: vi.fn<(draft: VideoDraft) => void>(),
-  queue: vi.fn<typeof queueSends>(),
-  confirm: vi.fn<() => Promise<boolean>>(),
-  ask: vi.fn<(done: () => void) => void>(),
-  posts: [] as { id: string; uri: string; percent?: number }[],
-  notify: new Set<() => void>(),
-  still: vi.fn<(id: string) => void>(),
-  list: vi.fn<(data: Attempt[], renderItem: List['renderItem']) => void>(),
-}));
-vi.mock('react-native', async () => ({
-  ...(await import('./fake-native')).reactNative,
-  FlatList: ({ data, ListHeaderComponent, renderItem }: List) => {
-    phone.list(data, renderItem);
-    return (
-      <>
-        {ListHeaderComponent}
-        {data.map((item) => (
-          <Fragment key={item.id}>{renderItem({ item })}</Fragment>
-        ))}
-      </>
-    );
-  },
-}));
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused }));
-vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
-vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => (
-    <button disabled={disabled} onClick={onPress}>
-      {title}
-    </button>
-  ),
-}));
-vi.mock('../../attempts/AttemptStill', () => ({
-  AttemptStill: ({ attempt }: { attempt: Attempt }) => {
-    phone.still(attempt.id);
-    return (
-      <span>
-        {attempt.id} cover {attempt.coverMs}
-      </span>
-    );
-  },
-}));
-vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
-vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
-vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.flags }));
-vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
-vi.mock('../use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ canWatch: true, canPost: phone.canPost }),
-}));
-vi.mock('../open-post-video', () => ({ openPostVideo: phone.editor }));
-vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ rulesAccepted: phone.accepted, ask: phone.ask }) }));
-vi.mock('../../../lib/video-post/use-video-posts', () => ({ useAllVideoPosts: () => phone.posts }));
-vi.mock('../../../lib/video-post/phone-copy', () => ({}));
-vi.mock('../../../lib/video-post/video-posts', () => ({
-  videoPosts: {
-    subscribe: (callback: () => void) => {
-      phone.notify.add(callback);
-      return () => phone.notify.delete(callback);
-    },
-  },
-  postViews: { all: () => phone.posts },
-}));
-vi.mock('../../../lib/video-post/climb-video-requests', () => ({}));
-vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../lib/video-post/send-batch')>()),
-  queueSends: phone.queue,
-}));
-const archive = {
-  owner: 'climber',
-  key: 'one',
-  current: () => phone.current,
-  uri: (id: string) => 'private-' + id,
-} as unknown as Archive;
-const clip = (id: string, patch: Partial<Attempt> = {}): Attempt => ({
-  id,
-  climbName: 'Mountain ' + id,
-  climbUuid: id,
-  boardName: 'kilter',
-  layoutId: 1,
-  angle: 35,
-  isMirror: false,
-  tickUuid: null,
-  sessionId: null,
-  recordedAt: 1,
-  attemptNumber: 1,
-  bytes: 1234,
-  width: 720,
-  height: 1280,
-  local: true,
-  cloud: false,
-  durationMs: 14000,
-  startMs: 1000,
-  endMs: 11000,
-  coverMs: 0,
-  outcome: 'send',
-  postId: null,
-  ...patch,
-});
-const list = [
-  clip('a'),
-  clip('b'),
-  clip('c', { climbUuid: 'a', angle: 40 }),
-  clip('d', { outcome: 'try' }),
-  clip('e', { postId: 'old' }),
-];
-function Saved({ clips = list }: { clips?: Attempt[] }) {
-  const posts = useSavedPosts(archive, clips);
-  return posts.screen ?? posts.action;
-}
-const tap = (name: string, index = 0) => fireEvent.click(screen.getAllByRole('button', { name })[index]);
-function select(index = 0) {
-  tap('Review send for beta', index);
-  const draft = phone.editor.mock.lastCall?.[0];
-  const source = draft?.archive;
-  if (!source || source.batch?.kind !== 'select') {
-    throw new Error('Expected the edit screen');
-  }
-  const batch = source.batch;
-  expect(source.edit.muted).toBe(true);
-  act(() => batch.add({ ...source.edit, coverAtMs: 5500, trim: { startMs: 2000, endMs: 10000 } }));
-}
-const open = () => {
-  const view = render(<Saved />);
-  tap('Choose sends to post');
-  return view;
-};
-beforeEach(() => {
-  resetNative();
-  vi.resetAllMocks();
-  Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, flags: true, posts: [] });
-  phone.confirm.mockResolvedValue(true);
-  phone.queue.mockResolvedValue(undefined);
-});
-afterEach(cleanup);
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { clip, list, open, phone, Saved, select, tap } from './send-batch-harness';
+import { appGoes, pressBack } from './fake-native';
 
 describe('sharing saved videos', () => {
   it('hides the entry without access or when there are no eligible sends', () => {
@@ -224,7 +74,7 @@ describe('sharing saved videos', () => {
     select();
     phone.posts = [{ id: 'initial', uri: 'kept', percent: 10 }];
     phone.queue.mockImplementationOnce(async ({ selected, onQueued }) =>
-      onQueued({ ...selected[0], postId: 'initial', queueUri: 'kept' }),
+      onQueued({ ...selected[0], on: await selected[0].log.settle(), postId: 'initial', queueUri: 'kept' }),
     );
     await act(async () => tap('Post selected (1)'));
     const [rows, renderItem] = phone.list.mock.lastCall!;
@@ -252,7 +102,11 @@ describe('sharing saved videos', () => {
     update('retry', 0);
     expect(phone.still.mock.calls).toEqual([['a']]);
     tap('View post and sharing options');
-    expect(phone.editor.mock.lastCall?.[0].archive?.batch).toEqual({ kind: 'queued', id: 'retry' });
+    expect(phone.editor.mock.lastCall?.[0].archive?.batch).toMatchObject({
+      kind: 'queued',
+      id: 'retry',
+      log: { uuid: 'log-a' },
+    });
   });
 
   it('shows the current post on retry and no stale sharing action after removal', async () => {
@@ -260,7 +114,7 @@ describe('sharing saved videos', () => {
     select();
     phone.posts = [{ id: 'initial', uri: 'kept' }];
     phone.queue.mockImplementationOnce(async ({ selected, onQueued }) =>
-      onQueued({ ...selected[0], postId: 'initial', queueUri: 'kept' }),
+      onQueued({ ...selected[0], on: await selected[0].log.settle(), postId: 'initial', queueUri: 'kept' }),
     );
     await act(async () => {
       tap('Post selected (1)');
@@ -269,7 +123,11 @@ describe('sharing saved videos', () => {
     page.rerender(<Saved />);
     tap('View post and sharing options');
     const source = phone.editor.mock.lastCall?.[0].archive;
-    expect(source?.batch).toEqual({ kind: 'queued', id: 'retry' });
+    expect(source?.batch).toMatchObject({
+      kind: 'queued',
+      id: 'retry',
+      log: { uuid: 'log-a' },
+    });
     expect(source?.edit.trim).toEqual({ startMs: 2000, endMs: 10000 });
     phone.posts = [];
     act(() => phone.notify.forEach((listener) => listener()));

@@ -167,7 +167,6 @@ final class AttemptMetadataSearch: @unchecked Sendable {
     private let query: NSMetadataQuery
     private let queue = OperationQueue()
     private var started = false
-    private var names: [String] = []
 
     init(query: NSMetadataQuery = NSMetadataQuery()) {
         self.query = query
@@ -178,13 +177,20 @@ final class AttemptMetadataSearch: @unchecked Sendable {
     }
 
     func gather(in folder: URL, timeout: TimeInterval = 20) throws -> [String] {
+        try gather(in: folder, timeout: timeout) { _, name in AttemptFiles.accepts(name) ? name : nil }
+    }
+
+    /// Only files directly in `folder`, never those of a folder inside it.
+    func gather<Entry>(in folder: URL, timeout: TimeInterval = 20,
+                       reading: @escaping (NSMetadataItem, String) -> Entry?) throws -> [Entry] {
+        let entries = Gathered<Entry>()
         let finished = DispatchSemaphore(value: 0)
         let center = NotificationCenter.default
         let observer = center.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: nil) { _ in
             finished.signal()
         }
         defer { center.removeObserver(observer) }
-        // The operation barriers also synchronize access to started and names.
+        // The operation barriers also synchronize access to started and entries.
         queue.addOperations([BlockOperation { self.started = self.query.start() }], waitUntilFinished: true)
         guard started else { throw AttemptFailure.unavailable }
         let gathered = finished.wait(timeout: .now() + timeout) == .success
@@ -193,17 +199,20 @@ final class AttemptMetadataSearch: @unchecked Sendable {
             defer { self.query.stop() }
             guard gathered else { return }
             self.query.disableUpdates()
-            self.names = self.query.results.compactMap { result in
+            entries.found = self.query.results.compactMap { result in
                 guard let item = result as? NSMetadataItem,
                       let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL,
-                      url.deletingLastPathComponent().resolvingSymlinksInPath().path == parent,
-                      AttemptFiles.accepts(url.lastPathComponent)
+                      url.deletingLastPathComponent().resolvingSymlinksInPath().path == parent
                 else { return nil }
-                return url.lastPathComponent
+                return reading(item, url.lastPathComponent)
             }
         }
         queue.addOperations([snapshot], waitUntilFinished: true)
         guard gathered else { throw AttemptFailure.pending }
-        return names
+        return entries.found
     }
+}
+
+private final class Gathered<Entry>: @unchecked Sendable {
+    var found: [Entry] = []
 }

@@ -1,8 +1,7 @@
-import { File, FileMode } from 'expo-file-system';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import { usableVideo, type PickedVideo } from '../video-compare/new-comparison';
 import { openForStill } from '../climb-videos/video-still';
-import { recordingTime } from './recording-time';
+import { filmedAt } from './filmed-at';
 
 const LONGEST_SIDE = 480;
 
@@ -16,28 +15,6 @@ export type LookedAt = {
 
 /** `empty`: it opens, and there is nothing in it. */
 export type LookProblem = 'unreadable' | 'empty';
-
-async function filmedAt(uri: string, arrivedMs: number): Promise<number | null> {
-  try {
-    const file = new File(uri);
-    const handle = file.open(FileMode.ReadOnly);
-    try {
-      return await recordingTime(
-        (offset, length) => {
-          handle.offset = offset;
-          return handle.readBytes(length);
-        },
-        file.size,
-        arrivedMs,
-      );
-    } finally {
-      handle.close();
-    }
-  } catch {
-    // Then nothing is suggested. The video itself can still be fine.
-    return null;
-  }
-}
 
 async function firstFrame(player: VideoPlayer, seconds: number): Promise<VideoThumbnail> {
   const frameAt = async (moment: number) => {

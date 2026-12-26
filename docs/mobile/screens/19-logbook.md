@@ -67,6 +67,13 @@ A screen reader gets it as an action of the row. **Videos** in the view options 
 behind the picture are one line in a column as wide on every row, so the pictures line up. When the result and the
 time don't fit there, the time goes first; a screen reader still says it.
 
+A row says how many likes and comments its log has ("2 likes · 1 comment", nothing for a zero), and **Likes and
+comments** in the view options turns that off. The row's menu has **Likes and comments** either way, on your own
+logbook and on anybody else's. It opens [the log's thread](#a-logs-thread). A row that stands for several logs adds
+them up. Its menu opens the only one that has any, or asks which one. A log that is still waiting to sync has neither.
+`useRowSocial` reads the numbers of one row, so one like draws one row again. The words have a line of their own, on a
+session card too, and are never cut: a long note is on the line above and gives way there.
+
 ## The player's Logbook card
 
 The play drawer's `logbook` section is your own newest log on the climb, not a list
@@ -94,7 +101,7 @@ unfolds one. Until then a 96 pt placeholder holds its place.
   [the full logbook](#the-full-logbook-the-climb-as-a-project), the only place with your
   own grade, stars, mirror tag and time, and every angle, day and try count. Until the
   climb's history has loaded, the row names no number.
-- Likes and replies on that log, when it has any ("3 likes · 1 reply"). The line opens the
+- Likes and comments on that log, when it has any ("3 likes · 1 comment"). The line opens the
   log's thread. The counts come with the logbook rows, so offline the line can be missing.
 - Untried: a line saying so and "Log a try", which opens the sheet the tick button
   opens (`use-play-tick-opener.ts`). A log waiting to sync shows its waiting line instead.
@@ -222,17 +229,20 @@ at large text sizes. A log with a video and no note gets a line of its own there
 Tapping a log anywhere opens `LogThreadSheet.tsx`: the app's comment sheet with the log on
 top. Any log has one, with a note or without. The heart sits on the row as well.
 
-- It opens at the large detent, so the first reply is in view under the log. Comment sheets
+- What is said there has replies, one level deep, and the ⋯ of [every comment](../../product/video-comments.md#the-),
+  with **Remove from your log** on your own. With a video on the log it is
+  [the same conversation](../../product/video-comments.md#on-a-log) as under the video.
+- It opens at the large detent, so the first comment is in view under the log. Comment sheets
   without a log on top still open at half height.
 - The picture of the log's videos is on the line of the heart, at the other end.
-- Likes and replies are read again each time a thread opens. Until the likes are in, it
+- Likes and comments are read again each time a thread opens. Until the likes are in, it
   shows the numbers of the row you tapped.
 - The bar names the climb, grade first: a long name is cut, the grade never is.
 - iOS presents one sheet per presenter. From the card the thread is a sheet of the player;
   from the Everyone list it is mounted inside that list, with the list as its parent.
 - Opening a profile, or signing in, closes the sheets first and then moves on. A route
   pushed under an open sheet cannot be seen.
-- Signed out, rows and replies are readable. The heart and the reply line go to sign-in.
+- Signed out, rows and comments are readable. The heart and the comment line go to sign-in, and nothing says Reply.
 - On an older server, or when a climber on a spray wall is anonymous, there is no thread.
   On an older server a tap opens the climber's profile instead.
 

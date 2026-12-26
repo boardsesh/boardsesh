@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { MB, restart, startApp, type FakeApp } from '../../video-post/__tests__/fake-phone';
-import { fixture, testCatalog } from './fixtures';
+import { fixture, project, testCatalog } from './fixtures';
 
 const phone = vi.hoisted(() => ({ app: null as unknown as FakeApp }));
 vi.mock('../../video-post/video-posts', () => ({
@@ -26,19 +26,25 @@ vi.mock('../../video-post/posted-sends', () => ({
   sendSlot: ({ boardName, climbUuid }: { boardName: string; climbUuid: string }) => `${boardName} ${climbUuid}`,
   postedSends: async () => new Map(),
 }));
+vi.mock('../../climb-videos/ask-own-post', () => ({ askOwnPost: vi.fn() }));
 vi.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
 
 import { myRow } from '../../climb-videos/__tests__/fixture';
+import { isPostGone } from '../../../components/climb-videos/use-post-fates';
+import { goneVideos } from '../../climb-videos/gone-videos';
+import { keepListsInStep } from '../../climb-videos/keep-lists-in-step';
 import { postFates } from '../../climb-videos/post-fates';
 import { takeBackVideoPosts } from '../../video-post/posts-at-work';
 import { forgetAccounts } from '../../video-post/saved-posts';
-import { queueSends } from '../../video-post/send-batch';
+import { queueSends, type ApprovedSend } from '../../video-post/send-batch';
 import { Archive } from '../archive';
 import { parseRow } from '../catalog';
 import { followPosts, rememberPosts } from '../follow-posts';
+import { moveAttempts } from '../move-attempts';
 import type { Attempt } from '../types';
 
 const EXPIRED = { state: 'FAILED', failure: 'expired' } as const;
@@ -57,7 +63,7 @@ const pass = async (ms: number) => {
   }
 };
 const follow = (archive: Archive) => {
-  const stops = [rememberPosts(), followPosts(archive)];
+  const stops = [keepListsInStep(phone.app.engine, goneVideos, () => {}), rememberPosts(), followPosts(archive)];
   stop = () => stops.forEach((each) => each());
 };
 
@@ -81,13 +87,33 @@ async function library(changes: Partial<Attempt>) {
   return { archive, catalog, clip, postId };
 }
 
+/** What they approved for this attempt: on a log that is in the logbook already. */
+function approved(attempt: Attempt): ApprovedSend {
+  const { boardName, climbUuid, climbName, angle, isMirror } = attempt;
+  const climb = { boardName, uuid: climbUuid, name: climbName, angle, isMirror };
+  const target = { climb, difficulty: null, isHidden: null, sticker: null, caption: '' };
+  const on = { uuid: 'log-9', audience: 'public', target } as const;
+  return {
+    attempt,
+    edit: defaultEdit(attempt.durationMs),
+    log: {
+      ...on,
+      newUuid: 'new-log',
+      form: { status: 'send', tries: 1 },
+      privacyRevision: null,
+      isSavedHere: false,
+      settle: async () => on,
+    },
+  };
+}
+
 /** One saved attempt whose video is on its way. */
 async function posting(options?: Parameters<typeof startApp>[0]) {
   phone.app = startApp(options);
   phone.app.signIn('alex');
   const id = await phone.app.engine.post(phone.app.pick());
-  const { archive, postId } = await library({ postId: id });
-  return { id, archive, postId };
+  const { archive, clip, postId } = await library({ postId: id });
+  return { id, archive, clip, postId };
 }
 
 beforeEach(() => {
@@ -97,6 +123,7 @@ afterEach(() => {
   stop();
   postFates.renamed([...postFates.newNames('alex').keys()]);
   postFates.clear();
+  goneVideos.clear();
   vi.useRealTimers();
 });
 
@@ -114,17 +141,19 @@ it('a batch post gets its new id too when that comes before the old one is writt
   const [attempt] = await archive.run(() => catalog.byIds([clip.id]));
   follow(archive);
   let write = () => {};
-  const update = archive.update.bind(archive);
-  vi.spyOn(archive, 'update').mockImplementationOnce(async (...changes) => {
+  const change = archive.change.bind(archive);
+  vi.spyOn(archive, 'change').mockImplementationOnce(async (...changes) => {
     await new Promise<void>((resolve) => (write = resolve));
-    return update(...changes);
+    return change(...changes);
   });
   const onQueued = vi.fn();
   const batch = queueSends({
     archive,
-    selected: [{ attempt, edit: defaultEdit(attempt.durationMs) }],
+    selected: [approved(attempt)],
     generation: 1,
     signal: new AbortController().signal,
+    isLogGood: () => true,
+    onLogSaved: vi.fn(),
     onQueued,
     onSkipped: vi.fn(),
   });
@@ -179,20 +208,28 @@ it('an attempt is not free when its video goes live after signing out', async ()
 });
 
 it('an attempt gets the id of its live video long after the queue forgot about it, and is not free before', async () => {
-  const { id, archive, postId } = await posting();
+  const { id, archive, clip, postId } = await posting();
   const locked = vi.spyOn(archive, 'change').mockRejectedValue(new Error('locked'));
   follow(archive);
   await pass(20_000);
   phone.app.server.finish(id, EXPIRED);
   await pass(2 * MINUTES);
   const [again] = phone.app.views.onClimb('kilter', 'climb-1');
+  // The queue took the first one off every screen when it went up again.
+  expect([goneVideos.get().has(id), isPostGone(id)]).toEqual([true, false]);
   phone.app.server.finish(again.id, READY);
   await pass(20 * MINUTES);
   expect(phone.app.engine.getState().posts).toEqual([]);
   // The server deleted the first one, and the library still goes by it.
   postFates.look([id], async () => null);
   await pass(1);
-  expect([await postId(), postFates.get(id)]).toEqual([id, undefined]);
+  expect([await postId(), isPostGone(id)]).toEqual([id, false]);
+  // The library is back, and this is the first thing that happens to it.
+  locked.mockRestore();
+  const isFree = vi.fn(isPostGone);
+  await expect(moveAttempts(archive, [clip.id], { ...project, climbUuid: 'other' }, isFree)).rejects.toThrow();
+  expect([isFree.mock.calls, isFree.mock.results[0].value]).toEqual([[[id]], false]);
+  locked.mockRejectedValue(new Error('locked'));
   stop();
   postFates.clear();
   phone.app = restart(phone.app);

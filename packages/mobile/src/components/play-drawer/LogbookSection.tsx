@@ -6,6 +6,7 @@ import type { LogbookEntry } from '@boardsesh/board-react';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
 import type { ClimbDirection, ClimbLedger } from '@boardsesh/profile-stats';
 import type { LoggedClimb } from '../attempts/log-project';
+import { useSocialWords } from '../comments/use-social-words';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { LogbookHeadline } from './logbook/LogbookHeadline';
@@ -224,6 +225,7 @@ function NewestLog({
 }) {
   const { t } = useTranslation('session');
   const { data: profile } = useProfile();
+  const socialWords = useSocialWords();
   const status = logStatus(entry);
   const note = noteText(entry);
   const showsGap = cardActions !== undefined && isNoteMissing(entry);
@@ -249,15 +251,10 @@ function NewestLog({
 
   const resolveSocial = (): NewestLogSocial | null => {
     const onOpenThread = cardActions?.onOpenThread;
-    if (!onOpenThread || !profile || (entry.upvotes <= 0 && entry.commentCount <= 0)) {
+    const label = socialWords(entry.upvotes, entry.commentCount);
+    if (!onOpenThread || !profile || label === null) {
       return null;
     }
-    const label = [
-      entry.upvotes > 0 ? t('mobile.climberLogs.likeCount', { count: entry.upvotes }) : null,
-      entry.commentCount > 0 ? t('mobile.climberLogs.replyCount', { count: entry.commentCount }) : null,
-    ]
-      .filter((part) => part !== null)
-      .join(' · ');
     return {
       label,
       accessibilityLabel: t('mobile.climberLogs.thread.openOwnA11y', { summary: label }),

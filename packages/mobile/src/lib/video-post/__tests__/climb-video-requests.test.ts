@@ -14,6 +14,7 @@ import { typeDefs } from '@boardsesh/shared-schema';
 
 const { server } = vi.hoisted(() => ({
   server: {
+    account: 1,
     sent: [] as { document: string; variables: unknown }[],
     answer: {} as object,
     refuses: null as RegExp | null,
@@ -30,10 +31,16 @@ vi.mock('../../graphql/client', () => ({
     },
   }),
 }));
+vi.mock('../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => server.account,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === server.account,
+}));
 
 import { postFates } from '../../climb-videos/post-fates';
 import { logUuidRefusal } from '../../climb-videos/server-refuses';
+import { videoCommentCounts } from '../../climb-videos/video-comment-counts';
 import { videoLikes } from '../../climb-videos/video-likes';
+import { videoLogs } from '../../climb-videos/video-logs';
 import { myRow } from '../../climb-videos/__tests__/fixture';
 import * as links from '../../link-reports/beta-link-report-requests';
 import * as blocks from '../../user-blocks/user-block-requests';
@@ -71,9 +78,6 @@ const post: requests.PostClimbVideoInput = {
   coverAtMs: null,
 };
 
-/** The server knows these already, and no screen uses them. Whoever does has to ask for them, and take them out here. */
-const NOT_ASKED_YET = ['ClimbVideo.logUuid'];
-
 /** The fields of an object type that a request leaves out, which the app's own types say are always there. */
 function leftOut(document: DocumentNode) {
   const typeInfo = new TypeInfo(schema);
@@ -94,13 +98,15 @@ function leftOut(document: DocumentNode) {
       },
     }),
   );
-  return missing.filter((field) => !NOT_ASKED_YET.includes(field));
+  return missing;
 }
 
 beforeEach(() => {
   server.sent = [];
   server.refuses = null;
   logUuidRefusal.forget();
+  videoLogs.clear();
+  videoCommentCounts.clear();
 });
 
 describe('requests about climb videos, reports and blocks', () => {
@@ -173,9 +179,7 @@ describe('requests about climb videos, reports and blocks', () => {
     const document = parse(server.sent[0]?.document ?? '');
     expect(validate(schema, document)).toEqual([]);
     expect(document.definitions[0]).toMatchObject({ selectionSet: { selections: [{ name: { value: field } }] } });
-    // Which log a video is on is only asked for where logs are on the screen.
-    expect(leftOut(document).filter((name) => name !== 'ClimbVideo.logUuid')).toEqual([]);
-    expect(server.sent[0]?.document.includes('logUuid')).toBe(field === 'climbVideos');
+    expect(leftOut(document)).toEqual([]);
   });
 
   it.each([
@@ -207,6 +211,50 @@ describe('requests about climb videos, reports and blocks', () => {
     expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, false, false]);
   });
 
+  it('trusts the names of the logs again once that server was replaced', async () => {
+    const aWhileAgo = Date.now() - 16 * 60_000;
+    logUuidRefusal.learn(new Error('Cannot query field "logUuid" on type "ClimbVideo".'), aWhileAgo);
+    server.answer = { userVideos: [] };
+    await requests.userVideos('kim', 20, 0);
+    expect(logUuidRefusal.wasRefused()).toBe(false);
+  });
+
+  const LISTS: [string, (video: object) => object, () => Promise<unknown>][] = [
+    ['a climb', (video) => ({ climbVideos: [video] }), () => requests.climbVideos('kilter', 'abc')],
+    ['a climber', (video) => ({ userVideos: [video] }), () => requests.userVideos('kim', 20, 0)],
+    ['one video', (video) => ({ climbVideo: video }), () => requests.climbVideo('one')],
+    [
+      'the feed',
+      (video) => ({ climbVideoFeed: { items: [{ reason: 'TRIED', video }] } }),
+      () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, null),
+    ],
+  ];
+  it.each(LISTS)(
+    'learns from %s which log a video is on, and has the same videos from an older server',
+    async (...of) => {
+      const [, listOf, ask] = of;
+      const video = { id: 'one', state: 'READY', logUuid: 'log', likeCount: 0, viewerLiked: false };
+      server.answer = listOf(video);
+      const answer = await ask();
+      expect(videoLogs.logOf('one')).toBe('log');
+      server.refuses = /logUuid/;
+      await expect(ask()).resolves.toEqual(answer);
+      expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, true, false]);
+    },
+  );
+
+  it.each(LISTS)(
+    'teaches the next climber on this phone nothing from %s that the last one asked for',
+    async (...of) => {
+      const [, listOf, ask] = of;
+      server.answer = listOf({ id: 'one', state: 'READY', logUuid: 'log', likeCount: 3, commentCount: 3 });
+      const asking = ask();
+      server.account += 1;
+      await asking;
+      expect([videoLogs.logOf('one'), videoCommentCounts.get('one')]).toEqual([undefined, undefined]);
+    },
+  );
+
   it('does not ask twice when a list fails for another reason', async () => {
     server.answer = Promise.reject(new Error('offline'));
     await expect(requests.climbVideos('kilter', 'abc')).rejects.toThrow('offline');
@@ -231,4 +279,12 @@ describe('a post that was called gone', () => {
     expect(postFates.get('send')).toMatchObject({ kind: 'there', row: { logUuid: 'log-1' } });
     postFates.clear();
   });
+});
+
+it('knows on which log a video is as soon as the server has moved it', async () => {
+  postFates.hear([myRow({ id: 'send', logUuid: 'log-1' })]);
+  server.answer = { setClimbVideoLog: myRow({ id: 'send', logUuid: 'log-2' }) };
+  await requests.setClimbVideoLog('send', 'log-2');
+  expect(postFates.get('send')).toMatchObject({ kind: 'there', row: { logUuid: 'log-2' } });
+  postFates.clear();
 });

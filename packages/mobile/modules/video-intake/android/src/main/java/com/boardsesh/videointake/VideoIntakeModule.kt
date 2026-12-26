@@ -51,8 +51,15 @@ class VideoIntakeModule : Module() {
         }
 
         AsyncFunction("pick") { owner: String, limit: Int, promise: Promise ->
-            main.post { pick(PickRecord.ownerKey(owner), limit.coerceAtLeast(1), promise) }
-            Unit
+            val context = context
+            try {
+                if (context == null) promise.refuse() else copies.execute {
+                    val fitting = VideoPickDesk.fitting(context, limit.coerceAtLeast(1))
+                    main.post { pick(PickRecord.ownerKey(owner), fitting, promise) }
+                }
+            } catch (_: RejectedExecutionException) {
+                promise.refuse()
+            }
         }
 
         AsyncFunction("load") { job: String, index: Int, promise: Promise ->

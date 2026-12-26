@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ApprovedSend, QueuedSend } from '../../lib/video-post/send-batch';
+import type { Audience } from './audience';
+import { useShortAudience } from './use-short-audience';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { CardActionRow } from '../CardActionRow';
 import { Text } from '../Text';
@@ -19,9 +21,14 @@ type Props = Attempt & {
   receipt?: QueuedSend;
   queued?: QueuedSend;
   chosen?: ApprovedSend;
+  /** Who can watch it, and so what its log allows right now. */
+  who?: Audience;
+  needsReview: boolean;
   occupied: boolean;
   running: boolean;
   skipped: boolean;
+  /** Why, when it was about its log. */
+  logProblem: string | null;
   review: (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => void;
   remove: (id: string) => void;
 };
@@ -31,14 +38,19 @@ export const SendCard = memo(function SendCard({
   receipt,
   queued,
   chosen,
+  who,
+  needsReview,
   occupied,
   skipped,
+  logProblem,
   running,
   review,
   remove,
   ...item
 }: Props) {
   const { t } = useTranslation('video');
+  const audiences = useShortAudience();
+  const isNewLog = chosen?.log.uuid === null;
   const edit = receipt?.edit ?? chosen?.edit;
   const trim = edit && [formatMoment(edit.trim.startMs / 1000), formatMoment(edit.trim.endMs / 1000)].join(' – ');
   const title = [item.climbName, item.boardName, item.angle + '°', item.isMirror && t('attempts.mirror')]
@@ -64,9 +76,19 @@ export const SendCard = memo(function SendCard({
               {trim} · {edit.muted ? t('post.soundOff') : t('post.soundOn')}
             </Text>
           ) : null}
+          {chosen && who && !needsReview ? (
+            <Text variant="footnote" color={colors.secondaryLabel}>
+              {[isNewLog && t('log.new'), audiences[who]].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
+          {needsReview ? (
+            <Text variant="footnote" color={colors.error}>
+              {t('sendBatch.logChanged')}
+            </Text>
+          ) : null}
           {skipped ? (
             <Text variant="footnote" color={colors.error}>
-              {t('sendBatch.skipped')}
+              {logProblem ?? t('sendBatch.skipped')}
             </Text>
           ) : null}
         </View>

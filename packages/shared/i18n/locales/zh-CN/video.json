@@ -175,7 +175,7 @@
   "post": {
     "post": "发布",
     "everyone": "所有人可看",
-    "followers": "仅关注者可看",
+    "followers": "仅你的关注者可看",
     "everyoneOn": "所有人都能在 {{climb}} 看到这段视频。",
     "followersOn": "只有你的关注者能在 {{climb}} 看到这段视频。",
     "wall": "能看到这面 Spraywall 的人都能看到这段视频。",
@@ -218,7 +218,12 @@
     "making": "正在制作更小的视频用于上传，{{percent}}%。请不要关闭 Boardsesh。",
     "makingSpoken": "正在制作更小的视频用于上传。请不要关闭 Boardsesh。",
     "notSmaller": "没能把视频压缩到可以上传的大小。请选更短的一段，再试一次。",
-    "failed": "没有发布成功，请重试。"
+    "failed": "没有发布成功，请重试。",
+    "onlyYou": "仅自己可看",
+    "onlyYouOn": "只有你能在 {{climb}} 看到这段视频。",
+    "likeLog": "能看到你这条记录的人，都能在 {{climb}} 看到这段视频。",
+    "sameAsLog": "与你的记录一致。",
+    "changeWho": "更改谁能看到记录和视频"
   },
   "editor": {
     "title": "编辑",
@@ -348,7 +353,10 @@
     "captionNote": "Instagram 打开时配文是空的。视频在那里打开后，请回到这里，点按“复制配文”，再到 Instagram 粘贴。",
     "captionNoteAndroid": "Instagram 打开时配文是空的。打开时我们会复制这段，你只需在那里粘贴。",
     "addLink": "添加短视频链接",
-    "linkAdded": "链接已添加"
+    "linkAdded": "链接已添加",
+    "liveOnlyYou": "视频已在线路上，只有你能看。",
+    "liveUntilLog": "视频已在线路上，但在放到某条记录上之前只有你能看。",
+    "liveLogRefused": "视频已在线路上，但记录没有保存成功，所以只有你能看。要放到另一条记录上，请打开视频，在 ⋯ 中选择“{{change}}”。"
   },
   "link": {
     "title": "添加短视频链接",
@@ -397,6 +405,7 @@
     "profile": "{{name}} 的个人主页",
     "deleteTitle": "删除这段视频？",
     "deleteBody": "所有人都不会再在 {{climb}} 看到它。你的短视频和原视频会保留。",
+    "deleteBodyLog": "所有人都不会再在 {{climb}} 看到它。你的记录会保留，点赞和评论也会保留。你的短视频和原视频也会保留。",
     "takenDown": "这段视频已被移除。",
     "takenDownBody": "你的短视频和原视频会保留。",
     "stop": "停止发布",
@@ -417,7 +426,10 @@
     "openClimb": "打开线路",
     "openGym": "打开{{gym}}",
     "like": "点赞",
-    "likeOffline": "你已离线。点赞需要网络。"
+    "likeOffline": "你已离线。点赞需要网络。",
+    "untilLog": "放到某条记录上之前仅自己可看",
+    "logRefused": "仅自己可看：记录没有保存成功",
+    "stopBodyLog": "它不会出现在 {{climb}} 上。你的记录和照片中的那段会保留。"
   },
   "place": {
     "which": "哪块训练板？",
@@ -820,7 +832,7 @@
     "add": "加入所选视频",
     "private": "确认发布前，剪辑只对你可见。贴纸仅在 Instagram 显示。",
     "post": "发布所选视频（{{number}}）",
-    "confirm": "将这些剪辑发布到 Boardsesh 吗？所有人都有可能看到。请先征得出镜者同意。不会标注岩馆。分享到 Instagram 需另行操作。",
+    "confirm": "将这些剪辑发布到 Boardsesh 吗？请先征得出镜者同意。不会标注岩馆。分享到 Instagram 需另行操作。",
     "take": "第 {{number}} 次拍摄",
     "skipped": "已跳过。请检查是否已发布，或重新查看这段视频。",
     "occupied": "这条线路已有另一段视频被选中或加入队列。",
@@ -828,7 +840,11 @@
     "remove": "取消选择",
     "back": "返回已保存的视频",
     "stop": "停止添加视频",
-    "summary": "已排队 {{queued}} · 已跳过 {{skipped}}"
+    "summary": "已排队 {{queued}} · 已跳过 {{skipped}}",
+    "whoWall": "能看到这面 Spraywall 的人可看",
+    "whoLog": "能看到你这条记录的人可看",
+    "whoClimbers": "会出现在线路上",
+    "logChanged": "它的记录或你的隐私设置已更改。请重新查看这段视频。"
   },
   "archivePublish": {
     "review": "发布 Beta 前预览完攀视频",
@@ -924,6 +940,36 @@
     "openSaved": "打开这条线路的视频"
   },
   "log": {
+    "which": "哪条记录？",
+    "change": "更换记录",
+    "new": "新记录",
+    "newAt": "新记录 · {{angle}}°",
+    "newLine": "{{angle}}°",
+    "newSaves": "{{when}} · 发布时会存入你的攀爬日志",
+    "yours": "你的攀爬日志",
+    "fits": "我们会把它放到合适的记录上。",
+    "cameFrom": "它会放到你刚才打开的那条记录上。",
+    "inLogbook": "{{when}} · 在你的攀爬日志中",
+    "beingSaved": "仍在保存",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}} {{time}}",
+    "howItWent": "结果",
+    "flash": "Flash",
+    "sent": "完攀",
+    "attempt": "尝试",
+    "tries": "尝试次数",
+    "older": "显示更早的记录",
+    "loading": "正在加载你的记录",
+    "failed": "你的记录没有加载出来，请检查网络。",
+    "saving": "正在保存记录",
+    "none": "你还没有记录这条线路。请先记录，再到这里选择。",
+    "notSaved": "记录没有保存成功，所以视频没有发布。请重试。",
+    "needsGrade": "这条线路还没有难度。请先带难度记录你的完攀，再把视频发布到那条记录上。",
+    "cantGo": "这段视频不能放到那条记录上，请选择另一条。",
+    "whoTitle": "让更多人看到？",
+    "opensEveryone": "所有人都能看到那条记录，所以所有人都能看这段视频。",
+    "opensFollowers": "你的关注者能看到那条记录，所以他们也能看这段视频。",
+    "opensUnknown": "我们无法确认谁能看到那条记录。能看到它的人都能看这段视频。",
     "videos_one": "{{count}} 个视频",
     "videos_other": "{{count}} 个视频",
     "privateVideos_one": "{{count}} 个私密视频",

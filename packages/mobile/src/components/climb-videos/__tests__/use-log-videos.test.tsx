@@ -127,6 +127,7 @@ afterEach(() => {
   cleanup();
   logExtras.clear();
   goneVideos.clear();
+  postFates.renamed([...postFates.names().keys()]);
   postFates.clear();
   logUuidRefusal.forget();
 });
@@ -237,6 +238,82 @@ it('a row leaves the other videos of this phone’s queue alone, and is not draw
   expect(result.current).toBe(before);
 });
 
+describe('a video in the queue of this phone, without a saved attempt', () => {
+  const rows = (...logs: string[]) => logs.map((uuid) => rowOf(log(uuid)).result);
+  const shown = (results: { current: LogVideos | null }[]) => results.map(({ current }) => ids(current)?.[0] ?? null);
+  const live = { status: { kind: 'live' } as const, percent: 100 };
+
+  it('is on the row of its log from the start, and on no other', () => {
+    hear(extras('one', []), extras('two', []));
+    const both = rows('one', 'two');
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one' }));
+    act(() => queue.listeners.forEach((listener) => listener()));
+    expect(shown(both)).toEqual([['sent'], null]);
+    expect(both[0].current).toMatchObject({ total: 1, privateCount: 0, audience: null });
+    expect(shown(rows('two', 'three'))).toEqual([null, null]);
+    expect(rowOf(log('two', 'one')).result.current?.total).toBe(1);
+  });
+
+  it('is on no row while the server still has to pick its log', () => {
+    hear(extras('one', []), extras('two', []));
+    queue.posts.set('sent', post({ id: 'sent' }));
+    const both = rows('one', 'two');
+    expect(shown(both)).toEqual([null, null]);
+    act(() => postFates.hear([myRow({ id: 'sent', state: 'PROCESSING', logUuid: 'two' })]));
+    expect(shown(both)).toEqual([null, ['sent']]);
+  });
+
+  it('is only for the climber themselves', () => {
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one' }));
+    expect(rowOf(log('one'), { isOwn: false }).result.current).toBeNull();
+    expect(rowOf(log('one'), { pictures: 'off' }).result.current).toBeNull();
+  });
+
+  it('is counted once when the server or a saved attempt has it too', () => {
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one', ...live }));
+    clips.byLog.set('one', [saved('clip', { postId: 'sent' })]);
+    const { result } = rowOf(log('one'));
+    expect(result.current).toMatchObject({ total: 1, privateCount: 0 });
+    hear(extras('one', [myRow({ id: 'sent', logUuid: 'one' })]));
+    expect(result.current).toMatchObject({ total: 1, privateCount: 0, posted: [{ id: 'sent' }] });
+  });
+
+  it('leaves the row of the log it was on when it went to another', () => {
+    hear(extras('one', [myRow({ id: 'sent', logUuid: 'one' })]), extras('two', []));
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one', ...live }));
+    const both = rows('one', 'two');
+    act(() => postFates.hear([myRow({ id: 'sent', logUuid: 'two' })]));
+    hear(extras('one', []), extras('two', [myRow({ id: 'sent', logUuid: 'two' })]));
+    expect(shown(both)).toEqual([null, ['sent']]);
+  });
+
+  it('goes to its other log before the lists have come in again', () => {
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one', ...live }));
+    const both = rows('one', 'two');
+    expect(shown(both)).toEqual([['sent'], null]);
+    act(() => postFates.hear([myRow({ id: 'sent', logUuid: 'two' })]));
+    expect(shown(both)).toEqual([null, ['sent']]);
+  });
+
+  it('is asked about when it is up and its log does not have it, because it was moved or deleted elsewhere', async () => {
+    postFates.sentHere(['sent']);
+    hear(extras('one', []));
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one', ...live }));
+    phone.server.mockResolvedValue(null);
+    const [one] = rows('one');
+    await settled();
+    expect(phone.server).toHaveBeenCalledExactlyOnceWith('sent');
+    expect(one.current).toBeNull();
+  });
+
+  it('is not asked about while it is still going up', () => {
+    hear(extras('one', []));
+    queue.posts.set('sent', post({ id: 'sent', logUuid: 'one' }));
+    rows('one');
+    expect(phone.server).not.toHaveBeenCalled();
+  });
+});
+
 describe('who can watch the videos on a row', () => {
   it('is the word of their log, and nothing when the logs behind one row differ', () => {
     hear(extras('one', [myRow({ id: 'a' })], 1, 'followers'), extras('two', [myRow({ id: 'b' })], 1, 'only_me'));
@@ -333,6 +410,30 @@ describe('a saved attempt whose post is not on the list of its log', () => {
     await settled();
     expect(phone.server).toHaveBeenCalledTimes(1);
     expect(result.current).toMatchObject({ total: 1, privateCount: 1, hasUncounted: true });
+  });
+
+  it('counts as the new post when its video went up again, and never as one that only this phone has', () => {
+    clips.byLog.set('one', [saved('clip', { postId: 'before' })]);
+    hear(extras('one', [myRow({ id: 'send' })]));
+    const { result } = rowOf(log('one'));
+    act(() => {
+      postFates.sentAgain('alex', new Map([['before', 'send']]));
+      goneVideos.hide(['before']);
+    });
+    expect(result.current).toMatchObject({ total: 1, privateCount: 0, hasUncounted: false });
+    act(() => goneVideos.hide(['send']));
+    expect(result.current).toMatchObject({ total: 1, privateCount: 1, posted: [] });
+  });
+
+  it('is asked about by the id its post has now', async () => {
+    clips.byLog.set('one', [saved('clip', { postId: 'before' })]);
+    postFates.sentAgain('alex', new Map([['before', 'send']]));
+    hear(extras('one', []));
+    phone.server.mockResolvedValue(myRow({ id: 'send', logUuid: 'one' }));
+    const { result } = rowOf(log('one'));
+    await settled();
+    expect(phone.server.mock.calls).toEqual([['send']]);
+    expect(result.current).toMatchObject({ total: 1, privateCount: 0, posted: [{ id: 'send' }] });
   });
 
   it('is on the row of the log its post is on, and on no other', async () => {

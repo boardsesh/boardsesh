@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import { cleanEdit, coverTime, type VideoEdit } from '@boardsesh/video-edit';
+import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { isCopiedSmaller } from '../../lib/video-post/phone-copy';
+import { LogNotSaved } from '../../lib/video-post/log-not-saved';
 import { PostNotQueued } from '../../lib/video-post/post-engine-io';
 import { NoSmallerCopy, type ClipToSend, type PickedClip } from '../../lib/video-post/smaller-copy';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { dropVideoDraft, type VideoDraft } from './open-post-video';
+import type { LogOfPost, LogToPost } from './use-log-to-post';
 import { useSmallerCopy } from './use-smaller-copy';
 
 /** The still is only for this screen, so posting never waits long for it. */
 const COVER_WITHIN_MS = 1_500;
 const STILL_PIXELS = 800;
 
-export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'unknown';
+/** Words are for a log that was not saved: why depends on the climb, the account and the signal. */
+export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'unknown' | { words: string };
 /** `edit` is everything the climber did, also what is only for Instagram. */
-export type SentVideo = { id: string; edit: VideoEdit; still: VideoThumbnail | null };
+export type SentVideo = { id: string; edit: VideoEdit; still: VideoThumbnail | null; log: LogOfPost };
 
 async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThumbnail | null> {
   const reading = player
@@ -35,10 +39,17 @@ async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThu
  * Hands the picked video to the queue, once, or a smaller copy of it when it is large. The picker's file is
  * this screen's to clean up: it goes when the screen does, but never while something still reads it. A lent
  * file stays until it is posted, because whoever lent it can pick another climb.
+ *
+ * A new log is saved right before that, or put in the phone's own queue. When neither works the video goes
+ * nowhere: without its log it could be open to more people than the climber chose.
  */
-export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string | null, generation: number) {
-  const { target, video, bytes, lender, archive } = draft;
-  const { climb } = target;
+export function usePosting(
+  draftId: string,
+  draft: VideoDraft,
+  { boardUuid, begin, letGo: letLogGo }: { boardUuid: string | null } & Pick<LogToPost, 'begin' | 'letGo'>,
+  generation: number,
+) {
+  const { video, bytes, lender, archive } = draft;
   const { uri, seconds } = video;
   const [sent, setSent] = useState<SentVideo | null>(null);
   const [isPosting, setPosting] = useState(false);
@@ -66,7 +77,8 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
     isBusy.current = false;
     setPosting(false);
     clear();
-  }, [clear]);
+    letLogGo();
+  }, [clear, letLogGo]);
 
   const post = useCallback(
     (edit: VideoEdit, player: VideoPlayer) => {
@@ -76,21 +88,32 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
       isBusy.current = true;
       setProblem(null);
       setPosting(true);
+      const settle = begin();
       // Boardsesh never gets the stickers, not even as numbers.
       const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000, requireCut: !!archive };
-      const send = ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
-        if (archive && (!archive.current() || !isCut || sentUri === uri)) {
-          throw new PostNotQueued('signed-out');
-        }
-        return videoPostActions.post({
+      const send = async ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
+        const checkOwner = () => {
+          const isTheirs = !archive || (archive.current() && isCut && sentUri !== uri);
+          if (!isTheirs || !isAuthCredentialGenerationCurrent(generation)) {
+            throw new PostNotQueued('signed-out');
+          }
+        };
+        checkOwner();
+        const log = await settle(boardUuid);
+        // Saving a log can take as long as the signal does.
+        checkOwner();
+        const id = await videoPostActions.post({
           uri: sentUri,
-          climb,
+          climb: log.target.climb,
           boardUuid,
+          logUuid: log.uuid,
+          isBoundToLog: log.audience !== 'public',
           edit: sentEdit,
           clipMs,
           isCut,
           ...(archive && { expectedOwner: archive.owner }),
         });
+        return { id, log };
       };
       const sendSmaller = async () => {
         const copy = await make(picked);
@@ -104,21 +127,25 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
         archive || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
         readStill(player, edit),
       ]).then(
-        ([id, still]) => {
+        ([posted, still]) => {
           // Null for a copy that was stopped. The page may be posting again by now.
-          if (id !== null) {
+          if (posted !== null) {
+            const { id, log } = posted;
+            const { angle, isMirror } = log.target.climb;
             isOurs.current = !archive;
             if (archive?.current()) {
-              archive.onQueued(id);
+              archive.onQueued(id, log.uuid === null ? null : { uuid: log.uuid, angle, isMirror });
             }
             lender?.onPosted();
-            setSent({ id, edit, still });
+            setSent({ id, edit, still, log });
           }
         },
         (error: unknown) => {
           letGo();
           if (error instanceof PostNotQueued || error instanceof NoSmallerCopy) {
             setProblem(error.reason);
+          } else if (error instanceof LogNotSaved) {
+            setProblem({ words: error.words });
           } else {
             if (!archive) {
               reportHandledError(error, { tags: { source: 'video-post', op: 'post' } });
@@ -128,7 +155,7 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
         },
       );
     },
-    [uri, bytes, seconds, climb, boardUuid, make, letGo, lender, archive],
+    [uri, bytes, seconds, boardUuid, begin, make, letGo, lender, archive, generation],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

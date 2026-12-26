@@ -178,6 +178,7 @@ const SETTINGS_PAGES = [
   'feature-flags',
   'board-motion-lab',
   'dev-offline-writes',
+  'dev-video-links',
   'sentry-diagnostics',
   'outline-editor',
   'outline-canvas',

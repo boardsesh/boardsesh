@@ -93,7 +93,7 @@ const target = {
   climb: { boardName: 'kilter', uuid: 'slab', name: 'Slab', angle: 40, isMirror: false },
   difficulty: '6a/V3',
 } as unknown as VideoPostTarget;
-const toPlace = { id: 'one', video, bytes: 42 };
+const toPlace = { id: 'one', video, bytes: 42, filmedMs: null };
 const open = (purpose: Purpose) => renderHook(() => useChosenClimb(toPlace, purpose));
 const settled = () => act(async () => {});
 

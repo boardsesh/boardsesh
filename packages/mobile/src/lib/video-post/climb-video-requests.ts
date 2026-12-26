@@ -14,6 +14,7 @@ import {
   GET_USER_VIDEOS,
   POST_CLIMB_VIDEO,
   SET_CLIMB_VIDEO_BOARD,
+  SET_CLIMB_VIDEO_LOG,
   type ClimbVideo as SchemaClimbVideo,
   type ClimbVideoAccess as SchemaClimbVideoAccess,
   type ClimbVideoBoardChoices as SchemaClimbVideoBoardChoices,
@@ -22,12 +23,13 @@ import {
   type ClimbVideoUpload as SchemaClimbVideoUpload,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
-import { GET_CLIMB_VIDEOS_WITH_LOGS } from '@boardsesh/graphql/operations/log-extras';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { postFates } from '../climb-videos/post-fates';
-import { logUuidRefusal } from '../climb-videos/server-refuses';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
+import { videoLogs } from '../climb-videos/video-logs';
 import { getHttpClient } from '../graphql/client';
+import { askForVideos } from './ask-for-videos';
 import type { ServerAnswer } from './server-answer';
 
 export type { ClimbVideoFailure, ClimbVideoState } from '@boardsesh/graphql/operations/climb-videos';
@@ -38,16 +40,18 @@ export type {
 } from '@boardsesh/graphql/operations/climb-video-reports';
 
 /**
- * Every field is sent, also one without a value: the same post again has to be the same input. The board is
- * no part of that, and goes along only when there is one. The log is no part of it either, and isn't sent yet.
+ * Every field is sent, also one without a value: the same post again has to be the same input. The board and
+ * the log are no part of that, and go along only when there is one. A log of null is for a post that must not reach
+ * a server that knows of no logs.
  */
 export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
   boardUuid?: string;
+  tickUuid?: string | null;
 };
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
-  /** The log it is on. Only asked for with the videos of a climb and of a log; null when the viewer may not know. */
+  /** The log it is on. Null when the viewer may not know, and missing from an older server. */
   logUuid?: string | null;
 };
 export type ClimbVideoClimber = ClimbVideo['climber'];
@@ -83,11 +87,25 @@ export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbV
   return answer.postClimbVideo;
 }
 
+/** Which log a video is on decides where its likes and comments are kept, so this goes before those. */
+const learnLogs = (rows: readonly ClimbVideo[]) => {
+  for (const { videoId, logUuid } of videoLogs.learn(rows)) {
+    videoLikes.join(videoId, logUuid);
+    videoCommentCounts.join(videoId, logUuid);
+  }
+};
+
 /** Tells what is on screen what a list says about it: the counts, and what became of the climber's own videos. */
 export function listening() {
   const likesAskedAt = videoLikes.now();
   const commentsAskedAt = videoCommentCounts.now();
+  const account = captureAuthCredentialGeneration();
   return (rows: readonly ClimbVideo[]) => {
+    if (!isAuthCredentialGenerationCurrent(account)) {
+      // It was for whoever was signed in then. The next climber may not know any of it.
+      return rows;
+    }
+    learnLogs(rows);
     videoLikes.hear(rows, likesAskedAt);
     videoCommentCounts.hear(rows, commentsAskedAt);
     postFates.hear(rows);
@@ -95,38 +113,20 @@ export function listening() {
   };
 }
 
-/**
- * The climber's own unfinished ones first, then newest first. 50 at most. An older server doesn't know which
- * log each one is on, and then the same list comes without that.
- */
+/** The climber's own unfinished ones first, then newest first. 50 at most. */
 export async function climbVideos(boardName: string, climbUuid: string): Promise<readonly ClimbVideo[]> {
   const hear = listening();
-  const ask = async (document: string) =>
-    (
-      await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(document, {
-        boardName,
-        climbUuid,
-      })
-    ).climbVideos;
-  if (logUuidRefusal.isRefused()) {
-    return hear(await ask(GET_CLIMB_VIDEOS));
-  }
-  try {
-    const rows = await ask(GET_CLIMB_VIDEOS_WITH_LOGS);
-    logUuidRefusal.forget();
-    return hear(rows);
-  } catch (error) {
-    if (!logUuidRefusal.learn(error)) {
-      throw error;
-    }
-    return hear(await ask(GET_CLIMB_VIDEOS));
-  }
+  const answer = await askForVideos<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
+    boardName,
+    climbUuid,
+  });
+  return hear(answer.climbVideos);
 }
 
 /** In the same order. */
 export async function userVideos(userId: string, limit: number, offset: number): Promise<readonly ClimbVideo[]> {
   const hear = listening();
-  const answer = await getHttpClient().request<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
+  const answer = await askForVideos<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
     userId,
     limit,
     offset,
@@ -137,7 +137,7 @@ export async function userVideos(userId: string, limit: number, offset: number):
 /** Null when there is nothing to show this climber, whatever the reason. Their own is there in every state. */
 export async function climbVideo(id: string): Promise<ClimbVideo | null> {
   const hear = listening();
-  const answer = await getHttpClient().request<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
+  const answer = await askForVideos<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
   hear(answer.climbVideo ? [answer.climbVideo] : []);
   return answer.climbVideo;
 }
@@ -152,16 +152,18 @@ export async function climbVideoFeed(
   first?: number,
 ): Promise<ClimbVideoFeed> {
   const askedAt = videoLikes.now();
-  const answer = await getHttpClient().request<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
+  const account = captureAuthCredentialGeneration();
+  const { climbVideoFeed: feed } = await askForVideos<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
     ...board,
     first,
     after,
   });
-  videoLikes.hear(
-    answer.climbVideoFeed.items.map(({ video }) => video),
-    askedAt,
-  );
-  return answer.climbVideoFeed;
+  if (isAuthCredentialGenerationCurrent(account)) {
+    const rows = feed.items.map(({ video }) => video);
+    learnLogs(rows);
+    videoLikes.hear(rows, askedAt);
+  }
+  return feed;
 }
 
 /** Every reason why this one can't be watched gives the same error. */
@@ -204,9 +206,17 @@ export async function climbVideoBoards(
 
 /** Null takes the board off. So does one the server no longer takes, so go by the board in the answer. */
 export async function setClimbVideoBoard(id: string, boardUuid: string | null): Promise<ClimbVideo> {
-  const answer = await getHttpClient().request<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_BOARD, {
+  const answer = await askForVideos<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_BOARD, {
     id,
     boardUuid,
   });
   return answer.setClimbVideoBoard;
+}
+
+/** Puts a video on another log of theirs of the same climb. Who can read that log can watch it from then on. */
+export async function setClimbVideoLog(id: string, tickUuid: string): Promise<ClimbVideo> {
+  const hear = listening();
+  const answer = await askForVideos<{ setClimbVideoLog: ClimbVideo }>(SET_CLIMB_VIDEO_LOG, { id, tickUuid });
+  hear([answer.setClimbVideoLog]);
+  return answer.setClimbVideoLog;
 }

@@ -35,7 +35,7 @@ vi.mock('expo-file-system', () => ({
 }));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
-vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 import { Archive } from '../archive';
 import { moveAttempts } from '../move-attempts';
 import { PersonalSync } from '../personal-sync';

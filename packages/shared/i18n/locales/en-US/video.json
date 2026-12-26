@@ -175,7 +175,7 @@
   "post": {
     "post": "Post",
     "everyone": "Everyone can watch",
-    "followers": "Followers only",
+    "followers": "Only your followers can watch",
     "everyoneOn": "Everyone can watch this on {{climb}}.",
     "followersOn": "Only your followers can watch this on {{climb}}.",
     "wall": "Anyone who can see this wall can watch this.",
@@ -218,7 +218,12 @@
     "making": "Making a smaller copy to send, {{percent}}%. Keep Boardsesh open.",
     "makingSpoken": "Making a smaller copy to send. Keep Boardsesh open.",
     "notSmaller": "We couldn’t make this video small enough to send. Pick a shorter part and try again.",
-    "failed": "That didn’t post. Try again."
+    "failed": "That didn’t post. Try again.",
+    "onlyYou": "Only you can watch",
+    "onlyYouOn": "Only you can watch this on {{climb}}.",
+    "likeLog": "Whoever can see your log can watch this on {{climb}}.",
+    "sameAsLog": "Same as your log.",
+    "changeWho": "Changes who can see the log and watch the video"
   },
   "editor": {
     "title": "Edit",
@@ -348,7 +353,10 @@
     "captionNote": "Instagram starts with a blank caption. Once your video is open there, come back, tap Copy caption, then paste it in Instagram.",
     "captionNoteAndroid": "Instagram starts with a blank caption. We copy this one when it opens, so you can paste it there.",
     "addLink": "Add the reel link",
-    "linkAdded": "Link added"
+    "linkAdded": "Link added",
+    "liveOnlyYou": "It’s on the climb. Only you can watch.",
+    "liveUntilLog": "It’s on the climb, but only you can watch until it’s on a log.",
+    "liveLogRefused": "It’s on the climb, but your log didn’t save, so only you can watch. To put it on another log, open the video and pick {{change}} from ⋯."
   },
   "link": {
     "title": "Add a reel link",
@@ -397,6 +405,7 @@
     "profile": "{{name}}’s profile",
     "deleteTitle": "Delete this video?",
     "deleteBody": "It comes off {{climb}} for everyone. Your reel and your original stay.",
+    "deleteBodyLog": "It comes off {{climb}} for everyone. Your log stays, with its likes and comments. Your reel and your original stay.",
     "takenDown": "This video was taken down.",
     "takenDownBody": "Your reel and your original stay.",
     "stop": "Stop posting",
@@ -417,7 +426,10 @@
     "openClimb": "Open climb",
     "openGym": "Open {{gym}}",
     "like": "Like",
-    "likeOffline": "You’re offline. A like needs signal."
+    "likeOffline": "You’re offline. A like needs signal.",
+    "untilLog": "Only you until it’s on a log",
+    "logRefused": "Only you: your log didn’t save",
+    "stopBodyLog": "It won’t go on {{climb}}. Your log and the one in your photos stay."
   },
   "place": {
     "which": "Which board?",
@@ -820,7 +832,7 @@
     "add": "Add to selection",
     "private": "Your edit stays private until you confirm posting. Stickers only appear on Instagram.",
     "post": "Post selected ({{number}})",
-    "confirm": "Post these edits to Boardsesh? They may be visible to everyone. Check that anyone in them agrees. Your gym is left out. Instagram stays separate.",
+    "confirm": "Post these edits to Boardsesh? Check that anyone in them agrees. Your gym is left out. Instagram stays separate.",
     "take": "Take {{number}}",
     "skipped": "Skipped. Check for an existing post or review this video again.",
     "occupied": "Another video for this climb is already selected or queued.",
@@ -828,7 +840,11 @@
     "remove": "Deselect",
     "back": "Back to saved videos",
     "stop": "Stop adding videos",
-    "summary": "Queued {{queued}} · Skipped {{skipped}}"
+    "summary": "Queued {{queued}} · Skipped {{skipped}}",
+    "whoWall": "Anyone who can see this wall can watch",
+    "whoLog": "Whoever can see your log can watch",
+    "whoClimbers": "Climbers can watch",
+    "logChanged": "Its log or your privacy settings changed. Review this video again."
   },
   "archivePublish": {
     "review": "Review send for beta",
@@ -924,6 +940,36 @@
     "openSaved": "Opens the videos of this climb"
   },
   "log": {
+    "which": "Which log?",
+    "change": "Change log",
+    "new": "New log",
+    "newAt": "New log · {{angle}}°",
+    "newLine": "At {{angle}}°",
+    "newSaves": "{{when}} · Goes in your logbook when you post",
+    "yours": "Your logbook",
+    "fits": "We’ll put it on the log that fits.",
+    "cameFrom": "It goes on the log you came from.",
+    "inLogbook": "{{when}} · In your logbook",
+    "beingSaved": "Still being saved",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}}, {{time}}",
+    "howItWent": "How it went",
+    "flash": "Flash",
+    "sent": "Sent",
+    "attempt": "Attempt",
+    "tries": "Tries",
+    "older": "Show older logs",
+    "loading": "Getting your logs",
+    "failed": "Your logs didn’t load. Check your signal.",
+    "saving": "Saving the log",
+    "none": "You haven’t logged this climb yet. Log it first, then pick it here.",
+    "notSaved": "Your log didn’t save, so your video isn’t posted. Try again.",
+    "needsGrade": "This climb has no grade yet. Log your send with a grade first, then post your video on that log.",
+    "cantGo": "This video can’t go on that log. Pick another.",
+    "whoTitle": "Let more people watch?",
+    "opensEveryone": "Everyone can see that log, so everyone can watch this video.",
+    "opensFollowers": "Your followers can see that log, so they can watch this video.",
+    "opensUnknown": "We couldn’t check who can see that log. Whoever can will be able to watch this video.",
     "videos_one": "{{count}} video",
     "videos_other": "{{count}} videos",
     "privateVideos_one": "{{count}} private video",

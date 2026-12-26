@@ -3,6 +3,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { View, StyleSheet } from 'react-native';
 import { type BottomSheet } from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { useUpdateTick, useDeleteTick } from '@boardsesh/board-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
@@ -42,13 +43,16 @@ import {
   MAXIMUM_CLIMBED_AT_REFRESH_MS,
 } from '../logbook/climbed-at';
 import { useGrades } from '../../lib/graphql/hooks';
+import { videoLogs } from '../../lib/climb-videos/video-logs';
 import { isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
+import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { hapticSuccess, hapticError } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
-import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
+import { useVideosOnLogs } from '../climb-videos/use-videos-on-logs';
+import { askToDeleteLogs } from './ask-to-delete-logs';
 
 type TickStatus = 'flash' | 'send' | 'attempt';
 
@@ -75,6 +79,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
   const { systemColors, brandColors } = useTheme();
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const queryClient = useQueryClient();
   const updateTick = useUpdateTick();
   const deleteTick = useDeleteTick();
   // Save and delete hit the same tick UUID — never let one fire while the other
@@ -82,7 +87,9 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
   // disable (and both handlers bail) whenever either mutation is pending. The
   // delete also goes through a modal Alert, which blocks the save button behind
   // it, so this closes the window completely.
-  const isMutating = updateTick.isPending || deleteTick.isPending;
+  // Nor while Delete finds out what it has to ask: that takes a moment too.
+  const [isAsking, setIsAsking] = useState(false);
+  const isMutating = updateTick.isPending || deleteTick.isPending || isAsking;
   const gradesQuery = useGrades(ascent?.boardType ?? '', !!ascent);
   const grades = gradesQuery.data ?? [];
 
@@ -274,18 +281,23 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
     updateTick,
   ]);
 
+  const countVideos = useVideosOnLogs();
   const confirmDelete = useCallback(async () => {
     if (!ascent || isMutating) {
       return;
     }
-    const confirmed = await confirm(logbookDeleteConfirmation(t, [ascent]));
+    setIsAsking(true);
+    const confirmed = await askToDeleteLogs([ascent], countVideos, confirm, t).finally(() => setIsAsking(false));
     if (!confirmed) {
       return;
     }
     setLastError(null);
-    deleteTick.mutate(ascent.uuid, {
+    const withVideos = confirmed.withVideos.has(ascent.uuid);
+    deleteTick.mutate(withVideos ? { uuid: ascent.uuid, withVideos } : ascent.uuid, {
       onSuccess: () => {
+        refreshVideoLists(queryClient);
         track(SHARED_EVENTS.LogbookEntryDeleted, { method: 'sheet' });
+        videoLogs.forgetLog(ascent.uuid);
         sheetRef.current?.close();
       },
       onError: () => {
@@ -293,7 +305,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
         setLastError(t('mobile.logbook.deleteError'));
       },
     });
-  }, [ascent, isMutating, confirm, deleteTick, sheetRef, t]);
+  }, [ascent, isMutating, countVideos, confirm, deleteTick, queryClient, sheetRef, t]);
 
   const openBoardPicker = useCallback(() => setBoardPickerOpen(true), []);
   const closeBoardPicker = useCallback(() => setBoardPickerOpen(false), []);

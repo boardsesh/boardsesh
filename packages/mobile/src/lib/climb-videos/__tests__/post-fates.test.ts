@@ -108,7 +108,7 @@ describe('what became of a post', () => {
 
   it('is never carried over to the next account, not even by an answer that was on its way', async () => {
     const { store, look } = fates({ a: null });
-    store.look(['b', 'c'], async () => null);
+    store.look(['b', 'c'], async (id) => myRow({ id }));
     store.clear();
     await settled();
     expect([store.get('b'), store.get('c')]).toEqual([undefined, undefined]);
@@ -216,6 +216,15 @@ describe('a post that went up again under another id', () => {
       ['b', 'c'],
     ]);
     expect([...open().newNames('kim')]).toEqual([['k', 'l']]);
+  });
+
+  it('is forgotten with a deleted account, whatever its queue still says', () => {
+    const { store, open } = fates();
+    store.sentAgain('alex', names(['a', 'b']));
+    store.sentAgain('kim', names(['k', 'l']));
+    store.forgetAccount('alex');
+    store.sentAgain('alex', names(['a', 'b']));
+    expect([...open().names()]).toEqual([['k', 'l']]);
   });
 
   it('is kept for the last five hundred', () => {

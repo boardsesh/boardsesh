@@ -272,7 +272,17 @@ export function startApp({
     pick: (bytes = 30 * MB, more: Partial<NewPost> = {}): NewPost => {
       const uri = `picked-${disk.picked.size + 1}`;
       disk.picked.set(uri, bytes);
-      return { uri, climb: CLIMB, boardUuid: null, edit: defaultEdit(20_000), clipMs: 20_000, isCut: false, ...more };
+      return {
+        uri,
+        climb: CLIMB,
+        boardUuid: null,
+        logUuid: null,
+        isBoundToLog: false,
+        edit: defaultEdit(20_000),
+        clipMs: 20_000,
+        isCut: false,
+        ...more,
+      };
     },
   });
 }

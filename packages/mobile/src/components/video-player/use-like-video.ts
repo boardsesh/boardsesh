@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
+import { wishLike } from '../../lib/climb-videos/one-conversation';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useVideoLike } from '../../lib/climb-videos/use-video-like';
-import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { videoLikes } from '../../lib/climb-videos/video-likes';
 import { getConnectivitySnapshot } from '../../lib/connectivity/connectivity-store';
 import { useVote } from '../../lib/graphql/hooks';
@@ -28,7 +28,8 @@ type LikeVideoOptions = {
 
 /**
  * The heart and the double tap on one video. Both are the app's own vote, on `climb_video`. What the climber
- * sees changes at once, on every screen that has the video (`videoLikes`), and goes back when it did not save.
+ * sees changes at once, on every screen that has the video or its log (`wishLike`), and goes back when it did
+ * not save.
  */
 export function useLikeVideo({ video, canLike, isActive, leave }: LikeVideoOptions): {
   button: RailButton | null;
@@ -67,11 +68,7 @@ export function useLikeVideo({ video, canLike, isActive, leave }: LikeVideoOptio
         const { userVote, upvotes } = await vote({ entityType: 'climb_video', entityId: id, value: 1, wantVoted });
         return { liked: userVote === 1, count: upvotes };
       };
-      void videoLikes.wish(id, liked, listed, cast).then(({ hasFailed, isLost }) => {
-        if (hasFailed) {
-          // It may have arrived all the same, with only the answer lost.
-          refreshVideoLists(client);
-        }
+      void wishLike(client, { entityType: 'climb_video', entityId: id }, liked, listed, cast).then(({ isLost }) => {
         if (isLost && isInFront.current) {
           void tell(t('place.notSaved'));
         }

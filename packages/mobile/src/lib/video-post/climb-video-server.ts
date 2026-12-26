@@ -1,11 +1,21 @@
-import { hasGraphqlErrorCode, isPermanentRejection } from '@boardsesh/offline-sync/error-classification';
+import {
+  graphqlErrorRejectsUnknownInputField,
+  hasGraphqlErrorCode,
+  isPermanentRejection,
+} from '@boardsesh/offline-sync/error-classification';
 import { toPostInput } from '@boardsesh/video-edit';
 import {
   isExpectedAuthError,
   isGraphqlValidationFailedError,
   readGraphqlRateLimit,
 } from '../graphql/extract-error-message';
-import { climbVideos, deleteClimbVideo, postClimbVideo, type ClimbVideoUpload } from './climb-video-requests';
+import {
+  climbVideos,
+  deleteClimbVideo,
+  postClimbVideo,
+  type ClimbVideoUpload,
+  type PostClimbVideoInput,
+} from './climb-video-requests';
 import type { PostEngineIO, Trouble } from './post-engine-io';
 import type { UploadTicket } from './post-upload';
 import { whyItFailed } from './server-failures';
@@ -26,19 +36,40 @@ export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, uploa
   return { state, failure: failure && whyItFailed(failure), partSize, urls, uploadedParts };
 }
 
+/**
+ * A server from before videos had a log refuses the field, and gets the video without it. Not when that log is
+ * for fewer people than everyone, or nobody knows: that server would show the video to all. Then it isn't posted.
+ */
+async function sendOnLog(input: PostClimbVideoInput, isBoundToLog: boolean): Promise<ClimbVideoUpload> {
+  try {
+    return await postClimbVideo(input);
+  } catch (error) {
+    if (isBoundToLog || input.tickUuid == null || !graphqlErrorRejectsUnknownInputField(error, 'tickUuid')) {
+      throw error;
+    }
+    const { tickUuid: _unknown, ...withoutLog } = input;
+    return postClimbVideo(withoutLog);
+  }
+}
+
 export const climbVideoServer: PostEngineIO['server'] = {
   async post(post) {
-    const { id, climb, boardUuid, edit, clipMs, bytes } = post;
-    const upload = await postClimbVideo({
-      id,
-      boardName: climb.boardName,
-      climbUuid: climb.uuid,
-      angle: climb.angle,
-      isMirror: climb.isMirror,
-      bytes,
-      ...toPostInput(edit, clipMs),
-      ...(boardUuid === null ? null : { boardUuid }),
-    });
+    const { id, climb, boardUuid, logUuid, isBoundToLog, edit, clipMs, bytes } = post;
+    const upload = await sendOnLog(
+      {
+        id,
+        boardName: climb.boardName,
+        climbUuid: climb.uuid,
+        angle: climb.angle,
+        isMirror: climb.isMirror,
+        bytes,
+        ...toPostInput(edit, clipMs),
+        ...(boardUuid === null ? null : { boardUuid }),
+        // Null leaves it to the server which log, and still makes one that knows of none say so.
+        ...(logUuid !== null || isBoundToLog ? { tickUuid: logUuid } : null),
+      },
+      isBoundToLog,
+    );
     return readTicket(post, upload);
   },
   async find({ id, climb }) {

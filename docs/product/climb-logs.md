@@ -41,6 +41,15 @@ reply and a deleted video is in
 The note on a log is the climber's own (`updateTick` with `comment`). A reply is a
 comment on the log. They are different rows and never merged.
 
+## Videos on a log
+
+A video is on one log of its climber, and both have one audience. How a video gets its log, and how it moves to
+another, is in [hosted-beta.md](../operations/hosted-beta.md#posting-a-video-from-a-climb).
+
+Deleting a log with videos asks first, and the question says how many go with it. The phone sends
+`deleteTick(withVideos: true)` only for a log that the question counted videos on. When the phone couldn't count them,
+the question doesn't mention videos and they stay with the audience they had, on another log of the climb when one fits.
+
 ## Shared sends
 
 Two climbers share a send when both logged a flash or send on the same climb of the
@@ -99,7 +108,8 @@ The player's Climbers card and its Everyone list are the readers. What each show
   "Climb like you" and on your own Logbook card at once. A like or a reply is written into
   all of them (`tick-social-cache.ts`). It costs no request: a list that does not hold the
   log is not touched, one that does stays as old as it was, and a page still loading gets
-  the change when it lands (`patch-query-data.ts`).
+  the change when it lands (`patch-query-data.ts`). A like or a comment on a video of that log
+  [goes the same way](video-comments.md#on-a-log), through `one-conversation.ts`.
 - **What asks for the logs again.** Saving, editing or deleting your own log, so your row
   never shows an old note. Following, unfollowing or a follow request said yes to at once,
   because a private climber's logs are there only for the people they let follow them.

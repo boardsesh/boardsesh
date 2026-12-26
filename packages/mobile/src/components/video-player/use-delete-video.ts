@@ -5,6 +5,7 @@ import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { goneVideos } from '../../lib/climb-videos/gone-videos';
 import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
+import { videoLogs } from '../../lib/climb-videos/video-logs';
 import { reportHandledError } from '../../lib/error-reporting';
 import { deleteClimbVideo } from '../../lib/video-post/climb-video-requests';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
@@ -16,6 +17,15 @@ export type DeleteVideo = {
   isDeleting: boolean;
   run: () => void;
 };
+
+/**
+ * Whether its likes and comments stay for certain: they go to the log that it is on, and without one they go with the
+ * video. On a Spraywall they can go too. A climber who is unnamed on walls of others keeps none, or a comment could say
+ * who it was, and this phone doesn't know whether that is so. So nothing is promised there, nor for a climb it doesn't
+ * know yet.
+ */
+const keepsThread = ({ id, climb: { boardName } }: ShownVideo): boolean =>
+  boardName !== '' && boardName !== 'spray' && videoLogs.logOf(id) !== undefined;
 
 /** Takes one of the climber's own videos back, wherever it is on its way to the climb. */
 export function useDeleteVideo(video: ShownVideo, generation: number, onGone: () => void): DeleteVideo {
@@ -36,23 +46,27 @@ export function useDeleteVideo(video: ShownVideo, generation: number, onGone: ()
     };
   }, []);
 
-  const { stage, post, climb } = video;
+  const { stage, post, climb, logUuid } = video;
   const isPosting = post !== null && stage.kind !== 'live' && stage.kind !== 'taken-down' && stage.kind !== 'failed';
   const hasFailedHere = post !== null && stage.kind === 'failed';
   const climbName = climb.name ?? t('card.climb');
+  const stopBody = logUuid ? t('player.stopBodyLog', { climb: climbName }) : t('player.stopBody', { climb: climbName });
   const question = () => {
     if (isPosting) {
       return {
         title: t('player.stopTitle'),
-        message: t('player.stopBody', { climb: climbName }),
+        message: stopBody,
         confirmLabel: t('player.stop'),
       };
     }
-    const bodies = { live: t('player.deleteBody', { climb: climbName }), 'taken-down': t('player.takenDownBody') };
+    const live = keepsThread(now.current)
+      ? t('player.deleteBodyLog', { climb: climbName })
+      : t('player.deleteBody', { climb: climbName });
+    const bodies = { live, 'taken-down': t('player.takenDownBody') };
     const message = stage.kind === 'live' || stage.kind === 'taken-down' ? bodies[stage.kind] : null;
     return {
       title: t('player.deleteTitle'),
-      message: message ?? t('player.stopBody', { climb: climbName }),
+      message: message ?? stopBody,
       confirmLabel: t('compare.deleteConfirm'),
     };
   };

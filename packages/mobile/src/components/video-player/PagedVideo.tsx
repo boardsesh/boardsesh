@@ -10,7 +10,6 @@ import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
-import { useOwnVideoAudience } from '../climb-videos/use-own-video-audience';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { gymPageHref } from '../gym-page/gym-page-route';
 import { climbLine } from '../video-compare/climb-line';
@@ -29,6 +28,7 @@ import type { ReadLimits } from './read-limits';
 import { ShareReelStep } from './ShareReelStep';
 import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
+import { useChangeLog } from './use-change-log';
 import { useClimbLaterOnVideo } from './use-climb-later-on-video';
 import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
@@ -156,7 +156,9 @@ export const PagedVideo = memo(function PagedVideo({
 
   const compare = useCompareVideo(video, generation, isActive);
   const { get, isGetting, cancel } = useGetVideo(generation);
-  const remove = useDeleteVideo(video, generation, onClose);
+  const { open: changeLog, logUuid, whoWatches, ...logChange } = useChangeLog(video, generation, !review);
+  const onLog = useMemo(() => ({ ...video, logUuid }), [video, logUuid]);
+  const remove = useDeleteVideo(onLog, generation, onClose);
   const save = useCallback(
     () =>
       void get(id, async (file) => {
@@ -252,9 +254,9 @@ export const PagedVideo = memo(function PagedVideo({
   const where = useVideoPlace(video, boardChange);
   const { board: filmedOn, namesLostBoard } = boardChange;
   useEffect(() => {
-    // With the board they gave it, or a page they come back to would have the old one again.
-    seen.video.current = { ...video, board: filmedOn, namesLostBoard };
-  }, [seen, video, filmedOn, namesLostBoard]);
+    // With the board and the log they gave it, or a page they come back to would have the old ones again.
+    seen.video.current = { ...onLog, board: filmedOn, namesLostBoard };
+  }, [seen, onLog, filmedOn, namesLostBoard]);
   const isSocial = isLive && source.kind !== 'gone' && !review;
   const like = useLikeVideo({ video, canLike: isSocial, isActive, leave });
   const isHidden = trust.isHidden || isGone;
@@ -266,6 +268,7 @@ export const PagedVideo = memo(function PagedVideo({
     shareToReels: canShareReel ? shareToReels : null,
     save: saveIt,
     shareLink: isSocial ? shareLink : null,
+    changeLog,
     changeBoard,
     openProfile,
     report: trust.report,
@@ -277,7 +280,8 @@ export const PagedVideo = memo(function PagedVideo({
 
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
-  const isCovered = !useIsFocused() || isWorking || reel !== null || trust.isCovered || boardChange.isOpen;
+  const isCovered =
+    !useIsFocused() || isWorking || reel !== null || trust.isCovered || boardChange.isOpen || logChange.isOpen;
   const isBusy = isActive && (isWorking || reel !== null || comments.open !== null);
   useEffect(() => {
     if (isBusy) {
@@ -294,7 +298,6 @@ export const PagedVideo = memo(function PagedVideo({
     }
   }, [isCovered, isActive, place, onNews]);
 
-  const audience = useOwnVideoAudience(video, isActive && !review);
   const own = useOwnWords(video, { isActive, follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
   const ownStill = useOwnStill(post);
   const still = useMemo(() => {
@@ -337,7 +340,7 @@ export const PagedVideo = memo(function PagedVideo({
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
   const spoken = useRef('');
-  spoken.current = [spot, label, climb.name, line, audience, why, own?.line].filter(Boolean).join(', ');
+  spoken.current = [spot, label, climb.name, line, whoWatches, why, own?.line].filter(Boolean).join(', ');
   // A layout effect, to come before what the page has to say about the video.
   useLayoutEffect(() => {
     if (isActive && hasTurned) {
@@ -408,7 +411,7 @@ export const PagedVideo = memo(function PagedVideo({
           face={face}
           climbName={climb.name}
           climbLine={line}
-          audience={audience}
+          audience={whoWatches}
           onOpenClimb={climbSheet.open}
           place={where?.place ?? null}
           gym={openGym()}
@@ -461,6 +464,7 @@ export const PagedVideo = memo(function PagedVideo({
       {trust.sheets}
       {comments.sheet}
       {climbSheet.sheet}
+      {logChange.sheet}
       {boardChange.sheet}
     </>
   );

@@ -20,6 +20,7 @@ const phone = vi.hoisted(() => ({
   remember: vi.fn(),
   forget: vi.fn(),
   stop: vi.fn(),
+  wake: vi.fn(),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
@@ -56,6 +57,7 @@ beforeEach(() => {
     const archive = {
       current,
       close: phone.close,
+      links: { wake: phone.wake },
       sync: null as null | { foreground: typeof phone.foreground; stop: typeof phone.stop; start: typeof phone.start },
       enablePersonalStorage() {
         archive.sync = { foreground: phone.foreground, stop: phone.stop, start: phone.start };
@@ -82,6 +84,17 @@ describe('archive account and cloud lifetimes', () => {
     expect([phone.remember.mock.calls.length, phone.follow.mock.calls.length]).toEqual([1, 0]);
     screen.unmount();
     expect(phone.forget).toHaveBeenCalledOnce();
+  });
+
+  it('looks after linked videos at the start and each time the app comes back', async () => {
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.wake).toHaveBeenCalledOnce());
+    act(() => phone.state('background'));
+    expect(phone.wake).toHaveBeenCalledOnce();
+    act(() => phone.state('active'));
+    expect(phone.wake).toHaveBeenCalledTimes(2);
+    screen.unmount();
+    expect(phone.remove).toHaveBeenCalledOnce();
   });
 
   it('allows a camera session to keep its archive when the cloud flag arrives or turns off', async () => {

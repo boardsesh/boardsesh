@@ -19,19 +19,7 @@ export const GET_LOG_EXTRAS = gql`
       audience
       videos {
         ...ClimbVideoFields
-        logUuid
       }
-    }
-  }
-  ${CLIMB_VIDEO_FIELDS}
-`;
-
-/** `GET_CLIMB_VIDEOS`, and the log that each video is on. */
-export const GET_CLIMB_VIDEOS_WITH_LOGS = gql`
-  query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {
-    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {
-      ...ClimbVideoFields
-      logUuid
     }
   }
   ${CLIMB_VIDEO_FIELDS}
@@ -51,7 +39,6 @@ export const GET_OWN_CLIMB_VIDEO = gql`
     }
     climbVideo(id: $id) {
       ...ClimbVideoFields
-      logUuid
     }
   }
   ${CLIMB_VIDEO_FIELDS}

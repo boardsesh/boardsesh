@@ -121,6 +121,11 @@ export function createPostFates(
     },
     /** What saved attempts of this account may still go by, and the id that each should have. */
     newNames: (owner: string) => names.of(owner),
+    /**
+     * What a post is called now, by each old id that an attempt may still go by. The attempt's video is the one of
+     * the new id: that the old one is off the screens, or gone, says nothing about it. A stable object.
+     */
+    names: () => names.now(),
     /** No attempt goes by these old ids any more. */
     renamed(ids: readonly string[]) {
       if (ids.length > 0) {
@@ -136,6 +141,11 @@ export function createPostFates(
       if (!isAsking && waiting.length > 0) {
         void work(ask);
       }
+    },
+    /** The one thing here that has the id of an account in it. */
+    forgetAccount(owner: string) {
+      names.forget(owner);
+      tell();
     },
     /**
      * For the next account. Which ids were there, and which got another one, stays on the phone: the saved attempts
