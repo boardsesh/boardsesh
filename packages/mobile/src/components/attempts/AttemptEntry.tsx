@@ -63,21 +63,19 @@ function Entry({
   const { brandColors, systemColors } = useTheme();
   const revision = useArchiveRevision();
   const { boardName, climbUuid, tickUuid } = project;
-  const scope = useMemo(
-    () => ({ archive, boardName, climbUuid, tickUuid, grouped }),
-    [archive, boardName, climbUuid, tickUuid, grouped],
-  );
+  // By value: the list builds its groups anew on every page, and an unchanged row must not blink.
+  const logs = grouped ? grouped.map(({ uuid }) => uuid).join(' ') : (tickUuid ?? '');
+  const scope = useMemo(() => ({ archive, boardName, climbUuid, logs }), [archive, boardName, climbUuid, logs]);
   const [latest, setLatest] = useState<{ scope: typeof scope; clip?: Attempt }>();
   useEffect(() => {
     let current = true;
     const read = async () => {
-      const tickIds = grouped ? grouped.map(({ uuid }) => uuid) : [tickUuid ?? undefined];
       let clip: Attempt | undefined;
-      for (const id of tickIds) {
+      for (const id of logs.split(' ')) {
         if (!current || !archive.current()) {
           return;
         }
-        const [newest] = await archive.list({ boardName, climbUuid, tickUuid: id, limit: 1 });
+        const [newest] = await archive.list({ boardName, climbUuid, tickUuid: id || undefined, limit: 1 });
         if (newest && (!clip || newest.recordedAt > clip.recordedAt)) {
           clip = newest;
         }
@@ -90,7 +88,7 @@ function Entry({
     return () => {
       current = false;
     };
-  }, [scope, archive, revision, boardName, climbUuid, tickUuid, grouped]);
+  }, [scope, archive, revision, boardName, climbUuid, logs]);
   const clip = latest?.scope === scope ? latest.clip : null;
   if (isHiddenWhenEmpty && !clip) {
     return null;

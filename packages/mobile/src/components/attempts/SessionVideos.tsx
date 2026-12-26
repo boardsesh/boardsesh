@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useIsOffline } from '../../hooks/use-is-offline';
-import { isImporting, useImportJob, type ImportJob } from '../../lib/attempts/import-job-state';
+import { hasFailed, isImporting, useImportJob, type ImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { SessionVideoCounts } from '../../lib/attempts/session-videos';
 import { validTimestamp } from '../../lib/attempts/types';
@@ -37,7 +37,7 @@ export function SessionVideos({ sessionId, startedAt, endedAt, hasLogs, onOpen, 
     [sessionId, startedAt, endedAt],
   );
   const job = useImportJob(archive);
-  const counts = useSessionCounts(archive, session);
+  const counts = useSessionCounts(archive, session, isImporting(job));
   if (!archive || !counts) {
     return null;
   }
@@ -45,7 +45,7 @@ export function SessionVideos({ sessionId, startedAt, endedAt, hasLogs, onOpen, 
     onOpen?.();
     openReview(archive, mode, session);
   };
-  if (job && isImporting(job)) {
+  if (job && (isImporting(job) || hasFailed(job))) {
     return <Importing job={job} onPress={open('resume')} style={style} />;
   }
   return <Offer {...counts} hasLogs={hasLogs} open={open} style={style} />;
@@ -94,8 +94,11 @@ function Offer({ waiting, saved, hasLogs, open, style }: OfferProps) {
   );
 }
 
-/** Undefined until read, so the row never changes its mind on screen. */
-function useSessionCounts(archive: Archive | null, session: ReviewSession) {
+/**
+ * Undefined until read, so the row never changes its mind on screen. Read once more when an import ends,
+ * because only then every video is known to be from this session.
+ */
+function useSessionCounts(archive: Archive | null, session: ReviewSession, isBusy: boolean) {
   const revision = useArchiveRevision();
   const [read, setRead] = useState<{ archive: Archive; session: ReviewSession; counts: SessionVideoCounts }>();
   useEffect(() => {
@@ -114,6 +117,6 @@ function useSessionCounts(archive: Archive | null, session: ReviewSession) {
     return () => {
       here = false;
     };
-  }, [archive, session, revision]);
+  }, [archive, session, revision, isBusy]);
   return read && read.archive === archive && read.session === session ? read.counts : undefined;
 }

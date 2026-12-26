@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReviewMatch } from '../match-clips';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, groupReadings, readClips } from '../review-groups';
+import { bringInto } from '../review-session';
 import type { OutcomeSuggestion } from '../suggest-outcome';
 
 const minute = 60_000;
@@ -131,5 +132,8 @@ describe('piles in the list', () => {
     expect(order(noon + 30 * minute, noon + 60 * minute)).toEqual(['m', 'a', 'b', 'x']);
     expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'a', 'x']);
     expect(order(null, null)).toEqual(['m', 'a', 'b', 'x']);
+    // Without a recording time, it belongs to the session it was imported from.
+    bringInto('session', 'x');
+    expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'x', 'a']);
   });
 });

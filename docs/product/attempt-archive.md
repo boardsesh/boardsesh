@@ -21,7 +21,7 @@ There are four ways in. **Import videos** always opens Photos, and videos that s
 - **The page of a past session** has the same row for a climber with logs in it. It covers everyone who leaves a crew session without a recap, and clips that reach the phone later. The toast for them links there with **See session**.
 - **Logbook** and **Settings → Videos**.
 
-The session row counts videos filed under one of the session's logs, or filmed from 45 minutes before its start to 45 minutes after its end (`session-videos.ts`). Older leftovers never stand in for the session on screen. The session travels to the review in memory only.
+The session row counts videos filed under one of the session's logs, or filmed from 45 minutes before its start to 45 minutes after its end (`session-videos.ts`). A video without a recording time counts for the session it was imported from, until the app restarts. Older leftovers never stand in for the session on screen. After an import that missed some videos the row says so and leads to their **Try again**. Import videos in the Logbook and in Settings always opens Photos, and the videos that did not come through wait under **Review videos**. The session travels to the review in memory only.
 
 A log shows its videos once it has some. The first ones go in from the row's menu, **Attach videos**, next to Edit. A row without a menu keeps the button in sight.
 

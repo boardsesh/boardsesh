@@ -97,7 +97,7 @@ vi.mock('@shopify/flash-list', () => ({
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-uuid' }));
 vi.mock('expo-router', () => ({ router: {}, useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries() {}, getQueryData() {} }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries() {}, getQueryState() {} }) }));
 vi.mock('@boardsesh/play-view', () => ({ formatGrade: (grade: string) => grade, getGradeTextColor: () => '#fff' }));
 vi.mock('@boardsesh/analytics', () => ({ SHARED_EVENTS: { SessionLeft: 'Session Left' } }));
 

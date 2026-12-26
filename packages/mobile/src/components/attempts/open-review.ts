@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { hasFailed, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 
@@ -27,6 +28,7 @@ export function clearIntent(intent: ReviewIntent | null) {
 const empty = { count: 0, bytes: 0 };
 export function useReviewSummary(archive: Archive | null) {
   const revision = useArchiveRevision();
+  const isUnfinished = hasFailed(useImportJob(archive));
   const [read, setRead] = useState<{ archive: Archive; count: number; bytes: number }>();
   useEffect(() => {
     if (!archive) {
@@ -45,5 +47,7 @@ export function useReviewSummary(archive: Archive | null) {
       here = false;
     };
   }, [archive, revision]);
-  return read && read.archive === archive ? read : empty;
+  const { count, bytes } = read && read.archive === archive ? read : empty;
+  // Videos that did not come through wait there too, with their Try again.
+  return { count, bytes, isWaiting: count > 0 || isUnfinished };
 }

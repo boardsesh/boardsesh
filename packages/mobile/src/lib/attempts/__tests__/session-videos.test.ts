@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { bringInto } from '../review-session';
 import { sessionVideos } from '../session-videos';
 import { fixture, project, testCatalog } from './fixtures';
 
@@ -45,6 +46,17 @@ it('counts what was filmed during the session and what is filed under it, never 
   save(start + hour, 'other');
   save(start + hour, 'evening', 'removing');
   expect(await count()).toEqual({ waiting: 2, saved: 2 });
+});
+
+it('counts a video without a recording time for the session it was imported from, and for no other', async () => {
+  const { count, wait } = await library();
+  wait(null);
+  wait(start - 100 * hour);
+  bringInto('evening', 'w0');
+  // Its own clock says it is from another day.
+  bringInto('evening', 'w1');
+  expect(await count()).toEqual({ waiting: 1, saved: 0 });
+  expect(await count({ ...session, id: 'other' })).toEqual({ waiting: 0, saved: 0 });
 });
 
 it('goes by the logs alone when the times are unknown', async () => {

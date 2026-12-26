@@ -26,6 +26,7 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
 vi.mock('../../../lib/attempts/import-job-state', () => ({
   useImportJob: () => phone.job,
   isImporting: (job: ImportJob | null) => !!job && job.phase !== 'done',
+  hasFailed: (job: ImportJob | null) => job?.phase === 'done' && job.slots.length > 0,
 }));
 vi.mock('../open-review', () => ({ openReview: open }));
 vi.mock('../use-import-text', () => ({ useImportText: () => ({ text: 'Importing 4 of 12' }) }));
@@ -92,6 +93,14 @@ it('shows a running import instead, and nothing at all without private videos', 
   phone.archive = null;
   render(<SessionVideos {...props} />);
   await waitFor(() => expect(screen.queryByRole('button')).toBeNull());
+});
+
+it('says what did not come through and leads to its Try again', async () => {
+  phone.job = { phase: 'done', slots: [{}] } as unknown as ImportJob;
+  render(<SessionVideos {...props} />);
+  expect(await row()).toContain('Importing 4 of 12');
+  fireEvent.click(screen.getByRole('button'));
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
 });
 
 it('runs a session without an end up to now', async () => {
