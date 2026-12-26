@@ -32,7 +32,9 @@ beforeEach(() => {
 describe('the video picker of the phone', () => {
   it('is not there on an older binary, or in a browser', async () => {
     expect(await intakeOver(null)).toBeNull();
-    expect((await import('../../../modules/video-intake/src/index.web')).videoIntake).toBeNull();
+    const browser = await import('../../../modules/video-intake/src/index.web');
+    expect(browser.videoIntake).toBeNull();
+    expect(new browser.VideoIntakeError('offline')).toMatchObject({ name: 'VideoIntakeError', code: 'offline' });
   });
 
   it('passes a pick and a dismissal on as they are', async () => {
@@ -61,6 +63,13 @@ describe('the video picker of the phone', () => {
     expect(await failureOf(intake!.load(JOB, 0))).toMatchObject({ code: 'unreadable' });
     expect(await failureOf(intake!.pick({ owner: 'a', limit: 1 }))).toMatchObject({ code: 'busy' });
     expect(await failureOf(intake!.pick({ owner: 'a', limit: 1 }))).toMatchObject({ code: 'unavailable' });
+  });
+
+  it.each(['cancel', 'release', 'pending'] as const)('says nothing of the phone when %s fails', async (call) => {
+    const intake = await intakeOver({ [call]: vi.fn().mockRejectedValue(nativeFailure('ERR_SOMETHING')) });
+    const failure = await failureOf(intake![call](JOB));
+    expect(failure).toMatchObject({ name: 'VideoIntakeError', code: 'unavailable', message: 'unavailable' });
+    expect(String((failure as Error).stack)).not.toContain('IMG_1234');
   });
 
   it('cancels one load or the whole job', async () => {
