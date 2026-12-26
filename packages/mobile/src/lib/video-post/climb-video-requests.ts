@@ -22,6 +22,8 @@ import {
   type ClimbVideoUpload as SchemaClimbVideoUpload,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
+import { GET_CLIMB_VIDEOS_WITH_LOGS } from '@boardsesh/graphql/operations/log-extras';
+import { logUuidRefusal } from '../climb-videos/server-refuses';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
 import { getHttpClient } from '../graphql/client';
@@ -36,12 +38,17 @@ export type {
 
 /**
  * Every field is sent, also one without a value: the same post again has to be the same input. The board is
- * no part of that, and goes along only when there is one.
+ * no part of that, and goes along only when there is one. Nothing here names the log yet: the server finds it.
  */
-export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid'>> & { boardUuid?: string };
+export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
+  boardUuid?: string;
+};
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
-export type ClimbVideo = ServerAnswer<SchemaClimbVideo>;
+export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
+  /** The log it is on. Only asked for with the videos of a climb and of a log; null when the viewer may not know. */
+  logUuid?: string | null;
+};
 export type ClimbVideoClimber = ClimbVideo['climber'];
 export type ClimbVideoBoardChoices = ServerAnswer<SchemaClimbVideoBoardChoices>;
 export type ClimbVideoBoard = ClimbVideoBoardChoices['boards'][number];
@@ -76,7 +83,7 @@ export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbV
 }
 
 /** Tells the counts that are on screen what a list says about them. */
-function listening() {
+export function listening() {
   const likesAskedAt = videoLikes.now();
   const commentsAskedAt = videoCommentCounts.now();
   return (rows: readonly ClimbVideo[]) => {
@@ -86,14 +93,30 @@ function listening() {
   };
 }
 
-/** The climber's own unfinished ones first, then newest first. 50 at most. */
+/**
+ * The climber's own unfinished ones first, then newest first. 50 at most. An older server doesn't know which
+ * log each one is on, and then the same list comes without that.
+ */
 export async function climbVideos(boardName: string, climbUuid: string): Promise<readonly ClimbVideo[]> {
   const hear = listening();
-  const answer = await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
-    boardName,
-    climbUuid,
-  });
-  return hear(answer.climbVideos);
+  const ask = async (document: string) =>
+    (
+      await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(document, {
+        boardName,
+        climbUuid,
+      })
+    ).climbVideos;
+  if (logUuidRefusal.isRefused()) {
+    return hear(await ask(GET_CLIMB_VIDEOS));
+  }
+  try {
+    return hear(await ask(GET_CLIMB_VIDEOS_WITH_LOGS));
+  } catch (error) {
+    if (!logUuidRefusal.learn(error)) {
+      throw error;
+    }
+    return hear(await ask(GET_CLIMB_VIDEOS));
+  }
 }
 
 /** In the same order. */

@@ -55,6 +55,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbVideoPostingStops',
   'ClimbVideoReports',
   'ClimbVideos',
+  'ClimbVideosWithLogs',
   // Reports about climbers: only the admins' queue asks.
   'ClimberReports',
   // Reports about comments: only the admins' queue asks.
@@ -198,6 +199,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'HoldOutlines',
   'IncomingFollowRequests',
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
+  // The videos on logs: behind the same flag as videos on climbs.
+  'LogExtras',
   'MobileReleaseStatus',
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
   'PrivacyRelationship',

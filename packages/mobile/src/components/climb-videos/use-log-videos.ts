@@ -1,0 +1,127 @@
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useStoreList } from '../../hooks/use-store-list';
+import { logClips } from '../../lib/attempts/log-clips';
+import { goneVideos } from '../../lib/climb-videos/gone-videos';
+import { logExtras } from '../../lib/climb-videos/log-extras';
+import { joinLogVideos, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { logUuidRefusal } from '../../lib/climb-videos/server-refuses';
+import { useLogbookViewOptions } from '../../lib/logbook-view-options';
+import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
+import { postViews, videoPosts } from '../../lib/video-post/video-posts';
+import { repeatsOf } from '../attempts/log-project';
+import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
+import type { LogbookGroupUnit } from '../you/logbook-list-rows';
+import { useHostedOnClimb } from './use-hosted-on-climb';
+
+/**
+ * Which pictures the rows of a logbook have. `saved`: only the climber's own attempts, for one who can't watch
+ * posted videos. `off`: none, and then nothing is asked for and no room is kept.
+ */
+export type LogPictures = 'off' | 'saved' | 'all';
+
+export function useLogPictures(viewerIsOwner: boolean): LogPictures {
+  const { canWatch } = useClimbVideoAccess();
+  const [{ videos }] = useLogbookViewOptions();
+  if (!videos) {
+    return 'off';
+  }
+  if (canWatch) {
+    return 'all';
+  }
+  return viewerIsOwner ? 'saved' : 'off';
+}
+
+/** The logs behind one row: all of them for "Combine repeats". */
+export const logsOf = (ascent: LogbookGroupUnit): readonly string[] =>
+  repeatsOf(ascent)?.map(({ uuid }) => uuid) ?? [ascent.uuid];
+
+const NO_LOGS: readonly string[] = [];
+const NO_ROWS: readonly ClimbVideo[] = [];
+const never = () => () => {};
+
+type FromServer = { rows: readonly ClimbVideo[]; notSent?: number; isAnswered: boolean };
+
+/** What the server says, with what this phone knows: saved attempts, videos on their way, and what was deleted. */
+function useJoined(
+  logs: readonly string[],
+  { rows, notSent, isAnswered }: FromServer,
+  { isOwn, isOn }: { isOwn: boolean; isOn: boolean },
+): LogVideos | null {
+  const isMine = isOwn && isOn;
+  const clips = useStoreList(isMine ? logClips.subscribe : never, () =>
+    isMine ? logs.flatMap((uuid) => logClips.of(uuid)) : [],
+  );
+  const ids = useMemo(
+    () => [...new Set([...rows.map(({ id }) => id), ...clips.flatMap(({ postId }) => postId ?? [])])],
+    [rows, clips],
+  );
+  const posts = useStoreList(isMine ? videoPosts.subscribe : never, () =>
+    isMine ? ids.flatMap((id) => postViews.byId(id) ?? []) : [],
+  );
+  const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
+  return useMemo(
+    () => (isOn ? joinLogVideos({ rows, notSent, isAnswered, clips, posts, gone, isOwn }) : null),
+    [isOn, rows, notSent, isAnswered, clips, posts, gone, isOwn],
+  );
+}
+
+/**
+ * The videos of one row of a logbook. It asks for nothing itself: the list does that for a page of rows at
+ * once (`useLogExtras`).
+ */
+export function useLogbookRowVideos(
+  ascent: LogbookGroupUnit,
+  { isOwn, pictures }: { isOwn: boolean; pictures: LogPictures },
+): LogVideos | null {
+  // By value: the list builds its groups anew for every page, and an unchanged row must not blink.
+  const key = pictures === 'off' ? '' : logsOf(ascent).join(' ');
+  const logs = useMemo(() => (key === '' ? NO_LOGS : key.split(' ')), [key]);
+  const isAsked = pictures === 'all';
+  const subscribe = useCallback((listener: () => void) => logExtras.subscribe(logs, listener), [logs]);
+  const extras = useStoreList(subscribe, () => (isAsked ? logs.flatMap((uuid) => logExtras.get(uuid) ?? []) : []));
+  const fromServer = useMemo(
+    () => ({
+      rows: extras.flatMap(({ videos }) => videos),
+      notSent: extras.reduce((sum, { videoCount, videos }) => sum + Math.max(0, videoCount - videos.length), 0),
+      isAnswered: isAsked && extras.length === logs.length,
+    }),
+    [extras, isAsked, logs],
+  );
+  return useJoined(logs, fromServer, { isOwn, isOn: pictures !== 'off' });
+}
+
+/** The posted videos of a climb by the log they are on. */
+export type VideosByLog = { byLog: ReadonlyMap<string, readonly ClimbVideo[]>; isAnswered: boolean };
+
+/** No request of its own: it is the climb's list of videos, which the player asks for anyway. */
+export function useVideosByLog(boardName: string, climbUuid: string, enabled: boolean): VideosByLog {
+  const { rows, canWatch, isKnown } = useHostedOnClimb(boardName, climbUuid, enabled);
+  return useMemo(() => {
+    const byLog = new Map<string, readonly ClimbVideo[]>();
+    for (const row of rows) {
+      if (row.logUuid) {
+        byLog.set(row.logUuid, [...(byLog.get(row.logUuid) ?? []), row]);
+      }
+    }
+    // A server that can't name the log leaves them all without one, and that says nothing.
+    return { byLog, isAnswered: canWatch && isKnown && !logUuidRefusal.isRefused() };
+  }, [rows, canWatch, isKnown]);
+}
+
+/** The videos of one log in the climb's own player. */
+export function useClimbLogVideos(
+  log: { uuid: string; userId: string | null },
+  { byLog, isAnswered }: VideosByLog,
+  isOwn: boolean,
+): LogVideos | null {
+  const { uuid, userId } = log;
+  const logs = useMemo(() => [uuid], [uuid]);
+  const found = byLog.get(uuid) ?? NO_ROWS;
+  // The server doesn't name the log of a climber who goes unnamed on this wall. This is the second lock on
+  // that door: a video next to somebody's log is always by the climber of that log.
+  const rows = useMemo(
+    () => (isOwn ? found : found.filter(({ climber }) => climber.id === userId)),
+    [found, isOwn, userId],
+  );
+  return useJoined(logs, { rows, isAnswered }, { isOwn, isOn: true });
+}
