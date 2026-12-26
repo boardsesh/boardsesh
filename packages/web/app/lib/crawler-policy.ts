@@ -271,8 +271,10 @@ export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES: readonly string[] = [
   ...withLocaleForms(['/oauth/', '/developers/', '/auth/login']),
 ];
 
-/** Claude search may index guides, but its bulk entity crawl is a cost control (#8122). */
+/** AI search may index guides, but bulk entity crawls are a cost control (#8122, #9293). */
 export const CLAUDE_SEARCH_CRAWLER_TOKEN = 'claude-searchbot';
+export const PERPLEXITY_SEARCH_CRAWLER_TOKEN = 'perplexitybot';
+export const RESTRICTED_SEARCH_CRAWLER_TOKENS = [CLAUDE_SEARCH_CRAWLER_TOKEN, PERPLEXITY_SEARCH_CRAWLER_TOKEN] as const;
 
 // Keep this import-free: the Cloudflare apply tool loads this module directly.
 // A fixture pins these roots to the supported board catalogue plus the short URL tree.
@@ -332,7 +334,7 @@ function isDefaultDenyExemptPath(pathname: string): boolean {
  * hostname in September).
  *
  * 1. A named crawler (BLOCKED_CRAWLER_TOKENS) is blocked on every method.
- * 2. Claude-SearchBot is refused on GET of climb/list/setter paths.
+ * 2. Claude-SearchBot and PerplexityBot are refused on GET of climb/list/setter paths.
  * 3. Any other self-identified automation is blocked on GET, off the exempt
  *    paths, unless CRAWLER_ALLOW_TOKENS names it. GET-only matches the edge
  *    rule, whose allow-rule `skip` is GET-only too.
@@ -351,7 +353,7 @@ export function isBlockedCrawler(
   }
   if (
     request.method === 'GET' &&
-    normalizedUserAgent.includes(CLAUDE_SEARCH_CRAWLER_TOKEN) &&
+    includesAny(normalizedUserAgent, RESTRICTED_SEARCH_CRAWLER_TOKENS) &&
     isClaudeSearchRestrictedPath(request.pathname)
   ) {
     return true;

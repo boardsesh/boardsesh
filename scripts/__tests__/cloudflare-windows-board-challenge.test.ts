@@ -111,10 +111,10 @@ describe('Windows Chrome board block', () => {
   });
 
   it('preserves crawler and preview decisions ahead of the browser rules', () => {
-    for (const name of ['Slackbot', 'Googlebot', 'Discordbot', 'PerplexityBot', 'boardsesh-production-smoke']) {
+    for (const name of ['Slackbot', 'Googlebot', 'Discordbot', 'boardsesh-production-smoke']) {
       expect(verdict({ userAgent: chrome + ' ' + name }), name).toBe('allow');
     }
-    for (const name of ['GPTBot', 'Claude-SearchBot', 'crawler']) {
+    for (const name of ['GPTBot', 'Claude-SearchBot', 'PerplexityBot', 'crawler']) {
       expect(verdict({ userAgent: chrome + ' ' + name }), name).toBe('block');
     }
   });

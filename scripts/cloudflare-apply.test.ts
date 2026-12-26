@@ -1216,7 +1216,7 @@ describe('www cost-control rules (#4650)', () => {
     // and was measured POSTing 190 of its 253 www requests to the Sentry
     // tunnel on 2026-09-10.
     expect(allowRule?.expression.startsWith('(http.request.method eq "GET" and (')).toBe(true);
-    expect(allowRule?.expression).toContain('and not (lower(http.user_agent) contains "claude-searchbot")');
+    expect(allowRule?.expression).toMatch(/not .*claude-searchbot.*perplexitybot/);
     for (const token of CRAWLER_ALLOW_TOKENS) {
       expect(allowRule?.expression).toContain(`lower(http.user_agent) contains "${token}"`);
     }
@@ -3573,8 +3573,8 @@ describe('anonymous marketing HTML cache rule (#8140)', () => {
   });
 });
 
-describe('Claude search path scope at the edge (#8122)', () => {
-  const userAgent = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+describe('Perplexity search path scope at the edge (#9293)', () => {
+  const userAgent = 'Mozilla/5.0 (compatible; PerplexityBot/1.0)';
   const rules = desired.wafRules.filter((rule) => rule.description !== PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION);
   const verdict = (pathname: string, agent = userAgent, method = 'GET', host = WWW_HOSTNAME): string => {
     for (const rule of rules) {
@@ -3635,7 +3635,7 @@ describe('Claude search path scope at the edge (#8122)', () => {
     expect(isBlockedCrawler(mixedAgent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(true);
   });
   it('retains other bots and human-triggered fetchers on entity surfaces', () => {
-    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'PerplexityBot', 'Amzn-SearchBot', 'Slackbot']) {
+    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'Amzn-SearchBot', 'Slackbot']) {
       expect(verdict('/b/board/40/view/climb', agent)).toBe('allow');
       expect(verdict('/setter/jimmy', agent)).toBe('allow');
     }

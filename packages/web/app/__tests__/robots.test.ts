@@ -75,7 +75,7 @@ describe('robots', () => {
       expect(getRules(result)).toEqual(getRules(baseline));
     }
   });
-  it('restricts Claude search content crawling while preserving its public and image access', () => {
+  it('restricts bulk AI search crawling while preserving public and image access', () => {
     const rules = baseline.rules;
     const allRules = Array.isArray(rules) ? rules : [rules];
     const claudeRules = allRules.find((rule) => toList(rule.userAgent).includes('claude-searchbot'));
@@ -116,6 +116,7 @@ describe('robots', () => {
     ]) {
       expect(isPathCrawlable(claudeRules, path), path).toBe(true);
     }
+    expect(toList(claudeRules.userAgent)).toContain('perplexitybot');
     expect(toList(claudeRules.userAgent)).not.toContain('claude-user');
     expect(toList(claudeRules.userAgent)).not.toContain('oai-searchbot');
   });

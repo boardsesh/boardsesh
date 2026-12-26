@@ -27,7 +27,7 @@ import {
   AUTOMATION_SIGNATURE_TOKENS,
   BLOCKED_CRAWLER_TOKENS,
   CRAWLER_ALLOW_TOKENS,
-  CLAUDE_SEARCH_CRAWLER_TOKEN,
+  RESTRICTED_SEARCH_CRAWLER_TOKENS,
   CLAUDE_SEARCH_BOARD_PATH_PREFIXES,
   CLAUDE_SEARCH_SETTER_PATHS,
   CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
@@ -812,7 +812,7 @@ function buildExactPathPrefixesExpression(prefixes: readonly string[]): string {
     .join(' or ');
 }
 
-const claudeSearchTokenExpression = `lower(http.user_agent) contains "${CLAUDE_SEARCH_CRAWLER_TOKEN}"`;
+const restrictedSearchTokenExpression = `(${buildUserAgentExpression(RESTRICTED_SEARCH_CRAWLER_TOKENS)})`;
 export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
   `((http.request.uri.path in {${CLAUDE_SEARCH_SETTER_PATHS.map((path) => `"${path}"`).join(' ')}})` +
   ` or (${buildExactPathPrefixesExpression(CLAUDE_SEARCH_SETTER_PATH_PREFIXES)})` +
@@ -823,7 +823,7 @@ export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
   ].join(' or ') +
   ')))';
 export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
-  `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${claudeSearchTokenExpression}` +
+  `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${restrictedSearchTokenExpression}` +
   ` and ${CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
 
 /**
@@ -846,11 +846,11 @@ export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
  * read, but nothing in this ruleset blocks them today, so widening the skip
  * would buy nothing.
  */
-// Claude reaches the scoped block instead of skipping it. Permitted Claude
-// paths fall through; its token is exempted from automation default-deny below.
+// Scoped search crawlers reach the entity block instead of skipping it. Their
+// permitted paths fall through; their tokens remain exempt from default-deny.
 export const CRAWLER_ALLOW_EXPRESSION = `(http.request.method eq "GET" and (${buildUserAgentExpression(
   CRAWLER_ALLOW_TOKENS,
-)}) and not (${claudeSearchTokenExpression}))`;
+)}) and not (${restrictedSearchTokenExpression}))`;
 export const CRAWLER_BLOCK_EXPRESSION = `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}`;
 
 /**
@@ -872,7 +872,7 @@ export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET
  * generic signature (`bot`, `crawler`, `curl/` … see AUTOMATION_SIGNATURE_TOKENS
  * in crawler-policy.ts) is blocked unless the agent is on CRAWLER_ALLOW_TOKENS.
  *
- * Claude search is explicitly exempt here: its path-scoped block runs first.
+ * Scoped search crawlers are explicitly exempt here: their path-scoped block runs first.
  * The other agents' "unless" is rule order: the allow rule runs
  * first and its action is `skip` over the current ruleset, so an allow-listed
  * agent never reaches this rule. Both are GET-only, so the exemption covers
@@ -900,7 +900,7 @@ export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET
 export const AUTOMATION_DEFAULT_DENY_EXPRESSION =
   `((http.host eq "${WWW_HOSTNAME}" or http.host eq "${WS_HOSTNAME}")` +
   ` and http.request.method eq "GET"` +
-  ` and not (${claudeSearchTokenExpression})` +
+  ` and not (${restrictedSearchTokenExpression})` +
   ` and not (${AUTOMATION_DEFAULT_DENY_EXEMPT_PATHS.map((path) => `http.request.uri.path eq "${path}"`).join(' or ')})` +
   ` and not (${AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES.map(
     (pathPrefix) => `starts_with(http.request.uri.path, "${pathPrefix}")`,
@@ -1115,7 +1115,7 @@ export const BOARD_CONTENT_CHALLENGE_EXPRESSION =
   ` and (ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")` +
   ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"` +
   ` or ${anonymousClimbChallenge}))` +
-  ` and not (http.request.method eq "GET" and ${claudeSearchTokenExpression})`;
+  ` and not (http.request.method eq "GET" and ${restrictedSearchTokenExpression})`;
 
 /**
  * The apex, and only the apex. `http.host` is the request's Host header, so this
