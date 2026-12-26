@@ -224,7 +224,7 @@ Why it is built this way:
 - **An opening on Android** repeats the clip's first frame, 30 a second, and moves every frame after it. media3 would take a picture as a clip of its own, but then the clip after it goes through another decoder and another start, and the cut has to be exact to a frame. An audio processor on the whole composition writes the silence and leaves out the sound from before the cut, by itself and not from the decoder's own trimming.
 - **Stills.** A screen recording can hold one frame for seconds. When a layer comes or goes in that time, the cut gets an extra frame to show it on.
 
-The place of the clip is worked out three times: in `placeVideo()` for the preview, in Swift and in Kotlin. `packages/shared/video-edit/src/test-cases/placement.json` has the numbers all three are tested with, so change it there first.
+The place of the clip is worked out three times: in `placeVideo()` for the preview, in Swift and in Kotlin. `packages/shared/video-edit/src/test-cases/placement.json` has the numbers all three are tested with, so change it there first. A change to that file alone also starts the Swift and Kotlin jobs on a PR.
 
 The Swift tests run on a Mac without a simulator, and the Android tests run with Robolectric. Neither covers OpenGL, a phone's own encoder or a real React Native view, so check those on phones before a release. Include a sticker with text, a border and a `boxShadow`.
 
