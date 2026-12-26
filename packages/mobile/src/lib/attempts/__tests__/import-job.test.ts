@@ -112,6 +112,37 @@ describe('bringing videos in', () => {
     expect(broughtInto('later')).toHaveLength(0);
   });
 
+  it('counts linked videos as landed, for the session too, and ends without a word', async () => {
+    const { intake } = camera(0);
+    const linked = { landed: ['one', 'two'], repeats: [] };
+    expect(await startImport(library(), async () => ({ ...intake, linked }), 'trip')).toBe('started');
+    expect(broughtInto('trip')).toHaveLength(2);
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledOnce();
+  });
+
+  it('copies the rest, and says afterwards that it did', async () => {
+    const { intake, load } = camera(1);
+    const linked = { landed: ['one'], repeats: ['known'] };
+    await startImport(library(), async () => ({ ...intake, linked, copyReason: 'cloud' }));
+    expect(importJob()).toMatchObject({ phase: 'importing', total: 3, landed: ['one'], repeats: 1 });
+    load(0).resolve();
+    await settle();
+    expect(importJob()).toMatchObject({ phase: 'done', slots: [], copies: { count: 1, reason: 'cloud' } });
+  });
+
+  it('says nothing afterwards about copies with Photos turned off, and asks for no damaged one', async () => {
+    const { intake, load } = camera(1);
+    await startImport(library(), async () => ({ ...intake, copyReason: 'access' }));
+    load(0).resolve();
+    await settle();
+    expect(importJob()).toBeNull();
+    const damaged = { ...intake, items: [{ problem: 'damaged' as const }], linked: { landed: ['one'], repeats: [] } };
+    await startImport(library(), async () => damaged);
+    expect(intake.load).toHaveBeenCalledOnce();
+    expect(importJob()).toMatchObject({ phase: 'done', slots: [{ state: 'failed', problem: 'damaged' }] });
+  });
+
   it('keeps going past a failed video and brings only that one again', async () => {
     const archive = library();
     const { intake, load } = camera(3, 1);

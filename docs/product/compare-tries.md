@@ -52,7 +52,8 @@ the module too. The web never shows them.
 
 ## Picking
 
-`use-compare-tries.ts` opens the phone's own picker for two videos and needs no photo permission.
+`use-compare-tries.ts` opens the phone's own picker for two videos and needs no photo permission. Both are
+copied, also where [Import videos](attempt-archive.md#links-instead-of-copies) links: a pair is kept only while it is among the newest.
 iOS hands the file over as it was filmed; the default makes a compatible copy first, which takes
 about as long as the video. With only one picked, we ask for the second.
 

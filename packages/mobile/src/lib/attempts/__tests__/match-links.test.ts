@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { matchVideos, type LostVideo } from '../match-links';
+import { isSameFilm, matchVideos, type LostVideo } from '../match-links';
 import { linked } from './linked-phone';
 
 const filmedAt = 1_700_000_000_000;
@@ -47,4 +47,12 @@ it('takes a new video for a lost one only when both say as much about when they 
   expect(matchVideos([undated], [lost('mine')], false)).toEqual([null]);
   expect(matchVideos([linked('one')], [lost('mine', { filmedMs: null })], false)).toEqual([null]);
   expect(matchVideos([undated], [lost('mine', { filmedMs: null })], false)).toEqual(['mine']);
+});
+
+it('tells the same film in two places by its length, size and time, and never without a time', () => {
+  expect(isSameFilm(lost('copy'), lost('link', { filmedMs: filmedAt + 900, durationMs: 12_040 }))).toBe(true);
+  expect(isSameFilm(lost('copy'), lost('link', { width: 1280, height: 720 }))).toBe(true);
+  expect(isSameFilm(lost('copy'), lost('link', { filmedMs: filmedAt + 5000 }))).toBe(false);
+  expect(isSameFilm(lost('copy'), lost('link', { durationMs: 12_200 }))).toBe(false);
+  expect(isSameFilm(lost('copy', { filmedMs: null }), lost('link', { filmedMs: null }))).toBe(false);
 });

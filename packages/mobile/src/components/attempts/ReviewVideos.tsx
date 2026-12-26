@@ -12,6 +12,7 @@ import { Icon } from '../Icon';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { ImportGate } from './ImportGate';
 import { ImportStatus, ImportWaiting } from './ImportStatus';
 import type { ReviewIntent } from './open-review';
 import { ReviewAngle } from './ReviewAngle';
@@ -126,6 +127,9 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
     );
   };
 
+  if (review.gate.step) {
+    return <ImportGate gate={review.gate} step={review.gate.step} />;
+  }
   return (
     <AlwaysDark>
       <PostHogMaskView style={styles.stage}>

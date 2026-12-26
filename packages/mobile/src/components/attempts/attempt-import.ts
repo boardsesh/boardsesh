@@ -4,7 +4,6 @@ import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
 import { lookAtVideo } from '../../lib/share-video/look-at-video';
-import { pickVideos } from '../video-compare/pick-videos';
 
 type Destination = Pick<Archive, 'current' | 'importVideo'>;
 
@@ -26,37 +25,6 @@ export async function saveTake(archive: Destination, project: AttemptProject, ur
     durationMs: video.seconds * 1000,
     recordedAt: started ?? filmedMs ?? pickedAt,
   });
-}
-
-export async function importAttempts(archive: Destination, project: AttemptProject) {
-  const picked = await pickVideos(10, { isWanted: () => archive.current() });
-  // A camera-roll video can be years older than the active board session.
-  const target = project.tickUuid ? project : { ...project, sessionId: null };
-  try {
-    let saved = 0;
-    for (const { uri } of picked) {
-      if (!archive.current()) {
-        break;
-      }
-      try {
-        await saveTake(archive, target, uri);
-        saved += 1;
-      } catch {
-        // One unreadable file need not stop the next. The camera-roll originals stay in place.
-      }
-    }
-    return { saved, total: picked.length };
-  } finally {
-    discardPickerCopies(picked);
-  }
-}
-
-// Both pickers materialize a batch up front, including videos never reached after
-// a switch or interrupted read. A camera take is discarded only on confirmation.
-function discardPickerCopies(picked: readonly { uri: string }[]) {
-  for (const { uri } of picked) {
-    discardCachedVideo(uri);
-  }
 }
 
 export function discardCachedVideo(uri: string) {

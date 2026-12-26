@@ -360,6 +360,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "The new gym map (#8961): Home's Find a gym and Gyms you run open a full-screen map of every listed gym, with board-letter pins, a panel you drag or tap between three heights, and a place card per gym with where each board's setup came from. iOS only for now: Android's map markers can't take the pin colours yet, so Android and the web keep today's gym map. Off or unresolved keeps today's gym map.",
     defaultEnabled: false,
   },
+  {
+    key: 'video-links',
+    label: 'Imported videos stay in Photos',
+    description:
+      "Import videos in a session review and in My attempts saves a link and a small picture instead of a copy. Needs a build with the new video module; older builds keep copying. Off only stops new links: videos that are linked already keep playing, and copies are never changed. A POSITIVE rollout flag: unresolved or off is today's copying.",
+    defaultEnabled: false,
+  },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
 // The literal key union (e.g. `'garmin-watch'`), preserved via the

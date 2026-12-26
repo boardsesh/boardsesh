@@ -14,6 +14,7 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
+import { ImportGateView } from './ImportGate';
 import { ReviewList } from './ReviewList';
 import { ReviewSavedView } from './ReviewSavedView';
 
@@ -141,6 +142,42 @@ function Stage({ children }: { children: React.ReactNode }) {
   );
 }
 
+function Saved({ linked }: { linked: number }) {
+  return (
+    <Stage>
+      <ReviewSavedView
+        archive={archive}
+        count={5}
+        linked={linked}
+        covers={clips.slice(0, 3)}
+        piles={piles}
+        logged={new Set()}
+        waiting={new Set()}
+        isBackedUp={false}
+        onOpen={noop}
+        onLog={noop}
+        Heading={StoryHeading}
+      />
+    </Stage>
+  );
+}
+
+function Gate({ screen, access }: { screen: 'intro' | 'limited'; access: 'unasked' | 'denied' | 'limited' }) {
+  return (
+    <ImportGateView
+      screen={screen}
+      access={access}
+      busy={false}
+      notice={null}
+      onContinue={noop}
+      onChoose={noop}
+      onPick={noop}
+      onSettings={noop}
+      onClose={noop}
+    />
+  );
+}
+
 const styles = StyleSheet.create({ stage: { flex: 1, backgroundColor: storyColors.ground } });
 
 const stories: StoryModule = {
@@ -167,22 +204,27 @@ const stories: StoryModule = {
     saved: {
       name: 'Saved',
       layout: 'fullscreen',
-      render: () => (
-        <Stage>
-          <ReviewSavedView
-            archive={archive}
-            count={5}
-            covers={clips.slice(0, 3)}
-            piles={piles}
-            logged={new Set()}
-            waiting={new Set()}
-            isBackedUp={false}
-            onOpen={noop}
-            onLog={noop}
-            Heading={StoryHeading}
-          />
-        </Stage>
-      ),
+      render: () => <Saved linked={0} />,
+    },
+    'saved-linked': {
+      name: 'Saved, and still in their photos',
+      layout: 'fullscreen',
+      render: () => <Saved linked={5} />,
+    },
+    'import-intro': {
+      name: 'Before the first import',
+      layout: 'fullscreen',
+      render: () => <Gate screen="intro" access="unasked" />,
+    },
+    'import-denied': {
+      name: 'Before the first import, with Photos off',
+      layout: 'fullscreen',
+      render: () => <Gate screen="intro" access="denied" />,
+    },
+    'import-limited': {
+      name: 'Import with access to some photos',
+      layout: 'fullscreen',
+      render: () => <Gate screen="limited" access="limited" />,
     },
   },
 };

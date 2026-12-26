@@ -267,6 +267,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
           ids: filed.map(({ id }) => id),
           // Only descriptors. The files belong to the archive.
           covers: filed.slice(0, 3),
+          linked: filed.filter(({ link }) => link !== undefined).length,
           undated: new Set(filed.filter(({ filmedMs }) => filmedMs === null).map(({ id }) => id)),
           // Half a logbook would ask for sends that are in the other half.
           book: { sends: [...sends, ...loggedHere.current], since: loading ? Infinity : since },
@@ -294,6 +295,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     busy: inbox.busy,
     error: inbox.error,
     canAdd: inbox.canAdd,
+    gate: inbox.gate,
     add: inbox.add,
     stop: () => inbox.stop(place.screen !== 'saved'),
     manual,

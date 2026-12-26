@@ -38,6 +38,7 @@ vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../ReadableColumn', () => ({ ReadableColumn: pass }));
 vi.mock('../../Text', () => ({ Text: pass }));
 vi.mock('../ImportStatus', () => ({ ImportStatus: () => null, ImportWaiting: () => null }));
+vi.mock('../ImportGate', () => ({ ImportGate: () => null }));
 vi.mock('../ReviewAngle', () => ({ ReviewAngle: () => null }));
 vi.mock('../ReviewBackdrop', () => ({ ReviewBackdrop: () => null }));
 vi.mock('../ReviewChoice', () => ({ ReviewChoice: () => <p>choice</p> }));
@@ -71,6 +72,7 @@ vi.mock('../use-video-review', () => ({
       reading: state.screen === 'play' ? reading : undefined,
       chosen: state.screen === 'choose' ? [reading] : [],
       job: null,
+      gate: { step: null },
       back: vi.fn(),
     };
   },

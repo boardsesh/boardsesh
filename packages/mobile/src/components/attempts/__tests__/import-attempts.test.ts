@@ -1,0 +1,100 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { Intake } from '../../../lib/attempts/import-job-state';
+import type { AttemptProject } from '../../../lib/attempts/types';
+import type { ImportWay } from '../import-way';
+import { importAttempts } from '../import-attempts';
+
+const phone = vi.hoisted(() => ({ open: vi.fn(), batch: vi.fn(), save: vi.fn() }));
+vi.mock('../open-intake', () => ({ openIntake: phone.open, openBatch: phone.batch }));
+vi.mock('../attempt-import', () => ({ saveTake: phone.save }));
+
+const project: AttemptProject = {
+  boardName: 'kilter',
+  layoutId: 1,
+  climbName: 'River',
+  climbUuid: 'river',
+  angle: 40,
+  isMirror: false,
+  sessionId: 'active',
+  tickUuid: null,
+};
+const target = { ...project, sessionId: null };
+const archive = {
+  key: 'me',
+  links: {},
+  current: vi.fn(),
+  importVideo: vi.fn(),
+  finishReview: vi.fn(),
+  reviewClips: vi.fn(),
+};
+const intakeOf = (patch: Partial<Pick<Intake, 'items' | 'linked' | 'copyReason'>>) => {
+  const intake = {
+    items: [],
+    parallel: 1,
+    load: vi.fn(async (index: number) => ({ uri: `copy-${index}` })),
+    onProgress: () => () => {},
+    discard: vi.fn((_uri: string) => {}),
+    release: vi.fn(),
+    ...patch,
+  };
+  return intake satisfies Intake;
+};
+const ask = async () => 'leave' as const;
+const bringIn = (way: ImportWay = { kind: 'link' }) => importAttempts(archive as never, project, { way, ask });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  archive.current.mockReturnValue(true);
+  archive.reviewClips.mockResolvedValue([]);
+});
+
+it('puts linked videos on the climb as tries, and leaves those of another climb where they are', async () => {
+  const intake = intakeOf({ linked: { landed: ['new'], repeats: ['waiting', 'filed'] } });
+  phone.open.mockResolvedValue(intake);
+  archive.reviewClips.mockResolvedValue([{ id: 'waiting' }]);
+  expect(await bringIn()).toEqual({ saved: 2, total: 2, repeats: 1, copied: 0 });
+  // A pick from before Android ended the app was not made for this climb.
+  expect(phone.open.mock.calls[0][0]).toMatchObject({ limit: 10, recovers: false });
+  const [ids, answers] = archive.finishReview.mock.calls[0];
+  expect(ids).toEqual(['new', 'waiting']);
+  expect(answers.get('new')).toEqual({ project: target, outcome: 'try' });
+  expect(phone.save).not.toHaveBeenCalled();
+  expect(intake.release).toHaveBeenCalledOnce();
+});
+
+it('copies what has no link, and says how many when nobody asked for a copy', async () => {
+  const intake = intakeOf({
+    linked: { landed: ['new'], repeats: [] },
+    items: [{}, {}, { problem: 'damaged' }],
+    copyReason: 'cloud',
+  });
+  phone.open.mockResolvedValue(intake);
+  phone.save.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Unreadable'));
+  expect(await bringIn()).toEqual({ saved: 2, total: 4, repeats: 0, copied: 1 });
+  expect(phone.save.mock.calls.map(([, on, uri]) => [on, uri])).toEqual([
+    [target, 'copy-0'],
+    [target, 'copy-1'],
+  ]);
+  expect(intake.discard.mock.calls.flat()).toEqual(['copy-0', 'copy-1']);
+  expect(intake.load).not.toHaveBeenCalledWith(2);
+});
+
+it('says nothing about copies that the climber chose', async () => {
+  phone.open.mockResolvedValue(intakeOf({ linked: { landed: [], repeats: [] }, items: [{}] }));
+  expect(await bringIn()).toMatchObject({ saved: 1, copied: 0 });
+  phone.batch.mockResolvedValue(intakeOf({ items: [{}] }));
+  expect(await bringIn({ kind: 'copy' })).toMatchObject({ saved: 1, copied: 0 });
+  // With Photos turned off they expected links.
+  expect(await bringIn({ kind: 'copy', reason: 'access' })).toMatchObject({ saved: 1, copied: 1 });
+  expect(phone.batch).toHaveBeenCalledWith(expect.any(Function), 10);
+});
+
+it('is over without a word when they go back, and lets go of the pick when it fails', async () => {
+  phone.open.mockResolvedValueOnce(null);
+  expect(await bringIn()).toBeNull();
+  const intake = intakeOf({ linked: { landed: ['new'], repeats: [] } });
+  phone.open.mockResolvedValueOnce(intake);
+  archive.finishReview.mockRejectedValueOnce(new Error('Account changed'));
+  await expect(bringIn()).rejects.toThrow('Account changed');
+  expect(intake.release).toHaveBeenCalledOnce();
+});

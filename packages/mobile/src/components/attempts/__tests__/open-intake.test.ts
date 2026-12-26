@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoIntakeProgress, VideoPick } from '../../../../modules/video-intake/src';
-import { hadNoPicker, openIntake } from '../open-intake';
+import type { ImportWay } from '../import-way';
+import { hadNoPicker, hadNoRoom, openIntake as open } from '../open-intake';
 
-const { picker, phone, native, shared, order } = vi.hoisted(() => {
+const { picker, phone, native, shared, order, library, links, ask } = vi.hoisted(() => {
   const calls: string[] = [];
   return {
     order: calls,
@@ -17,6 +18,9 @@ const { picker, phone, native, shared, order } = vi.hoisted(() => {
       pending: vi.fn(),
       addProgressListener: vi.fn(),
     },
+    library: { access: vi.fn(), extend: vi.fn(), room: vi.fn() },
+    links: { take: vi.fn(), add: vi.fn() },
+    ask: vi.fn(),
   };
 });
 vi.mock('react-native', () => ({
@@ -31,6 +35,7 @@ vi.mock('../../../../modules/video-intake/src', () => ({
     return phone.hasPicker ? native : null;
   },
 }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: library }));
 vi.mock('../../../lib/picked-videos', () => ({ markVideosPicked: () => order.push('marked') }));
 vi.mock('../../../lib/share-video/shared-video-store', () => ({
   onceSharedVideoOpens: (listener: () => void) => {
@@ -42,6 +47,8 @@ vi.mock('../../video-compare/pick-videos', () => ({ pickVideos: picker.pick }));
 vi.mock('../attempt-import', () => ({ discardCachedVideo: picker.discard }));
 
 const wanted = () => true;
+const openIntake = (key: string, isWanted: () => boolean, way: ImportWay = { kind: 'copy' }) =>
+  open({ archive: { key, links } as never, way, ask, wanted: isWanted });
 const picked: VideoPick = { job: 'job', items: [{ index: 0, bytes: 5, takenMs: 7, durationMs: 9 }, { index: 2 }] };
 
 beforeEach(() => {
@@ -178,5 +185,71 @@ describe('the picker that answers before it copies', () => {
     const failure = await openIntake('me', wanted).catch((error: unknown) => error);
     expect(hadNoPicker(failure)).toBe(true);
     expect(hadNoPicker(new Error('disk'))).toBe(false);
+  });
+});
+
+describe('videos that stay in their photos', () => {
+  beforeEach(() => {
+    library.access.mockResolvedValue('all');
+  });
+
+  const link = { kind: 'link' } as const;
+  const saved = (id: string, isRepeat = false) => ({ saved: { id, isRepeat } });
+
+  it('takes a whole trip at once, and copies nothing', async () => {
+    links.take.mockResolvedValue([
+      { index: 0, ...saved('new') },
+      { index: 2, ...saved('known', true) },
+    ]);
+    const intake = await openIntake('me', wanted, link);
+    expect(native.pick).toHaveBeenCalledWith({ owner: 'me', limit: 300 });
+    expect(intake).toMatchObject({ items: [], linked: { landed: ['new'], repeats: ['known'] } });
+    expect(intake?.copyReason).toBeUndefined();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('copies only the ones without a link, by the number they have in the pick', async () => {
+    links.take.mockResolvedValue([
+      { index: 0, ...saved('new') },
+      { index: 2, reason: 'cloud' },
+    ]);
+    const intake = await openIntake('me', wanted, link);
+    expect(intake).toMatchObject({ items: [{}], linked: { landed: ['new'], repeats: [] }, copyReason: 'cloud' });
+    await intake?.load(0);
+    expect(native.load).toHaveBeenCalledWith('job', 2);
+  });
+
+  it.each(['limited', 'all'])('offers to give access only where that can help: %s', async (access) => {
+    library.access.mockResolvedValue(access);
+    links.take.mockResolvedValue([{ index: 0, reason: 'access' }]);
+    ask.mockResolvedValue('leave');
+    expect((await openIntake('me', wanted, link))?.items).toEqual([]);
+    expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'access', count: 1, canGiveAccess: access === 'limited' });
+  });
+
+  it('lets go of the pick when it can not be saved', async () => {
+    links.take.mockRejectedValue(new Error('no'));
+    ask.mockRejectedValue(new Error('gone'));
+    native.pick.mockResolvedValue({ job: 'job', items: Array.from({ length: 51 }, (_, index) => ({ index })) });
+    await expect(openIntake('me', wanted, link)).rejects.toThrow('gone');
+    expect(native.release).toHaveBeenCalledWith('job');
+  });
+
+  it('brings in the ones they just gave us, without a picker', async () => {
+    links.add.mockResolvedValue([{ id: 'new', isRepeat: false }, null, { id: 'known', isRepeat: true }]);
+    const videos = [{ link: 'ph://one' }] as never;
+    const intake = await openIntake('me', wanted, { kind: 'chosen', videos });
+    expect(links.add).toHaveBeenCalledWith(videos);
+    expect(intake).toMatchObject({ items: [{ problem: 'damaged' }], linked: { landed: ['new'], repeats: ['known'] } });
+    expect(native.pick).not.toHaveBeenCalled();
+  });
+
+  it('knows a picker that stays closed because the phone keeps no more links', async () => {
+    const failure = Object.assign(new Error('unavailable'), { code: 'unavailable' });
+    library.room.mockResolvedValue({ used: 512, most: 512 });
+    expect(await hadNoRoom(failure)).toBe(true);
+    expect(await hadNoRoom(new Error('disk'))).toBe(false);
+    library.room.mockResolvedValue({ used: 5, most: 512 });
+    expect(await hadNoRoom(failure)).toBe(false);
   });
 });

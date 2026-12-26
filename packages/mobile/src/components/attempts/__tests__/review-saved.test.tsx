@@ -129,7 +129,7 @@ function phone(rows: Attempt[], sync?: { status: string }) {
     run: (work: () => unknown) => work(),
     catalog: { byIds },
   } as unknown as Archive;
-  const saved = { ids: rows.map(({ id }) => id), covers: [], undated: new Set<string>(), book };
+  const saved = { ids: rows.map(({ id }) => id), covers: [], linked: 0, undated: new Set<string>(), book };
   return { archive, byIds, attach, saved, onLogged: vi.fn() };
 }
 const climbs = () => screen.getAllByTestId('climb').map(({ textContent }) => textContent);
@@ -259,4 +259,15 @@ it('tells to keep the originals unless personal storage has a copy', async () =>
   render(<ReviewSaved {...phone([logged], { status: 'current' })} />);
   await screen.findByText('bulk.saved 1');
   expect(screen.queryByText('bulk.keepOriginals')).toBeNull();
+});
+
+it('says where linked videos are, and warns about copies only when there are some', async () => {
+  const some = phone([logged, attempt]);
+  const { rerender } = render(<ReviewSaved {...some} saved={{ ...some.saved, linked: 2 }} />);
+  await screen.findByText('linking.saved 2');
+  expect(screen.getByText('linking.stayingAndroid')).toBeTruthy();
+  expect(screen.queryByText('bulk.keepOriginals')).toBeNull();
+  rerender(<ReviewSaved {...some} saved={{ ...some.saved, linked: 1 }} />);
+  expect(screen.getByText('linking.stayingAndroid')).toBeTruthy();
+  expect(screen.getByText('bulk.keepOriginals')).toBeTruthy();
 });
