@@ -6,6 +6,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { canSignPlayback, signPlayback } from '../services/hosted-beta/playback-links';
+import { climbVideoLogs } from './helpers/climb-video-logs';
 import {
   climbVideoWorld,
   signedOut,
@@ -82,6 +83,7 @@ describe('a list of climb videos', () => {
       likeCount: 0,
       viewerLiked: false,
       commentCount: 0,
+      logUuid: null,
       removedReason: null,
       removedUntil: null,
       appeal: null,
@@ -149,7 +151,7 @@ describe('a list of climb videos', () => {
     expect(lengths).toEqual([50, 50, 100, 1]);
   });
 
-  it('takes one query and one for the comments, however many videos, and never asks the Worker', async () => {
+  it('takes one query and one each for the comments and the logs, however many videos, and never asks the Worker', async () => {
     await Promise.all(Array.from({ length: 12 }, () => world.addVideo(on)));
     const select = vi.spyOn(db, 'select');
     await expect(onClimb()).resolves.toHaveLength(12);
@@ -157,6 +159,12 @@ describe('a list of climb videos', () => {
     expect(select).toHaveBeenCalledTimes(3);
     await expect(onProfile()).resolves.toHaveLength(12);
     expect(select).toHaveBeenCalledTimes(6);
+    // With all of them on logs it is one more, and still nothing for each video.
+    const { addLog } = climbVideoLogs(world);
+    await db.update(videos).set({ tickUuid: await addLog(on) });
+    select.mockClear();
+    await expect(onClimb()).resolves.toMatchObject(Array.from({ length: 12 }, () => ({ logUuid: expect.any(String) })));
+    expect(select).toHaveBeenCalledTimes(4);
     expect(workerCalls).not.toHaveBeenCalled();
   });
 

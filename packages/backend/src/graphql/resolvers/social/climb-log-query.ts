@@ -68,7 +68,7 @@ export async function resolveClimbLogUuid(boardType: string, climbUuid: string):
  * Postgres runs the alias lookup once and then probes
  * `boardsesh_ticks_climb_idx` with the handful of uuids it found.
  */
-function climbUuidCondition(ticks: TicksTable, boardType: string, canonicalClimbUuid: string): SQL {
+export function climbUuidCondition(ticks: TicksTable, boardType: string, canonicalClimbUuid: string): SQL {
   if (boardType === SPRAY_BOARD_TYPE) {
     return eq(ticks.climbUuid, canonicalClimbUuid);
   }

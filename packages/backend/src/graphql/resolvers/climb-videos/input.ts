@@ -73,6 +73,17 @@ export const FittingBoardsSchema = ClimbTargetSchema.extend({
 
 export const ClimbVideoBoardSchema = z.object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid });
 
+/**
+ * As lenient, except that a uuid nobody has is still a uuid: the log it names decides who
+ * may watch, so it is never read as no log at all. Postgres refuses NULs.
+ */
+const TickUuid = z
+  .string()
+  .nullish()
+  .transform((uuid) => uuid?.replaceAll('\0', '').slice(0, 100) || null);
+
+export const ClimbVideoLogSchema = z.object({ id: ClimbVideoIdSchema, tickUuid: TickUuid });
+
 const Milliseconds = z.number().int().nonnegative();
 
 export const PostClimbVideoInputSchema = ClipSchema.extend({
@@ -82,6 +93,7 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
   muted: z.boolean(),
   coverAtMs: Milliseconds.nullish().transform((cover) => cover ?? null),
   boardUuid: BoardUuid,
+  tickUuid: TickUuid,
 })
   .refine(isKnownAngle, 'This board has no such angle')
   .refine(
@@ -161,5 +173,8 @@ export const ClimbVideoWatchesSchema = z
   .max(50, 'At most 50 at a time')
   .transform((watches) => watches.flatMap((watch) => ClimbVideoWatchSchema.safeParse(watch).data ?? []));
 
-/** What makes it the same video when the phone asks again. The board is none of that. */
-export type PostedClip = Omit<z.infer<typeof PostClimbVideoInputSchema>, 'boardUuid'>;
+type PostClimbVideoInput = z.infer<typeof PostClimbVideoInputSchema>;
+/** What makes it the same video when the phone asks again. The board and the log are none of that. */
+export type PostedClip = Omit<PostClimbVideoInput, 'boardUuid' | 'tickUuid'>;
+/** What the climber can change later. */
+export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'tickUuid'>;
