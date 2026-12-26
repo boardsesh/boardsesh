@@ -86,7 +86,9 @@ async function phone() {
       () => isCurrent,
       async () => {},
     );
-  return { db, catalog, archive: open(), reopen: open, retire: () => (isCurrent = false) };
+  const archive = open();
+  await archive.links.list.restore();
+  return { db, catalog, archive, reopen: open, retire: () => (isCurrent = false) };
 }
 type Phone = Awaited<ReturnType<typeof phone>>;
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));

@@ -10,6 +10,7 @@ import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
 import type { ClimbHeadingProps } from './ClimbHeading';
+import { FindVideos } from './FindVideos';
 import { ReviewEndings } from './ReviewEndings';
 import { ReviewGroupHeader } from './ReviewGroupHeader';
 import { ReviewRow } from './ReviewRow';
@@ -69,7 +70,7 @@ export function ReviewList({
   const { day, isToday } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(() => ({ paddingHorizontal: spacing[4], paddingBottom: bottom + spacing[4] }), [bottom]);
-  const { items, total, matched } = useMemo(() => {
+  const { items, total, matched, isLost } = useMemo(() => {
     const rows: Item[] = [];
     const times = groups.map(({ clips }) => clips[0].clip.filmedMs);
     // Today's session needs no date. Anything older does, or a climb is hard to remember.
@@ -86,7 +87,12 @@ export function ReviewList({
       );
     }
     const readings = groups.flatMap(({ clips }) => clips);
-    return { items: rows, total: readings.length, matched: readings.filter(({ project }) => project?.tickUuid).length };
+    return {
+      items: rows,
+      total: readings.length,
+      matched: readings.filter(({ project }) => project?.tickUuid).length,
+      isLost: readings.some(({ clip }) => clip.link === 'unmatched'),
+    };
   }, [day, groups, isToday]);
   const render = useCallback(
     ({ item }: ListRenderItemInfo<Item>) => {
@@ -127,6 +133,7 @@ export function ReviewList({
       ListHeaderComponent={
         <>
           <Intro matched={matched} total={total} loading={loading} />
+          {isLost ? <FindVideos archive={archive} /> : null}
           {endings && onWatchEnding ? <ReviewEndings scan={endings} open={onWatchEnding} /> : null}
         </>
       }

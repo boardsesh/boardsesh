@@ -19,6 +19,7 @@ const phone = vi.hoisted(() => ({
   unfollow: vi.fn(),
   stop: vi.fn(),
   wake: vi.fn(),
+  list: { changed: vi.fn(), save: vi.fn() },
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
@@ -54,7 +55,7 @@ beforeEach(() => {
     const archive = {
       current,
       close: phone.close,
-      links: { wake: phone.wake },
+      links: { wake: phone.wake, list: phone.list },
       sync: null as null | { foreground: typeof phone.foreground; stop: typeof phone.stop; start: typeof phone.start },
       enablePersonalStorage() {
         archive.sync = { foreground: phone.foreground, stop: phone.stop, start: phone.start };

@@ -45,6 +45,9 @@ describe('a send that stays in their own photos', () => {
     expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
     tap('Review send for beta');
     await act(async () => asked[1].fails('offline'));
+    expect(screen.getByText(/Connect to get it/)).toBeTruthy();
+    tap('Review send for beta');
+    await act(async () => asked[2].fails('unreadable'));
     expect(screen.getByText(/Couldn’t open this send/)).toBeTruthy();
     expect(phone.editor).not.toHaveBeenCalled();
   });

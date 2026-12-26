@@ -10,6 +10,10 @@ const confirm = vi.hoisted(() => vi.fn());
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('../../../../lib/attempts/copies', () => ({}));
+vi.mock('../../../attempts/use-photo-access', () => {
+  const access = { access: 'all', refresh: async () => 'all' };
+  return { usePhotoAccess: () => access };
+});
 vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => confirm }));
 vi.mock('../../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,

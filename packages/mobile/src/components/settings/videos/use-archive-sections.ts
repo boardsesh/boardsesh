@@ -5,6 +5,7 @@ import { useArchive, useArchiveRevision, type Archive } from '../../../lib/attem
 import type { ProjectUsage } from '../../../lib/attempts/types';
 import { formatStorageSize } from '../../../lib/format-storage-size';
 import { openReview, useReviewSummary } from '../../attempts/open-review';
+import { useFindVideos } from '../../attempts/use-find-videos';
 import { openAttempts } from '../../attempts/open-attempts';
 import type { MoreSection, MoreRow } from '../../MoreForm.types';
 
@@ -17,6 +18,7 @@ export function useArchiveSections(): MoreSection[] {
   const inbox = useReviewSummary(archive);
   const [usage, setUsage] = useState<{ archive: Archive; projects: ProjectUsage[] | null }>();
   const [listed, setListed] = useState(20);
+  const lost = useFindVideos(archive);
   useEffect(() => {
     if (!archive) {
       return;
@@ -88,7 +90,15 @@ export function useArchiveSections(): MoreSection[] {
         },
       ]
     : [];
+  const find: MoreRow[] = [];
+  if (lost.count) {
+    find.push({ kind: 'info', key: 'lost', label: lost.title, body: lost.detail });
+    if (lost.action) {
+      find.push({ kind: 'button', key: 'find', label: lost.action, loading: lost.busy, onPress: lost.find });
+    }
+  }
   const sections: MoreSection[] = [
+    ...(find.length ? [{ key: 'find', rows: find }] : []),
     {
       key: 'archive',
       title: t('attempts.title'),

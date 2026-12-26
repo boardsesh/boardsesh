@@ -23,6 +23,9 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
+import { linkedProblem } from '../attempts/linked-problem';
+import { useMayFetch } from '../attempts/use-may-fetch';
+import { usePhotoAccess } from '../attempts/use-photo-access';
 import { Text } from '../Text';
 import { opensUpTo } from '../climb-videos/who-watches';
 import { SendCard } from './SendCard';
@@ -45,6 +48,10 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const generation = useAuthGeneration();
   const focused = useIsFocused();
   const confirm = useConfirm();
+  const mayFetch = useMayFetch();
+  const { access: photoAccess } = usePhotoAccess();
+  const access = useRef(photoAccess);
+  access.current = photoAccess;
   const { rulesAccepted, ask, sheet } = useVideoRules();
   const [approved, setApproved] = useState<ApprovedSend[]>([]);
   const [receipts, setReceipts] = useState<QueuedSend[]>([]);
@@ -65,7 +72,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const audiences = useShortAudience();
   // What waits for a new answer about its log keeps none of the others back.
   const ready = selected.filter(({ attempt }) => !logs.get(attempt.id)?.needsReview);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const flight = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const visible = useRef(false);
@@ -153,21 +160,24 @@ export function SendBatch({ archive, clips, onClose }: Props) {
       if (!canStart()) {
         return;
       }
-      setFailed(false);
+      setFailed(null);
       const uri = archive.uri(attempt.id);
       if (uri) {
         edit(sendDraft(archive, attempt, uri), attempt, chosen, queued);
         return;
       }
       if (!attempt.link) {
-        setFailed(true);
+        setFailed(t('archivePublish.failed'));
         return;
       }
       // The post is a file of its own, and stays when its video left their photos or became another one.
       const showPosted = (posted: QueuedSend) =>
         edit(sendDraft(archive, posted.attempt, ''), posted.attempt, undefined, posted);
-      const send = openLinkedSend(archive, attempt, (fraction) =>
-        setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+      const send = openLinkedSend(
+        archive,
+        attempt,
+        (fraction) => setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+        mayFetch,
       );
       getting.current = send;
       const done = () => {
@@ -195,12 +205,16 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           if (queued && !wasCancelled(failure) && current() && visible.current) {
             showPosted(queued);
           } else {
-            setFailed(!wasCancelled(failure));
+            setFailed(
+              wasCancelled(failure)
+                ? null
+                : (linkedProblem(failure, t, access.current, attempt) ?? t('archivePublish.failed')),
+            );
           }
         },
       );
     },
-    [archive, canStart, current, edit],
+    [archive, canStart, current, edit, mayFetch, t],
   );
 
   /** Nobody gets to watch whom the question didn't name. That video waits for the next one. */
@@ -217,7 +231,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     }
     const controller = new AbortController();
     flight.current = controller;
-    setFailed(false);
+    setFailed(null);
     setRunning(true);
     try {
       const latest = await askAgain(controller.signal);
@@ -259,6 +273,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         selected: asked,
         generation,
         signal: controller.signal,
+        mayFetch,
         isLogGood,
         onLogSaved: (id, on) =>
           setApproved((before) =>
@@ -283,7 +298,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
       });
     } catch {
       if (current() && !controller.signal.aborted) {
-        setFailed(true);
+        setFailed(t('archivePublish.failed'));
       }
     } finally {
       flight.current = null;
@@ -359,7 +374,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         ) : null}
         {failed ? (
           <Text color={colors.error} variant="footnote">
-            {t('archivePublish.failed')}
+            {failed}
           </Text>
         ) : null}
         {cloud ? <FromCloud {...cloud} color={colors.label} /> : null}

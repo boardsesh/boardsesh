@@ -12,7 +12,12 @@ const edited = (editedAtMs: number) => ({ ...attempt, version: versionText({ edi
 const latest = vi.fn<() => Promise<Attempt | undefined>>();
 let openings: ReturnType<typeof fakeOpenings>;
 const open = () =>
-  openLinkedSend({ openVideo: openings.openVideo, links: { latest } } as unknown as Archive, attempt, () => {});
+  openLinkedSend(
+    { openVideo: openings.openVideo, links: { latest } } as unknown as Archive,
+    attempt,
+    () => {},
+    async () => true,
+  );
 beforeEach(() => {
   openings = fakeOpenings();
   latest.mockReset().mockResolvedValue(attempt);

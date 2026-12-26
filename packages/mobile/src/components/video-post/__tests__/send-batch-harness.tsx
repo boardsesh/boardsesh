@@ -79,6 +79,14 @@ vi.mock('../../attempts/FromCloud', () => ({
     <button onClick={stop}>iCloud {fraction}</button>
   ),
 }));
+vi.mock('../../attempts/use-photo-access', () => {
+  const access = { access: 'all', refresh: async () => 'all' };
+  return { usePhotoAccess: () => access };
+});
+vi.mock('../../attempts/use-may-fetch', () => {
+  const mayFetch = async () => true;
+  return { useMayFetch: () => mayFetch };
+});
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
