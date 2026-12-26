@@ -18,6 +18,7 @@ import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
 import type { StoryModule } from '../../dev/stories/types';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { useTheme } from '../../providers/theme-provider';
+import { useSocialWords } from '../comments/use-social-words';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { LogbookChipRow } from './LogbookChipRow';
 import { LogbookDayDividerView, LogbookWallSubDivider } from './LogbookDayDividerView';
@@ -43,13 +44,24 @@ const VIDEOS_BY_LOG: Partial<Record<string, LogVideos>> = {
   'story-ascent-2': LOG_VIDEOS.privatePile,
 };
 const NO_VIDEOS: typeof VIDEOS_BY_LOG = {};
+/** Likes and comments: both, one of them, and numbers that take room next to a picture. */
+const SOCIAL_BY_LOG: Partial<Record<string, readonly [likes: number, comments: number]>> = {
+  'story-ascent-0': [2, 1],
+  'story-ascent-1': [1, 0],
+  'story-ascent-2': [1284, 316],
+  'story-ascent-4': [0, 3],
+};
+const NO_SOCIAL: typeof SOCIAL_BY_LOG = {};
+const NOTHING_SAID = [0, 0] as const;
 
 function LogbookStory({
   state = 'ready',
   videosByLog = NO_VIDEOS,
+  socialByLog = NO_SOCIAL,
 }: {
   state?: 'ready' | 'loading' | 'empty' | 'error' | 'offline';
   videosByLog?: typeof VIDEOS_BY_LOG;
+  socialByLog?: typeof SOCIAL_BY_LOG;
 }) {
   const fixture = useStoryBoardFixture();
   const ascents = useMemo(() => buildStoryAscents(fixture), [fixture]);
@@ -59,6 +71,7 @@ function LogbookStory({
   const bottomInset = useStoryBottomInset();
   const { fontScale } = useWindowDimensions();
   const rowVideosOf = useStoryRowVideos();
+  const socialWords = useSocialWords();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [filters, setFilters] = useState<LogbookFilterState>(() => ({
     ...DEFAULT_LOGBOOK_FILTERS,
@@ -108,10 +121,11 @@ function LogbookStory({
           fontScale={fontScale}
           showBoardInMeta={!item.wallCovered}
           rowVideos={rowVideosOf(videosByLog[item.item.uuid])}
+          social={socialWords(...(socialByLog[item.item.uuid] ?? NOTHING_SAID))}
         />
       );
     },
-    [fontScale, rowVideosOf, videosByLog],
+    [fontScale, rowVideosOf, videosByLog, socialWords, socialByLog],
   );
   const controls = (
     <LogbookChipRow
@@ -197,6 +211,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'profile',
       render: () => <LogbookStory videosByLog={VIDEOS_BY_LOG} />,
+    },
+    social: {
+      name: 'Logs with likes, comments and videos',
+      layout: 'fullscreen',
+      tab: 'profile',
+      render: () => <LogbookStory videosByLog={VIDEOS_BY_LOG} socialByLog={SOCIAL_BY_LOG} />,
     },
     empty: {
       name: 'No ascents yet',

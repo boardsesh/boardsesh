@@ -17,12 +17,15 @@ export function StoryLogbookSessionRow({
   groupTries,
   bookmark,
   videos,
+  social = null,
 }: {
   ascent: AscentFeedItem;
   groupTries?: number;
   bookmark?: ReactNode;
   /** The videos on this log. */
   videos?: LogVideos;
+  /** "2 likes · 1 comment". */
+  social?: string | null;
 }) {
   const { t } = useTranslation('you');
   const climb = useMemo(
@@ -31,7 +34,7 @@ export function StoryLogbookSessionRow({
   );
   const boardConfig = renderBoardToPlaylistConfig(ascent.boardType, ascent.layoutId, ascent.renderBoard);
   const attempts = logbookAttemptsText(ascent.status, ascent.attemptCount, groupTries, t);
-  const detailParts = [attempts.label, ascent.comment.trim() || null].filter((part): part is string => !!part);
+  const detailParts = [attempts.label, social, ascent.comment.trim() || null].filter((part): part is string => !!part);
   const wrap = (children: ReactNode, style: StyleProp<ViewStyle>) =>
     bookmark ? (
       <RowWithBookmark bookmark={bookmark}>
