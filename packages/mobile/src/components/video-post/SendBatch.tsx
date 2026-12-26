@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { coverTime } from '@boardsesh/video-edit';
 import { AppState, BackHandler, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
@@ -8,28 +7,23 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import {
-  eligibleSend,
-  queueSends,
-  sameSend,
-  type ApprovedSend,
-  type QueuedSend,
-} from '../../lib/video-post/send-batch';
+import { queueSends, type ApprovedSend, type QueuedSend } from '../../lib/video-post/send-batch';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
-import { useAllVideoPosts } from '../../lib/video-post/use-video-posts';
+import { useSendBatch } from '../../lib/video-post/use-send-batch';
 import { useConfirm } from '../../providers/dialog-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { Text } from '../Text';
-import { AttemptStill } from '../attempts/AttemptStill';
+import { SendCard } from './SendCard';
 import { storyColors as colors } from '../story-player/story-palette';
-import { formatMoment } from '../video-compare/format-clock';
 import { openPostVideo } from './open-post-video';
 import { sendDraft } from './send-draft';
 import { useVideoRules } from './use-video-rules';
 
 type Props = { archive: Archive; clips: readonly Attempt[]; onClose: () => void };
+
+const keyOf = (clip: Attempt) => clip.id;
 
 /** Each edit is approved in the regular video editor. Nothing leaves until Post is confirmed. */
 export function SendBatch({ archive, clips, onClose }: Props) {
@@ -44,7 +38,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const [receipts, setReceipts] = useState<QueuedSend[]>([]);
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [running, setRunning] = useState(false);
-  const posts = useAllVideoPosts(receipts.length > 0);
+  const { rows, selected, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
   const [failed, setFailed] = useState(false);
   const flight = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -70,17 +64,11 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     };
   }, [focused, generation, archive, rulesAccepted]);
 
-  const current = () => mounted.current && archive.current();
-  const canStart = () => current() && visible.current && AppState.currentState === 'active' && !flight.current;
-  const rows = clips.filter((clip) => eligibleSend(clip) || receipts.some((r) => sameSend(r.attempt, clip)));
-  const selected = approved.filter(({ attempt }) => rows.some((row) => eligibleSend(row) && sameSend(attempt, row)));
-  // A retry can change the queue ID, but it keeps the same independent copy.
-  const liveReceipts = receipts.flatMap((receipt) => {
-    const live = posts.find(
-      (post) => post.id === receipt.postId || (receipt.queueUri && post.uri === receipt.queueUri),
-    );
-    return live ? [{ ...receipt, postId: live.id }] : [];
-  });
+  const current = useCallback(() => mounted.current && archive.current(), [archive]);
+  const canStart = useCallback(
+    () => current() && visible.current && AppState.currentState === 'active' && !flight.current,
+    [current],
+  );
   const { requestClose } = useUnsavedSheetGuard({
     visible: focused,
     dirty: selected.length > 0,
@@ -99,38 +87,41 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     });
     return () => back.remove();
   }, [focused, requestClose]);
-  const review = (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => {
-    if (!canStart()) {
-      return;
-    }
-    const uri = archive.uri(attempt.id);
-    if (!uri) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    const draft = sendDraft(archive, attempt, uri);
-    const source = draft.archive;
-    source.current = current;
-    source.edit = queued?.edit ?? chosen?.edit ?? source.edit;
-    source.batch = queued
-      ? { kind: 'queued', id: queued.postId }
-      : {
-          kind: 'select',
-          revisiting: !!chosen,
-          add: (edit) => {
-            if (!current() || flight.current) {
-              return;
-            }
-            setApproved((before) => [
-              ...before.filter((item) => sendSlot(item.attempt) !== sendSlot(attempt)),
-              { attempt, edit },
-            ]);
-            setSkipped((before) => new Set([...before].filter((id) => id !== attempt.id)));
-          },
-        };
-    openPostVideo(draft);
-  };
+  const review = useCallback(
+    (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => {
+      if (!canStart()) {
+        return;
+      }
+      const uri = archive.uri(attempt.id);
+      if (!uri) {
+        setFailed(true);
+        return;
+      }
+      setFailed(false);
+      const draft = sendDraft(archive, attempt, uri);
+      const source = draft.archive;
+      source.current = current;
+      source.edit = queued?.edit ?? chosen?.edit ?? source.edit;
+      source.batch = queued
+        ? { kind: 'queued', id: queued.postId }
+        : {
+            kind: 'select',
+            revisiting: !!chosen,
+            add: (edit) => {
+              if (!current() || flight.current) {
+                return;
+              }
+              setApproved((before) => [
+                ...before.filter((item) => sendSlot(item.attempt) !== sendSlot(attempt)),
+                { attempt, edit },
+              ]);
+              setSkipped((before) => new Set([...before].filter((id) => id !== attempt.id)));
+            },
+          };
+      openPostVideo(draft);
+    },
+    [archive, canStart, current],
+  );
 
   const post = async () => {
     if (!canStart() || !rulesAccepted || !selected.length) {
@@ -184,82 +175,35 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     latestPost.current = post;
   });
 
-  function renderRow({ item }: { item: Attempt }) {
-    const chosen = selected.find(({ attempt }) => attempt.id === item.id);
-    const receipt = receipts.find(({ attempt }) => sameSend(attempt, item));
-    const queued = liveReceipts.find(({ attempt }) => sameSend(attempt, item));
-    const edit = receipt?.edit ?? chosen?.edit;
-    const occupied = [...selected, ...liveReceipts].some(
-      ({ attempt }) => sendSlot(attempt) === sendSlot(item) && attempt.id !== item.id,
-    );
-    const trim = edit && [formatMoment(edit.trim.startMs / 1000), formatMoment(edit.trim.endMs / 1000)].join(' – ');
-    const title = [item.climbName, item.boardName, item.angle + '°', item.isMirror && t('attempts.mirror')]
-      .filter(Boolean)
-      .join(' · ');
-    return (
-      <View style={styles.card}>
-        <View style={styles.row}>
-          <AttemptStill
-            archive={archive}
-            attempt={edit ? { ...item, coverMs: coverTime(edit) } : item}
-            style={styles.poster}
-          />
-          <View style={styles.words}>
-            <Text variant="headline" color={colors.label}>
-              {title}
-            </Text>
-            <Text variant="footnote" color={colors.secondaryLabel}>
-              {t('sendBatch.take', { number: item.attemptNumber })}
-            </Text>
-            {edit ? (
-              <Text variant="footnote" color={colors.label}>
-                {trim} · {edit.muted ? t('post.soundOff') : t('post.soundOn')}
-              </Text>
-            ) : null}
-            {skipped.has(item.id) ? (
-              <Text variant="footnote" color={colors.error}>
-                {t('sendBatch.skipped')}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        {receipt && !queued ? (
-          <Text variant="footnote" color={colors.secondaryLabel}>
-            {t('sendBatch.noLongerQueued')}
-          </Text>
-        ) : null}
-        {occupied ? (
-          <Text variant="footnote" color={colors.secondaryLabel}>
-            {t('sendBatch.occupied')}
-          </Text>
-        ) : (
-          <>
-            <Button
-              disabled={running || (!!receipt && !queued)}
-              variant="tonal"
-              title={queued ? t('sendBatch.queued') : t('archivePublish.review')}
-              onPress={() => review(item, chosen, queued)}
-              ignoreContainerSafeArea
-            />
-            {chosen ? (
-              <Button
-                disabled={running}
-                title={t('sendBatch.remove')}
-                variant="text"
-                onPress={() => setApproved((before) => before.filter((row) => row.attempt.id !== item.id))}
-                ignoreContainerSafeArea
-              />
-            ) : null}
-          </>
-        )}
-      </View>
-    );
-  }
+  const remove = useCallback((id: string) => {
+    setApproved((before) => before.filter((row) => row.attempt.id !== id));
+  }, []);
+  const renderRow = useCallback(
+    ({ item }: { item: Attempt }) => {
+      const receipt = posted.get(item.id);
+      return (
+        <SendCard
+          {...item}
+          archive={archive}
+          chosen={chosen.get(item.id)}
+          receipt={receipt}
+          queued={receipt && live.get(item.id)}
+          occupied={occupied(item)}
+          skipped={skipped.has(item.id)}
+          running={running}
+          review={review}
+          remove={remove}
+        />
+      );
+    },
+    [archive, chosen, posted, live, occupied, skipped, running, review, remove],
+  );
+
   return (
     <>
       <FlatList
         data={rows}
-        keyExtractor={(clip) => clip.id}
+        keyExtractor={keyOf}
         renderItem={renderRow}
         contentContainerStyle={[styles.list, { paddingBottom: bottom + spacing[4] }]}
         ListHeaderComponent={
@@ -281,9 +225,9 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         }
       />
       <View style={[styles.footer, { paddingBottom: bottom + spacing[2] }]}>
-        {liveReceipts.length || skipped.size ? (
+        {live.size || skipped.size ? (
           <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
-            {t('sendBatch.summary', { queued: liveReceipts.length, skipped: skipped.size })}
+            {t('sendBatch.summary', { queued: live.size, skipped: skipped.size })}
           </Text>
         ) : null}
         {failed ? (
@@ -314,10 +258,6 @@ export function SendBatch({ archive, clips, onClose }: Props) {
 
 const styles = StyleSheet.create({
   list: { padding: spacing[4], gap: spacing[3] },
-  card: { padding: spacing[3], gap: spacing[2], borderRadius: borderRadius.xl, backgroundColor: colors.card },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  words: { flex: 1, gap: spacing[1] },
-  poster: { width: 48, height: 68, borderRadius: borderRadius.md },
   footer: { paddingHorizontal: spacing[4], paddingTop: spacing[2], gap: spacing[2] },
   group: { gap: spacing[2] },
 });

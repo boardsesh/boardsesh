@@ -20,18 +20,24 @@ const phone = vi.hoisted(() => ({
   queue: vi.fn<typeof queueSends>(),
   confirm: vi.fn<() => Promise<boolean>>(),
   ask: vi.fn<(done: () => void) => void>(),
-  posts: [] as { id: string; uri: string }[],
+  posts: [] as { id: string; uri: string; percent?: number }[],
+  notify: new Set<() => void>(),
+  still: vi.fn<(id: string) => void>(),
+  list: vi.fn<(data: Attempt[], renderItem: List['renderItem']) => void>(),
 }));
 vi.mock('react-native', async () => ({
   ...(await import('./fake-native')).reactNative,
-  FlatList: ({ data, ListHeaderComponent, renderItem }: List) => (
-    <>
-      {ListHeaderComponent}
-      {data.map((item) => (
-        <Fragment key={item.id}>{renderItem({ item })}</Fragment>
-      ))}
-    </>
-  ),
+  FlatList: ({ data, ListHeaderComponent, renderItem }: List) => {
+    phone.list(data, renderItem);
+    return (
+      <>
+        {ListHeaderComponent}
+        {data.map((item) => (
+          <Fragment key={item.id}>{renderItem({ item })}</Fragment>
+        ))}
+      </>
+    );
+  },
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused }));
@@ -45,11 +51,14 @@ vi.mock('../../Button', () => ({
   ),
 }));
 vi.mock('../../attempts/AttemptStill', () => ({
-  AttemptStill: ({ attempt }: { attempt: Attempt }) => (
-    <span>
-      {attempt.id} cover {attempt.coverMs}
-    </span>
-  ),
+  AttemptStill: ({ attempt }: { attempt: Attempt }) => {
+    phone.still(attempt.id);
+    return (
+      <span>
+        {attempt.id} cover {attempt.coverMs}
+      </span>
+    );
+  },
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
@@ -63,7 +72,15 @@ vi.mock('../open-post-video', () => ({ openPostVideo: phone.editor }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ rulesAccepted: phone.accepted, ask: phone.ask }) }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({ useAllVideoPosts: () => phone.posts }));
 vi.mock('../../../lib/video-post/phone-copy', () => ({}));
-vi.mock('../../../lib/video-post/video-posts', () => ({}));
+vi.mock('../../../lib/video-post/video-posts', () => ({
+  videoPosts: {
+    subscribe: (callback: () => void) => {
+      phone.notify.add(callback);
+      return () => phone.notify.delete(callback);
+    },
+  },
+  postViews: { all: () => phone.posts },
+}));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({}));
 vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/video-post/send-batch')>()),
@@ -202,6 +219,42 @@ describe('sharing saved videos', () => {
     await act(async () => answer.resolve(true));
     expect(phone.queue).not.toHaveBeenCalled();
   });
+  it('keeps all cards still on progress and updates only the retried send on a new queue ID', async () => {
+    const page = open();
+    select();
+    phone.posts = [{ id: 'initial', uri: 'kept', percent: 10 }];
+    phone.queue.mockImplementationOnce(async ({ selected, onQueued }) =>
+      onQueued({ ...selected[0], postId: 'initial', queueUri: 'kept' }),
+    );
+    await act(async () => tap('Post selected (1)'));
+    const [rows, renderItem] = phone.list.mock.lastCall!;
+    phone.still.mockClear();
+    phone.list.mockClear();
+    const update = (id: string, percent: number) => {
+      phone.posts = [
+        { id, uri: 'kept', percent },
+        { id: 'unrelated', uri: 'other' },
+      ];
+      act(() => phone.notify.forEach((listener) => listener()));
+    };
+    update('initial', 75);
+    expect(phone.list).not.toHaveBeenCalled();
+    page.rerender(<Saved />);
+    expect(phone.list.mock.lastCall?.[0]).toBe(rows);
+    expect(phone.list.mock.lastCall?.[1]).toBe(renderItem);
+    page.rerender(<Saved clips={list.map((item) => ({ ...item }))} />);
+    expect(phone.still).not.toHaveBeenCalled();
+    page.rerender(
+      <Saved clips={list.map((item) => ({ ...item, postId: item.id === 'a' ? 'initial' : item.postId }))} />,
+    );
+    expect(phone.still.mock.calls).toEqual([['a']]);
+    phone.still.mockClear();
+    update('retry', 0);
+    expect(phone.still.mock.calls).toEqual([['a']]);
+    tap('View post and sharing options');
+    expect(phone.editor.mock.lastCall?.[0].archive?.batch).toEqual({ kind: 'queued', id: 'retry' });
+  });
+
   it('shows the current post on retry and no stale sharing action after removal', async () => {
     const page = open();
     select();
@@ -219,7 +272,7 @@ describe('sharing saved videos', () => {
     expect(source?.batch).toEqual({ kind: 'queued', id: 'retry' });
     expect(source?.edit.trim).toEqual({ startMs: 2000, endMs: 10000 });
     phone.posts = [];
-    page.rerender(<Saved />);
+    act(() => phone.notify.forEach((listener) => listener()));
     expect(screen.queryByText('View post and sharing options')).toBeNull();
     expect(screen.getByText(/left the queue/)).toBeTruthy();
     expect(screen.queryByText(/Queued 1/)).toBeNull();
