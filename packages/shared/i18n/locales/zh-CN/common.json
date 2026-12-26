@@ -625,7 +625,7 @@
           "footer": "列表空间足够时显示双列，例如横屏 iPad。"
         },
         "gradesTitle": "难度",
-        "previewFooter": "示例。有完攀、收藏和标签的线路会显示这些信息。",
+        "previewFooter": "示例。有完攀、“稍后攀爬”书签和标签的线路会显示这些信息。",
         "gradeFooter": "在设置 → 线路与难度中，选择放大显示的难度。",
         "personalFooter": "个人标记和线路清单需要登录，联网时加载。",
         "presetsLabel": "快速设置",

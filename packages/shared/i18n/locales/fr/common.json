@@ -625,7 +625,7 @@
           "footer": "Les deux colonnes s'affichent quand la liste a assez de place, comme sur un iPad à l'horizontale."
         },
         "gradesTitle": "Cotations",
-        "previewFooter": "Exemple. Les croix, favoris et étiquettes apparaissent sur les blocs qui en ont.",
+        "previewFooter": "Exemple. Les croix, le signet « À grimper plus tard » et les étiquettes apparaissent sur les blocs qui en ont.",
         "gradeFooter": "Choisis la cotation principale dans Réglages → Blocs et cotations.",
         "personalFooter": "Les marques personnelles et listes nécessitent une connexion au compte et se chargent en ligne.",
         "presetsLabel": "Réglage rapide",

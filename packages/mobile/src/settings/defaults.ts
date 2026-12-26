@@ -77,6 +77,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   discoverScopesV1: null,
   playlistSearchRecentsV1: null,
   playlistSortsV1: null,
+  likedListSortMigrated: false,
   supportAsksShown: true,
   supportCardV1: null,
   locationAskSnoozedUntil: null,

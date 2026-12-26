@@ -139,7 +139,7 @@ Climb later is a smart list, on the same screen as Liked Climbs and Projects. A 
 
 A link opens the reader's own list, whoever sent it. Signed out it asks to sign in, and on a server without Climb later it says there is no such list.
 
-**Order and filters.** "Recently saved" first, every board, with the sorts, filters and "Fits my board" chip of the other lists. The filter sheet leaves Climb later out of Collection here, because every climb on the list passes it.
+**Order and filters.** "Recently saved" first, every board, with the sorts, filters and "Fits my board" chip of the other lists. The filter sheet leaves Climb later out of Collection here, because every climb on the list passes it. A sort the climber had picked on the old liked list is copied here once, at the first launch (`migrateLikedListSort` in `settings/migrations.ts`); one already picked on Climb later wins.
 
 **Sent climbs stay in their place.** The row says "Sent" with a check, and a send changes nothing else about it. The mark is on the text, not on the board art, and a screen reader reads the word. The counts on Discover's tile and in the Climbs ⋯ include sent climbs, because they are the number of rows the list opens with. Home shows the last three that are not sent, and nothing when every climb is.
 
