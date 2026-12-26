@@ -244,13 +244,17 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
     const awayBefore = timesAway;
     const checked = await lookAtVideo(uri, nowMs());
     if (typeof checked === 'string') {
-      if (checked === 'empty' || doubtful.has(index)) {
+      if (checked === 'empty') {
         return 'damaged';
       }
-      // A phone that was put away gives up on a good video as well.
-      if (timesAway === awayBefore) {
-        doubtful.add(index);
+      // A phone that was put away gives up on a good video as well, so that failure never counts.
+      if (timesAway !== awayBefore) {
+        return 'unreadable';
       }
+      if (doubtful.has(index)) {
+        return 'damaged';
+      }
+      doubtful.add(index);
       return 'unreadable';
     }
     if (!wanted()) {
