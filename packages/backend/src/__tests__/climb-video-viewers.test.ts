@@ -1,16 +1,18 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
-import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
 import { db } from '../db/client';
-import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
-import { climbVideoWorld, signedOut, switchVideosOn, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
+import {
+  climbVideoSight,
+  everybody,
+  onlyListed,
+  watchedBy,
+  type Person,
+  type Sight,
+} from './helpers/climb-video-sight';
+import { climbVideoWorld, switchVideosOn, type ClimbVideoWorld } from './helpers/climb-video-world';
 
 const videos = schema.hostedBetaVideos;
-type Target = { boardName: string; climbUuid: string };
-type Person = keyof ClimbVideoWorld['people'] | 'signedOut';
-/** `listed` is only for the climber's own: it is there to delete, with nothing to watch. */
-type Sight = 'watch' | 'listed' | 'nothing';
 let world: ClimbVideoWorld;
 
 const setPrivate = (isPrivate: boolean) =>
@@ -21,51 +23,10 @@ const setPrivate = (isPrivate: boolean) =>
 const setAudience = (entityId: string, audience: 'followers' | 'only_me') =>
   db.insert(schema.contentPrivacy).values({ entityType: 'beta', entityId, ownerId: world.people.owner, audience });
 
-function sightOf(list: ClimbVideo[], id: string): Sight {
-  const video = list.find((candidate) => candidate.id === id);
-  if (!video) {
-    return 'nothing';
-  }
-  return video.posterUrl ? 'watch' : 'listed';
-}
-
-/** What one person sees of a video: on the climb, on the climber's profile, and with its id in hand, in three ways. */
-async function look(person: Person, id: string, { boardName, climbUuid }: Target, userId: string = world.people.owner) {
-  const ctx = person === 'signedOut' ? signedOut() : viewer(world.people[person]);
-  const fits = (hlsUrl: string) => (hlsUrl.includes(id) ? 'watch' : 'wrong video');
-  const link = await climbVideoQueries.climbVideoPlayback(null, { id }, ctx).then(
-    ({ hlsUrl }) => fits(hlsUrl),
-    (error: unknown) => {
-      expect(error).toMatchObject({ message: 'Video unavailable', extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } });
-      return 'nothing';
-    },
-  );
-  const [linked] = await climbVideoQueries.climbVideoPlaybacks(null, { ids: [id] }, ctx);
-  const single = await climbVideoQueries.climbVideo(null, { id }, ctx);
-  return {
-    single: single ? sightOf([single], id) : 'nothing',
-    batch: linked ? fits(linked.playback.hlsUrl) : 'nothing',
-    climb: sightOf(await climbVideoQueries.climbVideos(null, { boardName, climbUuid }, ctx), id),
-    profile: sightOf(await climbVideoQueries.userVideos(null, { userId }, ctx), id),
-    link,
-  };
-}
-
-const everybody: Person[] = ['signedOut', 'stranger', 'pending', 'follower', 'member', 'insider', 'setter', 'owner'];
-async function expectSight(id: string, on: Target, expected: Partial<Record<Person, Sight>>) {
-  const seen: Partial<Record<Person, unknown>> = {};
-  const wanted: Partial<Record<Person, unknown>> = {};
-  for (const person of everybody) {
-    const sight = expected[person] ?? 'nothing';
-    seen[person] = await look(person, id, on);
-    const link = sight === 'watch' ? 'watch' : 'nothing';
-    wanted[person] = { climb: sight, profile: sight, single: sight, link, batch: link };
-  }
-  expect(seen).toEqual(wanted);
-}
-const watchedBy = (...people: Person[]): Partial<Record<Person, Sight>> =>
-  Object.fromEntries(people.map((person) => [person, 'watch']));
-const onlyListed = { owner: 'listed' } as const;
+const look = (...asked: Parameters<ReturnType<typeof climbVideoSight>['look']>) =>
+  climbVideoSight(world).look(...asked);
+const expectSight = (...asked: Parameters<ReturnType<typeof climbVideoSight>['expectSight']>) =>
+  climbVideoSight(world).expectSight(...asked);
 
 beforeEach(async () => {
   await db.delete(videos);

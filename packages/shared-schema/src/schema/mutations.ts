@@ -372,9 +372,9 @@ export const mutationsTypeDefs = /* GraphQL */ `
     saveTick(input: SaveTickInput!): Tick!
 
     """
-    Delete a tick (climb attempt record). Only the owner can delete.
+    Delete a tick. Only the owner can. Its climb videos stay up unless withVideos is true: tell the climber first.
     """
-    deleteTick(uuid: ID!): Boolean!
+    deleteTick(uuid: ID!, withVideos: Boolean): Boolean!
 
     """
     Update an existing tick. Only the owner can update their own ticks.

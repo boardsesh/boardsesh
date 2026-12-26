@@ -17,6 +17,8 @@ const refusals = {
   CLIMB_VIDEO_POSTING_STOPPED: "You can't post videos any more",
   /** They can't watch right now, and comments go with that. */
   CLIMB_VIDEO_COMMENTS_OFF: "You can't comment on videos right now",
+  /** Not theirs, not of the climb of the video, or not here yet. */
+  CLIMB_VIDEO_LOG: 'Pick one of your own logs of this climb',
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */
