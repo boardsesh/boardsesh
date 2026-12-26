@@ -42,10 +42,28 @@ const BACK_ROOM = 64;
 /** The buttons end 16 pt from the edge, in glass that is up to 6 pt wider on both sides, and the name keeps 8 pt off it. */
 const buttonsRoomOf = (count: number) => (count === 0 ? BACK_ROOM : count * BUTTON + 16 + 12 + 8);
 
-function layOutName(screen: number, count: number, textWidth: number) {
-  const { container, unmount } = render(
-    <PlaylistCollapsedHeaderBar name="Name" topInset={62} height={114} buttonsWidth={count * BUTTON} fadeStyle={{}} />,
-  );
+const barWith = (buttonsWidth: number) => (
+  <PlaylistCollapsedHeaderBar name="Name" topInset={62} height={114} buttonsWidth={buttonsWidth} fadeStyle={{}} />
+);
+const styleOf = (element: Element) => JSON.parse(element.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
+
+/**
+ * Lays the bar out as the app does: drawn before the buttons are measured, and
+ * then given their width. React Native's Fabric renderer keeps the flex basis of
+ * a view's first layout when only its style changes, which Yoga by itself does
+ * not. So the first one is put back, and a bar that moves the name by a changed
+ * basis leaves it under the buttons here too.
+ */
+function layOutNameBeside(screen: number, buttonsWidth: number, textWidth: number) {
+  const { container, rerender, unmount } = render(barWith(0));
+  const views = [...container.querySelectorAll('[data-style]')];
+  const firstBases = views.map((view) => styleOf(view).flexBasis);
+  rerender(barWith(buttonsWidth));
+  views.forEach((view, index) => {
+    if (firstBases[index] !== undefined) {
+      view.setAttribute('data-style', JSON.stringify({ ...styleOf(view), flexBasis: firstBases[index] }));
+    }
+  });
   const name = container.querySelector('span')!;
   const { boxOf, free } = layOutRendered(name.parentElement!, screen, (element) =>
     element === name ? { width: textWidth, height: 22 } : null,
@@ -55,6 +73,8 @@ function layOutName(screen: number, count: number, textWidth: number) {
   unmount();
   return box;
 }
+const layOutName = (screen: number, count: number, textWidth: number) =>
+  layOutNameBeside(screen, count * BUTTON, textWidth);
 
 afterEach(cleanup);
 
@@ -112,9 +132,27 @@ describe('the header buttons', () => {
       ) : null;
     }
     render(<Header />);
-    act(() => header.onLayout?.({ nativeEvent: { layout: { width: 132 } } }));
-    expect(widths).toEqual([132]);
+    // Three of them, until the real width is there.
+    expect(widths).toEqual([144]);
+    act(() => header.onLayout?.({ nativeEvent: { layout: { width: 92 } } }));
+    expect(widths).toEqual([144, 92]);
     act(() => hide());
-    expect(widths).toEqual([132, 0]);
+    expect(widths).toEqual([144, 92, 0]);
+  });
+
+  it('keep the name clear of three buttons when their width never arrives', () => {
+    let buttonsWidth = 0;
+    render(
+      <PlaylistHeaderButtons filterButton={null} onWidthChange={(width) => (buttonsWidth = width)}>
+        ▶
+      </PlaylistHeaderButtons>,
+    );
+    for (const screen of [320, 375, 402, 440]) {
+      for (const textWidth of [85, 158, 402]) {
+        const { left, right } = layOutNameBeside(screen, buttonsWidth, textWidth);
+        expect(left).toBeGreaterThanOrEqual(BACK_ROOM);
+        expect(right, `${screen} pt screen, ${textWidth} pt name`).toBeLessThanOrEqual(screen - buttonsRoomOf(3));
+      }
+    }
   });
 });

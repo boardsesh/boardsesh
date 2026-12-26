@@ -205,7 +205,7 @@
         },
         "notOnPhone_one": "1 gespeicherter Boulder ist nicht auf diesem Handy. Lade sein Board herunter, dann siehst du ihn auch ohne Netz.",
         "notOnPhone_other": "{{count}} gespeicherte Boulder sind nicht auf diesem Handy. Lade ihre Boards herunter, dann siehst du sie auch ohne Netz.",
-        "savedAt": "Gespeichert bei {{angle}}°",
+        "savedAt": "Bei {{angle}}° gespeichert",
         "sent": "Getoppt",
         "removeSent": {
           "action": "Getoppte Boulder entfernen",
