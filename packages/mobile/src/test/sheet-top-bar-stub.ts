@@ -4,7 +4,7 @@
 // error text. Use it with
 //   vi.mock('../../SheetTopBar', async () => (await import('<rel>/test/sheet-top-bar-stub')).sheetTopBarModule);
 // and make the mocked ModalSheet / Sheet render their `header` prop.
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 
 type StubAction = {
   label?: string;
@@ -20,10 +20,11 @@ type StubProps = {
   subtitle?: string;
   leading?: StubAction;
   trailing?: StubAction;
+  trailingAccessory?: ReactNode;
   error?: string | null;
 };
 
-export function SheetTopBar({ title, subtitle, leading, trailing, error }: StubProps) {
+export function SheetTopBar({ title, subtitle, leading, trailing, trailingAccessory, error }: StubProps) {
   return createElement(
     'div',
     { 'data-sheet-top-bar': 'true' },
@@ -43,6 +44,7 @@ export function SheetTopBar({ title, subtitle, leading, trailing, error }: StubP
       : null,
     createElement('span', { 'data-testid': 'sheet-top-bar-title' }, title),
     subtitle ? createElement('span', { 'data-testid': 'sheet-top-bar-subtitle' }, subtitle) : null,
+    trailingAccessory,
     trailing
       ? createElement(
           'button',

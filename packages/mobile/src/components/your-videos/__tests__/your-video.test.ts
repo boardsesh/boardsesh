@@ -35,7 +35,12 @@ describe('selectedVideos', () => {
     { key: 'saturday', title: 'Sat', videos: [sorted('posted', { state: 'posted' }), sorted('other')] },
   ];
   it('posts sends only, and not the ones that are up already', () =>
-    expect(selectedVideos(days, ['send', 'try', 'posted'])).toEqual({ number: 3, postable: 1, attempts: 1 }));
+    expect(selectedVideos(days, ['send', 'try', 'posted'])).toEqual({
+      number: 3,
+      postable: 1,
+      attempts: 1,
+      posted: 1,
+    }));
   it('ignores one that is gone', () =>
-    expect(selectedVideos(days, ['deleted'])).toEqual({ number: 0, postable: 0, attempts: 0 }));
+    expect(selectedVideos(days, ['deleted'])).toEqual({ number: 0, postable: 0, attempts: 0, posted: 0 }));
 });

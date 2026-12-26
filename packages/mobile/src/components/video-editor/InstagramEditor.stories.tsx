@@ -1,15 +1,15 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
-import { defaultEdit, newSticker, type Sticker } from '@boardsesh/video-edit';
+import { defaultEdit, newSticker } from '@boardsesh/video-edit';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
-import { StoryFootage, storyStills } from '../../dev/stories/StoryFootage';
+import { NarrowPhone } from '../../dev/stories/NarrowPhone';
+import { StoryFootage } from '../../dev/stories/StoryFootage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
-import type { EditorTab } from '../../lib/video-edit/editor-tabs';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { useVideoEdit } from '../video-post/use-video-edit';
 import { videoPostTarget } from '../video-post/video-post-target';
-import { InstagramEditorView } from './InstagramEditorView';
+import { InstagramEditorView, type InstagramEditorViewProps } from './InstagramEditorView';
 
 // The copy for Instagram (3.0): mock-ups. A spray wall photo stands in for the footage.
 
@@ -22,29 +22,15 @@ const TARGET = videoPostTarget(
   { ...STORY_BOARD },
   false,
 );
+/** The sticker that was used last time. */
+const STICKERS = [newSticker('board', { kind: 'board' })];
 
-const placed = (sticker: Sticker, place: Partial<Sticker['content']['place']>): Sticker =>
-  ({
-    ...sticker,
-    content: { ...sticker.content, show: 'whole', place: { ...sticker.content.place, ...place } },
-  }) as Sticker;
-const STICKERS = [
-  newSticker('board', { kind: 'board' }),
-  placed(newSticker('words', { kind: 'text', text: 'Left foot stays on', look: 'violet' }), {
-    x: 0.55,
-    y: 0.1,
-    turn: -6,
-    scale: 0.9,
-  }),
-];
-
-function Editor({ tab, onReady, onError }: StoryRenderControls & { tab: EditorTab }) {
+function Editor({ opensOn, onReady, onError }: StoryRenderControls & Pick<InstagramEditorViewProps, 'opensOn'>) {
   const photos = useStoryPhotos(onError);
   const editor = useVideoEdit(CLIP_MS, noop, STICKERS, SOUND_OFF);
   const playhead = useSharedValue(4_000);
-  const stills = useMemo(() => storyStills(photos ?? [], 1), [photos]);
-  // The footage and every sticker. Trim draws none of them.
-  const waiting = useRef(tab === 'trim' ? 1 : STICKERS.length + 1);
+  // The footage, the board, and the sheet where that is open.
+  const waiting = useRef(opensOn?.isAdding ? 3 : 2);
   const isThere = useCallback(() => {
     waiting.current -= 1;
     if (waiting.current === 0) {
@@ -54,31 +40,36 @@ function Editor({ tab, onReady, onError }: StoryRenderControls & { tab: EditorTa
   return photos ? (
     <InstagramEditorView
       target={TARGET}
-      clipMs={CLIP_MS}
       aspect={PORTRAIT}
       editor={editor}
       playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
-      canDraw
       canOpen
       tries={6}
       video={<StoryFootage photos={photos} shot={1} onDisplay={isThere} onError={onError} />}
-      stills={stills}
-      opensOn={{ tab }}
+      opensOn={opensOn}
+      onSheetPresented={isThere}
       onStickerShown={isThere}
       onStickerFailed={() => onError(new Error('A sticker was not drawn'))}
+      onTrimCrop={noop}
       onShare={noop}
-      onLeave={noop}
+      onCancel={noop}
     />
   ) : null;
 }
 
-const editor = (name: string, tab: EditorTab): ComponentStory => ({
+const editor = (name: string, opensOn?: InstagramEditorViewProps['opensOn'], isNarrow = false): ComponentStory => ({
   name,
   layout: 'fullscreen',
   readiness: 'explicit',
   render: (controls) => (
     <AlwaysDark>
-      <Editor {...controls} tab={tab} />
+      {isNarrow ? (
+        <NarrowPhone>
+          <Editor {...controls} opensOn={opensOn} />
+        </NarrowPhone>
+      ) : (
+        <Editor {...controls} opensOn={opensOn} />
+      )}
     </AlwaysDark>
   ),
 });
@@ -86,10 +77,11 @@ const editor = (name: string, tab: EditorTab): ComponentStory => ({
 const stories: StoryModule = {
   title: 'Beta videos / Share to Instagram',
   stories: {
-    stickers: editor('Stickers', 'stickers'),
-    text: editor('Text', 'text'),
-    layout: editor('Layout', 'layout'),
-    trim: editor('Trim', 'trim'),
+    opening: editor('Ready to share'),
+    add: editor('Add', { isAdding: true }),
+    chosen: editor('A sticker is chosen', { chosen: 'board' }),
+    narrow: editor('Ready to share at 375 points', undefined, true),
+    narrowChosen: editor('A sticker is chosen at 375 points', { chosen: 'board' }, true),
   },
 };
 export default stories;

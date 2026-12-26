@@ -172,7 +172,7 @@ const stories: StoryModule = {
       answered: { 'sort-guess': 'send', 'sort-try': 'try' },
     }),
     climb: page('One climb', { isOneClimb: true }),
-    select: page('Select', { selecting: ['send', 'try', 'long'] }),
+    select: page('Select', { selecting: ['send', 'try', 'long', 'posted'] }),
     notices: page('An import and videos to find', { hasNotices: true }),
     empty: {
       name: 'No videos yet',
@@ -181,7 +181,7 @@ const stories: StoryModule = {
     },
     narrowA: narrow('A at 375 points'),
     narrowB: narrow('B at 375 points', { answers: 'labelled' }),
-    narrowSelect: narrow('Select at 375 points', { selecting: ['send', 'try', 'long'] }),
+    narrowSelect: narrow('Select at 375 points', { selecting: ['send', 'try', 'long', 'posted'] }),
   },
 };
 export default stories;

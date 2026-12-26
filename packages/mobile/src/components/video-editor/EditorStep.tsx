@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -55,8 +55,6 @@ export type EditorStepProps = {
   /** The video, filling whatever it is put in, and its stills for the strip. */
   video: ReactNode;
   stills: (width: number) => ReactNode;
-  /** For an editor that ends in something else than Done. */
-  heading?: Pick<ComponentProps<typeof SheetTopBar>, 'title' | 'trailing'>;
   /** Back to Post. The edit is kept, or as it was before. */
   onDone: () => void;
   opensOn?: Parameters<typeof useEditorTools>[0]['opensOn'];
@@ -75,7 +73,6 @@ export function EditorStep({
   tries,
   video,
   stills,
-  heading,
   onDone,
   opensOn,
   onStickerShown,
@@ -172,7 +169,6 @@ export function EditorStep({
           title={t('editor.title')}
           leading={{ kind: 'cancel', onPress: requestClose }}
           trailing={{ kind: 'confirm', label: common('actions.done'), prominent: true, onPress: onDone }}
-          {...heading}
         />
         <ReadableColumn style={styles.column}>
           <View style={styles.stage}>

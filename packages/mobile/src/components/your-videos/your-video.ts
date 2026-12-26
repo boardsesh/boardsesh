@@ -47,13 +47,14 @@ export const isAnswered = ({ climb, isClimbGuessed, answer }: VideoToSort) =>
 
 const isPostable = ({ outcome, state }: SortedVideo) => outcome === 'send' && state !== 'posted';
 
-/** What Select can do with the chosen ones. Only a send goes up, and an attempt says why it doesn't. */
+/** What Select can do with the chosen ones. Only a send goes up, once. The other two numbers say why the rest doesn't. */
 export function selectedVideos(days: readonly VideoDay[], selected: readonly string[]) {
   const chosen = days.flatMap(({ videos }) => videos).filter(({ id }) => selected.includes(id));
   return {
     number: chosen.length,
     postable: chosen.filter(isPostable).length,
     attempts: chosen.filter(({ outcome }) => outcome === 'try').length,
+    posted: chosen.filter(({ outcome, state }) => outcome === 'send' && state === 'posted').length,
   };
 }
 

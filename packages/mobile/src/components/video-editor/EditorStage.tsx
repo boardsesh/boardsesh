@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
+import { useTranslation } from 'react-i18next';
 import {
   ALL_OF_IT,
   cardOf,
@@ -22,6 +23,7 @@ import type { StickerClimb } from './sticker-climb';
 import type { LaidSticker, StickerSizes } from './sticker-geometry';
 import { PlacedCard } from './PlacedCard';
 import { PlacedSticker, type StickerSightings, type StickerStage } from './PlacedSticker';
+import { StageProgress } from './StageProgress';
 import { StickerOutline } from './StickerOutline';
 import { useFocusGesture } from './use-focus-gesture';
 import { useStickerGesture } from './use-sticker-gesture';
@@ -53,6 +55,8 @@ type EditorStageProps = {
   actions: StageActions;
   /** The video itself, filling whatever it is put in. */
   video: ReactNode;
+  /** Where nothing else plays it: a line for how far it is, and a button on it for a screen reader. */
+  onPlay?: () => void;
 } & StickerSightings;
 
 /**
@@ -81,9 +85,11 @@ function Stage({
   isPlain,
   actions,
   video,
+  onPlay,
   onStickerShown,
   onStickerFailed,
 }: EditorStageProps & { frame: Rect }) {
+  const { t } = useTranslation('video');
   const cardId = cardOf(edit)?.id ?? null;
   const cardMs = cardOf(edit)?.ms ?? 0;
   const { startMs } = edit.trim;
@@ -142,6 +148,17 @@ function Stage({
           <Animated.View style={[styles.video, inFrame]} pointerEvents="none">
             {video}
           </Animated.View>
+          {onPlay ? (
+            <View
+              style={styles.play}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={isPlaying ? t('compare.pause') : t('compare.play')}
+              accessibilityActions={PLAY_ACTIONS}
+              onAccessibilityAction={onPlay}
+              testID="stage-play"
+            />
+          ) : null}
           {isPlain
             ? null
             : stickers.map((sticker) => (
@@ -173,6 +190,7 @@ function Stage({
               onStickerFailed={onStickerFailed}
             />
           )}
+          {onPlay ? <StageProgress playhead={playhead} startMs={startMs - cardMs} endMs={edit.trim.endMs} /> : null}
         </PostHogMaskView>
         {picked ? <StickerOutline id={picked.id} place={picked.content.place} stage={stage} /> : null}
       </View>
@@ -180,6 +198,7 @@ function Stage({
   );
 }
 
+const PLAY_ACTIONS = [{ name: 'activate' }];
 const toLaid = (stickers: ReturnType<typeof stickersOf>): readonly LaidSticker[] =>
   stickers.map(({ id, content: { place } }) => ({ id, place }));
 
@@ -189,4 +208,5 @@ const styles = StyleSheet.create({
   frame: { position: 'absolute', direction: 'ltr' },
   shot: { ...cardCorners, width: '100%', height: '100%', overflow: 'hidden', backgroundColor: '#000000' },
   video: { position: 'absolute' },
+  play: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
 });

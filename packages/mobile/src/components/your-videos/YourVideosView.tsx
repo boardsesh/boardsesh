@@ -179,6 +179,14 @@ export function YourVideosView(props: YourVideosViewProps) {
   );
 
   const chosen = selected === null ? null : selectedVideos(days, selected);
+  const whyNot =
+    chosen &&
+    [
+      chosen.attempts > 0 && t('yours.staysPrivate', { count: chosen.attempts }),
+      chosen.posted > 0 && t('yours.isPosted', { count: chosen.posted }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const add = [
     { label: t('attempts.import'), systemIcon: 'photo.on.rectangle', onSelect: onImport },
     { label: t('yours.film'), systemIcon: 'video', onSelect: onFilm },
@@ -197,14 +205,14 @@ export function YourVideosView(props: YourVideosViewProps) {
         onSave={props.onSave}
         onPost={props.onPost}
       />
-      {chosen && chosen.attempts > 0 ? (
+      {whyNot ? (
         <Text
           variant="footnote"
           color={systemColors.secondaryLabel}
           style={styles.why}
           accessibilityLiveRegion="polite"
         >
-          {t('yours.staysPrivate', { count: chosen.attempts })}
+          {whyNot}
         </Text>
       ) : null}
       <FlashList
@@ -252,5 +260,5 @@ const styles = StyleSheet.create({
   climb: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[2] },
   name: { flexShrink: 1 },
   filters: { paddingTop: spacing[5] },
-  why: { paddingHorizontal: spacing[4], paddingBottom: spacing[2], textAlign: 'center' },
+  why: { paddingHorizontal: spacing[4], paddingVertical: spacing[2], textAlign: 'center' },
 });
