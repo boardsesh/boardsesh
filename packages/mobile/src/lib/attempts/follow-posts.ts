@@ -80,7 +80,8 @@ export function followPosts(archive: Archive): () => void {
     const queued = new Set(videoPosts.getState().posts.map(({ id }) => id));
     const settled = [...names].flatMap(([earlier, id]) => (queued.has(id) ? [] : [earlier]));
     // The queue tells about every percent. There is only something to do after another name or another attempt.
-    const now = `${archiveRevision()} ${[...names].join(' ')} ${settled.join(' ')}`;
+    const revision = archiveRevision();
+    const now = `${revision} ${[...names].join(' ')} ${settled.join(' ')}`;
     if (now === done && !hasLinks) {
       return;
     }
@@ -97,8 +98,9 @@ export function followPosts(archive: Archive): () => void {
           done = now;
           const waiting = new Set(postLinks.of(archive.owner).map(([, link]) => link.postId));
           postFates.renamed(settled.filter((id) => !waiting.has(id)));
-          // An unreadable video waits for news from the phone or queue.
-          if (complete) {
+          // A foreground refresh can finish while the phone is still answering
+          // an older request. Retry once for that news, never just for a miss.
+          if (complete || archiveRevision() !== revision) {
             follow();
           }
         },

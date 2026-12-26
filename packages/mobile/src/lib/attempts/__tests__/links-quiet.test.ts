@@ -184,6 +184,30 @@ it('retries on foreground with no queue and no change to the video', async () =>
   }
 });
 
+it('remembers a foreground refresh that finishes during a failed lookup', async () => {
+  const { archive, ids } = await withVideos(1);
+  const [approved] = await archive.list(project);
+  vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+  await expect(markPublished(archive, approved, 'post', null)).rejects.toThrow('locked');
+  const lookup = Promise.withResolvers<void>();
+  library.look.mockClear().mockImplementationOnce(async () => {
+    await lookup.promise;
+    return [{ state: 'unreadable' }];
+  });
+  const stop = followPosts(archive);
+  try {
+    await vi.waitFor(() => expect(library.look).toHaveBeenCalledOnce());
+    await archive.links.wake();
+    expect(postLinks.ids()).toEqual(ids);
+    lookup.resolve();
+    await vi.waitFor(() => expect(postLinks.ids()).toEqual([]));
+    expect(await archive.list(project)).toMatchObject([{ postId: 'post' }]);
+  } finally {
+    lookup.resolve();
+    stop();
+  }
+});
+
 it('never uses a stored picture of a different library item after repair', async () => {
   const { archive, ids } = await withVideos(1);
   library.still.mockImplementationOnce(async () => {
