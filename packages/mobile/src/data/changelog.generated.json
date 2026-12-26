@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-26T04:43:51.924Z",
+  "generatedAt": "2026-12-26T05:07:34.761Z",
   "entries": [
+    {
+      "prNumber": 9290,
+      "category": "new",
+      "title": "Import a whole session of videos without waiting for all of them. Your list opens right away, and each video shows up as soon as your phone has it ready.",
+      "mergedAt": "2026-12-26T05:04:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9290"
+    },
     {
       "prNumber": 9289,
       "category": "new",
