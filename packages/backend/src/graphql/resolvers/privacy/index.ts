@@ -17,7 +17,6 @@ import {
   notBlockedCondition,
   requirePrivacyControls,
   resourceAccess,
-  setContentPrivacy,
 } from '../../../services/privacy';
 import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
 import { lockReachableAccount } from '../../../services/user-blocks';
@@ -29,7 +28,7 @@ import {
 } from '../../../events/board-access-notifications';
 import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { logger } from '../../../utils/logger';
-import { contentOwner, findAudienceHolder } from './content-owner';
+import { contentOwner, findAudienceHolder, holdLogsOfAudience, setAudienceOf } from './content-owner';
 import { notFound } from './errors';
 import {
   approvePrivacyFollowRequest,
@@ -443,6 +442,7 @@ export const privacyMutations = {
       throw new GraphQLError('Use session resource privacy settings', { extensions: { code: 'BAD_USER_INPUT' } });
     }
     await db.transaction(async (transaction) => {
+      const twins = await holdLogsOfAudience(transaction, publication, userId);
       const holder = await findAudienceHolder(publication.entityType, publication.entityId, userId, transaction);
       if (!holder) {
         throw refusal('CLIMB_VIDEO_LOG');
@@ -451,14 +451,7 @@ export const privacyMutations = {
       if (ownerId !== userId) {
         notFound();
       }
-      await setContentPrivacy(
-        transaction,
-        userId,
-        holder.entityType,
-        holder.entityId,
-        publication.audience,
-        publication.privacyRevision,
-      );
+      await setAudienceOf(transaction, userId, holder, twins, publication);
       if (publication.entityType === 'playlist') {
         await transaction
           .update(schema.playlists)

@@ -131,6 +131,32 @@ afterEach(() => {
 });
 
 describe('review playback', () => {
+  it('keeps a prior playhead while offering the newly found ending', () => {
+    render(<ReviewPlayer {...props} initialTime={4} autoPlay={false} endingLoop={[13, 18]} />);
+    const player = newest('one.mp4');
+    becomes('one.mp4', 'readyToPlay');
+    expect(player.currentTime).toBe(4);
+    reports('one.mp4', 4);
+    expect(name('compare.loop').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(name('compare.loop'));
+    expect(player.currentTime).toBe(13);
+  });
+
+  it('loops an estimated ending and releases the loop when scrubbing the original', () => {
+    render(<ReviewPlayer {...props} endingLoop={[13, 18]} />);
+    const player = newest('one.mp4');
+    becomes('one.mp4', 'readyToPlay');
+    expect(player.currentTime).toBe(13);
+    reports('one.mp4', 13, 17.95, 18.02);
+    expect(player.currentTime).toBe(13);
+    expect(name('compare.loop').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(name('compare.position'));
+    expect(name('compare.loop').getAttribute('aria-pressed')).toBe('false');
+    expect(player.currentTime).toBe(8.5);
+    fireEvent.click(name('compare.loop'));
+    expect(player.currentTime).toBe(13);
+    expect(player.muted).toBe(true);
+  });
   it('masks the player, starts muted, scrubs at half speed and remembers the precise last frame', () => {
     const { unmount } = render(<ReviewPlayer {...props} initialTime={4} />);
     const player = newest('one.mp4');

@@ -44,8 +44,8 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const { top, bottom } = useSafeAreaInsets();
   const review = useVideoReview(intent, focused, onClose);
   const { clips, reading, chosen, place, manual, busy, job, error, back } = review;
-  // A locked phone cuts the copies short.
-  useKeepAwakeWhile(focused && isImporting(job), 'video-import');
+  // A locked phone interrupts copying and ending checks.
+  useKeepAwakeWhile(focused && (isImporting(job) || !!review.endings?.running), 'video-import');
   const isEmpty = !clips.length && place.screen === 'list';
   const hasStatus = !!job && !isEmpty;
   const isListShown = place.screen === 'list';
@@ -67,7 +67,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   );
 
   useEffect(() => {
-    if (!focused) {
+    if (!focused || place.screen === 'saved') {
       return;
     }
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -75,12 +75,19 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
       return true;
     });
     return () => listener.remove();
-  }, [focused, back]);
+  }, [focused, back, place.screen]);
 
   const content = () => {
     if (place.screen === 'saved') {
       return (
-        <ReviewSaved archive={archive} saved={place.saved} session={intent.session} onLogged={review.noteLogged} />
+        <ReviewSaved
+          archive={archive}
+          saved={place.saved}
+          session={intent.session}
+          onLogged={review.noteLogged}
+          bar={<ReviewTopBar review={review} />}
+          onBack={focused ? back : undefined}
+        />
       );
     }
     if (place.screen === 'choose') {
@@ -124,7 +131,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
       <PostHogMaskView style={styles.stage}>
         <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
         <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
-          <ReviewTopBar review={review} />
+          {place.screen !== 'saved' ? <ReviewTopBar review={review} /> : null}
           {error ? (
             <View style={styles.error} accessibilityRole="alert">
               <Icon name="error" size={18} color={colors.error} />
@@ -146,6 +153,8 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
                 <ReviewList
                   archive={archive}
                   groups={review.groups}
+                  endings={review.endings}
+                  onWatchEnding={review.watchEnding}
                   loading={review.loading}
                   busy={busy}
                   onOpen={review.watch}

@@ -4,6 +4,8 @@ import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { ClimbVideoIdSchema } from '../climb-videos/input';
 import { refusal } from '../climb-videos/access';
+import { setContentPrivacy } from '../../../services/privacy';
+import { holdTwinLogs, type TickMutationTransaction } from '../ticks/tick-mutation-group';
 import { notFound } from './errors';
 
 type Executor = Pick<typeof db, 'select'>;
@@ -55,6 +57,41 @@ export async function findAudienceHolder(
     throw refusal('CLIMB_VIDEO_BUSY');
   }
   return tickUuid ? { entityType: 'tick', entityId: tickUuid } : { entityType, entityId };
+}
+
+/**
+ * Every log that changes its audience with this one: the two of one send, see
+ * `holdTwinLogs`. For a climb video, those of the log it is on. First in the transaction.
+ */
+export async function holdLogsOfAudience(
+  tx: TickMutationTransaction,
+  { entityType, entityId }: Holder,
+  userId: string,
+): Promise<string[]> {
+  if (entityType === 'tick') {
+    return holdTwinLogs(tx, entityId, userId);
+  }
+  if (entityType !== 'beta' || !isVideoId(entityId)) {
+    return [];
+  }
+  const isOwn = and(isPosted(entityId), eq(videos.userId, userId));
+  const [video] = await tx.select({ tickUuid: videos.tickUuid }).from(videos).where(isOwn);
+  return video?.tickUuid ? holdTwinLogs(tx, video.tickUuid, userId) : [];
+}
+
+type Choice = { audience: typeof schema.contentPrivacy.$inferSelect.audience; privacyRevision: number };
+
+/** `twins` are from `holdLogsOfAudience`. The video can have gone on another log since. */
+export async function setAudienceOf(
+  tx: TickMutationTransaction,
+  userId: string,
+  { entityType, entityId }: Holder,
+  twins: string[],
+  { audience, privacyRevision }: Choice,
+) {
+  for (const id of twins.includes(entityId) ? twins : [entityId]) {
+    await setContentPrivacy(tx, userId, entityType, id, audience, privacyRevision);
+  }
 }
 
 /** Who may change the audience of this. For a climb video, ask `findAudienceHolder` first. */

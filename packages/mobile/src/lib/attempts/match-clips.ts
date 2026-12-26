@@ -184,6 +184,33 @@ function nextLog(session: LoggedSession, events: Evidence[], start: number, end:
   return contradicted ? undefined : logged(next);
 }
 
+/** When the clock leaves several possibilities, show what was lit for confirmation.
+ * A single display during filming could already be the next climber's problem. */
+function litAtStart(displays: WallDisplay[], ticks: Evidence[], start: number): ReviewCandidate | null {
+  const [first] = displays;
+  if (!first || first.wallAt > start || !first.project.climbName) {
+    return null;
+  }
+  const { project, wallAt, wallUuid } = first;
+  if (
+    displays.some(
+      (wall) =>
+        wall.wallUuid !== wallUuid ||
+        !wall.angleKnown ||
+        !wall.mirrorKnown ||
+        !wall.project.climbName ||
+        !sameProject(project, wall.project),
+    )
+  ) {
+    return null;
+  }
+  // A different setup for the very same climb needs a choice of angle, layout or direction.
+  if (ticks.some((tick) => tick.project.climbUuid === project.climbUuid && !sameProject(project, tick.project))) {
+    return null;
+  }
+  return { project: { ...project, tickUuid: null, sessionId: null }, wallAt, tickAt: null };
+}
+
 function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   const start = clip.filmedMs;
   if (!validTimestamp(start) || !validTimestamp(clip.durationMs)) {
@@ -233,8 +260,11 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   const [best, second] = ranked;
   const close = second && second.distance - best.distance <= closeCall;
   const changed = displays.some((wall) => !sameProject(best.candidate.project, wall.project, wall));
+  const clear = best?.eligible && !close && !changed;
+  // Even a wall that wins by minutes must agree on the setup when a log competes.
+  const useClosest = clear && (best.candidate.tickAt !== null || !ticks.length);
   return {
-    suggested: best?.eligible && !close && !changed ? best.candidate : null,
+    suggested: useClosest ? best.candidate : litAtStart(displays, ticks, start),
     candidates: ranked.slice(0, 6).map(({ candidate }) => candidate),
   };
 }

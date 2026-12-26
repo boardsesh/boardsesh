@@ -3,7 +3,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../../db/after-commit';
 import { enqueueBetaReplan } from '../../../services/contribution-points/enqueue';
 import { purgeDetachedVideo } from '../../../services/hosted-beta/lifecycle';
-import { detachVideos } from '../../../services/hosted-beta/logs';
+import { detachVideos, detachVideosNaming } from '../../../services/hosted-beta/logs';
 import { workThrough } from '../../../services/hosted-beta/work-through';
 import { logger } from '../../../utils/logger';
 import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
@@ -89,4 +89,9 @@ export function finishTickRemoval({ detachedBetaLinks, removedVideoIds }: Remove
     });
   }
   void workThrough(removedVideoIds, purgeDetachedVideo);
+}
+
+/** For `deleteTick` with its videos, when the server never got the log: the videos that wait for it. */
+export async function deleteVideosOfMissingLog(tickUuid: string, userId: string) {
+  finishTickRemoval({ detachedBetaLinks: false, removedVideoIds: await detachVideosNaming(tickUuid, userId) });
 }
