@@ -17399,7 +17399,7 @@ export type SmartPlaylistResult = {
  * for playback but does not accept a sort/filter view.
  *
  * Logbook-derived:
- * - FIVE_STARS: climbs the user has rated 5/5
+ * - FIVE_STARS: climbs the user has rated 5/5. Apps call it Liked Climbs.
  * - MOST_REPEATED: climbs the user has logged the most attempts on
  * - PROJECTS: climbs with the most attempts that have never been sent
  * - CLIMB_LATER: every climb the user favourited, newest first, sent or not.

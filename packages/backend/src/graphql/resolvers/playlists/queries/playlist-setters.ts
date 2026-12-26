@@ -42,7 +42,7 @@ export const playlistSetters = async (
     parsedInput.smartType &&
     (isRecommendationType(parsedInput.smartType) || parsedInput.smartType === 'CREATED_CLIMBS')
   ) {
-    throw new GraphQLError('Setters are only listed for Liked, Five Stars, Projects, Most repeated and Climb later', {
+    throw new GraphQLError('Setters are only listed for Climb later, Liked Climbs, Projects and Most repeated', {
       extensions: { code: 'BAD_USER_INPUT' },
     });
   }

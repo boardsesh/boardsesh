@@ -103,6 +103,22 @@ describe('taking a climb off', () => {
   });
 });
 
+describe('saving a climb that is on the list', () => {
+  it.each(['addFavorite', 'addClimbLater'])('keeps its first time, angle and place, by %s', async (mutation) => {
+    await heart({ climbUuid: 'cl-a', angle: 25, at: MONDAY });
+    await heart({ climbUuid: 'cl-b', angle: 25, at: TUESDAY });
+    for (const angle of [25, 40]) {
+      await (mutation === 'addFavorite' ? save({ climbUuid: 'cl-a', angle }) : oldSave({ climbUuid: 'cl-a', angle }));
+    }
+    const rows = await db.execute(sql`
+      SELECT angle, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS saved_at
+      FROM user_favorites WHERE user_id = ${OWNER} AND climb_uuid = 'cl-a'
+    `);
+    expect([...rows]).toEqual([{ angle: 25, saved_at: MONDAY }]);
+    expect(await listed()).toEqual(['cl-b', 'cl-a']);
+  });
+});
+
 describe('two phones', () => {
   it('leaves one favourite when both save the climb, whichever way each says it', async () => {
     await Promise.all([

@@ -408,7 +408,7 @@ export const smartPlaylist = async (
   // and any database work, as a client-input verdict the app can branch on.
   if (view && (isRecommendationType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
     throw new GraphQLError(
-      'Sort and filters are only available on Liked, Five Stars, Projects, Most repeated and Climb later',
+      'Sort and filters are only available on Climb later, Liked Climbs, Projects and Most repeated',
       {
         extensions: { code: 'BAD_USER_INPUT' },
       },

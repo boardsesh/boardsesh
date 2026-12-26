@@ -15,7 +15,7 @@ A climb is on the list when both hold. `climbLaterListSql` in `packages/backend/
 
 Order: newest first by `created_at`, to the millisecond, then board type and climb uuid, so paging never repeats or skips a climb. A MoonBoard import writes hundreds of favorites in the same moment.
 
-**Saving a climb that is on the list changes nothing.** It keeps its time, its angle and its place.
+**Saving a climb that is on the list changes nothing.** It keeps its first time, its angle and its place, also when the tap came while the phone was still reading the list. The one exception is saving a duplicate of it, before the phone knows that it is one: that adds a row, and the climb takes the new row's time.
 
 **What a favorite does not hold.** The mirror, and the time of the tap on the phone. A climb opens the way its setter set it. A save made with no signal is dated when it reaches the server.
 

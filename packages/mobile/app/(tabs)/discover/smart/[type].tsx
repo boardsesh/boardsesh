@@ -115,7 +115,7 @@ export default function SmartPlaylistDetail() {
   const smartType = (preset?.type ?? type) as SmartPlaylistType;
 
   // Once per mount, for a list that exists: `$screen` keeps `[type]` verbatim,
-  // so this is the only place a Liked Climbs open can be told from any other
+  // so this is the only place a Climb later open can be told from any other
   // smart list (#6002). The ref holds through a param change on the same mount.
   const openTrackedRef = useRef(false);
   const knownType = preset?.type ?? null;

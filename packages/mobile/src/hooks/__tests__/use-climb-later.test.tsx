@@ -66,12 +66,11 @@ import { localClimbLaterQueryKey, myClimbLaterQueryKey } from '../../lib/climb-l
 import { removeFavoriteLocal } from '../favorite-offline-writes';
 import { useClimbLater } from '../use-climb-later';
 import { useClimbLaterLoader } from '../use-climb-later-loader';
+import { createServer, EARLIER, LATER } from './climb-later-test-server';
 
 const CLIMB = { boardType: 'kilter', climbUuid: 'one', angle: 40, isMirror: false };
 /** The same climb as a favourite's write names it, and as `myClimbLater` answers. */
 const FAVORITE = { boardName: 'kilter', climbUuid: 'one', angle: 40 };
-const EARLIER = '2026-12-01T10:00:00.000Z';
-const LATER = '2026-12-02T10:00:00.000Z';
 const ENTRY = {
   boardType: 'kilter',
   climbUuid: 'one',
@@ -84,57 +83,6 @@ const UNKNOWN = (field: string) =>
   Object.assign(new Error('rejected'), {
     response: { status: 400, errors: [{ message: `Cannot query field "${field}" on type "Query".` }] },
   });
-
-type Favorite = { angle: number; createdAt: string; canonical?: string };
-
-/** Another phone and this one share it. It keeps one favourite per climb and dates each itself. */
-function createServer() {
-  const favorites = new Map<string, Favorite>();
-  const deletions: { tableName: string; recordId: string; deletedAt: string }[] = [];
-  let ticks: Record<string, unknown>[] = [];
-  let revision = 0;
-  const remove = (climbUuid: string) => {
-    const favorite = favorites.get(climbUuid);
-    if (favorite && favorites.delete(climbUuid)) {
-      const recordId = `kilter:${climbUuid}:${favorite.angle}`;
-      deletions.push({ tableName: 'user_favorites', recordId, deletedAt: LATER });
-    }
-  };
-  const fetchGraphql = (async (query: string, variables: { input?: typeof FAVORITE } = {}) => {
-    const { input } = variables;
-    if (query.includes('addFavorite') && input) {
-      if (!favorites.has(input.climbUuid)) {
-        favorites.set(input.climbUuid, { angle: input.angle, createdAt: LATER });
-      }
-      return {};
-    }
-    if (query.includes('removeFavorite') && input) {
-      const canonical = favorites.get(input.climbUuid)?.canonical ?? input.climbUuid;
-      [...favorites].filter(([uuid, row]) => (row.canonical ?? uuid) === canonical).forEach(([uuid]) => remove(uuid));
-      return {};
-    }
-    revision += 1;
-    const cursor = { updatedAt: EARLIER, syncSeq: String(revision) };
-    if (query.includes('syncDeletions')) {
-      return { syncDeletions: { deletions, cursor, hasMore: false } };
-    }
-    const queryName = /\b(sync[A-Z]\w*)\(/.exec(query.slice(query.indexOf('{')))?.[1] ?? '';
-    const pages: Record<string, Record<string, unknown>[]> = {
-      syncTicks: ticks,
-      syncFavorites: [...favorites].map(([climbUuid, { angle, createdAt, canonical }]) => ({
-        board_name: 'kilter',
-        climb_uuid: climbUuid,
-        angle,
-        user_id: 'viewer',
-        created_at: createdAt,
-        updated_at: createdAt,
-        canonical_climb_uuid: canonical ?? climbUuid,
-      })),
-    };
-    return { [queryName]: { documents: pages[queryName] ?? [], cursor, hasMore: false } };
-  }) as unknown as GraphQLFetch;
-  return { favorites, remove, fetchGraphql, setTicks: (next: Record<string, unknown>[]) => (ticks = next) };
-}
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -283,6 +231,38 @@ describe('before the first pull has finished', () => {
     await enqueue(db, 'user_favorites', 'create', FAVORITE, 'tap');
     const { result } = render();
     await waitFor(() => expect(result.current.isSaved).toBe(true));
+  });
+});
+
+describe('a tap while the list loads, on a climb that is saved already', () => {
+  const firstSave = { savedAt: EARLIER, angle: 20 };
+
+  it('keeps its first time and angle, from this phone', async () => {
+    const server = createServer();
+    server.favorites.set('one', { angle: 20, createdAt: EARLIER });
+    await pullSync(db, client, server.fetchGraphql);
+    const { result } = render();
+    expect(climbLaterStore.getStatus()).toBe('loading');
+    await act(async () => {
+      expect(await result.current.toggle('player')?.saved).toBe(true);
+    });
+    await waitFor(() => expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining(firstSave)]));
+    await sync(server);
+    expect([...server.favorites.values()]).toEqual([{ angle: 20, createdAt: EARLIER }]);
+    expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining(firstSave)]);
+  });
+
+  it('and where the server has to say', async () => {
+    mocks.offline = false;
+    mocks.request.mockImplementation(async (query: unknown) =>
+      String(query).includes('myClimbLater') ? { myClimbLater: [{ ...ENTRY, angle: 20 }] } : { addFavorite: true },
+    );
+    const { result } = render();
+    expect(climbLaterStore.getStatus()).toBe('loading');
+    await act(async () => {
+      expect(await result.current.toggle('player')?.saved).toBe(true);
+    });
+    await waitFor(() => expect(climbLaterStore.getSaves()).toEqual([expect.objectContaining(firstSave)]));
   });
 });
 
