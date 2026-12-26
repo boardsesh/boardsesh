@@ -51,7 +51,11 @@ describe('the share sheet', () => {
 
 describe('Verified public share links', () => {
   it('claims the short domain on iOS and isolates its supported paths on Android', () => {
-    expect(resolveConfig().ios?.associatedDomains).toContain(`applinks:${SHORT_LINK_HOST}`);
+    expect(resolveConfig().ios?.associatedDomains).toEqual([
+      'applinks:www.boardsesh.com',
+      'applinks:boardsesh.com',
+      `applinks:${SHORT_LINK_HOST}`,
+    ]);
     const filters = resolveIntentFilters().filter((filter) =>
       (Array.isArray(filter.data) ? filter.data : [filter.data]).some((entry) => entry?.host === SHORT_LINK_HOST),
     );

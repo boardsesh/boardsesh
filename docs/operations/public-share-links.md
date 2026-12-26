@@ -2,7 +2,7 @@
 
 A link like `https://bse.sh/c/7Kp3mQ2x` points to a public Boardsesh destination. The code here is an example. Existing long links, search canonicals, sitemaps and [preview metadata](../web/og-smartlinks-roadmap.md) stay on www.
 
-Native builds from 2.9.2 register `bse.sh` on iOS and Android. Older builds open these links in the browser. Keep `short-share-links` at 0% and share full URLs until both stores ship a build with support. Reddit replies are a browser-only exception. The partner API can issue a `bse.sh` climb link for a Kilter portal reply. Use the full permalink if shortening fails. This does not enable the app rollout. A redirect alone does not register the short domain with either app.
+Native builds of 2.9.2 made after iOS build 9 and Android build 2002331 register `bse.sh`. Earlier builds, including the first 2.9.2 tester builds, open these links in the browser. Keep `short-share-links` at 0% and share full URLs until both stores ship a build with support. Reddit replies are a browser-only exception. The partner API can issue a `bse.sh` climb link for a Kilter portal reply. Use the full permalink if shortening fails. This does not enable the app rollout. A redirect alone does not register the short domain with either app.
 
 [Personal invitations](../product/referrals.md) use their own `/r/<name>` route. The same flag selects the outgoing host. Both the original www link and the short link resolve to the same referrer independently of the flag. Ordinary content shares never earn referral credit.
 

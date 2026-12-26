@@ -48,7 +48,7 @@ Apply the generated Drizzle migration and provision the regular backend job queu
 
 Keep `short-share-links` off until the [public share rollout](../operations/public-share-links.md) is ready. Check the www route first. It proxies valid invitations to `/share-links/r/<name>` on the backend, which shares its store redirect and alias lookup with bse.sh. Test the original www QR code again after the switch. Referral credit never requires a flag lookup.
 
-[Native builds from 2.9.2 register bse.sh](../operations/public-share-links.md) on both platforms, and `/r/` on www for Android. Older Android builds send www invitations through the browser to Play. Someone who has the app already can enter the invitation name manually. Verify HTTPS and both association documents before a release, and test both signed builds. The invitation handler alone cannot register the domain.
+[Later 2.9.2 builds and newer register bse.sh](../operations/public-share-links.md) on both platforms, and `/r/` on www for Android. Older Android builds send www invitations through the browser to Play. Someone who has the app already can enter the invitation name manually. Verify HTTPS and both association documents before a release, and test both signed builds. The invitation handler alone cannot register the domain.
 
 Keep `REFERRAL_IOS_UNIVERSAL_LINKS` unset until the compatible app is distributed. Then set it to `true` on the backend and check the Apple association document includes `/r/*`. For an approved Apple custom product page, set its Open link to the creator's invitation and enter the page UUID on that creator's deal. Test on physical devices before promising automatic credit. A campaign report alone cannot assign an account.
 
