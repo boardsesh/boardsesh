@@ -5,7 +5,6 @@ import { videoLibrary, type LibraryAccess } from '../../../../modules/video-inta
 import { useArchiveRevision, type Archive } from '../../../lib/attempts/use-archive';
 import { openAppSettings } from '../../../lib/open-app-settings';
 import { useConfirm } from '../../../providers/dialog-provider';
-import { useFeatureFlag } from '../../../providers/feature-flags-provider';
 import type { MoreSection } from '../../MoreForm.types';
 import { usePhotoAccess } from '../../attempts/use-photo-access';
 import { buildAlbumSection, type AlbumTrouble } from './album-section';
@@ -33,7 +32,6 @@ export function useAlbum(archive: Archive | null): MoreSection | null {
   const confirm = useConfirm();
   const revision = useArchiveRevision();
   const { access, refresh } = usePhotoAccess();
-  const mayLink = useFeatureFlag('video-links') === true;
   const [known, setKnown] = useState<{ archive: Archive; isOn: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -54,8 +52,7 @@ export function useAlbum(archive: Archive | null): MoreSection | null {
       isHere = false;
     };
   }, [archive, canHave, revision]);
-  // Turned on, it can always be turned off again.
-  if (!archive || !canHave || known?.archive !== archive || (!mayLink && !known.isOn)) {
+  if (!archive || !canHave || known?.archive !== archive) {
     return null;
   }
   const { isOn } = known;

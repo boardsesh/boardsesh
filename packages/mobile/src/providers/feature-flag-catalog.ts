@@ -17,32 +17,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
-    key: 'attempt-personal-storage',
-    label: 'Personal video storage',
-    description: 'Offer opt-in iCloud Drive or a user-selected Android folder for My attempts.',
-    defaultEnabled: false,
-  },
-  {
-    key: 'attempt-publish',
-    label: 'Review a private send for beta',
-    description: 'Offer the hosted editor only on a selected send. Requires posting access and the local cutter.',
-    defaultEnabled: false,
-  },
-  {
-    key: 'hosted-beta',
-    label: 'Videos on climbs',
-    description:
-      'Watch the videos climbers posted here on climbs and profiles, and post one from + on Beta Videos (#9083). Needs a build with the video player. The server decides who may watch and who may post.',
-    defaultEnabled: false,
-  },
-  {
-    key: 'compare-tries',
-    label: 'Compare tries',
-    description:
-      'Two videos from the phone side by side or as a ghost, lined up on the same moves (#9043). Adds "Compare tries" to the Logbook card for a week after a log and Settings › Videos. Nothing is uploaded. Needs a build with the video player; older builds and the web never show it. A POSITIVE rollout flag: unresolved or off hides every way in.',
-    defaultEnabled: false,
-  },
-  {
     key: QUANTUM_BOARD_FLAG,
     label: 'Quantum Board',
     description: 'Show Quantum Board in board discovery and setup. Off or unresolved keeps it hidden.',
@@ -358,13 +332,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'Full-screen gym map',
     description:
       "The new gym map (#8961): Home's Find a gym and Gyms you run open a full-screen map of every listed gym, with board-letter pins, a panel you drag or tap between three heights, and a place card per gym with where each board's setup came from. iOS only for now: Android's map markers can't take the pin colours yet, so Android and the web keep today's gym map. Off or unresolved keeps today's gym map.",
-    defaultEnabled: false,
-  },
-  {
-    key: 'video-links',
-    label: 'Imported videos stay in Photos',
-    description:
-      "Import videos in a session review and in My attempts saves a link and a small picture instead of a copy. Needs a build with the new video module; older builds keep copying. Off only stops new links: videos that are linked already keep playing, and copies are never changed. A POSITIVE rollout flag: unresolved or off is today's copying.",
     defaultEnabled: false,
   },
 ] as const satisfies readonly FeatureFlagDefinition[];

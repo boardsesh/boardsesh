@@ -363,11 +363,12 @@ describe('what the climber still has to hear', () => {
     expect(await next.films.takeRefused()).toBe(0);
   });
 
-  it('is nothing when links were turned off, and they go once it is on again', async () => {
+  it('is said once when the climber wanted them here, and they still go on a later try', async () => {
     const { archive, film, marks, catalog } = await phone();
     const id = await film('take');
-    await archive.films.keepHere({ quietly: true });
-    expect(marks()).toEqual(['film told']);
+    await archive.films.keepHere();
+    expect(marks()).toEqual(['film refused']);
+    expect(await archive.films.takeRefused()).toBe(1);
     expect(await archive.films.takeRefused()).toBe(0);
     expect(await pendingUploads(catalog)).toHaveLength(1);
     await archive.films.send();
@@ -377,7 +378,8 @@ describe('what the climber still has to hear', () => {
   it('keeps personal storage away for as long as another try is going on', async () => {
     const { archive, film, catalog, marks } = await phone();
     const id = await film('take');
-    await archive.films.keepHere({ quietly: true });
+    await archive.films.keepHere();
+    await archive.films.takeRefused();
     library.save.mockImplementationOnce(async () => {
       expect(marks()).toEqual(['film again']);
       expect(await pendingUploads(catalog, id)).toEqual([]);
@@ -427,13 +429,13 @@ describe('what the climber still has to hear', () => {
     expect(library.videos.size).toBe(1);
   });
 
-  it('lets the one that is being saved through when links are turned off, and stops there', async () => {
+  it('lets the one that is being saved through when the others stay here, and stops there', async () => {
     const { archive, film, catalog, marks } = await phone();
     const [first, second] = [await film('first'), await film('second')];
     const saved = library.save.getMockImplementation();
     let keeping = Promise.resolve();
     library.save.mockImplementationOnce(async (video) => {
-      keeping = archive.films.keepHere({ quietly: true });
+      keeping = archive.films.keepHere();
       expect(await pendingUploads(catalog)).toEqual([]);
       return saved!(video);
     });
@@ -442,9 +444,9 @@ describe('what the climber still has to hear', () => {
     expect(library.save).toHaveBeenCalledOnce();
     expect(archive.uri(first)).toBeNull();
     expect(archive.uri(second)).not.toBeNull();
-    expect(marks()).toEqual(expect.arrayContaining(['film told']));
+    expect(marks()).toEqual(expect.arrayContaining(['film refused']));
     expect(await pendingUploads(catalog, second)).toHaveLength(1);
-    // And it goes on once they are on again.
+    // And it goes on with the next try.
     await archive.films.send();
     expect(archive.uri(second)).toBeNull();
   });

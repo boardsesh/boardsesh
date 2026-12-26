@@ -9,7 +9,7 @@ type Action = { label?: string; onPress: () => void; disabled?: boolean };
 const phone = vi.hoisted(() => ({
   library: { access: vi.fn(), ask: vi.fn() },
   notice: vi.fn(),
-  mayLink: true as boolean | undefined,
+  canSave: true,
 }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {} },
@@ -40,7 +40,7 @@ vi.mock('../../SheetTopBar', () => ({
     </>
   ),
 }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.mayLink }));
+vi.mock('../films-to-photos', () => ({ filmsGoToPhotos: () => phone.canSave }));
 import { FilmGate } from '../FilmGate';
 import { useFilmSave } from '../use-film-save';
 
@@ -66,7 +66,7 @@ beforeEach(() => {
   phone.library.access.mockResolvedValue('all');
   films.countWaiting.mockResolvedValue(2);
   films.takeRefused.mockResolvedValue(0);
-  phone.mayLink = true;
+  phone.canSave = true;
   working.current = false;
 });
 afterEach(cleanup);
@@ -194,8 +194,8 @@ it.each(['close', 'answer'])('keeps what there is to tell when the screen goes f
   expect(films.takeRefused).not.toHaveBeenCalled();
 });
 
-it.each([false, undefined])('does nothing without links: %s', async (mayLink) => {
-  phone.mayLink = mayLink;
+it('does nothing on a phone that can not save to photos', async () => {
+  phone.canSave = false;
   await film();
   expect(films.send).not.toHaveBeenCalled();
   expect(phone.library.access).not.toHaveBeenCalled();

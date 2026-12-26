@@ -9,7 +9,6 @@ import { postedSends, sendSlot } from '../../lib/video-post/posted-sends';
 import { useVideoPosts } from '../../lib/video-post/use-video-posts';
 import { shapeProblem } from '../../lib/video-post/video-shape';
 import { useConfirm } from '../../providers/dialog-provider';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { Button } from '../Button';
 import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
 import { linkedProblem } from '../attempts/linked-problem';
@@ -24,8 +23,7 @@ import { linkedDraft, sendDraft } from './send-draft';
 
 export function AttemptPublish({ attempt }: { attempt: Attempt }) {
   const archive = useArchive();
-  const enabled = useFeatureFlag('attempt-publish') === true;
-  if (!enabled || !archive || attempt.outcome !== 'send' || !isVideoCutAvailable()) {
+  if (!archive || attempt.outcome !== 'send' || !isVideoCutAvailable()) {
     return null;
   }
   return <Review key={attempt.id} archive={archive} attempt={attempt} />;

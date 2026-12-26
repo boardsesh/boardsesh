@@ -20,7 +20,7 @@ import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
 import type { MyAttemptsProps } from './MyAttempts';
 import { discardCachedVideo, saveTake } from './attempt-import';
-import { useFilmsToPhotos } from './use-films-to-photos';
+import { filmsGoToPhotos } from './films-to-photos';
 import { usePhotoAccess } from './use-photo-access';
 
 type Take = { uri: string; started: number; preserve: (uri: string) => void };
@@ -47,7 +47,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
   const { t: common } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
   const focused = useIsFocused();
-  const isFilm = useFilmsToPhotos();
+  const isFilm = filmsGoToPhotos();
   const { access } = usePhotoAccess();
   const isPhotosOff = access !== null && access !== 'unasked' && !canRead(access);
   const [active, setActive] = useState(AppState.currentState === 'active');

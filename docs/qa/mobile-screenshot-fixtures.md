@@ -799,6 +799,7 @@ answers. The ones a reader is most likely to meet:
 | `GetGymPicks` | an empty list | Climbs reads picks for the selected board's gym. The recordings predate staff picks, so the shelf stays hidden. |
 | `SyncClimbOpinions` | disabled, empty first page | The recording predates opinion sync. No opinion cursor exists. |
 | `ProfileAdminFlag` | `{ "data": { "profile": null } }` | The screenshots account is not an admin, and `useIsAdmin` reads a null profile as "no". |
+| `ClimbVideoAccess` | may not watch or post | Every signed-in start asks it since the `hosted-beta` flag went. The recorded screens predate videos on climbs, so none of them shows one and nothing asks for a video. |
 | `GetSessionWorkouts`, `GetSessionWorkoutHeadlines` | an empty list | The pinned set's sessions were recorded before workouts were stored on the server (#6903), so the server answers an empty list for each, and session detail and the feed cards draw them as before. |
 
 `ProfileAdminFlag` gained a caller on 2026-09-26

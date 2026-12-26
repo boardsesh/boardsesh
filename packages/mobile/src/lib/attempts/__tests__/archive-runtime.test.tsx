@@ -3,17 +3,15 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveRuntime } from '../ArchiveRuntime';
 import { currentArchive } from '../use-archive';
-import { notifyArchive, subscribeArchive } from '../changes';
+import { notifyArchive } from '../changes';
 
 const phone = vi.hoisted(() => ({
-  personal: undefined as boolean | undefined,
-  links: undefined as boolean | undefined,
   generation: 0,
   authListeners: new Set<() => void>(),
   open: vi.fn(),
   foreground: vi.fn(),
-  remove: vi.fn(),
-  state: (_state: string) => {},
+  listeners: new Set<(state: string) => void>(),
+  state: (state: string) => phone.listeners.forEach((listener) => listener(state)),
   close: vi.fn(),
   start: vi.fn(),
   follow: vi.fn(),
@@ -25,13 +23,9 @@ const phone = vi.hoisted(() => ({
   list: { changed: vi.fn(), save: vi.fn() },
   album: { changed: vi.fn(), sync: vi.fn() },
   send: vi.fn(),
-  keepHere: vi.fn(),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
-}));
-vi.mock('../../../providers/feature-flag-context', () => ({
-  useFeatureFlag: (key: string) => (key === 'video-links' ? phone.links : phone.personal),
 }));
 vi.mock('../../auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.generation,
@@ -44,9 +38,9 @@ vi.mock('../../auth-store', () => ({
 vi.mock('react-native', () => ({
   AppState: {
     currentState: 'active',
-    addEventListener: (_event: string, callback: typeof phone.state) => {
-      phone.state = callback;
-      return { remove: phone.remove };
+    addEventListener: (_event: string, callback: (state: string) => void) => {
+      phone.listeners.add(callback);
+      return { remove: () => phone.listeners.delete(callback) };
     },
   },
 }));
@@ -56,12 +50,9 @@ vi.mock('../follow-posts', () => ({ followPosts: phone.follow, rememberPosts: ph
 
 beforeEach(() => {
   vi.resetAllMocks();
-  phone.personal = undefined;
-  phone.links = undefined;
   phone.wake.mockResolvedValue(undefined);
   phone.album.sync.mockResolvedValue(undefined);
   phone.send.mockResolvedValue(undefined);
-  phone.keepHere.mockResolvedValue(undefined);
   phone.start.mockResolvedValue(undefined);
   phone.follow.mockReturnValue(phone.unfollow);
   phone.remember.mockReturnValue(phone.forget);
@@ -71,7 +62,7 @@ beforeEach(() => {
       close: phone.close,
       links: { wake: phone.wake, list: phone.list },
       album: phone.album,
-      films: { send: phone.send, keepHere: phone.keepHere },
+      films: { send: phone.send },
       sync: null as null | { foreground: typeof phone.foreground; stop: typeof phone.stop; start: typeof phone.start },
       enablePersonalStorage() {
         archive.sync = { foreground: phone.foreground, stop: phone.stop, start: phone.start };
@@ -108,7 +99,7 @@ describe('archive account and cloud lifetimes', () => {
     act(() => phone.state('active'));
     expect(phone.wake).toHaveBeenCalledTimes(2);
     screen.unmount();
-    expect(phone.remove).toHaveBeenCalledOnce();
+    expect(phone.listeners.size).toBe(0);
   });
 
   it('groups the videos in their album after a look at each link, and after a change here', async () => {
@@ -128,65 +119,32 @@ describe('archive account and cloud lifetimes', () => {
     expect(phone.album.changed).not.toHaveBeenCalled();
   });
 
-  it('sends what was filmed to their photos at the start and on each return, only for those who have links', async () => {
-    const screen = render(<ArchiveRuntime />);
-    await waitFor(() => expect(phone.wake).toHaveBeenCalledOnce());
-    act(() => phone.state('active'));
-    expect(phone.send).not.toHaveBeenCalled();
-    phone.links = true;
+  it('sends what was filmed to their photos at the start and on each return', async () => {
     phone.send.mockRejectedValueOnce(new Error('Closed'));
-    screen.rerender(<ArchiveRuntime />);
-    expect(phone.send).toHaveBeenCalledOnce();
+    render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.send).toHaveBeenCalledOnce());
     act(() => phone.state('background'));
     expect(phone.send).toHaveBeenCalledOnce();
     act(() => phone.state('active'));
     expect(phone.send).toHaveBeenCalledTimes(2);
-    expect(phone.keepHere).not.toHaveBeenCalled();
   });
 
-  it('lets personal storage have them once links are turned off, and sends none', async () => {
-    phone.links = false;
-    render(<ArchiveRuntime />);
-    await waitFor(() => expect(phone.keepHere).toHaveBeenCalledExactlyOnceWith({ quietly: true }));
-    act(() => phone.state('active'));
-    expect(phone.send).not.toHaveBeenCalled();
-  });
-
-  it('allows a camera session to keep its archive when the cloud flag arrives or turns off', async () => {
+  it('opens personal storage once with the archive, which looks up by itself if they turned it on', async () => {
     const screen = render(<ArchiveRuntime />);
-    await waitFor(() => expect(currentArchive()).toBeTruthy());
-    const recording = currentArchive();
-    expect(recording?.sync).toBeNull();
-    const hidden = vi.fn();
-    const unsubscribe = subscribeArchive(() => {
-      if (!currentArchive()) {
-        hidden();
-      }
-    });
-    try {
-      phone.personal = true;
-      screen.rerender(<ArchiveRuntime />);
-      expect(currentArchive()).toBe(recording);
-      expect(phone.start).toHaveBeenCalledOnce();
-      expect(phone.foreground).toHaveBeenLastCalledWith(true);
-      act(() => phone.state('background'));
-      expect(phone.foreground).toHaveBeenLastCalledWith(false);
-      phone.personal = false;
-      screen.rerender(<ArchiveRuntime />);
-      expect(recording?.current()).toBe(true);
-      expect(recording?.sync).toBeNull();
-      expect(phone.remove).toHaveBeenCalledOnce();
-      expect(phone.stop).toHaveBeenCalledOnce();
-      expect(hidden).not.toHaveBeenCalled();
-      expect(phone.close).not.toHaveBeenCalled();
-      expect(phone.open).toHaveBeenCalledOnce();
-    } finally {
-      unsubscribe();
-    }
+    await waitFor(() => expect(phone.start).toHaveBeenCalledOnce());
+    const opened = currentArchive();
+    expect(phone.foreground).toHaveBeenLastCalledWith(true);
+    act(() => phone.state('background'));
+    expect(phone.foreground).toHaveBeenLastCalledWith(false);
+    screen.rerender(<ArchiveRuntime />);
+    expect(currentArchive()).toBe(opened);
+    expect([phone.start.mock.calls.length, phone.stop.mock.calls.length]).toEqual([1, 0]);
+    screen.unmount();
+    expect(phone.stop).toHaveBeenCalledOnce();
+    expect(opened?.sync).toBeNull();
   });
 
   it('still invalidates the handle synchronously when the credentials change', async () => {
-    phone.personal = true;
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()?.sync).toBeTruthy());
     const original = currentArchive();

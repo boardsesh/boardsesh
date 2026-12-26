@@ -1,7 +1,6 @@
 import { AppState } from 'react-native';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useAuth } from '../../providers/auth-provider';
-import { useFeatureFlag } from '../../providers/feature-flag-context';
 import {
   captureAuthCredentialGeneration,
   isAuthCredentialGenerationCurrent,
@@ -16,8 +15,6 @@ let closing = Promise.resolve();
 
 /** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
-  const personal = useFeatureFlag('attempt-personal-storage') === true;
-  const linking = useFeatureFlag('video-links');
   const archive = useArchive();
   const { isAuthenticated, isLoading } = useAuth();
   const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
@@ -88,12 +85,7 @@ export function ArchiveRuntime() {
 
   // What was filmed and didn't make it into their photos yet. Without their access it waits, and nobody is asked here.
   useEffect(() => {
-    if (!archive || linking === undefined) {
-      return;
-    }
-    if (linking !== true) {
-      // Turned off. They are files of ours like before, and go when it is on again.
-      void archive.films.keepHere({ quietly: true }).catch(() => {});
+    if (!archive) {
       return;
     }
     const send = () => void archive.films.send().catch(() => {});
@@ -104,12 +96,11 @@ export function ArchiveRuntime() {
       }
     });
     return () => subscription.remove();
-  }, [archive, linking]);
+  }, [archive]);
 
-  // A flag update can arrive during a recording. Only an account change should
-  // retire the local archive and dismiss its screens.
+  // Personal storage is opt-in: `start` does nothing for whoever didn't turn it on in Settings.
   useEffect(() => {
-    if (!personal || !archive?.current()) {
+    if (!archive?.current()) {
       return;
     }
     archive.enablePersonalStorage();
@@ -131,6 +122,6 @@ export function ArchiveRuntime() {
         }
       }
     };
-  }, [archive, personal]);
+  }, [archive]);
   return null;
 }

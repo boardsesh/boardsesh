@@ -21,7 +21,6 @@ const { phone } = vi.hoisted(() => ({
     current: true,
     canPost: true,
     accepted: true,
-    flags: true,
     editor: vi.fn<(draft: VideoDraft) => void>(),
     queue: vi.fn<typeof queueSends>(),
     confirm: vi.fn<(question: { message?: string }) => Promise<boolean>>(),
@@ -92,7 +91,6 @@ vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: ()
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.flags }));
 vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
 vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canWatch: true, canPost: phone.canPost }),
@@ -215,7 +213,7 @@ export const open = () => {
 beforeEach(() => {
   resetNative();
   vi.resetAllMocks();
-  Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, flags: true, posts: [] });
+  Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, posts: [] });
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { videoLibrary } from '../../../modules/video-intake/src/library';
 import { canRead } from '../../lib/attempts/cant-play';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { useFilmsToPhotos } from './use-films-to-photos';
+import { filmsGoToPhotos } from './films-to-photos';
 
 type Options = {
   /** The camera, or another screen that a notice wouldn't be seen on. */
@@ -22,7 +22,7 @@ type Options = {
  */
 export function useFilmSave(archive: Archive, { isAway, startsPlaying, working, setNotice }: Options) {
   const { t } = useTranslation('video');
-  const isOn = useFilmsToPhotos();
+  const isOn = filmsGoToPhotos();
   const [isAsking, setAsking] = useState(false);
   const isHere = useRef(false);
   useEffect(() => {

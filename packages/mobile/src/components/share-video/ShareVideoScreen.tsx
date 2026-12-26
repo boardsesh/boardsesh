@@ -13,7 +13,6 @@ import { getSharedVideo, type SharedVideo } from '../../lib/share-video/shared-v
 import { useSharedVideo } from '../../lib/share-video/use-shared-video';
 import { videoAccessKey } from '../../lib/video-post/video-access-key';
 import { useAuth } from '../../providers/auth-provider';
-import { useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
 import { GettingNote } from '../video-post/GettingNote';
@@ -77,7 +76,6 @@ function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
   const { isAuthenticated } = useAuth();
   const { effectiveOffline: isOffline } = useConnectivity();
   const access = useClimbVideoAccess();
-  const areFlagsKnown = useFeatureFlagsResolved();
   const canCompare = useCompareTriesOn() === true;
   const client = useQueryClient();
   const generation = useAuthGeneration();
@@ -88,7 +86,6 @@ function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
     stage,
     look,
     access,
-    areFlagsKnown,
     isOffline,
     purpose,
   });

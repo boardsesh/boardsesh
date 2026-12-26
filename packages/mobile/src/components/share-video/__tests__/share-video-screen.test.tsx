@@ -14,7 +14,6 @@ const { app } = vi.hoisted(() => ({
   app: {
     isAuthenticated: true,
     isOffline: false,
-    areFlagsKnown: true,
     canCompare: true,
     access: {} as Record<string, boolean>,
     look: null as LookedAt | LookProblem | null,
@@ -55,7 +54,6 @@ vi.mock('../../../lib/share-video/receive-video', async () => {
   };
 });
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: app.isAuthenticated }) }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlagsResolved: () => app.areFlagsKnown }));
 vi.mock('../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => app.canCompare }));
 vi.mock('../../video-post/use-climb-video-access', () => ({ useClimbVideoAccess: () => app.access }));
 vi.mock('../../video-post/use-page-top', () => ({ usePageTop: () => 47 }));
@@ -160,7 +158,6 @@ beforeEach(() => {
   Object.assign(app, {
     isAuthenticated: true,
     isOffline: false,
-    areFlagsKnown: true,
     canCompare: true,
     access: YES,
     look: LOOKED,

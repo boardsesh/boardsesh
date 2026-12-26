@@ -13,8 +13,6 @@ export type StepFacts = {
   /** Null while it is being read. */
   look: LookedAt | LookProblem | null;
   access: Access;
-  /** False until it is known what is switched on for this climber. */
-  areFlagsKnown: boolean;
   isOffline: boolean;
   purpose: Purpose;
 };
@@ -44,7 +42,7 @@ const stoppedBy = (hurdle: Hurdle): ShareVideoStep => ({ kind: 'hurdle', hurdle 
 
 /** The video first: whoever can't post hears that a video is no good before they choose what to do with it. */
 export function shareVideoStep(facts: StepFacts): ShareVideoStep {
-  const { isSignedIn, stage, look, access, areFlagsKnown, isOffline, purpose } = facts;
+  const { isSignedIn, stage, look, access, isOffline, purpose } = facts;
   if (!isSignedIn) {
     return stoppedBy('signed-out');
   }
@@ -65,7 +63,7 @@ export function shareVideoStep(facts: StepFacts): ShareVideoStep {
   if (purpose !== 'post' || access.canPost) {
     return { kind: 'choose', looked: look, bytes: stage.bytes };
   }
-  if (!areFlagsKnown || access.isAsking) {
+  if (access.isAsking) {
     return GETTING;
   }
   if (!access.isKnown) {

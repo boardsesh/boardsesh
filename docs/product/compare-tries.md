@@ -2,8 +2,7 @@
 
 Two videos of one climb, played side by side (**Split**) or one over the other (**Ghost**), and
 lined up on the same moves (#9043). They are two tries of your own, or your try and somebody else's video: a
-reel, or one they posted here. The faster climber waits at each lined-up move. It is behind the
-mobile flag `compare-tries`.
+reel, or one they posted here. The faster climber waits at each lined-up move.
 
 **Watch only.** Nothing here is uploaded, exported or shared, and no request to our servers carries
 a video, a file name or a moment. A video that was posted here comes in as a download, and nothing goes
@@ -46,9 +45,9 @@ back out. Keep it that way.
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
-Compare tries in the row, the ⋯ and the list of pairs need the flag, a signed-in climber and a build
-with the `ExpoVideo` native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
-the module too. The web never shows them.
+Compare tries in the row, the ⋯ and the list of pairs need a signed-in climber and a build
+with the `ExpoVideo` native module: `useCompareTriesOn()`. An older build gets this code over the air too, without
+the module. The web never shows them.
 
 ## Picking
 

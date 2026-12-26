@@ -109,7 +109,7 @@ it.each(['the one before it was uploading', 'it was being read'])(
   async (when) => {
     const { archive, sync, film, row, movies, checksum, put } = await phone();
     const [first, second] = [await film('first'), await film('second')];
-    await archive.films.keepHere({ quietly: true });
+    await archive.films.keepHere();
     archive.films.lend(first);
     if (when === 'it was being read') {
       const read = checksum.getMockImplementation();
@@ -136,14 +136,14 @@ it.each(['the one before it was uploading', 'it was being read'])(
   },
 );
 
-it('is one video when links are turned off during a save that takes long', async () => {
+it('is one video when they stay here during a save that takes long', async () => {
   const { archive, sync, film, row, movies } = await phone();
   const id = await film('take');
   await sync.connect();
   const saved = library.save.getMockImplementation();
   let keeping = Promise.resolve();
   library.save.mockImplementationOnce(async (video) => {
-    keeping = archive.films.keepHere({ quietly: true });
+    keeping = archive.films.keepHere();
     await sync.retry();
     return saved!(video);
   });

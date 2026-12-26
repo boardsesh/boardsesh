@@ -71,6 +71,21 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { profile: null } },
     reason: 'the screenshots account is not an admin',
   },
+  ClimbVideoAccess: {
+    response: {
+      data: {
+        climbVideoAccess: {
+          canPost: false,
+          canWatch: false,
+          commentsOpen: false,
+          postingStopped: false,
+          rulesAccepted: false,
+          rulesVersion: 0,
+        },
+      },
+    },
+    reason: 'the recorded screens predate videos on climbs, which only show to an account that may watch them',
+  },
   // Historical sessions predate server workouts. Crew headline batches now
   // have genuine recordings in the pinned overlay and require exact coverage.
   GetSessionWorkouts: {
