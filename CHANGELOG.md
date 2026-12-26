@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Your favorites are now Climb later, and every climb you hearted is on the list ([#9281](https://github.com/boardsesh/boardsesh/pull/9281))
 - Your favorites are now Climb later: one list, one bookmark ([#9282](https://github.com/boardsesh/boardsesh/pull/9282))
   Filter climbs and build workouts from your Climb later list
   Liked Climbs now holds the climbs you gave five stars

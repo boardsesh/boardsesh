@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-26T22:59:52.725Z",
+  "generatedAt": "2026-12-26T23:16:00.131Z",
   "entries": [
+    {
+      "prNumber": 9281,
+      "category": "new",
+      "title": "Your favorites are now Climb later, and every climb you hearted is on the list",
+      "mergedAt": "2026-12-26T23:13:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9281"
+    },
     {
       "prNumber": 9282,
       "category": "new",
