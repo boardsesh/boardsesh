@@ -96,8 +96,46 @@ enum AttemptTrimTests {
         } catch is CancellationError {}
     }
 
+    private static func fractionalSplit() throws {
+        // The only two-handed reach is at 7.0. The dense pass starts at 7.125.
+        let lead = stride(from: 0.0, to: 7.125, by: 0.5).map { frame($0, start: 7, drop: 13.125) }
+        let ending = stride(from: 7.125, to: 26.125, by: 0.125).map { time in
+            let pose = frame(time, start: 7, drop: 13.125)
+            return PoseFrame(t: time, people: 1, left: pose.left, right: nil, torso: pose.torso)
+        }
+        let result = hint(13.125)
+        let sustained = try AttemptTrim.suggest(result, ending: ending, duration: 26.125) { lead }
+        precondition(sustained["trimStartMs"] == 5000)
+        // Without a third separate observation, 7.0, 7.125 and 7.625 alone
+        // must not establish a sustained start across the two sample rates.
+        let brief = ending.map { pose in
+            (8..<9).contains(pose.t)
+                ? PoseFrame(t: pose.t, people: 1, left: nil, right: nil, torso: pose.torso)
+                : pose
+        }
+        let unchanged = try AttemptTrim.suggest(result, ending: brief, duration: 26.125) { lead }
+        precondition(unchanged == result)
+    }
+
+    private static func pairedAtSplit() throws {
+        // The third reach straddles the split. Only the second reading of it
+        // shows both hands. A pause follows, with no new reach until 8.625.
+        func sample(_ time: Double) -> PoseFrame {
+            let pose = frame(time, start: 6, drop: 13.125)
+            if time < 6 || time == 7.125 { return pose }
+            let hand = (7.25..<8.625).contains(time) ? nil : pose.left
+            return PoseFrame(t: time, people: 1, left: hand, right: nil, torso: pose.torso)
+        }
+        let lead = stride(from: 0.0, to: 7.125, by: 0.5).map(sample)
+        let ending = stride(from: 7.125, to: 26.125, by: 0.125).map(sample)
+        let proposed = try AttemptTrim.suggest(hint(13.125), ending: ending, duration: 26.125) { lead }
+        precondition(proposed["trimStartMs"] == 4000)
+    }
+
     static func run() throws {
+        try pairedAtSplit()
         try fullClimb()
+        try fractionalSplit()
         // A short movie reuses the whole ending. Never read the same footage twice for trims.
         for (start, release) in [(1.0, 10.0), (4.0, 14.0), (1.0, 14.0)] {
             let ending = stride(from: 0.0, to: 15, by: 0.125).map { frame($0, start: start, drop: release) }

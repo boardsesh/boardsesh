@@ -129,9 +129,21 @@ nonisolated enum AttemptTrim {
   // At least three reaches in 1.6 seconds, including one with both hands up.
   private static func firstReach(in reaches: [Reach]) -> Int? {
     reaches.indices.first { index in
-      guard index + 2 < reaches.count else { return false }
-      return reaches[index + 2].time - reaches[index].time <= 1.6
-        && reaches[index...(index + 2)].contains(where: { $0.paired })
+      // At the join, the same reach can be sampled milliseconds apart.
+      // Count it once and retain paired hands from either side of the join.
+      var previous = -Double.infinity
+      var count = 0
+      var paired = false
+      for reach in reaches[index...] {
+        if reach.time - reaches[index].time > 1.6 { break }
+        if reach.time - previous >= 0.25 {
+          if count == 3 { break }
+          previous = reach.time
+          count += 1
+        }
+        paired = paired || reach.paired
+      }
+      return count == 3 && paired
     }
   }
 
