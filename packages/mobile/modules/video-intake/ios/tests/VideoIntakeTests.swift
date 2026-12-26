@@ -95,6 +95,13 @@ enum VideoIntakeTests {
         precondition(throttle.due(at: 11.25) == 0.4)
         precondition(throttle.due(at: 11.3) == nil)
         precondition(throttle.offer(5, at: 12) == .send(1))
+        // A `due` that comes late is not overtaken, and the value after it waits its own turn.
+        var late = ProgressThrottle()
+        precondition(late.offer(0.1, at: 0) == .send(0.1))
+        guard case .later = late.offer(0.2, at: 0.1) else { preconditionFailure("not held back") }
+        precondition(late.offer(0.3, at: 0.4) == .drop)
+        precondition(late.due(at: 0.41) == 0.3)
+        guard case .later = late.offer(0.4, at: 0.42) else { preconditionFailure("too early") }
         // Never more than four in a second, however fast they come.
         var fast = ProgressThrottle()
         var sent = 0
@@ -292,13 +299,16 @@ enum VideoIntakeTests {
         let answers = Answers()
         loads.load(job: job, index: 0, settle: answers.add)
         slow.waitUntilAsked()
+        let startedAt = ProcessInfo.processInfo.systemUptime
         for percent in 1...50 {
             slow.progress.completedUnitCount = Int64(percent)
             Thread.sleep(forTimeInterval: 0.01)
         }
         Thread.sleep(forTimeInterval: 0.4)
         let seen = steps.all
-        precondition(!seen.isEmpty && seen.count <= 5, "\(seen)")
+        // Counted over the time it really took: a busy machine sleeps longer than it is asked to.
+        let quarters = (ProcessInfo.processInfo.systemUptime - startedAt) / ProgressThrottle.interval
+        precondition(!seen.isEmpty && Double(seen.count) <= quarters + 1, "\(seen) in \(quarters)")
         precondition(seen == seen.sorted() && seen.allSatisfy { $0 > 0 && $0 <= 1 }, "\(seen)")
         loads.cancel(job: job)
         precondition(failure(answers.next()) == .cancelled)

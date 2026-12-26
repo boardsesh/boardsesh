@@ -21,13 +21,16 @@ struct ProgressThrottle {
         let step = min(1, max(0, fraction))
         guard step > furthest else { return .drop }
         furthest = step
-        if let sentAt, now - sentAt < Self.interval {
-            let isFirst = waiting == nil
+        // Also when `due` is late. Overtaking it would let it send the value after this one too early.
+        if waiting != nil {
             waiting = step
-            return isFirst ? .later(Self.interval - (now - sentAt)) : .drop
+            return .drop
+        }
+        if let sentAt, now - sentAt < Self.interval {
+            waiting = step
+            return .later(Self.interval - (now - sentAt))
         }
         sentAt = now
-        waiting = nil
         return .send(step)
     }
 
