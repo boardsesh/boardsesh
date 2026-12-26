@@ -1,0 +1,528 @@
+{
+  "frame": {
+    "width": 1080,
+    "height": 1920
+  },
+  "cases": [
+    {
+      "name": "9:16 without zoom",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 1,
+      "given": 1,
+      "place": {
+        "left": 0,
+        "top": 0,
+        "width": 1080,
+        "height": 1920
+      }
+    },
+    {
+      "name": "9:16, the middle",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -540,
+        "top": -960,
+        "width": 2160,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16, the left edge",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": 0,
+        "top": -960,
+        "width": 2160,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16, the right edge",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -1080,
+        "top": -960,
+        "width": 2160,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16, the top edge",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -540,
+        "top": 0,
+        "width": 2160,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16, the bottom edge",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 1,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -540,
+        "top": -1920,
+        "width": 2160,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16, between the edges",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.25,
+      "focusY": 0.7,
+      "zoom": 1.5,
+      "given": 1.5,
+      "place": {
+        "left": -135,
+        "top": -672,
+        "width": 1620,
+        "height": 2880
+      }
+    },
+    {
+      "name": "9:16 in 4K stops at 2",
+      "clip": {
+        "width": 2160,
+        "height": 3840
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 1,
+      "zoom": 3,
+      "given": 2,
+      "place": {
+        "left": -1080,
+        "top": -1920,
+        "width": 2160,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16 of 720 across stops at 540",
+      "clip": {
+        "width": 720,
+        "height": 1280
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 1.333333,
+      "place": {
+        "left": -180,
+        "top": -320,
+        "width": 1440,
+        "height": 2560
+      }
+    },
+    {
+      "name": "9:16 of 540 across cannot zoom",
+      "clip": {
+        "width": 540,
+        "height": 960
+      },
+      "fit": "fill",
+      "focusX": 0,
+      "focusY": 1,
+      "zoom": 2,
+      "given": 1,
+      "place": {
+        "left": 0,
+        "top": 0,
+        "width": 1080,
+        "height": 1920
+      }
+    },
+    {
+      "name": "9:16 of less than 540 across still fills",
+      "clip": {
+        "width": 480,
+        "height": 854
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 1,
+      "place": {
+        "left": 0,
+        "top": -0.75,
+        "width": 1080,
+        "height": 1921.5
+      }
+    },
+    {
+      "name": "9:16, a zoom below 1",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 0.5,
+      "given": 1,
+      "place": {
+        "left": 0,
+        "top": 0,
+        "width": 1080,
+        "height": 1920
+      }
+    },
+    {
+      "name": "landscape without zoom",
+      "clip": {
+        "width": 1920,
+        "height": 1080
+      },
+      "fit": "fill",
+      "focusX": 0.25,
+      "focusY": 0.5,
+      "zoom": 1,
+      "given": 1,
+      "place": {
+        "left": -583.3333,
+        "top": 0,
+        "width": 3413.3333,
+        "height": 1920
+      }
+    },
+    {
+      "name": "landscape in 1080p stops at 540",
+      "clip": {
+        "width": 1920,
+        "height": 1080
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 1.125,
+      "place": {
+        "left": -1380,
+        "top": -120,
+        "width": 3840,
+        "height": 2160
+      }
+    },
+    {
+      "name": "landscape in 720p has less than 540 as it is",
+      "clip": {
+        "width": 1280,
+        "height": 720
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 1,
+      "place": {
+        "left": -2333.3333,
+        "top": 0,
+        "width": 3413.3333,
+        "height": 1920
+      }
+    },
+    {
+      "name": "landscape in 4K, the left edge",
+      "clip": {
+        "width": 3840,
+        "height": 2160
+      },
+      "fit": "fill",
+      "focusX": 0,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": 0,
+        "top": -960,
+        "width": 6826.6667,
+        "height": 3840
+      }
+    },
+    {
+      "name": "landscape in 4K, the right edge",
+      "clip": {
+        "width": 3840,
+        "height": 2160
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -5746.6667,
+        "top": -960,
+        "width": 6826.6667,
+        "height": 3840
+      }
+    },
+    {
+      "name": "landscape in 4K, the top edge",
+      "clip": {
+        "width": 3840,
+        "height": 2160
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -2873.3333,
+        "top": 0,
+        "width": 6826.6667,
+        "height": 3840
+      }
+    },
+    {
+      "name": "landscape in 4K, the bottom edge",
+      "clip": {
+        "width": 3840,
+        "height": 2160
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 1,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -2873.3333,
+        "top": -1920,
+        "width": 6826.6667,
+        "height": 3840
+      }
+    },
+    {
+      "name": "square without zoom",
+      "clip": {
+        "width": 1080,
+        "height": 1080
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 1,
+      "given": 1,
+      "place": {
+        "left": -420,
+        "top": 0,
+        "width": 1920,
+        "height": 1920
+      }
+    },
+    {
+      "name": "square stops at 540",
+      "clip": {
+        "width": 1080,
+        "height": 1080
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 0,
+      "zoom": 2,
+      "given": 1.125,
+      "place": {
+        "left": -1080,
+        "top": 0,
+        "width": 2160,
+        "height": 2160
+      }
+    },
+    {
+      "name": "large square, a corner",
+      "clip": {
+        "width": 2160,
+        "height": 2160
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 1,
+      "zoom": 2,
+      "given": 2,
+      "place": {
+        "left": -2760,
+        "top": -1920,
+        "width": 3840,
+        "height": 3840
+      }
+    },
+    {
+      "name": "3:4 without zoom",
+      "clip": {
+        "width": 1080,
+        "height": 1440
+      },
+      "fit": "fill",
+      "focusX": 0,
+      "focusY": 0.5,
+      "zoom": 1,
+      "given": 1,
+      "place": {
+        "left": 0,
+        "top": 0,
+        "width": 1440,
+        "height": 1920
+      }
+    },
+    {
+      "name": "3:4 stops at 540",
+      "clip": {
+        "width": 1080,
+        "height": 1440
+      },
+      "fit": "fill",
+      "focusX": 0,
+      "focusY": 0,
+      "zoom": 2,
+      "given": 1.5,
+      "place": {
+        "left": 0,
+        "top": 0,
+        "width": 2160,
+        "height": 2880
+      }
+    },
+    {
+      "name": "large 3:4, the bottom right",
+      "clip": {
+        "width": 1512,
+        "height": 2016
+      },
+      "fit": "fill",
+      "focusX": 1,
+      "focusY": 1,
+      "zoom": 1.8,
+      "given": 1.8,
+      "place": {
+        "left": -1512,
+        "top": -1536,
+        "width": 2592,
+        "height": 3456
+      }
+    },
+    {
+      "name": "taller than the frame",
+      "clip": {
+        "width": 886,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 1,
+      "zoom": 1.25,
+      "given": 1.25,
+      "place": {
+        "left": -135,
+        "top": -1005.5079,
+        "width": 1350,
+        "height": 2925.5079
+      }
+    },
+    {
+      "name": "taller than the frame stops at 540",
+      "clip": {
+        "width": 886,
+        "height": 1920
+      },
+      "fit": "fill",
+      "focusX": 0.5,
+      "focusY": 0.5,
+      "zoom": 2,
+      "given": 1.640741,
+      "place": {
+        "left": -346,
+        "top": -960,
+        "width": 1772,
+        "height": 3840
+      }
+    },
+    {
+      "name": "9:16, all of it, does not zoom",
+      "clip": {
+        "width": 1080,
+        "height": 1920
+      },
+      "fit": "fit",
+      "focusX": 0,
+      "focusY": 0,
+      "zoom": 2,
+      "place": {
+        "left": 0,
+        "top": 0,
+        "width": 1080,
+        "height": 1920
+      }
+    },
+    {
+      "name": "landscape, all of it, does not zoom",
+      "clip": {
+        "width": 3840,
+        "height": 2160
+      },
+      "fit": "fit",
+      "focusX": 0,
+      "focusY": 0,
+      "zoom": 2,
+      "place": {
+        "left": 0,
+        "top": 656.25,
+        "width": 1080,
+        "height": 607.5
+      }
+    }
+  ]
+}

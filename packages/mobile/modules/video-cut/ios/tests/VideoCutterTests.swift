@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-// Compiled on macOS together with the production cutter and VideoLayersTests.swift.
+// Compiled on macOS together with the production cutter, VideoLayersTests.swift and VideoZoomTests.swift.
 // Every frame of the generated clip carries its own number as brightness, so a cut
 // can be checked frame by frame and not just by its length.
 
@@ -382,6 +382,8 @@ private struct VideoCutterTests {
         try await run("testLimit", testLimit)
         try await run("testWhole", testWhole)
         try await run("testLayers", testLayers)
+        try await run("testZoomPlacement", testZoomPlacement)
+        try await run("testZoom", testZoom)
         try await run("testOpening", testOpening)
         try await run("testCancel", testCancel)
         print("VideoCutterTests passed")

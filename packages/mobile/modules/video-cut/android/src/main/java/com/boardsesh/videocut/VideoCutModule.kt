@@ -42,6 +42,7 @@ private class ReservedCut {
     val job = Job()
     @Volatile var maxBytes: Long? = null
     @Volatile var opening: VideoOpening? = null
+    @Volatile var zoom: Double = 1.0
 }
 
 class VideoCutModule : Module() {
@@ -68,6 +69,12 @@ class VideoCutModule : Module() {
         // Before `edit`, and its own function for the same reason. JS never asks a build without it for one.
         Function("openWith") { id: String, imageUri: String, seconds: Double ->
             cuts[id]?.opening = VideoOpening(imageUri, seconds)
+        }
+
+        // Before `edit`, and its own function for the same reason: one more field in the frame would be left out
+        // in silence by a build that doesn't know it.
+        Function("zoomTo") { id: String, zoom: Double ->
+            cuts[id]?.zoom = zoom
         }
 
         AsyncFunction("cut") Coroutine { id: String, sourceUri: String, start: Double, end: Double, muted: Boolean ->
@@ -108,7 +115,7 @@ class VideoCutModule : Module() {
             val cut = withContext(job) {
                 val source = cutSource(context, sourceUri)
                 output.parentFile?.mkdirs()
-                val whole = edit.copy(opening = reserved.opening)
+                val whole = edit.copy(frame = edit.frame?.copy(zoom = reserved.zoom), opening = reserved.opening)
                 VideoCutter(context).cut(source, output, start, end, muted, whole, reserved.maxBytes) { fraction ->
                     sendEvent("onCutProgress", mapOf("id" to id, "fraction" to fraction))
                 }

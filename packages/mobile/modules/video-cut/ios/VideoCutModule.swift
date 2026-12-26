@@ -35,6 +35,7 @@ private struct ReservedCut {
     let job = VideoCutJob()
     var maxBytes: Int?
     var opening: VideoOpening?
+    var zoom = 1.0
 }
 
 public class VideoCutModule: Module {
@@ -62,6 +63,12 @@ public class VideoCutModule: Module {
         // Before `edit`, and its own function for the same reason. JS never asks a build without it for one.
         Function("openWith") { (id: String, imageUri: String, seconds: Double) in
             self.locked { self.cuts[id]?.opening = VideoOpening(imageUri: imageUri, seconds: seconds) }
+        }
+
+        // Before `edit`, and its own function for the same reason: one more field in the frame would be left out
+        // in silence by a build that doesn't know it.
+        Function("zoomTo") { (id: String, zoom: Double) in
+            self.locked { self.cuts[id]?.zoom = zoom }
         }
 
         AsyncFunction("cut") {
@@ -116,13 +123,15 @@ public class VideoCutModule: Module {
         guard let reserved = locked({ cuts[id] }) else { throw Self.exception(.cancelled) }
         defer { locked { cuts[id] = nil } }
         do {
+            var zoomed = frame
+            zoomed?.zoom = reserved.zoom
             let files = FileManager.default
             let request = VideoCutRequest(
                 sourceUri: sourceUri, opened: OpenVideos.shared.asset(for: sourceUri), start: start, end: end, muted: muted,
                 sourceRoots: files.urls(for: .cachesDirectory, in: .userDomainMask)
                     + files.urls(for: .documentDirectory, in: .userDomainMask),
                 outputFolder: try Self.cacheFolder("video-cut"), maxBytes: reserved.maxBytes,
-                frame: frame, layers: layers, opening: reserved.opening
+                frame: zoomed, layers: layers, opening: reserved.opening
             )
             let result = try await reserved.job.run(request) { fraction in
                 self.sendEvent("onCutProgress", ["id": id, "fraction": fraction])

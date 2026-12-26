@@ -24,6 +24,8 @@ internal data class VideoFrame(
     /** The part of the clip that stays in view when it is cropped, 0 to 1 from the top left. */
     val focusX: Double,
     val focusY: Double,
+    /** How much larger than it takes to fill the frame, around the focus. `zoomOf` says how much of it a clip gets. */
+    val zoom: Double = 1.0,
 ) {
     /** H.264 needs even edges, and the iOS half can write nothing larger. */
     fun check() {
@@ -33,11 +35,20 @@ internal data class VideoFrame(
         }
     }
 
-    /** Where an upright clip lands, in pixels from the top left of the frame. */
+    /** At least 1, and never so far in that too few pixels of an upright clip are left. */
+    fun zoomOf(clipWidth: Int, clipHeight: Int): Double {
+        val pixelsAcross = width / max(width.toDouble() / clipWidth, height.toDouble() / clipHeight)
+        return max(1.0, minOf(zoom, MOST_ZOOM, pixelsAcross / LEAST_PIXELS_ACROSS))
+    }
+
+    /**
+     * Where an upright clip lands, in pixels from the top left of the frame. The same sum as `placeVideo()` in
+     * packages/shared/video-edit, and tested with the same numbers.
+     */
     fun placementOf(clipWidth: Int, clipHeight: Int): Place {
         val across = width.toDouble() / clipWidth
         val down = height.toDouble() / clipHeight
-        val scale = if (fills) max(across, down) else min(across, down)
+        val scale = if (fills) max(across, down) * zoomOf(clipWidth, clipHeight) else min(across, down)
         val (clipAcross, clipDown) = clipWidth * scale to clipHeight * scale
         // Negative where the clip is cropped, positive where it leaves a bar.
         return Place(
@@ -45,6 +56,13 @@ internal data class VideoFrame(
             top = (height - clipDown) * (if (fills) focusY else 0.5),
             width = clipAcross, height = clipDown,
         )
+    }
+
+    private companion object {
+        const val MOST_ZOOM = 2.0
+
+        /** This many of the clip's own pixels stay across the frame. */
+        const val LEAST_PIXELS_ACROSS = 540.0
     }
 }
 
