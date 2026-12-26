@@ -272,6 +272,25 @@ describe('the bar above the review', () => {
     expect(button('back')).toBeTruthy();
     expect(screen.getByRole('heading').textContent).toContain('bulk.position 1 2');
   });
+
+  it('offers a single scan, then switches between applying and undoing only that cut', () => {
+    const reading = { clip: tried };
+    const player = { place: { screen: 'play' }, reading, index: 0, ordered: [reading] };
+    const checkSingle = vi.fn();
+    const changeTrim = vi.fn();
+    const { rerender } = render(<ReviewTopBar review={say({ ...player, isAlone: true, checkSingle })} />);
+    fireEvent.click(button('bulk.scanOne'));
+    expect(checkSingle).toHaveBeenCalledOnce();
+    rerender(<ReviewTopBar review={say({ ...player, changeTrim })} />);
+    fireEvent.click(button('bulk.useTrim'));
+    rerender(<ReviewTopBar review={say({ ...player, changeTrim, trimmed: true, busy: true })} />);
+    expect(button('bulk.undoTrim').disabled).toBe(true);
+    rerender(<ReviewTopBar review={say({ ...player, changeTrim, trimmed: true })} />);
+    fireEvent.click(button('bulk.undoTrim'));
+    expect(changeTrim).toHaveBeenCalledTimes(2);
+    rerender(<ReviewTopBar review={say(player)} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
 });
 
 it('opens possible sends without flipping or saving a result', () => {
@@ -304,12 +323,50 @@ it('opens possible sends without flipping or saving a result', () => {
   expect(open).toHaveBeenCalledTimes(2);
   expect(open).toHaveBeenLastCalledWith(sent.id);
   expect(actions.onFlip).not.toHaveBeenCalled();
-  const trims = { count: 1, apply: vi.fn(), clear: vi.fn(), selected: new Map() };
+  const trims = {
+    remaining: 1,
+    offered: new Map([[sent.id, { startMs: 2000, endMs: 6000 }]]),
+    choose: vi.fn(),
+    apply: vi.fn(),
+    clear: vi.fn(),
+    selected: new Map(),
+  };
   rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, trims }} onWatchEnding={open} />);
   fireEvent.click(screen.getByText('bulk.useTrims 1'));
   expect(trims.apply).toHaveBeenCalledOnce();
   expect(screen.queryByText('bulk.previewTrims')).toBeNull();
+  const single = {
+    ...scan,
+    total: 1,
+    checked: 1,
+    hints: new Map([[sent.id, scan.hints.get(sent.id)!]]),
+    uncertain: undefined,
+  };
+  rerender(<ReviewList {...props} groups={group([sent])} endings={{ ...single, trims }} onWatchEnding={open} />);
+  expect(screen.getByText('bulk.endingFound')).toBeTruthy();
+  expect(screen.getByText('bulk.useTrim')).toBeTruthy();
+  rerender(
+    <ReviewList
+      {...props}
+      groups={group([sent])}
+      endings={{ ...single, trims: { ...trims, remaining: 0 } }}
+      onWatchEnding={open}
+    />,
+  );
+  fireEvent.click(screen.getByText('bulk.useTrim'));
+  expect(trims.choose).toHaveBeenCalledWith(sent.id, true);
+  expect(names('review-row')[0]).toContain('bulk.trimAvailable');
   const selected = new Map([[sent.id, { startMs: 2000, endMs: 6000 }]]);
+  rerender(
+    <ReviewList
+      {...props}
+      groups={group([sent])}
+      endings={{ ...single, trims: { ...trims, selected, remaining: 0 } }}
+      onWatchEnding={open}
+    />,
+  );
+  expect(screen.getByText('compare.play')).toBeTruthy();
+  expect(screen.queryByText('bulk.endingFound')).toBeNull();
   rerender(
     <ReviewList
       {...props}
@@ -321,7 +378,7 @@ it('opens possible sends without flipping or saving a result', () => {
         likely: [],
         uncertain: undefined,
         hints: new Map(),
-        trims: { ...trims, selected },
+        trims: { ...trims, selected, remaining: 0 },
       }}
       onWatchEnding={open}
     />,
@@ -329,8 +386,20 @@ it('opens possible sends without flipping or saving a result', () => {
   expect(screen.getByText('bulk.trimmedLength 0:04')).toBeTruthy();
   expect(drawn).toHaveBeenLastCalledWith(sent.id, 4000);
   expect(screen.getByText('bulk.previewTrims')).toBeTruthy();
+  expect(screen.queryByText(/bulk.useTrims/)).toBeNull();
   expect(screen.queryByTestId('review-endings')).toBeNull();
   expect(screen.queryByText('bulk.noEndings')).toBeNull();
+  fireEvent.click(screen.getByText('bulk.undoTrim'));
+  expect(trims.choose).toHaveBeenLastCalledWith(sent.id, false);
+  expect(trims.clear).not.toHaveBeenCalled();
+  rerender(
+    <ReviewList
+      {...props}
+      groups={groups}
+      endings={{ ...scan, trims: { ...trims, remaining: 0, selected } }}
+      onWatchEnding={open}
+    />,
+  );
   fireEvent.click(screen.getByText('bulk.undoTrims 1'));
   expect(trims.clear).toHaveBeenCalledOnce();
   rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, likely: [] }} onWatchEnding={open} />);

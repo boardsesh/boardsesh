@@ -21,6 +21,7 @@ type Props = {
   reading: ReadClip;
   ending?: Ending;
   trim?: VideoTrim;
+  trimAvailable?: boolean;
   isLast: boolean;
   disabled: boolean;
   onOpen: (id: string) => void;
@@ -33,6 +34,7 @@ export const ReviewRow = memo(function ReviewRow({
   reading,
   ending,
   trim,
+  trimAvailable,
   isLast,
   disabled,
   onOpen,
@@ -46,9 +48,12 @@ export const ReviewRow = memo(function ReviewRow({
   const time = timeOf(clip);
   const labels = { possible: t('bulk.possibleSend'), check: t('bulk.checkFinish'), replay: t('bulk.watchEnding') };
   const hint = !missing && !clip.outcome && ending ? labels[ending.priority] : null;
-  const length = trim
-    ? t('bulk.trimmedLength', { time: formatClock((trim.endMs - trim.startMs) / 1000) })
-    : formatClock(durationMs / 1000);
+  let length = formatClock(durationMs / 1000);
+  if (trim) {
+    length = t('bulk.trimmedLength', { time: formatClock((trim.endMs - trim.startMs) / 1000) });
+  } else if (trimAvailable) {
+    length = t('bulk.trimAvailable', { time: length });
+  }
   const still = useMemo(() => {
     const source = reviewStill({ id, durationMs, missing, link, version });
     return trim ? { ...source, coverMs: coverTime({ trim, coverAtMs: null }) } : source;

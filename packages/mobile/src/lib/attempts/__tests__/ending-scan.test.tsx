@@ -210,12 +210,13 @@ describe('private ending scans', () => {
     });
     await act(async () => result.current?.start());
     expect(result.current?.interrupted).toBe(true);
-    expect(result.current?.trims?.count).toBe(1);
+    expect(result.current?.trims?.remaining).toBe(1);
     expect(result.current?.trims?.selected.size).toBe(0);
     act(() => result.current?.trims?.apply());
     rerender({ owner: archive, list: [...clips, clip('added')] });
     await act(async () => result.current?.start());
-    expect(result.current?.trims?.count).toBe(3);
+    expect(result.current?.trims?.offered.size).toBe(3);
+    expect(result.current?.trims?.remaining).toBe(2);
     expect([...result.current!.trims!.selected.keys()]).toEqual(['a']);
     rerender({ owner: archive, list: [clip('a', 'send')] });
     expect(result.current?.total).toBe(0);
@@ -226,7 +227,7 @@ describe('private ending scans', () => {
     rerender({ owner: other, list: clips });
     expect(result.current?.trims).toBeUndefined();
     await act(async () => result.current?.start());
-    expect(result.current?.trims?.count).toBe(2);
+    expect(result.current?.trims?.remaining).toBe(2);
     expect(result.current?.trims?.selected.size).toBe(0);
   });
 

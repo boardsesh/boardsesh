@@ -26,19 +26,32 @@ function ReviewAction({ label, disabled, onPress, testID }: ActionProps) {
   );
 }
 
-export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: string) => void }) {
+export function ReviewEndings({
+  scan,
+  open,
+  single,
+}: {
+  scan: EndingScan;
+  open: (id: string) => void;
+  single: boolean;
+}) {
   const { t } = useTranslation('video');
   const { running, enabled, checked, total, likely, uncertain, hints, trims } = scan;
+  const singleId = single ? trims?.offered.keys().next().value : undefined;
+  const showingCut = !!singleId && trims?.selected.has(singleId);
+  const canApply = singleId ? !showingCut : (trims?.remaining ?? 0) > 0;
   const done = checked === total;
   const first = likely[0];
   const next = first?.id ?? uncertain?.id ?? hints.keys().next().value;
-  let label = t('bulk.scan');
+  let label = single ? t('bulk.scanOne') : t('bulk.scan');
   if (running) {
     label = t('bulk.stopScan', { checked, total });
   } else if (scan.interrupted) {
     label = t('bulk.retryScan');
+  } else if (done && showingCut) {
+    label = t('compare.play');
   } else if (done && first) {
-    label = t('bulk.watchSends', { number: likely.length });
+    label = single ? t('bulk.watchEnding') : t('bulk.watchSends', { number: likely.length });
   } else if (done) {
     label = uncertain ? t('bulk.checkFinish') : t('bulk.watchEnding');
   }
@@ -48,6 +61,9 @@ export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: str
   } else if (done && !running) {
     const previews = [...hints.values()].filter((hint) => hint.loop).length;
     note = previews ? t('bulk.endingsFound', { number: previews, total }) : t('bulk.noEndings');
+    if (previews && single) {
+      note = t('bulk.endingFound');
+    }
   }
   const act = () => {
     if (running) {
@@ -63,20 +79,24 @@ export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: str
       {!done || next ? (
         <ReviewAction label={label} onPress={act} disabled={!enabled && !running} testID="review-endings" />
       ) : null}
-      {total > 0 ? (
+      {total > 0 && !showingCut ? (
         <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
           {note}
         </Text>
       ) : null}
-      {trims && !running && trims.count > trims.selected.size ? (
-        <ReviewAction label={t('bulk.useTrims', { number: trims.count })} disabled={!enabled} onPress={trims.apply} />
+      {trims && !running && canApply ? (
+        <ReviewAction
+          label={single ? t('bulk.useTrim') : t('bulk.useTrims', { number: trims.remaining })}
+          disabled={!enabled}
+          onPress={singleId ? () => trims.choose(singleId, true) : trims.apply}
+        />
       ) : null}
       {trims && trims.selected.size > 0 ? (
         <>
           <ReviewAction
-            label={t('bulk.undoTrims', { number: trims.selected.size })}
+            label={single ? t('bulk.undoTrim') : t('bulk.undoTrims', { number: trims.selected.size })}
             disabled={!enabled || running}
-            onPress={trims.clear}
+            onPress={singleId ? () => trims.choose(singleId, false) : trims.clear}
           />
           <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
             {t('bulk.previewTrims')}

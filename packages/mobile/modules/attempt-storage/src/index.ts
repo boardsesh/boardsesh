@@ -9,6 +9,8 @@ export type EndingReading = {
   rank?: number;
   mirrorSupport?: 1;
   unavailable?: 1;
+  /** Earlier climb for manual review. Only trimStartMs and trimEndMs may accompany this. */
+  trimReleaseMs?: number;
   trimStartMs?: number;
   trimEndMs?: number;
 };

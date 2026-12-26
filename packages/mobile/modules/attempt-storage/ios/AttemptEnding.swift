@@ -135,16 +135,30 @@ nonisolated enum AttemptEnding {
         try readEnding(reflected: true)
       }
     }
+    var ambiguous = false
     let result = try reviewPasses { reflected in
-      guard let frames = reflected ? try readEnding(reflected: true) : ending else { return nil }
+      guard let frames = reflected ? try readEnding(reflected: true) : ending else {
+        ambiguous = true
+        return nil
+      }
       return try sendPreview(
         frames: frames, width: width, height: height,
         start: start, duration: stop - start, fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1, model: model)
     }
-    // Reuse the original ending. A second look never supplies a joint or a boundary.
-    return try AttemptTrim.suggest(result, ending: ending, duration: stop) {
+    guard !ambiguous else { return result }
+    // Neither the earlier search nor the close read borrows mirrored poses.
+    let orientation = try displayOrientation(transform)
+    return try AttemptTrim.suggest(result, ending: ending, duration: stop, detail: { lower, upper in
+      guard let frames = try sample(asset, track: track, start: lower, stop: upper, fps: 8,
+                                    orientation: orientation, optionalScan: true) else { return nil }
+      let check = try sendPreview(
+        frames: frames, width: width, height: height, start: lower, duration: upper - lower,
+        fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1)
+      guard let release = check.anchor, check.features != nil else { return nil }
+      return AttemptTrim.Detail(frames: frames, release: release)
+    }) {
       try sample(asset, track: track, start: 0, stop: start, fps: 2,
-                 orientation: displayOrientation(transform))
+                 orientation: orientation, optionalScan: true)
     }
   }
 
@@ -234,7 +248,7 @@ nonisolated enum AttemptEnding {
   // nil means a second person appeared. Never combine observations across views.
   private static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
-    orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false
+    orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
     let reader = try AVAssetReader(asset: asset)
@@ -262,6 +276,11 @@ nonisolated enum AttemptEnding {
       guard time.isFinite, time >= start, time < stop else { continue }
       let slot = floor((time - start) * fps + 1e-8)
       guard slot > lastSlot else { continue }
+      // On a long read periodically let a hot phone fall back to manual trimming.
+      if optionalScan && frames.count.isMultiple(of: 16) {
+        let heat = ProcessInfo.processInfo.thermalState
+        if heat == .serious || heat == .critical { return nil }
+      }
       guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
       let frame = try trackInterruption(sawPair: sawPair) {
         try autoreleasepool {

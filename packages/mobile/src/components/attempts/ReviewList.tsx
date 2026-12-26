@@ -114,6 +114,7 @@ export function ReviewList({
           reading={item.reading}
           ending={ending}
           trim={trim}
+          trimAvailable={endings?.trims?.offered.has(item.key)}
           isLast={item.isLast}
           disabled={busy}
           onOpen={ending && onWatchEnding ? onWatchEnding : onOpen}
@@ -136,7 +137,7 @@ export function ReviewList({
         <>
           <Intro matched={matched} total={total} loading={loading} />
           {isLost ? <FindVideos archive={archive} /> : null}
-          {endings && onWatchEnding ? <ReviewEndings scan={endings} open={onWatchEnding} /> : null}
+          {endings && onWatchEnding ? <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} /> : null}
         </>
       }
       testID="review-list"
