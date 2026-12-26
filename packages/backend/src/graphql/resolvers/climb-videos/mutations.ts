@@ -1,4 +1,4 @@
-import { and, count, eq, gt, isNotNull, ne } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, ne, type SQL } from 'drizzle-orm';
 import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideoUpload } from '@boardsesh/shared-schema/generated';
@@ -6,12 +6,20 @@ import { db } from '../../../db/client';
 import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { admitUpload, readableClimbQuery } from '../../../services/hosted-beta/admission';
 import { ONE_DAY, isOverdue, removeOwnVideo, settlePostedVideo } from '../../../services/hosted-beta/lifecycle';
+import { closeVideo, logForNewVideo, moveToLog } from '../../../services/hosted-beta/logs';
 import { acceptRules, acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
 import { PART_BYTES, beginEditedUpload, getStatus, partCount, removeVideo } from '../../../services/hosted-beta/worker';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { canWatch, isPostingOpen, isPostingStopped, refusal } from './access';
 import { findFittingBoard, holdBoard } from './boards';
-import { ClimbVideoBoardSchema, ClimbVideoIdSchema, PostClimbVideoInputSchema, type PostedClip } from './input';
+import {
+  ClimbVideoBoardSchema,
+  ClimbVideoIdSchema,
+  ClimbVideoLogSchema,
+  PostClimbVideoInputSchema,
+  type PostedClip,
+  type PostedOn,
+} from './input';
 import { listVideos } from './list';
 
 const MAX_VIDEOS = 200;
@@ -52,7 +60,7 @@ async function requireRoom(database: Pick<typeof db, 'select'>, userId: string, 
 /** The row for this id: the one that is there, or a new one. Undefined when the video was deleted. */
 async function reserveVideo(
   clip: PostedClip,
-  boardUuid: string | null | undefined,
+  { boardUuid, tickUuid: namedLog }: PostedOn,
   userId: string,
   ctx: ConnectionContext,
 ): Promise<HostedBetaRow | undefined> {
@@ -86,11 +94,15 @@ async function reserveVideo(
     const postedAt = new Date();
     const cleanupAfter = new Date(postedAt.getTime() + ONE_DAY);
     const boardId = await holdBoard(tx, fittingBoard);
+    const { tickUuid, ownAudience } = await logForNewVideo(tx, clip, userId, namedLog);
     const [created] = await tx
       .insert(videos)
-      .values({ ...clip, boardId, userId, status: 'UPLOADING', postedAt, cleanupAfter })
+      .values({ ...clip, boardId, tickUuid, userId, status: 'UPLOADING', postedAt, cleanupAfter })
       .onConflictDoNothing()
       .returning();
+    if (created && ownAudience) {
+      await closeVideo(tx, clip.id, userId, ownAudience);
+    }
     // Somebody else holds this id since a moment ago.
     return { video: created ?? (await findVideo(tx, clip.id)), isNew: Boolean(created) };
   });
@@ -156,6 +168,29 @@ async function describeUpload(video: HostedBetaRow, clip: PostedClip, userId: st
   return nothingToSend(clip, latest);
 }
 
+/** A posted video of the caller, whatever became of it. */
+async function requireOwnVideo(id: string, ctx: ConnectionContext, action: string) {
+  const { userId } = ctx;
+  if (!userId) {
+    throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+  }
+  await applyRateLimit(ctx, 60, action);
+  const isOwn = and(eq(videos.id, id), eq(videos.userId, userId), isNotNull(videos.postedAt));
+  const [video] = await db.select().from(videos).where(isOwn);
+  if (!video) {
+    throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+  }
+  return { userId, isOwn, video };
+}
+
+async function describeOwnVideo(userId: string, isOwn: SQL | undefined, ctx: ConnectionContext) {
+  const [video] = await listVideos(userId, isOwn, { limit: 1, hasPosters: await canWatch(ctx) });
+  if (!video) {
+    throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+  }
+  return video;
+}
+
 export const climbVideoMutations = {
   // Also how a phone resumes. The same id is the same video every time, so a
   // lost reply, two calls at once or a call that died halfway change nothing.
@@ -169,9 +204,9 @@ export const climbVideoMutations = {
       throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
     }
     // Apart from the rest, which has to be the same every time. A video keeps the board
-    // it was first posted with, whatever a phone that resumes says.
-    const { boardUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
-    const video = await reserveVideo(clip, boardUuid, ctx.userId, ctx);
+    // and the log it was first posted with, whatever a phone that resumes says.
+    const { boardUuid, tickUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
+    const video = await reserveVideo(clip, { boardUuid, tickUuid }, ctx.userId, ctx);
     if (!video?.userId) {
       return nothingToSend(clip);
     }
@@ -196,27 +231,26 @@ export const climbVideoMutations = {
   setClimbVideoBoard: async (_: unknown, args: unknown, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
     const { id, boardUuid } = validateInput(ClimbVideoBoardSchema, args);
-    const { userId } = ctx;
-    if (!userId) {
-      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
-    }
-    await applyRateLimit(ctx, 60, 'climb-video-board');
-    const isOwn = and(eq(videos.id, id), eq(videos.userId, userId), isNotNull(videos.postedAt));
-    const [video] = await db.select().from(videos).where(isOwn);
-    if (!video) {
-      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
-    }
+    const { userId, isOwn, video } = await requireOwnVideo(id, ctx, 'climb-video-board');
     const fittingBoard = await findFittingBoard(boardUuid, video, userId);
     await db.transaction(async (tx) => {
       // The board before the video, as a merge of two boards takes them.
       const boardId = await holdBoard(tx, fittingBoard);
       await tx.update(videos).set({ boardId }).where(isOwn);
     });
-    const [changed] = await listVideos(userId, isOwn, { limit: 1, hasPosters: await canWatch(ctx) });
-    if (!changed) {
-      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    return describeOwnVideo(userId, isOwn, ctx);
+  },
+
+  // It can open a video to more people, those who may read that log, and that is for its
+  // climber to do whenever they like. The log decides, so the video's own say goes.
+  setClimbVideoLog: async (_: unknown, args: unknown, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    const { id, tickUuid } = validateInput(ClimbVideoLogSchema, args);
+    const { userId, isOwn, video } = await requireOwnVideo(id, ctx, 'climb-video-log');
+    if (!tickUuid || !(await moveToLog(video, userId, tickUuid))) {
+      throw refusal('CLIMB_VIDEO_LOG');
     }
-    return changed;
+    return describeOwnVideo(userId, isOwn, ctx);
   },
 
   // Deleting never depends on who may post. The phone asks until it hears true.
