@@ -6,7 +6,7 @@
 // both get it.
 //
 // Climb bias comes first because it decides what else applies: Sent and Climb later
-// are lists you made by sending or hearting, where min ascents and min rating do
+// are lists you made by sending or saving, where min ascents and min rating do
 // not apply, so those two rows hide below it rather than jump the chip you
 // tapped. Signed out there is no logbook to read, so every bias but Any is off.
 

@@ -181,10 +181,10 @@
     "smart": {
       "fiveStars": {
         "title": "Voies aimées",
-        "description": "Les voies auxquelles vous avez donné cinq étoiles.",
+        "description": "Les blocs auxquels vous avez donné cinq étoiles.",
         "empty": {
-          "title": "Aucune voie aimée pour l'instant",
-          "supporting": "Donnez cinq étoiles à une voie quand vous l'enregistrez dans le carnet : elle apparaît ici."
+          "title": "Aucun bloc aimé pour l'instant",
+          "supporting": "Donnez cinq étoiles à un bloc quand vous l'enregistrez dans le carnet : il apparaît ici."
         }
       },
       "mostRepeated": {
