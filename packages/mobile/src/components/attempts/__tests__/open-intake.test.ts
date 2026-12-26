@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { VideoIntakeError, type VideoIntakeProgress, type VideoPick } from '../../../../modules/video-intake/src';
+import type { VideoIntakeProgress, VideoPick } from '../../../../modules/video-intake/src';
 import { hadNoPicker, openIntake } from '../open-intake';
 
 const { picker, phone, native, shared, order } = vi.hoisted(() => {
@@ -30,7 +30,6 @@ vi.mock('../../../../modules/video-intake/src', () => ({
   get videoIntake() {
     return phone.hasPicker ? native : null;
   },
-  VideoIntakeError: class extends Error {},
 }));
 vi.mock('../../../lib/picked-videos', () => ({ markVideosPicked: () => order.push('marked') }));
 vi.mock('../../../lib/share-video/shared-video-store', () => ({
@@ -175,7 +174,7 @@ describe('the picker that answers before it copies', () => {
   });
 
   it('says so when the phone has no picker to show', async () => {
-    native.pick.mockRejectedValue(new VideoIntakeError('unavailable'));
+    native.pick.mockRejectedValue(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
     const failure = await openIntake('me', wanted).catch((error: unknown) => error);
     expect(hadNoPicker(failure)).toBe(true);
     expect(hadNoPicker(new Error('disk'))).toBe(false);

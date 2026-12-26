@@ -1,5 +1,10 @@
 import { Platform } from 'react-native';
-import { videoIntake, VideoIntakeError, type VideoIntake, type VideoPick } from '../../../modules/video-intake/src';
+import {
+  videoIntake,
+  type VideoIntake,
+  type VideoPick,
+  type VideoPickErrorCode,
+} from '../../../modules/video-intake/src';
 import type { Intake } from '../../lib/attempts/import-job-state';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { onceSharedVideoOpens } from '../../lib/share-video/shared-video-store';
@@ -10,6 +15,7 @@ import { discardCachedVideo } from './attempt-import';
 const most = 50;
 /** An iPhone reports about this much before anything has moved. */
 const notMoving = 0.02;
+const noPicker: readonly VideoPickErrorCode[] = ['busy', 'unavailable'];
 
 /** The picker of an app without the newer one. It copies the whole batch before it answers. */
 async function openBatch(wanted: () => boolean): Promise<Intake | null> {
@@ -98,7 +104,8 @@ async function openOneByOne(native: VideoIntake, owner: string, wanted: () => bo
 }
 
 /** The phone could not show its picker. Nothing was copied, so free space has nothing to do with it. */
-export const hadNoPicker = (error: unknown) => error instanceof VideoIntakeError;
+export const hadNoPicker = (error: unknown) =>
+  error instanceof Error && 'code' in error && noPicker.some((code) => code === error.code);
 
 /** `owner` is the archive's key, so a pick that outlived the app never reaches another login. */
 export const openIntake = (owner: string, wanted: () => boolean) =>
