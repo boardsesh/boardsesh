@@ -69,7 +69,7 @@ type Documents = {
   '\n  mutation SetVideoWatchHistory($enabled: Boolean!) {\n    setVideoWatchHistory(enabled: $enabled)\n  }\n': typeof types.SetVideoWatchHistoryDocument;
   '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': typeof types.ClearClimbVideoWatchesDocument;
   '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      commentsOpen\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n': typeof types.ClimbVideoAccessDocument;
-  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
+  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    logUuid\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.ClimbVideosDocument;
   '\n  query UserVideos($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.UserVideosDocument;
   '\n  query ClimbVideo($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.ClimbVideoDocument;
@@ -82,6 +82,9 @@ type Documents = {
   '\n  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {\n    removeCommentFromClimbVideo(commentUuid: $commentUuid)\n  }\n': typeof types.RemoveCommentFromClimbVideoDocument;
   '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n': typeof types.ClimbVideoBoardsDocument;
   '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.SetClimbVideoBoardDocument;
+  '\n  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {\n    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.SetClimbVideoLogDocument;
+  '\n  query LogVideoCounts($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      videoCount\n    }\n  }\n': typeof types.LogVideoCountsDocument;
+  '\n  mutation DeleteTickWithVideos($uuid: ID!) {\n    deleteTick(uuid: $uuid, withVideos: true)\n  }\n': typeof types.DeleteTickWithVideosDocument;
   '\n  mutation ReportClimber($userId: ID!, $reason: ClimberReportReason!, $note: String) {\n    reportClimber(userId: $userId, reason: $reason, note: $note)\n  }\n': typeof types.ReportClimberDocument;
   '\n  query ClimberReports($limit: Int, $cursor: String) {\n    climberReports(limit: $limit, cursor: $cursor) {\n      items {\n        climber {\n          id\n          displayName\n          avatarUrl\n        }\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          nameThen\n          pictureChanged\n          createdAt\n          outcome\n          adminNote\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n': typeof types.ClimberReportsDocument;
   '\n  mutation ResolveClimberReports($climberId: ID!, $decision: ClimberReportDecision!, $upTo: ID!, $note: String) {\n    resolveClimberReports(climberId: $climberId, decision: $decision, upTo: $upTo, note: $note)\n  }\n': typeof types.ResolveClimberReportsDocument;
@@ -131,12 +134,8 @@ type Documents = {
   '\n  query BoardLiveSessions($boardId: Int!, $boardUuid: ID) {\n    boardLiveSessions(boardId: $boardId, boardUuid: $boardUuid) {\n      ...LiveSessionFields\n    }\n  }\n  \n': typeof types.BoardLiveSessionsDocument;
   '\n  query FrozenLocationSyncEntities($input: FrozenLocationSyncEntitiesInput!) {\n    frozenLocationSyncEntities(input: $input) {\n      entities {\n        entityType\n        entityUuid\n        slug\n        name\n        boardType\n        isSystemOwned\n        ownerProtected\n        isDeleted\n        deletedAt\n        syncFrozenAt\n        sourceKeys\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.FrozenLocationSyncEntitiesDocument;
   '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n': typeof types.ClearLocationSyncFreezeDocument;
-  '\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n        logUuid\n      }\n    }\n  }\n  \n': typeof types.LogExtrasDocument;
-  '\n  query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n': typeof types.ClimbVideosWithLogsDocument;
-  '\n  query UserVideosWithLogs($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n': typeof types.UserVideosWithLogsDocument;
-  '\n  query ClimbVideoWithLog($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n': typeof types.ClimbVideoWithLogDocument;
-  '\n  query ClimbVideoFeedWithLogs($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n          logUuid\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n': typeof types.ClimbVideoFeedWithLogsDocument;
-  '\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n': typeof types.OwnClimbVideoDocument;
+  '\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n': typeof types.LogExtrasDocument;
+  '\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.OwnClimbVideoDocument;
   '\n  query GetLogbookImportOffer($activeBoardType: String) {\n    logbookImportOffer(activeBoardType: $activeBoardType) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n': typeof types.GetLogbookImportOfferDocument;
   '\n  query GetLogbookImportOfferBeforeFirstBoard {\n    logbookImportOfferBeforeFirstBoard\n  }\n': typeof types.GetLogbookImportOfferBeforeFirstBoardDocument;
   '\n  mutation RecordLogbookImportOffer($event: LogbookImportOfferEvent!) {\n    recordLogbookImportOffer(event: $event)\n  }\n': typeof types.RecordLogbookImportOfferDocument;
@@ -410,7 +409,7 @@ const documents: Documents = {
   '\n  mutation ClearClimbVideoWatches {\n    clearClimbVideoWatches\n  }\n': types.ClearClimbVideoWatchesDocument,
   '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      commentsOpen\n      postingStopped\n      rulesAccepted\n      rulesVersion\n    }\n  }\n':
     types.ClimbVideoAccessDocument,
-  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n':
+  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    logUuid\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n':
     types.ClimbVideoFieldsFragmentDoc,
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.ClimbVideosDocument,
@@ -435,6 +434,12 @@ const documents: Documents = {
     types.ClimbVideoBoardsDocument,
   '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.SetClimbVideoBoardDocument,
+  '\n  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {\n    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
+    types.SetClimbVideoLogDocument,
+  '\n  query LogVideoCounts($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      videoCount\n    }\n  }\n':
+    types.LogVideoCountsDocument,
+  '\n  mutation DeleteTickWithVideos($uuid: ID!) {\n    deleteTick(uuid: $uuid, withVideos: true)\n  }\n':
+    types.DeleteTickWithVideosDocument,
   '\n  mutation ReportClimber($userId: ID!, $reason: ClimberReportReason!, $note: String) {\n    reportClimber(userId: $userId, reason: $reason, note: $note)\n  }\n':
     types.ReportClimberDocument,
   '\n  query ClimberReports($limit: Int, $cursor: String) {\n    climberReports(limit: $limit, cursor: $cursor) {\n      items {\n        climber {\n          id\n          displayName\n          avatarUrl\n        }\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          nameThen\n          pictureChanged\n          createdAt\n          outcome\n          adminNote\n          resolvedAt\n        }\n        waitingReports\n        waitingSince\n        upTo\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n':
@@ -531,17 +536,9 @@ const documents: Documents = {
     types.FrozenLocationSyncEntitiesDocument,
   '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n':
     types.ClearLocationSyncFreezeDocument,
-  '\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n        logUuid\n      }\n    }\n  }\n  \n':
+  '\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n':
     types.LogExtrasDocument,
-  '\n  query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n':
-    types.ClimbVideosWithLogsDocument,
-  '\n  query UserVideosWithLogs($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n':
-    types.UserVideosWithLogsDocument,
-  '\n  query ClimbVideoWithLog($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n':
-    types.ClimbVideoWithLogDocument,
-  '\n  query ClimbVideoFeedWithLogs($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n          logUuid\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n':
-    types.ClimbVideoFeedWithLogsDocument,
-  '\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n':
+  '\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.OwnClimbVideoDocument,
   '\n  query GetLogbookImportOffer($activeBoardType: String) {\n    logbookImportOffer(activeBoardType: $activeBoardType) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n':
     types.GetLogbookImportOfferDocument,
@@ -1214,8 +1211,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n',
-): (typeof documents)['\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n'];
+  source: '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    logUuid\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n',
+): (typeof documents)['\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    logUuid\n    layoutId\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n    board {\n      uuid\n      name\n      gymUuid\n      gymName\n      seenBy\n    }\n    namesLostBoard\n    likeCount\n    viewerLiked\n    commentCount\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1288,6 +1285,24 @@ export function graphql(
 export function graphql(
   source: '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n',
 ): (typeof documents)['\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {\n    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n',
+): (typeof documents)['\n  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {\n    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query LogVideoCounts($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      videoCount\n    }\n  }\n',
+): (typeof documents)['\n  query LogVideoCounts($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      videoCount\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation DeleteTickWithVideos($uuid: ID!) {\n    deleteTick(uuid: $uuid, withVideos: true)\n  }\n',
+): (typeof documents)['\n  mutation DeleteTickWithVideos($uuid: ID!) {\n    deleteTick(uuid: $uuid, withVideos: true)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1586,38 +1601,14 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n        logUuid\n      }\n    }\n  }\n  \n',
-): (typeof documents)['\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n        logUuid\n      }\n    }\n  }\n  \n'];
+  source: '\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n',
+): (typeof documents)['\n  query LogExtras($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      likeCount\n      viewerLiked\n      commentCount\n      videoCount\n      audience\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n',
-): (typeof documents)['\n  query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  query UserVideosWithLogs($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n',
-): (typeof documents)['\n  query UserVideosWithLogs($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  query ClimbVideoWithLog($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n',
-): (typeof documents)['\n  query ClimbVideoWithLog($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  query ClimbVideoFeedWithLogs($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n          logUuid\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n',
-): (typeof documents)['\n  query ClimbVideoFeedWithLogs($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n          logUuid\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n',
-): (typeof documents)['\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      logUuid\n    }\n  }\n  \n'];
+  source: '\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n',
+): (typeof documents)['\n  query OwnClimbVideo($id: ID!) {\n    climbVideoAccess {\n      canWatch\n    }\n    profile {\n      id\n    }\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n    }\n  }\n  \n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

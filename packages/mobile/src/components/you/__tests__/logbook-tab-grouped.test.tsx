@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// The list-play hook has its own suite; here it only gets the rows, in order, and its tap goes on every row.
+// The list-play hook has its own suite; here it gets the rows in order, and every row its tap.
+vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({
   useTickListActivation: (options: TickListOptions) => {
     tickList.options = options;
@@ -142,8 +143,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (specifics: Record<string, unknown>) => specifics.ios ?? specifics.default },
 }));
 
-// Render every list row through renderItem so the mocked LogbookRow mounts and
-// captures its onDeleteRequest.
+// Render every row through renderItem, so the mocked LogbookRow mounts and captures its onDeleteRequest.
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
     data,

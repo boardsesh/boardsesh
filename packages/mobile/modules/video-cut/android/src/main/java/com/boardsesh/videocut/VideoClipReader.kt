@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.MediaExtractorCompat
-import java.io.File
 import java.io.IOException
 
 // Reads files with media3's own parser and not with the phone's MediaExtractor, so these
@@ -16,7 +15,7 @@ import java.io.IOException
 // phone's parser ignores that a picture starts late.
 
 /** What the file says about itself. Times are on the file's timeline, whose zero is where playback starts. */
-internal fun readClip(context: Context, file: File): VideoClip = inspect(context, file) { extractor, picture ->
+internal fun readClip(context: Context, source: Uri): VideoClip = inspect(context, source) { extractor, picture ->
     val tracks = (0 until extractor.trackCount).map(extractor::getTrackFormat)
     val format = tracks[picture]
     val width = format.getInteger(MediaFormat.KEY_WIDTH)
@@ -37,15 +36,15 @@ internal fun readClip(context: Context, file: File): VideoClip = inspect(context
 }
 
 /** The rule and the reasons are in VideoCutPlan.kt. */
-internal fun readingRange(context: Context, file: File, clip: VideoClip, range: CutRange): CutRange =
-    inspect(context, file) { extractor, _ ->
+internal fun readingRange(context: Context, source: Uri, clip: VideoClip, range: CutRange): CutRange =
+    inspect(context, source) { extractor, _ ->
         readingRange(range, clip.soundRunInUs, extractor.timesAround(range.startUs), extractor.timesAround(range.endUs))
     }
 
 /** The rule and the reasons are in VideoLayerPlan.kt. */
 internal fun repeatedFrames(
-    context: Context, file: File, cut: CutRange, reading: CutRange, layers: List<VideoLayer>
-): List<RepeatedFrame> = inspect(context, file) { extractor, _ ->
+    context: Context, source: Uri, cut: CutRange, reading: CutRange, layers: List<VideoLayer>
+): List<RepeatedFrame> = inspect(context, source) { extractor, _ ->
     layers.flatMap { listOfNotNull(it.start, it.end) }.distinct().sorted().mapNotNull { change ->
         repeatedFrame(change, cut, reading, extractor.timesAround(cut.startUs + (change * 1_000_000).toLong()))
     }
@@ -65,10 +64,10 @@ private fun MediaExtractorCompat.timesAround(timeUs: Long): List<Long> {
 }
 
 /** Runs `read` with the first video track selected. */
-private fun <Value> inspect(context: Context, file: File, read: (MediaExtractorCompat, Int) -> Value): Value {
+private fun <Value> inspect(context: Context, source: Uri, read: (MediaExtractorCompat, Int) -> Value): Value {
     val extractor = MediaExtractorCompat(context)
     try {
-        extractor.setDataSource(Uri.fromFile(file), 0)
+        extractor.setDataSource(source, 0)
         val picture = (0 until extractor.trackCount).firstOrNull { track ->
             extractor.getTrackFormat(track).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
         } ?: throw sourceError("The file has no video")

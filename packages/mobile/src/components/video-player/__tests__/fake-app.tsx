@@ -28,6 +28,8 @@ type TrustRequest =
 const untouched = () => ({
   account: 1,
   focused: true,
+  /** A server that puts videos on logs. Off, the pages are as they were before. */
+  canChangeLog: false,
   /** The videos whose pages were drawn, once for each time. */
   drawn: [] as string[],
   /** This phone's queue, and the server's list for the climb. */
@@ -298,6 +300,16 @@ export const modules = {
     useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({
       board,
       open: isMine && stage.kind === 'live' ? () => app.done.push('change the board') : null,
+      isOpen: false,
+      sheet: null,
+    }),
+  },
+  /** And Change log. */
+  changeLog: {
+    useChangeLog: ({ id, logUuid, isMine, stage }: ShownVideo) => ({
+      logUuid,
+      whoWatches: app.audiences.get(id) ?? null,
+      open: isMine && stage.kind === 'live' && app.canChangeLog ? () => app.done.push('change the log') : null,
       isOpen: false,
       sheet: null,
     }),

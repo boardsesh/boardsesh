@@ -18,6 +18,7 @@ vi.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
 
 import { postFates } from '../../climb-videos/post-fates';
 import { Archive } from '../archive';
@@ -30,6 +31,8 @@ const post = (id: string, changes: Partial<VideoPost> = {}): VideoPost => ({
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb', name: 'The ridge', angle: 40, isMirror: false },
   boardUuid: null,
+  logUuid: null,
+  isBoundToLog: false,
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: `${id}.mp4`,

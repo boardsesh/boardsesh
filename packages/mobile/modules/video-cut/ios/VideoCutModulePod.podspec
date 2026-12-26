@@ -16,4 +16,6 @@ Pod::Spec.new do |s|
   s.frameworks = 'AVFoundation', 'CoreImage', 'CoreMedia', 'CoreVideo', 'ImageIO', 'UIKit'
   s.libraries = 'z'
   s.dependency 'ExpoModulesCore'
+  # Its open videos of the phone's library.
+  s.dependency 'VideoIntakeModulePod'
 end

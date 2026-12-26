@@ -175,7 +175,7 @@
   "post": {
     "post": "Publier",
     "everyone": "Visible par tous",
-    "followers": "Pour tes abonnés",
+    "followers": "Visible par tes abonnés seulement",
     "everyoneOn": "Tout le monde peut voir cette vidéo sur {{climb}}.",
     "followersOn": "Seuls tes abonnés peuvent voir cette vidéo sur {{climb}}.",
     "wall": "Toute personne qui voit ce Spraywall peut voir cette vidéo.",
@@ -218,7 +218,12 @@
     "making": "Création d’une copie plus légère à envoyer, {{percent}} %. Garde Boardsesh ouvert.",
     "makingSpoken": "Création d’une copie plus légère à envoyer. Garde Boardsesh ouvert.",
     "notSmaller": "On n’a pas réussi à assez alléger cette vidéo pour l’envoyer. Choisis un passage plus court, puis réessaie.",
-    "failed": "La publication n’a pas marché. Réessaie."
+    "failed": "La publication n’a pas marché. Réessaie.",
+    "onlyYou": "Visible par toi seulement",
+    "onlyYouOn": "Il n’y a que toi qui peux voir cette vidéo sur {{climb}}.",
+    "likeLog": "Les personnes qui voient ton entrée pourront voir cette vidéo sur {{climb}}.",
+    "sameAsLog": "Comme ton entrée.",
+    "changeWho": "Change qui voit l’entrée et la vidéo"
   },
   "editor": {
     "title": "Modifier",
@@ -348,7 +353,10 @@
     "captionNote": "Dans Instagram, la légende est vide au départ. Une fois ta vidéo ouverte là-bas, reviens, appuie sur « Copier la légende », puis colle-la dans Instagram.",
     "captionNoteAndroid": "Dans Instagram, la légende est vide au départ. On copie celle-ci à l’ouverture, tu n’as plus qu’à la coller.",
     "addLink": "Ajouter le lien du reel",
-    "linkAdded": "Lien ajouté"
+    "linkAdded": "Lien ajouté",
+    "liveOnlyYou": "Elle est sur le bloc. Il n’y a que toi qui peux la voir.",
+    "liveUntilLog": "Elle est sur le bloc, mais il n’y a que toi qui peux la voir tant qu’elle n’est pas sur une entrée.",
+    "liveLogRefused": "Elle est sur le bloc, mais ton entrée n’a pas été enregistrée, donc il n’y a que toi qui peux la voir. Pour la mettre sur une autre entrée, ouvre la vidéo et choisis {{change}} dans ⋯."
   },
   "link": {
     "title": "Ajouter le lien d’un reel",
@@ -418,7 +426,10 @@
     "openClimb": "Ouvrir le bloc",
     "openGym": "Ouvrir {{gym}}",
     "like": "J’aime",
-    "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo."
+    "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo.",
+    "untilLog": "Toi seulement, tant qu’elle n’est pas sur une entrée",
+    "logRefused": "Toi seulement : ton entrée n’a pas été enregistrée",
+    "stopBodyLog": "Elle n’ira pas sur {{climb}}. Ton entrée et la vidéo de tes photos restent."
   },
   "place": {
     "which": "Quelle board ?",
@@ -821,7 +832,7 @@
     "add": "Ajouter à la sélection",
     "private": "Ton montage reste privé jusqu’à la confirmation. Les stickers apparaissent uniquement sur Instagram.",
     "post": "Publier la sélection ({{number}})",
-    "confirm": "Publier ces montages sur Boardsesh ? Tout le monde pourra peut-être les voir. Demande l’accord des personnes filmées. La salle ne sera pas indiquée. Le partage sur Instagram reste séparé.",
+    "confirm": "Publier ces montages sur Boardsesh ? Demande l’accord des personnes filmées. La salle ne sera pas indiquée. Le partage sur Instagram reste séparé.",
     "take": "Prise {{number}}",
     "skipped": "Vidéo ignorée. Vérifie si elle est déjà publiée ou regarde-la à nouveau.",
     "occupied": "Une autre vidéo de ce bloc est déjà sélectionnée ou en attente.",
@@ -829,7 +840,11 @@
     "remove": "Désélectionner",
     "back": "Retour aux vidéos enregistrées",
     "stop": "Arrêter l’ajout",
-    "summary": "En attente {{queued}} · Ignorées {{skipped}}"
+    "summary": "En attente {{queued}} · Ignorées {{skipped}}",
+    "whoWall": "Visible par ceux qui voient ce Spraywall",
+    "whoLog": "Visible par ceux qui voient ton entrée",
+    "whoClimbers": "Visible sur le bloc",
+    "logChanged": "Son entrée ou tes réglages de confidentialité ont changé. Regarde cette vidéo à nouveau."
   },
   "archivePublish": {
     "review": "Vérifier la vidéo avant de publier la bêta",
@@ -925,6 +940,36 @@
     "openSaved": "Ouvre les vidéos de ce bloc"
   },
   "log": {
+    "which": "Quelle entrée ?",
+    "change": "Changer d’entrée",
+    "new": "Nouvelle entrée",
+    "newAt": "Nouvelle entrée · {{angle}}°",
+    "newLine": "À {{angle}}°",
+    "newSaves": "{{when}} · S’ajoute à ton carnet quand tu publies",
+    "yours": "Ton carnet",
+    "fits": "On la mettra sur l’entrée qui correspond.",
+    "cameFrom": "Elle va sur l’entrée d’où tu viens.",
+    "inLogbook": "{{when}} · Dans ton carnet",
+    "beingSaved": "Enregistrement en cours",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}}, {{time}}",
+    "howItWent": "Résultat",
+    "flash": "Flash",
+    "sent": "Enchaîné",
+    "attempt": "Essai",
+    "tries": "Essais",
+    "older": "Voir les entrées plus anciennes",
+    "loading": "Chargement de tes entrées",
+    "failed": "Tes entrées n’ont pas chargé. Vérifie ton réseau.",
+    "saving": "Enregistrement de l’entrée",
+    "none": "Ce bloc n’est pas encore dans ton carnet. Ajoute-le d’abord, puis choisis-le ici.",
+    "notSaved": "Ton entrée n’a pas été enregistrée, donc ta vidéo n’est pas publiée. Réessaie.",
+    "needsGrade": "Ce bloc n’a pas encore de cotation. Note d’abord ta croix avec une cotation, puis publie ta vidéo sur cette entrée.",
+    "cantGo": "Cette vidéo ne peut pas aller sur cette entrée. Choisis-en une autre.",
+    "whoTitle": "La montrer à plus de monde ?",
+    "opensEveryone": "Tout le monde peut voir cette entrée, donc tout le monde pourra voir cette vidéo.",
+    "opensFollowers": "Tes abonnés peuvent voir cette entrée, donc ils pourront voir cette vidéo.",
+    "opensUnknown": "On n’a pas pu vérifier qui voit cette entrée. Les personnes qui la voient pourront voir cette vidéo.",
     "videos_one": "{{count}} vidéo",
     "videos_other": "{{count}} vidéos",
     "privateVideos_one": "{{count}} vidéo privée",

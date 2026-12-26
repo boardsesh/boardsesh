@@ -1,7 +1,7 @@
 {
   "platforms": ["ios", "android"],
   "ios": {
-    "modules": ["AttemptStorageModule"]
+    "modules": ["AttemptStorageModule", "AttemptLinksModule"]
   },
   "android": {
     "modules": ["com.boardsesh.attemptstorage.AttemptStorageModule"]

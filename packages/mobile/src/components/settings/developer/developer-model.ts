@@ -16,6 +16,7 @@ export type DeveloperModelInput = {
     showDevServerSwitcher: boolean;
     showFeatureFlags: boolean;
     showOfflineWrites: boolean;
+    showVideoLinks: boolean;
     /** Dev builds only: the PR picker, opened against a fake PR. */
     showQaPicker: boolean;
     /** Admins: it rewrites the silhouettes every climber's board renders. */
@@ -80,6 +81,18 @@ export function buildDeveloperModel(input: DeveloperModelInput): MoreFormModel {
         subtitle: 'Hold the SQLite write lock, inject faults, inspect the outbox',
         icon: 'featureFlags',
         onPress: () => onNavigate('/settings/dev-offline-writes'),
+      });
+    }
+    if (devTools.showVideoLinks) {
+      rows.push({
+        kind: 'nav',
+        key: 'videoLinks',
+        // i18n-ignore-next-line — tester-only dev tooling
+        label: 'Video links',
+        // i18n-ignore-next-line
+        subtitle: 'Time how fast videos open straight from your library',
+        icon: 'featureFlags',
+        onPress: () => onNavigate('/settings/dev-video-links'),
       });
     }
     if (devTools.showQaPicker) {

@@ -3,6 +3,7 @@
 package com.boardsesh.videocut
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -22,7 +23,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 
@@ -37,7 +37,7 @@ class VideoClipReaderTest {
     /** One file with a frame every 100 ms at `pictureTenths` and sound every 100 ms at `soundTenths`. */
     private fun clip(
         pictureTenths: Iterable<Int>, soundTenths: Iterable<Int>, rotation: Int = 0, onlyFirstIsKey: Boolean = false
-    ): File {
+    ): Uri {
         val file = folder.newFile()
         val muxer = Mp4Muxer.Builder(SeekableMuxerOutput.of(FileOutputStream(file))).build()
         muxer.addMetadataEntry(Mp4OrientationData(rotation))
@@ -54,7 +54,7 @@ class VideoClipReaderTest {
             }
         }
         muxer.close()
-        return file
+        return Uri.fromFile(file)
     }
 
     private fun assertMicros(expected: Long, actual: Long) = assertEquals(expected.toDouble(), actual.toDouble(), 1_000.0)
@@ -118,8 +118,8 @@ class VideoClipReaderTest {
     @Test
     fun `refuses a file without a picture`() {
         val soundOnly = clip(pictureTenths = emptyList(), soundTenths = 0 until 10)
-        val noVideo = folder.newFile().apply { writeText("not a video") }
-        for (file in listOf(soundOnly, noVideo, folder.newFile())) {
+        val noVideo = Uri.fromFile(folder.newFile().apply { writeText("not a video") })
+        for (file in listOf(soundOnly, noVideo, Uri.fromFile(folder.newFile()))) {
             val failure = assertThrows(VideoCutException::class.java) { readClip(context, file) }
             assertEquals("ERR_SOURCE", failure.code)
         }

@@ -1,4 +1,5 @@
 import { parseVideoEdit } from '@boardsesh/video-edit';
+import { isBeingSaved } from './log-to-post';
 import { POST_FAILURES, type PostedClimb, type PostStage, type VideoPost } from './video-post';
 
 type Fields = Record<string, unknown>;
@@ -62,6 +63,8 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     climb,
     // Never a reason to give up the video: one from an older app has no such field.
     boardUuid: text(saved.boardUuid) ? saved.boardUuid : null,
+    logUuid: text(saved.logUuid) && !isBeingSaved(saved.logUuid) ? saved.logUuid : null,
+    isBoundToLog: saved.isBoundToLog === true,
     edit,
     clipMs,
     file,

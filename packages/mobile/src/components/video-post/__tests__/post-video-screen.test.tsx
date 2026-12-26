@@ -65,7 +65,10 @@ vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 1 }));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.account }) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
@@ -102,6 +105,10 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: (post: unknown) => (post ? phone.ownStill : null) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
+vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
+vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {
     phone.opened = onOpened;
@@ -151,6 +158,7 @@ const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
   },
   video: { uri: 'try.mov', seconds: 19, width: 1080, height: 1920, bytes: 140_000_000 },
   bytes: 140_000_000,
+  filmedMs: null,
 });
 const onClose = vi.fn();
 const openScreen = () => render(<PostVideoScreen id={phone.pushed.at(-1)?.params.id} onClose={onClose} />);
@@ -213,9 +221,9 @@ describe('Post', () => {
   });
 
   it.each([
-    ['a private account', { isPrivate: true }, {}, 'V3 · 40° · Followers only', /Only your followers/],
+    ['a private account', { isPrivate: true }, {}, 'V3 · 40° · Everyone can watch', /^Everyone can watch/],
     ['a spray wall', {}, { boardName: 'spray' }, 'V3 · 40°', /Anyone who can see this wall/],
-    ['an account that has not answered', null, {}, 'V3 · 40°', /^Climbers can watch this on/],
+    ['an account that has not answered', null, {}, 'V3 · 40°', /^Whoever can see your log can watch this on/],
   ])('says who it is for on %s', (_what, account, climb, subtitle, line) => {
     phone.account = account ? { enabled: true, isPrivate: false, ...account } : undefined;
     open({ climb: { ...draft().target.climb, ...climb } });
@@ -232,6 +240,7 @@ describe('Post', () => {
     const post = screen.getByRole('button', { name: 'Post' });
     fireEvent.click(post);
     fireEvent.click(post);
+    await settled();
     expect(phone.posted).toEqual([
       expect.objectContaining({ uri: 'try.mov', clipMs: 19_000, edit: expect.objectContaining({ muted: true }) }),
     ]);

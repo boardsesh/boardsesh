@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { Portal } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { useDeleteTick } from '@boardsesh/board-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useQueueSessionId } from './queue-provider';
@@ -10,6 +11,7 @@ import { useToast } from './toast-provider';
 import { UndoSnackbar } from '../components/UndoSnackbar';
 import { useFloatingMessageBottom } from '../hooks/use-floating-message-bottom';
 import { track } from '../lib/analytics';
+import { refreshVideoLists } from '../lib/climb-videos/video-lists';
 import { hapticSuccess } from '../lib/haptics';
 import { forgetWorkoutRunTick } from '../lib/workout-run-store';
 import { forgetEndedWorkoutTick } from '../lib/ended-workout-store';
@@ -22,12 +24,15 @@ type DeleteRequest = {
   originScope: string;
   /** One entry, or every entry of a day for Delete all: one Undo restores them all. */
   uuids: readonly string[];
+  /** The ones whose videos go too. They were told about those, and about no others. */
+  withVideos?: ReadonlySet<string>;
   method: 'swipe' | 'a11y';
   viaChooser?: boolean;
   onSuccess?: (uuid: string) => void;
 };
-type PendingDelete = Omit<DeleteRequest, 'uuids'> & {
+type PendingDelete = Omit<DeleteRequest, 'uuids' | 'withVideos'> & {
   uuid: string;
+  withVideos: boolean;
   bulk: boolean;
   scope: string;
   timer: ReturnType<typeof setTimeout>;
@@ -60,6 +65,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
   const { t: tCommon } = useTranslation('common');
   const { showToast } = useToast();
   const floatingMessageBottom = useFloatingMessageBottom();
+  const queryClient = useQueryClient();
   const deletion = useDeleteTick();
   const transportRef = useRef(deletion.mutateAsync);
   transportRef.current = deletion.mutateAsync;
@@ -87,7 +93,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
         showToast(tCommon('undoDelete.cancelled'), 'info');
         return false;
       }
-      const { uuids, ...shared } = request;
+      const { uuids, withVideos, ...shared } = request;
       const freshUuids = uuids.filter((uuid) => !pending.current.has(uuid));
       if (freshUuids.length === 0) {
         return false;
@@ -96,6 +102,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
         const task: PendingDelete = {
           ...shared,
           uuid,
+          withVideos: withVideos?.has(uuid) ?? false,
           bulk: uuids.length > 1,
           scope: scopeRef.current,
           executing: false,
@@ -107,7 +114,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
             task.executing = true;
             setOffer((current) => (current?.tasks.includes(task) ? null : current));
             void transportRef
-              .current(task.uuid)
+              .current(task.withVideos ? { uuid: task.uuid, withVideos: true } : task.uuid)
               .then(
                 () => {
                   // A deleted tick leaves the workout's own tick log too (#6903), so
@@ -115,6 +122,8 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
                   forgetWorkoutRunTick(task.uuid);
                   forgetEndedWorkoutTick(task.uuid, nowMs());
                   videoLogs.forgetLog(task.uuid);
+                  // Its videos are gone too, or on another log now.
+                  refreshVideoLists(queryClient);
                   // UI callbacks belong to the originating scope; the provider's mutation
                   // cache bookkeeping already ran before this promise settled.
                   if (task.scope === scopeRef.current) {
@@ -144,7 +153,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
       setOffer({ nonce: ++nonce.current, tasks });
       return true;
     },
-    [publish, retire, showToast, t, tCommon],
+    [publish, retire, showToast, t, tCommon, queryClient],
   );
   const undo = useCallback(() => {
     if (!offer) {

@@ -299,7 +299,11 @@
         "social": "点赞和评论",
         "socialHint": "显示每条线路的点赞和评论数。长按线路即可查看。",
         "restoreDefaults": "恢复默认"
-      }
+      },
+      "deleteVideos_one": "所有人都不会再在 {{climb}} 看到它的视频。想保留视频，请先更换它所在的记录。",
+      "deleteVideos_other": "所有人都不会再在 {{climb}} 看到它的 {{count}} 段视频。想保留视频，请先更换它们所在的记录。",
+      "deleteAllVideos_one": "所有人都不会再在 {{climb}} 看到这些记录上的视频。想保留视频，请先更换它所在的记录。",
+      "deleteAllVideos_other": "所有人都不会再在 {{climb}} 看到这些记录上的 {{count}} 段视频。想保留视频，请先更换它们所在的记录。"
     },
     "boardLink": {
       "title": "找不到你的 {{boardName}} 完攀？",

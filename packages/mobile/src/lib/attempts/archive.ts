@@ -1,13 +1,15 @@
 import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypto';
-import { Directory, File, Paths } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readLocalUserId } from '../local-user-id';
 import { PersonalSync } from './personal-sync';
-import { finishRemoval } from './cleanup';
 import { Catalog, parseRow } from './catalog';
 import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
+import { Links } from './links';
+import { openVideo } from './open-video';
+import { recoverArchive } from './recover';
 import {
   discardReview,
   hasRecording,
@@ -60,6 +62,7 @@ export async function openArchive(current: () => boolean) {
 export class Archive {
   private tail = Promise.resolve();
   private retired = false;
+  readonly links = new Links(this);
   sync: PersonalSync | null = null;
   enablePersonalStorage() {
     if (attemptStorage) {
@@ -92,6 +95,7 @@ export class Archive {
   close() {
     this.retired = true;
     this.sync?.stop();
+    this.links.close();
     return this.tail.then(this.closeConnection);
   }
 
@@ -116,7 +120,7 @@ export class Archive {
     return new File(this.root, id + '.mp4');
   }
 
-  private readonly damaged = new Set<string>();
+  readonly damaged = new Set<string>();
 
   uri(id: string) {
     try {
@@ -139,6 +143,11 @@ export class Archive {
     }
   }
 
+  /** The way to the video for everything that shows, reads or cuts it. `uri` only knows files in Boardsesh. */
+  openVideo(id: string, options: { network: boolean }) {
+    return openVideo(this, id, options);
+  }
+
   markDamaged(id: string) {
     return this.run(async () => {
       if ((await this.catalog.find(id))?.state === 'ready') {
@@ -152,6 +161,9 @@ export class Archive {
     return this.run(async () => {
       const clips = await this.catalog.list(query);
       for (const clip of clips) {
+        if (clip.link && !clip.isKept) {
+          continue;
+        }
         const file = this.movie(clip.id);
         try {
           const playable = file.exists && file.size === clip.bytes;
@@ -263,6 +275,10 @@ export class Archive {
       const clips = await reviewClips(this.catalog.db);
       for (const clip of clips) {
         this.assertCurrent();
+        // Whoever finds a copy that the climber keeps next to the link asks `uri` first.
+        if (clip.link) {
+          continue;
+        }
         const file = this.movie(clip.id);
         const knownMissing = this.damaged.has(clip.id);
         try {
@@ -342,15 +358,23 @@ export class Archive {
     await this.catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   }
 
-  private async batch(ids: readonly string[], apply: (id: string) => Promise<void>) {
-    await this.catalog.db.execAsync('BEGIN IMMEDIATE');
-    try {
+  private batch(ids: readonly string[], apply: (id: string) => Promise<void>) {
+    return this.transaction(async () => {
       for (const id of new Set(ids)) {
         this.assertCurrent();
         await apply(id);
       }
+    });
+  }
+
+  /** Inside `run` only. */
+  async transaction<Result>(task: () => Promise<Result>): Promise<Result> {
+    await this.catalog.db.execAsync('BEGIN IMMEDIATE');
+    try {
+      const result = await task();
       this.assertCurrent();
       await this.catalog.db.execAsync('COMMIT');
+      return result;
     } catch {
       await this.catalog.db.execAsync('ROLLBACK');
       throw new Error('Recording changes rolled back');
@@ -413,88 +437,7 @@ export class Archive {
     return this.sync.download(id);
   }
 
-  private async recoverMovie(id: string, bytes: number): Promise<'ready' | 'missing' | null> {
-    const file = this.movie(id);
-    const copy = new File(this.root, id + '.copy');
-    // Only an incomplete copy can be reclaimed. A camera take may be the only original.
-    if (copy.exists && copy.size < bytes) {
-      copy.delete();
-    }
-    const staged = copy.exists ? copy : new File(this.root, id + '.incoming');
-    if (!file.exists && staged.exists && staged.size === bytes) {
-      await staged.move(file);
-    }
-    if (file.exists && file.size === bytes) {
-      return 'ready';
-    }
-    if (!file.exists && !staged.exists) {
-      return null;
-    }
-    this.damaged.add(id);
-    return 'missing';
-  }
-
-  async recover() {
-    // No live transfers at first open. Transfers use fresh UUIDs, never the final movie path.
-    try {
-      for (const entry of new Directory(this.root).list()) {
-        if (entry instanceof File && entry.name.startsWith('.transfer-') && validId(entry.name.slice(10))) {
-          entry.delete();
-        } else if (entry instanceof File && entry.name.endsWith('.repair') && validId(entry.name.slice(0, -7))) {
-          this.finishRepair(entry.name.slice(0, -7));
-        }
-      }
-    } catch {
-      // A locked scratch file can be retried at next launch.
-    }
-    const missing = await this.catalog.db.getAllAsync<{ id: string }>(
-      "SELECT id FROM clips WHERE state='missing' UNION ALL SELECT id FROM review WHERE state='missing'",
-      [],
-    );
-    for (const { id } of missing) {
-      this.damaged.add(id);
-    }
-    for (const row of await this.catalog.pending()) {
-      this.assertCurrent();
-      try {
-        const clip = parseRow(row);
-        const file = this.movie(clip.id);
-        if (row.state === 'evicting') {
-          await this.catalog.setState(clip.id, file.exists ? 'ready' : 'remote');
-        } else if (row.state === 'removing') {
-          await finishRemoval(this, clip.id);
-        } else if (row.state === 'importing') {
-          const recovered = await this.recoverMovie(clip.id, clip.bytes);
-          if (recovered) {
-            await this.catalog.setState(clip.id, recovered);
-          } else {
-            await this.catalog.db.runAsync("DELETE FROM clips WHERE id=? AND state='importing'", [clip.id]);
-          }
-        }
-      } catch {
-        // Keep the journal intent. One unavailable file must not lock the entire library.
-      }
-    }
-    const inbox = await this.catalog.db.getAllAsync<{ id: string; bytes: number; state: string }>(
-      "SELECT id,bytes,state FROM review WHERE state IN ('importing','removing')",
-      [],
-    );
-    for (const { id, bytes, state } of inbox) {
-      this.assertCurrent();
-      try {
-        if (state === 'removing') {
-          await discardReview(this, id);
-        } else {
-          const recovered = await this.recoverMovie(id, bytes);
-          if (recovered) {
-            await this.catalog.db.runAsync('UPDATE review SET state=? WHERE id=?', [recovered, id]);
-          } else {
-            await this.catalog.db.runAsync("DELETE FROM review WHERE id=? AND state='importing'", [id]);
-          }
-        }
-      } catch {
-        // Keep the journal intent until this account can access the file again.
-      }
-    }
+  recover() {
+    return recoverArchive(this);
   }
 }

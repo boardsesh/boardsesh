@@ -13,15 +13,19 @@ enum IntakeFailure: String, Error {
         _ error: Error?, isFull: () -> Bool = { false }, isOffline: () -> Bool = { false }
     ) -> IntakeFailure {
         if let failure = error as? IntakeFailure { return failure }
-        let causes = error.map { Self.causes(of: $0 as NSError) } ?? []
+        let causes = causes(of: error)
         if let known = causes.lazy.compactMap(known).first { return known }
         if isFull() { return .full }
         if isOffline() { return .offline }
         return causes.contains(where: isFailedDownload) ? .offline : .unreadable
     }
 
+    static func causes(of error: Error?) -> [NSError] {
+        error.map { causes(of: $0 as NSError, depth: 0) } ?? []
+    }
+
     /// Photos and the item provider both wrap the reason, sometimes more than once. The outermost comes first.
-    private static func causes(of error: NSError, depth: Int = 0) -> [NSError] {
+    private static func causes(of error: NSError, depth: Int) -> [NSError] {
         guard depth < 6 else { return [error] }
         return [error] + error.underlyingErrors.flatMap { causes(of: $0 as NSError, depth: depth + 1) }
     }

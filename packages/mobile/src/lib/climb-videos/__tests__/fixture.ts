@@ -14,6 +14,7 @@ export const row = (changes: Partial<ClimbVideo> = {}): ClimbVideo => ({
   difficulty: '6a/V3',
   angle: 40,
   isMirror: false,
+  logUuid: null,
   state: 'READY',
   failure: null,
   isMine: false,
@@ -30,7 +31,6 @@ export const row = (changes: Partial<ClimbVideo> = {}): ClimbVideo => ({
   board: null,
   namesLostBoard: false,
   layoutId: null,
-  logUuid: null,
   likeCount: 0,
   viewerLiked: false,
   commentCount: 0,
@@ -49,6 +49,7 @@ export const myRow = (changes: Partial<ClimbVideo> = {}): ClimbVideo => {
 export const post = (changes: Partial<PostView> = {}): PostView => ({
   id: 'video-1',
   climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
+  logUuid: null,
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   bytes: 30 * 1024 * 1024,

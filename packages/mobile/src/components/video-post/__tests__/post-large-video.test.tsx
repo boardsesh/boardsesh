@@ -105,6 +105,10 @@ vi.mock('../use-board-to-post', () => ({
     sheet: <p>the boards</p>,
   }),
 }));
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
+vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
+vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-handoff', () => ({
   useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
   useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
@@ -151,6 +155,7 @@ async function open({ asPicked = false } = {}) {
     },
     video: { uri: 'try.mov', seconds: 19, width: 1728, height: 3072, bytes: 538_000_000 },
     bytes: 538_000_000,
+    filmedMs: null,
   });
   const view = render(<PostVideoScreen id={phone.pushed} onClose={onClose} />);
   becomes('try.mov', 'readyToPlay', 19);

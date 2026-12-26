@@ -5,6 +5,8 @@ private let progressEvent = "onVideoIntakeProgress"
 
 public final class VideoIntakeModule: Module {
     private var picker: VideoPicker?
+    /// On the main thread only.
+    private var jobs: Set<String> = []
 
     private lazy var loads = IntakeLoads(files: IntakeFiles()) { [weak self] job, index, fraction in
         self?.sendEvent(progressEvent, ["job": job, "index": index, "fraction": fraction, "bytes": nil])
@@ -41,6 +43,7 @@ public final class VideoIntakeModule: Module {
         }
 
         AsyncFunction("release") { (job: String) in
+            PickedIds.shared.forget(jobs: [job])
             self.loads.release(job: job)
         }
 
@@ -52,7 +55,10 @@ public final class VideoIntakeModule: Module {
             self.loads.releaseAll()
             let open = self.picker
             self.picker = nil
-            Task { @MainActor in open?.close() }
+            Task { @MainActor in
+                open?.close()
+                PickedIds.shared.forget(jobs: self.jobs)
+            }
         }
     }
 
@@ -70,10 +76,13 @@ public final class VideoIntakeModule: Module {
             guard let self else { return }
             self.picker = nil
             switch answer {
-            case .chosen(let providers):
+            case .chosen(let picked):
                 // An item provider knows no size, date or length before the file is there.
-                let items = providers.indices.map { ["index": $0] }
-                promise.resolve(["job": self.loads.open(providers), "items": items] as [String: Any])
+                let items = picked.indices.map { ["index": $0] }
+                let job = self.loads.open(picked.map(\.provider))
+                self.jobs.insert(job)
+                PickedIds.shared.keep(picked.map(\.id), job: job)
+                promise.resolve(["job": job, "items": items] as [String: Any])
             case .dismissed:
                 promise.resolve(nil)
             case .refused:

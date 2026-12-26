@@ -7,7 +7,8 @@ import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 
 const GLYPH_SIZE = 16;
-const GLYPHS = { flash: 'flash.fill', send: 'check.small', attempt: 'minus' } as const;
+/** The mark of how a log went, wherever a row or a card shows one. */
+export const STATUS_GLYPHS = { flash: 'flash.fill', send: 'check.small', attempt: 'minus' } as const;
 
 type LogbookHeadlineProps = {
   /** Picks the glyph only: the words carry the result. */
@@ -25,7 +26,7 @@ export const LogbookHeadline = memo(function LogbookHeadline({ status, text }: L
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={text} style={styles.row}>
       <Icon
-        name={GLYPHS[status]}
+        name={STATUS_GLYPHS[status]}
         size={GLYPH_SIZE}
         color={status === 'attempt' ? systemColors.secondaryLabel : brandColors.success}
       />

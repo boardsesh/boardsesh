@@ -31,6 +31,7 @@ vi.mock('expo-file-system', () => ({
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
 import { Archive } from '../archive';
 
 async function phone() {
