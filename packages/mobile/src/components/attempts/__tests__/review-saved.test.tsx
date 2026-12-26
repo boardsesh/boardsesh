@@ -28,6 +28,7 @@ const { openAttempts, sheet, shown, session, heading } = vi.hoisted(() => ({
   shown: { revision: 0 },
   session: vi.fn(async () => 'its session'),
 }));
+vi.mock('../../video-post/use-saved-posts', () => ({ useSavedPosts: () => ({}) }));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
   StyleSheet: { create: (styles: unknown) => styles },
@@ -118,6 +119,7 @@ const send = film(14, { outcome: 'send' });
 
 const book: SendBook = { sends: [], since: -Infinity };
 function phone(rows: Attempt[], sync?: { status: string }) {
+  const byIds = vi.fn(async () => rows);
   const attach = vi.fn(async () => {});
   const archive = {
     owner: 'me',
@@ -125,10 +127,10 @@ function phone(rows: Attempt[], sync?: { status: string }) {
     attach,
     current: () => true,
     run: (work: () => unknown) => work(),
-    catalog: { byIds: vi.fn(async () => rows) },
+    catalog: { byIds },
   } as unknown as Archive;
   const saved = { ids: rows.map(({ id }) => id), covers: [], undated: new Set<string>(), book };
-  return { archive, attach, saved, onLogged: vi.fn() };
+  return { archive, byIds, attach, saved, onLogged: vi.fn() };
 }
 const climbs = () => screen.getAllByTestId('climb').map(({ textContent }) => textContent);
 const lastSheet = () => sheet.mock.lastCall?.[0] as Sheet;
@@ -165,10 +167,10 @@ it('links the videos to the log the climber made, and offers that send once', as
 });
 
 const moveTo = async (saved: ReturnType<typeof phone>, view: ReturnType<typeof render>, climbUuid: string) => {
-  vi.mocked(saved.archive.catalog.byIds).mockResolvedValue([{ ...send, climbUuid }]);
+  saved.byIds.mockResolvedValue([{ ...send, climbUuid }]);
   shown.revision += 1;
   view.rerender(<ReviewSaved {...saved} />);
-  await waitFor(() => expect(saved.archive.catalog.byIds).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(saved.byIds).toHaveBeenCalledTimes(2));
 };
 
 it('stops asking once the video is on a climb whose send is logged', async () => {

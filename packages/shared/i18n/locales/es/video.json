@@ -812,6 +812,23 @@
     "removeBody": "¿Eliminar el vídeo y sus enlaces al logbook de tu proveedor? Este dispositivo conserva una copia verificada y deja de sincronizar el vídeo. Otros dispositivos podrían perder el acceso. Las publicaciones se mantienen.",
     "clipFailed": "Revisa la sincronización en Ajustes → Vídeos e inténtalo de nuevo."
   },
+  "sendBatch": {
+    "noLongerQueued": "Cette vidéo a quitté la file d’attente. Vérifie tes vidéos avant de la republier.",
+    "choose": "Elige los encadenes que vas a publicar",
+    "note": "Revisa un vídeo vertical del móvil por bloque. Comprueba el recorte y el sonido. Después podrás compartir cada vídeo por separado en Instagram.",
+    "add": "Añadir a la selección",
+    "private": "El vídeo editado sigue siendo privado hasta que confirmes la publicación. Las pegatinas solo aparecen en Instagram.",
+    "post": "Publicar selección ({{number}})",
+    "confirm": "¿Publicar estos vídeos editados en Boardsesh? Podrían ser visibles para todos. Pide permiso a las personas que aparecen. No se indicará el rocódromo. Compartir en Instagram es un paso aparte.",
+    "take": "Toma {{number}}",
+    "skipped": "Vídeo omitido. Comprueba si ya está publicado o revísalo de nuevo.",
+    "occupied": "Ya hay otro vídeo de este bloque seleccionado o en cola.",
+    "queued": "Ver publicación y opciones para compartir",
+    "remove": "Quitar de la selección",
+    "back": "Volver a vídeos guardados",
+    "stop": "Dejar de añadir vídeos",
+    "summary": "En cola {{queued}} · Omitidos {{skipped}}"
+  },
   "archivePublish": {
     "review": "Revisar el encadene para publicar la beta",
     "existing": "Ya tienes un vídeo aquí",

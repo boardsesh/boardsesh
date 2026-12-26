@@ -46,6 +46,14 @@ On a build with on-device ending detection, tap **Check endings on this phone** 
 
 [Development evidence and limitations](https://github.com/boardsesh/boardsesh-science/blob/b35da64a46cd78e2a5bde1f94b63759c8c98e3a5/evidence/beta-video-finish-detection/ranking.md) cover one album. Vision samples the final 19 seconds at 8 Hz. Multiple detected people, insufficient observations and missing releases can prevent a suggestion. The scan only reads the active owner’s local archive. It passes a possible release time and a ranking score to the review screen. There is no telemetry or training upload for these signals. Older builds, Android and unsupported recordings retain manual review.
 
+### Posting saved sends together
+
+When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local portrait sends without a linked post are eligible. Review the trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit. Leaving the batch discards unposted selections.
+
+**Post selected** asks for the video rules if needed and then a separate confirmation. The app checks for existing posts and exports each approved cut in sequence, leaving out the gym. Stopping, leaving the screen or backgrounding cancels the remaining work. Copies already accepted by the upload queue stay there. Check a skipped climb before trying again.
+
+**View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. Stickers only appear in the Instagram edit. The private original stays in the archive.
+
 ### How matching works
 
 The matcher runs on the phone. One account-checked SQLite read covers older ticks and queued offline logs. When online the ordinary recent log page can fill in names. Wall events come from the current login’s in-memory board feed, bounded to 200 displays and the existing seven-day history window. Opening review online can request up to 100 recent entries for the active wall. These requests never include recording times, filenames, media or clip IDs. A cold start offline relies on local ticks and downloaded board search. Board access denial removes that wall’s cached choices.

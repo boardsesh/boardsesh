@@ -812,6 +812,23 @@
     "removeBody": "Eliminare il video e i collegamenti al diario presso il gestore? Questo dispositivo conserva una copia verificata e smette di sincronizzare il video. Altri dispositivi potrebbero perdere l’accesso. I video pubblicati restano online.",
     "clipFailed": "Controlla la sincronizzazione in Impostazioni → Video e riprova."
   },
+  "sendBatch": {
+    "noLongerQueued": "Il video non è più in coda. Controlla i tuoi video prima di pubblicarlo di nuovo.",
+    "choose": "Scegli le chiusure da pubblicare",
+    "note": "Controlla un video verticale sul telefono per blocco. Verifica taglio e audio. Dopo la pubblicazione puoi condividere ogni video su Instagram separatamente.",
+    "add": "Aggiungi alla selezione",
+    "private": "Il montaggio resta privato finché non confermi la pubblicazione. Gli adesivi appaiono solo su Instagram.",
+    "post": "Pubblica selezione ({{number}})",
+    "confirm": "Pubblicare questi video modificati su Boardsesh? Potrebbero essere visibili a tutti. Chiedi il consenso a chi compare nei video. La palestra non verrà indicata. La condivisione su Instagram è separata.",
+    "take": "Ripresa {{number}}",
+    "skipped": "Video saltato. Controlla se è già pubblicato o rivedilo.",
+    "occupied": "Un altro video di questo blocco è già selezionato o in coda.",
+    "queued": "Vedi il post e le opzioni di condivisione",
+    "remove": "Deseleziona",
+    "back": "Torna ai video salvati",
+    "stop": "Interrompi aggiunta",
+    "summary": "In coda {{queued}} · Saltati {{skipped}}"
+  },
   "archivePublish": {
     "review": "Controlla il video prima di pubblicare la beta",
     "existing": "Hai già un video qui",
