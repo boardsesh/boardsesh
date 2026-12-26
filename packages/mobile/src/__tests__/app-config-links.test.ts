@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { ConfigContext } from 'expo/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SHORT_LINK_HOST, SHORT_LINK_PREFIXES } from '@boardsesh/play-view/short-link-url';
 import createExpoConfig from '../../app.config';
 
 afterEach(() => {
@@ -48,9 +49,24 @@ describe('the share sheet', () => {
   });
 });
 
-describe('iOS Universal Links', () => {
-  it('claims only the existing Boardsesh domains', () => {
-    expect(resolveConfig().ios?.associatedDomains).toEqual(['applinks:www.boardsesh.com', 'applinks:boardsesh.com']);
+describe('Verified public share links', () => {
+  it('claims the short domain on iOS and isolates its supported paths on Android', () => {
+    expect(resolveConfig().ios?.associatedDomains).toContain(`applinks:${SHORT_LINK_HOST}`);
+    const filters = resolveIntentFilters().filter((filter) =>
+      (Array.isArray(filter.data) ? filter.data : [filter.data]).some((entry) => entry?.host === SHORT_LINK_HOST),
+    );
+    expect(filters).toEqual([
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        category: ['BROWSABLE', 'DEFAULT'],
+        data: [...SHORT_LINK_PREFIXES, 'r'].map((prefix) => ({
+          scheme: 'https',
+          host: SHORT_LINK_HOST,
+          pathPrefix: `/${prefix}/`,
+        })),
+      },
+    ]);
   });
 });
 
@@ -61,7 +77,7 @@ describe('Android verified App Links', () => {
 
     // Cover the manifest entry that previously sent shared walls to the website.
     // Keep the existing join, preview and password-reset links verified too.
-    for (const pathPrefix of ['/b/', '/join', '/preview', '/auth/reset-password']) {
+    for (const pathPrefix of ['/b/', '/r/', '/join', '/preview', '/auth/reset-password']) {
       expect(intentFilters).toContainEqual(
         expect.objectContaining({
           action: 'VIEW',
@@ -73,7 +89,7 @@ describe('Android verified App Links', () => {
     }
   });
 
-  it('claims only www.boardsesh.com', () => {
+  it('leaves the apex host to the browser', () => {
     // boardsesh.com answers /.well-known/assetlinks.json with a redirect to www,
     // which Google's verifier rejects. On Android 11 and older one unverified
     // host stops every host in the app from verifying, so the apex must stay
@@ -82,6 +98,7 @@ describe('Android verified App Links', () => {
     const hosts = resolveIntentFilters()
       .filter((filter) => filter.action === 'VIEW')
       .flatMap((filter) => (Array.isArray(filter.data) ? filter.data : [filter.data]).map((entry) => entry?.host));
-    expect(new Set(hosts)).toEqual(new Set(['www.boardsesh.com']));
+    expect(hosts).not.toContain('boardsesh.com');
+    expect(new Set(hosts)).toEqual(new Set(['www.boardsesh.com', SHORT_LINK_HOST]));
   });
 });
