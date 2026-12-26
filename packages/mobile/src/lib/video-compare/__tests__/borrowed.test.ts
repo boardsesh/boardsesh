@@ -107,3 +107,21 @@ it('takes the version over from a file that went to their photos since, and sees
     videos: { a: { seconds: 8, attempt: { version: edited } } },
   });
 });
+
+it('finds the moves again of films that the phone measures a little differently as links', () => {
+  const file = (one: Attempt) => ({ ...one, link: undefined, version: undefined });
+  const saved = { ...make(file(film()), file(other)).comparison, moves: comparison().moves };
+  const measured = film({ durationMs: 12_033, endMs: 10_033, version: version({ durationMs: 12_033 }) });
+  expect(make(measured, other, [saved])).toMatchObject({ restored: true, comparison: { moves: saved.moves } });
+  const followed = followEdits(saved, { a: measured, b: other });
+  expect(followed.moves).toEqual(saved.moves);
+  expect(followed.videos.a.seconds).toBeCloseTo(8.033);
+  expect(make(measured, other, [followed]).restored).toBe(true);
+});
+
+it('sees an edit from before it had a version by what is missing, where the phone does not say it', () => {
+  const file = { ...film(), link: undefined, version: undefined };
+  const saved = { ...make(file, other).comparison, moves: comparison().moves };
+  const cut = film({ durationMs: 5_000, startMs: 0, endMs: 5_000, version: version({ durationMs: 5_000 }) });
+  expect(followEdits(saved, { a: cut, b: other })).toMatchObject({ moves: [], videos: { a: { seconds: 5 } } });
+});

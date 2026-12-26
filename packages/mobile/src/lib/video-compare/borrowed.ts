@@ -2,7 +2,7 @@ import type { Side } from '@boardsesh/video-compare';
 import { isSameVideo, readVersion } from '../attempts/link-version';
 import type { Attempt } from '../attempts/types';
 import { CENTRED_CROP, type ComparedVideo, type Comparison } from './comparison';
-import type { PickedVideo } from './new-comparison';
+import { SAME_LENGTH_MEASURED_AGAIN, type PickedVideo } from './new-comparison';
 
 /** An attempt as a video to compare. The library keeps the file, so there is none for Compare to take over. */
 export const borrowed = ({ id, startMs, endMs, width, height, bytes, version }: Attempt) => ({
@@ -14,20 +14,36 @@ export const borrowed = ({ id, startMs, endMs, width, height, bytes, version }: 
   bytes,
 });
 
-/** What we filmed goes to their photos unedited, so without a version from before, an edited one was changed since. */
-const isEdited = (before: string | undefined, now: string) =>
-  before ? !isSameVideo(before, now) : readVersion(now)?.edited === true;
-
-function follow(saved: ComparedVideo, now: Attempt | undefined): ComparedVideo {
-  if (!saved.attempt || !now?.version || saved.attempt.version === now.version) {
-    return saved;
+/**
+ * What we filmed goes to their photos unedited. Without a version from before, it was changed since when the phone
+ * says that it is edited, or when it ends before what they compared. Android never says the first.
+ */
+function isEdited({ attempt, seconds }: ComparedVideo, now: Attempt & { version: string }) {
+  if (attempt?.version) {
+    return !isSameVideo(attempt.version, now.version);
   }
-  if (!isEdited(saved.attempt.version, now.version)) {
-    // It was still a file of ours when they compared it. From here on an edit in their photos shows.
-    return saved.attempt.version ? saved : { ...saved, attempt: { ...saved.attempt, version: now.version } };
+  const comparedTo = (attempt?.startMs ?? 0) / 1000 + seconds;
+  return readVersion(now.version)?.edited === true || comparedTo > now.durationMs / 1000 + SAME_LENGTH_MEASURED_AGAIN;
+}
+
+const hasVersion = (now: Attempt | undefined): now is Attempt & { version: string } => !!now?.version;
+
+function follow(saved: ComparedVideo, now: Attempt | undefined): { video: ComparedVideo; keepsMoves: boolean } {
+  if (!saved.attempt || !hasVersion(now) || saved.attempt.version === now.version) {
+    return { video: saved, keepsMoves: true };
   }
   const { uri: _none, ...video }: PickedVideo = borrowed(now);
-  return { ...saved, ...video, crop: CENTRED_CROP };
+  if (isEdited(saved, now)) {
+    return { video: { ...saved, ...video, crop: CENTRED_CROP }, keepsMoves: false };
+  }
+  if (saved.attempt.version) {
+    return { video: saved, keepsMoves: true };
+  }
+  // It was still a file of ours when they compared it. From here on an edit in their photos shows.
+  const attempt = { ...saved.attempt, version: now.version };
+  const isSameCut =
+    saved.attempt.startMs === now.startMs && Math.abs(saved.seconds - video.seconds) <= SAME_LENGTH_MEASURED_AGAIN;
+  return { video: { ...saved, attempt, seconds: isSameCut ? video.seconds : saved.seconds }, keepsMoves: true };
 }
 
 /**
@@ -37,13 +53,9 @@ function follow(saved: ComparedVideo, now: Attempt | undefined): ComparedVideo {
 export function followEdits(comparison: Comparison, now: Partial<Record<Side, Attempt>>): Comparison {
   const a = follow(comparison.videos.a, now.a);
   const b = follow(comparison.videos.b, now.b);
-  if (a === comparison.videos.a && b === comparison.videos.b) {
+  if (a.video === comparison.videos.a && b.video === comparison.videos.b) {
     return comparison;
   }
-  const hasChanged = ([side, video]: [Side, ComparedVideo]) => {
-    const [before, after] = [comparison.videos[side].attempt?.version, video.attempt?.version];
-    return after !== undefined && isEdited(before, after);
-  };
-  const keepsMoves = !hasChanged(['a', a]) && !hasChanged(['b', b]);
-  return { ...comparison, videos: { a, b }, moves: keepsMoves ? comparison.moves : [] };
+  const moves = a.keepsMoves && b.keepsMoves ? comparison.moves : [];
+  return { ...comparison, videos: { a: a.video, b: b.video }, moves };
 }

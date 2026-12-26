@@ -388,4 +388,64 @@ describe('what the climber still has to hear', () => {
     expect(await pendingUploads(catalog, id)).toHaveLength(1);
     expect(await pendingUploads(catalog, 'another')).toEqual([]);
   });
+
+  it('is not said about one that another try began with meanwhile', async () => {
+    const { archive, film, marks, catalog, db } = await phone();
+    await film('take');
+    library.save.mockRejectedValueOnce(new Error('full'));
+    await archive.films.send();
+    const find = catalog.byIds.bind(catalog);
+    vi.spyOn(catalog, 'byIds').mockImplementationOnce(async (ids) => {
+      const clips = await find(ids);
+      db.prepare("UPDATE preferences SET setting='waiting' WHERE key LIKE 'film:%'").run();
+      return clips;
+    });
+    expect(await archive.films.takeRefused()).toBe(0);
+    expect(marks()).toEqual(['film waiting']);
+    expect(await pendingUploads(catalog)).toEqual([]);
+  });
+
+  it('is not said twice when something holds them during another try', async () => {
+    const { archive, film, catalog } = await phone();
+    const id = await film('take');
+    library.save.mockRejectedValueOnce(new Error('full'));
+    await archive.films.send();
+    expect(await archive.films.takeRefused()).toBe(1);
+    const saved = library.save.getMockImplementation();
+    let letGo = () => {};
+    library.save.mockImplementationOnce(async (video) => {
+      letGo = archive.films.hold();
+      return saved!(video);
+    });
+    await archive.films.send();
+    expect(await archive.films.takeRefused()).toBe(0);
+    // The phone has it now, so storage would be a second one.
+    expect(await pendingUploads(catalog, id)).toEqual([]);
+    letGo();
+    await archive.films.send();
+    expect(archive.uri(id)).toBeNull();
+    expect(library.videos.size).toBe(1);
+  });
+
+  it('lets the one that is being saved through when links are turned off, and stops there', async () => {
+    const { archive, film, catalog, marks } = await phone();
+    const [first, second] = [await film('first'), await film('second')];
+    const saved = library.save.getMockImplementation();
+    let keeping = Promise.resolve();
+    library.save.mockImplementationOnce(async (video) => {
+      keeping = archive.films.keepHere({ quietly: true });
+      expect(await pendingUploads(catalog)).toEqual([]);
+      return saved!(video);
+    });
+    await archive.films.send();
+    await keeping;
+    expect(library.save).toHaveBeenCalledOnce();
+    expect(archive.uri(first)).toBeNull();
+    expect(archive.uri(second)).not.toBeNull();
+    expect(marks()).toEqual(expect.arrayContaining(['film told']));
+    expect(await pendingUploads(catalog, second)).toHaveLength(1);
+    // And it goes on once they are on again.
+    await archive.films.send();
+    expect(archive.uri(second)).toBeNull();
+  });
 });

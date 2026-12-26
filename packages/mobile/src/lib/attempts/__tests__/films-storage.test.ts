@@ -135,3 +135,21 @@ it.each(['the one before it was uploading', 'it was being read'])(
     expect(library.videos.size).toBe(1);
   },
 );
+
+it('is one video when links are turned off during a save that takes long', async () => {
+  const { archive, sync, film, row, movies } = await phone();
+  const id = await film('take');
+  await sync.connect();
+  const saved = library.save.getMockImplementation();
+  let keeping = Promise.resolve();
+  library.save.mockImplementationOnce(async (video) => {
+    keeping = archive.films.keepHere({ quietly: true });
+    await sync.retry();
+    return saved!(video);
+  });
+  await archive.films.send();
+  await keeping;
+  await sync.retry();
+  expect(movies()).toEqual([]);
+  expect((await row(id))?.link).toBe('here');
+});

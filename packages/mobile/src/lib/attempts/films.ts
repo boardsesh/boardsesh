@@ -50,6 +50,8 @@ export const markFilm = (catalog: Catalog, id: string) => setPreference(catalog,
  */
 export class Films {
   private holds = 0;
+  /** How many `keepHere` wait for the video that is being saved. The ones after it stay. */
+  private stops = 0;
   private readonly lent = new Set<string>();
   private last: Promise<unknown> = Promise.resolve();
 
@@ -101,15 +103,29 @@ export class Films {
 
   /** How many stayed in Boardsesh that the climber didn't know about. Each is only counted once. */
   async takeRefused(): Promise<number> {
-    const refused = await this.listed('refused');
-    for (const { id } of refused) {
-      await this.change(id, () => 'told');
+    let count = 0;
+    for (const { id } of await this.listed('refused')) {
+      // Another try can have begun since, and that one may work.
+      const was = await this.change(id, (mark) => (mark === 'refused' ? 'told' : mark));
+      count += was === 'refused' ? 1 : 0;
     }
-    return refused.length;
+    return count;
   }
 
   /** They stay in Boardsesh for now, so personal storage may have them. `quietly` when there is nothing to tell. */
-  async keepHere({ quietly = false } = {}): Promise<void> {
+  keepHere({ quietly = false } = {}): Promise<void> {
+    // One that is being saved is let through first. The phone may have it already, and storage would be a second.
+    this.stops += 1;
+    const keeping = this.last
+      .then(() => this.refuseAll(quietly))
+      .finally(() => {
+        this.stops -= 1;
+      });
+    this.last = keeping.catch(() => {});
+    return keeping;
+  }
+
+  private async refuseAll(quietly: boolean) {
     const waiting = await this.marked('waiting', 'again');
     for (const { id } of waiting) {
       await this.change(id, (mark) => (quietly ? 'told' : whenRefused[mark]));
@@ -119,6 +135,7 @@ export class Films {
     }
   }
 
+  /** Gives the mark from before. */
   private change(id: string, next: (mark: Mark) => Mark) {
     const { archive } = this;
     return archive.run(async () => {
@@ -126,6 +143,7 @@ export class Films {
       if (mark !== undefined) {
         await setPreference(archive.catalog, film + id, next(mark));
       }
+      return mark;
     });
   }
 
@@ -139,7 +157,7 @@ export class Films {
   private async sendAll() {
     const { archive } = this;
     const library = videoLibrary;
-    if (!library || this.holds || !archive.current()) {
+    if (!library || this.holds || this.stops || !archive.current()) {
       return;
     }
     const films = await this.marked('waiting', 'again', 'refused', 'told');
@@ -151,16 +169,16 @@ export class Films {
       return;
     }
     if (!canRead(access)) {
-      await this.keepHere();
+      await this.refuseAll(false);
       return;
     }
     const outcomes = new Set<Outcome>();
-    for (const { id, mark } of films) {
-      if (this.holds || !archive.current()) {
+    for (const { id } of films) {
+      if (this.holds || this.stops || !archive.current()) {
         break;
       }
       // Android holds a link before the archive knows it, and the sweep must not give that one back.
-      outcomes.add(await archive.links.arrange(() => this.sendOne(library, id, mark)));
+      outcomes.add(await archive.links.arrange(() => this.sendOne(library, id)));
     }
     if (outcomes.has('sent')) {
       notifyArchive();
@@ -171,7 +189,7 @@ export class Films {
     }
   }
 
-  private async sendOne(library: VideoLibrary, id: string, before: Mark): Promise<Outcome> {
+  private async sendOne(library: VideoLibrary, id: string): Promise<Outcome> {
     const { archive } = this;
     const found = await archive.run(() => this.find(id));
     if (found === 'forget' || found === 'later') {
@@ -182,11 +200,8 @@ export class Films {
       // The same key gives the same video, wherever an earlier try ended.
       const video = await library.save({ key: id, uri, takenMs, holder: archive.key });
       await this.check(library, video, durationMs);
-      const outcome = await archive.run(() => this.replace(id, video));
-      if (outcome === 'later') {
-        await this.change(id, () => before);
-      }
-      return await this.finish(library, id, outcome);
+      // With `later` the mark stays as it is: the phone has the video, so personal storage still keeps away.
+      return await this.finish(library, id, await archive.run(() => this.replace(id, video)));
     } catch {
       // The archive closes with the account. Then it waits for its climber.
       archive.assertCurrent();

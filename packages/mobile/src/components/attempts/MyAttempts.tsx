@@ -67,7 +67,8 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const { watching, stuck, watch: open, close: stopWatching } = useWatching(archive, setCloud);
   const [camera, setCamera] = useState(false);
   const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
-  const films = useFilmSave(archive, { isFilming: camera, startsPlaying: play !== undefined, setNotice });
+  const isAway = camera || moving !== undefined;
+  const films = useFilmSave(archive, { isAway, startsPlaying: play !== undefined, setNotice });
   const askRemoval = useRemoval(archive, run, begin);
   const focused = useIsFocused();
 

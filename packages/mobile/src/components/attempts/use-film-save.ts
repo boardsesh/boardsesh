@@ -6,7 +6,8 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { useFilmsToPhotos } from './use-films-to-photos';
 
 type Options = {
-  isFilming: boolean;
+  /** The camera, or another screen that a notice wouldn't be seen on. */
+  isAway: boolean;
   /** It opens with a video playing, and nothing may take that away. */
   startsPlaying: boolean;
   setNotice: (words: string) => void;
@@ -17,7 +18,7 @@ type Options = {
  * because over the camera it would end a take. Opening their attempts does the same for videos that still wait,
  * and says what stayed in Boardsesh while nobody was looking.
  */
-export function useFilmSave(archive: Archive, { isFilming, startsPlaying, setNotice }: Options) {
+export function useFilmSave(archive: Archive, { isAway, startsPlaying, setNotice }: Options) {
   const { t } = useTranslation('video');
   const isOn = useFilmsToPhotos();
   const [isAsking, setAsking] = useState(false);
@@ -28,8 +29,12 @@ export function useFilmSave(archive: Archive, { isFilming, startsPlaying, setNot
       isHere.current = false;
     };
   }, []);
+  const away = useRef(isAway);
+  useEffect(() => {
+    away.current = isAway;
+  }, [isAway]);
 
-  /** Each of them is told once, so only while there is a screen to tell it on. */
+  /** Each of them is told once, so only while there is a screen to tell it on. Back on it, the next check does. */
   const tell = useCallback(
     async (isWanted: () => boolean) => {
       const access = await videoLibrary?.access();
@@ -44,12 +49,12 @@ export function useFilmSave(archive: Archive, { isFilming, startsPlaying, setNot
     [archive, setNotice, t],
   );
 
-  const waitsForCamera = useRef(startsPlaying);
+  const waitsForReturn = useRef(startsPlaying);
   useEffect(() => {
-    if (isFilming) {
-      waitsForCamera.current = false;
+    if (isAway) {
+      waitsForReturn.current = false;
     }
-    if (isFilming || !isOn || waitsForCamera.current) {
+    if (isAway || !isOn || waitsForReturn.current) {
       return;
     }
     let isCurrent = true;
@@ -70,7 +75,7 @@ export function useFilmSave(archive: Archive, { isFilming, startsPlaying, setNot
     return () => {
       isCurrent = false;
     };
-  }, [archive, isFilming, isOn, tell]);
+  }, [archive, isAway, isOn, tell]);
 
   const answer = useCallback(
     async (isFine: boolean) => {
@@ -82,7 +87,7 @@ export function useFilmSave(archive: Archive, { isFilming, startsPlaying, setNot
         } else {
           await archive.films.keepHere();
         }
-        await tell(() => isHere.current);
+        await tell(() => isHere.current && !away.current);
       } catch {
         // The phone's question didn't open. They wait for the next time.
       } finally {

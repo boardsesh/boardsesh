@@ -22,6 +22,8 @@ export type PickedVideo = {
 
 /** The same file reads the same every time. This only covers rounding on the way through storage. */
 const SAME_LENGTH = 0.02;
+/** The phone measures a file of ours a little differently once it is in their photos. */
+export const SAME_LENGTH_MEASURED_AGAIN = 0.5;
 
 type PickerAsset = { uri: string; width: number; height: number; duration?: number | null; fileSize?: number | null };
 
@@ -41,11 +43,14 @@ const isSameFile = (saved: ComparedVideo, picked: PickedVideo) =>
     ? isSameVersion(saved.attempt?.version, picked.attempt?.version)
     : saved.bytes !== null && saved.bytes === picked.bytes;
 
+const lengthSlack = (saved: ComparedVideo, picked: PickedVideo) =>
+  !saved.attempt?.version && picked.attempt?.version ? SAME_LENGTH_MEASURED_AGAIN : SAME_LENGTH;
+
 const isSameVideo = (saved: ComparedVideo, picked: PickedVideo) =>
   saved.attempt?.id === picked.attempt?.id &&
   saved.attempt?.startMs === picked.attempt?.startMs &&
   isSameFile(saved, picked) &&
-  Math.abs(saved.seconds - picked.seconds) <= SAME_LENGTH &&
+  Math.abs(saved.seconds - picked.seconds) <= lengthSlack(saved, picked) &&
   saved.width === picked.width &&
   saved.height === picked.height;
 

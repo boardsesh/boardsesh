@@ -49,14 +49,14 @@ const current = vi.fn(() => true);
 const archive = { films, current } as unknown as Archive;
 const intro = 'filmed.introTitle';
 
-function Attempts({ isFilming, startsPlaying = false }: { isFilming: boolean; startsPlaying?: boolean }) {
-  const { isAsking, answer } = useFilmSave(archive, { isFilming, startsPlaying, setNotice: phone.notice });
+function Attempts({ isAway, startsPlaying = false }: { isAway: boolean; startsPlaying?: boolean }) {
+  const { isAsking, answer } = useFilmSave(archive, { isAway, startsPlaying, setNotice: phone.notice });
   return isAsking ? <FilmGate onAnswer={answer} /> : <p>attempts</p>;
 }
 /** From the camera back to the attempts. */
 async function film() {
-  const page = render(<Attempts isFilming />);
-  await act(async () => page.rerender(<Attempts isFilming={false} />));
+  const page = render(<Attempts isAway />);
+  await act(async () => page.rerender(<Attempts isAway={false} />));
   return page;
 }
 beforeEach(() => {
@@ -70,10 +70,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it('sends them once the camera is closed, and says nothing when all went well', async () => {
-  const page = render(<Attempts isFilming />);
+  const page = render(<Attempts isAway />);
   await act(async () => {});
   expect(films.send).not.toHaveBeenCalled();
-  await act(async () => page.rerender(<Attempts isFilming={false} />));
+  await act(async () => page.rerender(<Attempts isAway={false} />));
   expect(films.send).toHaveBeenCalledOnce();
   expect(screen.queryByText(intro)).toBeNull();
   expect(phone.notice).not.toHaveBeenCalled();
@@ -147,24 +147,24 @@ it('tells nobody else after the account changed', async () => {
 
 it('says it when they open their attempts, for what stayed while nobody was looking', async () => {
   films.takeRefused.mockResolvedValue(1);
-  await act(async () => void render(<Attempts isFilming={false} />));
+  await act(async () => void render(<Attempts isAway={false} />));
   expect(films.send).toHaveBeenCalledOnce();
   expect(phone.notice).toHaveBeenCalledExactlyOnceWith('filmed.kept 1');
 });
 
 it('asks when they open their attempts, for a film from before the app ended', async () => {
   phone.library.access.mockResolvedValue('unasked');
-  await act(async () => void render(<Attempts isFilming={false} />));
+  await act(async () => void render(<Attempts isAway={false} />));
   expect(screen.getByText(intro)).toBeTruthy();
 });
 
 it('leaves a video that is playing alone, until the camera was open', async () => {
   phone.library.access.mockResolvedValue('unasked');
-  const page = render(<Attempts isFilming={false} startsPlaying />);
+  const page = render(<Attempts isAway={false} startsPlaying />);
   await act(async () => {});
   expect(phone.library.access).not.toHaveBeenCalled();
-  await act(async () => page.rerender(<Attempts isFilming startsPlaying />));
-  await act(async () => page.rerender(<Attempts isFilming={false} startsPlaying />));
+  await act(async () => page.rerender(<Attempts isAway startsPlaying />));
+  await act(async () => page.rerender(<Attempts isAway={false} startsPlaying />));
   expect(screen.getByText(intro)).toBeTruthy();
 });
 
@@ -172,8 +172,8 @@ it('never comes over a camera that was opened meanwhile', async () => {
   const waiting = Promise.withResolvers<number>();
   phone.library.access.mockResolvedValue('unasked');
   films.countWaiting.mockReturnValue(waiting.promise);
-  const page = render(<Attempts isFilming={false} />);
-  await act(async () => page.rerender(<Attempts isFilming />));
+  const page = render(<Attempts isAway={false} />);
+  await act(async () => page.rerender(<Attempts isAway />));
   await act(async () => waiting.resolve(1));
   expect(screen.queryByText(intro)).toBeNull();
 });
@@ -197,4 +197,19 @@ it.each([false, undefined])('does nothing without links: %s', async (mayLink) =>
   await film();
   expect(films.send).not.toHaveBeenCalled();
   expect(phone.library.access).not.toHaveBeenCalled();
+});
+
+it('keeps what there is to tell while they are on another screen, and says it once they are back', async () => {
+  phone.library.access.mockResolvedValue('unasked');
+  const sent = Promise.withResolvers<void>();
+  films.send.mockReturnValueOnce(sent.promise);
+  const page = await film();
+  phone.library.access.mockResolvedValue('all');
+  films.takeRefused.mockResolvedValue(1);
+  await act(async () => fireEvent.click(screen.getByText('linked.continue')));
+  await act(async () => page.rerender(<Attempts isAway />));
+  await act(async () => sent.resolve());
+  expect(films.takeRefused).not.toHaveBeenCalled();
+  await act(async () => page.rerender(<Attempts isAway={false} />));
+  expect(phone.notice).toHaveBeenCalledExactlyOnceWith('filmed.kept 1');
 });
