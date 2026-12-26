@@ -759,6 +759,7 @@
     "importPartial": "Saved {{saved}} of {{total}}. Check the other videos and your free space.",
     "importFailed": "Couldn’t import videos. Check your free space and try again.",
     "move": "Change climb",
+    "movePosted": "A posted video stays on its climb.",
     "moved_one": "{{count}} video moved to {{name}}",
     "moved_other": "{{count}} videos moved to {{name}}"
   },

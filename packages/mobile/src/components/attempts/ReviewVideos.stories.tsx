@@ -80,7 +80,7 @@ const piles = savedPiles(
     filed('four', 30, unlogged, 'try'),
     filed('five', 34, unlogged, 'send'),
   ],
-  new Set(),
+  () => false,
 );
 
 function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
@@ -175,6 +175,7 @@ const stories: StoryModule = {
             covers={clips.slice(0, 3)}
             piles={piles}
             logged={new Set()}
+            waiting={new Set()}
             isBackedUp={false}
             onOpen={noop}
             onLog={noop}

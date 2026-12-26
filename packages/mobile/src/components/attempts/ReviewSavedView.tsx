@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReviewClip } from '../../lib/attempts/review';
-import type { SavedPile } from '../../lib/attempts/saved-piles';
+import { videoOnClimb, type SavedPile } from '../../lib/attempts/saved-piles';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -21,12 +21,14 @@ type Props = {
   count: number;
   covers: readonly ReviewClip[];
   piles: readonly SavedPile[];
-  /** Videos whose send was logged from here. */
+  /** Videos whose send was logged from here, on the climb they were on. */
   logged: ReadonlySet<string>;
+  /** Piles whose log is open or being saved. */
+  waiting: ReadonlySet<string>;
   /** Personal storage keeps a second copy. */
   isBackedUp: boolean;
   onOpen: (pile: SavedPile) => void;
-  onLog: (pile: SavedPile) => void;
+  onLog: (pile: SavedPile, at: number) => void;
   /** Stories draw a climb without asking for it. */
   Heading?: ComponentType<ClimbHeadingProps>;
 };
@@ -62,6 +64,7 @@ export function ReviewSavedView({
   covers,
   piles,
   logged,
+  waiting,
   isBackedUp,
   onOpen,
   onLog,
@@ -70,14 +73,14 @@ export function ReviewSavedView({
   const { t } = useTranslation('video');
   const { join, angleOf, whenOf } = useReviewText();
   const { bottom } = useSafeAreaInsets();
-  const missing = piles.filter(({ unlogged }) => unlogged).length;
+  const missing = piles.filter(({ unloggedAt }) => unloggedAt !== null).length;
   // A send logged from here keeps its place, so the list does not jump under a thumb.
-  const isFirst = ({ unlogged, clips }: SavedPile) => !!unlogged || clips.some(({ id }) => logged.has(id));
+  const isLoggedHere = ({ clips }: SavedPile) => clips.some((clip) => logged.has(videoOnClimb(clip)));
+  const isFirst = (pile: SavedPile) => pile.unloggedAt !== null || isLoggedHere(pile);
   const first = piles.filter(isFirst);
   const rows = [...first, ...piles.filter((pile) => !isFirst(pile))];
   const renderRow = ({ item: pile, index }: { item: SavedPile; index: number }) => {
-    const { project, clips, unlogged } = pile;
-    const isLogged = clips.some(({ id }) => logged.has(id));
+    const { key, project, clips, unloggedAt } = pile;
     const detail = join(angleOf(project), t('bulk.videos', { count: clips.length }));
     return (
       <View style={[styles.row, index === first.length && index > 0 && styles.rest]} testID="saved-pile">
@@ -89,8 +92,12 @@ export function ReviewSavedView({
           onPress={() => onOpen(pile)}
           testID="open-saved-pile"
         >
-          <Heading project={project} detail={detail} note={unlogged ? whenOf({ filmedMs: unlogged.at }) : undefined} />
-          {isLogged ? (
+          <Heading
+            project={project}
+            detail={detail}
+            note={unloggedAt === null ? undefined : whenOf({ filmedMs: unloggedAt })}
+          />
+          {isLoggedHere(pile) ? (
             <View style={styles.logged}>
               <Icon name="tick.fill" size={16} color={brandColorsDark.success} />
               <Text variant="footnote" color={colors.secondaryLabel}>
@@ -98,11 +105,20 @@ export function ReviewSavedView({
               </Text>
             </View>
           ) : null}
-          {unlogged ? null : <Icon name="chevron.right" size={16} weight="semibold" color={colors.secondaryLabel} />}
+          {unloggedAt === null ? (
+            <Icon name="chevron.right" size={16} weight="semibold" color={colors.secondaryLabel} />
+          ) : null}
         </PressableSurface>
-        {unlogged ? (
-          <Button title={t('bulk.logSend')} variant="tonal" onPress={() => onLog(pile)} testID="log-saved-send" />
-        ) : null}
+        {unloggedAt === null ? null : (
+          <Button
+            title={t('bulk.logSend')}
+            accessibilityLabel={[t('bulk.logSend'), project.climbName].filter(Boolean).join(', ')}
+            variant="tonal"
+            onPress={() => onLog(pile, unloggedAt)}
+            disabled={waiting.has(key)}
+            testID="log-saved-send"
+          />
+        )}
       </View>
     );
   };

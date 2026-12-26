@@ -3,7 +3,8 @@ import { getDatabaseHandle } from '../../db';
 import { attachmentSession } from '../../lib/attempts/attachment-session';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { filmedDuring, type ReviewSession } from '../../lib/attempts/review-session';
-import { savedPiles, type SavedPile } from '../../lib/attempts/saved-piles';
+import type { LoggedSend } from '../../lib/attempts/match-clips';
+import { mayBeLogged, savedPiles, videoOnClimb, type SavedPile, type SendBook } from '../../lib/attempts/saved-piles';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { LogSend } from './LogSend';
@@ -13,10 +14,14 @@ import { ReviewSavedView } from './ReviewSavedView';
 export type SavedReview = {
   ids: readonly string[];
   covers: readonly ReviewClip[];
-  /** Videos whose send may be logged already, or without a film date to log it on. */
-  settled: ReadonlySet<string>;
+  /** Without a film date there is no day to log a send on. */
+  undated: ReadonlySet<string>;
+  book: SendBook;
 };
-type Props = { archive: Archive; saved: SavedReview; session?: ReviewSession };
+type Props = { archive: Archive; saved: SavedReview; session?: ReviewSession; onLogged: (send: LoggedSend) => void };
+type Logging = { pile: SavedPile; at: number };
+
+const backingUp: readonly (string | undefined)[] = ['active', 'current', 'pending'];
 
 /** Read back from the archive, so a climb or a log changed from here shows when the climber returns. */
 function useSavedClips(archive: Archive, ids: readonly string[]) {
@@ -41,17 +46,32 @@ function useSavedClips(archive: Archive, ids: readonly string[]) {
 }
 
 /** What came of the save: every climb leads to its videos, and a send nobody logged can still be logged. */
-export function ReviewSaved({ archive, saved, session }: Props) {
-  const { ids, covers, settled } = saved;
+export function ReviewSaved({ archive, saved, session, onLogged }: Props) {
+  const { ids, covers, undated, book } = saved;
   const clips = useSavedClips(archive, ids);
   const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
-  const [logging, setLogging] = useState<SavedPile>();
-  const piles = useMemo(() => savedPiles(clips, new Set([...settled, ...logged])), [clips, settled, logged]);
+  const [logging, setLogging] = useState<Logging>();
+  // A save goes on when its sheet is closed. Until it answers, the same send must not be saved again.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  // Read from the climb each video is on now, because Change climb can move it to one that has a log.
+  const piles = useMemo(
+    () =>
+      savedPiles(
+        clips,
+        (clip) => undated.has(clip.id) || logged.has(videoOnClimb(clip)) || mayBeLogged(clip, clip.recordedAt, book),
+      ),
+    [clips, undated, book, logged],
+  );
+  const setIsSaving = ({ key }: SavedPile, isSaving: boolean) =>
+    setSaving((before) => new Set(isSaving ? [...before, key] : [...before].filter((other) => other !== key)));
 
-  const link = async ({ project, clips: filed }: SavedPile, tickUuid: string | null) => {
+  const link = async ({ pile, at }: Logging, tickUuid: string | null) => {
+    const { project, clips: filed } = pile;
     const linked = filed.map(({ id }) => id);
     // First, so the same send is never offered twice, whatever happens to the link.
-    setLogged((before) => new Set([...before, ...linked]));
+    setLogged((before) => new Set([...before, ...filed.map(videoOnClimb)]));
+    setIsSaving(pile, false);
+    onLogged({ project, at });
     if (!tickUuid || tickUuid.startsWith('temp-') || !archive.current()) {
       return;
     }
@@ -71,15 +91,20 @@ export function ReviewSaved({ archive, saved, session }: Props) {
         covers={covers}
         piles={piles}
         logged={logged}
-        isBackedUp={!!archive.sync?.enabled}
+        isBackedUp={backingUp.includes(archive.sync?.status)}
+        waiting={logging ? new Set([...saving, logging.pile.key]) : saving}
         onOpen={({ project }) => openAttempts({ ...project, tickUuid: null, sessionId: null }, archive.owner)}
-        onLog={setLogging}
+        // One sheet at a time: a second one would tear the first down while it closes.
+        onLog={(pile, at) => setLogging((open) => open ?? { pile, at })}
       />
       {logging ? (
         <LogSend
-          key={logging.key}
-          pile={logging}
-          sessionId={session && filmedDuring(session, logging.unlogged?.at ?? null) ? session.id : null}
+          key={logging.pile.key}
+          archive={archive}
+          project={logging.pile.project}
+          at={logging.at}
+          sessionId={session && filmedDuring(session, logging.at) ? session.id : null}
+          onSaving={(isSaving) => setIsSaving(logging.pile, isSaving)}
           onLogged={(tickUuid) => void link(logging, tickUuid)}
           onClosed={() => setLogging(undefined)}
         />

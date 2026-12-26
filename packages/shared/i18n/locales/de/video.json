@@ -759,6 +759,7 @@
     "importPartial": "{{saved}} von {{total}} gespeichert. Prüfe die übrigen Videos und den freien Speicher.",
     "importFailed": "Import fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.",
     "move": "Boulder ändern",
+    "movePosted": "Ein gepostetes Video bleibt bei seinem Boulder.",
     "moved_one": "{{count}} Video zu {{name}} verschoben",
     "moved_other": "{{count}} Videos zu {{name}} verschoben"
   },

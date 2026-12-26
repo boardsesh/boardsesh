@@ -759,6 +759,7 @@
     "importPartial": "已保存 {{saved}} 个，共 {{total}} 个。请检查其他视频和可用空间。",
     "importFailed": "无法导入视频。请检查可用空间后重试。",
     "move": "更改线路",
+    "movePosted": "已发布的视频会留在原来的线路上。",
     "moved_one": "已将 {{count}} 个视频移至「{{name}}」",
     "moved_other": "已将 {{count}} 个视频移至「{{name}}」"
   },

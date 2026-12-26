@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Fragment, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
+import type { SendBook } from '../../../lib/attempts/saved-piles';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { ReviewSaved } from '../ReviewSaved';
 
@@ -13,7 +14,13 @@ type List = {
   keyExtractor: (item: unknown) => string;
   ListHeaderComponent: ReactNode;
 };
-type Sheet = { sessionId: string | null; onLogged: (tickUuid: string | null) => void; onClosed: () => void };
+type Sheet = {
+  at: number;
+  sessionId: string | null;
+  onSaving: (isSaving: boolean) => void;
+  onLogged: (tickUuid: string | null) => void;
+  onClosed: () => void;
+};
 const { openAttempts, sheet, shown, session } = vi.hoisted(() => ({
   openAttempts: vi.fn(),
   sheet: vi.fn(),
@@ -55,7 +62,11 @@ vi.mock('../AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
 vi.mock('../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => (
+    <button onClick={onPress} disabled={disabled}>
+      {title}
+    </button>
+  ),
 }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({ children, onPress }: Container & { onPress: () => void }) => (
@@ -103,7 +114,8 @@ const logged = film(0, { climbUuid: 'done', climbName: 'Done', tickUuid: 'log', 
 const attempt = film(10);
 const send = film(14, { outcome: 'send' });
 
-function phone(rows: Attempt[], sync?: { enabled: boolean }) {
+const book: SendBook = { sends: [], since: -Infinity };
+function phone(rows: Attempt[], sync?: { status: string }) {
   const attach = vi.fn(async () => {});
   const archive = {
     owner: 'me',
@@ -113,8 +125,8 @@ function phone(rows: Attempt[], sync?: { enabled: boolean }) {
     run: (work: () => unknown) => work(),
     catalog: { byIds: vi.fn(async () => rows) },
   } as unknown as Archive;
-  const saved = { ids: rows.map(({ id }) => id), covers: [], settled: new Set<string>() };
-  return { archive, attach, saved };
+  const saved = { ids: rows.map(({ id }) => id), covers: [], undated: new Set<string>(), book };
+  return { archive, attach, saved, onLogged: vi.fn() };
 }
 const climbs = () => screen.getAllByTestId('climb').map(({ textContent }) => textContent);
 const lastSheet = () => sheet.mock.lastCall?.[0] as Sheet;
@@ -136,9 +148,9 @@ it('puts a send nobody logged first and leads every climb to all its videos', as
 });
 
 it('links the videos to the log the climber made, and offers that send once', async () => {
-  const { archive, attach, saved } = phone([attempt, send]);
+  const { attach, ...props } = phone([attempt, send]);
   const visit = { id: 's1', startedAt: at, endedAt: at + 60 * 60_000 };
-  render(<ReviewSaved archive={archive} saved={saved} session={visit} />);
+  render(<ReviewSaved {...props} session={visit} />);
   fireEvent.click(await screen.findByText('bulk.logSend'));
   expect(attach).not.toHaveBeenCalled();
   expect(lastSheet().sessionId).toBe('s1');
@@ -146,11 +158,59 @@ it('links the videos to the log the climber made, and offers that send once', as
   await waitFor(() => expect(attach).toHaveBeenCalledWith([attempt.id, send.id], 'tick', 'its session'));
   expect(screen.queryByText('bulk.logSend')).toBeNull();
   expect(screen.getByText('attempts.linked')).toBeTruthy();
+  // So that the next save of this review does not offer it either.
+  expect(props.onLogged).toHaveBeenCalledWith({ project, at: send.recordedAt });
+});
+
+const moveTo = async (saved: ReturnType<typeof phone>, view: ReturnType<typeof render>, climbUuid: string) => {
+  vi.mocked(saved.archive.catalog.byIds).mockResolvedValue([{ ...send, climbUuid }]);
+  shown.revision += 1;
+  view.rerender(<ReviewSaved {...saved} />);
+  await waitFor(() => expect(saved.archive.catalog.byIds).toHaveBeenCalledTimes(2));
+};
+
+it('stops asking once the video is on a climb whose send is logged', async () => {
+  const saved = phone([send]);
+  saved.saved.book = { sends: [{ project: { ...project, climbUuid: 'other' }, at: at + 60 * 60_000 }], since: 0 };
+  const view = render(<ReviewSaved {...saved} />);
+  await screen.findByText('bulk.logSend');
+  await moveTo(saved, view, 'other');
+  await waitFor(() => expect(screen.queryByText('bulk.logSend')).toBeNull());
+});
+
+it('asks for the new climb after a logged send was moved there', async () => {
+  const saved = phone([send]);
+  const view = render(<ReviewSaved {...saved} />);
+  fireEvent.click(await screen.findByText('bulk.logSend'));
+  await act(async () => lastSheet().onLogged('temp-1'));
+  act(() => lastSheet().onClosed());
+  await moveTo(saved, view, 'other');
+  await screen.findByText('bulk.logSend');
+  expect(screen.queryByText('attempts.linked')).toBeNull();
+});
+
+it('does not save a send twice when its sheet is closed before the save answers', async () => {
+  render(<ReviewSaved {...phone([send])} />);
+  fireEvent.click(await screen.findByText('bulk.logSend'));
+  const { onSaving, onClosed } = lastSheet();
+  const isOff = () => screen.getByText<HTMLButtonElement>('bulk.logSend').disabled;
+  act(() => onSaving(true));
+  act(onClosed);
+  expect(isOff()).toBe(true);
+  act(() => onSaving(false));
+  expect(isOff()).toBe(false);
+});
+
+it('asks for no send without a film date', async () => {
+  const saved = phone([send]);
+  render(<ReviewSaved {...saved} saved={{ ...saved.saved, undated: new Set([send.id]) }} />);
+  await waitFor(() => expect(climbs()).toHaveLength(1));
+  expect(screen.queryByText('bulk.logSend')).toBeNull();
 });
 
 it('never links to a log that has no lasting id, and still does not ask again', async () => {
-  const { archive, attach, saved } = phone([send]);
-  render(<ReviewSaved archive={archive} saved={saved} />);
+  const { attach, ...props } = phone([send]);
+  render(<ReviewSaved {...props} />);
   fireEvent.click(await screen.findByText('bulk.logSend'));
   expect(lastSheet().sessionId).toBeNull();
   await act(async () => lastSheet().onLogged('temp-1'));
@@ -169,7 +229,7 @@ it('tells to keep the originals unless personal storage has a copy', async () =>
   render(<ReviewSaved {...phone([logged])} />);
   await screen.findByText('bulk.keepOriginals');
   cleanup();
-  render(<ReviewSaved {...phone([logged], { enabled: true })} />);
+  render(<ReviewSaved {...phone([logged], { status: 'current' })} />);
   await screen.findByText('bulk.saved 1');
   expect(screen.queryByText('bulk.keepOriginals')).toBeNull();
 });

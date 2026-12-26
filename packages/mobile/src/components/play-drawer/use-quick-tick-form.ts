@@ -64,6 +64,10 @@ export type QuickTickFormInput = {
   climbedOn?: Date;
   /** Opens with this many tries. */
   tries?: number;
+  /** There was an earlier go that the logbook may not show, so this is no flash. */
+  isTried?: boolean;
+  /** True once a save is under way, false when it failed. The sheet can be closed by then. */
+  onSaving?: (isSaving: boolean) => void;
   onLogged?: (tickUuid: string | null) => void;
   onDismiss: () => void;
   // Optional analytics plumbing for LogAscentSheet's dismiss tracking. Both are
@@ -138,6 +142,8 @@ export function useQuickTickForm({
   consensusGradeName,
   climbedOn,
   tries,
+  isTried = false,
+  onSaving,
   onLogged,
   onDismiss,
   savedRef,
@@ -243,7 +249,7 @@ export function useQuickTickForm({
 
   // Type follows the count, never the reverse — the picker floors at MIN_ATTEMPT_COUNT
   // for every status, so what it shows and what gets saved can't drift (#2888).
-  const ascentType = deriveAscentType(hasPriorHistory, tickState.attemptCount);
+  const ascentType = deriveAscentType(hasPriorHistory || isTried, tickState.attemptCount);
 
   // Keep the dismiss-analytics snapshot current so LogAscentSheet can read
   // field-completeness at close time — its close-button/pan-down paths never
@@ -256,9 +262,9 @@ export function useQuickTickForm({
       hasQuality: tickState.quality != null && tickState.quality > 0,
       hasDifficulty: tickState.difficulty != null,
       hasComment: comment.length > 0,
-      attemptCountChanged: tickState.attemptCount !== DEFAULT_ATTEMPT_COUNT,
+      attemptCountChanged: tickState.attemptCount !== (tries ?? DEFAULT_ATTEMPT_COUNT),
     };
-  }, [fieldSnapshotRef, tickState.quality, tickState.difficulty, tickState.attemptCount, comment]);
+  }, [fieldSnapshotRef, tickState.quality, tickState.difficulty, tickState.attemptCount, comment, tries]);
 
   // Reset form state when the climb context changes underneath an open
   // sheet (e.g. user swiped to next while the sheet was already open).
@@ -342,7 +348,7 @@ export function useQuickTickForm({
         !hasEditedClimbedAtRef.current || hasPickedTimeRef.current,
       );
 
-      saveTick(
+      const isSaving = saveTick(
         {
           status,
           attemptCount: tickState.attemptCount,
@@ -365,7 +371,7 @@ export function useQuickTickForm({
           gradeName: resolvedGradeName ?? null,
           angleChanged: !atOpeningAngle,
           // Set when the climber edits the timestamp, before any clamp to now.
-          dateChanged: hasEditedClimbedAtRef.current,
+          dateChanged: hasEditedClimbedAtRef.current && climbedAt !== climbedOn,
         },
         {
           onSaved: (tickUuid) => {
@@ -387,9 +393,15 @@ export function useQuickTickForm({
             onLogged?.(tickUuid);
             onDismiss();
           },
-          onFailed: setLastError,
+          onFailed: (message) => {
+            setLastError(message);
+            onSaving?.(false);
+          },
         },
       );
+      if (isSaving) {
+        onSaving?.(true);
+      }
     },
     [
       saveTick,
@@ -405,12 +417,14 @@ export function useQuickTickForm({
       draft.difficultyEdited,
       comment,
       climbedAt,
+      climbedOn,
       onDismiss,
       showToast,
       tClimbs,
       resolvedGradeName,
       savedRef,
       markClimbedAtEdited,
+      onSaving,
       onLogged,
     ],
   );

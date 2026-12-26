@@ -6,21 +6,22 @@ export type SavedPile = {
   key: string;
   project: AttemptProject;
   clips: readonly Attempt[];
-  /** A send no log knows about: when it was filmed, and which try of the pile it was. */
-  unlogged: { at: number; tries: number } | null;
+  /** When a send that no log knows about was filmed. */
+  unloggedAt: number | null;
 };
+/** The logged sends on hand, which are complete from `since` on. */
+export type SendBook = { sends: readonly LoggedSend[]; since: number };
 
-const halfDay = 12 * 60 * 60_000;
+const hour = 60 * 60_000;
+const halfDay = 12 * hour;
+/** Longer than this without a video of the climb, and it was another visit. A night at the wall can pass midnight. */
+const awayMs = 6 * hour;
 
 /**
  * Whether the logbook may have this send already, so nobody gets asked to log it twice. Also true when the
  * logbook on hand does not reach back to the video.
  */
-export function mayBeLogged(
-  { boardName, climbUuid }: AttemptProject,
-  filmedMs: number,
-  { sends, since }: { sends: readonly LoggedSend[]; since: number },
-) {
+export function mayBeLogged({ boardName, climbUuid }: AttemptProject, filmedMs: number, { sends, since }: SendBook) {
   return (
     filmedMs - halfDay < since ||
     sends.some(
@@ -30,22 +31,52 @@ export function mayBeLogged(
   );
 }
 
-/** What one save filed, a pile per climb and log, or per climb and day without a log. */
-export function savedPiles(clips: readonly Attempt[], settled: ReadonlySet<string>): SavedPile[] {
-  const piles = new Map<string, Attempt[]>();
+/** A video on the climb it is filed under. After Change climb it is another one. */
+export const videoOnClimb = ({ id, boardName, climbUuid, angle }: Attempt) =>
+  JSON.stringify([id, boardName, climbUuid, angle]);
+
+/** What one save filed, a pile per climb and log, or per climb and visit without a log. */
+export function savedPiles(clips: readonly Attempt[], isSettled: (clip: Attempt) => boolean): SavedPile[] {
+  const piles: { key: string; clips: Attempt[] }[] = [];
+  const latest = new Map<string, (typeof piles)[number]>();
   for (const clip of [...clips].sort((left, right) => left.recordedAt - right.recordedAt)) {
-    const key = projectKey(clip) + (clip.tickUuid ? '' : new Date(clip.recordedAt).toDateString());
-    const pile = piles.get(key);
-    if (pile) {
-      pile.push(clip);
+    const climb = projectKey(clip);
+    const pile = latest.get(climb);
+    if (pile && (clip.tickUuid || clip.recordedAt - pile.clips[pile.clips.length - 1].recordedAt <= awayMs)) {
+      pile.clips.push(clip);
     } else {
-      piles.set(key, [clip]);
+      const next = { key: climb + clip.recordedAt, clips: [clip] };
+      latest.set(climb, next);
+      piles.push(next);
     }
   }
-  return [...piles].map(([key, pile]) => {
-    const project = readProject(pile[0]);
-    const send = pile.findIndex(({ outcome }) => outcome === 'send');
-    const isAsked = send >= 0 && !project.tickUuid && !pile.some(({ id }) => settled.has(id));
-    return { key, project, clips: pile, unlogged: isAsked ? { at: pile[send].recordedAt, tries: send + 1 } : null };
+  return piles.map(({ key, clips: filed }) => {
+    const project = readProject(filed[0]);
+    const send = filed.find(({ outcome }) => outcome === 'send');
+    const isAsked = send && !project.tickUuid && !filed.some(isSettled);
+    return { key, project, clips: filed, unloggedAt: isAsked ? send.recordedAt : null };
   });
+}
+
+/**
+ * What the archive says about the goes before a filmed send, also those of an earlier import. `tries` counts
+ * this one and the goes of the same visit that no log has yet. `isTried` when there was any go at all.
+ */
+export function goesBefore(filmed: readonly Attempt[], { angle, isMirror }: AttemptProject, at: number) {
+  const earlier = filmed
+    .filter(({ recordedAt }) => recordedAt < at)
+    .sort((left, right) => right.recordedAt - left.recordedAt);
+  let tries = 1;
+  let after = at;
+  for (const clip of earlier) {
+    if (clip.angle !== angle || clip.isMirror !== isMirror) {
+      continue;
+    }
+    if (after - clip.recordedAt > awayMs || clip.outcome === 'send') {
+      break;
+    }
+    after = clip.recordedAt;
+    tries += clip.tickUuid ? 0 : 1;
+  }
+  return { tries, isTried: earlier.length > 0 };
 }

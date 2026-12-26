@@ -759,6 +759,7 @@
     "importPartial": "Guardados {{saved}} de {{total}}. Revisa los demás vídeos y el espacio libre.",
     "importFailed": "No se han podido importar los vídeos. Comprueba el espacio libre e inténtalo de nuevo.",
     "move": "Cambiar bloque",
+    "movePosted": "Un vídeo publicado se queda en su bloque.",
     "moved_one": "{{count}} vídeo movido a {{name}}",
     "moved_other": "{{count}} vídeos movidos a {{name}}"
   },

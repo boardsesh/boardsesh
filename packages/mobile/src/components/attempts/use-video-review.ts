@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { acceptedReadings, groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
-import { mayBeLogged } from '../../lib/attempts/saved-piles';
+import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
@@ -50,6 +50,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const times = useRef(new Map<string, number>());
   const skipped = useRef(new Set<string>());
   const settled = useRef(false);
+  /** Sends logged from a saved screen. The logbook on hand can take a while to show them. */
+  const loggedHere = useRef<LoggedSend[]>([]);
   const movedOn = useRef(-Infinity);
   const latest = useRef(new Map<string, symbol>());
   /** From the first answer on, the climber knows their way and no video opens by itself. */
@@ -233,14 +235,16 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       filed.forEach(({ id }) => times.current.delete(id));
       setClips((all) => all.filter(({ id }) => !accepted.has(id)));
       setLast(undefined);
-      const settled = filed.flatMap(({ id, filmedMs }) => {
-        const project = accepted.get(id)?.project;
-        return !project || filmedMs === null || mayBeLogged(project, filmedMs, { sends, since }) ? [id] : [];
-      });
-      // Only descriptors for the covers. The files belong to the archive.
       setPlace({
         screen: 'saved',
-        saved: { ids: filed.map(({ id }) => id), covers: filed.slice(0, 3), settled: new Set(settled) },
+        saved: {
+          ids: filed.map(({ id }) => id),
+          // Only descriptors. The files belong to the archive.
+          covers: filed.slice(0, 3),
+          undated: new Set(filed.filter(({ filmedMs }) => filmedMs === null).map(({ id }) => id)),
+          // Half a logbook would ask for sends that are in the other half.
+          book: { sends: [...sends, ...loggedHere.current], since: loading ? Infinity : since },
+        },
       });
       hapticSuccess();
     }, failed);
@@ -277,6 +281,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     choose,
     remove,
     finish,
+    noteLogged: useCallback((send: LoggedSend) => void loggedHere.current.push(send), []),
     skip: () => {
       if (reading) {
         skipped.current.add(reading.clip.id);

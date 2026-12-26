@@ -6,7 +6,7 @@ import { getBoardConfigForClimb, getBoardConfigForPlaylist } from '../../lib/pla
 /** The climb with its holds and grade. The phone's own catalogue answers this offline. */
 export function useProjectClimb({ boardName, layoutId, angle, climbUuid }: AttemptProject, known?: Climb) {
   const lookup = known ? null : getBoardConfigForPlaylist(boardName, layoutId);
-  const { data } = useClimb(
+  const { data, isLoading } = useClimb(
     lookup && {
       boardName: lookup.boardName,
       layoutId: lookup.layoutId,
@@ -18,5 +18,5 @@ export function useProjectClimb({ boardName, layoutId, angle, climbUuid }: Attem
   );
   const climb = known ?? data ?? null;
   // The size the climb was set on, because on some boards the same numbers are other holds on another size.
-  return { climb, config: climb && getBoardConfigForClimb(boardName, layoutId, climb.compatibleSizeIds) };
+  return { climb, isLoading, config: climb && getBoardConfigForClimb(boardName, layoutId, climb.compatibleSizeIds) };
 }

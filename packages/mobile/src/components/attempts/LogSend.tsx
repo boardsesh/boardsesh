@@ -1,30 +1,74 @@
-import { useState } from 'react';
-import type { SavedPile } from '../../lib/attempts/saved-piles';
+import { toBoardName } from '@boardsesh/board-config';
+import { useLogbook } from '@boardsesh/board-react';
+import { useEffect, useMemo, useState } from 'react';
+import { goesBefore } from '../../lib/attempts/saved-piles';
+import type { AttemptProject } from '../../lib/attempts/types';
+import type { Archive } from '../../lib/attempts/use-archive';
 import { LogAscentSheet } from '../LogAscentSheet';
 import { useProjectClimb } from './use-project-climb';
 
 type Props = {
-  pile: SavedPile;
+  archive: Archive;
+  project: AttemptProject;
+  /** When the send was filmed. */
+  at: number;
   /** The session the videos came from, so the log lands there too. */
   sessionId: string | null;
+  onSaving: (isSaving: boolean) => void;
   onLogged: (tickUuid: string | null) => void;
   onClosed: () => void;
 };
 
+/** The sheet keeps what it opened with, so give a slow connection this long to bring the climb. */
+const patienceMs = 2_000;
+
+function useGoesBefore(archive: Archive, project: AttemptProject, at: number) {
+  const [goes, setGoes] = useState<{ tries: number; isTried: boolean }>();
+  useEffect(() => {
+    let here = true;
+    const show = (found: { tries: number; isTried: boolean }) => here && setGoes(found);
+    const { boardName, climbUuid } = project;
+    void archive
+      .run(() => archive.catalog.list({ boardName, climbUuid, until: at, limit: 250 }))
+      .then((filmed) => show(goesBefore(filmed, project, at)))
+      // Unknown, so the button must not say Flash.
+      .catch(() => show({ tries: 1, isTried: true }));
+    return () => {
+      here = false;
+    };
+  }, [archive, project, at]);
+  return goes;
+}
+
+/** The climb's own board answers, because the active board can be another one by the time videos are imported. */
+function useIsInLogbook({ boardName, climbUuid }: AttemptProject) {
+  const uuids = useMemo(() => [climbUuid], [climbUuid]);
+  const { logbook, fetchedUuids } = useLogbook(toBoardName(boardName), uuids);
+  return !fetchedUuids.has(climbUuid) || logbook.some((entry) => entry.climb_uuid === climbUuid);
+}
+
 /** The normal log sheet, open on the day and the try that were filmed. Only the climber's Save creates the log. */
-export function LogSend({ pile, sessionId, onLogged, onClosed }: Props) {
-  const { project, unlogged } = pile;
-  const [filmed] = useState(() => (unlogged ? { climbedOn: new Date(unlogged.at), tries: unlogged.tries } : {}));
-  const [visible, setVisible] = useState(true);
-  // The row this was opened from has it already.
-  const { climb, config } = useProjectClimb(project);
+export function LogSend({ archive, project, at, sessionId, onSaving, onLogged, onClosed }: Props) {
+  const [climbedOn] = useState(() => new Date(at));
+  const [isClosed, setIsClosed] = useState(false);
+  const [isLate, setIsLate] = useState(false);
+  const { climb, config, isLoading } = useProjectClimb(project);
+  const goes = useGoesBefore(archive, project, at);
+  const isInLogbook = useIsInLogbook(project);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLate(true), patienceMs);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <LogAscentSheet
-      {...filmed}
+      climbedOn={climbedOn}
+      tries={goes?.tries}
+      isTried={isInLogbook || !goes || goes.isTried}
       climb={climb ?? undefined}
-      visible={visible}
+      visible={!isClosed && !!goes && (!isLoading || isLate)}
+      onSaving={onSaving}
       onLogged={onLogged}
-      onClose={() => setVisible(false)}
+      onClose={() => setIsClosed(true)}
       onFullyDismissed={onClosed}
       climbUuid={project.climbUuid}
       climbName={project.climbName || climb?.name}

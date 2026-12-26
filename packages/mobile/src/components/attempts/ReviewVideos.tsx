@@ -79,7 +79,9 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
 
   const content = () => {
     if (place.screen === 'saved') {
-      return <ReviewSaved archive={archive} saved={place.saved} session={intent.session} />;
+      return (
+        <ReviewSaved archive={archive} saved={place.saved} session={intent.session} onLogged={review.noteLogged} />
+      );
     }
     if (place.screen === 'choose') {
       const { clip } = chosen[0];

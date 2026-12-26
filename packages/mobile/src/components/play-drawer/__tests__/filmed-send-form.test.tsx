@@ -58,3 +58,18 @@ it('still opens on now with one try without a film', () => {
   act(() => result.current.onSave());
   expect(save.mock.calls[0][0]).toMatchObject({ status: 'flash', dateChanged: false });
 });
+
+it('never offers a flash after an earlier go, and tells when a save starts and fails', () => {
+  const onSaving = vi.fn();
+  save.mockReturnValueOnce(true).mockReturnValueOnce(false);
+  const { result } = renderHook(() =>
+    useQuickTickForm({ ...props, climbedOn: filmed, tries: 1, isTried: true, onSaving }),
+  );
+  act(() => result.current.onSave());
+  expect(save.mock.calls[0][0]).toMatchObject({ status: 'send', attemptCount: 1, dateChanged: false });
+  expect(onSaving.mock.calls).toEqual([[true]]);
+  act(() => (save.mock.calls[0][1] as { onFailed: (message: string) => void }).onFailed('no'));
+  expect(onSaving.mock.calls).toEqual([[true], [false]]);
+  act(() => result.current.onSave());
+  expect(onSaving).toHaveBeenCalledTimes(2);
+});

@@ -180,6 +180,8 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     [archive, checked, toggle, watch],
   );
 
+  // A posted video shows this climb to others.
+  const isPosted = selected.some(({ postId }) => postId);
   const indicator = loading ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null;
   const content = () => {
     if (camera) {
@@ -286,7 +288,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                 {t('attempts.selected', { number: selected.length })}
               </Text>
               <Button title={t('attempts.attach')} variant="tonal" onPress={() => setAttaching(true)} disabled={busy} />
-              {selected.some(({ postId }) => postId) ? null : (
+              {isPosted ? null : (
                 <Button
                   title={t('attempts.move')}
                   variant="text"
@@ -304,6 +306,11 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                 />
               ) : null}
             </View>
+            {isPosted ? (
+              <Text variant="footnote" color={systemColors.secondaryLabel}>
+                {t('attempts.movePosted')}
+              </Text>
+            ) : null}
             {!busy ? (
               <ManageAttempts
                 archive={archive}

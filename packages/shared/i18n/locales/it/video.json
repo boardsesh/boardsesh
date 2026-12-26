@@ -759,6 +759,7 @@
     "importPartial": "Salvati {{saved}} su {{total}}. Controlla gli altri video e lo spazio libero.",
     "importFailed": "Importazione non riuscita. Controlla lo spazio libero e riprova.",
     "move": "Cambia blocco",
+    "movePosted": "Un video pubblicato resta sul suo blocco.",
     "moved_one": "{{count}} video spostato su {{name}}",
     "moved_other": "{{count}} video spostati su {{name}}"
   },

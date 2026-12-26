@@ -182,15 +182,17 @@ describe('private video review', () => {
     expect(outcomes()).toEqual([null, null, null]);
   });
 
-  it('hands on which sends the logbook may have, or that cannot be dated', async () => {
-    const day = 24 * 60 * 60_000;
-    const clips = [first, second, { ...first, id: 'c', filmedMs: 3 * day }];
-    suggest(...clips.map((clip): [ReviewClip, 'log', 'send'] => [clip, 'log', 'send']));
+  it('hands on the sends on hand, those logged here, and which videos have no date', async () => {
+    suggest([first, 'log', 'send'], [second, 'log', 'send']);
     show.found.sends = [{ project, at: 1 }];
-    const { result } = phone(clips).start();
-    await waitFor(() => expect(result.current.count).toBe(3));
+    const { result } = phone([first, second]).start();
+    await waitFor(() => expect(result.current.count).toBe(2));
+    const here = { project, at: 2 };
+    act(() => result.current.noteLogged(here));
     act(() => result.current.finish());
-    await waitFor(() => expect(result.current.place).toMatchObject({ saved: { settled: new Set(['a', 'b']) } }));
+    await waitFor(() => expect(at(result).screen).toBe('saved'));
+    const saved = { undated: new Set(['b']), book: { sends: [{ project, at: 1 }, here] } };
+    expect(result.current.place).toMatchObject({ saved });
   });
 
   it('opens no video by itself after the climber answered or saved something', async () => {

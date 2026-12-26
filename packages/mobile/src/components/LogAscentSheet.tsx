@@ -12,7 +12,7 @@ import {
 import { LogAscentSheetView } from './LogAscentSheetView';
 
 /** What a video already knows about the send it shows. */
-export type FilmedSend = Pick<QuickTickFormInput, 'climbedOn' | 'tries' | 'onLogged'>;
+export type FilmedSend = Pick<QuickTickFormInput, 'climbedOn' | 'tries' | 'isTried' | 'onSaving' | 'onLogged'>;
 
 type LogAscentSheetProps = FilmedSend & {
   /** Only set when this host is physically inside another native sheet. */
@@ -57,6 +57,8 @@ export function LogAscentSheet(props: LogAscentSheetProps) {
     <LogAscentSheetContent
       {...snapshot.current}
       visible={props.visible}
+      // The logbook can answer after the sheet opened, as it does for every other log.
+      isTried={props.isTried}
       onClose={props.onClose}
       onFullyDismissed={props.onFullyDismissed}
       presenterGroup={props.presenterGroup}
@@ -89,6 +91,8 @@ function LogAscentSheetContent({
   boardLabel,
   climbedOn,
   tries,
+  isTried,
+  onSaving,
   onLogged,
 }: LogAscentSheetProps) {
   // Tracks whether the open tick got saved, so handleClose below can tell a
@@ -138,6 +142,8 @@ function LogAscentSheetContent({
     consensusGradeName,
     climbedOn,
     tries,
+    isTried,
+    onSaving,
     onLogged,
     onDismiss: handleClose,
     savedRef,

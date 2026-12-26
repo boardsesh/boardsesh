@@ -759,6 +759,7 @@
     "importPartial": "{{saved}} sur {{total}} enregistrés. Vérifie les autres vidéos et l’espace libre.",
     "importFailed": "Impossible d’importer les vidéos. Vérifie l’espace libre et réessaie.",
     "move": "Changer de bloc",
+    "movePosted": "Une vidéo publiée reste sur son bloc.",
     "moved_one": "{{count}} vidéo déplacée vers {{name}}",
     "moved_other": "{{count}} vidéos déplacées vers {{name}}"
   },
@@ -887,7 +888,7 @@
     "keepOriginals": "Garde les originaux dans Photos. La sauvegarde du téléphone n’inclut pas ces copies.",
     "unlogged_one": "{{count}} croix n’est pas dans ton carnet",
     "unlogged_other": "{{count}} croix ne sont pas dans ton carnet",
-    "logSend": "Noter",
+    "logSend": "Enregistrer",
     "openSaved": "Ouvre les vidéos de ce bloc"
   }
 }
