@@ -4,12 +4,9 @@ import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { PressableSurface } from '../PressableSurface';
-import { LOG_PICTURE, LogVideoPicture } from './LogVideoPicture';
+import { BESIDE_PICTURE, LOG_PICTURE, LOG_PICTURE_TARGET } from './log-picture-size';
+import { LogVideoPicture } from './LogVideoPicture';
 import { RowTapContext, type RowTap } from './row-tap';
-
-/** Wider than the picture, so a thumb that lands beside it still means it. */
-const TARGET_WIDTH = 48;
-const BESIDE = (TARGET_WIDTH - LOG_PICTURE.width) / 2;
 
 type LogVideoThumbProps = {
   videos: LogVideos;
@@ -90,9 +87,9 @@ function InRow({
 
 const styles = StyleSheet.create({
   target: {
-    width: TARGET_WIDTH,
+    width: LOG_PICTURE_TARGET,
     minHeight: LOG_PICTURE.height,
-    marginHorizontal: -BESIDE,
+    marginHorizontal: -BESIDE_PICTURE,
     alignItems: 'center',
     justifyContent: 'center',
   },

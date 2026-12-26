@@ -16,6 +16,7 @@ import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { isPostGone, useIsPosted } from '../climb-videos/use-post-fates';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
@@ -141,6 +142,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
           archive,
           moving.map(({ id }) => id),
           to,
+          isPostGone,
         );
         setSelected([]);
         const name = to.climbName || session('detail.unknownClimb');
@@ -196,7 +198,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   );
 
   // A posted video shows this climb to others.
-  const isPosted = selected.some(({ postId }) => postId);
+  const isPosted = useIsPosted(selected.map(({ postId }) => postId));
   const indicator = loading ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null;
   const content = () => {
     if (camera) {
@@ -286,7 +288,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
                   setFilters(nextFilters);
                 }}
               />
-              <PostedRows project={project} filters={filters} />
+              <PostedRows project={project} filters={filters} clips={clips} />
             </View>
           }
           ListEmptyComponent={

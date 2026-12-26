@@ -29,6 +29,7 @@ const extras = (tickUuid: string, changes: Partial<LogExtras> = {}): LogExtras =
   commentCount: 0,
   videoCount: 0,
   videos: [],
+  audience: null,
   ...changes,
 });
 

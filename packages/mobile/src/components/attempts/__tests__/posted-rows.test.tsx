@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 
-const { phone, openVideo } = vi.hoisted(() => ({
-  phone: { rows: [] as ClimbVideo[], saved: null as ReadonlySet<string> | null },
+const { phone, openVideo, askOwnPost } = vi.hoisted(() => ({
+  askOwnPost: vi.fn(async (_id: string) => null),
+  phone: { rows: [] as ClimbVideo[], saved: null as ReadonlySet<string> | null, canWatch: true, isKnown: true },
   openVideo: vi.fn(),
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
@@ -14,7 +15,14 @@ vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../lib/attempts/log-clips', () => ({
   logClips: { subscribe: () => () => {}, postIds: () => phone.saved },
 }));
-vi.mock('../../climb-videos/use-hosted-on-climb', () => ({ useHostedOnClimb: () => ({ rows: phone.rows }) }));
+vi.mock('../../../lib/video-post/video-posts', () => ({
+  videoPosts: { subscribe: () => () => {} },
+  postViews: { byId: () => null },
+}));
+vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost }));
+vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
+  useHostedOnClimb: () => ({ rows: phone.rows, canWatch: phone.canWatch, isKnown: phone.isKnown }),
+}));
 vi.mock('../../climb-videos/LogVideoPicture', () => ({ PosterCard: () => null }));
 vi.mock('../../video-player/open-video', () => ({ openVideo }));
 vi.mock(
@@ -25,22 +33,27 @@ vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake
 
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
+import type { Attempt } from '../../../lib/attempts/types';
+import { postFates } from '../../../lib/climb-videos/post-fates';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import type { AttemptFilters } from '../attempt-view';
 import { PostedRows } from '../PostedRows';
 
 const { id: _id, ...project } = saved('any', { tickUuid: 'log-1' });
-const show = (filters: AttemptFilters = {}) => render(<PostedRows project={project} filters={filters} />);
+const show = (filters: AttemptFilters = {}, clips: readonly Attempt[] = []) =>
+  render(<PostedRows project={project} filters={filters} clips={clips} />);
 const rows = () => screen.queryAllByRole('button');
 
 beforeEach(() => {
-  openVideo.mockClear();
+  vi.clearAllMocks();
+  Object.assign(phone, { canWatch: true, isKnown: true });
   phone.saved = new Set();
   phone.rows = [myRow({ id: 'here' }), myRow({ id: 'away', logUuid: 'log-1' }), row({ id: 'kims' })];
 });
 afterEach(() => {
   cleanup();
   goneVideos.clear();
+  postFates.clear();
 });
 
 describe('posted videos in My attempts', () => {
@@ -86,5 +99,17 @@ describe('posted videos in My attempts', () => {
     goneVideos.hide(['here', 'away']);
     show();
     expect(rows()).toHaveLength(0);
+  });
+
+  it('ask what became of a post that is not among the videos of the climb', async () => {
+    const clips = [saved('a', { postId: 'here' }), saved('b', { postId: 'missing' }), saved('c')];
+    phone.isKnown = false;
+    const { rerender } = show({}, clips);
+    expect(askOwnPost).not.toHaveBeenCalled();
+    phone.isKnown = true;
+    rerender(<PostedRows project={project} filters={{ thisLog: true }} clips={clips} />);
+    await act(async () => {});
+    expect(askOwnPost.mock.calls).toEqual([['missing']]);
+    expect(postFates.get('missing')?.kind).toBe('gone');
   });
 });

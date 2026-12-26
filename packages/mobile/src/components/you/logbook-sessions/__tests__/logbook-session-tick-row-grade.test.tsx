@@ -18,7 +18,13 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
 }));
 vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
-vi.mock('../../../climb-videos/use-row-videos', () => import('../../../../../test/log-videos-stub'));
+const rowVideos = vi.hoisted(() => ({ asked: null as unknown }));
+vi.mock('../../../climb-videos/use-row-videos', () => ({
+  useRowVideos: (_ascent: unknown, whose: unknown) => {
+    rowVideos.asked = whose;
+    return null;
+  },
+}));
 vi.mock('../../../climb-videos/LogVideoThumb', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../../hooks/use-my-grade', () => ({
   useMyGrade: (...args: unknown[]) => {
@@ -91,7 +97,7 @@ vi.mock('../../../climb-later/ClimbLaterBookmarkView', () => ({
   rowBodyBeforeBookmark: {},
 }));
 vi.mock('../../../climb-later/ClimbLaterBookmark', () => import('../../../../../test/climb-later-bookmark-stub'));
-vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
@@ -177,4 +183,22 @@ describe('LogbookSessionTickRow grade', () => {
     );
     expect(screen.getByTestId('grade').textContent).toBe('project');
   });
+});
+
+it('counts the attempts on this phone only for a row that is the climber’s own to edit', () => {
+  const row = (onEdit?: () => void) =>
+    render(
+      <LogbookSessionTickRow
+        ascent={ascent()}
+        showTime={false}
+        onActivate={vi.fn()}
+        onEdit={onEdit}
+        climberId="kim"
+        pictures="all"
+      />,
+    );
+  row();
+  expect(rowVideos.asked).toEqual({ isOwn: false, pictures: 'all', climberId: 'kim' });
+  row(vi.fn());
+  expect(rowVideos.asked).toEqual({ isOwn: true, pictures: 'all', climberId: 'kim' });
 });

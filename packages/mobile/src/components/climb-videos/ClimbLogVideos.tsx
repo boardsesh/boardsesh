@@ -18,6 +18,8 @@ type ClimbLogVideosProps = {
   leaveClimb?: (push: () => void) => void;
   /** Closes the sheet this is in, and only then opens. A page pushed over a sheet lands under it. */
   leaveSheet?: (open: () => void) => void;
+  /** Which log this is, for a screen reader: several of these can be on one page. */
+  about?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -29,6 +31,7 @@ export const ClimbLogVideos = memo(function ClimbLogVideos({
   project,
   leaveClimb,
   leaveSheet,
+  about,
   style,
 }: ClimbLogVideosProps) {
   const { systemColors } = useTheme();
@@ -43,7 +46,7 @@ export const ClimbLogVideos = memo(function ClimbLogVideos({
       videos={videos}
       edgeColor={systemColors.background}
       onOpen={() => (leaveSheet ? leaveSheet(open) : open())}
-      label={words(videos).button}
+      label={[words(videos).button, about].filter(Boolean).join(', ')}
       style={style}
     />
   );

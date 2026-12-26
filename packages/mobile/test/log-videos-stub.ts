@@ -16,7 +16,10 @@ export const useClimberVideos = () => ({
   hasVideo: () => false,
   renderVideos: nothing as (entry: ClimberEntry) => null,
 });
-export const useOwnLogVideos = () => nothing;
+export const useOwnLogVideos = ({ openedDays }: { openedDays: ReadonlySet<string> }) => ({
+  renderVideos: nothing,
+  openDays: openedDays,
+});
 export const LogVideoThumb = nothing;
 export const ClimbLogVideos = nothing;
 export const OwnLogVideos = nothing;

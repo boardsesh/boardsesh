@@ -899,6 +899,8 @@
     "privateVideos_other": "{{count}} 个私密视频",
     "somePrivate_one": "{{videos}}，其中 {{count}} 个私密",
     "somePrivate_other": "{{videos}}，其中 {{count}} 个私密",
+    "onlyYou": "仅自己可看",
+    "followers": "仅关注者可看",
     "play": "播放视频",
     "show": "查看视频"
   }

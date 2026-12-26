@@ -6,7 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const { phone, server } = vi.hoisted(() => ({
   phone: { generation: 1 },
-  server: { asked: [] as (readonly string[])[], error: null as Error | null, answer: null as Promise<void> | null },
+  server: {
+    asked: [] as (readonly string[])[],
+    error: null as Error | null,
+    answer: null as Promise<void> | null,
+    audience: undefined as string | undefined,
+  },
 }));
 vi.mock('../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
@@ -16,7 +21,12 @@ vi.mock('../../../lib/graphql/client', () => ({
       if (server.error) {
         throw server.error;
       }
-      const logExtras = tickUuids.map((tickUuid) => ({ tickUuid, likeCount: 1, videos: [] }));
+      const logExtras = tickUuids.map((tickUuid) => ({
+        tickUuid,
+        likeCount: 1,
+        videos: [],
+        audience: server.audience,
+      }));
       return { logExtras };
     },
   }),
@@ -28,6 +38,7 @@ vi.mock('../../../lib/auth-store', () => ({
 
 import { logExtras } from '../../../lib/climb-videos/log-extras';
 import { logExtrasRefusal } from '../../../lib/climb-videos/server-refuses';
+import { refreshAfterOwnPrivacyChange } from '../../../lib/privacy/privacy-cache';
 import { useLogExtras, useRefreshLogExtras } from '../use-log-extras';
 
 let client: QueryClient;
@@ -53,7 +64,7 @@ function list(first: readonly string[], enabled = true) {
 beforeEach(() => {
   // As the app has it: a page that fails is tried again.
   client = new QueryClient({ defaultOptions: { queries: { retry: 2, retryDelay: 1 } } });
-  Object.assign(server, { asked: [], error: null, answer: null });
+  Object.assign(server, { asked: [], error: null, answer: null, audience: undefined });
   phone.generation = 1;
 });
 afterEach(() => {
@@ -92,6 +103,18 @@ describe('what hangs on the logs of a list', () => {
     act(() => result.current());
     await settled();
     expect(server.asked).toEqual([page(0), page(0)]);
+  });
+
+  it('follows the climber when they change who sees their logs on this phone', async () => {
+    server.audience = 'public';
+    list(page(0));
+    await settled();
+    expect(logExtras.get('log-0')?.audience).toBe('public');
+    for (const audience of ['only_me', 'followers', 'public']) {
+      server.audience = audience;
+      await act(() => refreshAfterOwnPrivacyChange(client));
+      expect(logExtras.get('log-0')?.audience).toBe(audience);
+    }
   });
 
   it('is asked for once from an older server, however far they scroll', async () => {

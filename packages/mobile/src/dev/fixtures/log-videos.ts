@@ -45,6 +45,8 @@ function pile(posted: readonly ShownVideo[], savedCount = 0, notSent = 0): LogVi
     saved,
     total: posted.length + savedCount + notSent,
     privateCount: savedCount,
+    hasUncounted: false,
+    audience: null,
   };
 }
 
@@ -66,4 +68,6 @@ export const LOG_VIDEOS = {
   privatePile: pile([], 7),
   /** A posted send in front of the tries. */
   mixed: pile([ownVideo({ kind: 'live' })], 4),
+  /** Drawn as any posted one. Only a screen reader says who can watch it. */
+  onlyYou: { ...yours({ kind: 'live' }), audience: 'only_me' },
 } satisfies Record<string, LogVideos>;

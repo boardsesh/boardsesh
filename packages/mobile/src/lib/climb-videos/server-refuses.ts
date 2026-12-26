@@ -17,6 +17,12 @@ export function createServerRefusal(field: RegExp) {
       }
       return isRefusal;
     },
+    /**
+     * Whether the last word was a refusal, however long ago. An answer that came without the field is still on
+     * screen then, and says nothing about it.
+     */
+    wasRefused: (): boolean => refusedAt !== null,
+    /** It answered with the field. */
     forget() {
       refusedAt = null;
     },
@@ -26,5 +32,5 @@ export function createServerRefusal(field: RegExp) {
 /** The server is from before videos named their log. Its lists work without that. */
 export const logUuidRefusal = createServerRefusal(/Cannot query field \\?"logUuid\\?"/);
 
-/** The server is from before `logExtras`. Rows of a logbook are then as they were. */
-export const logExtrasRefusal = createServerRefusal(/Cannot query field \\?"(?:logExtras|logUuid)\\?"/);
+/** The server is from before `logExtras`, or before all of it. Rows of a logbook are then as they were. */
+export const logExtrasRefusal = createServerRefusal(/Cannot query field \\?"(?:logExtras|logUuid|audience)\\?"/);

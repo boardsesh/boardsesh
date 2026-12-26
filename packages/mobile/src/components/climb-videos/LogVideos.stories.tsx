@@ -25,6 +25,7 @@ const NAMES: Record<keyof typeof LOG_VIDEOS, string> = {
   onePrivate: 'Yours: one private attempt',
   privatePile: 'Yours: seven private attempts',
   mixed: 'Yours: a posted send and four private tries',
+  onlyYou: 'Yours: posted on a log that only you see',
 };
 const STATES = Object.entries(LOG_VIDEOS).map(([state, videos]) => ({
   state,

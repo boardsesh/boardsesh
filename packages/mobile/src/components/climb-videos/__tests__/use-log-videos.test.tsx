@@ -22,6 +22,8 @@ const { phone, clips, queue } = vi.hoisted(() => {
       isOn: true,
       hosted: { rows: [] as unknown[], canWatch: true, isKnown: true },
       askedForClimb: [] as boolean[],
+      askedAudience: [] as { logs: readonly string[]; isOn: boolean }[],
+      server: vi.fn<(id: string) => Promise<unknown>>(),
     },
     clips: { ...shelf(), byLog: new Map<string, readonly Attempt[]>() },
     queue: { ...shelf(), posts: new Map<string, PostView>() },
@@ -38,6 +40,10 @@ vi.mock('../../../lib/logbook-view-options', () => ({ useLogbookViewOptions: () 
 vi.mock('../../video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canWatch: phone.canWatch, canPost: false, isAsking: false }),
 }));
+vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost: (id: string) => phone.server(id) }));
+vi.mock('../use-log-extras', () => ({
+  useLogExtras: (logs: readonly string[], isOn: boolean) => void phone.askedAudience.push({ logs, isOn }),
+}));
 vi.mock('../use-hosted-on-climb', () => ({
   useHostedOnClimb: (_board: string, _climb: string, enabled: boolean) => {
     phone.askedForClimb.push(enabled);
@@ -50,6 +56,7 @@ import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { logExtras, type LogExtras } from '../../../lib/climb-videos/log-extras';
 import type { LogVideos } from '../../../lib/climb-videos/log-videos';
+import { postFates } from '../../../lib/climb-videos/post-fates';
 import { logUuidRefusal } from '../../../lib/climb-videos/server-refuses';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import {
@@ -60,13 +67,19 @@ import {
   type LogPictures,
 } from '../use-log-videos';
 
-const extras = (tickUuid: string, videos: readonly ClimbVideo[], videoCount = videos.length): LogExtras => ({
+const extras = (
+  tickUuid: string,
+  videos: readonly ClimbVideo[],
+  videoCount = videos.length,
+  audience: LogExtras['audience'] = null,
+): LogExtras => ({
   tickUuid,
   likeCount: 0,
   viewerLiked: false,
   commentCount: 0,
   videoCount,
   videos,
+  audience,
 });
 const hear = (...answers: LogExtras[]) =>
   act(() =>
@@ -81,6 +94,7 @@ const log = (uuid: string, ...repeats: string[]) =>
     uuid,
     groupItems: repeats.length > 0 ? [uuid, ...repeats].map((each) => ({ uuid: each })) : undefined,
   }) as unknown as LogbookGroupUnit;
+const settled = () => act(async () => {});
 const ids = (videos: LogVideos | null) =>
   videos && [videos.posted.map(({ id }) => id), videos.saved.map(({ id }) => id)];
 
@@ -105,12 +119,15 @@ beforeEach(() => {
     isOn: true,
     hosted: { rows: [], canWatch: true, isKnown: true },
     askedForClimb: [],
+    askedAudience: [],
+    server: vi.fn(async () => undefined),
   });
 });
 afterEach(() => {
   cleanup();
   logExtras.clear();
   goneVideos.clear();
+  postFates.clear();
   logUuidRefusal.forget();
 });
 
@@ -199,6 +216,25 @@ describe('the videos on a row of a logbook', () => {
   });
 });
 
+describe('who can watch the videos on a row', () => {
+  it('is the word of their log, and nothing when the logs behind one row differ', () => {
+    hear(extras('one', [myRow({ id: 'a' })], 1, 'followers'), extras('two', [myRow({ id: 'b' })], 1, 'only_me'));
+    hear(extras('three', [], 0, 'public'));
+    expect(rowOf(log('one')).result.current?.audience).toBe('followers');
+    // The third has no video, so its word is about nothing here.
+    expect(rowOf(log('one', 'three')).result.current?.audience).toBe('followers');
+    expect(rowOf(log('one', 'two')).result.current?.audience).toBeNull();
+    expect(rowOf(log('one'), { isOwn: false }).result.current?.audience).toBeNull();
+  });
+
+  it('follows the climber when they change it', () => {
+    hear(extras('one', [myRow()], 1, 'public'));
+    const { result } = rowOf(log('one'));
+    hear(extras('one', [myRow()], 1, 'only_me'));
+    expect(result.current?.audience).toBe('only_me');
+  });
+});
+
 describe('the videos on a log of one climb', () => {
   const onClimb = (userId: string | null, isOwn = false) =>
     renderHook(() => useClimbLogVideos({ uuid: 'one', userId }, useVideosByLog('kilter', 'climb-1', true), isOwn))
@@ -219,10 +255,104 @@ describe('the videos on a log of one climb', () => {
     expect(onClimb(null)).toBeNull();
   });
 
-  it('say nothing about private while an older server can not name the logs', () => {
-    clips.byLog.set('one', [saved('clip', { postId: 'send' })]);
-    expect(onClimb('alex', true)).toMatchObject({ privateCount: 1 });
-    logUuidRefusal.learn(new Error('Cannot query field "logUuid" on type "ClimbVideo".'));
-    expect(onClimb('alex', true)).toMatchObject({ total: 1, privateCount: 0 });
+  it('leave out one that was just reported or deleted, or whose climber was blocked', () => {
+    phone.hosted.rows = [row({ id: 'kims', logUuid: 'one' })];
+    const { result } = renderHook(() => useVideosByLog('kilter', 'climb-1', true));
+    expect([...result.current.byLog.keys()]).toEqual(['one']);
+    act(() => goneVideos.hide(['kims']));
+    expect([...result.current.byLog.keys()]).toEqual([]);
+  });
+
+  it('say who can watch the climber’s own, for which their logs are asked about at once', () => {
+    phone.hosted.rows = [
+      myRow({ id: 'send', logUuid: 'one' }),
+      myRow({ id: 'try', logUuid: 'one' }),
+      row({ id: 'kims', logUuid: 'two' }),
+    ];
+    hear(extras('one', [], 0, 'only_me'));
+    expect(onClimb('alex', true)?.audience).toBe('only_me');
+    expect(phone.askedAudience.at(-1)).toEqual({ logs: ['one'], isOn: true });
+    // Nobody else hears about it.
+    expect(onClimb('alex')?.audience).toBeNull();
+  });
+
+  it('cost no request more for a climber without a video of their own here', () => {
+    phone.hosted.rows = [row({ id: 'kims', logUuid: 'two' })];
+    onClimb('alex', true);
+    expect(phone.askedAudience.some(({ isOn }) => isOn)).toBe(false);
+  });
+});
+
+describe('a saved attempt whose post is not on the list of its log', () => {
+  const POSTED = [saved('clip', { postId: 'send' }), saved('try')];
+  const refusal = new Error('Cannot query field "logUuid" on type "ClimbVideo".');
+  const onOwnLog = () =>
+    renderHook(() =>
+      useClimbLogVideos({ uuid: 'one', userId: 'alex' }, useVideosByLog('kilter', 'climb-1', true), true),
+    ).result;
+
+  it('is asked about, and is not called private before the server says that it is gone', async () => {
+    clips.byLog.set('one', POSTED);
+    hear(extras('one', []));
+    let answer = (_video: unknown) => {};
+    phone.server.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = rowOf(log('one'));
+    expect(phone.server).toHaveBeenCalledExactlyOnceWith('send');
+    expect(result.current).toMatchObject({ total: 1, privateCount: 1, hasUncounted: true });
+    await act(async () => answer(null));
+    expect(result.current).toMatchObject({ total: 2, privateCount: 2, hasUncounted: false });
+  });
+
+  it('is on the row of the log its post is on, and on no other', async () => {
+    clips.byLog.set('one', POSTED);
+    const moved = myRow({ id: 'send', logUuid: 'two' });
+    hear(extras('one', []), extras('two', [moved]));
+    phone.server.mockResolvedValue(moved);
+    const [one, two] = [rowOf(log('one')).result, rowOf(log('two')).result];
+    await settled();
+    expect([ids(one.current), ids(two.current)]).toEqual([
+      [[], ['try']],
+      [['send'], []],
+    ]);
+  });
+
+  it('is found past the end of the list of the climb', async () => {
+    clips.byLog.set('one', POSTED);
+    phone.server.mockResolvedValue(myRow({ id: 'send', logUuid: 'one' }));
+    const result = onOwnLog();
+    await settled();
+    expect(ids(result.current)).toEqual([['send'], ['try']]);
+  });
+
+  it('is not asked about when it was just deleted here, or is still being sent', () => {
+    clips.byLog.set('one', [saved('clip', { postId: 'send' }), saved('other', { postId: 'busy' })]);
+    hear(extras('one', []));
+    goneVideos.hide(['send']);
+    queue.posts.set('busy', post({ id: 'busy' }));
+    expect(rowOf(log('one')).result.current).toMatchObject({ total: 2, privateCount: 1 });
+    expect(phone.server).not.toHaveBeenCalled();
+  });
+
+  it('is not asked about in the logbook of somebody else, or while posted videos can not be watched', () => {
+    clips.byLog.set('one', POSTED);
+    hear(extras('one', []));
+    rowOf(log('one'), { isOwn: false });
+    rowOf(log('one'), { pictures: 'saved' });
+    expect(phone.server).not.toHaveBeenCalled();
+  });
+
+  // The list on screen came without the names of the logs, so it proves nothing about any of them. That does not
+  // change when the phone is ready to try the names again, a quarter of an hour later.
+  it.each([0, 14, 16, 60])('is not called private %i minutes after an older server refused', (minutes) => {
+    clips.byLog.set('one', POSTED);
+    logUuidRefusal.learn(refusal, Date.now() - minutes * 60_000);
+    expect(onOwnLog().current).toMatchObject({ total: 2, privateCount: 1, hasUncounted: false });
+    expect(phone.server).not.toHaveBeenCalled();
+  });
+
+  it('is not called private by a list that has a video without the name of its log', () => {
+    clips.byLog.set('one', POSTED);
+    phone.hosted.rows = [myRow({ id: 'send' })];
+    expect(onOwnLog().current).toMatchObject({ total: 2, privateCount: 1 });
   });
 });

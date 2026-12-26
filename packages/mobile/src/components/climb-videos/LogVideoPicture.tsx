@@ -12,11 +12,10 @@ import { borderRadius } from '../../theme/tokens';
 import { AttemptStill } from '../attempts/AttemptStill';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
+import { LOG_PICTURE } from './log-picture-size';
 import { useOwnStill } from './use-own-still';
 import { VideoRing } from './VideoRing';
 
-/** The same at every text size: it is a picture, and the rows beside it line up on it. */
-export const LOG_PICTURE = { width: 36, height: 48 } as const;
 const EDGE = 1.5;
 const DISC = 18;
 

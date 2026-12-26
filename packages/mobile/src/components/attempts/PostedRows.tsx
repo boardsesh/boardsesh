@@ -2,7 +2,7 @@ import { memo, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { logClips } from '../../lib/attempts/log-clips';
-import type { AttemptProject } from '../../lib/attempts/types';
+import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { goneVideos, isHidden } from '../../lib/climb-videos/gone-videos';
 import { shownRow, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
@@ -11,6 +11,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { PosterCard } from '../climb-videos/LogVideoPicture';
 import { useHostedOnClimb } from '../climb-videos/use-hosted-on-climb';
+import { usePostFates } from '../climb-videos/use-post-fates';
 import { useVideoWords } from '../climb-videos/use-video-words';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -18,7 +19,12 @@ import { formatClock } from '../video-compare/format-clock';
 import { openVideo } from '../video-player/open-video';
 import { attemptDate, type AttemptFilters } from './attempt-view';
 
-type PostedRowsProps = { project: AttemptProject; filters: AttemptFilters };
+type PostedRowsProps = {
+  project: AttemptProject;
+  filters: AttemptFilters;
+  /** The saved ones on this page. Those that were posted are looked up when the climb's videos don't have them. */
+  clips: readonly Attempt[];
+};
 
 const isDeleted = ({ stage }: ShownVideo) => stage.kind === 'failed' && stage.reason === 'removed';
 
@@ -27,11 +33,17 @@ const isDeleted = ({ stage }: ShownVideo) => stage.kind === 'failed' && stage.re
  * phone, or the copy was deleted. Without them My attempts would say there are fewer videos than the picture on
  * the log does. They open in the player for posted videos, and can't be picked or changed here.
  */
-export function PostedRows({ project, filters }: PostedRowsProps) {
+export function PostedRows({ project, filters, clips }: PostedRowsProps) {
   const { boardName, climbUuid, climbName, tickUuid } = project;
   const { thisLog, angle, day, onlySends } = filters;
-  const { rows } = useHostedOnClimb(boardName, climbUuid, true);
+  const { rows, canWatch, isKnown } = useHostedOnClimb(boardName, climbUuid, true);
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
+  const missing = useMemo(() => {
+    const listed = new Set(rows.map(({ id }) => id));
+    return clips.flatMap(({ postId }) => (postId === null || listed.has(postId) ? [] : [postId]));
+  }, [rows, clips]);
+  // The rows below read the answers: "Posted" goes off one whose post was deleted.
+  usePostFates(missing, canWatch && isKnown);
   // One value for the whole library, so this looks again after each change to it.
   const saved = useSyncExternalStore(logClips.subscribe, logClips.postIds, logClips.postIds);
   const posted = useMemo(

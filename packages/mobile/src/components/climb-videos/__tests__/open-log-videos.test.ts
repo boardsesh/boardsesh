@@ -19,7 +19,7 @@ import { openLogVideos } from '../open-log-videos';
 
 const { id: _id, ...project } = saved('any');
 const tap = (rows: ClimbVideo[], clips: Attempt[] = [], isOwn = true, leaveClimb?: () => void) => {
-  const videos = joinLogVideos({ rows, clips, isAnswered: true, gone: new Set(), isOwn });
+  const videos = joinLogVideos({ rows, clips, logs: ['log-1'], isAnswered: true, gone: new Set(), isOwn });
   if (videos) {
     openLogVideos(videos, { climberId: isOwn ? 'alex' : 'kim', project: isOwn ? project : undefined, leaveClimb });
   }

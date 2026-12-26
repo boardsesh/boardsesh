@@ -10,7 +10,13 @@ import type { LogVideos } from '../../../lib/climb-videos/log-videos';
 type Tap = { block?: unknown; onActivate: () => void };
 type RowProps = { accessibilityLabel: string; accessibilityActions: { name: string; label?: string }[] };
 const { phone, openLogVideos } = vi.hoisted(() => ({
-  phone: { videos: null as unknown, taps: [] as Tap[], row: null as unknown, perform: (_name: string) => {} },
+  phone: {
+    videos: null as unknown,
+    isOwn: null as boolean | null,
+    taps: [] as Tap[],
+    row: null as unknown,
+    perform: (_name: string) => {},
+  },
   openLogVideos: vi.fn(),
 }));
 vi.mock('react-native', async () => {
@@ -70,12 +76,14 @@ vi.mock('../../climb-actions/ClimbActionsMenu', () => ({
 vi.mock('../../climb-actions/ClimbMenu', () => ({ ClimbMenu: ({ children }: { children: ReactNode }) => children }));
 vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
 vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
-vi.mock('../../climb-videos/use-log-videos', () => ({ useLogbookRowVideos: () => phone.videos }));
-vi.mock('../../climb-videos/open-log-videos', () => ({ openLogVideos }));
-vi.mock('../../climb-videos/LogVideoPicture', () => ({
-  LOG_PICTURE: { width: 36, height: 48 },
-  LogVideoPicture: () => <i data-testid="picture" />,
+vi.mock('../../climb-videos/use-log-videos', () => ({
+  useLogbookRowVideos: (_ascent: unknown, options: { isOwn: boolean }) => {
+    phone.isOwn = options.isOwn;
+    return phone.videos;
+  },
 }));
+vi.mock('../../climb-videos/open-log-videos', () => ({ openLogVideos }));
+vi.mock('../../climb-videos/LogVideoPicture', () => ({ LogVideoPicture: () => <i data-testid="picture" /> }));
 vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => null }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-testid={`icon-${name}`} /> }));
 vi.mock('../../PressableSurface', () => ({ PressableSurface: () => null, StaticPressableSurface: () => null }));
@@ -83,6 +91,7 @@ vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake
 
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { joinLogVideos } from '../../../lib/climb-videos/log-videos';
+import { styleOf } from '../../video-post/__tests__/fake-native';
 import { LogbookRow } from '../LogbookRow';
 
 const ascent = {
@@ -113,7 +122,7 @@ const show = (fontScale = 1) =>
   );
 const spoken = () => phone.row as RowProps;
 const videos = (): LogVideos | null =>
-  joinLogVideos({ rows: [myRow()], isAnswered: true, gone: new Set(), isOwn: true });
+  joinLogVideos({ rows: [myRow()], logs: ['tick-1'], isAnswered: true, gone: new Set(), isOwn: true });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -136,6 +145,19 @@ describe('a logbook row with a video', () => {
     act(() => row.onActivate());
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(openLogVideos).toHaveBeenCalledTimes(1);
+  });
+
+  it('belongs to somebody else on a row that can not be edited', () => {
+    phone.videos = videos();
+    show();
+    expect(phone.isOwn).toBe(true);
+    cleanup();
+    phone.taps = [];
+    render(<LogbookRow ascent={ascent} onActivate={onActivate} pictures="all" climberId="kim" />);
+    expect(phone.isOwn).toBe(false);
+    act(() => phone.taps[1].onActivate());
+    // No project: My attempts can not open from here.
+    expect(openLogVideos).toHaveBeenCalledWith(phone.videos, { climberId: 'kim', project: undefined });
   });
 
   it('says so with the row, and offers it to a screen reader as an action of the row', () => {
@@ -165,6 +187,35 @@ describe('a logbook row with a video', () => {
     cleanup();
     show(1.5);
     expect(isInLine()).toBe(false);
+  });
+});
+
+describe('the words behind a picture', () => {
+  const long = { ...ascent, status: 'attempt', attemptCount: 13 } as AscentFeedItem;
+  const row = (item: AscentFeedItem) =>
+    render(<LogbookRow ascent={item} onActivate={onActivate} onEdit={vi.fn()} pictures="all" climberId="alex" />);
+  /** The words, and how wide what they are in is. */
+  const result = () => {
+    const words = screen.getByText(/tr(y|ies)|flash|project/i);
+    return { text: words.textContent ?? '', width: styleOf(words.parentElement).width };
+  };
+
+  it('are as wide on every row, so the pictures are one column, and drop the time first', () => {
+    phone.videos = videos();
+    row(long);
+    const crowded = result();
+    expect(crowded.text).not.toMatch(/\d:\d\d/);
+    expect(spoken().accessibilityLabel).toMatch(/\d:\d\d/);
+    cleanup();
+    row({ ...ascent, attemptCount: 3 } as AscentFeedItem);
+    expect(crowded.width).toBe(112);
+    expect(result().width).toBe(crowded.width);
+  });
+
+  it('keep the time on a row without one', () => {
+    row(long);
+    expect(result().text).toMatch(/\d:\d\d/);
+    expect(result().width).toBeUndefined();
   });
 });
 

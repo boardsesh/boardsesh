@@ -30,8 +30,8 @@ export type LogbookEntryRowProps = {
   asksForNote: boolean;
   onWriteNote: (entry: LogbookEntry) => void;
   onNotePromptSeen: (entry: LogbookEntry) => void;
-  /** The videos on this log, or null. */
-  renderVideos?: (entry: LogbookEntry) => ReactNode;
+  /** The videos on this log, or null. `about` is the result and the day, for a screen reader. */
+  renderVideos?: (entry: LogbookEntry, about: string) => ReactNode;
 };
 
 // Time of day only: the day's first line already names the day.
@@ -174,7 +174,7 @@ export const LogbookEntryRow = memo(function LogbookEntryRow({
         ) : null}
       </View>
       {note === null ? null : <LogbookNote whole note={note} onPress={editable ? writeNote : undefined} />}
-      {renderVideos?.(entry)}
+      {renderVideos?.(entry, `${result}, ${dayLabel}`)}
       {asksForNote ? (
         <View style={styles.question}>
           <LogbookNoteQuestion entry={entry} onWriteNote={onWriteNote} onNotePromptSeen={onNotePromptSeen} />

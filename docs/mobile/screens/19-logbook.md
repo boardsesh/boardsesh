@@ -63,7 +63,9 @@ account-scoped offline behavior follows [offline reads](../../data/offline-reads
 A log with videos has a small picture on its row, next to the grade, or under the words at large text sizes. What it
 shows and opens is in [the picture on a log](../../operations/hosted-beta.md#the-picture-on-a-log). It is a
 tap of its own in the swipe row: it goes before the row's, and a swipe or a hold that starts on it is still the row's.
-A screen reader gets it as an action of the row. **Videos** in the view options turns it off.
+A screen reader gets it as an action of the row. **Videos** in the view options turns it off. The words
+behind the picture are one line in a column as wide on every row, so the pictures line up. When the result and the
+time don't fit there, the time goes first; a screen reader still says it.
 
 ## The player's Logbook card
 
@@ -146,8 +148,8 @@ reorder them.
   marks. A column stops at five marks and gets a "+". Days that do not fit the sheet are left
   out from the oldest, and it says so ("Last 14 of 32 days"): larger text means fewer days.
   With room for fewer than three there is no chart. Screen readers get it as one sentence.
-- The days, newest first. The newest, those with a note and the day of the first send are
-  open; the rest fold into "Days 9 to 11 · 9 tries". Five days or fewer never fold. A tap
+- The days, newest first. The newest, those with a note or a video and the day of the first
+  send are open; the rest fold into "Days 9 to 11 · 9 tries". Five days or fewer never fold. A tap
   opens a run, and it stays open until the sheet closes, also after a note is saved or
   cleared.
 - One question at most, under the newest log when it has no note. Every other open log
@@ -222,6 +224,7 @@ top. Any log has one, with a note or without. The heart sits on the row as well.
 
 - It opens at the large detent, so the first reply is in view under the log. Comment sheets
   without a log on top still open at half height.
+- The picture of the log's videos is on the line of the heart, at the other end.
 - Likes and replies are read again each time a thread opens. Until the likes are in, it
   shows the numbers of the row you tapped.
 - The bar names the climb, grade first: a long name is cut, the grade never is.

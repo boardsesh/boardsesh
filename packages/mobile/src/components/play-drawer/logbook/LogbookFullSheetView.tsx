@@ -3,6 +3,7 @@ import { StyleSheet, View, useWindowDimensions, type FlatListProps } from 'react
 import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
+import type { LogbookEntryRowProps } from '../LogbookEntryRow';
 import type { ClimbTimeline, LedgerAngleSection } from '@boardsesh/profile-stats';
 import { ModalSheet } from '../../ModalSheet';
 import { SheetTopBar } from '../../SheetTopBar';
@@ -49,7 +50,7 @@ export type LogbookFullSheetViewProps = {
   onWriteNote: (entry: LogbookEntry) => void;
   onNotePromptSeen: (entry: LogbookEntry) => void;
   /** The videos on a log, or null. */
-  renderVideos?: (entry: LogbookEntry) => ReactNode;
+  renderVideos?: LogbookEntryRowProps['renderVideos'];
   onClose: () => void;
   onFullyDismissed?: () => void;
   onPresented?: () => void;

@@ -16,6 +16,7 @@ export const GET_LOG_EXTRAS = gql`
       viewerLiked
       commentCount
       videoCount
+      audience
       videos {
         ...ClimbVideoFields
         logUuid
@@ -29,6 +30,26 @@ export const GET_LOG_EXTRAS = gql`
 export const GET_CLIMB_VIDEOS_WITH_LOGS = gql`
   query ClimbVideosWithLogs($boardName: String!, $climbUuid: String!) {
     climbVideos(boardName: $boardName, climbUuid: $climbUuid) {
+      ...ClimbVideoFields
+      logUuid
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/**
+ * What became of a video this climber posted, and the log it is on. `climbVideo` is null for one that is gone, but
+ * also while watching is off and for whoever is signed out. The other two fields tell those apart.
+ */
+export const GET_OWN_CLIMB_VIDEO = gql`
+  query OwnClimbVideo($id: ID!) {
+    climbVideoAccess {
+      canWatch
+    }
+    profile {
+      id
+    }
+    climbVideo(id: $id) {
       ...ClimbVideoFields
       logUuid
     }
