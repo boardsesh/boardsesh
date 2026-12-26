@@ -10,9 +10,8 @@ import kotlin.math.roundToLong
 
 // The rules for the frame and the layers, without any Android graphics, so plain JVM tests cover them.
 
-internal fun layerError(imageUri: String, cause: Throwable? = null) = VideoCutException(
-    "ERR_LAYER", "The picture ${imageUri.substringAfterLast('/')} is missing or cannot be read", cause
-)
+internal fun layerError(index: Int) =
+    VideoCutException("ERR_LAYER", "The picture of layer ${index + 1} is missing or cannot be read")
 
 internal data class Place(val left: Double, val top: Double, val width: Double, val height: Double)
 

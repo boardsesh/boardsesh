@@ -122,11 +122,7 @@ class VideoCutModule : Module() {
             )
         } catch (failure: Throwable) {
             output.delete()
-            throw when {
-                failure is CancellationException || job.isCancelled -> cancelledError()
-                isLink(sourceUri) -> cutError(failure).withoutDetails()
-                else -> cutError(failure)
-            }
+            throw if (failure is CancellationException || job.isCancelled) cancelledError() else cutError(failure)
         } finally {
             cuts.remove(id)
         }

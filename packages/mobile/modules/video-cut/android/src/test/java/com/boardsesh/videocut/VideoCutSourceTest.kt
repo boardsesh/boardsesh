@@ -3,12 +3,12 @@ package com.boardsesh.videocut
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.system.ErrnoException
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -58,14 +58,25 @@ class VideoCutSourceTest {
     }
 
     @Test
-    fun `an error about a link doesn't quote it`() {
-        val failure = cutError(IOException("No item at $picked")).withoutDetails()
-        assertEquals("ERR_CUT", failure.code)
-        assertFalse(failure.message.orEmpty().contains("content:"))
-        assertNull(failure.cause)
-        val unreadable = sourceError("The file could not be read as a video", IOException(picked)).withoutDetails()
-        assertEquals("ERR_SOURCE", unreadable.code)
-        assertNull(unreadable.cause)
-        assertTrue(rangeError("The start is wrong").withoutDetails().message.orEmpty().contains("The start is wrong"))
+    fun `an error holds codes, and never the name or the address of a video`() {
+        val path = "/data/user/0/app/cache/PXL_1234.mp4"
+        val refused = SecurityException("Permission denied for $picked")
+        for ((failure, code, reason) in listOf(
+            Triple(RuntimeException("Asset loader error", IOException("No item at $picked")), "ERR_CUT",
+                "RuntimeException, IOException"),
+            Triple(IOException("open failed: $path", ErrnoException("open", 13)), "ERR_CUT",
+                "IOException, ErrnoException 13"),
+            Triple(sourceError("The file could not be read as a video", refused), "ERR_SOURCE",
+                "The file could not be read as a video: SecurityException"),
+            Triple(RuntimeException(path, layerError(1)), "ERR_LAYER",
+                "The picture of layer 2 is missing or cannot be read"),
+            Triple(rangeError("The start is wrong"), "ERR_RANGE", "The start is wrong"),
+        )) {
+            val told = cutError(failure)
+            assertEquals(code, told.code)
+            assertEquals(reason, told.message)
+            // Expo would add its message.
+            assertNull(told.cause)
+        }
     }
 }

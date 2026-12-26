@@ -127,7 +127,7 @@ class LayerEffectsTest {
             assertEquals("ERR_LAYER", refused.code)
         }
         // One that disappears during the cut comes back inside media3's own error.
-        assertEquals("ERR_LAYER", cutError(RuntimeException("Video frame processing error", layerError("a.png"))).code)
+        assertEquals("ERR_LAYER", cutError(RuntimeException("Video frame processing error", layerError(0))).code)
     }
 
     @Test
