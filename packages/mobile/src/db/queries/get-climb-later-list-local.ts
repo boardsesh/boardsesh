@@ -26,11 +26,14 @@ export type LocalClimbLaterListResponse = {
   smartPlaylist: GetSmartPlaylistQueryResponse['smartPlaylist'] & { notOnPhoneCount?: number };
 };
 
+/** `LIKED_CLIMBS` is the list's name from before it was called Climb later. */
+const isClimbLaterType = (type: string | null | undefined) => type === 'CLIMB_LATER' || type === 'LIKED_CLIMBS';
+
 /** The list is the climber's own. Anybody else's is not on this phone, and the server answers for it. */
 const isOwnList = (input: { userId?: string }, viewerId: string) => !input.userId || input.userId === viewerId;
 
 /**
- * The open saves as the member rows of a list, in the order given. They come in
+ * The saves as the member rows of a list, in the order given. They come in
  * as one JSON value, so a list of 5,000 is one bind.
  *
  * What the server's `climbLaterViewSource` does: a climb on the active board's
@@ -83,7 +86,7 @@ export async function getClimbLaterListLocal(
   input: GetSmartPlaylistInput,
   viewerId: string,
 ): Promise<LocalClimbLaterListResponse | null> {
-  if (input.type !== 'CLIMB_LATER' || !isOwnList(input, viewerId)) {
+  if (!isClimbLaterType(input.type) || !isOwnList(input, viewerId)) {
     return null;
   }
   // As on the server, `boardName` narrows the list to a board type; the active
@@ -103,18 +106,18 @@ export async function getClimbLaterListLocal(
     if (await unsupportedFilterReason(db, members)) {
       return null;
     }
-    const open = await readClimbLaterLocal(db, viewerId);
-    if (!open) {
+    const saved = await readClimbLaterLocal(db, viewerId);
+    if (!saved) {
       return null;
     }
-    const saves = newestPerClimb(open.saves);
+    const saves = newestPerClimb(saved);
     const base = climbLaterMembers(saves, { ...members, boardName: input.boardName }, viewerId);
     const { climbs, totalCount, unfilteredCount, hasMore } = await readMemberClimbsLocal(db, base, members, viewerId);
     const notOnPhoneCount = page === 0 && !input.boardName ? await countNotOnPhone(db, saves) : 0;
     return {
       smartPlaylist: {
         meta: {
-          type: 'CLIMB_LATER',
+          type: input.type,
           userId: viewerId,
           // The phone keeps no profile, and the screen does not name the owner of a private list.
           userName: '',
@@ -158,15 +161,15 @@ export async function getClimbLaterSettersLocal(
   input: PlaylistSettersInput,
   viewerId: string,
 ): Promise<GetPlaylistSettersQueryResponse | null> {
-  if (input.smartType !== 'CLIMB_LATER' || !isOwnList(input, viewerId)) {
+  if (!isClimbLaterType(input.smartType) || !isOwnList(input, viewerId)) {
     return null;
   }
   return withOwner(db, viewerId, async () => {
-    const open = await readClimbLaterLocal(db, viewerId);
-    if (!open) {
+    const saved = await readClimbLaterLocal(db, viewerId);
+    if (!saved) {
       return null;
     }
-    const base = climbLaterMembers(newestPerClimb(open.saves), { boardName: input.boardName }, viewerId);
+    const base = climbLaterMembers(newestPerClimb(saved), { boardName: input.boardName }, viewerId);
     return { playlistSetters: await readMemberSettersLocal(db, base, input.search) };
   });
 }

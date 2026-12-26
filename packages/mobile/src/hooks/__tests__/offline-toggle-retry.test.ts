@@ -48,21 +48,21 @@ describe('toggle order across retries', () => {
     await vi.advanceTimersByTimeAsync(1000);
     const remove = removeFavoriteLocal(db, { ...favorite, angle: 25 });
     // At 2550 ms the add has timed out and is in its 150 ms retry sleep.
-    // An independent climb can still write before that retry.
     await vi.advanceTimersByTimeAsync(1550);
     hold.resolve();
     await pull;
-    await addFavoriteLocal(db, { ...favorite, climbUuid: 'other' });
+    // Behind the two: a duplicate of the climb has another uuid, so one line serves all climbs.
+    const other = addFavoriteLocal(db, { ...favorite, climbUuid: 'other' });
     await vi.advanceTimersByTimeAsync(100);
-    await Promise.all([add, remove]);
+    await Promise.all([add, remove, other]);
     expect(track).toHaveBeenCalledExactlyOnceWith(
       SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
       expect.objectContaining({ tableName: 'user_favorites', operation: 'create', attempts: 2, outcome: 'recovered' }),
     );
     expect(await db.getAllAsync<Row>('SELECT climb_uuid FROM user_favorites')).toEqual([{ climb_uuid: 'other' }]);
     expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations ORDER BY id')).toEqual([
-      { idempotency_key: 'add:user_favorites:kilter:other:40' },
       { idempotency_key: 'del:user_favorites:kilter:target:25' },
+      { idempotency_key: 'add:user_favorites:kilter:other:40' },
     ]);
   });
 

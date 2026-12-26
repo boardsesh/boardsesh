@@ -1102,8 +1102,9 @@ Mobile captures the account generation, account wipe epoch and nine-second
 deadline once for a tick and its outbox-only fallback. Both paths and the direct
 save use the same tick UUID. A sign-out or account wipe invalidates pending
 writes. Compacting storage interrupts sync while preserving these writes.
-Opposite taps on the same favorite, Climb later save, follow or playlist wait in tap order across
-retries. A favorite covers every angle of that climb on that board. Unfollowing
+Opposite taps on the same follow or playlist wait in tap order across
+retries. All favorites wait in one queue: a remove takes the climb's duplicates off
+too, so it can name another climb than the save tapped after it. Unfollowing
 a setter can also remove a linked user follow, so all follows wait in one queue.
 Each tap has nine seconds starting at the tap. If that time runs out before the
 retry loop starts, PostHog records `Offline Local Write Attempt Failed` with
@@ -1958,6 +1959,15 @@ One unknown field makes GraphQL refuse the whole document, and one failed table 
 | Table | Marker |
 | --- | --- |
 | `board_climb_ratings` | `checkpoint:climb-opinions-mode` |
-| `user_climb_later` | `checkpoint:climb-later-mode` |
 
-What the phone does with the climbs saved for later is in [Climb later](../product/climb-later.md#on-the-phone).
+## Columns added without a new schema version
+
+Raising the schema version locks the previous stable bundle out of its logbook and outbox after an OTA rollback. A column that bundle can ignore is added by `src/db/late-columns.ts` instead, at every start, when it is missing. The table's checkpoint goes with it once, so the next pull fills the column on the rows already on the phone.
+
+| Table | Column | What it holds |
+| --- | --- | --- |
+| `boardsesh_ticks` | `mutation_group_uuid` | The edit a server-confirmed group belongs to |
+| `user_favorites` | `canonical_climb_uuid` | The climb the server shows for a duplicate |
+| `user_favorites` | `is_own_write` | 1 on a row this phone wrote and has not pulled since, 2 on one that was there before the column. The first pull that reads every favorite drops the 2s it did not bring |
+
+Why favorites need the last two is in [Climb later](../product/climb-later.md#on-the-phone).

@@ -329,87 +329,6 @@ describe('smartPlaylist resolver', () => {
     expect(notInArraySpy).not.toHaveBeenCalled();
   });
 
-  it('LIKED_CLIMBS reads user_favorites, applies board filter, dedups across angles, orders by latest like', async () => {
-    const ctx = makeCtx();
-
-    // user lookup
-    mockDb.select.mockReturnValueOnce(makeChain([USER_ROW]).chain);
-    // page query — favorites have an angle column, so we dedupe via GROUP BY
-    // (board_name, climb_uuid) to avoid returning the same climb twice when a
-    // user has favourited it at multiple angles.
-    const { chain: pageChain, calls: pageCalls } = makeChain([
-      { climbUuid: 'fav1', boardType: 'kilter' },
-      { climbUuid: 'fav2', boardType: 'kilter' },
-    ]);
-    mockDb.select.mockReturnValueOnce(pageChain);
-    // count query
-    const { chain: countChain, calls: countCalls } = makeChain([{ count: 7 }]);
-    mockDb.select.mockReturnValueOnce(countChain);
-    // hydrate (called with refs array)
-    mockDb.select.mockReturnValueOnce(makeChain([]).chain);
-
-    const result = await playlistQueries.smartPlaylist(
-      null,
-      {
-        input: { type: 'LIKED_CLIMBS', userId: 'user-123', boardName: 'kilter', page: 1, pageSize: 5 },
-      },
-      ctx,
-    );
-
-    expect(result.totalCount).toBe(7);
-    expect(result.hasMore).toBe(false); // (1+1)*5 = 10 >= 7
-    expect(pageCalls.limit[0]).toEqual([5]);
-    expect(pageCalls.offset[0]).toEqual([5]);
-
-    // Dedup: GROUP BY (climbUuid, boardName)
-    expect(pageCalls.groupBy.length).toBe(1);
-    expect(pageCalls.groupBy[0]).toEqual([dbSchema.userFavorites.climbUuid, dbSchema.userFavorites.boardName]);
-    // Ordered (by max(createdAt) DESC); we just assert orderBy was called
-    expect(pageCalls.orderBy.length).toBe(1);
-
-    // Both page and count must filter by both userId and boardName — a missing
-    // boardName filter on either side would make the count card show all-boards
-    // while the detail page is board-scoped (or vice versa).
-    const userIdFilters = eqSpy.mock.calls.filter(
-      ([col, val]) => col === dbSchema.userFavorites.userId && val === 'user-123',
-    );
-    expect(userIdFilters.length).toBeGreaterThanOrEqual(2);
-    const boardFilters = eqSpy.mock.calls.filter(
-      ([col, val]) => col === dbSchema.userFavorites.boardName && val === 'kilter',
-    );
-    expect(boardFilters.length).toBeGreaterThanOrEqual(2);
-    for (const calls of [pageCalls, countCalls]) {
-      const rendered = sqlText(calls.where[0][0]);
-      // The draft rule on the liked climb, and no audience: a published climb
-      // is public whoever set it.
-      expect(rendered).toContain('privacy_reference_climb');
-      expect(rendered).toContain('privacy_reference_climb.is_draft IS NOT TRUE');
-      expect(rendered).not.toContain('content_privacy');
-    }
-  });
-
-  it('LIKED_CLIMBS without boardName does not filter by board (cross-board view)', async () => {
-    const ctx = makeCtx();
-    mockDb.select.mockReturnValueOnce(makeChain([USER_ROW]).chain);
-    mockDb.select.mockReturnValueOnce(makeChain([]).chain);
-    mockDb.select.mockReturnValueOnce(makeChain([{ count: 0 }]).chain);
-    // Defensive: hydrate currently short-circuits on an empty refs[], so this
-    // mock is unused today. Kept so the test doesn't blow up cryptically if
-    // that short-circuit is ever removed.
-    mockDb.select.mockReturnValueOnce(makeChain([]).chain);
-
-    await playlistQueries.smartPlaylist(
-      null,
-      {
-        input: { type: 'LIKED_CLIMBS', userId: 'user-123' },
-      },
-      ctx,
-    );
-
-    const boardFilters = eqSpy.mock.calls.filter(([col]) => col === dbSchema.userFavorites.boardName);
-    expect(boardFilters.length).toBe(0);
-  });
-
   it('throws when user does not exist', async () => {
     const ctx = makeCtx();
     activityAccessMock.mockResolvedValue(false);
@@ -732,16 +651,15 @@ describe('mySmartPlaylistCounts resolver', () => {
     expect(rendered).toMatch(/sent\.climb_uuid = base\.climb_uuid\s+AND sent\.board_type = base\.board_type/);
     // The cards read the list header's membership (#6808): the canonical climb
     // through its alias row, the tick privacy rule (which needs a listed or
-    // own climb row) and the spray-wall rules; the hearts the readable rule.
+    // own climb row) and the spray-wall rules. LIKED_CLIMBS counts the rows of
+    // the Climb later list, so its card and its page cannot disagree.
     const withNames = renderedSql(countsSqlArg());
     expect(withNames).toContain(
       'WITH base AS (select COALESCE("board_climb_aliases"."canonical_uuid", "boardsesh_ticks"."climb_uuid") as "climb_uuid"',
     );
     expect(withNames).toMatch(/left join "board_climb_aliases"/);
     expect(withNames).toContain('"privacy_tick_climb"');
-    expect(withNames).toMatch(
-      /"user_favorites"\."user_id" = \$\d+ and EXISTS \(SELECT 1 FROM board_climbs privacy_reference_climb/,
-    );
+    expect(withNames).toMatch(/liked_climbs AS \(\s*SELECT COUNT\(\*\)[\s\S]*FROM "?user_favorites"?/);
     expect(withNames).toContain('spray_walls');
   });
 

@@ -73,7 +73,7 @@ describe('a tick saved straight on the server', () => {
   const climb = { boardType: 'kilter', climbUuid: 'climb' };
   const saveTick = (status: string) =>
     requestBoardOperation(SAVE_TICK, { input: { ...climb, status, climbedAt: '2026-12-01T12:00:00.000Z' } });
-  const isSavedForLater = () => climbLaterStore.getSave(climb) !== undefined;
+  const isMarkedSent = () => climbLaterStore.getSave(climb)?.isSent ?? false;
 
   beforeEach(() => {
     request.mockReset().mockResolvedValue({});
@@ -83,11 +83,12 @@ describe('a tick saved straight on the server', () => {
     climbLaterStore.replaceAll([save], climbLaterStore.getWriteStamp());
   });
 
-  it('takes the climb off Climb later when it is a send, with no other request', async () => {
+  it('marks the climb sent on Climb later when it is a send, with no other request', async () => {
     await saveTick('attempt');
-    expect(isSavedForLater()).toBe(true);
+    expect(isMarkedSent()).toBe(false);
     await saveTick('send');
-    expect(isSavedForLater()).toBe(false);
+    expect(isMarkedSent()).toBe(true);
+    expect(climbLaterStore.getCount()).toBe(1);
     expect(request).toHaveBeenCalledTimes(2);
   });
 
@@ -101,11 +102,11 @@ describe('a tick saved straight on the server', () => {
     broken.mockRestore();
   });
 
-  it('leaves it on when the save failed or the account changed', async () => {
+  it('marks nothing when the save failed or the account changed', async () => {
     request.mockRejectedValueOnce(new Error('offline'));
     await expect(saveTick('send')).rejects.toThrow('offline');
     sameUser.mockReturnValue(false);
     await saveTick('send');
-    expect(isSavedForLater()).toBe(true);
+    expect(isMarkedSent()).toBe(false);
   });
 });

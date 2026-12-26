@@ -8,22 +8,24 @@ import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/t
 import { ClimbLaterStore } from '@boardsesh/climb-actions';
 import { readClimbLaterLocal } from '../get-climb-later-local';
 
-const BEFORE = '2026-03-03T09:59:59.000Z';
-const SAVED = '2026-03-03T10:00:00.000Z';
-const AFTER = '2026-03-03T10:00:01.000Z';
+const MONDAY = '2026-03-02T10:00:00.000Z';
+const TUESDAY = '2026-03-03T10:00:00.000Z';
+const WEDNESDAY = '2026-03-04T10:00:00.000Z';
 const OWNER = 'viewer';
+const STRANGER = 'stranger';
 
 /** Duplicates and the climb the server shows for them, as in the server's fixtures. */
-const CANONICAL: Record<string, string> = { 'cl-a-old': 'cl-a', 'cl-m-oldest': 'cl-m' };
+const CANONICAL: Record<string, string> = { 'cl-a-old': 'cl-a', 'cl-m-old': 'cl-m', 'cl-m-oldest': 'cl-m' };
 
 let db: TestSqliteDb;
 
-type Save = { climbUuid: string; savedAt: string; boardType?: string; angle?: number | null; isMirror?: boolean };
-const save = ({ climbUuid, savedAt, boardType = 'kilter', angle = null, isMirror = false }: Save) =>
+/** A favourite as the pull leaves it. */
+type Heart = { climbUuid: string; at: string; boardType?: string; angle?: number };
+const heart = ({ climbUuid, at, boardType = 'kilter', angle = 0 }: Heart) =>
   db.runAsync(
-    `INSERT OR REPLACE INTO user_climb_later
-       (board_type, climb_uuid, angle, is_mirror, saved_at, user_id, canonical_climb_uuid) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [boardType, climbUuid, angle, isMirror ? 1 : 0, savedAt, OWNER, CANONICAL[climbUuid] ?? climbUuid],
+    `INSERT INTO user_favorites
+       (board_name, climb_uuid, angle, user_id, created_at, updated_at, canonical_climb_uuid) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [boardType, climbUuid, angle, OWNER, at, at, CANONICAL[climbUuid] ?? climbUuid],
   );
 
 type Tick = {
@@ -31,7 +33,6 @@ type Tick = {
   climbUuid: string;
   climbedAt: string;
   boardType?: string;
-  createdAt?: string;
   status?: string;
   angle?: number;
   userId?: string;
@@ -39,20 +40,12 @@ type Tick = {
 };
 /** `pulled`: the tick came back from the server, which names the climb it shows. */
 const tick = ({ uuid, climbUuid, climbedAt, pulled = true, ...rest }: Tick) => {
-  const { boardType = 'kilter', createdAt = climbedAt, status = 'send', angle = 40, userId = OWNER } = rest;
+  const { boardType = 'kilter', status = 'send', angle = 40, userId = OWNER } = rest;
+  const shownUuid = pulled ? (CANONICAL[climbUuid] ?? climbUuid) : climbUuid;
   return db.runAsync(
-    `INSERT OR REPLACE INTO boardsesh_ticks
+    `INSERT INTO boardsesh_ticks
        (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      uuid,
-      userId,
-      boardType,
-      pulled ? (CANONICAL[climbUuid] ?? climbUuid) : climbUuid,
-      angle,
-      status,
-      climbedAt,
-      createdAt,
-    ],
+    [uuid, userId, boardType, shownUuid, angle, status, climbedAt, climbedAt],
   );
 };
 const deleteTick = (uuid: string) => db.runAsync('DELETE FROM boardsesh_ticks WHERE uuid = ?', [uuid]);
@@ -60,103 +53,84 @@ const deleteTick = (uuid: string) => db.runAsync('DELETE FROM boardsesh_ticks WH
 /** Entries as the server gives them: one per climb, under the uuid it shows. */
 async function entries() {
   const store = new ClimbLaterStore();
-  store.replaceAll((await readClimbLaterLocal(db, OWNER))?.saves ?? [], store.getWriteStamp());
+  store.replaceAll((await readClimbLaterLocal(db, OWNER)) ?? [], store.getWriteStamp());
   return store.getSaves().map(({ canonicalUuid, ...entry }) => ({
     ...entry,
     climbUuid: canonicalUuid ?? entry.climbUuid,
   }));
 }
 const listed = async () => (await entries()).map(({ climbUuid }) => climbUuid);
+const sent = async () => (await entries()).filter((entry) => entry.isSent).map((entry) => entry.climbUuid);
 
 beforeEach(async () => {
   db = createTestDatabase();
   await runMigrations(db);
   await stampLocalUserId(db, OWNER);
   await markUserDataComplete(db);
-  await db.runAsync("INSERT INTO sync_meta (key, value) VALUES ('checkpoint:climb-later-mode', 'read')");
 });
 afterEach(() => db.close());
 
-describe('a send takes the climb off', () => {
-  beforeEach(() => save({ climbUuid: 'cl-a', savedAt: SAVED }));
-
-  it.each(['send', 'flash'])('a %s after the save, at any angle, until it is deleted', async (status) => {
-    await tick({ uuid: 'cl-tick', climbUuid: 'cl-a', climbedAt: AFTER, status, angle: 15 });
-    expect(await listed()).toEqual([]);
-    await deleteTick('cl-tick');
-    expect(await listed()).toEqual(['cl-a']);
-  });
-
-  it('not a send before the save, or at its very moment', async () => {
-    await tick({ uuid: 'cl-tick-1', climbUuid: 'cl-a', climbedAt: BEFORE });
-    await tick({ uuid: 'cl-tick-2', climbUuid: 'cl-a', climbedAt: SAVED });
-    // The same moment as the server's sync writes it, without trailing zeros.
-    await tick({ uuid: 'cl-tick-3', climbUuid: 'cl-a', climbedAt: '2026-03-03T10:00:00Z' });
-    expect(await listed()).toEqual(['cl-a']);
-  });
-
-  it('not an attempt, a send of another climb, or somebody else’s send', async () => {
-    await tick({ uuid: 'cl-tick-1', climbUuid: 'cl-a', climbedAt: AFTER, status: 'attempt' });
-    await tick({ uuid: 'cl-tick-2', climbUuid: 'cl-b', climbedAt: AFTER });
-    await tick({ uuid: 'cl-tick-3', climbUuid: 'cl-a', climbedAt: AFTER, boardType: 'tension' });
-    await tick({ uuid: 'cl-tick-4', climbUuid: 'cl-a', climbedAt: AFTER, userId: 'stranger' });
-    expect(await listed()).toEqual(['cl-a']);
-  });
-
-  it('comes back when it is saved again after the send', async () => {
-    await tick({ uuid: 'cl-tick', climbUuid: 'cl-a', climbedAt: AFTER });
-    await save({ climbUuid: 'cl-a', savedAt: '2026-03-04T10:00:00.000Z' });
-    expect(await listed()).toEqual(['cl-a']);
-  });
-});
-
-describe('a MoonBoard send imported at noon', () => {
-  const NOON = '2026-03-03T12:00:00.000Z';
-  const SAVED_AT_THREE = '2026-03-03T15:00:00.000Z';
-  const IMPORTED_LATER = '2026-03-03T20:00:00.000Z';
-  const moonboard = { boardType: 'moonboard', climbedAt: NOON, createdAt: IMPORTED_LATER };
-  beforeEach(() => save({ climbUuid: 'cl-m', boardType: 'moonboard', savedAt: SAVED_AT_THREE }));
-
-  it.each(['cl-m', 'cl-m-oldest'])('takes off a climb saved the same afternoon, imported as %s', async (climbUuid) => {
-    await tick({ uuid: 'cl-import', climbUuid, ...moonboard });
-    expect(await listed()).toEqual([]);
+describe('a sent climb', () => {
+  beforeEach(async () => {
+    await heart({ climbUuid: 'cl-a', at: TUESDAY });
+    await heart({ climbUuid: 'cl-b', at: MONDAY });
   });
 
   it.each([
-    ['imported before the save', { createdAt: '2026-03-03T14:00:00.000Z' }],
-    ['from the day before', { climbedAt: '2026-03-02T12:00:00.000Z' }],
-    ['with a real time, a second past noon', { climbedAt: '2026-03-03T12:00:01.000Z' }],
-  ])('leaves it on for one %s', async (_label, override) => {
-    await tick({ uuid: 'cl-import', climbUuid: 'cl-m', ...moonboard, ...override });
-    expect(await listed()).toEqual(['cl-m']);
+    ['a send after it was saved', { climbedAt: WEDNESDAY }],
+    ['a flash, at another angle', { climbedAt: WEDNESDAY, status: 'flash', angle: 15 }],
+    ['a send from long before it was saved', { climbedAt: '2019-01-01T00:00:00.000Z' }],
+    ['a send logged on a duplicate', { climbedAt: WEDNESDAY, climbUuid: 'cl-a-old' }],
+  ] as const)('stays in its place and is marked, for %s', async (_label, logged) => {
+    await tick({ uuid: 'cl-tick', climbUuid: 'cl-a', ...logged });
+    expect(await listed()).toEqual(['cl-a', 'cl-b']);
+    expect(await sent()).toEqual(['cl-a']);
+
+    await deleteTick('cl-tick');
+    expect(await sent()).toEqual([]);
   });
 
-  it('is for MoonBoard only', async () => {
-    await save({ climbUuid: 'cl-b', savedAt: SAVED_AT_THREE });
-    await tick({ uuid: 'cl-noon', climbUuid: 'cl-b', climbedAt: NOON, createdAt: IMPORTED_LATER });
-    expect(await listed()).toContain('cl-b');
+  it('is not one with only attempts, or that somebody else sent, or whose uuid was sent on another board', async () => {
+    await tick({ uuid: 'cl-tick-1', climbUuid: 'cl-a', climbedAt: WEDNESDAY, status: 'attempt' });
+    await tick({ uuid: 'cl-tick-2', climbUuid: 'cl-a', climbedAt: WEDNESDAY, userId: STRANGER });
+    await tick({ uuid: 'cl-tick-3', climbUuid: 'cl-a', climbedAt: WEDNESDAY, boardType: 'tension' });
+    expect(await sent()).toEqual([]);
+  });
+
+  it('is found through a MoonBoard chain of duplicates', async () => {
+    await heart({ climbUuid: 'cl-m-old', boardType: 'moonboard', at: WEDNESDAY });
+    await tick({ uuid: 'cl-tick', climbUuid: 'cl-m-oldest', boardType: 'moonboard', climbedAt: MONDAY });
+    expect(await sent()).toEqual(['cl-m']);
   });
 });
 
-describe('duplicates of one climb', () => {
-  it('shows one entry, the newest save’s', async () => {
-    await save({ climbUuid: 'cl-a', angle: 40, savedAt: BEFORE });
-    await save({ climbUuid: 'cl-a-old', angle: 25, isMirror: true, savedAt: SAVED });
+describe('one climb hearted more than once', () => {
+  it('is one entry, with the time and angle of the newest heart', async () => {
+    await heart({ climbUuid: 'cl-a', angle: 40, at: MONDAY });
+    await heart({ climbUuid: 'cl-a', angle: 25, at: WEDNESDAY });
+    await heart({ climbUuid: 'cl-a-old', angle: 30, at: TUESDAY });
+    await heart({ climbUuid: 'cl-b', at: TUESDAY });
     expect(await entries()).toEqual([
-      { boardType: 'kilter', climbUuid: 'cl-a', angle: 25, isMirror: true, savedAt: SAVED },
+      { boardType: 'kilter', climbUuid: 'cl-a', angle: 25, isMirror: false, savedAt: WEDNESDAY, isSent: false },
+      { boardType: 'kilter', climbUuid: 'cl-b', angle: null, isMirror: false, savedAt: TUESDAY, isSent: false },
     ]);
   });
 
-  it.each([
-    ['pulled from the server', true],
-    ['logged on this phone a moment ago', false],
-  ])('a send logged on either takes it off, %s', async (_label, pulled) => {
-    await save({ climbUuid: 'cl-a-old', savedAt: SAVED });
-    for (const climbUuid of ['cl-a', 'cl-a-old']) {
-      await tick({ uuid: 'cl-tick', climbUuid, climbedAt: AFTER, pulled });
-      expect(await listed()).toEqual([]);
-      await deleteTick('cl-tick');
-      expect(await listed()).toEqual(['cl-a']);
-    }
+  it('takes the larger angle, then no angle, when two hearts share a time', async () => {
+    await heart({ climbUuid: 'cl-a', angle: 0, at: MONDAY });
+    await heart({ climbUuid: 'cl-a', angle: 25, at: MONDAY });
+    await heart({ climbUuid: 'cl-a', angle: 40, at: MONDAY });
+    expect((await entries())[0]?.angle).toBe(40);
   });
+});
+
+it('gives every saved time three decimals, as the server does, whatever Postgres sent', async () => {
+  await heart({ climbUuid: 'cl-a', at: '2026-03-01 10:00:00.12' });
+  await heart({ climbUuid: 'cl-b', at: '2026-03-02T10:00:00Z' });
+  await heart({ climbUuid: 'cl-t', boardType: 'tension', at: '2026-03-03T10:00:00.999999Z' });
+  expect((await entries()).map((entry) => entry.savedAt)).toEqual([
+    '2026-03-03T10:00:00.999Z',
+    '2026-03-02T10:00:00.000Z',
+    '2026-03-01T10:00:00.120Z',
+  ]);
 });

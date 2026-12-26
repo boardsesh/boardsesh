@@ -4,17 +4,24 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getLocalUserId,
   getLatestClimbMutationKey,
-  type EnqueueResult,
   type GraphQLFetch,
   type OfflineDatabase,
 } from '@boardsesh/offline-sync';
 import { drainMutationQueue } from '../offline/offline-sync-adapter';
-import { reportEnqueueRevived, reportEnqueueSuppressed } from '../offline/outbox-telemetry';
+import { newEnqueueOutcome, reportEnqueueOutcome } from '../offline/enqueue-outcome';
 import { notifyOutboxChanged } from '../offline/outbox-store';
 import { runLocalWrite, runOrderedToggle } from '../offline/interactive-write';
 import { captureLocalWriteWindow, type LocalWriteWindow } from '../offline/local-write-window';
 import type { SaveTickMutationVariables } from '@boardsesh/graphql/operations/ticks';
 import { readAuthorSnapshot, saveAuthorSnapshot, updateAuthorSnapshot } from '../db/queries/followed-authors-local';
+
+export {
+  addFavoriteLocal,
+  favoriteAddKey,
+  favoriteRemoveKey,
+  removeFavoriteLocal,
+  type FavoriteInput,
+} from './favorite-offline-writes';
 
 export async function writeAuthorFollowLocal(
   db: OfflineDatabase,
@@ -132,12 +139,6 @@ export async function writePlaylistSaveLocal(
 }
 
 export type SaveTickInput = SaveTickMutationVariables['input'];
-
-export type FavoriteInput = {
-  boardName: string;
-  climbUuid: string;
-  angle: number;
-};
 
 export function scheduleDrain(
   db: OfflineDatabase,
@@ -267,133 +268,6 @@ export async function enqueueTickOutboxOnly(
     },
     { writeWindow, outboxOnly: true },
   );
-  notifyOutboxChanged();
-}
-
-export function favoriteAddKey(input: FavoriteInput): string {
-  return `add:user_favorites:${input.boardName}:${input.climbUuid}:${input.angle}`;
-}
-
-export function favoriteRemoveKey(input: FavoriteInput): string {
-  return `del:user_favorites:${input.boardName}:${input.climbUuid}:${input.angle}`;
-}
-
-/**
- * The server clears every angle when removing a heart. Order taps and cancel
- * opposite queued operations across the whole climb. Otherwise an add
- * queued at 40° survives a remove at 25° and, queued ahead of a later re-add,
- * nets the climb to un-hearted on the server.
- */
-function favoriteTarget(input: FavoriteInput): string {
-  return `${input.boardName}:${input.climbUuid}`;
-}
-
-function favoriteKeyPrefix(operation: 'add' | 'del', input: FavoriteInput): string {
-  return `${operation}:user_favorites:${favoriteTarget(input)}:`;
-}
-
-// Matches every angle's key for one climb. `substr` rather than LIKE: a climb
-// uuid could carry `_`, a LIKE wildcard, and the trailing `:` keeps one uuid
-// from matching another that merely starts with it.
-const CANCEL_OPPOSITE_FAVORITE_SQL = `DELETE FROM pending_mutations
-  WHERE substr(idempotency_key, 1, ?) = ? AND status IN ('pending', 'dead_letter')`;
-
-export async function addFavoriteLocal(db: OfflineDatabase, input: FavoriteInput): Promise<void> {
-  const now = new Date().toISOString();
-  // Captured inside the transaction, reported after it commits: the report
-  // reaches Sentry/PostHog, and neither belongs on a held write lock. A holder
-  // object rather than a `let` because TypeScript doesn't track assignments made
-  // inside a callback.
-  const enqueueOutcome = newEnqueueOutcome();
-
-  await runOrderedToggle(db, 'user_favorites', favoriteTarget(input), 'create', async (txn) => {
-    // Same owner stamp as writeTickLocal — user_favorites has a user_id column
-    // the dual-write never filled.
-    const ownerUserId = await getLocalUserId(txn);
-    await txn.runAsync(
-      `INSERT OR IGNORE INTO user_favorites (board_name, climb_uuid, angle, user_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [input.boardName, input.climbUuid, input.angle, ownerUserId, now, now],
-    );
-
-    // Clears a DEAD-LETTERED opposite key as well as a pending one (#4331): a
-    // dead letter is by definition not in flight, and leaving it would keep the
-    // "Sync issues" badge lit for a remove this add has just superseded — and
-    // poison the key when the user toggles back.
-    const removePrefix = favoriteKeyPrefix('del', input);
-    await cancelMeasuredMutations(txn, CANCEL_OPPOSITE_FAVORITE_SQL, [removePrefix.length, removePrefix]);
-    // A retry re-runs this and reassigns the holder — last attempt wins, which
-    // is the outcome that matters. Re-running `enqueue` against a row a previous
-    // attempt committed reports `pending`, and neither the revived nor the
-    // suppressed report fires on `pending`, so a retry can never fake either.
-    enqueueOutcome.result = await enqueue(txn, 'user_favorites', 'create', input, favoriteAddKey(input), {
-      reviveDeadLetter: true,
-    });
-  });
-
-  // With `reviveDeadLetter`, a dead-lettered add no longer owns this UNIQUE key
-  // forever — the row is reset to pending carrying THIS add and drains normally.
-  // A suppressed report from here is now an alarm for a case that should be
-  // unreachable, not the expected outcome.
-  reportEnqueueOutcome('user_favorites', 'create', enqueueOutcome);
-  // Fires even when the enqueue was suppressed: the transaction also DELETEs a
-  // pending remove, so the queued count moved either way.
-  notifyOutboxChanged();
-}
-
-type EnqueueOutcome = { result: EnqueueResult | null };
-
-export function newEnqueueOutcome(): EnqueueOutcome {
-  return { result: null };
-}
-
-/**
- * Report what the enqueue did, once the write's transaction has committed.
- *
- * Three outcomes, only two of which say anything: a fresh insert is the normal
- * case, a REVIVED dead letter is a recovery worth counting (#4331), and a
- * suppression that still happened is the alarm it always was.
- */
-export function reportEnqueueOutcome(tableName: string, operation: 'create' | 'delete', outcome: EnqueueOutcome): void {
-  const { result } = outcome;
-  if (result === null || result.inserted) {
-    return;
-  }
-  if (result.revived) {
-    reportEnqueueRevived(tableName, operation);
-    return;
-  }
-  reportEnqueueSuppressed(tableName, operation, result.existingStatus);
-}
-
-export async function removeFavoriteLocal(db: OfflineDatabase, input: FavoriteInput): Promise<void> {
-  const enqueueOutcome = newEnqueueOutcome();
-
-  await runOrderedToggle(db, 'user_favorites', favoriteTarget(input), 'delete', async (txn) => {
-    // Every angle, as the server's remove does (favorites/mutations.ts): the
-    // Liked list ignores angle, so a heart left at another angle would keep the
-    // climb listed until the next pull.
-    await txn.runAsync(`DELETE FROM user_favorites WHERE board_name = ? AND climb_uuid = ?`, [
-      input.boardName,
-      input.climbUuid,
-    ]);
-
-    // Cancel a not-yet-drained add so an offline add->remove nets to no server
-    // call — but ALWAYS enqueue the remove: the drainer doesn't mark rows
-    // in-flight, so a cancel can "succeed" on a row whose mutation was already
-    // sent (TOCTOU between peekPending and markCompleted). The server's
-    // removeFavorite is an idempotent no-op when nothing exists, so the extra
-    // remove is harmless in the truly-canceled case and corrective in the race.
-    // A dead-lettered add is cleared too (#4331) — it is not in flight, and it
-    // would otherwise outlive the favorite the user just removed.
-    const addPrefix = favoriteKeyPrefix('add', input);
-    await cancelMeasuredMutations(txn, CANCEL_OPPOSITE_FAVORITE_SQL, [addPrefix.length, addPrefix]);
-    enqueueOutcome.result = await enqueue(txn, 'user_favorites', 'delete', input, favoriteRemoveKey(input), {
-      reviveDeadLetter: true,
-    });
-  });
-
-  reportEnqueueOutcome('user_favorites', 'delete', enqueueOutcome);
   notifyOutboxChanged();
 }
 

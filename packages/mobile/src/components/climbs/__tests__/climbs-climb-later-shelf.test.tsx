@@ -68,8 +68,9 @@ vi.mock('../../../hooks/use-display-grade', () => ({
   useDisplayGrade: () => ({ resolveGrade: () => ({ label: 'V5', color: '#abc' }) }),
 }));
 vi.mock('../../../hooks/climbs/use-fitting-climb-later', () => ({
-  FITTING_CLIMB_LATER_VIEW: { onlyActiveBoard: true },
-  asSavedOnBoard: (climbs: readonly Climb[]) => climbs.map((climb) => ({ ...climb, mirrored: true })),
+  FITTING_CLIMB_LATER_VIEW: { onlyActiveBoard: true, hideCompleted: true },
+  unsentAsSaved: (climbs: readonly Climb[]) =>
+    climbs.filter(({ uuid }) => uuid !== 'climb-21').map((climb) => ({ ...climb, angle: 40 })),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: mocks.track }));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
@@ -253,9 +254,11 @@ describe('ClimbsClimbLaterShelf', () => {
     expect(mocks.activation?.previewOnly).toBe(true);
   });
 
-  it('pages the same list the cards come from, each climb the way round it was saved', async () => {
+  it('pages the same list the cards come from, without the climbs sent already', async () => {
     renderShelf(1, [save(0)]);
-    mocks.request.mockResolvedValue({ smartPlaylist: { climbs: [climb(20)], hasMore: true, totalCount: 40 } });
+    mocks.request.mockResolvedValue({
+      smartPlaylist: { climbs: [climb(20), climb(21)], hasMore: true, totalCount: 40 },
+    });
     const { signal } = new AbortController();
     const elsewhere = { boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8', angle: 20 };
     const page = await mocks.activation?.fetchPage({ page: 1, pageSize: 20, board: elsewhere, signal });
@@ -267,10 +270,10 @@ describe('ClimbsClimbLaterShelf', () => {
         page: 1,
         pageSize: 20,
         ...boardInput,
-        view: { onlyActiveBoard: true },
+        view: { onlyActiveBoard: true, hideCompleted: true },
       },
     });
-    expect(page).toEqual({ climbs: [{ ...climb(20), mirrored: true }], hasMore: true, totalCount: 40 });
+    expect(page).toEqual({ climbs: [{ ...climb(20), angle: 40 }], hasMore: true, totalCount: 40 });
   });
 
   it('measures itself until seen, and hides from the ✕', () => {

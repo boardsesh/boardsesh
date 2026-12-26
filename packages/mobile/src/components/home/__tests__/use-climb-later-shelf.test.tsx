@@ -72,7 +72,7 @@ const hold = (...climbs: (Climb & { canonicalUuid?: string })[]) => {
     savedAt: savedAt(order),
     ...(canonicalUuid ? { canonicalUuid } : {}),
   }));
-  act(() => climbLaterStore.replaceAll(saves, climbLaterStore.getWriteStamp(), []));
+  act(() => climbLaterStore.replaceAll(saves, climbLaterStore.getWriteStamp()));
 };
 
 let db: TestSqliteDb;

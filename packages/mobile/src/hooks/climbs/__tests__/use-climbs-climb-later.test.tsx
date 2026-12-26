@@ -277,13 +277,16 @@ describe('useClimbsClimbLater', () => {
       expect(climbs.shelf).toMatchObject({ visible: false, pending: false });
     });
 
-    it('shows a climb the way it was saved, also when a duplicate of it was', () => {
-      mocks.fits.set('tension', ['listed']);
-      hold(save('tapped', at(24, 18), { boardType: 'tension', canonicalUuid: 'listed', isMirror: true }));
-      expect(openClimbs({ board: tension }).shelf).toMatchObject({
-        visible: true,
-        fitting: { climbs: [{ uuid: 'listed', mirrored: true }] },
-      });
+    it('leaves out a climb sent at an angle the list’s own filter did not look at, also by a duplicate', () => {
+      mocks.fits.set('tension', ['sent', 'listed', 'open']);
+      hold(
+        save('sent', at(24, 18), { boardType: 'tension', isSent: true }),
+        save('tapped', at(24, 17), { boardType: 'tension', canonicalUuid: 'listed', isSent: true }),
+        save('open', at(24, 16), { boardType: 'tension' }),
+      );
+      const { shelf } = openClimbs({ board: tension });
+      expect(shelf).toMatchObject({ visible: true, fitting: { totalCount: 1 } });
+      expect(shelf.fitting?.climbs.map(({ uuid }) => uuid)).toEqual(['open']);
     });
   });
 

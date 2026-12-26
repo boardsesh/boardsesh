@@ -36,7 +36,7 @@ const kilter = { boardType: 'kilter', layoutId: 1, sizeId: 7, setIds: '1,20', an
 const position = { name: '', isAtTop: () => true };
 const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-type Request = (query: unknown, variables: { input: { activeAngle: number } }) => Promise<unknown>;
+type Request = (query: unknown, variables: { input: { activeAngle: number; page?: number } }) => Promise<unknown>;
 
 const answer = (uuids: readonly string[]) => ({
   smartPlaylist: {
@@ -47,14 +47,21 @@ const answer = (uuids: readonly string[]) => ({
   },
 });
 
-async function openWith(uuids: readonly string[], request: Request) {
+async function mountWith(uuids: readonly string[], request: Request, sent: readonly string[] = []) {
   const values = new Map<string, string>();
   resetClimbLaterShelfForTests({
     getString: (key) => values.get(key),
     set: (key, value) => void (typeof value === 'string' && values.set(key, value)),
   });
   climbLaterStore.replaceAll(
-    uuids.map((climbUuid) => ({ boardType: 'kilter', climbUuid, angle: 40, isMirror: false, savedAt: yesterday })),
+    uuids.map((climbUuid) => ({
+      boardType: 'kilter',
+      climbUuid,
+      angle: 40,
+      isMirror: false,
+      savedAt: yesterday,
+      isSent: sent.includes(climbUuid),
+    })),
     climbLaterStore.getWriteStamp(),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -66,10 +73,14 @@ async function openWith(uuids: readonly string[], request: Request) {
       { client: queryClient },
       createElement(PlaylistsAdapterProvider as never, { adapter, value: adapter } as never, children),
     );
-  const view = renderHook(({ board }) => useClimbsClimbLater(board, 20, position), {
+  return renderHook(({ board }) => useClimbsClimbLater(board, 20, position), {
     initialProps: { board: kilter },
     wrapper,
   });
+}
+
+async function openWith(uuids: readonly string[], request: Request) {
+  const view = await mountWith(uuids, request);
   await waitFor(() => expect(view.result.current.visible).toBe(true));
   act(() => view.result.current.onSeen());
   return view;
@@ -84,21 +95,45 @@ describe('the Climb later shelf over the real list', () => {
     climbLaterStore.reset();
   });
 
-  it('loses each climb as it is sent, and goes with the last', async () => {
+  it('loses each climb as it is sent, and goes with the last, though the list keeps them', async () => {
     const view = await openWith(['first', 'second'], async () => answer(['first', 'second']));
     const send = (climbUuid: string) =>
-      act(async () =>
-        climbLaterStore.noteTick(
-          { boardType: 'kilter', climbUuid },
-          { status: 'send', climbedAt: new Date().toISOString(), createdAt: null },
-        ),
-      );
+      act(async () => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid }, { status: 'send' }));
     await send('first');
     // The list's pages tell their readers a tick later.
     await waitFor(() => expect(view.result.current.fitting?.totalCount).toBe(1));
     expect(view.result.current).toMatchObject({ visible: true, fitting: { climbs: [{ uuid: 'second' }] } });
     await send('second');
     expect(view.result.current).toMatchObject({ visible: false, pending: false, fitting: null });
+    expect(climbLaterStore.getCount()).toBe(2);
+  });
+
+  describe('with first pages that hold only climbs sent at another angle', () => {
+    const sent = Array.from({ length: 10 }, (_, index) => `sent-${index}`);
+    /** One climb on each page, the unsent one on `unsentPage`. */
+    const paged = (unsentPage: number) =>
+      vi.fn<Request>(async (_query, { input: { page = 0 } }) => {
+        const { smartPlaylist } = answer([page === unsentPage ? 'unsent' : sent[page]]);
+        return { smartPlaylist: { ...smartPlaylist, totalCount: 11, hasMore: page < 10 } };
+      });
+
+    it('reads on until there is one to show, and no further', async () => {
+      const request = paged(2);
+      const view = await mountWith([...sent, 'unsent'], request, sent);
+      await waitFor(() => expect(view.result.current.visible).toBe(true));
+      expect(view.result.current.fitting).toMatchObject({ climbs: [{ uuid: 'unsent' }], totalCount: 9 });
+      expect(request).toHaveBeenCalledTimes(3);
+    });
+
+    it('gives up after five pages', async () => {
+      const request = paged(8);
+      const view = await mountWith([...sent, 'unsent'], request, sent);
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(5));
+      await waitFor(() => expect(view.result.current.pending).toBe(false));
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(request).toHaveBeenCalledTimes(5);
+      expect(view.result.current.visible).toBe(false);
+    });
   });
 
   it('goes when the whole list is cleared', async () => {

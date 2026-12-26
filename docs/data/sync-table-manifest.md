@@ -206,27 +206,24 @@ the legacy tick fields and leave other sync tables running.
 - Local PK: **`(board_name, climb_uuid, angle)`** — note the column is **`board_name`**, not `board_type`.
   table-config: change `['user_id','climb_uuid','angle']` → **`['board_name','climb_uuid','angle']`** (B8).
 - Del: trigger emits `record_id = <board_name>:<climb_uuid>:<angle>` (3 segs). **Overrides** the doc's `OLD.id::text`.
-- Columns: `board_name`, `climb_uuid`, `angle`, `user_id`, `created_at`, `updated_at`.
+- Columns: `board_name`, `climb_uuid`, `angle`, `user_id`, `created_at`, `updated_at`, `canonical_climb_uuid`.
+- `climb_uuid` is the uuid the climber saved, which can be a duplicate's. Fold it on read, never in the row, or the
+  tombstone misses it.
+- `canonical_climb_uuid` is not a column on the server. It is the climb the server's lists show for the favorite, when
+  that is another one, the uuid `syncTicks` sends for a tick on the same climb. Otherwise it is null. A duplicate linked
+  after the pull does not move `updated_at`, so the phone keeps the old value until it pulls the table afresh
+  ([climb-later.md](../product/climb-later.md#duplicates-of-a-climb)).
+- `is_own_write` is a column only phones have. It marks a row no pull has confirmed: 1 for one this phone wrote, 2 for one that was there before the column.
 - Offline hook: insert `(board_name, climb_uuid, angle, created_at, updated_at)` — **remove the synthetic `id` column**
   (B8). `user_id` may be NULL offline (filled on next sync).
 
-### `user_climb_later` — `syncClimbLater` (user data)
+### `user_climb_later` — `syncClimbLater` (user data, no longer pulled)
 
-- Scope: `user_id = $userId`. Seq: `id`. updated_at: set by trigger on every update.
-- Local PK: **`(board_type, climb_uuid)`**. Angle and mirror are not part of it.
-- Del: trigger emits `record_id = <board_type>:<climb_uuid>` (2 segs).
-- Columns: `board_type`, `climb_uuid`, `angle`, `is_mirror`, `saved_at`, `user_id`, `created_at`, `updated_at`,
-  `canonical_climb_uuid`.
-- `climb_uuid` is the uuid the climber saved, which can be a duplicate's. Fold it on read, never in the row, or the
-  tombstone misses it.
-- `canonical_climb_uuid` is not a column on the server. It is the climb the server's list shows for the save, when that
-  is another one, the uuid `syncTicks` sends for a tick on the same climb. Otherwise it is null. A duplicate linked
-  after the pull does not move `updated_at`, so the phone keeps the old value until the climb is saved again
-  ([climb-later.md](../product/climb-later.md#duplicates-of-a-climb)).
-- `saved_at` always has three decimals (`2026-03-03T10:00:00.120Z`), the form of `toISOString`, so a phone's own value
-  and a pulled one compare as text.
-- Rows of climbs sent since the save are included. Whether a climb is still on the list is worked out on read
-  ([climb-later.md](../product/climb-later.md)).
+The store behind Climb later before it held the climber's favorites. Only test builds from before the change pull it. Nothing writes to it
+any more, and the app has no table for it. Its shape: local PK `(board_type, climb_uuid)`, tombstones
+`<board_type>:<climb_uuid>` (2 segs), columns `board_type`, `climb_uuid`, `angle`, `is_mirror`, `saved_at` (always three
+decimals), `user_id`, `created_at`, `updated_at`, `canonical_climb_uuid`. See
+[climb-later.md](../product/climb-later.md#older-apps).
 
 ### `user_follows` — `syncUserFollows` (user data)
 

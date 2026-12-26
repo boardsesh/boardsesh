@@ -1,26 +1,32 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/queue';
-import { useClimbLaterHeldCount, useClimbLaterSaves, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
+import { useClimbLaterSaves, useClimbLaterSentCount, useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useClimbLaterTaps } from '../../hooks/use-climb-later-taps';
 import { formatRenderBoardLabel } from '../../lib/boards/climb-render-board';
-import { useClimbLaterClearState } from '../../lib/climb-later/climb-later-clear-state';
+import { useIsClimbLaterClearing, useIsClimbLaterCounting } from '../../lib/climb-later/climb-later-clear-state';
 import { asSavedClimb, saveOfListedClimb } from '../../lib/climb-later/saved-climb-view';
 import type { PlaylistRenderBoard } from '../../lib/playlists/use-playlist-render-board';
 import type { PlaylistDetailEmptyState, PlaylistEntryRows } from '../playlist/playlist-detail-types';
+import { ClimbLaterListBusy } from './ClimbLaterListBusy';
 import { ClimbLaterListMenu } from './ClimbLaterListMenu';
-import { ClimbLaterClearingNote, ClimbLaterNotOnPhoneNote, useClimbLaterEmptyState } from './climb-later-notes';
+import {
+  ClimbLaterClearingNote,
+  ClimbLaterCountingNote,
+  ClimbLaterNotOnPhoneNote,
+  useClimbLaterEmptyState,
+} from './climb-later-notes';
 import { useClearClimbLater } from './use-clear-climb-later';
 
 export type ClimbLaterList = {
   /** The server has no Climb later yet. */
   unsupported: boolean;
-  /** The rows as they were saved: direction and angle. */
+  /** The rows at the angle they were saved at. */
   asSaved: (climbs: Climb[]) => Climb[];
   entryRows: PlaylistEntryRows;
-  /** The header's ⋯, while there is something to clear. */
+  /** The header's ⋯ while there is something to take off, or a spinner while that runs. */
   actions: () => ReactNode;
-  /** Above the rows: the list is being cleared, or saved climbs this phone has no copy of. */
+  /** Above the rows: climbs are being counted or taken off, or saved climbs this phone has no copy of. */
   notice: ReactNode;
   /** What an empty list says, when nothing filtered it empty. */
   emptyState: PlaylistDetailEmptyState;
@@ -45,8 +51,9 @@ export function useClimbLaterList({
   const { t: tBoards } = useTranslation('boards');
   const status = useClimbLaterStatus();
   const saves = useClimbLaterSaves();
-  const heldCount = useClimbLaterHeldCount();
-  const clearState = useClimbLaterClearState();
+  const sentCount = useClimbLaterSentCount();
+  const isCounting = useIsClimbLaterCounting();
+  const isClearing = useIsClimbLaterClearing();
   const onClear = useClearClimbLater();
 
   const asSaved = useCallback(
@@ -59,11 +66,7 @@ export function useClimbLaterList({
   const onRemove = useCallback(
     (climb: Climb) => {
       if (climb.boardType) {
-        takeOff(
-          { boardType: climb.boardType, climbUuid: climb.uuid, angle: climb.angle, isMirror: climb.mirrored },
-          'list',
-          climb.name,
-        );
+        takeOff({ boardType: climb.boardType, climbUuid: climb.uuid, angle: climb.angle }, 'list', climb.name);
       }
     },
     [takeOff],
@@ -72,32 +75,44 @@ export function useClimbLaterList({
   const detailText = useCallback<PlaylistEntryRows['detailText']>(
     (climb, { board, fits }) => {
       const onActiveBoard = fits && hasActiveBoard;
-      const savedAngle = saveOfListedClimb(climb)?.angle ?? null;
-      const parts = onActiveBoard ? [] : [formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind'))];
+      const save = saveOfListedClimb(climb);
+      const savedAngle = save?.angle ?? null;
+      // First, where the end of a long line cannot cut it off.
+      const parts = save?.isSent ? [t('library.smart.climbLater.sent')] : [];
+      if (!onActiveBoard) {
+        parts.push(formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind')));
+      }
       if (savedAngle !== null && !(onActiveBoard && savedAngle === board.angle)) {
         parts.push(t('library.smart.climbLater.savedAt', { angle: savedAngle }));
       }
       return parts.length > 0 ? parts.join(' · ') : undefined;
     },
-    // `saves`: a climb saved again keeps its row but can change its angle.
+    // `saves`: a climb keeps its row when it is sent, or saved again at another angle.
     [saves, hasActiveBoard, t, tBoards],
   );
   const entryRows = useMemo<PlaylistEntryRows>(() => ({ detailText, onRemove }), [detailText, onRemove]);
 
-  // Offered on a list that looks empty too: the climbs sent since are held, and
-  // count towards the limit. Null is "this phone cannot say", not zero.
-  // Nor does an empty phone mean an empty list after a clear that did not finish.
-  const canClear = clearState === 'unfinished' || (clearState !== 'running' && heldCount !== 0);
-  const actions = useCallback(() => (canClear ? <ClimbLaterListMenu onClear={onClear} /> : null), [canClear, onClear]);
+  // From the store and not the page: a filter can hide every row, or every sent one.
+  const canClear = saves.length > 0;
+  const isBusy = isCounting || isClearing;
+  const hasSent = sentCount > 0;
+  const actions = useCallback(() => {
+    if (isBusy) {
+      return <ClimbLaterListBusy isClearing={isClearing} />;
+    }
+    return canClear ? <ClimbLaterListMenu hasSent={hasSent} onClear={onClear} /> : null;
+  }, [isBusy, isClearing, canClear, hasSent, onClear]);
 
   const notice = useMemo(() => {
-    if (clearState === 'running') {
+    if (isClearing) {
       return <ClimbLaterClearingNote />;
     }
+    if (isCounting) {
+      return <ClimbLaterCountingNote />;
+    }
     return notOnPhoneCount > 0 ? <ClimbLaterNotOnPhoneNote count={notOnPhoneCount} /> : null;
-  }, [clearState, notOnPhoneCount]);
-  const holdsSentClimbs = heldCount !== null && heldCount > 0 && saves.length === 0;
-  const emptyState = useClimbLaterEmptyState({ notOnPhoneCount, holdsSentClimbs, clearState });
+  }, [isClearing, isCounting, notOnPhoneCount]);
+  const emptyState = useClimbLaterEmptyState({ notOnPhoneCount, isClearing });
 
   const unsupported = status === 'unsupported';
   return useMemo(

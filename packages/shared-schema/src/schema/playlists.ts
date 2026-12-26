@@ -509,7 +509,7 @@ export const playlistsTypeDefs = /* GraphQL */ `
   input PlaylistSettersInput {
     "User playlist ID. Omit for a smart list."
     playlistId: ID
-    "Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS, LIKED_CLIMBS or the caller's own CLIMB_LATER. A recommendation is rejected."
+    "Smart list type, with userId: FIVE_STARS, MOST_REPEATED, PROJECTS or the caller's own CLIMB_LATER (also LIKED_CLIMBS, its old name). A recommendation is rejected."
     smartType: SmartPlaylistType
     "Whose smart list, with smartType"
     userId: ID

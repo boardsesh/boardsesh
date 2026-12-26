@@ -1037,19 +1037,15 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
       return { uuids: page.climbs.map((climb) => climb.uuid).sort(), totalCount: page.totalCount };
     };
 
-    it("shows another climber's liked unlisted climb, and the draft to its owner alone", async () => {
-      for (const ctx of [ctxFor(STRANGER), anonymous, ctxFor(PUBLIC_SENDER)]) {
-        expect(await inSmartList('LIKED_CLIMBS', ctx)).toEqual(published);
-      }
-      expect(await inSmartList('LIKED_CLIMBS', ctxFor(PRIVATE_AUTHOR))).toEqual(withDraft);
-    });
-
-    it("shows Climb later to its own climber alone, without somebody else's draft", async () => {
-      expect(await inSmartList('CLIMB_LATER', ctxFor(PUBLIC_SENDER))).toEqual(published);
-      for (const ctx of [ctxFor(STRANGER), anonymous, ctxFor(FOLLOWER), ctxFor(PRIVATE_AUTHOR)]) {
-        expect(await inSmartList('CLIMB_LATER', ctx)).toEqual({ uuids: [], totalCount: 0 });
-      }
-    });
+    it.each(['CLIMB_LATER', 'LIKED_CLIMBS'] as const)(
+      "shows %s to its own climber alone, without somebody else's draft",
+      async (type) => {
+        expect(await inSmartList(type, ctxFor(PUBLIC_SENDER))).toEqual(published);
+        for (const ctx of [ctxFor(STRANGER), anonymous, ctxFor(FOLLOWER), ctxFor(PRIVATE_AUTHOR)]) {
+          expect(await inSmartList(type, ctx)).toEqual({ uuids: [], totalCount: 0 });
+        }
+      },
+    );
   });
 
   describe("a board's hardest send", () => {

@@ -8,10 +8,11 @@ let db: TestSqliteDb;
 
 const savedAt = (hour: number) => `2026-12-01T${String(hour).padStart(2, '0')}:00:00.000Z`;
 
-async function save(climbUuid: string, hour: number, { boardType = 'kilter', angle = 40 as number | null } = {}) {
+async function save(climbUuid: string, hour: number, { boardType = 'kilter', angle = 40 } = {}) {
   await db.runAsync(
-    `INSERT INTO user_climb_later (board_type, climb_uuid, angle, saved_at, user_id) VALUES (?, ?, ?, ?, 'viewer')`,
-    [boardType, climbUuid, angle, savedAt(hour)],
+    `INSERT INTO user_favorites (board_name, climb_uuid, angle, created_at, updated_at, user_id)
+     VALUES (?, ?, ?, ?, ?, 'viewer')`,
+    [boardType, climbUuid, angle, savedAt(hour), savedAt(hour)],
   );
 }
 
@@ -43,7 +44,6 @@ beforeEach(async () => {
   await runMigrations(db);
   await stampLocalUserId(db, 'viewer');
   await markUserDataComplete(db);
-  await db.runAsync("INSERT INTO sync_meta (key, value) VALUES ('checkpoint:climb-later-mode', 'read')");
 });
 afterEach(() => db.close());
 
@@ -108,26 +108,26 @@ it('narrows to the active board, and says how many there were without the filter
   expect(await uuids({ boardName: 'tension' })).toEqual(['other-board']);
 });
 
-it('leaves out sent climbs and somebody else’s draft', async () => {
-  for (const uuid of ['open', 'sent']) {
+it('keeps sent climbs in their place and leaves out somebody else’s draft', async () => {
+  for (const [index, uuid] of ['open', 'sent', 'newest'].entries()) {
     await onPhone(uuid);
-    await save(uuid, 1);
+    await save(uuid, index + 1);
   }
   await onPhone('draft', { isDraft: 1 });
-  await save('draft', 2);
+  await save('draft', 4);
   await db.runAsync(
     `INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at)
      VALUES ('tick', 'viewer', 'kilter', 'sent', 40, 'send', ?)`,
     [savedAt(5)],
   );
-  expect(await uuids()).toEqual(['open']);
+  expect(await uuids()).toEqual(['newest', 'sent', 'open']);
 });
 
 it('shows a climb saved under two uuids once', async () => {
   await onPhone('canonical');
   await save('canonical', 1);
   await save('canonical-copy', 2);
-  await db.runAsync("UPDATE user_climb_later SET canonical_climb_uuid = 'canonical'");
+  await db.runAsync("UPDATE user_favorites SET canonical_climb_uuid = 'canonical'");
   expect(await uuids()).toEqual(['canonical']);
 });
 
@@ -170,6 +170,20 @@ it('reads the setters for the filter sheet', async () => {
   ]);
 });
 
+it('answers to its old name too, with the same climbs', async () => {
+  await onPhone('one');
+  await save('one', 1);
+  const later = await read();
+  const liked = await read({ type: 'LIKED_CLIMBS' });
+  expect(liked?.smartPlaylist).toEqual({
+    ...later?.smartPlaylist,
+    meta: { ...later?.smartPlaylist.meta, type: 'LIKED_CLIMBS' },
+  });
+  expect((await getClimbLaterSettersLocal(db, { smartType: 'LIKED_CLIMBS' }, 'viewer'))?.playlistSetters).toHaveLength(
+    1,
+  );
+});
+
 describe('leaves the answer to the server', () => {
   beforeEach(async () => {
     await onPhone('one');
@@ -184,8 +198,8 @@ describe('leaves the answer to the server', () => {
   });
 
   it('for another smart list, and until the saves are on the phone', async () => {
-    expect(await read({ type: 'LIKED_CLIMBS' })).toBeNull();
-    await db.runAsync("UPDATE sync_meta SET value = 'off' WHERE key = 'checkpoint:climb-later-mode'");
+    expect(await read({ type: 'FIVE_STARS' })).toBeNull();
+    await db.runAsync("DELETE FROM sync_meta WHERE key LIKE 'checkpoint:%'");
     expect(await read()).toBeNull();
   });
 });

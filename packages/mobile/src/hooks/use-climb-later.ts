@@ -9,7 +9,6 @@ import {
 } from '../lib/climb-later/climb-later-session';
 import { useClimbLaterSave } from './use-climb-later-saves';
 
-export { useClimbLaterHeldCount } from './use-climb-later-saves';
 export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 
 export type UseClimbLaterResult = {
@@ -22,7 +21,7 @@ export type UseClimbLaterResult = {
   isReady: boolean;
   /** The wall angle it was saved at; null when unknown or not saved. */
   savedAngle: number | null;
-  /** Whether it was saved mirrored. */
+  /** Always false: a save does not keep the direction. */
   isMirror: boolean;
   /**
    * Save the climb, or take it off. The button flips at once. Gives no haptic:
@@ -37,7 +36,7 @@ export type UseClimbLaterResult = {
  * read and one subscription, and the row renders again only when its own climb
  * changes. `useClimbLaterLoader` fills the store, once, at the app's root.
  *
- * Pass the angle and mirror as they are on screen; a save keeps them. Null for
+ * Pass the angle as it is on screen; a save keeps it. Null for
  * a surface with no climb yet.
  */
 export function useClimbLater(climb: ClimbLaterTarget | null): UseClimbLaterResult {

@@ -14,6 +14,24 @@ export const TOGGLE_FAVORITE = gql`
   }
 `;
 
+/** The two one-way writes. A repeat of either changes nothing, so a lost answer can be asked for again. */
+export const ADD_FAVORITE = gql`
+  mutation AddFavorite($input: AddFavoriteInput!) {
+    addFavorite(input: $input)
+  }
+`;
+
+export const REMOVE_FAVORITE = gql`
+  mutation RemoveFavorite($input: RemoveFavoriteInput!) {
+    removeFavorite(input: $input)
+  }
+`;
+
+export type AddFavoriteMutationVariables = { input: { boardName: string; climbUuid: string; angle: number } };
+export type AddFavoriteMutationResponse = { addFavorite: boolean };
+export type RemoveFavoriteMutationVariables = { input: { boardName: string; climbUuid: string } };
+export type RemoveFavoriteMutationResponse = { removeFavorite: boolean };
+
 // Type for the favorites query variables
 export type FavoritesQueryVariables = {
   boardName: string;

@@ -1,3 +1,4 @@
+import { dropUnconfirmedFavorites } from './favorite-rows';
 import { markTableCoverage, missingTablePattern, readServedFlag } from './optional-tables';
 import type { OfflineDatabase, QueryInvalidator, SqlExecutor } from '../database';
 import type { SyncCursorInput, SyncResult, SyncDeletionsResult } from '../types';
@@ -108,6 +109,7 @@ import {
 import { classifySqliteLockError } from '../db/lock-errors';
 import { runGuardedPullWrite, runPullWrite } from './pull-write';
 import { writePullDocuments } from './document-writer';
+import { applyCompositeTombstone } from './composite-tombstone';
 export { toSqliteValue } from './document-writer';
 import {
   ensureHoldIndex,
@@ -1464,12 +1466,8 @@ async function processDeletions(
                 );
                 continue;
               }
-              const whereClause = pkColumns.map((col) => `${col} = ?`).join(' AND ');
-              const deleteResult = await transaction.runAsync(
-                `DELETE FROM ${deletion.tableName} WHERE ${whereClause}${guardClause}`,
-                [...recordIdParts, ...guardParams],
-              );
-              rowsDeleted = deleteResult?.changes ?? 0;
+              const key = { keyParts: recordIdParts, keyColumns: pkColumns, guardClause, guardParams };
+              rowsDeleted = await applyCompositeTombstone(transaction, deletion, key);
               // A stats or grade row hangs off a climb, and the server deletes them
               // ahead of it, so the climb is normally still here to say which board
               // this was. Without it a deleted wall climb with one ascent would
@@ -1555,11 +1553,9 @@ async function processDeletions(
     hasMore = result.hasMore;
   }
 
-  // Both loop exits mean the server has nothing more past this cursor:
-  // hasMore === false, or an empty page (the tail). Only THIS outcome licenses
-  // stamping the coverage marker — the aborts above return false, because a
-  // pull that was backgrounded on its first page has consumed nothing and must
-  // not claim a full retention window of coverage (mirrors syncTable).
+  // Both loop exits mean the server has nothing more past this cursor. Only THIS
+  // outcome licenses stamping the coverage marker: a pull that was backgrounded on
+  // its first page must not claim a full retention window (mirrors syncTable).
   return { reachedTail: true };
 }
 
@@ -4215,6 +4211,8 @@ async function performPullSync(
       );
       if (!userTableResult.reachedTail) {
         allUserTablesReachedTail = false;
+      } else if (tableName === 'user_favorites' && (await dropUnconfirmedFavorites(db, () => !cycleAborted()))) {
+        invalidations.add(TABLE_CONFIGS.user_favorites.invalidateKeys);
       }
       finishGlobalStep();
     }
@@ -4271,9 +4269,8 @@ async function performPullSync(
     if (!deletionsResult.reachedTail) {
       allPullsReachedTail = false;
     }
-    // The tombstones and every user table, as one refresh. After the marker
-    // on purpose: a local reader gated on `user_data_complete` (the logbook) has
-    // to find it when the refetch this starts runs.
+    // The tombstones and every user table, as one refresh. After the marker, which
+    // a local reader gated on `user_data_complete` has to find when it refetches.
     invalidations.flush();
 
     // Each enabled board is a "boardType:layoutId:sizeId" scope key (already parsed

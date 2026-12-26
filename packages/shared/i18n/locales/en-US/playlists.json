@@ -204,28 +204,36 @@
         "description": "Climbs you saved to come back to.",
         "empty": {
           "title": "Nothing saved for later",
-          "supporting": "Save a climb from a beta video or someone's send. It stays here until you send it.",
-          "sentTitle": "You've sent every climb you saved",
-          "sentSupporting": "Delete a send and its climb comes back.",
-          "notOnPhoneTitle": "Your saved climbs aren't on this phone",
-          "unfinishedTitle": "Your list may not be empty yet"
+          "supporting": "Save a climb from a beta video or someone's send. It stays here until you take it off.",
+          "notOnPhoneTitle": "Your saved climbs aren't on this phone"
         },
         "notOnPhone_one": "1 saved climb isn't on this phone. Download its board to see it with no signal.",
         "notOnPhone_other": "{{count}} saved climbs aren't on this phone. Download their boards to see them with no signal.",
         "savedAt": "Saved at {{angle}}°",
+        "sent": "Sent",
+        "removeSent": {
+          "action": "Remove sent climbs",
+          "title_one": "Take the 1 climb you've sent off Climb later?",
+          "title_other": "Take the {{count}} climbs you've sent off Climb later?"
+        },
         "clear": {
           "action": "Clear list",
           "title_one": "Take your 1 climb off Climb later?",
           "title_other": "Take all {{count}} climbs off Climb later?",
-          "titleUnknown": "Take every climb off Climb later?",
-          "message": "Your likes and logbook stay.",
-          "messageWithSent_one": "That includes 1 you've sent since. Your likes and logbook stay.",
-          "messageWithSent_other": "That includes {{count}} you've sent since. Your likes and logbook stay.",
-          "done": "Climb later is empty again",
-          "needsConnection": "Clearing the list needs a connection.",
-          "failed": "The list didn't clear.",
-          "running": "Clearing your list…",
-          "unfinished": "Climbs that were still syncing may come back. Clear the list again to take them off."
+          "message": "This can't be undone. Your logbook stays.",
+          "messageWithSent_one": "That includes 1 you've sent. This can't be undone. Your logbook stays.",
+          "messageWithSent_other": "That includes {{count}} you've sent. This can't be undone. Your logbook stays.",
+          "done_one": "1 climb taken off Climb later",
+          "done_other": "{{count}} climbs taken off Climb later",
+          "nothing": "There was nothing to take off.",
+          "needsConnection": "Taking climbs off all at once needs a connection.",
+          "failed": "Those climbs didn't come off. Try again.",
+          "changed": "Your list has changed in the meantime.",
+          "leftBehind_one": "1 climb stays, because this phone couldn't save it to your account. Take it off in the list if you don't want it.",
+          "leftBehind_other": "{{count}} climbs stay, because this phone couldn't save them to your account. Take them off in the list if you don't want them.",
+          "counting": "Counting your climbs…",
+          "running": "Taking climbs off…",
+          "syncing": "Some of your climbs are still syncing. Try again in a moment."
         }
       },
       "crowdFavorites": {

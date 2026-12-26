@@ -11,12 +11,12 @@ const TENSION = STORY_BOARDS['tension-2-mirror'];
 const kilterClimb: Climb = { ...toQueueClimbs(KILTER.climbs)[0], boardType: 'kilter' };
 const tensionClimb: Climb = { ...toQueueClimbs(TENSION.climbs)[0], boardType: 'tension' };
 
-function save(climb: Climb, angle: number | null, isMirror = false) {
+function save(climb: Climb, angle: number | null) {
   const entry: ClimbLaterSave = {
     boardType: climb.boardType ?? '',
     climbUuid: climb.uuid,
     angle,
-    isMirror,
+    isMirror: false,
     savedAt: '2026-12-01T10:00:00.000Z',
   };
   climbLaterStore.replaceAll([entry], climbLaterStore.getWriteStamp());
@@ -64,14 +64,9 @@ describe('asSavedClimb', () => {
     expect(asSavedClimb({ ...kilterClimb, angle: 40 }, null).angle).toBe(25);
   });
 
-  it('starts mirrored only when it was saved mirrored, on a layout that mirrors', () => {
-    save(tensionClimb, null, true);
-    expect(asSavedClimb(tensionClimb, null)).toMatchObject({ mirrored: true, angle: tensionClimb.angle });
-    save(tensionClimb, null, false);
+  it('leaves the angle alone when the save has none', () => {
+    save(tensionClimb, null);
     expect(asSavedClimb(tensionClimb, null)).toBe(tensionClimb);
-    // The Homewall does not mirror, whatever a client stored.
-    save(kilterClimb, null, true);
-    expect(asSavedClimb(kilterClimb, KILTER.board).mirrored).toBeFalsy();
   });
 
   it('leaves a climb this phone holds no save of as it is', () => {

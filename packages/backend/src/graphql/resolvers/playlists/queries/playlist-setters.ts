@@ -6,6 +6,7 @@ import { canViewUserActivity } from '../../../../services/privacy';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { PLAYLIST_SETTERS_LIMIT, PlaylistSettersInputSchema } from '../../../../validation/schemas';
 import { verifyPlaylistAccess } from '../helpers/enrichment';
+import { isClimbLaterPlaylistType } from '../helpers/smart-list-view';
 import { fetchPlaylistSetters, type PlaylistViewSource } from '../helpers/playlist-view';
 import { allBoardsScope, specificBoardScope } from './playlist-climbs';
 import { logbookViewSource } from './smart-playlists';
@@ -27,8 +28,8 @@ export type PlaylistSettersInput = {
  * in its filter sheet (#6651). A user playlist reads the same rows as
  * `playlistClimbs` without a view (access, drafts, spray walls and board scope),
  * and a logbook smart list the same rows as `smartPlaylist` without one (the
- * owner's activity audience, tick privacy, drafts, spray walls). Climb later is
- * its owner's alone. Recommendations take no view, so they have no setter filter
+ * owner's activity audience, tick privacy, drafts, spray walls). Climb later, and
+ * Liked climbs, its old name, are their owner's alone. Recommendations take no view, so they have no setter filter
  * either.
  */
 export const playlistSetters = async (
@@ -41,7 +42,7 @@ export const playlistSetters = async (
     parsedInput.smartType &&
     (isRecommendationType(parsedInput.smartType) || parsedInput.smartType === 'CREATED_CLIMBS')
   ) {
-    throw new GraphQLError('Setters are only listed for Liked, Five Stars, Projects, Most repeated and Climb later', {
+    throw new GraphQLError('Setters are only listed for Climb later, Liked Climbs, Projects and Most repeated', {
       extensions: { code: 'BAD_USER_INPUT' },
     });
   }
@@ -66,14 +67,14 @@ export const playlistSetters = async (
     if (!smartType || !userId || isRecommendationType(smartType)) {
       throw new Error('Playlist not found');
     }
-    if (smartType === 'CLIMB_LATER') {
+    if (isClimbLaterPlaylistType(smartType)) {
       // Private to its climber, as in `smartPlaylist`: anyone else gets nothing,
       // not an error that says there is a list.
       if (viewerUserId !== userId) {
         return [];
       }
       // Joins the catalogue and the logbook, so the serial plan its other reads take.
-      const saved = climbLaterViewSource(userId, { boardName: parsedInput.boardName });
+      const saved = climbLaterViewSource(smartType, userId, { boardName: parsedInput.boardName });
       return withSerialPlan(db, (tx) =>
         fetchPlaylistSetters(saved, parsedInput.search || undefined, PLAYLIST_SETTERS_LIMIT, tx),
       );

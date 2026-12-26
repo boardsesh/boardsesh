@@ -11,7 +11,7 @@ import { usePlaylistsAdapter, type ExecutePlaylistsGraphQL } from './adapter';
 
 /**
  * The list whose setters a picker shows (#6651): a user playlist, or one of the
- * logbook smart lists (Liked, Five Stars, Projects, Most repeated). Either way
+ * smart lists Climb later, Liked Climbs, Projects and Most repeated. Either way
  * the rows are the ones the list screen shows without a view, across every
  * board: the screen asks for its climbs with no board fields, so the setters
  * are asked for with none either, and the counts match the list.

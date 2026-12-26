@@ -976,8 +976,8 @@ export type GetSmartPlaylistInput = {
   activeLayoutId?: number;
   activeSizeId?: number;
   activeSetIds?: string;
-  // Sort and filters, on the logbook lists only (Liked, Five Stars, Projects,
-  // Most repeated); a recommendation rejects one. Omit for the list's own order
+  // Sort and filters, on Climb later, Liked Climbs, Projects and Most repeated
+  // only; a recommendation rejects one. Omit for the list's own order
   // with no filter, so the default request stays as it was.
   view?: PlaylistClimbViewInput;
   page?: number;

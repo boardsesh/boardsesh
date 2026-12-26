@@ -2878,6 +2878,13 @@
       "when": 1798260989299,
       "tag": "0410_climb_video_log",
       "breakpoints": true
+    },
+    {
+      "idx": 411,
+      "version": "7",
+      "when": 1798280408970,
+      "tag": "0411_climb_later_to_favorites",
+      "breakpoints": true
     }
   ]
 }

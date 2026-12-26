@@ -23,9 +23,9 @@ import { useClimbLaterShelf, type ClimbLaterShelf, type ClimbLaterShelfRow } fro
 const THUMBNAIL_SIZE = ART_SLOTS.large;
 
 /**
- * "Climb later" (#6002): the three climbs saved last, on any board, one tap from
- * the player. Draws nothing until a climb is saved, and nothing while signed out
- * or on a server without the list.
+ * "Climb later" (#6002): the three climbs saved last that are not sent yet, on any
+ * board, one tap from the player. Draws nothing until there is one, and nothing
+ * while signed out or on a server without the list.
  */
 export const HomeClimbLaterSection = memo(function HomeClimbLaterSection({
   projectsShow,
@@ -42,7 +42,7 @@ export const HomeClimbLaterSection = memo(function HomeClimbLaterSection({
     ({ climb, board }: ClimbLaterShelfRow) => {
       hapticLight();
       track(SHARED_EVENTS.HomeSectionTapped, { section: 'climbLater', target: 'climb' });
-      // The climb itself, not a link to it: a link has no room for the mirror.
+      // The climb itself, not a link to it: it is here already, holds and all.
       openClimbInPlayDrawer(
         { kind: 'climb', climb: toSchemaClimb(climb), boardConfig: board },
         { openPlayDrawer, router },
@@ -127,11 +127,10 @@ const SavedClimbRow = memo(function SavedClimbRow({
         layoutId={board.layoutId}
         sizeId={board.sizeId}
         setIds={board.setIds}
-        mirrored={climb.mirrored === true}
         size={THUMBNAIL_SIZE}
       />
     ),
-    [Thumbnail, climb.uuid, climb.frames, climb.mirrored, board.boardName, board.layoutId, board.sizeId, board.setIds],
+    [Thumbnail, climb.uuid, climb.frames, board.boardName, board.layoutId, board.sizeId, board.setIds],
   );
 
   const grade = resolveGrade(climb, board.boardName).label;

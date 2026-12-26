@@ -146,7 +146,9 @@ describe('runMigrations', () => {
       }
       await runMigrations(database);
       for (const [tableName, config] of Object.entries(TABLE_CONFIGS)) {
-        expect(new Set(await tableColumns(database, tableName)), tableName).toEqual(new Set(config.localColumns));
+        // `is_own_write` is the phone's own note and never pulled (sync/favorite-rows.ts).
+        const synced = (await tableColumns(database, tableName)).filter((name) => name !== 'is_own_write');
+        expect(new Set(synced), tableName).toEqual(new Set(config.localColumns));
         expect(await primaryKeyColumns(database, tableName), tableName).toEqual(config.primaryKeyColumns);
       }
       if (version > 0) {
@@ -236,13 +238,11 @@ describe('runMigrations', () => {
     await runMigrations(db);
     await db.runAsync('UPDATE schema_version SET version = ? WHERE id = 1', [LATEST_SCHEMA_VERSION]);
 
-    // Drop a table, then re-run: because the stored version already covers
-    // migration 1, runMigrations must NOT re-create it.
-    await db.execAsync('DROP TABLE user_favorites');
+    // Drop a table and run again: the stored version covers migration 1, so it must not come back.
+    await db.execAsync('DROP TABLE playlist_follows');
     await runMigrations(db);
 
-    const tables = await listTables(db);
-    expect(tables).not.toContain('user_favorites');
+    expect(await listTables(db)).not.toContain('playlist_follows');
   });
 
   it('v3 adds the per-board recency index on ticks, on fresh and on v2-stamped databases', async () => {

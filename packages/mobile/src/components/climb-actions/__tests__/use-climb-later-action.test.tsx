@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
-import { ADD_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
+import { ADD_FAVORITE, REMOVE_FAVORITE } from '@boardsesh/graphql/operations';
 import type { Climb } from '@boardsesh/shared-schema';
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   tab: ['index'],
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
+vi.mock('../../../hooks/favorite-offline-writes', () => ({}));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
@@ -91,9 +91,9 @@ afterEach(() => {
 });
 
 describe('a tap where a toast can be seen', () => {
-  it('saves the climb as it was where the menu was opened, and leads to the list', async () => {
+  it('saves the climb at the angle it had where the menu was opened, and leads to the list', async () => {
     run();
-    expect(climbLaterStore.getSave(REF)).toMatchObject({ angle: 35, isMirror: true });
+    expect(climbLaterStore.getSave(REF)).toMatchObject({ angle: 35 });
     const [words, variant, , action] = lastToast();
     expect([words, variant, action.label]).toEqual(['climbLater.savedTo', 'success', 'climbLater.seeList']);
     action.onPress();
@@ -102,17 +102,12 @@ describe('a tap where a toast can be seen', () => {
       { withAnchor: true },
     );
     await settle();
-    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(ADD_CLIMB_LATER, {
-      input: expect.objectContaining({ ...REF, angle: 35, isMirror: true }),
+    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(ADD_FAVORITE, {
+      input: { boardName: 'kilter', climbUuid: 'one', angle: 35 },
     });
     // The toast has the haptic and the spoken line.
     expect(mocks.hapticSelection).not.toHaveBeenCalled();
     expect(mocks.announce).not.toHaveBeenCalled();
-  });
-
-  it("takes the player's direction over the climb's", () => {
-    run({ mirrorControl: { isMirrored: false, onToggle: vi.fn() } });
-    expect(climbLaterStore.getSave(REF)?.isMirror).toBe(false);
   });
 
   it('takes a saved climb off, and Undo puts the same save back', () => {
@@ -130,24 +125,15 @@ describe('a tap where a toast can be seen', () => {
     run({}, 2);
     expect(climbLaterStore.getSave(REF)).toBeUndefined();
     await settle();
-    expect(mocks.request.mock.calls.map(([document]) => document)).toEqual([ADD_CLIMB_LATER, REMOVE_CLIMB_LATER]);
+    expect(mocks.request.mock.calls.map(([document]) => document)).toEqual([ADD_FAVORITE, REMOVE_FAVORITE]);
   });
 
-  it.each([
-    ['a lost write', new Error('offline'), 'climbLater.errors.failed'],
-    [
-      'a full list',
-      Object.assign(new Error('refused'), {
-        response: { status: 200, errors: [{ extensions: { code: 'CLIMB_LATER_FULL' } }] },
-      }),
-      'climbLater.errors.full',
-    ],
-  ])('says why %s put the row back', async (_name, error, words) => {
-    mocks.request.mockRejectedValue(error);
+  it('says that a write was lost, which put the row back', async () => {
+    mocks.request.mockRejectedValue(new Error('offline'));
     run();
     await settle();
     expect(climbLaterStore.getSave(REF)).toBeUndefined();
-    expect(mocks.showToast).toHaveBeenLastCalledWith(words, 'error');
+    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.failed', 'error');
     expect(mocks.tell).not.toHaveBeenCalled();
   });
 });

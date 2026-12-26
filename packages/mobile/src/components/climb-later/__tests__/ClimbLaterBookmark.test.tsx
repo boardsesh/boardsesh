@@ -5,7 +5,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
-import { ADD_CLIMB_LATER, REMOVE_CLIMB_LATER } from '@boardsesh/graphql/operations';
+import { ADD_FAVORITE, REMOVE_FAVORITE } from '@boardsesh/graphql/operations';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   tab: ['index'],
 }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
+vi.mock('../../../hooks/favorite-offline-writes', () => ({}));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
@@ -133,8 +133,8 @@ describe('who gets a bookmark', () => {
     fireEvent.click(button());
     expect(icon()).toBe('saved.fill violet');
     await settle();
-    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(ADD_CLIMB_LATER, {
-      input: expect.objectContaining(ONE),
+    expect(mocks.request).toHaveBeenCalledExactlyOnceWith(ADD_FAVORITE, {
+      input: { boardName: ONE.boardType, climbUuid: ONE.climbUuid, angle: ONE.angle },
     });
     expect(mocks.track).toHaveBeenLastCalledWith('Climb Later Toggled', { action: 'added', source: 'session' });
   });
@@ -212,7 +212,7 @@ describe('what a tap says', () => {
     expect(icon()).toBe('save quiet');
     expect(toasts()).toEqual(['climbLater.savedTo', 'climbLater.removedFrom']);
     await settle();
-    expect(mocks.request.mock.calls.map(([document]) => document)).toEqual([ADD_CLIMB_LATER, REMOVE_CLIMB_LATER]);
+    expect(mocks.request.mock.calls.map(([document]) => document)).toEqual([ADD_FAVORITE, REMOVE_FAVORITE]);
     expect(climbLaterStore.getSave(ONE)).toBeUndefined();
   });
 

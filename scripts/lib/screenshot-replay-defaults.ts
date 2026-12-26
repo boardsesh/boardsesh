@@ -104,18 +104,6 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
   },
   MyClimbLater: {
     response: { data: { myClimbLater: [] } },
-    reason: 'the recorded account predates Climb later, so it has saved nothing',
-  },
-  SyncClimbLater: {
-    response: {
-      data: {
-        syncClimbLater: {
-          documents: [],
-          cursor: { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' },
-          hasMore: false,
-        },
-      },
-    },
-    reason: 'the recorded account predates Climb later, so there are no saves to pull',
+    reason: 'the list is newer than the recorded set, and every captured screen hides it when empty',
   },
 };

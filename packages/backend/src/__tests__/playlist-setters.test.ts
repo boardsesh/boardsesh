@@ -225,7 +225,7 @@ describe('playlistSetters (real DB, #6651)', () => {
   });
 
   it('lists a logbook smart list’s setters, matching its setter filter', async () => {
-    const result = await setters({ smartType: 'LIKED_CLIMBS', userId: OWNER });
+    const result = await setters({ smartType: 'LIKED_CLIMBS', userId: OWNER }, owner);
     expect(result).toEqual([
       { username: 'alice', climbCount: 2 },
       { username: 'bob', climbCount: 1 },
@@ -234,24 +234,26 @@ describe('playlistSetters (real DB, #6651)', () => {
       const page = await playlistQueries.smartPlaylist(
         null,
         { input: { type: 'LIKED_CLIMBS', userId: OWNER, view: { setter: [username] }, pageSize: 100 } },
-        stranger,
+        owner,
       );
       expect(page.totalCount, username).toBe(climbCount);
     }
-    expect(await setters({ smartType: 'LIKED_CLIMBS', userId: OWNER, boardName: 'tension' })).toEqual([
+    expect(await setters({ smartType: 'LIKED_CLIMBS', userId: OWNER, boardName: 'tension' }, owner)).toEqual([
       { username: 'alice', climbCount: 1 },
     ]);
   });
 
   describe('privacy', () => {
     it('a private profile’s logbook lists name no setters for a stranger', async () => {
+      for (const viewer of [stranger, anonymous]) {
+        await expect(setters({ smartType: 'FIVE_STARS', userId: PRIVATE_PROFILE }, viewer)).rejects.toThrow(
+          'Playlist not found',
+        );
+        // Climb later under its old name says nothing, whoever's it is.
+        expect(await setters({ smartType: 'LIKED_CLIMBS', userId: PRIVATE_PROFILE }, viewer)).toEqual([]);
+        expect(await setters({ smartType: 'LIKED_CLIMBS', userId: OWNER }, viewer)).toEqual([]);
+      }
       for (const smartType of ['LIKED_CLIMBS', 'FIVE_STARS'] as const) {
-        await expect(setters({ smartType, userId: PRIVATE_PROFILE }, stranger), smartType).rejects.toThrow(
-          'Playlist not found',
-        );
-        await expect(setters({ smartType, userId: PRIVATE_PROFILE }, anonymous), smartType).rejects.toThrow(
-          'Playlist not found',
-        );
         // Its owner still reads them.
         expect(await setters({ smartType, userId: PRIVATE_PROFILE }, makeCtx(PRIVATE_PROFILE))).toEqual([
           { username: 'alice', climbCount: 1 },

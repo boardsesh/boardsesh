@@ -31,6 +31,7 @@ import {
   type PlaylistSettersInput,
   type GetPlaylistSettersQueryResponse,
   type GetSmartPlaylistInput,
+  type SmartPlaylistType,
 } from '@boardsesh/graphql/operations/playlists';
 import { getTicksLocal } from '../../db/queries/get-ticks-local';
 import { getFavoriteStatusLocal } from '../../db/queries/get-favorite-status-local';
@@ -59,6 +60,13 @@ async function viewerId(): Promise<string | null> {
   return (await readLocalUserId()) ?? null;
 }
 
+/**
+ * Climb later goes to the server under the name favourites have always had. A
+ * server from before the two became one answers `CLIMB_LATER` from another table,
+ * and to a server since then the names are the same list.
+ */
+const serverListType = (type: SmartPlaylistType): SmartPlaylistType => (type === 'CLIMB_LATER' ? 'LIKED_CLIMBS' : type);
+
 type Register = <TVariables, TResponse>(operation: OfflineOperation<TVariables, TResponse>) => void;
 
 /** User tables sync per account, independently of any catalogue download. */
@@ -68,7 +76,10 @@ export function registerOfflineUserOperations(register: Register): void {
     family: OfflineUserReadFamily,
     boardNameOf: (variables: TVariables) => string,
     resolve: (db: SQLiteDatabase, variables: TVariables, owner: string) => Promise<TResponse | null>,
-    unavailableReason?: OfflineOperation<TVariables, TResponse>['unavailableReason'],
+    {
+      unavailableReason = async () => 'user_data_unavailable',
+      networkVariables,
+    }: Pick<OfflineOperation<TVariables, TResponse>, 'unavailableReason' | 'networkVariables'> = {},
   ) {
     register<TVariables, TResponse>({
       document,
@@ -81,7 +92,8 @@ export function registerOfflineUserOperations(register: Register): void {
         const owner = await viewerId();
         return owner ? resolve(db, variables, owner) : null;
       },
-      unavailableReason: unavailableReason ?? (async () => 'user_data_unavailable'),
+      unavailableReason,
+      networkVariables,
       // No fallback: a declined read must never be cached as a real empty result.
     });
   }
@@ -140,11 +152,13 @@ export function registerOfflineUserOperations(register: Register): void {
     'playlists',
     ({ input }) => input.boardName ?? 'all',
     (db, { input }, owner) => getPlaylistClimbsLocal(db, input, owner),
-    async (db, { input }) => {
-      const owner = await viewerId();
-      return owner
-        ? ((await getPlaylistReadUnavailableReason(db, input, owner)) ?? 'user_data_unavailable')
-        : 'user_data_unavailable';
+    {
+      unavailableReason: async (db, { input }) => {
+        const owner = await viewerId();
+        return owner
+          ? ((await getPlaylistReadUnavailableReason(db, input, owner)) ?? 'user_data_unavailable')
+          : 'user_data_unavailable';
+      },
     },
   );
   add<GetPlaylistsForClimbQueryVariables, GetPlaylistsForClimbQueryResponse>(
@@ -165,6 +179,11 @@ export function registerOfflineUserOperations(register: Register): void {
     ({ input }) => input.boardName ?? 'all',
     (db, { input }, owner) =>
       input.smartType ? getClimbLaterSettersLocal(db, input, owner) : getPlaylistSettersLocal(db, input, owner),
+    {
+      networkVariables: ({ input }) => ({
+        input: input.smartType ? { ...input, smartType: serverListType(input.smartType) } : input,
+      }),
+    },
   );
   // Climb later is the one smart list this phone holds all of (#6002). Every
   // other type declines, so it reaches the server as it always did.
@@ -173,5 +192,6 @@ export function registerOfflineUserOperations(register: Register): void {
     'playlists',
     ({ input }) => input.boardName ?? 'all',
     (db, { input }, owner) => getClimbLaterListLocal(db, input, owner),
+    { networkVariables: ({ input }) => ({ input: { ...input, type: serverListType(input.type) } }) },
   );
 }

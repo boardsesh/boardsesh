@@ -457,7 +457,7 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
       expect(result.climbs.map((climb) => climb.uuid)).toEqual(NATURAL[type]);
       expect(result.totalCount).toBe(NATURAL[type].length);
       expect(result.meta.climbCount).toBe(NATURAL[type].length);
-      expect(result).not.toHaveProperty('unfilteredCount');
+      expect(result.unfilteredCount ?? null).toBeNull();
     });
 
     it('recommendations discover unlogged climbs while attempts remain in Projects', async () => {
@@ -513,13 +513,13 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
         expect(paged.collected, type).toEqual(['k-4', 'k-2', 'k-5', 'k-6']);
         expect(paged.totalCount).toBe(4);
       }
-      // Tied attempt totals, five-star dates and like dates: Kilter before
-      // Tension, then the climb, so z-tie comes before t-1.
+      // Tied totals and dates: Kilter before Tension, then the climb, so z-tie comes before t-1.
+      const tieOwner = makeCtx({ isAuthenticated: true, userId: BOARD_TIE_OWNER });
       for (const type of SMART_TYPES) {
-        const acrossBoards = await pageThrough({ type, userId: BOARD_TIE_OWNER }, 1);
+        const acrossBoards = await pageThrough({ type, userId: BOARD_TIE_OWNER }, 1, tieOwner);
         expect(acrossBoards.collected, type).toEqual(['k-2', 'z-tie', 't-1']);
         expect(acrossBoards.totalCount, type).toBe(3);
-        const viewed = await pageThrough({ type, userId: BOARD_TIE_OWNER, view: { sortBy: 'position' } }, 1);
+        const viewed = await pageThrough({ type, userId: BOARD_TIE_OWNER, view: { sortBy: 'position' } }, 1, tieOwner);
         expect(viewed.collected, type).toEqual(acrossBoards.collected);
       }
     });
@@ -694,10 +694,9 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
 
     it('progress filters read the viewer’s ticks, not the owner’s', async () => {
       // STRANGER sent k-2 and never tried k-1; OWNER is the other way round.
-      expect(await uuids({ type: 'LIKED_CLIMBS', ...ACTIVE_KILTER, view: { hideCompleted: true } }, stranger)).toEqual([
-        'k-4',
-        'k-1',
-      ]);
+      expect(await uuids({ type: 'MOST_REPEATED', ...ACTIVE_KILTER, view: { hideCompleted: true } }, stranger)).toEqual(
+        ['k-5', 'k-4', 'k-3', 'k-1'],
+      );
     });
 
     it('a tick on the owner’s draft climb is missing for a stranger, and the count is what paging reaches', async () => {
@@ -851,9 +850,9 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
     it('runs a logbook view under the serial-plan guard and leaves the default request as it was', async () => {
       const guard = vi.mocked(withSerialPlan);
       guard.mockClear();
-      await fetchSmart({ type: 'LIKED_CLIMBS' });
+      await fetchSmart({ type: 'FIVE_STARS' });
       expect(guard).not.toHaveBeenCalled();
-      await fetchSmart({ type: 'LIKED_CLIMBS', view: { sortBy: 'difficulty', minGrade: 12 } });
+      await fetchSmart({ type: 'FIVE_STARS', view: { sortBy: 'difficulty', minGrade: 12 } });
       expect(guard).toHaveBeenCalledTimes(1);
     });
   });

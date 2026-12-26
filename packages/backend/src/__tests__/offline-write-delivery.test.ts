@@ -59,7 +59,7 @@ describe('backend offline write evidence boundary', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it.each(['CLIMB_NOT_FOUND', 'CLIMB_LATER_FULL'])('preserves an explicit pre-write rejection: %s', async (code) => {
+  it.each(['CLIMB_NOT_FOUND', 'BAD_USER_INPUT'])('preserves an explicit pre-write rejection: %s', async (code) => {
     const { response, record } = await runMutation('mutation { saveTick(uuid: "tick") }', () => {
       throw new GraphQLError('refused', { extensions: { code } });
     });

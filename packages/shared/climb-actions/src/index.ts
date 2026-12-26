@@ -12,12 +12,9 @@ export { buildInstagramCaption, getBoardDisplayName, type InstagramCaptionInput 
 export {
   ClimbLaterStore,
   climbLaterStore,
-  savedAtOfRemoval,
-  nameSavesAsTapped,
   newestPerClimb,
   type ClimbLaterRef,
   type ClimbLaterSave,
   type ClimbLaterStatus,
   type ClimbLaterToggle,
 } from './climb-later-store';
-export { isClimbLaterSentBy, sendableSavedAt, type ClimbLaterTick } from './climb-later-send-rule';

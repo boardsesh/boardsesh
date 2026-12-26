@@ -2,7 +2,7 @@ import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import type { SmartPlaylistResult } from '@boardsesh/graphql/operations/playlists';
 import { describe, expect, it } from 'vitest';
 import {
-  emptySmartList,
+  removeClimbsFromSmartList,
   removeClimbFromSmartList,
   restoreClimbToSmartList,
   type HandKeptSmartList,
@@ -59,16 +59,19 @@ describe('the cached pages of a hand-kept smart list', () => {
     expect(read(client, 'CLIMB_LATER')).toMatchObject({ uuids: [['b', 'c']], count: 2 });
   });
 
-  it('empties one list, all its pages, and never brings a removed climb back to it', () => {
+  it('drops many climbs from every page of one list at once, and never brings one of them back', () => {
     const client = new QueryClient();
-    seed(client, 'LIKED_CLIMBS', [['a']]);
-    seed(client, 'CLIMB_LATER', [['b', 'c'], ['d']]);
+    seed(client, 'LIKED_CLIMBS', [['a', 'b']]);
+    seed(client, 'CLIMB_LATER', [
+      ['b', 'c'],
+      ['d', 'e'],
+    ]);
     removeClimbFromSmartList(client, 'CLIMB_LATER', 'c');
 
-    emptySmartList(client, 'CLIMB_LATER');
+    removeClimbsFromSmartList(client, 'CLIMB_LATER', new Set(['b', 'c', 'd', 'not listed']));
 
-    expect(read(client, 'CLIMB_LATER')).toEqual({ uuids: [[]], count: 0, hasMore: false });
+    expect(read(client, 'CLIMB_LATER')).toMatchObject({ uuids: [[], ['e']], count: 1 });
     expect(restoreClimbToSmartList(client, 'CLIMB_LATER', 'c')).toBe(false);
-    expect(read(client, 'LIKED_CLIMBS').uuids).toEqual([['a']]);
+    expect(read(client, 'LIKED_CLIMBS').uuids).toEqual([['a', 'b']]);
   });
 });

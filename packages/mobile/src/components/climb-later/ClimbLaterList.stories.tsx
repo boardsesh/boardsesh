@@ -23,18 +23,20 @@ const assetId = (climb: Climb) => climb.uuid;
 const HOMEWALL: StoryBoardPresentation = { ...STORY_BOARDS['kilter-homewall-7x10'], label: 'Kilter Homewall 7x10' };
 const TENSION: StoryBoardPresentation = { ...STORY_BOARDS['tension-2-mirror'], label: 'Tension Board 2 Mirror' };
 
-/** A saved climb as its row draws it: its board, and the angle it was saved at. */
-type SavedStoryClimb = { climb: Climb; presentation: StoryBoardPresentation; savedAngle: number };
+/** A saved climb as its row draws it: its board, the angle it was saved at, and whether it is sent. */
+type SavedStoryClimb = { climb: Climb; presentation: StoryBoardPresentation; savedAngle: number; isSent?: boolean };
 
 const homewallClimbs = toQueueClimbs(HOMEWALL.climbs);
-const tensionClimb: Climb = { ...toQueueClimbs(TENSION.climbs)[0], mirrored: true };
+const tensionClimb = toQueueClimbs(TENSION.climbs)[0];
 
-/** On the climber's Homewall at its own angle, at another angle, and a mirrored climb on a Tension Board. */
+/** On the climber's Homewall at its own angle, on a Tension Board, and on the Homewall at another angle. */
 const THREE: SavedStoryClimb[] = [
   { climb: homewallClimbs[0], presentation: HOMEWALL, savedAngle: HOMEWALL.board.angle },
   { climb: tensionClimb, presentation: TENSION, savedAngle: 25 },
   { climb: homewallClimbs[1 % homewallClimbs.length], presentation: HOMEWALL, savedAngle: 20 },
 ];
+/** The first and the second of them sent, where they were. */
+const SOME_SENT = THREE.map((saved, index) => ({ ...saved, isSent: index < 2 }));
 const SIXTY: SavedStoryClimb[] = Array.from({ length: 60 }, (_, index) => {
   const saved = THREE[index % THREE.length];
   return { ...saved, climb: { ...saved.climb, uuid: `${saved.climb.uuid}-${index}` } };
@@ -42,12 +44,16 @@ const SIXTY: SavedStoryClimb[] = Array.from({ length: 60 }, (_, index) => {
 
 function useRowDetail() {
   const { t } = useTranslation('playlists');
-  return ({ presentation, savedAngle }: SavedStoryClimb): string | undefined => {
+  return ({ presentation, savedAngle, isSent }: SavedStoryClimb): string | undefined => {
     const savedAt = t('library.smart.climbLater.savedAt', { angle: savedAngle });
+    const parts = isSent ? [t('library.smart.climbLater.sent')] : [];
     if (presentation !== HOMEWALL) {
-      return `Tension · ${savedAt}`;
+      parts.push('Tension');
     }
-    return savedAngle === presentation.board.angle ? undefined : savedAt;
+    if (presentation !== HOMEWALL || savedAngle !== presentation.board.angle) {
+      parts.push(savedAt);
+    }
+    return parts.length > 0 ? parts.join(' · ') : undefined;
   };
 }
 
@@ -77,31 +83,27 @@ function SavedRow({ saved }: { saved: SavedStoryClimb }) {
 
 type ClimbLaterStoryProps = StoryRenderControls & {
   saves?: readonly SavedStoryClimb[];
-  /** Saves of climbs sent since: Clear list still has them to take off. */
-  sentCount?: number;
   notOnPhoneCount?: number;
 };
 
 const NO_SAVES: readonly SavedStoryClimb[] = [];
 
-function ClimbLaterStory({
-  onReady,
-  onError,
-  saves = NO_SAVES,
-  sentCount = 0,
-  notOnPhoneCount = 0,
-}: ClimbLaterStoryProps) {
+function ClimbLaterStory({ onReady, onError, saves = NO_SAVES, notOnPhoneCount = 0 }: ClimbLaterStoryProps) {
   const { t } = useTranslation('playlists');
   const navigation = useNavigation();
   const preset = smartPlaylistByType('CLIMB_LATER');
   const { onDisplayed, onViewableItemsChanged } = useVisibleArtReadiness(assetId, onReady);
-  const emptyState = useClimbLaterEmptyState({ notOnPhoneCount, holdsSentClimbs: sentCount > 0 });
+  const emptyState = useClimbLaterEmptyState({ notOnPhoneCount });
   const setHeaderOptions = useCallback(
     (options: Record<string, unknown>) => navigation.setOptions(options),
     [navigation],
   );
-  const canClear = saves.length + sentCount + notOnPhoneCount > 0;
-  const actions = useCallback(() => (canClear ? <ClimbLaterListMenu onClear={noop} /> : null), [canClear]);
+  const canClear = saves.length + notOnPhoneCount > 0;
+  const hasSent = saves.some(({ isSent }) => isSent);
+  const actions = useCallback(
+    () => (canClear ? <ClimbLaterListMenu hasSent={hasSent} onClear={noop} /> : null),
+    [canClear, hasSent],
+  );
   const renderItem = useCallback(({ index }: { index: number }) => <SavedRow saved={saves[index]} />, [saves]);
   const bottomInset = useStoryBottomInset();
   return (
@@ -157,7 +159,7 @@ const stories: StoryModule = {
     },
     three: {
       ...page,
-      name: 'Three: your board, a mirrored climb on another board, and one saved at 20°',
+      name: 'Three: your board, another board, and one saved at 20°',
       readiness: 'explicit',
       render: (controls) => <ClimbLaterStory {...controls} saves={THREE} />,
     },
@@ -173,11 +175,11 @@ const stories: StoryModule = {
       readiness: 'layout',
       render: (controls) => <ClimbLaterStory {...controls} />,
     },
-    'empty-sent': {
+    sent: {
       ...page,
-      name: 'Every saved climb was sent: Clear list is still there',
-      readiness: 'layout',
-      render: (controls) => <ClimbLaterStory {...controls} sentCount={4} />,
+      name: 'Two of three sent: they stay where they were, and the menu can take them off',
+      readiness: 'explicit',
+      render: (controls) => <ClimbLaterStory {...controls} saves={SOME_SENT} />,
     },
     offline: {
       ...page,

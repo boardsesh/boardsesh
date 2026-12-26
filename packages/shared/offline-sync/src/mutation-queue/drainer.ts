@@ -298,13 +298,9 @@ export type MutationDeliveryEvent = {
   tableName: string;
   operation: string;
   idempotencyKey: string;
-  /** This one write. A key comes back when its first write was cancelled. */
-  mutationId?: number;
   /** Shared entity identity when several queued writes refer to one climb. */
   entityKey?: string;
   status: 'acknowledged' | 'dead_letter';
-  /** The error code, when `acknowledged` means refused and dropped (dropped-write.ts). */
-  refusedWith?: string;
 };
 
 export type MutationStatusListenerFailure = {
@@ -445,7 +441,6 @@ function deliveryOf(mutation: PendingMutation): Omit<MutationDeliveryEvent, 'sta
     tableName: mutation.table_name,
     operation: mutation.operation,
     idempotencyKey: mutation.idempotency_key,
-    mutationId: mutation.id,
     ...(mutation.entity_key != null ? { entityKey: mutation.entity_key } : {}),
   };
 }
@@ -795,12 +790,11 @@ export async function drainMutationQueue(
           if (isDroppedWrite(mutation, error)) {
             // Nothing is left to write and no retry can change that, so clear the
             // row as delivered.
-            const outcome = await runLocalWriteWithRetry(() => settleDroppedWrite(db, mutation, error));
+            await runLocalWriteWithRetry(() => settleDroppedWrite(db, mutation));
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
               ...deliveryOf(mutation),
               status: 'acknowledged',
-              ...outcome,
             });
             continue;
           }

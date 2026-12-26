@@ -26,7 +26,7 @@ const SHELF_ROWS = 3;
 const CANDIDATES = 20;
 
 export type ClimbLaterShelfRow = {
-  /** Mirrored and at the angle it opens at (`asSavedClimb`). */
+  /** At the angle it opens at (`asSavedClimb`). */
   climb: Climb;
   /** The climber's own board when the climb goes on it, else the climb's. */
   board: PlaylistRenderBoard;
@@ -37,7 +37,7 @@ export type ClimbLaterShelfRow = {
 export type ClimbLaterShelf = {
   /** At most three. None when the climbs are saved but neither the phone nor the server could name one. */
   rows: readonly ClimbLaterShelfRow[];
-  /** How many climbs the list holds. */
+  /** How many climbs the list holds, the sent ones included: See all opens on all of them. */
   total: number;
 };
 
@@ -76,9 +76,9 @@ type KeptClimbs = { viewerId: string; climbs: ReadonlyMap<string, Climb> };
 const NO_CLIMBS: ReadonlyMap<string, Climb> = new Map();
 
 /**
- * The three newest climbs on Climb later (#6002), for Home. Null when there is
- * nothing to draw: nothing saved, signed out, a server without the list, or a
- * first read still running.
+ * The three newest climbs on Climb later (#6002) that the climber has not sent,
+ * for Home. Null when there is nothing to draw: nothing saved or everything sent,
+ * signed out, a server without the list, or a first read still running.
  *
  * Which climbs are saved comes from the store every save button reads, so a send
  * or a removal takes a row off at once. Their names and holds come from this
@@ -91,7 +91,8 @@ const NO_CLIMBS: ReadonlyMap<string, Climb> = new Map();
 export function useClimbLaterShelf({ projectsShow }: { projectsShow: boolean }): ClimbLaterShelf | null {
   const saves = useClimbLaterSaves();
   const isSupported = useClimbLaterStatus() === 'ready';
-  const wanted = isSupported && saves.length > 0;
+  const unsent = useMemo(() => saves.filter((save) => !save.isSent), [saves]);
+  const wanted = isSupported && unsent.length > 0;
   const { userId: viewerId } = useStoredUserId(wanted);
   const projects = useShownProjects(wanted && projectsShow);
   const isFocused = useIsFocused();
@@ -107,10 +108,10 @@ export function useClimbLaterShelf({ projectsShow }: { projectsShow: boolean }):
       return NO_SAVES;
     }
     const inProjects = new Set(projects.map(({ latest }) => climbKey(latest.boardType, latest.climbUuid)));
-    return saves
+    return unsent
       .filter((save) => !inProjects.has(listedKey(save)) && !inProjects.has(climbKey(save.boardType, save.climbUuid)))
       .slice(0, CANDIDATES);
-  }, [wanted, saves, projects]);
+  }, [wanted, unsent, projects]);
   const canRead = candidates.length > 0 && !!viewerId && !activeBoard.isPending;
 
   const localReads = useOfflineDownloadsEnabled();
