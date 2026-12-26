@@ -341,6 +341,18 @@ such a row. What is still missing:
 The camera sign in the logbook and the **Beta videos** filter for climbs count beta links, not these
 videos.
 
+### Another log for a video
+
+**Change log** in the ⋯ menu of their own live video opens the same list without **New log** (`use-change-log.tsx`).
+`setClimbVideoLog` moves the video, and with it who can watch, the likes and the comments that show under it. When
+more people can see the picked log, or when we couldn't check, a dialog says so first. A saved attempt that this video
+was posted from moves along on this phone and keeps its `postId`.
+
+Deleting a log keeps its videos: the server puts them on another log. The phone asks how many there are
+(`videosOnLogs()`, 1.5 seconds at most) before it asks "Delete?". Only when the dialog said that the videos go too does
+`deleteTick` get `withVideos: true`, and only for the logs it counted videos on. Without a signal, or from an older
+server, the dialog says nothing about videos and none go. All ways to delete a log use `askToDeleteLogs()`.
+
 ### Likes on a video
 
 A like is a vote on the social entity `climb_video`, whose `entityId` is the id of the video in lower case.
@@ -520,21 +532,45 @@ posted video for its current status.
     down here, with **Pick another**.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
-  **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It
-  follows the server's rule: a climb that isn't public is for its owner, a private account is for
-  approved followers, and a spray wall is for whoever can see the wall. When we could not ask about
-  the account, the line doesn't say "everyone". The line under Post is about Reels, and says what On its
+  **Edit** opens [the editor](#the-editor) for the rest. The line under Post is about Reels, and says what On its
   way will say: both go by `reelObstacle()`. It is the last moment to hear that a video is too long,
   because after Post it can't be trimmed any more. Without Instagram, or before we know, there is no
   line. A session that ends takes this screen with it, and the picked video too.
-- **The board** is the first row under the edit controls (`use-board-to-post.tsx`). It starts with the board of
+- **The log** is the first row under the edit controls (`use-log-to-post.tsx`, #9295). A video is on one log of its
+  climber, and `logToPost()` in `lib/video-post/log-to-post.ts` picks it. The first of these that there is:
+  1. the log they came from. Every way in that starts at a log hands over its uuid (`logUuids`);
+  2. the log closest to when the video was filmed, within a day, a send before a try. `climbedAt` has no time zone,
+     so half a day apart can be the same evening;
+  3. for a video of the last day that no log is close to: **New log**;
+  4. the newest log at this angle and this way round, then of any, a send before a try, as the server does;
+  5. **New log**.
+
+  A tap opens **Which log?** with the climber's logs here. The climb then goes up at the angle and the way round of that
+  log, not of the board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits.", the video
+  goes up without a log, and the server finds it. A log that is still being saved has a name (`temp-…`) that only the
+  phone knows, so Post waits for that.
+- **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline too,
+  right before the video goes into the queue: at the time the video was filmed or else now, on the board of the board row,
+  and in the live session only when it was filmed during it on that board. One uuid per screen
+  (`SaveTickInput.uuid`), so two taps or another try never make a second log. After a crash between the two, rule 2
+  finds the log that was saved. When the log is refused nothing is posted and the screen says why. When the upload fails
+  later the log stays: they did climb it.
+- **Who can watch** is who can see the log: the two share one setting. The header and the line under the card say it
+  (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
+  goes along with the save itself, so the log never is open for a moment. An account that is private, a climb that isn't
+  public and a spray wall make it fewer people still. While nobody has told this phone who can see the log the screen
+  says "Whoever can see your log can watch", and never "everyone".
+- **An older server** doesn't know `tickUuid` or `ClimbVideo.logUuid`. The phone asks again without them, except for a
+  video on a log that is not for everyone (`isBoundToLog`): that one isn't posted there, because that server would show
+  it to all.
+- **The board** is under the log (`use-board-to-post.tsx`). It starts with the board of
   the log, when they came from **Add video** in the Logbook. Until the server names it, or when the log has
   none, the row asks **Which board?** and guesses nothing. Without a log it is the board of the live session, then
   the active one, and each only when its type and layout are the climb's. Location is never used. The second line
   says "Shows on your video" for a public board, or else what climbers see instead. That comes from the server, so without a signal
   the row says what it depends on. A tap opens the climber's boards that fit, and **Don't show a board**. The
-  row isn't there for a climber without a board that fits. The queue saves the uuid with the video, and a
-  record from before that has none.
+  row isn't there for a climber without a board that fits. The queue saves the uuids of the board and the log with the
+  video. A record from before has none, and is still sent. The version of a record stays 1, so an older app reads it too.
 - **On its way.** The queue owns the upload, so closing the screen stops nothing. A video that failed
   stays here with **Try again** and **Remove**. State changes are read out, percentages are not. After
   **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi, so the screen says to
@@ -1176,7 +1212,10 @@ The owner decides about the filter, the one that is missing, before step 6 of
    back too.
 7. Post from a log on a gym board, and check the board row before posting and the line under the name after. As
    another climber, check that a home wall shows only its type. Change the board from ⋯, then leave it out.
-8. As its owner, delete it and verify that playback files disappear from R2.
+8. Post from a log that only you can see: the header says "Only you can watch" before and after. Post a video of today
+   without a log: one new log is in the logbook, also after a double tap on Post. Put it on another log from ⋯, and
+   delete that log both with and without a signal.
+9. As its owner, delete it and verify that playback files disappear from R2.
 9. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
    As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
 10. Report the climber of another video: ⋯ › Report, under Report video. The video stays, stopped where it was, and

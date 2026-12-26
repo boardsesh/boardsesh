@@ -36,6 +36,15 @@ caller may read, which is also what the thread shows.
 The note on a log is the climber's own (`updateTick` with `comment`). A reply is a
 comment on the log. They are different rows and never merged.
 
+## Videos on a log
+
+A video is on one log of its climber, and both have one audience. How a video gets its log, and how it moves to
+another, is in [hosted-beta.md](../operations/hosted-beta.md#posting-a-video-from-a-climb).
+
+Deleting a log with videos asks first, and the question says how many go with it. The phone sends
+`deleteTick(withVideos: true)` only for a log that the question counted videos on. When the phone couldn't count them,
+the question doesn't mention videos and they stay, on another log of the climb.
+
 ## Shared sends
 
 Two climbers share a send when both logged a flash or send on the same climb of the
