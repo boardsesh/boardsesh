@@ -12,6 +12,10 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Your favorites are now Climb later: one list, one bookmark ([#9282](https://github.com/boardsesh/boardsesh/pull/9282))
+  Filter climbs and build workouts from your Climb later list
+  Liked Climbs now holds the climbs you gave five stars
+- Find more possible sends when the last move is hard to see. You still choose the result before saving. ([#9310](https://github.com/boardsesh/boardsesh/pull/9310))
 - Save a climb for later right in the climb player: the bookmark now sits where the heart was ([#9280](https://github.com/boardsesh/boardsesh/pull/9280))
   If you moved or hid the heart, the bookmark is in that spot, on or off as you left it
   Put on board is full width again
@@ -39,6 +43,8 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Videos from older sessions now find their climbs ([#9340](https://github.com/boardsesh/boardsesh/pull/9340))
+  See each climb's name, and whether you logged an attempt or a send, when you pick one
 - Find “Mis playlists” in the Spanish menu and “Editar playlist” when you edit your climbs. ([#9307](https://github.com/boardsesh/boardsesh/pull/9307))
 - A saved attempt always knows its video was posted, so your logbook doesn't count it twice ([#9329](https://github.com/boardsesh/boardsesh/pull/9329))
 - A saved attempt no longer stays "Posted" when signing out stopped its upload ([#9311](https://github.com/boardsesh/boardsesh/pull/9311))

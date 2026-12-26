@@ -1,6 +1,29 @@
 {
-  "generatedAt": "2026-12-26T21:37:26.574Z",
+  "generatedAt": "2026-12-26T22:59:52.725Z",
   "entries": [
+    {
+      "prNumber": 9282,
+      "category": "new",
+      "title": "Your favorites are now Climb later: one list, one bookmark",
+      "mergedAt": "2026-12-26T22:41:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9282",
+      "body": "Filter climbs and build workouts from your Climb later list\nLiked Climbs now holds the climbs you gave five stars"
+    },
+    {
+      "prNumber": 9340,
+      "category": "fixed",
+      "title": "Videos from older sessions now find their climbs",
+      "mergedAt": "2026-12-26T22:32:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9340",
+      "body": "See each climb's name, and whether you logged an attempt or a send, when you pick one"
+    },
+    {
+      "prNumber": 9310,
+      "category": "new",
+      "title": "Find more possible sends when the last move is hard to see. You still choose the result before saving.",
+      "mergedAt": "2026-12-26T21:58:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9310"
+    },
     {
       "prNumber": 9307,
       "category": "fixed",
@@ -12548,6 +12571,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-26T21:58:38Z",
+      "sha": "bda63d2ee662dd1a91676002329129d267593ad8",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "2ca4a60ddf00510ce17348b530e9b7f3dcf33ef0"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-26T13:24:49Z",
