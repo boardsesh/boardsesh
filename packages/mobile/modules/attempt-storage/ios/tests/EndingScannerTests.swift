@@ -75,6 +75,7 @@ import Vision
         try orientations()
         try reviewPasses()
         try AttemptTrimTests.run()
+        try IsolatedReplayTests.run()
         let unavailable = ["unavailable": 1.0]
         for code in [VNErrorCode.internalError, .invalidModel, .outOfMemory, .unsupportedRevision] {
             let error = NSError(domain: VNErrorDomain, code: code.rawValue,
@@ -85,6 +86,7 @@ import Vision
         for code in [VNErrorCode.invalidImage, .invalidFormat] {
             await check(NSError(domain: VNErrorDomain, code: code.rawValue), expected: [:])
         }
+        await check(PoseError.interruptedAfterPair, expected: ["unavailable": 1, "reviewOnlyInterrupted": 1])
         await check(PoseError.unreadableVideo, expected: [:])
         await check(AttemptFailure.permission, expected: [:])
         let hint = ["anchorMs": 4200.0, "rank": 0.8]

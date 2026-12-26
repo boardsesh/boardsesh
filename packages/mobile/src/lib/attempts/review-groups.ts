@@ -153,7 +153,9 @@ export type EndingPriority = 'possible' | 'check' | 'replay';
 
 export type Ending =
   | { loop: readonly [number, number]; priority: EndingPriority; needsConfirmation?: true; trim?: VideoTrim }
-  | { priority: 'check'; loop?: undefined; needsConfirmation?: undefined; trim?: undefined };
+  | { priority: 'check'; loop?: undefined; needsConfirmation?: true; trim?: undefined };
+
+const replayMs = 5_000;
 
 function suggestedTrim(
   { trimStartMs: startMs, trimEndMs, rank, unavailable }: EndingReading,
@@ -186,6 +188,23 @@ function suggestedTrim(
 }
 
 export function reviewEnding(reading: EndingReading, durationMs: number): Ending | null {
+  if ('reviewOnlyStartMs' in reading || 'reviewOnlyInterrupted' in reading) {
+    // Native checked exactly this interval. Moving the start could bring the
+    // ambiguous frame back into view. An interruption still needs a tap.
+    const startMs = reading.reviewOnlyStartMs;
+    const manual = { priority: 'check', needsConfirmation: true } as const;
+    if (
+      Object.keys(reading).length !== 1 ||
+      !Number.isSafeInteger(durationMs) ||
+      startMs === undefined ||
+      !Number.isSafeInteger(startMs) ||
+      startMs < 0 ||
+      durationMs - startMs < replayMs - 1
+    ) {
+      return manual;
+    }
+    return { ...manual, loop: [startMs / 1000, Math.min(durationMs, startMs + replayMs) / 1000] };
+  }
   const { anchorMs, rank, mirrorSupport } = reading;
   if (
     !Number.isSafeInteger(durationMs) ||
@@ -197,9 +216,9 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   ) {
     return null;
   }
-  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
+  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - replayMs));
   const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
-  const loop = [start / 1000, Math.min(durationMs, start + 5000) / 1000] as const;
+  const loop = [start / 1000, Math.min(durationMs, start + replayMs) / 1000] as const;
   const trim = suggestedTrim(reading, anchorMs, durationMs);
   if (score >= 0.5 && score < 0.8 && mirrorSupport === 1) {
     return { loop, trim, priority: 'possible', needsConfirmation: true };
@@ -228,6 +247,11 @@ export function reconcileEndings(
       // A second view helps order private review. Even a matching log still needs a tap.
       if (hint?.needsConfirmation) {
         defaults.delete(id);
+        // Keep a review-only loop intact even when the log says send.
+        if (hint.priority === 'check') {
+          hints.set(id, hint);
+          continue;
+        }
       }
       if (proposal?.source === 'log' && (proposal.outcome === 'send') !== likelySend) {
         defaults.delete(id);

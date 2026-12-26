@@ -125,7 +125,11 @@ export function useEndingScan(
         if (!waiting.current.has(clip.id)) {
           continue;
         }
-        let hint: Ending | null = null;
+        // A second person seen before an interruption still rules out automatic
+        // answers and trims. Only an explicitly checked interval can add a loop.
+        const previous = found.get(clip.id);
+        const reviewOnly = previous?.priority === 'check' && previous.needsConfirmation;
+        let hint: Ending | null = reviewOnly ? previous : null;
         // Check the archive row and size again just before reading its local bytes.
         if (archive.uri(clip.id)) {
           try {
@@ -134,7 +138,9 @@ export function useEndingScan(
             controller.signal.addEventListener('abort', cancel, { once: true });
             try {
               const raw = await attemptStorage.reviewEnding(token, archive.key, clip.id);
-              hint = reviewEnding(raw, clip.durationMs);
+              if (!reviewOnly || 'reviewOnlyStartMs' in raw) {
+                hint = reviewEnding(raw, clip.durationMs);
+              }
               if (raw.unavailable === 1) {
                 if (current()) {
                   if (hint?.priority === 'check') {
@@ -152,7 +158,7 @@ export function useEndingScan(
           }
         }
         if (current()) {
-          // Replace any provisional hint, including when a retry found no usable replay.
+          // Clear an ordinary provisional replay if the retry found none.
           if (hint) {
             found.set(clip.id, hint);
           } else {

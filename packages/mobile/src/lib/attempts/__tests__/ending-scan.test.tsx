@@ -50,6 +50,123 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('private ending scans', () => {
+  it('keeps a review-only loop at its exact start even when Photos rounds the end down', () => {
+    expect(reviewEnding({ reviewOnlyStartMs: 0 }, 5_000)).toEqual({
+      priority: 'check',
+      needsConfirmation: true,
+      loop: [0, 5],
+    });
+    expect(reviewEnding({ reviewOnlyStartMs: 15_001 }, 20_000)?.loop).toEqual([15.001, 20]);
+  });
+
+  it('withholds the loop and automatic answers for invalid or mixed review-only readings', () => {
+    const ranked = { anchorMs: 9_000, rank: 0.91, trimStartMs: 4_000, trimEndMs: 12_000 };
+    for (const reading of [
+      { reviewOnlyStartMs: -1 },
+      { reviewOnlyStartMs: 10.5 },
+      { reviewOnlyStartMs: Number.NaN },
+      { reviewOnlyStartMs: 15_002 },
+      { reviewOnlyStartMs: 8_000, ...ranked },
+      { reviewOnlyStartMs: 8_000, mirrorSupport: 1 as const },
+      { reviewOnlyStartMs: 8_000, unavailable: 1 as const },
+      { reviewOnlyStartMs: 8_000, unexpected: 1 },
+    ]) {
+      expect(reviewEnding(reading, 20_000)).toEqual({ priority: 'check', needsConfirmation: true });
+    }
+    expect(reviewEnding({ reviewOnlyStartMs: 0 }, 4_998)?.loop).toBeUndefined();
+    expect(reviewEnding({ reviewOnlyStartMs: 0 }, Number.NaN)?.loop).toBeUndefined();
+  });
+
+  it('keeps recovered replays out of sends, trims and both kinds of log defaults', async () => {
+    const clips = [clip('send'), clip('try'), clip('unlinked')];
+    native.reviewEnding.mockResolvedValue({ reviewOnlyStartMs: 7_250 });
+    const logs = new Map([
+      ['send', { source: 'log', outcome: 'send' } as const],
+      ['try', { source: 'log', outcome: 'try' } as const],
+    ]);
+    const { result, rerender } = renderHook(
+      (linked: boolean) => useEndingScan(archive, clips, true, linked ? logs : undefined),
+      { initialProps: true },
+    );
+    expect(result.current?.defaults).toEqual(logs);
+    await act(async () => result.current?.start());
+    for (const linked of [true, false, true]) {
+      rerender(linked);
+      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.likely).toEqual([]);
+      expect(result.current?.uncertain).toEqual(clips[0]);
+      expect(result.current?.trims).toBeUndefined();
+      for (const { id } of clips) {
+        expect(result.current?.hints.get(id)).toEqual({
+          priority: 'check',
+          loop: [7.25, 12.25],
+          needsConfirmation: true,
+        });
+      }
+    }
+  });
+
+  it.each(['send', 'try'] as const)(
+    'withholds a logged %s during interrupted review and after retry',
+    async (outcome) => {
+      const clips = [clip('a')];
+      const logs = new Map([['a', { source: 'log', outcome } as const]]);
+      native.reviewEnding
+        .mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 })
+        .mockResolvedValueOnce({ reviewOnlyStartMs: 10_125 });
+      const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
+      expect(result.current?.defaults).toEqual(logs);
+      await act(async () => result.current?.start());
+      expect(result.current).toMatchObject({ checked: 0, interrupted: true, likely: [], trims: undefined });
+      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.hints.get('a')).toEqual({ priority: 'check', needsConfirmation: true });
+      await act(async () => result.current?.start());
+      expect(result.current).toMatchObject({ checked: 1, interrupted: false, likely: [], trims: undefined });
+      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.hints.get('a')).toEqual({
+        priority: 'check',
+        needsConfirmation: true,
+        loop: [10.125, 15.125],
+      });
+    },
+  );
+
+  it.each(['empty', 'error', 'missing', 'ranked', 'mirrored'])(
+    'keeps an interrupted bystander check manual through further interruptions and retries (%s)',
+    async (retry) => {
+      const clips = [clip('a')];
+      const logs = new Map([['a', { source: 'log', outcome: 'try' } as const]]);
+      const uri = vi.fn<() => string | null>(() => 'file:///movie.mp4');
+      const owner = { current, key: 'owner', uri } as unknown as Archive;
+      const ranked = { anchorMs: 9_000, rank: 0.95, trimStartMs: 4_000, trimEndMs: 12_000 };
+      native.reviewEnding
+        .mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 })
+        .mockResolvedValueOnce({ anchorMs: 7_000, rank: 0.65, unavailable: 1 })
+        .mockResolvedValueOnce({ unavailable: 1 });
+      const { result } = renderHook(() => useEndingScan(owner, clips, true, logs));
+      const manual = { priority: 'check', needsConfirmation: true };
+      for (let pass = 0; pass < 3; pass++) {
+        await act(async () => result.current?.start());
+        expect(result.current).toMatchObject({ interrupted: true, checked: 0 });
+        expect(result.current?.hints.get('a')).toEqual(manual);
+        expect(result.current?.defaults.size).toBe(0);
+      }
+      if (retry === 'error') {
+        native.reviewEnding.mockRejectedValueOnce(new Error('unreadable'));
+      } else if (retry === 'missing') {
+        uri.mockReturnValue(null);
+      } else if (retry === 'mirrored') {
+        native.reviewEnding.mockResolvedValueOnce({ ...ranked, rank: 0.65, mirrorSupport: 1 });
+      } else {
+        native.reviewEnding.mockResolvedValueOnce(retry === 'ranked' ? ranked : {});
+      }
+      await act(async () => result.current?.start());
+      expect(result.current).toMatchObject({ interrupted: false, checked: 1, likely: [], trims: undefined });
+      expect(result.current?.hints.get('a')).toEqual(manual);
+      expect(result.current?.defaults.size).toBe(0);
+    },
+  );
+
   it('accepts a bounded interval around the release without changing the ending or priority', () => {
     const reading = { anchorMs: 9_000, rank: 0.91, trimStartMs: 4_000, trimEndMs: 12_000 };
     expect(reviewEnding(reading, 20_000)).toEqual({

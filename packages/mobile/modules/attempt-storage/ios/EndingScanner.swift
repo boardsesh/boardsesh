@@ -33,6 +33,8 @@ final class EndingScanner: @unchecked Sendable {
             return try await task.value
         } catch is CancellationError {
             return ["unavailable": 1]
+        } catch PoseError.interruptedAfterPair {
+            return ["unavailable": 1, "reviewOnlyInterrupted": 1]
         } catch {
             return AttemptEnding.visionInterrupted(error) ? ["unavailable": 1] : [:]
         }

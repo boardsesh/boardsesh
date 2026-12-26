@@ -85,9 +85,10 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const reading: ReadClip | undefined = ordered[index];
   const selectedTrims = endings?.trims?.selected;
   const preview = reading && selectedTrims?.get(reading.clip.id);
-  const endingLoop = preview
-    ? ([preview.startMs / 1000, preview.endMs / 1000] as const)
-    : reading && endings?.hints.get(reading.clip.id)?.loop;
+  const ending = reading && endings?.hints.get(reading.clip.id);
+  const endingLoop = preview ? ([preview.startMs / 1000, preview.endMs / 1000] as const) : ending?.loop;
+  // A remembered time from before the scan can be outside a review-only loop.
+  const restartLoop = !!preview || (ending?.priority === 'check' && ending.needsConfirmation && !!ending.loop);
   const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
   // More videos can land while the only one is open. Then there is a list to go back to.
   const isAlone = place.screen === 'play' && !!place.isAlone && ordered.length === 1;
@@ -328,7 +329,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       [go, place],
     ),
     endingLoop,
-    initialTime: reading && !preview ? (times.current.get(reading.clip.id) ?? 0) : 0,
+    initialTime: reading && !restartLoop ? (times.current.get(reading.clip.id) ?? 0) : 0,
     remember: (seconds: number) => {
       if (reading) {
         times.current.set(reading.clip.id, seconds);
