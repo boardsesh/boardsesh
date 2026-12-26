@@ -222,19 +222,15 @@ describe('useNotificationNavigation owner comment rows', () => {
     { type: 'comment_on_playlist', threadEntityType: 'playlist_climb', threadEntityId: 'playlist-1:climb-1' },
     { type: 'comment_on_board', threadEntityType: 'board', threadEntityId: 'board-1' },
     { type: 'comment_on_gym', threadEntityType: 'gym', threadEntityId: 'gym-1' },
-  ] as const)('opens the $threadEntityType thread for $type', ({ type, threadEntityType, threadEntityId }) => {
-    const notification = makeNotification({
-      type,
-      entityType: threadEntityType,
-      entityId: threadEntityId,
-      threadEntityType,
-      threadEntityId,
-      proposalUuid: null,
-      proposalType: null,
-    });
+    { type: 'comment_on_tick', threadEntityType: 'tick', threadEntityId: 'log-1', isOwnLog: true },
+    { type: 'vote_on_tick', threadEntityType: 'tick', threadEntityId: 'log-1', isOwnLog: true },
+    { type: 'comment_reply', threadEntityType: 'tick', threadEntityId: 'log-1' },
+  ] as const)('opens the $threadEntityType thread for $type', ({ type, isOwnLog = false, ...thread }) => {
+    const { threadEntityType: entityType, threadEntityId: entityId } = thread;
+    const notification = makeNotification({ type, entityType, entityId, ...thread, proposalUuid: null });
     tap(notification);
     expect(markGroupMutate).toHaveBeenCalledWith(notification);
-    expect(openCommentThread).toHaveBeenCalledWith(threadEntityType, threadEntityId);
+    expect(openCommentThread).toHaveBeenCalledWith(entityType, entityId, isOwnLog);
     expect(routerMock.push).not.toHaveBeenCalled();
     expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
   });

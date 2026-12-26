@@ -405,6 +405,7 @@
     "profile": "Perfil de {{name}}",
     "deleteTitle": "¿Eliminar este vídeo?",
     "deleteBody": "Se quita de {{climb}} para todo el mundo. Tu reel y tu original se quedan.",
+    "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "takenDown": "Este vídeo se ha retirado.",
     "takenDownBody": "Tu reel y tu original se quedan.",
     "stop": "Dejar de publicar",
@@ -428,7 +429,6 @@
     "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal.",
     "untilLog": "Solo tú hasta que esté en un registro",
     "logRefused": "Solo tú: tu registro no se ha guardado",
-    "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "stopBodyLog": "No saldrá en {{climb}}. Tu registro y el vídeo de tus fotos se quedan."
   },
   "place": {

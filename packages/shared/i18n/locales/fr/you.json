@@ -152,6 +152,7 @@
       "chooser": {
         "editTitle": "Quelle entrée modifier ?",
         "deleteTitle": "Quelle entrée supprimer ?",
+        "commentsTitle": "Les commentaires de quelle entrée ?",
         "deleteAll": "Tout supprimer ({{count}})"
       },
       "boardLabel": "Board",
@@ -295,6 +296,8 @@
         "tickTimeHint": "L'en-tête de la séance indique déjà quand tu as commencé et fini.",
         "videos": "Vidéos",
         "videosHint": "Une petite image sur chaque bloc qui a des vidéos. Touche-la pour regarder.",
+        "social": "J'aime et commentaires",
+        "socialHint": "Combien chaque bloc en a. Appuie longuement sur un bloc pour les lire.",
         "restoreDefaults": "Rétablir les réglages par défaut"
       },
       "deleteVideos_one": "Sa vidéo disparaît de {{climb}} pour tout le monde. Pour la garder, change-la d’abord d’entrée.",

@@ -46,6 +46,7 @@ import {
   useLogbookDeleteActions,
   usePendingLogbookDeletes,
 } from '../logbook-delete-provider';
+import { videoLogs } from '../../lib/climb-videos/video-logs';
 let actions: ReturnType<typeof useLogbookDeleteActions>;
 let hidden: ReadonlySet<string>;
 function Route() {
@@ -110,6 +111,29 @@ describe('persistent logbook delete Undo', () => {
     await act(() => vi.advanceTimersByTimeAsync(LOGBOOK_DELETE_UNDO_MS));
     expect(state.mutation.mock.calls).toEqual([[{ uuid: 'filmed', withVideos: true }], ['plain']]);
     expect(state.refreshed).toHaveBeenCalledWith('the client');
+  });
+
+  it('lets go of the videos on a log once the delete lands, and only then', async () => {
+    const onLogs = () => ['one', 'two'].map(videoLogs.logOf);
+    videoLogs.learn([
+      { id: 'one', state: 'READY', logUuid: 'tick' },
+      { id: 'two', state: 'READY', logUuid: 'kept' },
+    ]);
+    state.mutation.mockImplementation((uuid: string) =>
+      uuid === 'kept' ? Promise.reject(new Error('offline')) : Promise.resolve(true),
+    );
+    render(
+      <LogbookDeleteProvider>
+        <Route />
+      </LogbookDeleteProvider>,
+    );
+    act(() => {
+      actions.scheduleDelete({ originScope: 'account:board', uuids: ['tick', 'kept'], method: 'swipe' });
+    });
+    expect(onLogs()).toEqual(['tick', 'kept']);
+    await act(() => vi.advanceTimersByTimeAsync(LOGBOOK_DELETE_UNDO_MS));
+    expect(onLogs()).toEqual([undefined, 'kept']);
+    videoLogs.clear();
   });
 
   it('hides the entry and Undo cancels before any irreversible request', async () => {

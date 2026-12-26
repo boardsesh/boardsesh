@@ -23,9 +23,11 @@ import {
   type ClimbVideoUpload as SchemaClimbVideoUpload,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { postFates } from '../climb-videos/post-fates';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
+import { videoLogs } from '../climb-videos/video-logs';
 import { getHttpClient } from '../graphql/client';
 import { askForVideos } from './ask-for-videos';
 import type { ServerAnswer } from './server-answer';
@@ -49,7 +51,7 @@ export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, '
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
-  /** The log it is on. Only asked for with the videos of a climb and of a log; null when the viewer may not know. */
+  /** The log it is on. Null when the viewer may not know, and missing from an older server. */
   logUuid?: string | null;
 };
 export type ClimbVideoClimber = ClimbVideo['climber'];
@@ -85,11 +87,25 @@ export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbV
   return answer.postClimbVideo;
 }
 
+/** Which log a video is on decides where its likes and comments are kept, so this goes before those. */
+const learnLogs = (rows: readonly ClimbVideo[]) => {
+  for (const { videoId, logUuid } of videoLogs.learn(rows)) {
+    videoLikes.join(videoId, logUuid);
+    videoCommentCounts.join(videoId, logUuid);
+  }
+};
+
 /** Tells what is on screen what a list says about it: the counts, and what became of the climber's own videos. */
 export function listening() {
   const likesAskedAt = videoLikes.now();
   const commentsAskedAt = videoCommentCounts.now();
+  const account = captureAuthCredentialGeneration();
   return (rows: readonly ClimbVideo[]) => {
+    if (!isAuthCredentialGenerationCurrent(account)) {
+      // It was for whoever was signed in then. The next climber may not know any of it.
+      return rows;
+    }
+    learnLogs(rows);
     videoLikes.hear(rows, likesAskedAt);
     videoCommentCounts.hear(rows, commentsAskedAt);
     postFates.hear(rows);
@@ -136,16 +152,18 @@ export async function climbVideoFeed(
   first?: number,
 ): Promise<ClimbVideoFeed> {
   const askedAt = videoLikes.now();
-  const answer = await askForVideos<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
+  const account = captureAuthCredentialGeneration();
+  const { climbVideoFeed: feed } = await askForVideos<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
     ...board,
     first,
     after,
   });
-  videoLikes.hear(
-    answer.climbVideoFeed.items.map(({ video }) => video),
-    askedAt,
-  );
-  return answer.climbVideoFeed;
+  if (isAuthCredentialGenerationCurrent(account)) {
+    const rows = feed.items.map(({ video }) => video);
+    learnLogs(rows);
+    videoLikes.hear(rows, askedAt);
+  }
+  return feed;
 }
 
 /** Every reason why this one can't be watched gives the same error. */

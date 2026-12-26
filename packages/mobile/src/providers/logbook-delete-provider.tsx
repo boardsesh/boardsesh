@@ -16,6 +16,7 @@ import { hapticSuccess } from '../lib/haptics';
 import { forgetWorkoutRunTick } from '../lib/workout-run-store';
 import { forgetEndedWorkoutTick } from '../lib/ended-workout-store';
 import { nowMs } from '../lib/clock';
+import { videoLogs } from '../lib/climb-videos/video-logs';
 import { TabBarHideFollower } from '../components/navigation/TabBarHideFollower';
 
 export const LOGBOOK_DELETE_UNDO_MS = 8000;
@@ -120,6 +121,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
                   // the phone's tallies and "still saving" stop counting it.
                   forgetWorkoutRunTick(task.uuid);
                   forgetEndedWorkoutTick(task.uuid, nowMs());
+                  videoLogs.forgetLog(task.uuid);
                   // Its videos are gone too, or on another log now.
                   refreshVideoLists(queryClient);
                   // UI callbacks belong to the originating scope; the provider's mutation

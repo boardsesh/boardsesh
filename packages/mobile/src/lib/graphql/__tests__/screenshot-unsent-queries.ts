@@ -197,8 +197,6 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'HoldHeatmap',
   'HoldOutlines',
   'IncomingFollowRequests',
-  // The videos on logs: behind the same flag as videos on climbs.
-  'LogExtras',
   'LogVideoCounts', // Asked when somebody taps Delete on a log, which no capture flow does.
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',

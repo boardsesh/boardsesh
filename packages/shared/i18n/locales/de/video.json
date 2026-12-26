@@ -405,6 +405,7 @@
     "profile": "Profil von {{name}}",
     "deleteTitle": "Dieses Video löschen?",
     "deleteBody": "Es ist dann bei {{climb}} für alle weg. Dein Reel und dein Original bleiben.",
+    "deleteBodyLog": "Es ist dann bei {{climb}} für alle weg. Dein Eintrag bleibt, mit seinen Likes und Kommentaren. Dein Reel und dein Original bleiben.",
     "takenDown": "Dieses Video wurde entfernt.",
     "takenDownBody": "Dein Reel und dein Original bleiben.",
     "stop": "Posten abbrechen",
@@ -428,7 +429,6 @@
     "likeOffline": "Du bist offline. Zum Liken brauchst du Empfang.",
     "untilLog": "Nur du, bis es zu einem Eintrag gehört",
     "logRefused": "Nur du: Dein Eintrag wurde nicht gespeichert",
-    "deleteBodyLog": "Es ist dann bei {{climb}} für alle weg. Dein Eintrag bleibt, mit seinen Likes und Kommentaren. Dein Reel und dein Original bleiben.",
     "stopBodyLog": "Es kommt nicht zu {{climb}}. Dein Eintrag und das Video in deinen Fotos bleiben."
   },
   "place": {

@@ -89,6 +89,11 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { gymPicks: [] } },
     reason: 'the recorded gyms predate staff picks and Climbs hides the New here? shelf when empty',
   },
+  LogExtras: {
+    response: { data: { logExtras: [] } },
+    reason:
+      'the likes, comments and videos of a Logbook row are newer than the recorded set, and a row hides them without',
+  },
   GetNewBenchmarksForMe: {
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',

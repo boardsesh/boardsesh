@@ -405,6 +405,7 @@
     "profile": "{{name}}’s profile",
     "deleteTitle": "Delete this video?",
     "deleteBody": "It comes off {{climb}} for everyone. Your reel and your original stay.",
+    "deleteBodyLog": "It comes off {{climb}} for everyone. Your log stays, with its likes and comments. Your reel and your original stay.",
     "takenDown": "This video was taken down.",
     "takenDownBody": "Your reel and your original stay.",
     "stop": "Stop posting",
@@ -428,7 +429,6 @@
     "likeOffline": "You’re offline. A like needs signal.",
     "untilLog": "Only you until it’s on a log",
     "logRefused": "Only you: your log didn’t save",
-    "deleteBodyLog": "It comes off {{climb}} for everyone. Your log stays, with its likes and comments. Your reel and your original stay.",
     "stopBodyLog": "It won’t go on {{climb}}. Your log and the one in your photos stay."
   },
   "place": {

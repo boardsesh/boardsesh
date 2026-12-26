@@ -17,12 +17,15 @@ export function StoryLogbookSessionRow({
   groupTries,
   bookmark,
   videos,
+  social = null,
 }: {
   ascent: AscentFeedItem;
   groupTries?: number;
   bookmark?: ReactNode;
   /** The videos on this log. */
   videos?: LogVideos;
+  /** "2 likes · 1 comment". */
+  social?: string | null;
 }) {
   const { t } = useTranslation('you');
   const climb = useMemo(
@@ -44,7 +47,13 @@ export function StoryLogbookSessionRow({
     <SessionHistoryRowView
       status={ascent.status}
       wrap={wrap}
-      fallback={{ title: ascent.climbName, subtitle: detailParts.join(' · '), gradeLabel: null, gradeColor: undefined }}
+      fallback={{
+        title: ascent.climbName,
+        subtitle: detailParts.join(' · '),
+        social,
+        gradeLabel: null,
+        gradeColor: undefined,
+      }}
       climbContent={
         climb && boardConfig
           ? renderStoryClimbContent({
@@ -55,6 +64,7 @@ export function StoryLogbookSessionRow({
               setIds: boardConfig.setIds.join(','),
               angle: ascent.angle,
               subtitleDetailParts: [`${ascent.angle}°`, ...detailParts],
+              subtitleWhole: social,
               showAscentStatus: false,
             })
           : undefined

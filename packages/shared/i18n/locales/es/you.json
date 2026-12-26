@@ -152,6 +152,7 @@
       "chooser": {
         "editTitle": "¿Qué registro quieres editar?",
         "deleteTitle": "¿Qué registro quieres eliminar?",
+        "commentsTitle": "¿Los comentarios de qué registro?",
         "deleteAll": "Eliminar los {{count}}"
       },
       "boardLabel": "Plafón",
@@ -295,6 +296,8 @@
         "tickTimeHint": "La cabecera de la sesión ya muestra cuándo empezaste y terminaste.",
         "videos": "Vídeos",
         "videosHint": "Una imagen pequeña en cada bloque que tiene vídeos. Tócala para verlos.",
+        "social": "Me gusta y comentarios",
+        "socialHint": "Cuántos tiene cada bloque. Mantén pulsado un bloque para leerlos.",
         "restoreDefaults": "Restablecer"
       },
       "deleteVideos_one": "Su vídeo se quita de {{climb}} para todo el mundo. Para conservarlo, cámbialo antes de registro.",

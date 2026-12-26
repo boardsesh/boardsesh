@@ -7,7 +7,6 @@ import {
   type TextInputInstance,
   type ViewInstance,
 } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import type { Comment } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
@@ -16,8 +15,10 @@ import type { CommentDraftStore } from '../../lib/comments/comment-draft';
 import type { CommentedOn } from '../../lib/comments/comment-requests';
 import { withTime } from '../../lib/comments/comment-times';
 import { hapticLight } from '../../lib/haptics';
-import { useCommentActions, type CountBy } from '../comments/use-comment-actions';
+import { parentFor, useReplyingTo } from '../comments/ReplyingTo';
+import { useCommentActions } from '../comments/use-comment-actions';
 import { useCommentTroubleWords } from '../comments/use-comment-trouble-words';
+import type { CountBy } from '../comments/use-count-comments';
 import type { useWriteComment } from '../comments/use-write-comment';
 import { useKeyboardOverlap } from '../gym-directory/panel-keyboard';
 import { formatClock } from '../video-compare/format-clock';
@@ -44,9 +45,6 @@ type CommentsPanelProps = {
   onClosed: () => void;
 };
 
-/** One level deep: an answer to a reply goes under the comment that one answers. */
-const parentFor = (comment: Comment) => comment.parentCommentUuid ?? comment.uuid;
-
 /** Everything about the comments on one video, while they are open. */
 export function CommentsPanel({
   stage,
@@ -59,7 +57,6 @@ export function CommentsPanel({
   onOpenProfile,
   onClosed,
 }: CommentsPanelProps) {
-  const { t } = useTranslation('common');
   const { layout, shown, playback } = stage;
   const { userId: viewerId } = useStoredUserId(true);
   const keyboard = useKeyboardOverlap();
@@ -144,7 +141,7 @@ export function CommentsPanel({
   const row = useMemo(
     () => ({
       viewerId,
-      hasTheVideo: video.isMine,
+      owns: video.isMine ? ('video' as const) : null,
       videoSeconds,
       onGoTo: showAt,
       onReply: reply,
@@ -153,8 +150,7 @@ export function CommentsPanel({
     }),
     [viewerId, video.isMine, videoSeconds, showAt, reply, act, onOpenProfile],
   );
-  const replyName = replyTo?.userDisplayName?.trim();
-  const answers = replyName ? t('comment.replyingTo', { name: replyName }) : t('comment.replyingToUnknown');
+  const replyingTo = useReplyingTo(replyTo);
   return (
     <>
       <CommentsPanelView
@@ -176,7 +172,7 @@ export function CommentsPanel({
         composer={{
           ref: input,
           draft: body,
-          replyingTo: replyTo ? answers : null,
+          replyingTo,
           time: stands,
           trouble: troubleWords,
           isSending,

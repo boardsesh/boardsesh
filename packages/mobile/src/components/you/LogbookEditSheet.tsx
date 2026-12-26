@@ -43,6 +43,7 @@ import {
   MAXIMUM_CLIMBED_AT_REFRESH_MS,
 } from '../logbook/climbed-at';
 import { useGrades } from '../../lib/graphql/hooks';
+import { videoLogs } from '../../lib/climb-videos/video-logs';
 import { isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { hapticSuccess, hapticError } from '../../lib/haptics';
@@ -296,6 +297,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
       onSuccess: () => {
         refreshVideoLists(queryClient);
         track(SHARED_EVENTS.LogbookEntryDeleted, { method: 'sheet' });
+        videoLogs.forgetLog(ascent.uuid);
         sheetRef.current?.close();
       },
       onError: () => {

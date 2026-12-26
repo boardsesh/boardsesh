@@ -405,6 +405,7 @@
     "profile": "Profil de {{name}}",
     "deleteTitle": "Supprimer cette vidéo ?",
     "deleteBody": "Elle disparaît de {{climb}} pour tout le monde. Ton reel et ton original restent.",
+    "deleteBodyLog": "Elle disparaît de {{climb}} pour tout le monde. Ton entrée reste, avec ses j'aime et ses commentaires. Ton reel et ton original restent.",
     "takenDown": "Cette vidéo a été retirée.",
     "takenDownBody": "Ton reel et ton original restent.",
     "stop": "Arrêter la publication",
@@ -428,7 +429,6 @@
     "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo.",
     "untilLog": "Toi seulement, tant qu’elle n’est pas sur une entrée",
     "logRefused": "Toi seulement : ton entrée n’a pas été enregistrée",
-    "deleteBodyLog": "Elle disparaît de {{climb}} pour tout le monde. Ton entrée reste, avec ses likes et ses commentaires. Ton reel et ton original restent.",
     "stopBodyLog": "Elle n’ira pas sur {{climb}}. Ton entrée et la vidéo de tes photos restent."
   },
   "place": {

@@ -405,6 +405,7 @@
     "profile": "{{name}} 的个人主页",
     "deleteTitle": "删除这段视频？",
     "deleteBody": "所有人都不会再在 {{climb}} 看到它。你的短视频和原视频会保留。",
+    "deleteBodyLog": "所有人都不会再在 {{climb}} 看到它。你的记录会保留，点赞和评论也会保留。你的短视频和原视频也会保留。",
     "takenDown": "这段视频已被移除。",
     "takenDownBody": "你的短视频和原视频会保留。",
     "stop": "停止发布",
@@ -428,7 +429,6 @@
     "likeOffline": "你已离线。点赞需要网络。",
     "untilLog": "放到某条记录上之前仅自己可看",
     "logRefused": "仅自己可看：记录没有保存成功",
-    "deleteBodyLog": "所有人都不会再在 {{climb}} 看到它。你的记录会保留，点赞和评论也会保留。你的短视频和原视频会保留。",
     "stopBodyLog": "它不会出现在 {{climb}} 上。你的记录和照片中的那段会保留。"
   },
   "place": {

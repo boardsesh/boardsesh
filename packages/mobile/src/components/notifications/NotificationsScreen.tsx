@@ -63,7 +63,7 @@ const getItemType = (group: GroupedNotification) => {
 };
 
 /** The thread a tapped comment/vote row opens; null while the sheet is closed. */
-type CommentThread = { entityType: SocialEntityType; entityId: string };
+type CommentThread = { entityType: SocialEntityType; entityId: string; isOwnLog: boolean };
 
 /**
  * The notifications list — one screen component shared by the Home and Profile
@@ -121,8 +121,8 @@ export default function NotificationsScreen() {
   // `renderItem` and re-render every memoized row.
   const commentSheetRef = useRef<BottomSheet | null>(null);
   const [commentThread, setCommentThread] = useState<CommentThread | null>(null);
-  const openCommentThread = useCallback<OpenCommentThread>((entityType, entityId) => {
-    setCommentThread({ entityType, entityId });
+  const openCommentThread = useCallback<OpenCommentThread>((entityType, entityId, isOwnLog) => {
+    setCommentThread({ entityType, entityId, isOwnLog });
     commentSheetRef.current?.snapToIndex(0);
   }, []);
   const closeCommentThread = useCallback(() => setCommentThread(null), []);
@@ -276,6 +276,7 @@ export default function NotificationsScreen() {
         sheetRef={commentSheetRef}
         entityId={commentThread?.entityId ?? null}
         entityType={commentThread?.entityType}
+        isOwnLog={commentThread?.isOwnLog}
         onClose={closeCommentThread}
       />
     </View>

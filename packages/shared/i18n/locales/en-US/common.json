@@ -1323,6 +1323,7 @@
       "words": "This can’t be posted. Change the words and try again.",
       "off": "Comments on videos are off right now.",
       "stopped": "You can’t comment on videos right now.",
+      "stoppedLog": "You can’t comment on this log right now.",
       "gone": "You can’t comment on this any more.",
       "parentGone": "That comment is gone, so you can’t reply to it."
     },
@@ -1344,6 +1345,7 @@
     },
     "remove": {
       "action": "Remove from your video",
+      "actionLog": "Remove from your log",
       "title": "Remove this comment?",
       "body": "It goes for everyone. {{name}} isn’t told.",
       "bodyWithReplies": "It goes for everyone. The replies stay. {{name}} isn’t told.",

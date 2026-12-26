@@ -1,9 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
 import { GraphQLError } from 'graphql';
 import * as dbSchema from '@boardsesh/db/schema';
 import { isDirectAuroraTwin, isRealAuroraPullRow, notAuroraTwinDuplicate } from '@boardsesh/db/queries';
-import type { db } from '../../../db/client';
+import { db } from '../../../db/client';
 import { lockTicksForLiveMutation } from './tick-mutation-concurrency';
 
 const auroraMutationTwin = aliasedTable(dbSchema.boardseshTicks, 'aurora_mutation_twin');
@@ -107,10 +107,33 @@ export async function selectTickMutationGroupSnapshot(
   );
 }
 
-function tickMutationGroup(
-  targetTick: dbSchema.BoardseshTick,
-  directTwins: dbSchema.BoardseshTick[],
-): dbSchema.BoardseshTick[] {
+/**
+ * The uuids that `deleteTick` would delete for each of these logs of this climber, for the
+ * ones where that is more than the log itself. One query however many there are.
+ */
+export async function findTickMutationTwins(uuids: string[], userId: string): Promise<Map<string, string[]>> {
+  const target = dbSchema.boardseshTicks;
+  const pairs = await db
+    .select({
+      target: { uuid: target.uuid, kilterId: target.kilterId },
+      twin: { uuid: auroraMutationTwin.uuid, kilterId: auroraMutationTwin.kilterId },
+    })
+    .from(target)
+    // Only a real Aurora log has one, see `isDirectAuroraTwin`.
+    .innerJoin(auroraMutationTwin, isDirectAuroraTwin(target, auroraMutationTwin))
+    .where(and(inArray(target.uuid, uuids), eq(target.userId, userId), notAuroraTwinDuplicate()));
+  return new Map(
+    pairs.map(({ target: { uuid }, target: tick }) => {
+      const twins = pairs.filter((pair) => pair.target.uuid === uuid).map((pair) => pair.twin);
+      return [uuid, tickMutationGroup(tick, twins).map((member) => member.uuid)];
+    }),
+  );
+}
+
+function tickMutationGroup<Tick extends Pick<dbSchema.BoardseshTick, 'kilterId'>>(
+  targetTick: Tick,
+  directTwins: Tick[],
+): Tick[] {
   const mutationGroup = [targetTick, ...directTwins];
   const kilterIds = new Set(mutationGroup.flatMap((tick) => (tick.kilterId ? [tick.kilterId] : [])));
 
