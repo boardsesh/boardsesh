@@ -6,6 +6,7 @@ import { videoLikes } from './climb-videos/video-likes';
 import { goneComments } from './comments/gone-comments';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
+import { clearHeaderProfile } from './header-profile-store';
 import { showFreshBetaByDefault } from './home-sections';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
@@ -34,6 +35,8 @@ export function clearAccountScopedCaches(): void {
   clearProfileSummaryCache();
   // Which Profile it drew last (`profile-summary`): flags are per account.
   clearRememberedProfileSummary();
+  // The name and photo the header avatar opens with.
+  clearHeaderProfile();
   // Whether this account may post videos: the next one is asked about itself.
   forgetKeptAccess();
   // Which videos this account deleted: the next one's lists are asked for anew.
